@@ -3,8 +3,21 @@ import { plainText, WikiError, type Params, type WikiApi } from './api.ts'
 
 export interface Revision {
   title: string
+  /** The number of its page, which stays when the page gets another title. */
+  page: number
   id: number
   text: string
+}
+
+/** A page as it is now, by the number it was opened under. */
+export interface Now {
+  revision: Revision
+  /** The page leads to another, its text being no list any more. */
+  redirect?: true
+  /** The page is protected from the edits of the account that reads it. */
+  locked?: true
+  /** The page that was opened is gone, and this is another one under its title. */
+  remade?: true
 }
 
 /**
@@ -42,91 +55,197 @@ interface Answered {
   /** Absent when hidden from the reader, as `comment` is. */
   user?: string
   comment?: string
+  /** The text is hidden from the reader. */
+  sha1hidden?: boolean
   /** Without content when the text is hidden from the reader. */
   slots?: { main: { content?: string } }
+}
+
+interface PageAnswered {
+  pageid: number
+  title: string
+  missing?: boolean
+  invalid?: boolean
+  special?: boolean
+  redirect?: boolean
+  lastrevid?: number
+  revisions?: Answered[]
+  protection?: { type: string }[]
+  actions?: { edit?: boolean }
 }
 
 interface PageAnswer {
   /** Absent for an empty title. */
   query?: {
     /** Absent for a title of another wiki. */
-    pages?: {
-      title: string
-      missing?: boolean
-      invalid?: boolean
-      special?: boolean
-      revisions?: Answered[]
-    }[]
+    pages?: PageAnswered[]
     badrevids?: object
+    userinfo?: { name: string }
   }
   continue?: Params
 }
 
-function pageOf(answer: PageAnswer): { title: string; revisions: Answered[] } {
+function pageOf(answer: PageAnswer): PageAnswered & { revisions: Answered[] } {
   if (answer.query?.badrevids) throw new WikiError('nosuchrevid', 'no such revision')
   const page = answer.query?.pages?.[0]
   if (!page || page.invalid) throw new WikiError('invalidtitle', 'not a title of a page')
   if (page.special) throw new WikiError('specialpage', `${page.title} is a special page`)
-  if (page.missing) throw new WikiError('missingtitle', `no page ${page.title}`)
-  return { title: page.title, revisions: page.revisions ?? [] }
+  if (page.missing) throw new WikiError('missingtitle', 'no such page')
+  return { ...page, revisions: page.revisions ?? [] }
 }
 
-/** The newest revision of a page, or the one with the id. */
-export async function readRevision(api: WikiApi, title: string, id?: number): Promise<Revision> {
-  const which: Params = id === undefined ? { titles: title } : { revids: id }
-  const page = pageOf(await api.get({ action: 'query', ...which, ...content }))
-  const revision = page.revisions[0]!
-  const text = revision.slots?.main.content
-  if (text === undefined) throw new WikiError('texthidden', `no text of ${revision.revid}`)
-  return { title: page.title, id: revision.revid, text }
+function revisionOf({ title, pageid, revisions }: ReturnType<typeof pageOf>): Revision {
+  const { revid, slots } = revisions[0]!
+  const text = slots?.main.content
+  if (text === undefined) throw new WikiError('texthidden', `no text of ${revid}`)
+  return { title, page: pageid, id: revid, text }
 }
 
-export async function latestRevision(api: WikiApi, title: string): Promise<number> {
-  const asked = { action: 'query', prop: 'revisions', titles: title, rvprop: 'ids' }
-  return pageOf(await api.get(asked)).revisions[0]!.revid
-}
+const isMissing = (error: unknown): boolean =>
+  error instanceof WikiError && error.code === 'missingtitle'
 
 /**
- * The revisions of a page after one and before another, oldest first. Null when they are more than
- * 50, or when the text of one of them is hidden from the reader: a list with a gap is not given.
+ * The newest revision of a page. It is asked for by the page's number where that is known, as its
+ * title may be another by now; where that page is gone, by the title it had.
+ */
+export async function readNow(api: WikiApi, title: string, page?: number): Promise<Now> {
+  const ask = async (which: Params): Promise<ReturnType<typeof pageOf>> =>
+    pageOf(
+      await api.get({
+        action: 'query',
+        ...which,
+        ...content,
+        prop: 'revisions|info',
+        inprop: 'protection',
+        intestactions: 'edit'
+      })
+    )
+  let found
+  let remade = false
+  try {
+    found = await ask(page ? { pageids: page } : { titles: title })
+  } catch (error) {
+    if (!page || !isMissing(error)) throw error
+    found = await ask({ titles: title })
+    remade = true
+  }
+  const { redirect, protection = [], actions } = found
+  const locked = actions?.edit === false && protection.some(({ type }) => type === 'edit')
+  return {
+    revision: revisionOf(found),
+    ...(redirect && { redirect }),
+    ...(locked && { locked }),
+    ...(remade && { remade })
+  }
+}
+
+/** The revision with a number, of whatever page, or the newest one of a title. */
+export async function readRevision(api: WikiApi, which: number | string): Promise<Revision> {
+  const named: Params = typeof which === 'number' ? { revids: which } : { titles: which }
+  return revisionOf(pageOf(await api.get({ action: 'query', ...named, ...content })))
+}
+
+/** Whether a page is still as it was read: under its title, with the same newest revision. */
+async function isNewest(api: WikiApi, { title, page, id }: Revision): Promise<boolean> {
+  try {
+    const now = pageOf(await api.get({ action: 'query', prop: 'info', pageids: page }))
+    return now.title === title && now.lastrevid === id
+  } catch (error) {
+    if (isMissing(error)) return false
+    throw error
+  }
+}
+
+/** Who saved a page after one revision and up to another. */
+export interface Savers {
+  /** The two, to compare; the first is left out where the wiki would not show it. */
+  from?: number
+  to: number
+  /** The accounts and addresses as the wiki names them, each once, the earliest first. */
+  names: string[]
+  /** The reader is one of them, and is not among the names. */
+  own?: true
+  /** The wiki does not show the name of one. */
+  hidden?: true
+  /** False where there are more saves than were listed. */
+  all: boolean
+}
+
+function saversOf({ query, continue: more }: PageAnswer, after: number, to: number): Savers {
+  const { revisions } = pageOf({ query })
+  const reader = query?.userinfo?.name
+  const first = revisions.find(({ revid }) => revid === after)
+  const users = revisions.filter(one => one !== first).map(({ user }) => user)
+  const names = users.filter(user => user !== undefined && user !== reader) as string[]
+  return {
+    ...(first && !first.sha1hidden && { from: after }),
+    to,
+    names: [...new Set(names)],
+    ...(reader !== undefined && users.includes(reader) && { own: true }),
+    ...(users.includes(undefined) && { hidden: true }),
+    all: more === undefined
+  }
+}
+
+/** The revisions of a page from one to another, the two among them, and who made them. */
+const listing = (api: WikiApi, title: string, after: number, until: number): Promise<PageAnswer> =>
+  api.get({
+    action: 'query',
+    prop: 'revisions',
+    titles: title,
+    // The hash is there for what it says of a hidden text.
+    rvprop: 'ids|user|sha1',
+    rvdir: 'newer',
+    rvstartid: after,
+    rvendid: until,
+    // The two ends and one too many.
+    rvlimit: mostBetween + 3,
+    // Who reads, to be told from the others.
+    meta: 'userinfo'
+  })
+
+/** Who saved a page after one revision and up to another. */
+export const saversBetween = async (
+  api: WikiApi,
+  title: string,
+  after: number,
+  until: number
+): Promise<Savers> => saversOf(await listing(api, title, after, until), after, until)
+
+/**
+ * The revisions of a page after one and before another, oldest first, and who made them and the
+ * last. The versions are null when they are more than 50, or when the text of one of them is hidden
+ * from the reader: a list with a gap is not given.
  */
 export async function revisionsBetween(
   api: WikiApi,
   title: string,
   after: number,
   until: number
-): Promise<Revision[] | null> {
+): Promise<{ versions: Revision[] | null; savers: Savers }> {
   // The ids first, so that nothing is fetched when there are too many.
-  const listed: PageAnswer = await api.get({
-    action: 'query',
-    prop: 'revisions',
-    titles: title,
-    rvprop: 'ids',
-    rvdir: 'newer',
-    rvstartid: after,
-    rvendid: until,
-    // The two ends and one too many.
-    rvlimit: mostBetween + 3
-  })
+  const listed = await listing(api, title, after, until)
+  const savers = saversOf(listed, after, until)
   const ids = pageOf(listed)
     .revisions.map(revision => revision.revid)
     .filter(id => id !== after && id !== until)
-  if (listed.continue || ids.length > mostBetween) return null
-  if (ids.length === 0) return []
-  const texts = new Map<number, string>()
+  if (listed.continue || ids.length > mostBetween) return { versions: null, savers }
+  if (ids.length === 0) return { versions: [], savers }
+  const texts = new Map<number, Revision>()
   const asked = { action: 'query', revids: ids.join('|'), ...content }
   // Long texts come in several answers.
   let more: Params | undefined = {}
   while (more) {
     const answer: PageAnswer = await api.get({ ...asked, ...more })
-    for (const { revid, slots } of pageOf(answer).revisions) {
+    const { pageid: page, revisions } = pageOf(answer)
+    for (const { revid: id, slots } of revisions) {
       const text = slots?.main.content
-      if (text !== undefined) texts.set(revid, text)
+      if (text !== undefined) texts.set(id, { title, page, id, text })
     }
     more = answer.continue
   }
-  if (ids.some(id => !texts.has(id))) return null
-  return ids.map(id => ({ title, id, text: texts.get(id)! }))
+  const versions = ids.every(id => texts.has(id)) ? ids.map(id => texts.get(id)!) : null
+  return { versions, savers }
 }
 
 /** A revision by who made it and with what summary; neither where it is hidden from the reader. */
@@ -185,12 +304,16 @@ export interface SaveOptions {
   tag?: string
 }
 
+/** What the wiki says of an edit where the page is not the one read any more. */
+const outdated = new Set(['editconflict', 'nosuchpageid', 'missingtitle', 'pagedeleted'])
+
 /** Refusals of the tag alone, made before anything is saved. */
 const tagRefused = (error: unknown): boolean =>
   error instanceof WikiError && /^(badtags|tags-apply-)/.test(error.code)
 
 /**
- * Saves the text of a page over the revision it was made from, as one edit. Rejects with
+ * Saves the text of a page over the revision it was made from, as one edit. The page is named by its
+ * number: under its title there may be another by the time the edit arrives. Rejects with
  * UnknownOutcome when no answer told how the edit ended; it is not sent again. An edit that the
  * wiki refuses for its tag is sent once more without it, which the answer tells as `untagged`.
  */
@@ -201,16 +324,11 @@ export async function save(
   summary: string,
   { account, tag }: SaveOptions = {}
 ): Promise<Saved> {
-  try {
-    if ((await latestRevision(api, base.title)) !== base.id) return { kind: 'stale' }
-  } catch (error) {
-    if (error instanceof WikiError && error.code === 'missingtitle') return refused(error)
-    throw error
-  }
+  if (!(await isNewest(api, base))) return { kind: 'stale' }
   if (text === base.text) return { kind: 'unchanged' }
   const params: Params = {
     action: 'edit',
-    title: base.title,
+    pageid: base.page,
     text,
     summary,
     baserevid: base.id,
@@ -230,7 +348,7 @@ export async function save(
     }
   } catch (error) {
     if (error instanceof WikiError) {
-      return error.code === 'editconflict' ? { kind: 'stale' } : refused(error)
+      return outdated.has(error.code) ? { kind: 'stale' } : refused(error)
     }
     const why = error instanceof Error ? error.message : String(error)
     throw new UnknownOutcome(why, error)

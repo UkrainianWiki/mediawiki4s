@@ -92,7 +92,8 @@ export function madeUpMw(
         const style = document.createElement('style')
         style.textContent = css
         document.head.append(style)
-      }
+      },
+      getUrl: (page, params) => `/wiki/${page}${params ? `?${new URLSearchParams(params)}` : ''}`
     },
     msg: key => key,
     notify: text => {

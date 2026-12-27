@@ -43,7 +43,7 @@ import type { applyChanges } from '../wikitext/change.ts'
 import type { Given } from './bulk.ts'
 import { fixLabel } from './broken.ts'
 import { columnsOf, labelOf } from '../fields.ts'
-import { contextKey } from './context.ts'
+import { contextKey, type Address } from './context.ts'
 import { useDrafts, type Draft } from './drafts.ts'
 import { useIdChecks } from './idChecks.ts'
 import { fileLookups, lookUpOrders } from './known.ts'
@@ -57,6 +57,8 @@ import ReviewDialog from './ReviewDialog.vue'
 import RowForm from './RowForm.vue'
 import { rowsTold } from './told.ts'
 import { blockedText, menuItems, rowsKey, type RowAction } from './rowMenu.ts'
+import PageNote from './PageNote.vue'
+import SaversLine from './SaversLine.vue'
 import SafeFixes from './SafeFixes.vue'
 import SetFieldDialog from './SetFieldDialog.vue'
 import ShortList from './ShortList.vue'
@@ -67,7 +69,11 @@ const props = defineProps<{
   apis: Apis
   config: ListConfig
   title: string
+  /** The number of the page, by which it is known though its title may be another's by now. */
+  page?: number
   language: string
+  /** The addresses of the wiki's pages. */
+  address: Address
   /** The id of the row to go to first: any text, as an address may give it. */
   openAt?: string
   /** See `useList`: for the page of `npm run dev` to show a refusal of the guard. */
@@ -94,7 +100,10 @@ function browserStorage(): Storage {
   }
 }
 
-const list = useList(props.apis, props.config, props.title, browserStorage(), props.textMaker)
+const list = useList(props.apis, props.config, props.title, browserStorage(), {
+  page: props.page,
+  textMaker: props.textMaker
+})
 const {
   rows,
   listed,
@@ -108,6 +117,8 @@ const {
   failure,
   uncertain,
   arrival,
+  away,
+  meanwhile,
   unapplied,
   storageFailed,
   versionsUnused,
@@ -131,7 +142,13 @@ const {
   }
 )
 const files = fileLookups(props.apis, list.known)
-provide(contextKey, { apis: props.apis, config: props.config, rows, files })
+provide(contextKey, {
+  address: props.address,
+  apis: props.apis,
+  config: props.config,
+  rows,
+  files
+})
 void list.ready.then(() => lookUpOrders(props.apis, props.config, list.known))
 
 const query = ref('')
@@ -186,7 +203,15 @@ const shown = computed(() => {
   })
 })
 
-const readonly = computed(() => status.value !== 'ready' || uncertain.value)
+const moved = computed(() => away.value?.kind === 'moved')
+const readonly = computed(() => status.value !== 'ready' || uncertain.value || moved.value)
+/** The newest revision of others that the person was told of and wants told no more. */
+const seen = shallowRef<number>()
+const news = computed(() => {
+  const told = meanwhile.value
+  const has = count.value + conflicts.value.length > 0
+  return has && !away.value && told?.to !== seen.value ? told : undefined
+})
 
 /** By which a tick finds its row after a new reading: none where the row has no id of the form. */
 const idShape = props.config.idPattern === undefined ? undefined : new RegExp(props.config.idPattern)
@@ -527,6 +552,7 @@ function runRow(key: number, action: RowAction): void {
 
 const rowsClosed = (): string | undefined => {
   if (!readonly.value) return undefined
+  if (moved.value) return msg('row-why-moved')
   return msg(uncertain.value ? 'row-why-uncertain' : 'row-why-saving')
 }
 
@@ -821,7 +847,7 @@ const found = computed(() => {
         ref="reviewButton"
         action="progressive"
         weight="primary"
-        :disabled="readonly || !reviewable"
+        :disabled="(readonly && !moved) || !reviewable"
         @click="reviewing = true"
       >
         {{ msg('review') }}
@@ -847,10 +873,15 @@ const found = computed(() => {
     <ArrivalNote
       :arrival="arrival"
       :beyond="list.beyond.value"
-      :wiki="config.wiki"
       :title="title"
       @read="list.reload"
     />
+    <PageNote :list="list" />
+    <CdxMessage v-if="news" class="ml-meanwhile">
+      <SaversLine :meanwhile="news" />
+      <p v-if="!conflicts.length">{{ msg('meanwhile-carried') }}</p>
+      <CdxButton @click="seen = news.to">{{ msg('dismiss') }}</CdxButton>
+    </CdxMessage>
     <CdxMessage v-if="conflicts.length" type="warning" class="ml-clashing">
       <p>{{ msg('conflicts', conflicts.length) }}</p>
       <CdxButton ref="settleButton" class="ml-settle" :disabled="readonly" @click="settling = true">

@@ -10,6 +10,13 @@ export interface MemoryWiki extends WikiApi {
     make: (text: string) => string,
     by?: { user?: string; comment?: string }
   ): void
+  /** The page gets another title, with a redirect left under the old one or without. */
+  move(title: string, to: string, redirect?: boolean): void
+  remove(title: string): void
+  /** Another page under a title, the one there before being gone. */
+  remake(title: string, text: string): void
+  /** Whether the reader may edit a page: `false` as when it was protected. */
+  allow(title: string, edit: boolean): void
   /** How many revisions one answer lists at most. */
   listed: number
   /** The reads made, for a test to see what was asked. */
@@ -33,59 +40,89 @@ interface Saved {
   comment?: string
 }
 
+interface Held {
+  page: number
+  list: Saved[]
+  locked?: boolean
+}
+
 export function memoryWiki(
   pages: Record<string, string>,
   { files = {}, articles = [], entities = {} }: Holdings = {}
 ): MemoryWiki {
   let last = 0
-  const revisions = new Map(
-    Object.entries(pages).map(([title, text]): [string, Saved[]] => [title, [{ id: ++last, text }]])
-  )
+  let numbered = 100
+  const made = (text: string, user?: string): Held => ({
+    page: ++numbered,
+    list: [{ id: ++last, text, user }]
+  })
+  const held = new Map(Object.entries(pages).map(([title, text]) => [title, made(text)]))
 
-  function pageOf(title: string): Saved[] {
-    const found = revisions.get(title)
+  function pageOf(title: string): Held {
+    const found = held.get(title)
     if (!found) throw new WikiError('missingtitle', `no page ${title}`)
     return found
   }
+  const titleOf = (page: unknown): string | undefined =>
+    [...held].find(([, one]) => one.page === Number(page))?.[0]
 
   function change(
     title: string,
     make: (text: string) => string,
     by: { user?: string; comment?: string } = { user: 'ExampleOther', comment: '' }
   ): void {
-    const list = pageOf(title)
+    const { list } = pageOf(title)
     list.push({ id: ++last, text: make(list.at(-1)!.text), ...by })
   }
+  /** A revision of the same text, as a wiki makes of a move and of a protection. */
+  const noted = (title: string): void => change(title, text => text)
 
-  const answered = (title: string, list: Saved[], params: Params, more = false): unknown => ({
-    query: {
-      pages: [
-        {
-          title,
-          revisions: list.map(({ id, text, user, comment }) => ({
-            revid: id,
-            ...(String(params.rvprop).includes('user') &&
-              (user === undefined ? { userhidden: true } : { user })),
-            ...(String(params.rvprop).includes('comment') && { comment: comment ?? '' }),
-            ...(String(params.rvprop).includes('content') && { slots: { main: { content: text } } })
-          }))
-        }
-      ]
-    },
-    ...(more && { continue: { rvcontinue: 'more', continue: '||' } })
-  })
+  const reader = { userinfo: { id: 1, name: 'ExampleUser' } }
+
+  const answered = (title: string, list: Saved[], params: Params, more = false): unknown => {
+    const { page, locked, list: all } = pageOf(title)
+    const redirect = all.at(-1)!.text.startsWith('#REDIRECT')
+    const asks = (name: string): boolean => String(params.rvprop).includes(name)
+    return {
+      query: {
+        pages: [
+          {
+            pageid: page,
+            title,
+            ...(String(params.prop).includes('info') && {
+              lastrevid: all.at(-1)!.id,
+              ...(redirect && { redirect }),
+              protection: locked ? [{ type: 'edit', level: 'sysop', expiry: 'infinity' }] : [],
+              actions: { edit: !locked }
+            }),
+            ...(String(params.prop).includes('revisions') && {
+              revisions: list.map(({ id, text, user, comment }) => ({
+                revid: id,
+                ...(asks('user') && (user === undefined ? { userhidden: true } : { user })),
+                ...(asks('comment') && { comment: comment ?? '' }),
+                ...(asks('content') && { slots: { main: { content: text } } })
+              }))
+            })
+          }
+        ],
+        ...(params.meta === 'userinfo' && reader)
+      },
+      ...(more && { continue: { rvcontinue: 'more', continue: '||' } })
+    }
+  }
 
   function query(params: Params): unknown {
     if (params.revids !== undefined) {
       const ids = String(params.revids).split('|').map(Number)
-      for (const [title, list] of revisions) {
+      for (const [title, { list }] of held) {
         const found = list.filter(revision => ids.includes(revision.id))
         if (found.length) return answered(title, found, params)
       }
       return { query: { badrevids: {} } }
     }
-    const title = String(params.titles)
-    const list = pageOf(title)
+    const title = params.pageids === undefined ? String(params.titles) : titleOf(params.pageids)
+    if (title === undefined) return { query: { pages: [{ pageid: params.pageids, missing: true }] } }
+    const { list } = pageOf(title)
     if (params.rvdir !== 'newer') return answered(title, list.slice(-1), params)
     const between = list.filter(
       ({ id }) => id >= Number(params.rvstartid) && id <= Number(params.rvendid)
@@ -145,8 +182,8 @@ export function memoryWiki(
       asked.push(params)
       if (params.action === 'wbgetentities') return items(params)
       if (params.action === 'query') {
-        if (params.meta === 'userinfo') return { query: { userinfo: { id: 1, name: 'ExampleUser' } } }
-        if (params.prop === 'revisions') return query(params)
+        if (/revisions|^info$/.test(String(params.prop))) return query(params)
+        if (params.meta === 'userinfo') return { query: reader }
         if (params.generator === 'search') return search(params)
         if (params.prop === 'imageinfo') return fileInfo(params)
         if (params.list === 'prefixsearch') return prefixed(params)
@@ -158,22 +195,38 @@ export function memoryWiki(
       if (params.action !== 'compare') {
         throw new WikiError('unknownaction', 'the wiki in memory cannot answer this')
       }
-      for (const list of revisions.values()) {
+      for (const { list } of held.values()) {
         const from = list.find(revision => revision.id === Number(params.fromrev))
         if (from) return { compare: { body: differenceTable(from.text, String(params['totext-main'])) } }
       }
       throw new WikiError('nosuchrevid', 'no such revision')
     },
     async edit(params) {
-      const title = String(params.title)
-      const before = pageOf(title).at(-1)!.id
+      const title = titleOf(params.pageid)
+      if (title === undefined) throw new WikiError('nosuchpageid', 'no page with this number')
+      const { list, locked } = pageOf(title)
+      if (locked) throw new WikiError('protectedpage', 'This page has been protected.')
+      const before = list.at(-1)!.id
       change(title, () => String(params.text), {
         user: 'ExampleUser',
         comment: String(params.summary ?? '')
       })
       return { edit: { result: 'Success', oldrevid: before, newrevid: last } }
     },
-    change
+    change,
+    move(title, to, redirect = true) {
+      const moved = pageOf(title)
+      held.delete(title)
+      held.set(to, moved)
+      noted(to)
+      if (redirect) held.set(title, made(`#REDIRECT [[${to}]]`))
+    },
+    remove: title => void held.delete(title),
+    remake: (title, text) => void held.set(title, made(text, 'ExampleOther')),
+    allow(title, edit) {
+      pageOf(title).locked = !edit
+      noted(title)
+    }
   }
   return wiki
 }

@@ -205,7 +205,7 @@ describe('coordinates', () => {
     await openForm(editor)
     const link = form(editor).find('a.ml-map')
     expect(link.attributes('href')).toBe(
-      'https://en.wikipedia.org/wiki/Special:Map/16/50.45/30.52'
+      '/made-up/Special:Map/16/50.45/30.52'
     )
     expect(link.attributes('target')).toBe('_blank')
     expect(link.attributes('rel')).toContain('noopener')

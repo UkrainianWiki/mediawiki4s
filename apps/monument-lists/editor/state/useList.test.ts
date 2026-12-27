@@ -1,83 +1,30 @@
 import { describe, expect, test } from 'vitest'
 import { watch } from 'vue'
 
-import { listConfig } from '../../config/lists.ts'
 import { edit, get, scripted, type Expected } from '../testing/wiki.ts'
 import type { WikiApi } from '../wiki/api.ts'
 import { readPage, valueOf } from '../wikitext/page.ts'
+import {
+  answered,
+  between,
+  byId,
+  config,
+  content,
+  editParams,
+  first,
+  key,
+  latest,
+  listing,
+  listOf,
+  newest,
+  revision,
+  row,
+  saved,
+  text,
+  title
+} from './requests.testing.ts'
 import { memory } from './testing.ts'
 import { useList, type RowView } from './useList.ts'
-
-const config = listConfig(
-  {
-    country: 'xx',
-    lang: 'en',
-    project: 'wikipedia',
-    rowTemplate: 'Row',
-    headerTemplate: 'Head',
-    primkey: 'id',
-    fields: [
-      { source: 'ID', dest: 'id' },
-      { source: 'name' },
-      { source: 'town' },
-      { source: 'item', dest: 'wd_item' },
-      { source: 'picture', dest: 'image' },
-      { source: 'gallery', dest: 'commonscat' }
-    ]
-  },
-  { fields: { town: { kind: 'place' } } }
-)
-
-const title = 'List of things'
-const key = 'monument-lists:en.wikipedia.org:List of things'
-
-const row = (id: string, name: string, more = ''): string =>
-  `{{Row\n| ID = ${id}\n| name = ${name}\n| town = Sometown\n${more}}}\n`
-const listOf = (...rows: string[]): string => `== A ==\n{{Head}}\n${rows.join('')}`
-const text = listOf(row('1', 'Mill'), row('2', 'Church'), row('3', 'School'))
-
-const content = { action: 'query', prop: 'revisions', rvprop: 'ids|content', rvslots: 'main' }
-const answered = (revisions: unknown[]) => ({ query: { pages: [{ title, revisions }] } })
-const revision = (revid: number, wikitext: string) => ({
-  revid,
-  slots: { main: { content: wikitext } }
-})
-const newest = (revid: number, wikitext: string): Expected =>
-  get({ ...content, titles: title }, answered([revision(revid, wikitext)]))
-const byId = (revid: number, wikitext: string): Expected =>
-  get({ ...content, revids: revid }, answered([revision(revid, wikitext)]))
-const latest = (revid: number): Expected =>
-  get({ action: 'query', prop: 'revisions', titles: title, rvprop: 'ids' }, answered([{ revid }]))
-const listing = (after: number, until: number, ids: number[], more = false): Expected =>
-  get(
-    {
-      action: 'query',
-      prop: 'revisions',
-      titles: title,
-      rvprop: 'ids',
-      rvdir: 'newer',
-      rvstartid: after,
-      rvendid: until,
-      rvlimit: 53
-    },
-    { ...answered(ids.map(revid => ({ revid }))), ...(more && { continue: { rvcontinue: 'x' } }) }
-  )
-const between = (versions: [number, string][]): Expected =>
-  get(
-    { ...content, revids: versions.map(([id]) => id).join('|') },
-    answered(versions.map(([id, wikitext]) => revision(id, wikitext)))
-  )
-const editParams = (base: number, sent: string) => ({
-  action: 'edit',
-  title,
-  text: sent,
-  summary: 's',
-  baserevid: base,
-  nocreate: true,
-  assert: 'user'
-})
-const saved = (base: number, sent: string, oldrevid = base): Expected =>
-  edit(editParams(base, sent), { edit: { result: 'Success', oldrevid, newrevid: base + 10 } })
 
 function start(wiki: WikiApi, storage = memory(), settings = config) {
   return useList({ list: wiki, commons: wiki, wikidata: wiki }, settings, title, storage)
@@ -86,7 +33,7 @@ function start(wiki: WikiApi, storage = memory(), settings = config) {
 const opened = (wikitext = text, ...more: Expected[]) => openedWith(config, wikitext, ...more)
 
 async function openedWith(settings: typeof config, wikitext: string, ...more: Expected[]) {
-  const wiki = scripted(newest(1, wikitext), ...more)
+  const wiki = scripted(first(1, wikitext), ...more)
   const storage = memory()
   const list = start(wiki, storage, settings)
   await list.ready
@@ -127,7 +74,7 @@ describe('reading', () => {
   })
 
   test('that fails is told, and can be tried again', async () => {
-    let answering = scripted({ ...newest(1, text), error: new Error('offline') })
+    let answering = scripted({ ...first(1, text), error: new Error('offline') })
     const list = start({
       get: p => answering.get(p),
       post: p => answering.post(p),
@@ -137,7 +84,7 @@ describe('reading', () => {
     await list.ready
     expect(list.status.value).toBe('failed')
     expect(list.failure.value).toEqual({ code: undefined })
-    answering = scripted(newest(1, text))
+    answering = scripted(first(1, text))
     await list.reload()
     expect(list.status.value).toBe('ready')
     expect(list.failure.value).toBeNull()
@@ -383,7 +330,7 @@ describe('findings', () => {
     const storage = memory()
     const changes = [{ kind: 'delete', row: 0, source: { kind: 'person' } }]
     storage.setItem(key, JSON.stringify({ version: 1, revision: 1, held: [], changes }))
-    const list = start(scripted(newest(1, page)), storage)
+    const list = start(scripted(first(1, page)), storage)
     await list.ready
     expect(list.findings.value).toEqual([{ kind: 'change-refused', reason: 'wikitext', stops: true }])
   })
@@ -407,7 +354,7 @@ describe('the stored changes', () => {
     list.set(keys[0]!, 'name', 'x')
     list.add(keys[0]!, 0)
     expect(JSON.parse(storage.getItem(key)!)).toMatchObject({ revision: 1 })
-    const again = start(scripted(newest(1, text)), storage)
+    const again = start(scripted(first(1, text)), storage)
     await again.ready
     expect(again.changes.value).toEqual(list.changes.value)
     expect(again.rows.value).toHaveLength(4)
@@ -418,7 +365,7 @@ describe('the stored changes', () => {
     list.set(keys[1]!, 'name', 'Chapel')
     const newer = listOf(row('0', 'Well'), row('1', 'Mill'), row('2', 'Church'), row('3', 'School'))
     const wiki = scripted(
-      newest(3, newer),
+      first(3, newer),
       byId(1, text),
       listing(1, 3, [1, 2, 3]),
       between([[2, text]])
@@ -442,7 +389,7 @@ describe('the stored changes', () => {
     const draft = { text: 'half', sign: 0, from: row('1', 'Mill').trimEnd(), alone: true }
     list.keepDrafts([draft], true)
     const before = storage.getItem(key)
-    const wiki = scripted(newest(3, `${text}x`), hidden)
+    const wiki = scripted(first(3, `${text}x`), hidden)
     const again = start(wiki, storage)
     await again.ready
     wiki.done()
@@ -468,9 +415,9 @@ describe('the stored changes', () => {
     const newer = `${text}x`
     const silent = { ...byId(1, text), error: new Error('offline') }
     const wiki = scripted(
-      newest(3, newer),
+      first(3, newer),
       silent,
-      newest(3, newer),
+      first(3, newer),
       byId(1, text),
       listing(1, 3, [1, 3])
     )
@@ -490,7 +437,7 @@ describe('the stored changes', () => {
     const draft = { text: 'half', sign: 0, from: row('1', 'Mill').trimEnd(), alone: true }
     const record = JSON.parse(storage.getItem(key)!)
     storage.setItem(key, JSON.stringify({ ...record, drafts: [{ text: 5 }, draft] }))
-    const again = start(scripted(newest(1, text)), storage)
+    const again = start(scripted(first(1, text)), storage)
     await again.ready
     expect(again.changes.value).toEqual(list.changes.value)
     expect(again.drafts.value).toEqual([draft])
@@ -503,7 +450,7 @@ describe('the stored changes', () => {
   test('whose change the page has already are removed by the reading that finds it', async () => {
     const closed = await opened()
     closed.list.set(closed.keys[0]!, 'name', 'x')
-    const wiki = scripted(newest(2, taken), byId(1, text), listing(1, 2, [1, 2]))
+    const wiki = scripted(first(2, taken), byId(1, text), listing(1, 2, [1, 2]))
     const again = start(wiki, closed.storage)
     await again.ready
     wiki.done()
@@ -520,7 +467,7 @@ describe('the stored changes', () => {
   test('that another tab has written since they were read are not removed', async () => {
     const a = await opened()
     a.list.set(a.keys[0]!, 'name', 'x')
-    const second = scripted(newest(1, text), newest(2, taken), listing(1, 2, [1, 2]))
+    const second = scripted(first(1, text), newest(2, taken), listing(1, 2, [1, 2]))
     const b = start(second, a.storage)
     await b.ready
     a.list.set(a.keys[1]!, 'name', 'y')
@@ -534,7 +481,7 @@ describe('the stored changes', () => {
   test('of one tab are not removed by another that changed nothing', async () => {
     const newer = `${text}x`
     const a = await opened()
-    const b = start(scripted(newest(1, text), newest(2, newer)), a.storage)
+    const b = start(scripted(first(1, text), newest(2, newer)), a.storage)
     await b.ready
     a.list.set(a.keys[0]!, 'name', 'x')
     const kept = a.storage.getItem(key)
@@ -553,10 +500,10 @@ describe('the stored changes', () => {
       }
     }
     const theirs = listOf(row('1', 'Mill'), row('2', 'Chapel'), row('3', 'School'))
-    const second = scripted(newest(1, text), newest(2, theirs), listing(1, 2, [1, 2]))
+    const second = scripted(first(1, text), newest(2, theirs), listing(1, 2, [1, 2]))
     const b = start(second, filling)
     await b.ready
-    const other = start(scripted(newest(1, text)), filling)
+    const other = start(scripted(first(1, text)), filling)
     await other.ready
     other.set(other.rows.value[0]!.key, 'name', 'Water mill')
     const kept = storage.getItem(key)
@@ -573,7 +520,7 @@ describe('the stored changes', () => {
   test('taken by a second tab are not written back over what the first did since', async () => {
     const a = await opened()
     a.list.set(a.keys[0]!, 'name', 'x')
-    const second = scripted(newest(1, text), newest(2, `${text}x`), listing(1, 2, [1, 2]))
+    const second = scripted(first(1, text), newest(2, `${text}x`), listing(1, 2, [1, 2]))
     const b = start(second, a.storage)
     await b.ready
     a.list.set(a.keys[1]!, 'name', 'y')
@@ -585,7 +532,7 @@ describe('the stored changes', () => {
 
   test('of another tab that are written over are told in this one, and can be dropped', async () => {
     const a = await opened()
-    const b = start(scripted(newest(1, text)), a.storage)
+    const b = start(scripted(first(1, text)), a.storage)
     await b.ready
     a.list.set(a.keys[0]!, 'name', 'x')
     b.set(b.rows.value[1]!.key, 'name', 'y')
@@ -601,7 +548,7 @@ describe('the stored changes', () => {
   test('that could not use the versions between tell it', async () => {
     const { list, keys, storage } = await opened()
     list.set(keys[1]!, 'name', 'Chapel')
-    const wiki = scripted(newest(3, `${text}x`), byId(1, text), listing(1, 3, [1, 2, 3], true))
+    const wiki = scripted(first(3, `${text}x`), byId(1, text), listing(1, 3, [1, 2, 3], true))
     const again = start(wiki, storage)
     await again.ready
     wiki.done()
@@ -614,7 +561,7 @@ describe('the stored changes', () => {
   ])('that are damaged or of rows the page lacks are kept and told: %s', async stored => {
     const storage = memory()
     storage.setItem(key, stored)
-    const list = start(scripted(newest(1, text)), storage)
+    const list = start(scripted(first(1, text)), storage)
     await list.ready
     expect(list.status.value).toBe('ready')
     expect(list.changes.value).toEqual([])
@@ -624,7 +571,7 @@ describe('the stored changes', () => {
   })
 
   test('in a storage that throws are done without', async () => {
-    const list = start(scripted(newest(1, text)), memory({ broken: true }))
+    const list = start(scripted(first(1, text)), memory({ broken: true }))
     await list.ready
     list.set(list.rows.value[0]!.key, 'name', 'x')
     expect(list.changes.value).toHaveLength(1)
@@ -731,7 +678,7 @@ describe('saving', () => {
     const { list, storage } = await changed(latest(1), lost)
     await list.save('s')
     const wiki = scripted(
-      newest(3, `${sent}later\n`),
+      first(3, `${sent}later\n`),
       byId(1, text),
       listing(1, 3, [1, 2, 3]),
       between([[2, sent]])
@@ -789,7 +736,7 @@ describe('saving', () => {
     )
     await list.save('s')
     await list.reload()
-    const again = scripted(newest(2, newer))
+    const again = scripted(first(2, newer))
     const reopened = start(again, storage)
     await reopened.ready
     again.done()
@@ -861,7 +808,7 @@ describe('conflicts', () => {
     const opening = await opened(text, newest(2, theirs), listing(1, 2, [1, 2]))
     opening.list.set(opening.keys[0]!, 'name', 'x')
     await opening.list.reload()
-    const wiki = scripted(newest(2, theirs), byId(1, text), listing(1, 2, [1, 2]))
+    const wiki = scripted(first(2, theirs), byId(1, text), listing(1, 2, [1, 2]))
     const again = start(wiki, opening.storage)
     await again.ready
     wiki.done()
@@ -1295,7 +1242,7 @@ describe('a mend whose place is gone', () => {
     expect(storage.getItem(key)).toContain('Barn')
     wiki.done()
 
-    const again = start(scripted(newest(2, moved)), storage)
+    const again = start(scripted(first(2, moved)), storage)
     await again.ready
     expect(again.lost.value).toHaveLength(1)
     again.dismiss(again.lost.value[0]!)

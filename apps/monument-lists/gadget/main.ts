@@ -108,6 +108,8 @@ export async function open(
         apis: apisOf(mw),
         config,
         title: String(mw.config.get('wgPageName')).replace(/_/g, ' '),
+        page: mw.config.get('wgArticleId') as number,
+        address: (page: string, params?: Record<string, string>) => mw.util.getUrl(page, params),
         language,
         openAt: asked.id,
         onSaved: () => (saved = true),

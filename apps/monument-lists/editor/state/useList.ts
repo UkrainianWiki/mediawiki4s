@@ -9,11 +9,13 @@ import { isLocked, labelOf } from '../fields.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
 import type { Apis } from '../wiki/lookups.ts'
 import {
-  readRevision,
+  readNow,
   save as savePage,
   UnknownOutcome,
+  type Now,
   type Revision,
-  type Saved
+  type Saved,
+  type Savers
 } from '../wiki/pages.ts'
 import { takesAt, type applyChanges, type Change, type Layout, type Place, type Source } from '../wikitext/change.ts'
 import { mendedText, type Mend } from '../wikitext/mend.ts'
@@ -62,7 +64,7 @@ import {
   type Entry,
   type Sheet
 } from './rows.ts'
-import { storeOf } from './store.ts'
+import { storeOf, type Copied } from './store.ts'
 import { editedRows, fullSummary, summaryOf } from './summary.ts'
 import { rowViews, valuesOf, type RowView } from './views.ts'
 
@@ -140,6 +142,8 @@ export type SaveOutcome =
   | Exclude<Saved, { kind: 'stale' }>
   /** The page had moved on: the changes are reapplied to it and nothing is saved. */
   | { kind: 'stale' }
+  /** The page is no longer the list that was opened, which `away` tells more of. */
+  | { kind: 'away' }
   /** An earlier save may be on the page, and the person has not said that they looked. */
   | { kind: 'doubt' }
   /** No answer told how the save ended; the next save or reload reads the page first. */
@@ -170,6 +174,19 @@ export interface Shown {
  */
 export type Arrival = 'unread' | 'arrived' | Doubt['verdict']
 
+/** What became of the page that was opened, where it is no longer the list under its title. */
+export type Away =
+  /** `kept` says what became of the unsaved changes, which open with the page of the new title. */
+  | { kind: 'moved'; title: string; kept: Copied }
+  | { kind: 'redirect' }
+  | { kind: 'deleted' }
+
+/** Who saved the page since the revision that the changes were made on. */
+export interface Meanwhile extends Savers {
+  /** The page was deleted, and this is a new one. */
+  remade?: true
+}
+
 export type Status = 'loading' | 'ready' | 'saving' | 'failed'
 
 /** The page with its mends, which all rows and changes speak of, and the page as read. */
@@ -185,8 +202,8 @@ export interface Unapplied {
   newer: boolean
 }
 
-/** What reading the page found: a save that had arrived, or a page that is not the one held. */
-type Read = 'arrived' | 'moved' | 'same'
+/** What reading the page found: a save that had arrived, a newer revision, or no such list. */
+type Read = 'arrived' | 'newer' | 'same' | 'away'
 
 const codeOf = (error: unknown): string | undefined =>
   error instanceof WikiError ? error.code : undefined
@@ -223,10 +240,18 @@ export function useList(
   config: ListConfig,
   title: string,
   storage: Storage,
-  /** What makes the text of the changes; given to see that a mistake in it is refused. */
-  textMaker?: typeof applyChanges
+  {
+    page: opened,
+    textMaker
+  }: {
+    /** The number of the page, where it is known: its title may be another's by now. */
+    page?: number
+    /** What makes the text of the changes; given to see that a mistake in it is refused. */
+    textMaker?: typeof applyChanges
+  } = {}
 ) {
-  const store = storeOf(storage, `monument-lists:${config.wiki}:${title}`)
+  const keyFor = (title: string): string => `monument-lists:${config.wiki}:${title}`
+  const store = storeOf(storage, keyFor(title))
   const written = layoutOf(config)
 
   /** One value, as its parts change together: a step back brings all of them back. */
@@ -248,6 +273,10 @@ export function useList(
   const found = shallowRef(false)
   const outcome = shallowRef<SaveOutcome>()
   const failure = shallowRef<{ code?: string } | null>(null)
+  const away = shallowRef<Away>()
+  /** The page is protected from the edits of the account that reads it. */
+  const locked = shallowRef(false)
+  const meanwhile = shallowRef<Meanwhile>()
   const storageFailed = shallowRef(false)
   const versionsUnused = shallowRef(false)
   /** What has been looked up for the checks. */
@@ -375,14 +404,56 @@ export function useList(
     if (!gone) storageFailed.value = true
   }
 
+  /** The page is no longer the list that was opened: what was read before stays as it was. */
+  function leave(to: Away, anew: boolean): Read {
+    // Of a page that was saved the changes are done with.
+    if (anew) put({ base: undefined, entries: [], mends: [] })
+    away.value = to
+    failure.value = null
+    status.value = base.value ? 'ready' : 'failed'
+    return 'away'
+  }
+
+  /** Whether changes of another tab, told here, are still to be saved. */
+  async function isUnsaved(one: Apart, reading: WikiApi, fresh: Revision, page: Page): Promise<boolean> {
+    if (!one.other || one.rest.length > 0) return true
+    const own = base.value
+    const groups = one.groups.map(group =>
+      own && group.revision === own.revision.id ? { ...group, page: own.read } : group
+    )
+    try {
+      const { read, apart } = await readGroups(reading, title, config, fresh, page, groups)
+      const made = reapplyGroups({ page, first: 0 }, read, config, written, () => 0)
+      return [apart, made.entries, made.pending, made.mends, made.lost].some(all => all.length > 0)
+    } catch {
+      return true
+    }
+  }
+
   /** Reads the newest revision and carries the changes to it. `anew` takes it in any case. */
   async function load(anew = false): Promise<Read | undefined> {
     const run = ++reads
     status.value = 'loading'
     try {
-      const fresh = await readRevision(apis.list, title)
-      if (run !== reads) return undefined
       const current = base.value
+      const number = current?.revision.page ?? opened
+      let now: Now
+      try {
+        now = await readNow(apis.list, title, number)
+      } catch (error) {
+        if (run !== reads || codeOf(error) !== 'missingtitle') throw error
+        return leave({ kind: 'deleted' }, anew)
+      }
+      if (run !== reads) return undefined
+      const { revision: fresh, redirect, remade } = now
+      // Asked by its title, a page may have it written otherwise.
+      if (number && !remade && fresh.title !== (current?.revision.title ?? title)) {
+        const kept = store.copyTo(keyFor(fresh.title))
+        return leave({ kind: 'moved', title: fresh.title, kept }, anew)
+      }
+      if (redirect) return leave({ kind: 'redirect' }, anew)
+      away.value = undefined
+      locked.value = now.locked ?? false
       if (!anew && current && current.revision.id === fresh.id) {
         const unanswered = sent.value
         const arrival = unanswered && (await arrivalOf(apis.list, title, config, unanswered, fresh))
@@ -406,12 +477,20 @@ export function useList(
       const page = readPage(fresh.text, config.templates)
       /** What the wiki itself answered with is its failure, not the record's. */
       let refused: unknown
+      const asked = new Map<string, Promise<unknown>>()
       const reading: WikiApi = {
-        get: params =>
-          apis.list.get(params).catch((error: unknown) => {
-            refused = error
-            throw error
-          }),
+        // What is asked of the changes of another tab was mostly asked of one's own.
+        get: params => {
+          const of = JSON.stringify(params)
+          const answer =
+            asked.get(of) ??
+            apis.list.get(params).catch((error: unknown) => {
+              refused = error
+              throw error
+            })
+          asked.set(of, answer)
+          return answer
+        },
         post: params => apis.list.post(params),
         edit: params => apis.list.edit(params)
       }
@@ -438,7 +517,10 @@ export function useList(
           groups,
           about?.text
         )
+        const known = kept.apart ?? []
+        const unsaved = await Promise.all(known.map(one => isUnsaved(one, reading, fresh, page)))
         if (run !== reads) return undefined
+        kept.apart = known.filter((_, at) => unsaved[at])
         if (carried.arrived && arrival?.kind !== 'arrived') {
           arrival = { kind: 'arrived', revision: fresh.id }
         }
@@ -458,6 +540,8 @@ export function useList(
         void rows.value
         void findings.value
         setApart(still(carried.apart))
+        meanwhile.value =
+          carried.savers && !arrived ? { ...carried.savers, ...(remade && { remade }) } : undefined
         if (arrival && about) {
           const late = { ...about, verdict: 'late' as const, ...(more.length > 0 && { beyond: more }) }
           if (arrived) doubt.value = left ? late : undefined
@@ -479,11 +563,12 @@ export function useList(
           // The page has every change already: kept longer, they would be asked about again.
           if (!store.remove()) storageFailed.value = true
         }
-        return arrived && !left ? 'arrived' : 'moved'
+        return arrived && !left ? 'arrived' : 'newer'
       } catch (error) {
         if (run !== reads) return undefined
         if (error === refused || error instanceof WikiError) throw error
         // Whatever is wrong with the changes, the list opens, and they are told beside it.
+        meanwhile.value = undefined
         take(fresh, page, [], before)
         setApart(
           groups
@@ -492,7 +577,7 @@ export function useList(
         )
         if (about) doubt.value = { text: about.text, revision: about.revision, verdict: 'unknown' }
         unsettle()
-        return 'moved'
+        return 'newer'
       }
     } catch (error) {
       if (run !== reads) return undefined
@@ -572,7 +657,10 @@ export function useList(
   )
 
   const editable = (): Base | undefined =>
-    status.value === 'ready' && sent.value === undefined ? base.value : undefined
+    // Of a page that has another title now, more changes would be kept where nobody finds them.
+    status.value === 'ready' && sent.value === undefined && away.value?.kind !== 'moved'
+      ? base.value
+      : undefined
 
   function act(next: Partial<Work>): void {
     const before = work.value
@@ -1106,7 +1194,9 @@ export function useList(
 
   /** The page has moved on, or so the wiki says: it is read anew. */
   async function stale(): Promise<SaveOutcome> {
-    return (await load()) === 'arrived' ? outcome.value! : { kind: 'stale' }
+    const read = await load()
+    if (read === 'arrived') return outcome.value!
+    return { kind: read === 'away' ? 'away' : 'stale' }
   }
 
   async function attempt(summaryText: string, shown?: Shown): Promise<SaveOutcome> {
@@ -1114,7 +1204,8 @@ export function useList(
       const read = await load()
       if (read === undefined) return { kind: 'failed', code: failure.value?.code }
       if (read === 'arrived') return outcome.value!
-      if (read === 'moved') return { kind: 'stale' }
+      if (read === 'newer') return { kind: 'stale' }
+      if (read === 'away') return { kind: 'away' }
     }
     const sheet = base.value!
     if (pending.value.length > 0) return { kind: 'conflicts' }
@@ -1204,6 +1295,10 @@ export function useList(
     outcome,
     /** Why the last reading of the page failed. */
     failure,
+    away,
+    locked,
+    /** Who saved the page since the changes were made on it, where somebody did. */
+    meanwhile,
     /** True from a save whose answer was lost until the page has been read again. */
     uncertain: computed(() => sent.value !== undefined),
     /** Of a save found late: what it held that the list had no more. */

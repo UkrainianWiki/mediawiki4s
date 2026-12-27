@@ -4,7 +4,13 @@
 import type { ListConfig } from '../../config/lists.ts'
 import { rowRules } from '../../config/lists.ts'
 import { WikiError, type WikiApi } from '../wiki/api.ts'
-import { readRevision, revisionsBetween, savesSince, type Revision } from '../wiki/pages.ts'
+import {
+  readRevision,
+  revisionsBetween,
+  savesSince,
+  type Revision,
+  type Savers
+} from '../wiki/pages.ts'
 import type { Change, Layout } from '../wikitext/change.ts'
 import { carried, mendedText, occurrences, type Mend } from '../wikitext/mend.ts'
 import { readPage, type Page } from '../wikitext/page.ts'
@@ -104,7 +110,7 @@ export async function arrivalOf(
   for (const { id } of sent.left ? named : []) {
     let text
     try {
-      text = (await readRevision(api, title, id)).text
+      text = (await readRevision(api, id)).text
     } catch (error) {
       if (error instanceof WikiError) continue
       throw error
@@ -160,7 +166,8 @@ const unreadable = ['texthidden', 'nosuchrevid', 'missingtitle', 'invalidtitle']
 /**
  * Reads what carrying these changes to `fresh` takes. `arrived` says that the text of an unanswered
  * save is that of `fresh` or of a version before it; `apart` are the changes that cannot be
- * carried: their revision cannot be read, or has not what they name.
+ * carried: their revision cannot be read, or has not what they name. `savers` are those who saved
+ * since the oldest revision that the changes were made on.
  */
 export async function readGroups(
   api: WikiApi,
@@ -170,16 +177,18 @@ export async function readGroups(
   page: Page,
   groups: Held[],
   sent?: string
-): Promise<{ read: Carried[]; arrived: boolean; apart: Group[] }> {
+): Promise<{ read: Carried[]; arrived: boolean; apart: Group[]; savers?: Savers }> {
   const pageOf = (text: string): Page => readPage(text, config.templates)
   const read: Carried[] = []
   const apart: Group[] = []
+  let oldest = Infinity
+  let savers: Savers | undefined
   let arrived = sent !== undefined && sameText(fresh.text, sent)
   const pageAt = async (revision: number): Promise<Page | undefined> => {
     if (revision === fresh.id) return page
     if (revision === 0) return undefined
     try {
-      const found = await readRevision(api, title, revision)
+      const found = await readRevision(api, revision)
       return found.title === fresh.title ? pageOf(found.text) : undefined
     } catch (error) {
       if (error instanceof WikiError && unreadable.includes(error.code)) return undefined
@@ -201,15 +210,22 @@ export async function readGroups(
       apart.push({ revision, changes: changes.filter(change => !fitting.includes(change)) })
       if (fitting.length === 0 && mends.length === 0) continue
     }
-    const same = revision === fresh.id
-    const versions = same ? [] : await revisionsBetween(api, title, revision, fresh.id)
+    let versions: Revision[] | null = []
+    if (revision !== fresh.id) {
+      const found = await revisionsBetween(api, title, revision, fresh.id)
+      versions = found.versions
+      if (revision < oldest) {
+        oldest = revision
+        savers = found.savers
+      }
+    }
     if (sent !== undefined) {
       arrived ||= versions?.some(version => sameText(version.text, sent)) ?? false
     }
     const between = versions?.map(version => pageOf(version.text)) ?? null
     read.push({ revision, old, mends, changes: fitting, between })
   }
-  return { read, arrived, apart }
+  return { read, arrived, apart, ...(savers && { savers }) }
 }
 
 /** A conflict with the values that its change was made over. */

@@ -12,6 +12,7 @@ import { titleOf } from '../state/review.ts'
 import type { Choice, ListConflict, Resolution, useList } from '../state/useList.ts'
 import type { Change } from '../wikitext/change.ts'
 import { columnsOf, monumentOf } from '../fields.ts'
+import SaversLine from './SaversLine.vue'
 import RowsCompare, { type ComparedRow } from './RowsCompare.vue'
 
 const props = defineProps<{
@@ -441,6 +442,7 @@ function toOther(change: Change): void {
       <p class="ml-conflicts__did">
         <b>{{ did }}</b>
       </p>
+      <SaversLine v-if="list.meanwhile.value" :meanwhile="list.meanwhile.value" />
       <p class="ml-conflicts__why">{{ why }}</p>
       <div v-if="brokenBeside !== undefined" class="ml-conflicts__beside">
         <p>{{ msg('conflicts-beside-broken', numberOfRow(brokenBeside)) }}</p>

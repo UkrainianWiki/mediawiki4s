@@ -45,6 +45,7 @@ export interface Mw {
       next?: string
     ): HTMLElement | null
     addCSS(css: string): void
+    getUrl(page: string, params?: Record<string, string>): string
   }
   msg(key: string, ...values: unknown[]): string
   notify(text: string, options?: NotifyOptions): PromiseLike<{ close(): void }>

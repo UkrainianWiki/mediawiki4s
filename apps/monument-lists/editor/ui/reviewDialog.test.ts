@@ -106,7 +106,7 @@ describe('the window of the changes', () => {
       assertuser: 'ExampleUser'
     })
     expect(shownText()).toContain('The page is saved.')
-    expect(dialog()!.querySelector('a')!.getAttribute('href')).toMatch(/Special:Diff\/\d+$/)
+    expect(dialog()!.querySelector('a')!.getAttribute('href')).toMatch(/^\/made-up\/Special:Diff\/\d+$/)
     expect(shownText()).toContain('Mill → Water mill')
     expect(button('Save')).toBeUndefined()
     // The pressed button is gone: the focus is on what came of it.
@@ -159,8 +159,8 @@ describe('the window of the changes', () => {
     await review()
     wiki.change(title, old => old.replace('Church', 'Chapel'))
     await press('Save')
-    expect(shownText()).toContain('Somebody saved the page meanwhile.')
-    expect(dialog()!.querySelector('[role="status"]')!.textContent).toContain('Somebody saved')
+    expect(shownText()).toContain('The page was changed meanwhile: ExampleOther.')
+    expect(dialog()!.querySelector('[role="status"]')!.textContent).toContain('changed meanwhile: ExampleOther')
     expect(sent).toEqual([])
     // The window goes on with the page as it is now, its difference too.
     expect(dialog()!.querySelector('.ml-review__lines')).not.toBeNull()

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { edit, get, scripted } from '../testing/wiki.ts'
 import { WikiError, type Params, type WikiApi } from './api.ts'
 import {
-  latestRevision,
+  readNow,
   readRevision,
   revisionsBetween,
   save,
@@ -13,28 +13,82 @@ import {
 
 const title = 'Project:List'
 const slot = (content: string) => ({ main: { content } })
-const pageAnswer = (...revisions: object[]) => ({ query: { pages: [{ title, revisions }] } })
+const pageid = 101
+const pageAnswer = (...revisions: object[]) => ({
+  query: { pages: [{ pageid, title, revisions }] }
+})
+const missing = { query: { pages: [{ title, missing: true }] } }
+const gone = { query: { pages: [{ pageid, missing: true }] } }
 
-const newest: Params = { action: 'query', prop: 'revisions', titles: title, rvprop: 'ids' }
+const newest: Params = { action: 'query', prop: 'info', pageids: pageid }
+const newestIs = (lastrevid: number, more = {}) =>
+  get(newest, { query: { pages: [{ pageid, title, lastrevid, ...more }] } })
+const now: Params = {
+  action: 'query',
+  prop: 'revisions|info',
+  rvprop: 'ids|content',
+  rvslots: 'main',
+  inprop: 'protection',
+  intestactions: 'edit'
+}
 const content = { prop: 'revisions', rvprop: 'ids|content', rvslots: 'main' }
 
 describe('reading', () => {
-  test('the newest revision', async () => {
-    const api = scripted(
-      get(
-        { action: 'query', titles: title, ...content },
-        pageAnswer({ revid: 7001, slots: slot('text') })
-      )
-    )
-    expect(await readRevision(api, title)).toEqual({ title, id: 7001, text: 'text' })
+  const read = { revid: 7001, slots: slot('text') }
+  const revision = { title, page: pageid, id: 7001, text: 'text' }
+  const answer = (more = {}) => ({
+    query: {
+      pages: [{ pageid, title, revisions: [read], protection: [], actions: { edit: true }, ...more }]
+    }
+  })
+
+  test('the page as it is now, by its title where its id is not known yet', async () => {
+    const api = scripted(get({ ...now, titles: title }, answer()))
+    expect(await readNow(api, title)).toEqual({ revision })
     api.done()
+  })
+
+  test('the page by its id: under another title, and turned into a redirect', async () => {
+    const api = scripted(
+      get({ ...now, pageids: pageid }, answer({ title: 'Project:Moved' })),
+      get({ ...now, pageids: pageid }, answer({ redirect: true }))
+    )
+    expect((await readNow(api, title, pageid)).revision.title).toBe('Project:Moved')
+    expect(await readNow(api, title, pageid)).toEqual({ revision, redirect: true })
+    api.done()
+  })
+
+  test('a page made anew under the title, and none', async () => {
+    const other = answer({ pageid: 102 })
+    const api = scripted(
+      get({ ...now, pageids: pageid }, gone),
+      get({ ...now, titles: title }, other),
+      get({ ...now, pageids: pageid }, gone),
+      get({ ...now, titles: title }, missing)
+    )
+    expect(await readNow(api, title, pageid)).toEqual({
+      revision: { ...revision, page: 102 },
+      remade: true
+    })
+    await expect(readNow(api, title, pageid)).rejects.toMatchObject({ code: 'missingtitle' })
+    api.done()
+  })
+
+  test('that the page is protected from the reader, and only then', async () => {
+    const protection = [{ type: 'edit', level: 'sysop', expiry: 'infinity' }]
+    const told = async (more: object) =>
+      readNow(scripted(get({ ...now, titles: title }, answer(more))), title)
+    expect(await told({ protection, actions: { edit: false } })).toEqual({ revision, locked: true })
+    expect(await told({ protection })).toEqual({ revision })
+    // Blocked, for one: that is told at a save, in the wiki's words.
+    expect(await told({ actions: { edit: false } })).toEqual({ revision })
   })
 
   test('a revision by its id', async () => {
     const api = scripted(
       get({ action: 'query', revids: 7000, ...content }, pageAnswer({ revid: 7000, slots: slot('') }))
     )
-    expect(await readRevision(api, title, 7000)).toEqual({ title, id: 7000, text: '' })
+    expect(await readRevision(api, 7000)).toEqual({ title, page: pageid, id: 7000, text: '' })
     api.done()
   })
 
@@ -44,29 +98,20 @@ describe('reading', () => {
     ['another wiki’s title', { query: { interwiki: [{ title: 'de:x' }] } }, 'invalidtitle'],
     ['a special page', { query: { pages: [{ title: 'Special:X', special: true }] } }, 'specialpage']
   ])('%s fails with a code', async (_, answer, code) => {
-    const error = await latestRevision(scripted(get(newest, answer)), title).catch((e: unknown) => e)
+    const api = scripted(get({ ...now, titles: title }, answer))
+    const error = await readNow(api, title).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(WikiError)
     expect(error).toMatchObject({ code })
   })
 
-  test('the number of the newest revision', async () => {
-    const api = scripted(get(newest, pageAnswer({ revid: 7002 })))
-    expect(await latestRevision(api, title)).toBe(7002)
-    api.done()
-  })
-
-  test('a page, a revision or a text that is not there fails with its code', async () => {
-    const missing = { query: { pages: [{ title, missing: true }] } }
+  test('a revision or a text that is not there fails with its code', async () => {
     const bad = { query: { badrevids: { '1': { revid: 1 } } } }
     const hidden = pageAnswer({ revid: 2, slots: { main: { texthidden: true } } })
-    await expect(latestRevision(scripted(get(newest, missing)), title)).rejects.toMatchObject({
-      code: 'missingtitle'
-    })
     const byId = (id: number) => ({ action: 'query', revids: id, ...content })
-    await expect(readRevision(scripted(get(byId(1), bad)), title, 1)).rejects.toMatchObject({
+    await expect(readRevision(scripted(get(byId(1), bad)), 1)).rejects.toMatchObject({
       code: 'nosuchrevid'
     })
-    await expect(readRevision(scripted(get(byId(2), hidden)), title, 2)).rejects.toMatchObject({
+    await expect(readRevision(scripted(get(byId(2), hidden)), 2)).rejects.toMatchObject({
       code: 'texthidden'
     })
   })
@@ -77,11 +122,12 @@ describe('the revisions between two', () => {
     action: 'query',
     prop: 'revisions',
     titles: title,
-    rvprop: 'ids',
+    rvprop: 'ids|user|sha1',
     rvdir: 'newer',
     rvstartid: 10,
     rvendid: 20,
-    rvlimit: 53
+    rvlimit: 53,
+    meta: 'userinfo'
   }
   const revisionIds = (...all: number[]) => pageAnswer(...all.map(revid => ({ revid })))
 
@@ -95,10 +141,10 @@ describe('the revisions between two', () => {
       }),
       get({ ...texts, rvcontinue: '15', continue: '||' }, pageAnswer({ revid: 15, slots: slot('b') }))
     )
-    expect(await revisionsBetween(api, title, 10, 20)).toEqual([
-      { title, id: 12, text: 'a' },
-      { title, id: 15, text: 'b' },
-      { title, id: 17, text: 'c' }
+    expect((await revisionsBetween(api, title, 10, 20)).versions).toEqual([
+      { title, page: pageid, id: 12, text: 'a' },
+      { title, page: pageid, id: 15, text: 'b' },
+      { title, page: pageid, id: 17, text: 'c' }
     ])
     api.done()
   })
@@ -114,13 +160,13 @@ describe('the revisions between two', () => {
         )
       )
     )
-    expect(await revisionsBetween(api, title, 10, 20)).toBeNull()
+    expect((await revisionsBetween(api, title, 10, 20)).versions).toBeNull()
     api.done()
   })
 
   test('are none when the two follow each other', async () => {
     const api = scripted(get(ids, revisionIds(10, 20)))
-    expect(await revisionsBetween(api, title, 10, 20)).toEqual([])
+    expect((await revisionsBetween(api, title, 10, 20)).versions).toEqual([])
     api.done()
   })
 
@@ -135,27 +181,98 @@ describe('the revisions between two', () => {
         pageAnswer(...inner.map(revid => ({ revid, slots: slot('t') })))
       )
     )
-    expect(await revisionsBetween(api, title, 10, 20)).toHaveLength(50)
+    expect((await revisionsBetween(api, title, 10, 20)).versions).toHaveLength(50)
     api.done()
   })
 
   test('are not fetched when there are more', async () => {
     const one = scripted(get(ids, revisionIds(10, ...between(51), 20)))
-    expect(await revisionsBetween(one, title, 10, 20)).toBeNull()
+    expect((await revisionsBetween(one, title, 10, 20)).versions).toBeNull()
     one.done()
     const more = { ...revisionIds(10, ...between(52)), continue: { rvcontinue: 'x' } }
     const many = scripted(get(ids, more))
-    expect(await revisionsBetween(many, title, 10, 20)).toBeNull()
+    expect((await revisionsBetween(many, title, 10, 20)).versions).toBeNull()
     many.done()
   })
 })
 
+describe('who saved between two revisions', () => {
+  type By = { user?: string; userhidden?: true; sha1hidden?: true }
+  const saversOf = async (revisions: (By & { revid: number })[], more = false, name = 'ExampleUser') => {
+    const api = scripted(
+      get(
+        {
+          action: 'query',
+          prop: 'revisions',
+          titles: title,
+          rvprop: 'ids|user|sha1',
+          rvdir: 'newer',
+          rvstartid: 10,
+          rvendid: 12,
+          rvlimit: 53,
+          meta: 'userinfo'
+        },
+        {
+          query: { pages: [{ pageid, title, revisions }], userinfo: { id: 7, name } },
+          ...(more && { continue: { rvcontinue: 'x' } })
+        }
+      ),
+      ...(revisions.length > 2 && !more
+        ? [
+            get(
+              { action: 'query', revids: '11', ...content },
+              pageAnswer({ revid: 11, slots: slot('t') })
+            )
+          ]
+        : [])
+    )
+    return (await revisionsBetween(api, title, 10, 12)).savers
+  }
+  const begun = { revid: 10, user: 'ExampleBefore' }
+
+  test('is each account once, as the wiki names it, and not who made the first', async () => {
+    const found = await saversOf([
+      begun,
+      { revid: 11, user: 'ExampleOther' },
+      { revid: 12, user: '192.0.2.7' }
+    ])
+    expect(found).toEqual({ from: 10, to: 12, names: ['ExampleOther', '192.0.2.7'], all: true })
+    const twice = await saversOf([
+      begun,
+      { revid: 11, user: 'ExampleOther' },
+      { revid: 12, user: 'ExampleOther' }
+    ])
+    expect(twice.names).toEqual(['ExampleOther'])
+  })
+
+  test('tells the reader and a hidden name apart from the names', async () => {
+    const found = await saversOf([
+      begun,
+      { revid: 11, user: 'ExampleUser' },
+      { revid: 12, userhidden: true }
+    ])
+    expect(found).toMatchObject({ names: [], own: true, hidden: true })
+  })
+
+  test('has no first revision to compare with where that is gone, or its text hidden', async () => {
+    const gone = await saversOf([{ revid: 12, user: 'ExampleOther' }])
+    expect(gone).toEqual({ to: 12, names: ['ExampleOther'], all: true })
+    const hidden = await saversOf([{ ...begun, sha1hidden: true }, { revid: 12, user: 'ExampleOther' }])
+    expect(hidden.from).toBeUndefined()
+  })
+
+  test('says that there are more than were listed', async () => {
+    const found = await saversOf([begun, { revid: 11, user: 'ExampleOther' }], true)
+    expect(found).toMatchObject({ names: ['ExampleOther'], all: false })
+  })
+})
+
 describe('saving', () => {
-  const base: Revision = { title, id: 7001, text: 'old' }
-  const asked = get(newest, pageAnswer({ revid: 7001 }))
+  const base: Revision = { title, page: pageid, id: 7001, text: 'old' }
+  const asked = newestIs(7001)
   const sent: Params = {
     action: 'edit',
-    title,
+    pageid,
     text: 'new',
     summary: 'a summary',
     baserevid: 7001,
@@ -171,8 +288,12 @@ describe('saving', () => {
     api.done()
   })
 
-  test('is stale when another revision is the newest, and sends nothing', async () => {
-    const api = scripted(get(newest, pageAnswer({ revid: 7005 })))
+  test.each([
+    ['another revision is the newest', newestIs(7005)],
+    ['the page has another title', newestIs(7001, { title: 'Project:Moved' })],
+    ['the page is gone', get(newest, gone)]
+  ])('is stale when %s, and sends nothing', async (_, answered) => {
+    const api = scripted(answered)
     expect(await saving(api)).toEqual({ kind: 'stale' })
     api.done()
   })
@@ -213,11 +334,14 @@ describe('saving', () => {
     expect(await saving(api)).toEqual({ kind: 'unchanged' })
   })
 
-  test('is stale on an edit conflict', async () => {
-    const api = failing(new WikiError('editconflict', 'Edit conflict.'))
-    expect(await saving(api)).toEqual({ kind: 'stale' })
-    api.done()
-  })
+  test.each(['editconflict', 'nosuchpageid', 'missingtitle', 'pagedeleted'])(
+    'is stale when the page is another by the time of the edit: %s',
+    async code => {
+      const api = failing(new WikiError(code, 'No.'))
+      expect(await saving(api)).toEqual({ kind: 'stale' })
+      api.done()
+    }
+  )
 
   test.each(['blocked', 'protectedpage', 'abusefilter-disallowed', 'assertuserfailed', 'other'])(
     'is refused with the wiki’s message: %s',
@@ -235,12 +359,6 @@ describe('saving', () => {
     const listed = { result: 'Failure', code: 'spam', info: '<b>Listed</b> link' }
     const other = scripted(asked, edit(sent, { edit: listed }))
     expect(await saving(other)).toEqual({ kind: 'refused', code: 'spam', message: 'Listed link' })
-  })
-
-  test('is refused when the page is gone', async () => {
-    const api = scripted(get(newest, { query: { pages: [{ title, missing: true }] } }))
-    expect(await saving(api)).toMatchObject({ kind: 'refused', code: 'missingtitle' })
-    api.done()
   })
 
   test('rejects without an answer, saying the outcome is unknown, and does not send again', async () => {
@@ -262,12 +380,11 @@ describe('saving', () => {
 })
 
 describe('a save with a tag and as an account', () => {
-  const base = { title: 'List', id: 7001, text: 'old' }
-  const newest = { action: 'query', prop: 'revisions', titles: 'List', rvprop: 'ids' }
-  const asked = get(newest, { query: { pages: [{ title: 'List', revisions: [{ revid: 7001 }] }] } })
+  const base = { title, page: pageid, id: 7001, text: 'old' }
+  const asked = newestIs(7001)
   const sent = {
     action: 'edit',
-    title: 'List',
+    pageid,
     text: 'new',
     summary: 's',
     baserevid: 7001,

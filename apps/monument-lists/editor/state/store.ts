@@ -14,6 +14,12 @@ export interface InStore {
 /** What a write has found of another tab's: what it set apart, and the notes dropped there. */
 export type Told = (found: Apart[], gone: Apart[]) => void
 
+/**
+ * What became of a record for the page's new title: there was none, it is there, it stands beside
+ * changes that were kept there already, or it could not be put there.
+ */
+export type Copied = 'none' | 'copied' | 'beside' | 'not'
+
 const textOf = (one: unknown): string => JSON.stringify(one)
 
 /** The changes of a record as it was made on them: of its own group, held and lost. */
@@ -160,6 +166,40 @@ export function storeOf(storage: Storage, key: string) {
     }
   }
 
+  /** Keeps the record under another key too, beside what is there, which stays as it is. */
+  function copyTo(other: string): Copied {
+    try {
+      const text = storage.getItem(place())
+      if (text === null) return 'none'
+      const there = storage.getItem(other)
+      if (there === null || there === text) {
+        storage.setItem(other, text)
+        return 'copied'
+      }
+      const [ours, theirs] = [readRecord(text), readRecord(there)]
+      if (!('stored' in ours) || !('stored' in theirs)) return 'not'
+      const { drafts = [], apart = [] } = ours.stored
+      const groups = groupsOf(ours.stored).flatMap(({ revision, changes, mends = [] }) =>
+        changes.length + mends.length === 0
+          ? []
+          : [{ revision, changes, ...(mends.length > 0 && { mends }) }]
+      )
+      const own = { groups, rest: drafts.map(draft => draft.text) }
+      const had = theirs.stored.apart ?? []
+      const seen = new Set(had.map(textOf))
+      const added = [own, ...apart].filter(
+        one => one.groups.length + one.rest.length > 0 && !seen.has(textOf(one))
+      )
+      if (added.length > 0) {
+        const all = { version, ...theirs.stored, apart: [...had, ...added] }
+        storage.setItem(other, JSON.stringify(all))
+      }
+      return 'beside'
+    } catch {
+      return 'not'
+    }
+  }
+
   /** Removes the record of a newer editor, as the person asks: that which was told, no later one. */
   function dropNewer(): boolean {
     try {
@@ -170,5 +210,5 @@ export function storeOf(storage: Storage, key: string) {
     }
   }
 
-  return { read, write, remove, dropNewer }
+  return { read, write, remove, copyTo, dropNewer }
 }

@@ -20,14 +20,21 @@ import { useMessages } from '../i18n/messages.ts'
 import { inLine, reviewOf, titleOf, type FieldChange, type Named, type ReviewItem } from '../state/review.ts'
 import { longest, summaryToSend } from '../state/summary.ts'
 import type { ListFinding } from '../state/findings.ts'
-import type { SaveOutcome, useList } from '../state/useList.ts'
+import type { Meanwhile, SaveOutcome, useList } from '../state/useList.ts'
 import { account, compare, type Apis, type DiffLine } from '../wiki/lookups.ts'
+import { saversBetween } from '../wiki/pages.ts'
 import type { Unmeant } from '../damage.ts'
 import ArrivalNote from './ArrivalNote.vue'
+import AsText from './AsText.vue'
 import { choicesIn } from './columns.ts'
+import { useEditor } from './context.ts'
 import { labelOf } from '../fields.ts'
 import type { Draft } from './drafts.ts'
 import { findingText } from './notes.ts'
+import { pageNote } from './pageNote.ts'
+import PageNote from './PageNote.vue'
+import { saversText } from './savers.ts'
+import SaversLine from './SaversLine.vue'
 
 const props = defineProps<{
   open: boolean
@@ -50,6 +57,7 @@ const emit = defineEmits<{
 }>()
 
 const msg = useMessages()
+const { address } = useEditor()
 
 const switchKey = 'monument-lists:show-diff'
 function remembered(): boolean {
@@ -130,6 +138,9 @@ const revision = computed(() => props.list.revision.value?.id)
 const text = computed(() => (props.open ? props.list.diff() : ''))
 
 const result = shallowRef<SaveOutcome>()
+/** Those whose edits the wiki merged with the one saved. */
+const merged = shallowRef<Meanwhile>()
+const moved = computed(() => props.list.away.value?.kind === 'moved')
 const saving = ref(false)
 const arrival = computed(() => props.list.arrival.value)
 /** Whether an edit was sent to the wiki since the window was opened. */
@@ -159,7 +170,7 @@ watch(
   () => props.open,
   open => {
     if (!open) return
-    result.value = saved.value = undefined
+    result.value = saved.value = merged.value = undefined
     anew.value = sentAway.value = looked.value = false
     shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
     void askAccount()
@@ -212,6 +223,7 @@ const off = computed(
     saving.value ||
     props.list.status.value !== 'ready' ||
     props.list.uncertain.value ||
+    moved.value ||
     stopping.value.length > 0 ||
     conflicts.value.length > 0 ||
     props.list.count.value === 0 ||
@@ -241,13 +253,27 @@ async function save(): Promise<void> {
   if (outcome.kind === 'changed') anew.value = true
   // What the next save would send is what is on the screen now.
   shown = revision.value === undefined ? undefined : { revision: revision.value, text: text.value }
+  if (outcome.kind === 'saved' && outcome.over !== undefined) {
+    // Without an answer it is told without names.
+    merged.value = await saversBetween(
+      props.apis.list,
+      props.title,
+      sent.revision,
+      outcome.over
+    ).catch(() => undefined)
+  }
 }
 
 /** Not where the one who saved meanwhile was the person, which the note of the arrival tells. */
 const stale = computed(() => result.value?.kind === 'stale' && arrival.value !== 'late')
-const staleWords = computed(() =>
-  msg(props.list.failure.value ? 'review-stale-unread' : 'review-stale')
+/** Told by names where the page was read anew, and the wiki said who saved it. */
+const others = computed(() =>
+  stale.value && !props.list.failure.value ? props.list.meanwhile.value : undefined
 )
+const staleWords = computed(() => {
+  if (props.list.failure.value) return msg('review-stale-unread')
+  return msg(others.value ? 'review-stale-read' : 'review-stale')
+})
 
 /** What is said aloud of the save; an error says itself. */
 const announced = computed(() => {
@@ -256,7 +282,9 @@ const announced = computed(() => {
   const kind = result.value?.kind
   if (kind === 'saved') return msg('review-saved')
   if (kind === 'unchanged') return msg('review-unchanged')
-  return stale.value ? staleWords.value : ''
+  if (kind === 'away') return pageNote(msg, props.list).join(' ')
+  if (!stale.value) return ''
+  return others.value ? `${saversText(msg, others.value)} ${staleWords.value}` : staleWords.value
 })
 
 // The button that was pressed may go with its outcome, and the focus would be nowhere.
@@ -283,7 +311,8 @@ const refusal = computed(() => {
   const made = result.value
   if (made?.kind !== 'refused') return ''
   if (made.code === 'captcha') return msg('review-captcha')
-  if (made.code === 'ratelimited') return msg('review-busy')
+  // A limit of the account's own comes with the wiki's words, a wiki that is busy with none.
+  if (made.code === 'ratelimited') return msg(made.message ? 'review-too-often' : 'review-busy')
   // Some refusals come without words: the code is what there is to tell.
   const words = made.message || made.code
   if (loggedOut.has(made.code)) return msg('review-logged-out', words)
@@ -291,9 +320,8 @@ const refusal = computed(() => {
   return msg('review-refused', words)
 })
 
-const host = computed(() => `https://${props.config.wiki}`)
 const diffLink = computed(() =>
-  result.value?.kind === 'saved' ? `${host.value}/wiki/Special:Diff/${result.value.revision}` : ''
+  result.value?.kind === 'saved' ? address(`Special:Diff/${result.value.revision}`) : ''
 )
 
 const fieldLabel = (name: string): string => labelOf(props.config, name, props.language)
@@ -310,6 +338,40 @@ function value(text: string, field: string): string {
 const rowName = (row: Named): string => inLine(row) || msg('review-unnamed')
 const changedLine = ({ field, from, to }: FieldChange): string =>
   `${value(from, field)} → ${value(to, field)}`
+
+/** Whether the changes cannot be saved as things are, and trying again soon would not help. */
+const stuck = computed(() => {
+  const made = result.value
+  if (props.list.locked.value || props.list.away.value) return true
+  return made?.kind === 'refused' && made.code !== 'ratelimited' && !loggedOut.has(made.code)
+})
+/** The list below as plain text. */
+const asText = computed(() => {
+  if (!stuck.value) return ''
+  const lines = (item: ReviewItem): string[] => {
+    if (item.kind === 'mend') {
+      return [msg('review-mend'), msg('review-before'), item.from, msg('review-after-text'), item.to]
+    }
+    if (item.kind === 'group') {
+      const to = value(item.to, item.field)
+      return [
+        msg('review-group', fieldLabel(item.field), to, item.rows.length),
+        ...item.rows.map(row => `${rowName(row)}: ${value(row.from, item.field)} → ${to}`)
+      ]
+    }
+    const { row, how, fields, from, to, after } = item
+    const place = after ? msg('review-after', rowName(after)) : msg('review-first')
+    return [
+      rowName(row) + (how === 'changed' ? '' : ` (${msg(`review-${how}`)})`),
+      ...(how === 'moved' ? [`${msg('review-from-to', from!, to!)} ${place}`] : []),
+      ...fields.map(
+        one =>
+          `${fieldLabel(one.field)}: ${how === 'new' ? value(one.to, one.field) : changedLine(one)}`
+      )
+    ]
+  }
+  return listed.value.map(item => lines(item).join('\n')).join('\n\n')
+})
 /** A row whose text is not applied, as the others are told, else by its number. */
 function unfinishedName(key: number): string {
   const row = props.list.listed.value.find(one => one.key === key)
@@ -382,7 +444,10 @@ const secondary = computed(() => ({
     <div ref="outcomes" class="ml-review__outcomes" tabindex="-1">
       <CdxMessage v-if="result?.kind === 'saved'" type="success" class="ml-review__outcome">
         <p>{{ msg('review-saved') }}</p>
-        <p v-if="result.over !== undefined">{{ msg('review-merged') }}</p>
+        <template v-if="result.over !== undefined">
+          <SaversLine v-if="merged" :meanwhile="merged" />
+          <p>{{ msg(merged ? 'review-merged-by' : 'review-merged') }}</p>
+        </template>
         <p v-if="result.untagged">{{ msg('review-untagged') }}</p>
         <p>
           <a :href="diffLink" target="_blank" rel="noopener">{{ msg('review-saved-link') }}</a>
@@ -398,7 +463,8 @@ const secondary = computed(() => ({
         </ul>
       </CdxMessage>
       <CdxMessage v-if="stale" type="warning" class="ml-review__outcome">
-        {{ staleWords }}
+        <SaversLine v-if="others" :meanwhile="others" />
+        <p>{{ staleWords }}</p>
       </CdxMessage>
       <CdxMessage v-if="refusal" type="error" class="ml-review__outcome">
         <p>{{ refusal }}</p>
@@ -406,12 +472,13 @@ const secondary = computed(() => ({
           {{ msg('review-check-again') }}
         </CdxButton>
       </CdxMessage>
+      <PageNote :list="list" class="ml-review__outcome" />
+      <AsText v-if="asText" :text="asText" :lang="config.lang" />
       <ArrivalNote
         v-if="result?.kind !== 'saved'"
         class="ml-review__outcome"
         :arrival="arrival"
         :beyond="list.beyond.value"
-        :wiki="config.wiki"
         :title="title"
         @read="list.reload"
       />
