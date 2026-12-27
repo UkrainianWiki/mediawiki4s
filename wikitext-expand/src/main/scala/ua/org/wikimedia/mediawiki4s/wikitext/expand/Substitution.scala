@@ -89,7 +89,7 @@ private final class Substitution(call: Node.Template, frame: Frame):
   /** A text that a function gives to be read as a page's. */
   private def read(text: String, isPlain: Boolean): String =
     val document = Wikitext.parse(text, syntax)
-    val opened = frame.called(document, call.arguments)
+    val opened = frame.called(document, call)
     if isPlain then run.counted(text) else opened.expand(document.nodesWithoutLinks.iterator)
 
   private def page(name: String, isPlain: Boolean): Replacement =
@@ -111,11 +111,11 @@ private final class Substitution(call: Node.Template, frame: Frame):
       val reached = run.pages.template(title)
       val page = run.titles.pageTitle(reached.title)
       if frame.isOpen(page) then
-        reached.page.foreach(frame.called(_, page, call.arguments))
+        reached.page.foreach(frame.called(_, page, call))
         Marks.errorSpan(run.notice("parser-template-loop-warning", name.value))
       else
         reached.page.fold(link(name.value)): document =>
-          val opened = frame.called(document, page, call.arguments)
+          val opened = frame.called(document, page, call)
           if isPlain then run.counted(document.source) else opened.whole(document, name)
 
   private def link(name: String): String = s"[[:$name]]"

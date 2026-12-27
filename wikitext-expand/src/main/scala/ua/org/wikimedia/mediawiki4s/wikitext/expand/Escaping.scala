@@ -1,33 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.util.regex.{Matcher, Pattern}
+
 /** Texts with the characters that mean something written as codes. */
 private[expand] object Escaping:
 
   /** Many texts put in place of others in one pass, the longest first, as PHP's `strtr` does. */
   final class Replacements(pairs: (String, String)*):
-    private val byFirst: Map[Char, Vector[(String, String)]] =
-      pairs.toVector
-        .groupBy((from, _) => from.charAt(0))
-        .view
-        .mapValues(_.sortBy((from, _) => -from.length))
-        .toMap
+    private val byText = pairs.toMap
+    private val any = byText.keys.toVector.sortBy(-_.length).map(Pattern.quote).mkString("|").r
 
     def in(text: String): String =
-      if !text.exists(byFirst.contains) then text
-      else
-        val out = StringBuilder()
-        var at = 0
-        while at < text.length do
-          val found =
-            byFirst.get(text.charAt(at)).flatMap(_.find((from, _) => text.startsWith(from, at)))
-          found match
-            case Some((from, to)) =>
-              out ++= to
-              at += from.length
-            case None =>
-              out += text.charAt(at)
-              at += 1
-        out.toString
+      if pairs.isEmpty then text
+      else any.replaceAllIn(text, found => Matcher.quoteReplacement(byText(found.matched)))
 
   private val Html =
     Replacements("&" -> "&amp;", "<" -> "&lt;", ">" -> "&gt;", "\"" -> "&quot;")
@@ -39,6 +25,15 @@ private[expand] object Escaping:
 
   /** `htmlspecialchars(…)`. */
   def htmlWithApostrophe(text: String): String = HtmlWithApostrophe.in(text)
+
+  private val Bare = "&(?!(?:#[0-9]++|#[xX][0-9A-Fa-f]++|[A-Za-z][A-Za-z0-9]*+);)".r
+
+  /** The same but for what is written as a code already (`Message::escaped`). */
+  def htmlOnce(text: String): String =
+    Bare.split(text).map(codesKept).mkString("&amp;")
+
+  private def codesKept(text: String): String =
+    text.split("&", -1).map(htmlWithApostrophe).mkString("&")
 
   private val Everywhere = Replacements(
     (Vector(
@@ -107,22 +102,11 @@ private[expand] object Escaping:
     val at = text.indexOf(':')
     if at < 0 then text
     else
-      s"(?i)\\b(${java.util.regex.Pattern.quote(name)}):".r
+      s"(?i)\\b(${Pattern.quote(name)}):".r
         .replaceAllIn(
           text,
-          found => java.util.regex.Matcher.quoteReplacement(s"${found.group(1)}&#58;")
+          found => Matcher.quoteReplacement(s"${found.group(1)}&#58;")
         )
 
   /** How many bytes `text` has in UTF-8. */
-  def bytes(text: String): Long =
-    var count = 0L
-    var at = 0
-    while at < text.length do
-      val char = text.charAt(at)
-      count += (
-        if char < '\u0080' then 1
-        else if char < '\u0800' || Character.isSurrogate(char) then 2
-        else 3
-      )
-      at += 1
-    count
+  def bytes(text: String): Long = text.getBytes(UTF_8).length.toLong

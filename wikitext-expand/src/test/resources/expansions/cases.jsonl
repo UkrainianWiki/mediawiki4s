@@ -199,3 +199,6 @@
 {"id":"not-yet-9","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{MediaWiki:Sunday}}","pages":{}}
 {"id":"not-yet-10","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{meatball:A}}","pages":{"ExampleWiki:Зразок сторінки/Частина один/x":"sub","Шаблон:/x":"q","Шаблон:A":"[{{{1}}}|{{{x|d}}}]","Шаблон:Q":"{{{{{1}}}|z}}"}}
 {"id":"not-yet-11","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{#ifexist:Special:Version|y|n}}","pages":{"ExampleWiki:Зразок сторінки/y":"up","Шаблон:N":"{{#if:{{{1|}}}|y|n}}"}}
+{"id": "lines-22", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "a\n{{г}}{{г}}\n{{г|1}}\n{{ґ}}\n{{е}}{{е|1}}", "pages": {"Шаблон:Г": "{{#switch:2|#default}}", "Шаблон:Ґ": "a{{#switch:2|#default}}", "Шаблон:Е": "{{#if:1|{{#if:1|# x}}}}"}}
+{"id": "lines-23", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{г}}\n{{raw:г}}{{raw:г|1}}", "pages": {"Шаблон:Г": "{{#switch:2|#default}}", "Шаблон:Ґ": "a{{#switch:2|#default}}", "Шаблон:Е": "{{#if:1|{{#if:1|# x}}}}"}}
+{"id": "paths-4", "title": "ExampleWiki:Зразок сторінки/Частина один", "text": "{{#titleparts:#a}}|{{#titleparts: #a|1}}|{{#titleparts::#a}}|{{#titleparts: : _#a}}|{{#titleparts:_#a}}|{{#titleparts::a}}|{{#ifexist:#a|y|n}}", "pages": {}}

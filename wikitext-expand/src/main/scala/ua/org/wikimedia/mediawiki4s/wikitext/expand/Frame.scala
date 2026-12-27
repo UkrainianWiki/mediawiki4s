@@ -18,6 +18,8 @@ import Frame.*
   *   the page of this frame and of all that lead to it, which may not be put in again
   * @param title
   *   the page of this frame
+  * @param startsLine
+  *   whether what this frame gives stands first in its line
   */
 private[expand] final class Frame private (
     val run: Run,
@@ -26,12 +28,13 @@ private[expand] final class Frame private (
     arguments: Map[String, Given],
     opened: Set[PageTitle],
     title: PageTitle,
+    startsLine: Boolean,
     val depth: Int
 ):
   private val values = mutable.Map.empty[String, String]
 
   /** The texts of templates called from here without arguments, by the names they are called by. */
-  private var bare = Map.empty[PageTitle, String]
+  private var bare = Map.empty[PageTitle, String] // scalafix:ok DisableSyntax.var
 
   /** Expands the page itself; each of its calls apart from the others. */
   def page(nodes: Vector[Node]): String =
@@ -75,7 +78,7 @@ private[expand] final class Frame private (
 
   /** Whether `call` stands first in its line. */
   def isAtLineStart(call: Node): Boolean =
-    call.span.start > 0 && source.charAt(call.span.start - 1) == '\n'
+    if call.span.start == 0 then startsLine else source.charAt(call.span.start - 1) == '\n'
 
   /** Keeps a tag (`Parser::extensionSubstitution`), whose pieces MediaWiki expands one by one. */
   private def mark(tag: Node.Extension): String =
@@ -108,18 +111,26 @@ private[expand] final class Frame private (
 
   def isOpen(page: PageTitle): Boolean = opened.contains(page)
 
-  /** The frame of `document` that a call from here with `written` opens. */
-  def called(document: Document, page: PageTitle, written: Vector[Argument]): Frame =
+  /** The frame of `document`, the text of `page`, that `call` from here opens. */
+  def called(document: Document, page: PageTitle, call: Node.Template): Frame =
     val unnamed = Iterator.from(1)
-    val arguments = written.map: argument =>
+    val arguments = call.arguments.map: argument =>
       argument.name match
         case Some(name) => Php.trimmed(expand(name)) -> Given(argument.value, isNamed = true)
         case None       => unnamed.next().toString -> Given(argument.value, isNamed = false)
-    Frame(run, document.source, Some(this), arguments.toMap, opened + page, page, depth + 1)
+    Frame(
+      run,
+      document.source,
+      Some(this),
+      arguments.toMap,
+      opened + page,
+      page,
+      isAtLineStart(call),
+      depth + 1
+    )
 
   /** The same for a text that is no page's. */
-  def called(document: Document, written: Vector[Argument]): Frame =
-    called(document, title, written)
+  def called(document: Document, call: Node.Template): Frame = called(document, title, call)
 
   /** Expands `document`, which this frame was opened for. When it was called by `name` without
     * arguments, as often as it may be, the caller keeps the text.
@@ -149,7 +160,7 @@ private[expand] object Frame:
 
   def root(run: Run, source: String): Frame =
     val page = run.titles.pageTitle(run.page)
-    Frame(run, source, None, Map.empty, Set.empty, page, depth = 0)
+    Frame(run, source, None, Map.empty, Set.empty, page, startsLine = false, depth = 0)
 
   /** An argument with its name, as it is written. */
   def items(argument: Argument): Iterator[Item] =

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.util.concurrent.{Callable, Executors}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
 
@@ -65,14 +66,14 @@ class ExpanderSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read a template anew when its text has changed" in {
-    var text = "a"
+    val text = AtomicReference("a")
     val source = new PageSource:
       def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
-        titles.map(_ -> PageAnswer.Found(text, None)).toMap
+        titles.map(_ -> PageAnswer.Found(text.get, None)).toMap
       def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty
     val expander = Expander(site, source)
     expander.expand(Page, "{{A}}", Answers.saved.at).text shouldBe "a"
-    text = "b"
+    text.set("b")
     expander.expand(Page, "{{A}}", Answers.saved.at).text shouldBe "b"
   }
 

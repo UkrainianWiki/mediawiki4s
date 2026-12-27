@@ -14,5 +14,6 @@ object CompareExpansions:
     val compared = answers.pages.map(Compared.of(_, answers))
     val (waiting, whole) = compared.partition(_.waits)
     val differences = whole.flatMap(_.difference)
-    Files.writeString(Path.of(args(1)), differences.mkString("\n\n"))
-    println(s"${whole.size} compared, ${waiting.size} wait, ${differences.size} differ")
+    val counts = s"${whole.size} compared, ${waiting.size} wait, ${differences.size} differ"
+    Files.writeString(Path.of(args(1)), (counts +: differences).mkString("\n\n"))
+    println(counts) // scalafix:ok DisableSyntax.println

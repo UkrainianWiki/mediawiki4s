@@ -35,6 +35,7 @@ object Problem:
     case MessageNotKnown(key: String)
 
     /** One of the [[Limits]] was passed, by its field's name. The text has MediaWiki's notice at
-      * that place, as the wiki's would.
+      * that place, as the wiki's would; past `expensive`, `#ifexist` takes a page for a missing
+      * one, without a notice.
       */
     case OverLimit(limit: String)

@@ -7,7 +7,9 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Wikitext, WikiSyntax}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, WikiSyntax, Wikitext}
+
+import Problem.Kind
 
 /** Reads the pages that are put into others, and keeps each as long as its text stays the same. */
 private[expand] final class TemplateCache(syntax: WikiSyntax):
@@ -16,12 +18,12 @@ private[expand] final class TemplateCache(syntax: WikiSyntax):
 
   def read(title: PageTitle, text: String): Document =
     val written = Siblings.readFrom(text)
-    val kept = documents.get(title)
-    if kept != null && kept.source == written then kept
-    else
-      val document = Wikitext.parseTranscluded(written, syntax)
-      documents.put(title, document)
-      document
+    Option(documents.get(title))
+      .filter(_.source == written)
+      .getOrElse:
+        val document = Wikitext.parseTranscluded(written, syntax)
+        documents.put(title, document)
+        document
 
 /** The page that a call reached, over redirects, and what it puts in; `None` when there is none. */
 private[expand] final case class Reached(title: Title, page: Option[Document])
@@ -40,6 +42,17 @@ private[expand] final class Templates(
 
   def used(readsTime: Boolean): Used =
     Used(pages.toMap, missing.toSet, asked.keySet.toSet, readsTime)
+
+  /** Whether `title` is there, when that is known already. */
+  def askedBefore(title: Title): Option[Boolean] = asked.get(titles.pageTitle(title))
+
+  /** Whether `title` is there. */
+  def ask(title: Title): Boolean =
+    val name = titles.pageTitle(title)
+    val isThere =
+      source.exist(Vector(name)).getOrElse(name, throw Unsupported(Kind.PageNotKnown(name)))
+    asked(name) = isThere
+    isThere
 
   /** What `{{title}}` puts in (`Parser::getTemplateDom`). */
   def template(title: Title): Reached =
@@ -76,12 +89,12 @@ private[expand] final class Templates(
         case Some(PageAnswer.Missing) =>
           missing += name
           Option.when(title.ns == Namespace.MediaWiki)(message(title))
-        case None => throw Unsupported(Problem.Kind.PageNotKnown(name))
+        case None => throw Unsupported(Kind.PageNotKnown(name))
 
   /** A message that no page of the wiki changes still has its text. */
   private def message(title: Title): String =
     val key = Templates.messageKey(title.text.value)
-    site.messages.getOrElse(key, throw Unsupported(Problem.Kind.MessageNotKnown(key)))
+    site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
 
 private[expand] object Templates:
 

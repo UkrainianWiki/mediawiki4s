@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleCodec, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
 /** Reads the titles that a text of a page names (`Title::newFromText`). */
@@ -13,6 +13,8 @@ private[expand] final class Titles(codec: TitleCodec):
   def read(text: String, namespace: Namespace): Option[Title] =
     val name = LinkTarget.decoded(text)
     if name.contains(Escapes.Unreadable) then None
+    else if namespace == Namespace.Main && isSection(name) then
+      Some(Title(Namespace.Main, TitleText("")))
     else
       LinkTarget
         .titleOf(name, codec)
@@ -20,11 +22,18 @@ private[expand] final class Titles(codec: TitleCodec):
           if namespace == Namespace.Main || !isBare(title) || beginsWithColon(name) then Some(title)
           else LinkTarget.titleOf(s"${prefix(namespace)}$name", codec)
 
+  /** Whether `name` has nothing before its `#`: that is a title too, of no page. */
+  private def isSection(name: String): Boolean =
+    withoutBlanks(withoutBlanks(name).stripPrefix(":")).startsWith("#")
+
+  private def withoutBlanks(name: String): String =
+    name.dropWhile(char => char == '_' || Character.isSpaceChar(char) || char <= ' ')
+
   private def isBare(title: Title): Boolean =
     title.ns == Namespace.Main && title.interwiki.isEmpty
 
   private def beginsWithColon(name: String): Boolean =
-    name.dropWhile(char => char == '_' || Character.isSpaceChar(char)).startsWith(":")
+    withoutBlanks(name).startsWith(":")
 
   /** The name of `namespace` as the wiki writes it, empty for the main one. */
   def nameOf(namespace: Namespace): Option[String] =

@@ -4,7 +4,7 @@ import java.time.Instant
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
 
 import Problem.Kind
@@ -26,13 +26,17 @@ private[expand] final class Run(
   val marks: Marks = Marks(notices.text(_, _))
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
+  // One thread runs one expansion.
+  // scalafix:off DisableSyntax.var
   private var facts = Run.Facts(None, None)
   private var call = Span(0, 0)
   private var nodes = 0
   private var depth = 0
   private var templateBytes = 0L
   private var argumentBytes = 0L
+  private var expensive = 0
   private var readsTime = false
+  // scalafix:on DisableSyntax.var
 
   def expansion(document: Document): Expansion =
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
@@ -46,6 +50,19 @@ private[expand] final class Run(
       facts.displayTitle,
       pieces.toVector
     )
+
+  /** Whether `title` is a page, for `#ifexist`. */
+  def isThere(title: Title): Boolean =
+    if title.interwiki.isDefined || title.text.value.isEmpty then false
+    else if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
+    else
+      pages
+        .askedBefore(title)
+        .getOrElse:
+          expensive += 1
+          val isWithin = expensive <= limits.expensive
+          if !isWithin then note(Kind.OverLimit("expensive"))
+          isWithin && pages.ask(title)
 
   /** The time of the expansion. */
   def now: Instant =

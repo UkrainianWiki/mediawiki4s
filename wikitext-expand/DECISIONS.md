@@ -29,3 +29,17 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - A template may ask for the page of the wiki that it is on by `{{/a}}`: it goes by the page that is expanded, not by the template's own name, as in MediaWiki.
 - Whether a page has subpages is told by `NamespaceInfo.subpages`.
+- A tag inside `{{#tag:nowiki|…}}` is written out. MediaWiki leaves its own mark there (`UNIQ--ref-…-QINU`), which readers then see.
+
+## Numbers
+
+- `#expr`, `#ifeq` and `#switch` calculate, round, compare and write numbers as PHP 8.3 does, with 14 digits. `round` was compared with PHP's on 400,000
+  numbers and differed on one, 6.8E-299 to 310 places.
+- `sin`, `exp`, `^` and their like come from Java's `Math`, whose last digit may be another than that of the C library: the 14 digits hide it but for a
+  number that is nearly a half of the last one.
+
+## The start of a line
+
+- A call whose text begins with `{|`, `:`, `;`, `#` or `*` gets a new line before it, unless it stands first in a line. A template that is called at the
+  start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
+  wiki that turns it off gives one empty line more there.

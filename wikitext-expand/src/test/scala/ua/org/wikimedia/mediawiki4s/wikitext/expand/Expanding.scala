@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.util.regex.Pattern
+
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Expands pages of the wiki of the saved answers. */
@@ -31,10 +33,21 @@ final case class Compared(answer: Answer, ours: Expansion):
       case _: (Problem.Kind.NoFunction | Problem.Kind.NoVariable) => true
       case _                                                      => false
 
+  /** MediaWiki's text. A tag that `#tag:nowiki` was given stays a mark in it: when all around such
+    * marks is the same, the text is ours.
+    */
+  private def expanded: String =
+    val around = answer.expanded.split(MarkOfTruth, -1).toVector
+    val isOurs = around.size > 1 &&
+      around.map(Pattern.quote).mkString("(?s)", ".*?", "").r.matches(ours.text)
+    if isOurs then ours.text else answer.expanded
+
+  private def MarkOfTruth = "\u007f'\"`UNIQ-[^\u007f]*-QINU`\"'\u007f"
+
   /** What is not the same, `None` when all is. */
   def difference: Option[String] =
     val here = (ours.text, ours.defaultSort.map(Marks.removed), ours.displayTitle)
-    val theirs = (answer.expanded, answer.defaultSort.map(Marks.removed), answer.displayTitle)
+    val theirs = (expanded, answer.defaultSort.map(Marks.removed), answer.displayTitle)
     Option.unless(here == theirs):
       s"""${answer.page.id}: ${answer.page.text}
          |  pages:  ${answer.page.pages}

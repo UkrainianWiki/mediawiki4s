@@ -42,8 +42,13 @@ private[expand] final class FunctionCall(
 
   /** Argument `n`, from 0, with its name when it has one; empty when there is none. */
   def apply(n: Int): String =
-    if n == 0 then first
-    else arguments.lift(n - 1).fold("")(argument => Php.trimmed(frame.expand(argument)))
+    if n == 0 then first else Php.trimmed(whole(n))
+
+  /** Argument `n`, from 1, with the blanks around it. */
+  def whole(n: Int): String = arguments.lift(n - 1).fold("")(frame.expand)
+
+  /** Argument `n` if `holds`, else the one after it. */
+  def choice(n: Int, holds: Boolean): String = apply(if holds then n else n + 1)
 
   /** Whether there is an argument `n`. */
   def has(n: Int): Boolean = n < size
@@ -54,7 +59,8 @@ private[expand] final class FunctionCall(
 /** The parser functions by MediaWiki's ids. */
 private[expand] object Functions:
 
-  private val ById: Map[String, FunctionCall => Result] = Map.empty
+  private val ById: Map[String, FunctionCall => Result] =
+    Conditions.ById ++ Paths.ById ++ TagFunction.ById
 
   def result(id: String, call: FunctionCall): Result =
     ById.getOrElse(id, throw Unsupported(Problem.Kind.NoFunction(id)))(call)
