@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.lang.ref.WeakReference
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -40,7 +42,20 @@ class TagsOfPageSpec extends AnyFlatSpec with Matchers:
     heard(page, "G" -> "<ref>a</ref>{{NUMBEROFARTICLES}}") shouldBe Vector("b")
   }
 
-  it should "expand the text of a tag without the arguments around it" in {
+  "A tag of a call that was given up" should "not be held any longer" in {
+    val held = Held(_ => TagsOfPage.Ignored)
+    val page = "{{G}}" * 50 + "<ref>b</ref>"
+    Expander(
+      Expanding.site,
+      Expanding.templates("G" -> "<ref>a</ref>{{NUMBEROFARTICLES}}"),
+      Limits.Default,
+      Scripting.None
+    ).expand(Expanding.Page, page, Answers.saved.at, held.begin): Unit
+    held.read shouldBe 51
+    held.atEnd should be <= 2
+  }
+
+  "A reader" should "expand the text of a tag without the arguments around it" in {
     val reader = Recorded(readsList = true)
     val templates = Vector("A" -> "<ref>{{{1|none}}} {{B}}</ref><references/>", "B" -> "c")
     expansion(reader, "{{A|x}}", templates*): Unit
@@ -91,6 +106,27 @@ object TagsOfPageSpec:
       Scripting.None
     ).expand(Expanding.Page, page, Answers.saved.at, reader.begin)
     made
+
+  /** Counts the tags that are read, and those that anything still holds at the end of the page. */
+  final class Held(reader: TagPage => TagsOfPage):
+    // scalafix:off DisableSyntax.var
+    private var tags = Vector.empty[WeakReference[Tag]]
+    var atEnd: Int = 0
+    // scalafix:on DisableSyntax.var
+
+    def read: Int = tags.size
+
+    def begin(page: TagPage): TagsOfPage =
+      val inner = reader(page)
+      new TagsOfPage:
+        def read(tag: Tag): Boolean =
+          tags :+= WeakReference(tag)
+          inner.read(tag)
+        def undo(): () => Unit = inner.undo()
+        def ended(): Unit =
+          System.gc()
+          atEnd = tags.count(one => Option(one.get).isDefined)
+          inner.ended()
 
   /** Notes the `<ref>`s, and expands their texts at a `<references>` or at the page's end. */
   private final class Recorded(

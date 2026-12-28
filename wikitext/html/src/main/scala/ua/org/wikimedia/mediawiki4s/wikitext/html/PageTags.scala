@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
-import java.util.IdentityHashMap
 import java.util.regex.Pattern
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
@@ -22,10 +21,10 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
 
   /** What stands for each tag in the page. */
-  private val results = IdentityHashMap[Tag, Vector[Part]]
+  private val results = ByIdentity[Vector[Part]]
 
-  /** The prints of what tags and items show, and of the texts that were compared. */
-  private val prints = IdentityHashMap[AnyRef, TextPrint]
+  /** The prints of what tags and items show. */
+  private val prints = ByIdentity[TextPrint]
 
   // One thread expands one page.
   // scalafix:off DisableSyntax.var
@@ -45,31 +44,34 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
   def atEnd: Vector[Part] = last
 
   /** What stands for `tag`, if it was read here. */
-  def partsOf(tag: Tag): Option[Vector[Part]] = Option(results.get(tag))
+  def partsOf(tag: Tag): Option[Vector[Part]] = results.get(tag)
 
   def undo(): () => Unit =
-    val known = state
-    () => state = known
+    val (known, read, printed) = (state, results.size, prints.size)
+    () =>
+      state = known
+      results.cutTo(read)
+      prints.cutTo(printed)
 
   def read(tag: Tag): Boolean = Attributes.lowered(tag.name) match
     case Ref =>
       if state.isInRef then asText(tag, s"<$Ref>${tag.content.getOrElse("")}</$Ref>")
       else
         state = state.copy(isInRef = true)
-        results.put(tag, ref(tag)): Unit
+        results.put(tag, ref(tag))
         state = state.copy(isInRef = false)
         true
     case List =>
       if state.isInRef || state.list.isDefined then
         asText(tag, tag.content.fold(s"<$List/>")(text => s"<$List>$text</$List>"))
       else
-        results.put(tag, list(tag)): Unit
+        results.put(tag, list(tag))
         true
     case _ => false
 
   /** Shows a tag that stands in another one of Cite, where it means nothing. */
   private def asText(tag: Tag, written: String): Boolean =
-    results.put(tag, Vector(Part.Html(Escaping.htmlWithApostrophe(written)))): Unit
+    results.put(tag, Vector(Part.Html(Escaping.htmlWithApostrophe(written))))
     false
 
   private def ref(tag: Tag): Vector[Part] =
@@ -172,7 +174,8 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
     * may put one tag in many places.
     */
   private def printOf(text: TagText): TextPrint =
-    kept(text):
+    // Kept in the text itself: one that stays may be compared in many calls that are given up.
+    text.printed:
       page
         .partsOf(text.text)
         .foldLeft(TextPrint.Empty): (before, part) =>
@@ -184,10 +187,12 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
     case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
 
   private def kept(what: AnyRef)(print: => TextPrint): TextPrint =
-    Option(prints.get(what)).getOrElse:
-      val made = print
-      prints.put(what, made): Unit
-      made
+    prints
+      .get(what)
+      .getOrElse:
+        val made = print
+        prints.put(what, made)
+        made
 
   /** Makes the lists of the groups that have none. */
   def ended(): Unit =

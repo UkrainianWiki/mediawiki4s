@@ -31,7 +31,7 @@ final private[html] class FirstSteps(
       limits,
       Notices(site.messages),
       filter.attributes,
-      tags.partsOf(_).map(htmlOf)
+      tags.partsOf(_).map(parts => () => htmlOf(parts))
     )
   private val tables = TableMarkup(filter.attributes, aside.all)
   private val switches = Switches(site.syntax.words)

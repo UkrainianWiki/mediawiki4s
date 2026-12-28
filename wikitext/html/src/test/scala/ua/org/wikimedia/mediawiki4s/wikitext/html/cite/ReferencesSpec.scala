@@ -5,8 +5,10 @@ import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Problem, Soon}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlCases, HtmlCheck, ReferenceRules, Rendered}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.TagsOfPageSpec.Held
+import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 
 /** What the saved pages of footnotes do not show: what is told of a page, and long and hostile
   * ones.
@@ -74,6 +76,39 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     of(ReferenceRules.Wikimedia).html should not include "mw-ext-cite-error"
     of(ReferenceRules.Default).problems shouldBe empty
     of(ReferenceRules.Default).html should include("mw-ext-cite-error")
+  }
+
+  "A footnote of a call that was given up" should "not be held any longer" in {
+    val lost =
+      "<ref>a</ref>{{#tag:ref|<nowiki>b</nowiki>|name=c}}{{#tag:ref|<nowiki>d</nowiki>|name=c}}"
+    val template = s"$lost{{NUMBEROFARTICLES}}"
+    val saved = HtmlCases.footnotes.wiki
+    val held = Held(PageTags(_, saved.site, ReferenceRules.Default))
+    val source = PageCase("", "Приклад", "", Map("Шаблон:G" -> template)).source(saved.site.syntax)
+    Expander(saved.site, source, Limits.Default, Scripting.None)
+      .expand(PageTitle("Приклад"), "{{G}}" * 50 + "<ref>e</ref>", saved.at, held.begin): Unit
+    held.read should be > 100
+    held.atEnd should be <= 5
+  }
+
+  it should "not have told of a text that is not known" in {
+    val key = "cite_reference_link"
+    val saved = HtmlCases.footnotes.wiki
+    val site = saved.site.copy(messages = saved.site.messages - key)
+    val text = "{{G}}<ref>b</ref>"
+    val made = PageCase("", "Приклад", text, Map("Шаблон:G" -> "<ref>a</ref>{{NUMBEROFARTICLES}}"))
+    val page = HtmlRenderer(
+      site,
+      PageRules(saved.links, ReferenceRules.Default),
+      made.source(site.syntax)
+    ).render(PageTitle("Приклад"), text, saved.at)
+    page.problems.map(_.kind) should contain(Problem.Kind.MessageNotKnown(key))
+  }
+
+  "A list in many places" should "be written no more often than the page may hold it" in {
+    val template = "Шаблон:R" -> "{{{1}}}" * 20_000
+    val text = "<ref>a</ref>" * 10_000 + "{{R|<references/>}}"
+    Soon.within(20.seconds)(page(text, template).html.length) should be > 0
   }
 
   "Two texts of one name" should "be compared without being put together" in {
