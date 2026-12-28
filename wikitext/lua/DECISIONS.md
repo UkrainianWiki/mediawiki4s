@@ -36,7 +36,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - `math.sin`, `exp`, `log`, `pow` and their like are Java's, whose last bit may be another than that of the C library. A number as text has 14 digits,
   which hide it but for one that is nearly a half of the last digit.
-- `math.random` gives the numbers of MediaWiki, those of glibc's `rand_r`.
+- `math.random` gives the numbers of MediaWiki, those of glibc's `rand_r`. A module that begins them by `os.clock()` (`Модуль:Sports table` does, for the names
+  of notes) gets others on each view of the page in MediaWiki. Here `os.clock()` goes by the work done, so the page is the same each time.
 - `os.time` and `os.date` know only UTC, whatever the wiki's own zone is.
 - `loadstring`, `load`, `coroutine`, `io` and what else LuaSandbox does not give is not there. What Lua's own tests ask of it is left out of the suite,
   each place with its reason in `src/test/resources/suites/lua-5.1.tsv`.
@@ -73,7 +74,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   call. It takes about 0.4 ms. Work and memory go on being counted for the page.
 
 - Scribunto's own Lua files run as they are (`scripts/scribunto-files.sh`); only what they ask of PHP is written here, and `mw.clone`, which is done by
-  the host as long as no metamethod has a say in the copy: each `{{#invoke}}` copies all global tables. The copy has the order that Lua's has.
+  the host as long as no metamethod has a say in the copy: each `{{#invoke}}` copies all global tables. The copy has the order that Lua's has, and costs the
+  work that Lua's would. A table remembers the layout of its copies until it gets a new key, and they share its keys until one of them gets one.
 - **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
@@ -81,7 +83,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.
 - **An error of a module is MediaWiki's notice and no problem**, since the page of the wiki has it too. A passed limit of work or memory is a notice and a
   problem. Where the computer's stack ends, the call stays as it is written, with the problem `luaDepth`.
-- The class `mw-scribunto-error-…` of a notice is MediaWiki's only for an error without a place in a module: else MediaWiki makes it of the whole trace.
+- The class `mw-scribunto-error-…` of a notice is MediaWiki's only for an error without a place in a module: else MediaWiki makes it of the whole trace. So
+  two notices with the same words may be the same text here and not there, which a page that compares them (`{{#ifeq:}}`) shows.
 - MediaWiki numbers the marks of tags (`UNIQ…QINU`) of a page with modules from 1, here from 0. Only a module that takes a mark apart shows it.
 - A module and data on a page of JSON are known by the page's name, as MediaWiki knows them by default; a page whose content model was changed by hand is
   read by its name here too.

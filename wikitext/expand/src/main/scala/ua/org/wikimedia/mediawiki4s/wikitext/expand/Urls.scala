@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.lang.Byte as JByte
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.HexFormat
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
@@ -52,6 +53,8 @@ private[expand] object Urls:
   /** `name`, a page's, as it stands in an address (`wfUrlencode`). */
   def ofPage(name: String): String = percent(name.replace(' ', '_'), "-_.~;@$!*(),/:")
 
+  private val Hex = HexFormat.of.withUpperCase
+
   /** The bytes of `text` as `%XX`, but for letters, digits and those of `kept`. */
   private def percent(text: String, kept: String): String =
     val out = StringBuilder()
@@ -60,7 +63,7 @@ private[expand] object Urls:
       .foreach: byte =>
         val char = JByte.toUnsignedInt(byte).toChar
         if isPlain(char) || kept.indexOf(char) >= 0 then out += char
-        else out ++= f"%%${char.toInt}%02X"
+        else out += '%' ++= Hex.toHexDigits(byte)
     out.toString
 
   private def isPlain(char: Char): Boolean =

@@ -94,7 +94,8 @@ private object TableCopySpec:
   private def meter = Meter(Long.MaxValue, Long.MaxValue)
   private def table = LuaTable(meter, 0, 0)
 
-  /** Sets and takes away many keys or a few, more often those of a list and those that were there. */
+  /** Sets and takes away many keys or a few, more often those of a list and those that were there.
+    */
   private def change(table: LuaTable, random: Random): Unit =
     for _ <- 1 to random.nextInt(if random.nextBoolean() then 40 else 4) do
       val key: Value = random.nextInt(4) match
@@ -111,7 +112,7 @@ private object TableCopySpec:
 
   private def shown(value: Value): String = value match
     case number: Num     => number.value.toString
-    case text: LuaString => s"'$text'"
+    case text: LuaString => s"'${text.utf8}'"
     case bool: Bool      => bool.value.toString
     case other           => other.kind
 
