@@ -1,9 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.lang.StringBuilder as Written
+
 import scala.util.matching.Regex
 
-/** The apostrophes of a text that mean bold and italic (`Parser::doQuotes`). */
-private[expand] object Quotes:
+/** The apostrophes of a line that mean bold and italic (`Parser::doQuotes`). */
+private[wikitext] object Quotes:
 
   private val Italic = 2
   private val Bold = 3
@@ -11,29 +13,31 @@ private[expand] object Quotes:
 
   private val Run = "''++".r
 
-  /** `text` with a tag in place of each run of apostrophes that means something. Which tag it would
-    * be is not told: this is for a text that is asked for without its tags.
-    */
-  def asTags(text: String): String =
-    val runs = Run.findAllMatchIn(text).toVector
-    if runs.isEmpty then text
+  /** `text` with the tags of each of its lines. */
+  def inLines(text: String): String =
+    if text.contains("''") then text.split("\n", -1).map(html).mkString("\n") else text
+
+  /** `line` with tags in place of the apostrophes that mean something. */
+  def html(line: String): String =
+    if !line.contains("''") then line
     else
+      val runs = Run.findAllMatchIn(line).toVector
       val lengths = runs.map(run => meant(run.matched.length))
       val isUneven = isOdd(lengths.count(_ != Italic)) && isOdd(lengths.count(_ != Bold))
-      val shifted = if isUneven then italicMeant(before(text, runs, lengths), lengths) else None
-      val out = StringBuilder()
+      val shifted = if isUneven then italicMeant(before(line, runs, lengths), lengths) else None
+      val tags = Tags()
       val end = runs
         .zip(lengths)
         .zipWithIndex
         .foldLeft(0):
           case (from, ((run, length), n)) =>
-            val kept = run.matched.length - length + (if shifted.contains(n) then 1 else 0)
-            out ++= text.substring(from, run.start)
-            out ++= "'" * kept
-            out ++= "<i>"
+            val isShifted = shifted.contains(n)
+            val kept = run.matched.length - length + (if isShifted then 1 else 0)
+            tags.text(line.substring(from, run.start) + "'".repeat(kept))
+            tags.mark(if isShifted then Italic else length)
             run.end
-      out ++= text.substring(end)
-      out.toString
+      tags.text(line.substring(end))
+      tags.finished()
 
   private def isOdd(count: Int): Boolean = (count & 1) == 1
 
@@ -62,3 +66,70 @@ private[expand] object Quotes:
   private def isOneLetter(text: String): Boolean =
     text.length > 1 && text.init.last == ' ' && text.last != ' ' &&
       text.last < '\u0080'
+
+  /** What is open: nothing, one, or both, the outer one first. After five apostrophes it is not
+    * known yet which is the outer one ([[Unsettled]]).
+    */
+  private enum Open:
+    case None, InItalic, InBold, ItalicBold, BoldItalic, Unsettled
+
+  /** Writes a line with its tags. */
+  final private class Tags:
+    private val out = Written()
+    private val waiting = Written()
+    private var open: Open = Open.None // scalafix:ok DisableSyntax.var
+
+    def text(piece: String): Unit =
+      (if open == Open.Unsettled then waiting else out).append(piece): Unit
+
+    def mark(length: Int): Unit =
+      length match
+        case Italic => italic()
+        case Bold   => bold()
+        case _      => both()
+
+    private def italic(): Unit =
+      open match
+        case Open.None       => write("<i>", Open.InItalic)
+        case Open.InBold     => write("<i>", Open.BoldItalic)
+        case Open.InItalic   => write("</i>", Open.None)
+        case Open.BoldItalic => write("</i>", Open.InBold)
+        case Open.ItalicBold => write("</b></i><b>", Open.InBold)
+        case Open.Unsettled  => write(s"<b><i>$waiting</i>", Open.InBold)
+
+    private def bold(): Unit =
+      open match
+        case Open.None       => write("<b>", Open.InBold)
+        case Open.InItalic   => write("<b>", Open.ItalicBold)
+        case Open.InBold     => write("</b>", Open.None)
+        case Open.ItalicBold => write("</b>", Open.InItalic)
+        case Open.BoldItalic => write("</i></b><i>", Open.InItalic)
+        case Open.Unsettled  => write(s"<i><b>$waiting</b>", Open.InItalic)
+
+    private def both(): Unit =
+      open match
+        case Open.InBold     => write("</b><i>", Open.InItalic)
+        case Open.InItalic   => write("</i><b>", Open.InBold)
+        case Open.BoldItalic => write("</i></b>", Open.None)
+        case Open.ItalicBold => write("</b></i>", Open.None)
+        case Open.Unsettled  => write(s"<i><b>$waiting</b></i>", Open.None)
+        case Open.None       =>
+          waiting.setLength(0)
+          open = Open.Unsettled
+
+    private def write(tags: String, next: Open): Unit =
+      out.append(tags)
+      open = next
+
+    /** The line with what is open closed. */
+    def finished(): String =
+      open match
+        case Open.None       => ()
+        case Open.InBold     => out.append("</b>")
+        case Open.InItalic   => out.append("</i>")
+        case Open.ItalicBold => out.append("</b></i>")
+        case Open.BoldItalic => out.append("</i></b>")
+        // PHP takes a `0` for nothing, so it is lost.
+        case Open.Unsettled if waiting.isEmpty || waiting.toString == "0" => ()
+        case Open.Unsettled => out.append(s"<b><i>$waiting</i></b>")
+      out.toString

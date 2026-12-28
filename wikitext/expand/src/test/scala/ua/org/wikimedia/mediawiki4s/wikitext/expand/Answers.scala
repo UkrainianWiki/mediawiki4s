@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Instant, LocalDateTime, ZoneId, ZoneOffset}
 import java.time.format.DateTimeFormatter
 
-import scala.collection.immutable.VectorMap
 import scala.io.Source
 import scala.util.Using
 
@@ -54,14 +53,9 @@ object Answers:
     )
 
   private def answer(line: String): Answer =
-    val json = ujson.read(line).obj
+    val json = ujson.read(line)
     Answer(
-      PageCase(
-        json("id").str,
-        json("title").str,
-        json("text").str,
-        VectorMap.from(json("pages").obj.view.mapValues(_.str))
-      ),
+      PageCase.of(json),
       json("expanded").str,
       json("defaultSort").strOpt,
       json("displayTitle").strOpt

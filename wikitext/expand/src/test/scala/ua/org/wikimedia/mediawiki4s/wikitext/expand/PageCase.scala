@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import scala.collection.immutable.VectorMap
+
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 
@@ -27,4 +29,14 @@ final case class PageCase(id: String, title: String, text: String, pages: Map[St
     "pages" -> ujson.Obj.from(
       pages.toVector.sortBy((name, _) => name).map((name, text) => name -> ujson.Str(text))
     )
+  )
+
+object PageCase:
+
+  /** The page of a line that `scripts/wikitext-truth.sh` read or wrote. */
+  def of(json: ujson.Value): PageCase = PageCase(
+    json("id").str,
+    json("title").str,
+    json("text").str,
+    VectorMap.from(json("pages").obj.view.mapValues(_.str))
   )

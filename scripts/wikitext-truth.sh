@@ -14,6 +14,11 @@
 #                                 with its badly nested tags repaired, as the last step of a page
 #   filter {in.jsonl} {out.jsonl} from lines {"id","text"} to lines {"id","text","filtered"}: the text
 #                                 without the tags and attributes that a page may not have
+#   passes {in.jsonl} {out.jsonl} from lines {"id","pass","text"} to the same with "given", what one step
+#                                 of the parser makes of the text: tables, rules, switches, quotes,
+#                                 headings or blocks
+#   html {in.jsonl} {out.jsonl} [en]  from lines {"id","title","text","pages"} to the same with "html",
+#                                 the page as it is viewed, without contents box and edit links
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
@@ -52,8 +57,8 @@ PARTS=4
 NOT_STARTED=3
 
 usage() {
-  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter {in.jsonl} {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh expand {in.jsonl} {out.jsonl} [en]" >&2
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes {in.jsonl} {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh expand|html {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
@@ -80,7 +85,7 @@ readable() {
 
 COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk
 case "$COMMAND" in
-  expand | save-expansions)
+  expand | html | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
       WIKI=en
       set -- "$1" "$2" "$3"
@@ -88,7 +93,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | expand)
+  trees | transcluded | links | tidy | filter | passes | expand | html)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -145,7 +150,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | save-expansions | save-modules | save-languages)
+    expand | html | save-expansions | save-modules | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -164,7 +169,7 @@ start() {
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
   case "$COMMAND" in
-    expand | save-expansions | save-modules | save-languages) with_functions ;;
+    expand | html | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php" ||
     fail "Truth.php could not be copied into the container"
@@ -237,13 +242,18 @@ publish() {
 
 trees_or_links() {
   local expected
+  if [ "$COMMAND" = html ]; then
+    # The first line of a file of answers is the site, which is asked for anew.
+    { grep -v '^{"query":' "$IN" || true; } > "$WORK/pages"
+    IN="$WORK/pages"
+  fi
   expected="$(texts "$IN")"
   start
   : > "$WORK/out"
   if [ "$COMMAND" = links ]; then
     truth site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
-  elif [ "$COMMAND" = expand ]; then
+  elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ]; then
     truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
   fi

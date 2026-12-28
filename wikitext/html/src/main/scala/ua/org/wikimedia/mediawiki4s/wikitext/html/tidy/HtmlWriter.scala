@@ -7,8 +7,8 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.html.Codes
 
-/** The HTML of a tree, as `RemexCompatFormatter` writes it. */
-final private[tidy] class HtmlWriter(root: Element):
+/** The HTML of a tree, as `RemexCompatFormatter` writes it, each text changed by `ofText`. */
+final private[tidy] class HtmlWriter(root: Element, ofText: String => String):
 
   private val out = Written()
 
@@ -79,7 +79,7 @@ final private[tidy] class HtmlWriter(root: Element):
     val text = node.text
     if text.startsWith("\n") && afterPre == out.length then out.append('\n'): Unit
     if node.parent.exists(_.tag.name == "style") then out.append(text): Unit
-    else out.append(Codes.normal(escaped(text))): Unit
+    else out.append(Codes.normal(ofText(escaped(text)))): Unit
 
   private def escaped(text: String): String =
     if text.exists(one => one == '<' || one == '>' || one == '\u00a0' || one == '\u0338') then

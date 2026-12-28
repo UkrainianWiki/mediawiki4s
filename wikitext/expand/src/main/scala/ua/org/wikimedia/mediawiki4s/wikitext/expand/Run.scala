@@ -89,7 +89,8 @@ private[expand] final class Run(
       pages.used(readsTime),
       facts.defaultSort,
       facts.displayTitle,
-      pieces.toVector
+      pieces.toVector,
+      marks.kept
     )
 
   /** Whether `title` is a page, for `#ifexist`. */

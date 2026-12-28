@@ -1,0 +1,758 @@
+{"id":"tables-1","pass":"tables","text":"{|\n| a\n|}","given":"<table>\n<tr>\n<td>a\n</td></tr></table>"}
+{"id":"tables-2","pass":"tables","text":"{|\n|}","given":"<table>\n<tr><td></td></tr></table>"}
+{"id":"tables-3","pass":"tables","text":"{|","given":""}
+{"id":"tables-4","pass":"tables","text":"{|\n|-\n|}","given":"<table>\n\n</table>"}
+{"id":"tables-5","pass":"tables","text":"a\n{|\n| b","given":"a\n<table>\n<tr>\n<td>b\n</td>\n</tr>\n</table>"}
+{"id":"tables-6","pass":"tables","text":"{| class=\"a\" onclick=b\n|- style=\"color:red\"\n| colspan=2 | a || b\n! c !! d || e\n|}","given":"<table class=\"a\">\n\n<tr style=\"color:red\">\n<td colspan=\"2\">a</td>\n<td>b\n</td>\n<th>c</th>\n<th>d</th>\n<th>e\n</th></tr></table>"}
+{"id":"tables-7","pass":"tables","text":"{|\n|+ a\n|+ b=c | d\n| e\n|}","given":"<table>\n<caption>a\n</caption>\n<caption>d\n</caption>\n<tr>\n<td>e\n</td></tr></table>"}
+{"id":"tables-8","pass":"tables","text":"{|\n!a\n|+ b\n|}","given":"<table>\n<tr>\n<th>a\n</th>\n<caption>b\n</caption></tr></table>"}
+{"id":"tables-9","pass":"tables","text":"{|\n| [[a|b]] | c\n| -{a|b}- | c\n| <b title=\"|\">c</b>\n|}","given":"<table>\n<tr>\n<td>[[a|b]] | c\n</td>\n<td>-{a|b}- | c\n</td>\n<td title=\"\">\">c</b>\n</td></tr></table>"}
+{"id":"tables-10","pass":"tables","text":":::{|\n| a\n|} b \nc","given":"<dl><dd><dl><dd><dl><dd><table>\n<tr>\n<td>a\n</td></tr></table> b</dd></dl></dd></dl></dd></dl>\nc"}
+{"id":"tables-11","pass":"tables","text":"::{|\n| a\n{|\n| b\n|}\n|}","given":"<dl><dd><dl><dd><table>\n<tr>\n<td>a\n<table>\n<tr>\n<td>b\n</td></tr></table>\n</td></tr></table>"}
+{"id":"tables-12","pass":"tables","text":"{|\n| a\n:{|\n| b\n|}\n|}\n","given":"<table>\n<tr>\n<td>a\n<dl><dd><table>\n<tr>\n<td>b\n</td></tr></table></dd></dl>\n</td></tr></table></dd></dl>\n"}
+{"id":"tables-13","pass":"tables","text":"{|\n|a|b|c\n|a||b|||c\n||\n|}","given":"<table>\n<tr>\n<td>b|c\n</td>\n<td>a</td>\n<td>b</td>\n<td>c\n</td>\n<td>\n</td></tr></table>"}
+{"id":"tables-14","pass":"tables","text":"{|\n!a<b title=\"!!\">c!!d\n! a < b !! c > d !! e\n|}","given":"<table>\n<tr>\n<th>a<b title=\"!!\">c</th>\n<th>d\n</th>\n<th>a < b !! c > d</th>\n<th>e\n</th></tr></table>"}
+{"id":"tables-15","pass":"tables","text":"{|\n|}}\n","given":"<table>\n<tr><td></td></tr></table>}\n"}
+{"id":"tables-16","pass":"tables","text":"{| a\n\n b\n |c\n|}","given":"<table>\n\n b\n<tr>\n<td>c\n</td></tr></table>"}
+{"id":"tables-17","pass":"tables","text":"{|\n|-\n|-\n|a\n|----- id=a\n|b","given":"<table>\n\n\n<tr>\n<td>a\n</td></tr>\n<tr id=\"a\">\n<td>b\n</td>\n</tr>\n</table>"}
+{"id":"tables-18","pass":"tables","text":"{|\nа\n{|\n|б\n|}\nв\n|г\n|}","given":"<table>\nа\n<table>\n<tr>\n<td>б\n</td></tr></table>\nв\n<tr>\n<td>г\n</td></tr></table>"}
+{"id":"tables-19","pass":"tables","text":"  : {|\n|a\n|}","given":"<dl><dd><table>\n<tr>\n<td>a\n</td></tr></table></dd></dl>"}
+{"id":"tables-20","pass":"tables","text":"|a\n|}\n|-","given":"|a\n|}\n|-"}
+{"id":"tables-21","pass":"tables","text":"{|\n|\n* a\n* b\n|}","given":"<table>\n<tr>\n<td>\n* a\n* b\n</td></tr></table>"}
+{"id":"tables-22","pass":"tables","text":"{|\n|-a\n|+a\n|}","given":"<table>\n\n<caption>a\n</caption></table>"}
+{"id":"tables-23","pass":"tables","text":"{|\n|a \n|   b\n|}","given":"<table>\n<tr>\n<td>a \n</td>\n<td>  b\n</td></tr></table>"}
+{"id":"tables-24","pass":"tables","text":"{|id=a|b\n|id=a|b|id=c\n|}","given":"<table id=\"a&#124;b\">\n<tr>\n<td id=\"a\">b|id=c\n</td></tr></table>"}
+{"id":"tables-25","pass":"tables","text":"{|\n|style=\"a\"|| b\n|}","given":"<table>\n<tr>\n<td>style=\"a\"</td>\n<td>b\n</td></tr></table>"}
+{"id":"rules-1","pass":"rules","text":"----","given":"<hr />"}
+{"id":"rules-2","pass":"rules","text":"-----","given":"<hr />"}
+{"id":"rules-3","pass":"rules","text":"------ a","given":"<hr /> a"}
+{"id":"rules-4","pass":"rules","text":"a -----","given":"a -----"}
+{"id":"rules-5","pass":"rules","text":"a\n-----b\n-----","given":"a\n<hr />b\n<hr />"}
+{"id":"rules-6","pass":"rules","text":"\r-----","given":"\r-----"}
+{"id":"rules-7","pass":"rules","text":"-----\n\n-----","given":"<hr />\n\n<hr />"}
+{"id":"switches-1","pass":"switches","text":"__TOC__","given":"<meta property=\"mw:PageProp/toc\" />"}
+{"id":"switches-2","pass":"switches","text":"a __toc__ b __TOC__","given":"a <meta property=\"mw:PageProp/toc\" /> b "}
+{"id":"switches-3","pass":"switches","text":"__ЗМІСТ__ __NOTOC__ __ІНДЕКС__ __індекс__","given":"<meta property=\"mw:PageProp/toc\" />   __індекс__"}
+{"id":"switches-4","pass":"switches","text":"__NOTOC__a","given":"a"}
+{"id":"switches-5","pass":"switches","text":"____NOTOC____","given":"____"}
+{"id":"switches-6","pass":"switches","text":"__HIDDEN__TOC__CAT__","given":"__HIDDEN<meta property=\"mw:PageProp/toc\" />CAT__"}
+{"id":"switches-7","pass":"switches","text":"__NOEDIT__HIDDENCAT__SECTION__","given":"__NOEDITSECTION__"}
+{"id":"switches-8","pass":"switches","text":"__HIDDEN__NOTOC__CAT__","given":""}
+{"id":"switches-9","pass":"switches","text":"__DISAMBIG__","given":"__DISAMBIG__"}
+{"id":"switches-10","pass":"switches","text":"__NOGALLERY__ __NOTC__ __NOCC__","given":"  "}
+{"id":"switches-11","pass":"switches","text":"_＿TOC_＿","given":"_＿TOC_＿"}
+{"id":"switches-12","pass":"switches","text":"__TOC__\n==a==\n__NOTOC__","given":"<meta property=\"mw:PageProp/toc\" />\n==a==\n"}
+{"id":"quotes-1","pass":"quotes","text":"''a''","given":"<i>a</i>"}
+{"id":"quotes-2","pass":"quotes","text":"'''a'''","given":"<b>a</b>"}
+{"id":"quotes-3","pass":"quotes","text":"'''''a'''''","given":"<i><b>a</b></i>"}
+{"id":"quotes-4","pass":"quotes","text":"'''''a''b'''","given":"<b><i>a</i>b</b>"}
+{"id":"quotes-5","pass":"quotes","text":"'''''a'''b''","given":"<i><b>a</b>b</i>"}
+{"id":"quotes-6","pass":"quotes","text":"''''a''''","given":"'<b>a'</b>"}
+{"id":"quotes-7","pass":"quotes","text":"''''''a''''''","given":"'<i><b>a'</b></i>"}
+{"id":"quotes-8","pass":"quotes","text":"''a'''b''c'''","given":"<i>a<b>b</b></i><b>c</b>"}
+{"id":"quotes-9","pass":"quotes","text":"'''a''b'''c''","given":"<b>a<i>b</i></b><i>c</i>"}
+{"id":"quotes-10","pass":"quotes","text":"''a","given":"<i>a</i>"}
+{"id":"quotes-11","pass":"quotes","text":"'''a","given":"<b>a</b>"}
+{"id":"quotes-12","pass":"quotes","text":"'''''a","given":"<b><i>a</i></b>"}
+{"id":"quotes-13","pass":"quotes","text":"'''''","given":""}
+{"id":"quotes-14","pass":"quotes","text":"'''''0","given":""}
+{"id":"quotes-15","pass":"quotes","text":"'''''0''","given":"<b><i>0</i></b>"}
+{"id":"quotes-16","pass":"quotes","text":"a'''b''c","given":"a'<i>b</i>c"}
+{"id":"quotes-17","pass":"quotes","text":"a b'''c''d","given":"a b'<i>c</i>d"}
+{"id":"quotes-18","pass":"quotes","text":"a b '''c''d","given":"a b '<i>c</i>d"}
+{"id":"quotes-19","pass":"quotes","text":"абв є'''c''d","given":"абв є'<i>c</i>d"}
+{"id":"quotes-20","pass":"quotes","text":"a '''b'' c'''d''","given":"a <b>b<i> c</i></b><i>d</i>"}
+{"id":"quotes-21","pass":"quotes","text":"'''''a''''''b","given":"<i><b>a'</b></i>b"}
+{"id":"quotes-22","pass":"quotes","text":"''a\nb''","given":"<i>a</i>\nb<i></i>"}
+{"id":"quotes-23","pass":"quotes","text":"'a'","given":"'a'"}
+{"id":"quotes-24","pass":"quotes","text":"l'''a''","given":"l'<i>a</i>"}
+{"id":"quotes-25","pass":"quotes","text":"''a'''b","given":"<i>a'</i>b"}
+{"id":"quotes-26","pass":"quotes","text":"'''a''b","given":"'<i>a</i>b"}
+{"id":"headings-1","pass":"headings","text":"= a =","given":"<h1 data-mw-wikitext>a</h1>"}
+{"id":"headings-2","pass":"headings","text":"== a ==","given":"<h2 data-mw-wikitext>a</h2>"}
+{"id":"headings-3","pass":"headings","text":"====== a ======","given":"<h6 data-mw-wikitext>a</h6>"}
+{"id":"headings-4","pass":"headings","text":"======= a =======","given":"<h6 data-mw-wikitext>= a =</h6>"}
+{"id":"headings-5","pass":"headings","text":"== a =","given":"<h1 data-mw-wikitext>= a</h1>"}
+{"id":"headings-6","pass":"headings","text":"= a ==","given":"<h1 data-mw-wikitext>a =</h1>"}
+{"id":"headings-7","pass":"headings","text":"== a == b","given":"== a == b"}
+{"id":"headings-8","pass":"headings","text":"==a==\n\n\nb","given":"<h2 data-mw-wikitext>a</h2>\nb"}
+{"id":"headings-9","pass":"headings","text":"==\n==","given":"==\n=="}
+{"id":"headings-10","pass":"headings","text":"==","given":"=="}
+{"id":"headings-11","pass":"headings","text":"===","given":"<h1 data-mw-wikitext>=</h1>"}
+{"id":"headings-12","pass":"headings","text":"====","given":"<h1 data-mw-wikitext>==</h1>"}
+{"id":"headings-13","pass":"headings","text":"== a ==\t \n==b==","given":"<h2 data-mw-wikitext>a</h2>\n<h2 data-mw-wikitext>b</h2>"}
+{"id":"headings-14","pass":"headings","text":"a == b ==","given":"a == b =="}
+{"id":"headings-15","pass":"headings","text":"==a ==","given":"<h2 data-mw-wikitext>a </h2>"}
+{"id":"headings-16","pass":"headings","text":"== = ==","given":"<h2 data-mw-wikitext>=</h2>"}
+{"id":"headings-17","pass":"headings","text":"==a==\r\nb","given":"<h2 data-mw-wikitext>a</h2>\nb"}
+{"id":"headings-18","pass":"headings","text":" == a ==","given":" == a =="}
+{"id":"blocks-1","pass":"blocks","text":"a","given":"<p>a\n</p>"}
+{"id":"blocks-2","pass":"blocks","text":"a\nb","given":"<p>a\nb\n</p>"}
+{"id":"blocks-3","pass":"blocks","text":"a\n\nb","given":"<p>a\n</p><p>b\n</p>"}
+{"id":"blocks-4","pass":"blocks","text":"a\n\n\nb","given":"<p>a\n</p><p><br />\nb\n</p>"}
+{"id":"blocks-5","pass":"blocks","text":"a\n\n\n\nb","given":"<p>a\n</p><p><br />\n</p><p>b\n</p>"}
+{"id":"blocks-6","pass":"blocks","text":"\n\na","given":"<p><br />\na\n</p>"}
+{"id":"blocks-7","pass":"blocks","text":"* a\n* b","given":"<ul><li>a</li>\n<li>b</li></ul>"}
+{"id":"blocks-8","pass":"blocks","text":"* a\n** b\n* c","given":"<ul><li>a\n<ul><li>b</li></ul></li>\n<li>c</li></ul>"}
+{"id":"blocks-9","pass":"blocks","text":"*# a\n** b","given":"<ul><li><ol><li>a</li></ol>\n<ul><li>b</li></ul></li></ul>"}
+{"id":"blocks-10","pass":"blocks","text":"# a\n: b","given":"<ol><li>a</li></ol>\n<dl><dd>b</dd></dl>"}
+{"id":"blocks-11","pass":"blocks","text":"; a : b","given":"<dl><dt>a</dt>\n<dd>b</dd></dl>"}
+{"id":"blocks-12","pass":"blocks","text":"; a : b : c","given":"<dl><dt>a</dt>\n<dd>b : c</dd></dl>"}
+{"id":"blocks-13","pass":"blocks","text":"; a\n: b","given":"<dl><dt>a</dt>\n<dd>b</dd></dl>"}
+{"id":"blocks-14","pass":"blocks","text":"; a :b\n; c","given":"<dl><dt>a</dt>\n<dd>b</dd>\n<dt>c</dt></dl>"}
+{"id":"blocks-15","pass":"blocks","text":"; [http://a b] : c","given":"<dl><dt>[http</dt>\n<dd>//a b] : c</dd></dl>"}
+{"id":"blocks-16","pass":"blocks","text":"; <a href=\"b:c\">d:e</a>f:g","given":"<dl><dt><a href=\"b:c\">d:e</a>f</dt>\n<dd>g</dd></dl>"}
+{"id":"blocks-17","pass":"blocks","text":"; <br>a:b","given":"<dl><dt><br>a</dt>\n<dd>b</dd></dl>"}
+{"id":"blocks-18","pass":"blocks","text":";<br/>a:b","given":"<dl><dt><br/>a</dt>\n<dd>b</dd></dl>"}
+{"id":"blocks-19","pass":"blocks","text":"; <b>a:b","given":"<dl><dt><b>a:b</dt></dl>"}
+{"id":"blocks-20","pass":"blocks","text":"; <b/x>a:b","given":"<dl><dt><b/x>a:b</dt></dl>"}
+{"id":"blocks-21","pass":"blocks","text":";a</b>:b","given":"<dl><dt>a</b></dt>\n<dd>b</dd></dl>"}
+{"id":"blocks-22","pass":"blocks","text":"; <!-- : -->a:b","given":"<dl><dt><!-- : -->a</dt>\n<dd>b</dd></dl>"}
+{"id":"blocks-23","pass":"blocks","text":"; <!--- : --->a:b","given":"<dl><dt><!--- : --->a:b</dt></dl>"}
+{"id":"blocks-24","pass":"blocks","text":"; -{a:b}-c:d","given":"<dl><dt>-{a:b}-c</dt>\n<dd>d</dd></dl>"}
+{"id":"blocks-25","pass":"blocks","text":"; -{a:b","given":"<dl><dt>-{a:b</dt></dl>"}
+{"id":"blocks-26","pass":"blocks","text":"; a -b:c","given":"<dl><dt>a -b</dt>\n<dd>c</dd></dl>"}
+{"id":"blocks-27","pass":"blocks","text":";; a : b","given":"<dl><dt>a</dt>\n<dd><dl><dt>b</dt></dl></dd></dl>"}
+{"id":"blocks-28","pass":"blocks","text":"; a : b\n:: c","given":"<dl><dt>a</dt>\n<dd>b\n<dl><dd>c</dd></dl></dd></dl>"}
+{"id":"blocks-29","pass":"blocks","text":"*; a : b\n*; c","given":"<ul><li><dl><dt>a</dt>\n<dd>b</dd>\n<dt>c</dt></dl></li></ul>"}
+{"id":"blocks-30","pass":"blocks","text":"* a\nb","given":"<ul><li>a</li></ul>\n<p>b\n</p>"}
+{"id":"blocks-31","pass":"blocks","text":"* a\n\nb","given":"<ul><li>a</li></ul>\n<p>b\n</p>"}
+{"id":"blocks-32","pass":"blocks","text":"* a\n\n* b","given":"<ul><li>a</li></ul>\n<ul><li>b</li></ul>"}
+{"id":"blocks-33","pass":"blocks","text":" a\n b","given":"<pre>a\nb\n</pre>"}
+{"id":"blocks-34","pass":"blocks","text":"a\n b\nc","given":"<p>a\n</p>\n<pre>b\n</pre>\n<p>c\n</p>"}
+{"id":"blocks-35","pass":"blocks","text":" a\n\n b","given":"<pre>a\n</pre>\n<pre>b\n</pre>"}
+{"id":"blocks-36","pass":"blocks","text":" \na","given":"<p>a\n</p>"}
+{"id":"blocks-37","pass":"blocks","text":"<pre>\n a\n\nb\n</pre>\nc","given":"<pre>\n a\n\nb\n</pre>\n<p>c\n</p>"}
+{"id":"blocks-38","pass":"blocks","text":"a<pre>b</pre>c","given":"a<pre>b</pre>c"}
+{"id":"blocks-39","pass":"blocks","text":"a\n<pre>b","given":"<p>a\n</p>\n<pre>b"}
+{"id":"blocks-40","pass":"blocks","text":"<pre></pre><pre>\na","given":"<pre></pre><pre>\n<p>a\n</p>"}
+{"id":"blocks-41","pass":"blocks","text":"<div>a\n b\n</div>","given":"<div>a\n<pre>b\n</pre>\n</div>"}
+{"id":"blocks-42","pass":"blocks","text":"<div>\na\n\nb</div>","given":"<div>\n<p>a\n</p>\nb</div>"}
+{"id":"blocks-43","pass":"blocks","text":"<table>\na\n\nb\n<tr><td>c\n\nd","given":"<table>\na\n\nb\n<tr><td>c\n<p>d\n</p>"}
+{"id":"blocks-44","pass":"blocks","text":"<table>\n<tr>\n<td>a</td>\n</tr>\n</table>\nb","given":"<table>\n<tr>\n<td>a</td>\n</tr>\n</table>\n<p>b\n</p>"}
+{"id":"blocks-45","pass":"blocks","text":"<blockquote>\n a\n</blockquote>\n b","given":"<blockquote>\n<p> a\n</p>\n</blockquote>\n<pre>b\n</pre>"}
+{"id":"blocks-46","pass":"blocks","text":"<blockquote>a</blockquote>\n b","given":"<blockquote>a</blockquote>\n<pre>b\n</pre>"}
+{"id":"blocks-47","pass":"blocks","text":"<h2>a</h2>\nb","given":"<h2>a</h2>\n<p>b\n</p>"}
+{"id":"blocks-48","pass":"blocks","text":"a <h2>b</h2> c","given":"a <h2>b</h2> c"}
+{"id":"blocks-49","pass":"blocks","text":"<style>a</style>\nb","given":"<style>a</style>\n<p>b\n</p>"}
+{"id":"blocks-50","pass":"blocks","text":"a\n<style>b</style>\nc","given":"<p>a\n<style>b</style>\nc\n</p>"}
+{"id":"blocks-51","pass":"blocks","text":"a\n\n<style>b</style>\nc","given":"<p>a\n</p>\n<style>b</style>\n<p>c\n</p>"}
+{"id":"blocks-52","pass":"blocks","text":"<link a>\n\nb","given":"<link a>\n<p>b\n</p>"}
+{"id":"blocks-53","pass":"blocks","text":"<li>a\nb</li>\nc","given":"<li>a\nb</li>\nc"}
+{"id":"blocks-54","pass":"blocks","text":"<p>a\n\nb</p>\nc","given":"<p>a\n\nb</p>\n<p>c\n</p>"}
+{"id":"blocks-55","pass":"blocks","text":"<tdx>a","given":"<p><tdx>a\n</p>"}
+{"id":"blocks-56","pass":"blocks","text":"<mw:a>b","given":"<mw:a>b"}
+{"id":"blocks-57","pass":"blocks","text":"<meta property=\"mw:PageProp/toc\" />\na","given":"<meta property=\"mw:PageProp/toc\" />\n<p>a\n</p>"}
+{"id":"blocks-58","pass":"blocks","text":"* <div>a\nb</div>","given":"<ul><li><div>a</li></ul>\nb</div>"}
+{"id":"blocks-59","pass":"blocks","text":"*\n*","given":"<ul><li></li>\n<li></li></ul>"}
+{"id":"blocks-60","pass":"blocks","text":"* \n:: \n#","given":"<ul><li></li></ul>\n<dl><dd><dl><dd></dd></dl></dd></dl>\n<ol><li></li></ol>"}
+{"id":"blocks-61","pass":"blocks","text":":a\n;b\n:c","given":"<dl><dd>a</dd>\n<dt>b</dt>\n<dd>c</dd></dl>"}
+{"id":"blocks-62","pass":"blocks","text":"#a\n#:b\n#c","given":"<ol><li>a\n<dl><dd>b</dd></dl></li>\n<li>c</li></ol>"}
+{"id":"blocks-63","pass":"blocks","text":"*a\n\n\n*b\n","given":"<ul><li>a</li></ul>\n<p><br />\n</p>\n<ul><li>b</li></ul>\n"}
+{"id":"blocks-64","pass":"blocks","text":"<hr />\na","given":"<hr />\n<p>a\n</p>"}
+{"id":"blocks-65","pass":"blocks","text":"a\n</div>\nb","given":"<p>a\n</p>\n</div>\n<p>b\n</p>"}
+{"id":"blocks-66","pass":"blocks","text":"a\n","given":"<p>a\n</p>"}
+{"id":"blocks-67","pass":"blocks","text":"\n","given":"<p><br />\n</p>"}
+{"id":"blocks-68","pass":"blocks","text":"a\n ","given":"<p>a\n</p>"}
+{"id":"blocks-69","pass":"blocks","text":" a\n b","given":"<p> a\n</p>\n<pre>b\n</pre>"}
+{"id":"blocks-70","pass":"blocks","text":"* a\r\n* b","given":"<ul><li>a</li>\n<li>b</li></ul>"}
+{"id":"random-1","pass":"blocks","text":"&nbsp;a&nbsp;<tableb c\n b c\n\n#","given":"<p>&nbsp;a&nbsp;<tableb c\n</p>\n<pre>b c\n</pre>\n<ol><li></li></ol>"}
+{"id":"random-2","pass":"headings","text":"\n===\n= ==\n=\n===a\n=======ab c ==\n=====\n===","given":"\n<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n=\n===a\n<h2 data-mw-wikitext>=====ab c</h2>\n<h2 data-mw-wikitext>=</h2>\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-3","pass":"quotes","text":"ab cb c","given":"ab cb c"}
+{"id":"random-4","pass":"rules","text":"a\n-----\n-----------\n-----\n------\n-----","given":"a\n<hr />\n<hr />\n<hr />\n<hr />\n<hr />"}
+{"id":"random-5","pass":"switches","text":"__NOINDEX__TOC__notoc____NOTOC__b c__БЕЗ_ЗМІСТУ____ІНДЕКС__\tb cTOC__ІНДЕКС____зміст__","given":"__NOINDEX<meta property=\"mw:PageProp/toc\" />notoc__b c\tb cTOC"}
+{"id":"random-6","pass":"tables","text":"\t-{\n|-\n\t\ta\n|---","given":"\t-{\n|-\n\t\ta\n|---"}
+{"id":"random-7","pass":"blocks","text":"<TD>","given":"<TD>"}
+{"id":"random-8","pass":"headings","text":"\n========\t","given":"\n<h3 data-mw-wikitext>==</h3>"}
+{"id":"random-9","pass":"quotes","text":"1'''''","given":"1"}
+{"id":"random-10","pass":"rules","text":"---\n-- 1-","given":"---\n-- 1-"}
+{"id":"random-11","pass":"switches","text":"\t__toc____hiddencat____toc____БЕЗ_ЗМІСТУ____HIDDENCAT__","given":"\t<meta property=\"mw:PageProp/toc\" />__hiddencat__"}
+{"id":"random-12","pass":"tables","text":"&nbsp;|&nbsp;\n|+}!!ї<b title=\"!!\">|| \n|\ncolspan=2|[[a|b]]ї>a\n|}\n:: {|\n -{\n{||||class=b1&nbsp;[[a|b]]\n| class=bї\n|-\n|+[[a|b]]}&nbsp;class=b1\n","given":"&nbsp;|&nbsp;\n|+}!!ї<b title=\"!!\">|| \n|\ncolspan=2|[[a|b]]ї>a\n|}\n<dl><dd><dl><dd><table>\n -{\n<table>\n<tr>\n<td>class=bї\n</td></tr>\n<caption>[[a|b]]}&nbsp;class=b1\n\n</td>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-13","pass":"blocks","text":"<TD></div>--> <meta property=\"mw:a\">\n\n;<tr><link rel=\"a\">","given":"<TD></div>--> <meta property=\"mw:a\">\n<dl><dt><tr><link rel=\"a\"></dt></dl>"}
+{"id":"random-14","pass":"headings","text":"\n======= \n===&nbsp;\n=======\n==\n=============\n=== \n===\n===\n==&nbsp;\n==&nbsp;\n===\n==1==","given":"\n<h3 data-mw-wikitext>=</h3>\n===&nbsp;\n<h3 data-mw-wikitext>=</h3>\n==\n<h6 data-mw-wikitext>=</h6>\n<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n==&nbsp;\n==&nbsp;\n<h1 data-mw-wikitext>=</h1>\n<h2 data-mw-wikitext>1</h2>"}
+{"id":"random-15","pass":"quotes","text":"b c1'''''' ї a\n''''''","given":"b c1'<b><i> ї a</i></b>\n'"}
+{"id":"random-16","pass":"rules","text":"--- -\n \n------\na\n----\n b c----\n-----\n----------\n---\n--\n--\t\n-----","given":"--- -\n \n<hr />\na\n<hr />\n b c----\n<hr />\n<hr />\n---\n--\n--\t\n<hr />"}
+{"id":"random-17","pass":"switches","text":"a__зміст____NOEDITSECTION__ї__HIDDENCAT__","given":"a<meta property=\"mw:PageProp/toc\" />ї"}
+{"id":"random-18","pass":"tables","text":"\n! -{|||ї\n<b title=\"!!\">\n |> ","given":"\n! -{|||ї\n<b title=\"!!\">\n |> "}
+{"id":"random-19","pass":"blocks","text":"</h2><<br> <meta property=\"mw:a\">\n","given":"</h2><<br> <meta property=\"mw:a\">\n"}
+{"id":"random-20","pass":"headings","text":"=========\t b c============== \n=","given":"<h6 data-mw-wikitext>===\t b c========</h6>\n="}
+{"id":"random-21","pass":"quotes","text":" \n ab'''''''''''''","given":" \n ab''''''''"}
+{"id":"random-22","pass":"rules","text":"------a-\n----\n-------\n-----\n-----\n---ab cb c\t\n\n--\n--------&nbsp;b cї1\n------\n--\n----\n-----\n--a\n-&nbsp;","given":"<hr />a-\n<hr />\n<hr />\n<hr />\n<hr />\n---ab cb c\t\n\n--\n<hr />&nbsp;b cї1\n<hr />\n--\n<hr />\n<hr />\n--a\n-&nbsp;"}
+{"id":"random-23","pass":"switches","text":"__notoc__\t&nbsp;__зміст____NOEDITSECTION____ІНДЕКС__TOC__БЕЗ_ЗМІСТУ____HIDDENCAT____NOEDITSECTION__\tTOC","given":"\t&nbsp;<meta property=\"mw:PageProp/toc\" />__ІНДЕКСБЕЗ_ЗМІСТУ__\tTOC"}
+{"id":"random-24","pass":"tables","text":"||a\n|+\n{|","given":"||a\n|+\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-25","pass":"blocks","text":"<b>1</a>\n\n\n<a href=\"b:c\">\n<pre>\n/> :","given":"<p><b>1</a>\n</p><p><br />\n<a href=\"b:c\">\n</p>\n<pre>\n/> :"}
+{"id":"random-26","pass":"headings","text":"\n\n=======\t ==b c1\t","given":"\n\n=======\t ==b c1\t"}
+{"id":"random-27","pass":"quotes","text":"'''''''''0a'''\n''''''00''''''''b c ab a","given":"''''<i><b>0a</b></i>\n'<i><b>00'''</b></i>b c ab a"}
+{"id":"random-28","pass":"rules","text":"b c -----\n----\n----ї----","given":"b c -----\n<hr />\n<hr />ї----"}
+{"id":"random-29","pass":"switches","text":"1__hiddencat____FORCETOC____NOINDEX______ІНДЕКС__\n\n\n __NOTOC__","given":"1__hiddencat____\n\n\n "}
+{"id":"random-30","pass":"tables","text":"\n|---\n|---\n{|b c||\n!&nbsp;  \n\n:{|","given":"\n|---\n|---\n<table>\n<tr>\n<th>&nbsp;\n\n<dl><dd><table>\n<tr><td></td></tr>\n</table>\n</td>\n</tr>\n</table>"}
+{"id":"random-31","pass":"blocks","text":"ї<p>ї\t","given":"ї<p>ї\t"}
+{"id":"random-32","pass":"headings","text":" ==a=\n","given":" ==a=\n"}
+{"id":"random-33","pass":"quotes","text":"''''' ab''''''''''її","given":"<i><b> ab'''''</b></i>її"}
+{"id":"random-34","pass":"rules","text":"----\t","given":"<hr />\t"}
+{"id":"random-35","pass":"switches","text":"b c&nbsp;\t&nbsp;1&nbsp;___HIDDENCAT__\tTOC","given":"b c&nbsp;\t&nbsp;1&nbsp;_\tTOC"}
+{"id":"random-36","pass":"tables","text":" style=\"a\" <b title=\"!!\">\n|colspan=2|\n","given":" style=\"a\" <b title=\"!!\">\n|colspan=2|\n"}
+{"id":"random-37","pass":"blocks","text":"<hr /></h2>\n<a href=\"b:c\">&nbsp;<tdx>\n<br /><br>їb c\nїї<pre></td>}-a<a href=\"b:c\">&nbsp;-->","given":"<hr /></h2>\n<p><a href=\"b:c\">&nbsp;<tdx>\n<br /><br>їb c\n</p>\nїї<pre></td>}-a<a href=\"b:c\">&nbsp;-->"}
+{"id":"random-38","pass":"headings","text":"=== &nbsp;\n===\n","given":"=== &nbsp;\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-39","pass":"quotes","text":"'''''a0\n","given":"<b><i>a0</i></b>\n"}
+{"id":"random-40","pass":"rules","text":"------ a","given":"<hr /> a"}
+{"id":"random-41","pass":"switches","text":"__NOEDITSECTION____hiddencat____hiddencat__a__БЕЗ_ЗМІСТУ____toc____HIDDENCAT____notoc____БЕЗ_ЗМІСТУ____БЕЗ_ЗМІСТУ__","given":"__hiddencat____hiddencat__a<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-42","pass":"tables","text":"!!\n<&nbsp;>","given":"!!\n<&nbsp;>"}
+{"id":"random-43","pass":"blocks","text":" ","given":""}
+{"id":"random-44","pass":"headings","text":"\n\n==========\n\nїї==\n==","given":"\n\n<h4 data-mw-wikitext>==</h4>\nїї==\n=="}
+{"id":"random-45","pass":"quotes","text":"'''''1''''0 ","given":"<i><b>1'</b>0 </i>"}
+{"id":"random-46","pass":"rules","text":"------a1-\n--b c\n------\n\n","given":"<hr />a1-\n--b c\n<hr />\n\n"}
+{"id":"random-47","pass":"switches","text":"__NOTOC__","given":""}
+{"id":"random-48","pass":"tables","text":" class=b}\n  {|\n|-1<\t\n  {|[[a|b]]\n |b c\n  {|colspan=2|\n!!-{\n:{|\n|---\n|-\n{|\n\n:: {|","given":" class=b}\n<table>\n\n<table>\n<tr>\n<td>b c\n<table>\n<tr>\n<th>!-{\n<dl><dd><table>\n\n\n<table>\n\n<dl><dd><dl><dd><table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>\n</table>\n</td>\n</tr>\n</table>\n</td>\n</tr>\n</table>\n</table>"}
+{"id":"random-49","pass":"blocks","text":"<figure>","given":"<figure>"}
+{"id":"random-50","pass":"headings","text":"\n= ==\t============\t====ї\t===\n= ===\t=====\t======== ========== b c== ========= \t===\n=ї\n1==","given":"\n<h1 data-mw-wikitext>==\t============\t====ї\t==</h1>\n<h1 data-mw-wikitext>===\t=====\t======== ========== b c== ========= \t==</h1>\n=ї\n1=="}
+{"id":"random-51","pass":"quotes","text":" ab''' a'''''0 abї ''''''''&nbsp;''''''''''''''''''''''''''' 1'''a\t''''''''","given":" ab<b> a</b><i>0 abї '''</i><b>&nbsp;''''''''''''''''''''''</b><i> 1<b>a\t'''</b></i>"}
+{"id":"random-52","pass":"rules","text":"\n-----\n----\n-----ї--\n----\n\n--------","given":"\n<hr />\n<hr />\n<hr />ї--\n<hr />\n\n<hr />"}
+{"id":"random-53","pass":"switches","text":"__notoc____ЗМІСТ____notoc__","given":"<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-54","pass":"tables","text":"1 \n{| !-{class=b\n|-\n|\t\n|-\tb c\n|---<\n{| }ї|||ї\n|-colspan=2|[[a|b]]&nbsp;\n\n{|\n|---\n|+b c[[a|b]]!!їclass=b\t&nbsp;","given":"1 \n<table>\n\n<tr>\n<td>\n</td></tr>\n\n<table>\n\n\n<table>\n\n<caption>b c[[a|b]]!!їclass=b\t&nbsp;\n</td>\n</table>\n</table>\n</table>"}
+{"id":"random-55","pass":"blocks","text":"<pre><a href=\"b:c\">","given":"<pre><a href=\"b:c\">"}
+{"id":"random-56","pass":"headings","text":"==\n==","given":"==\n=="}
+{"id":"random-57","pass":"quotes","text":"\n'''b c","given":"\n<b>b c</b>"}
+{"id":"random-58","pass":"rules","text":"\n\n-----\n--\n-------\n-----\n-----","given":"\n\n<hr />\n--\n<hr />\n<hr />\n<hr />"}
+{"id":"random-59","pass":"switches","text":"__FORCETOC____HIDDENCAT__","given":""}
+{"id":"random-60","pass":"tables","text":"\n:{| style=\"a\" [[a|b]]\n|---a\n{|b c&nbsp;","given":"\n<dl><dd><table style=\"a\">\n\n<table>\n<tr><td></td></tr>\n</table>\n</table>"}
+{"id":"random-61","pass":"blocks","text":"\n<figure>1</li><table><!--<link rel=\"a\"><pre>&nbsp;<tdx><table>1","given":"<figure>1</li><table><!--<link rel=\"a\"><pre>&nbsp;<tdx><table>1"}
+{"id":"random-62","pass":"headings","text":"ї\t===\n==\n=======\t&nbsp;","given":"ї\t===\n==\n=======\t&nbsp;"}
+{"id":"random-63","pass":"quotes","text":"''''''","given":"'"}
+{"id":"random-64","pass":"rules","text":"1","given":"1"}
+{"id":"random-65","pass":"switches","text":"__notoc____NOTOC____hiddencat____TOC____ЗМІСТ__1__NOEDITSECTION____ІНДЕКС____toc____TOC__1&nbsp;","given":"__hiddencat__<meta property=\"mw:PageProp/toc\" />11&nbsp;"}
+{"id":"random-66","pass":"tables","text":"a style=\"a\" [[a|b]]\n| 1\n-{\t\n|- }","given":"a style=\"a\" [[a|b]]\n| 1\n-{\t\n|- }"}
+{"id":"random-67","pass":"blocks","text":"</td></b><ul></b>\n;<center>\n\n#\t","given":"</td></b><ul></b>\n<dl><dt><center></dt></dl>\n\n<ol><li></li></ol>"}
+{"id":"random-68","pass":"headings","text":"\n&nbsp;======\n=======\n=======\n==\t===a\n==1== ","given":"\n&nbsp;======\n<h3 data-mw-wikitext>=</h3>\n<h3 data-mw-wikitext>=</h3>\n==\t===a\n<h2 data-mw-wikitext>1</h2>"}
+{"id":"random-69","pass":"quotes","text":"'''ї\t''''''\t ab'''''''''b c' ''a'''''''''''''0&nbsp;'''їa00'a' ab'0 1'''\n ","given":"<b>ї\t'</b><i>\t ab''''</i><b>b c' <i>a''''''''</i></b>0&nbsp;<b>їa00'a' ab'0 1</b>\n "}
+{"id":"random-70","pass":"rules","text":"\n----\n--\n--b c\n-----\n-- \n------","given":"\n<hr />\n--\n--b c\n<hr />\n-- \n<hr />"}
+{"id":"random-71","pass":"switches","text":"__БЕЗ_ЗМІСТУ____notoc____БЕЗ_ЗМІСТУ__TOC b c&nbsp;__NOTOC____БЕЗ_ЗМІСТУ__b cb ca__HIDDENCAT__\n__зміст____NOTOC__b c__TOC__\t\t__NOTOC____БЕЗ_ЗМІСТУ____hiddencat__a__NOEDITSECTION____NOINDEX__\n__NOEDITSECTION____FORCETOC____NOINDEX____ЗМІСТ__b c","given":"TOC b c&nbsp;b cb ca\n<meta property=\"mw:PageProp/toc\" />b c\t\t__hiddencat__a\nb c"}
+{"id":"random-72","pass":"tables","text":"\n|\n|-[[a|b]]","given":"\n|\n|-[[a|b]]"}
+{"id":"random-73","pass":"blocks","text":"</blockquote><TD>","given":"</blockquote><TD>"}
+{"id":"random-74","pass":"headings","text":"=&nbsp;  ==&nbsp;== \n==== \n=======\n==\n=======","given":"<h1 data-mw-wikitext>&nbsp;  ==&nbsp;=</h1>\n<h1 data-mw-wikitext>==</h1>\n<h3 data-mw-wikitext>=</h3>\n==\n<h3 data-mw-wikitext>=</h3>"}
+{"id":"random-75","pass":"quotes","text":"'''''","given":""}
+{"id":"random-76","pass":"rules","text":"\n----\n\n----b c\na\n--\n--------\t","given":"\n<hr />\n\n<hr />b c\na\n--\n<hr />\t"}
+{"id":"random-77","pass":"switches","text":"\t___&nbsp;__TOC__a","given":"\t___&nbsp;<meta property=\"mw:PageProp/toc\" />a"}
+{"id":"random-78","pass":"tables","text":"\n:{| style=\"a\" &nbsp;\n |!![[a|b]]\n  {|\n|}\n!|&nbsp;","given":"\n<dl><dd><table style=\"a\">\n<tr>\n<td>!![[a|b]]\n<table>\n<tr><td></td></tr></table>\n</td>\n<th>&nbsp;\n</td>\n</tr>\n</table>"}
+{"id":"random-79","pass":"blocks","text":"<li></p>\t<meta property=\"mw:a\"><figure></li></td><center>\t\n ","given":"<li></p>\t<meta property=\"mw:a\"><figure></li></td><center>\t\n"}
+{"id":"random-80","pass":"headings","text":"\n=\tb c==\n===\t ==b c=ї=== ==b c\n==ї===\n= ==\n======\nb c\t ========a=\n=======ї\n============b c== ","given":"\n<h1 data-mw-wikitext>b c=</h1>\n===\t ==b c=ї=== ==b c\n<h2 data-mw-wikitext>ї=</h2>\n<h1 data-mw-wikitext>=</h1>\n<h2 data-mw-wikitext>==</h2>\nb c\t ========a=\n=======ї\n<h2 data-mw-wikitext>==========b c</h2>"}
+{"id":"random-81","pass":"quotes","text":" a' a''''\t''''''''''' ab","given":" a' a'<b>\t''''''</b><i> ab</i>"}
+{"id":"random-82","pass":"rules","text":"-----ї\n----- \n-----&nbsp;","given":"<hr />ї\n<hr /> \n<hr />&nbsp;"}
+{"id":"random-83","pass":"switches","text":"__TOC____NOEDITSECTION____HIDDENCAT__\n __hiddencat__a\n__NOEDITSECTION______NOEDITSECTION__a__NOINDEX____ЗМІСТ__\n__NOINDEX____ІНДЕКС____ІНДЕКС_______hiddencat____TOC____ЗМІСТ____зміст__1a__FORCETOC__TOC__ЗМІСТ____HIDDENCAT__","given":"<meta property=\"mw:PageProp/toc\" />\n __hiddencat__a\n__a\n_____hiddencat__1a__FORCETOCЗМІСТ__"}
+{"id":"random-84","pass":"tables","text":"<b title=\"!!\">||1}\n\n!ї \n  {|\n|-","given":"<b title=\"!!\">||1}\n\n!ї \n<table>\n\n</table>"}
+{"id":"random-85","pass":"blocks","text":"<center><\t<\n <!--##1","given":"<center><\t<\n<pre><!--##1\n</pre>"}
+{"id":"random-86","pass":"headings","text":"===\n=== \n===","given":"<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-87","pass":"quotes","text":"a'''''''''&nbsp;\t''''''''''1","given":"a''''<i><b>&nbsp;\t'''''</b></i>1"}
+{"id":"random-88","pass":"rules","text":"--","given":"--"}
+{"id":"random-89","pass":"switches","text":"__ЗМІСТ____HIDDENCAT____hiddencat__ї__зміст__","given":"<meta property=\"mw:PageProp/toc\" />__hiddencat__ї"}
+{"id":"random-90","pass":"tables","text":"||||>\n| a1a<\t1","given":"||||>\n| a1a<\t1"}
+{"id":"random-91","pass":"blocks","text":"b c</h2><p>\n:b c","given":"b c</h2><p>\n<dl><dd>b c</dd></dl>"}
+{"id":"random-92","pass":"headings","text":"b c\na\n===1\t===== ","given":"b c\na\n<h3 data-mw-wikitext>1\t==</h3>"}
+{"id":"random-93","pass":"quotes","text":"'''  a''' ab ''ї","given":"<b>  a</b> ab <i>ї</i>"}
+{"id":"random-94","pass":"rules","text":"\n\n------\t1\n-----","given":"\n\n<hr />\t1\n<hr />"}
+{"id":"random-95","pass":"switches","text":"1__notoc____","given":"1__"}
+{"id":"random-96","pass":"tables","text":"<b title=\"!!\">\n  {|-{<b title=\"!!\"> ","given":"<b title=\"!!\">\n<table title=\"!!\">\n<tr><td></td></tr>\n</table>"}
+{"id":"random-97","pass":"blocks","text":"<-{><tdx>b c\n ї\n<center><meta property=\"mw:a\"><ul>","given":"<p><-{><tdx>b c\n</p>\n<pre>ї\n</pre>\n<center><meta property=\"mw:a\"><ul>"}
+{"id":"random-98","pass":"headings","text":"======","given":"<h2 data-mw-wikitext>==</h2>"}
+{"id":"random-99","pass":"quotes","text":"''1 a''''''","given":"<i>1 a'</i><b></b>"}
+{"id":"random-100","pass":"rules","text":"-\n------\n----1\t\n--\nї","given":"-\n<hr />\n<hr />1\t\n--\nї"}
+{"id":"random-101","pass":"switches","text":"__notoc__\n__FORCETOC____NOINDEX___","given":"\n_"}
+{"id":"random-102","pass":"tables","text":"|||!!ї}\n  {|&nbsp;\t||","given":"|||!!ї}\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-103","pass":"blocks","text":"&nbsp;<b> <br />\n</li></li></li><br /></pre></b><table","given":"<p>&nbsp;<b> <br />\n</p>\n</li></li></li><br /></pre></b><table"}
+{"id":"random-104","pass":"headings","text":"\n=\tb c ї","given":"\n=\tb c ї"}
+{"id":"random-105","pass":"quotes","text":"'''''''&nbsp;'''''1a''''ї1'","given":"''<i><b>&nbsp;</b></i>1a'<b>ї1'</b>"}
+{"id":"random-106","pass":"rules","text":"\n--\n----","given":"\n--\n<hr />"}
+{"id":"random-107","pass":"switches","text":"1\n\n__зміст__","given":"1\n\n<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-108","pass":"tables","text":"[[a|b]]\n  {|\n|+\n | >[[a|b]]\n!\n| ","given":"[[a|b]]\n<table>\n<caption>\n</caption>\n<tr>\n<td>>[[a|b]]\n</td>\n<th>\n</th>\n<td>\n</td>\n</tr>\n</table>"}
+{"id":"random-109","pass":"blocks","text":"<h2>b cb c","given":"<h2>b cb c"}
+{"id":"random-110","pass":"headings","text":"\n============= ====== =\n=========","given":"\n<h1 data-mw-wikitext>============ ======</h1>\n<h4 data-mw-wikitext>=</h4>"}
+{"id":"random-111","pass":"quotes","text":"''''' a\n''''''''","given":"<b><i> a</i></b>\n'''"}
+{"id":"random-112","pass":"rules","text":"-----a--\n----","given":"<hr />a--\n<hr />"}
+{"id":"random-113","pass":"switches","text":"__ЗМІСТ____toc____NOEDITSECTION____TOC____NOEDITSECTION____TOC____ІНДЕКС_______hiddencat__","given":"<meta property=\"mw:PageProp/toc\" />_____hiddencat__"}
+{"id":"random-114","pass":"tables","text":"їcolspan=2| style=\"a\" \n\n| \n| \n\n{| ","given":"їcolspan=2| style=\"a\" \n\n| \n| \n\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-115","pass":"blocks","text":"</a>ї <table>","given":"</a>ї <table>"}
+{"id":"random-116","pass":"headings","text":"\n===\n","given":"\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-117","pass":"quotes","text":"b cї\n\t'''''1ї","given":"b cї\n\t<b><i>1ї</i></b>"}
+{"id":"random-118","pass":"rules","text":"\n--------\n\n----\n----\n--&nbsp;----\t","given":"\n<hr />\n\n<hr />\n<hr />\n--&nbsp;----\t"}
+{"id":"random-119","pass":"switches","text":"__зміст__","given":"<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-120","pass":"tables","text":"ї\n|---[[a|b]]|1 [[a|b]]|\n{|","given":"ї\n|---[[a|b]]|1 [[a|b]]|\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-121","pass":"blocks","text":"\na</a>","given":"<p>a</a>\n</p>"}
+{"id":"random-122","pass":"headings","text":"\n1\n====a ==  \n\n====\n==== &nbsp;a","given":"\n1\n<h2 data-mw-wikitext>==a</h2>\n<h1 data-mw-wikitext>==</h1>\n==== &nbsp;a"}
+{"id":"random-123","pass":"quotes","text":"b c a''''''''''''\nb c a0'''&nbsp;' ab&nbsp;ї&nbsp; ab'''''''''''''' ab&nbsp;&nbsp;b c'''\nїaї","given":"b c a'''''''\nb c a0<b>&nbsp;' ab&nbsp;ї&nbsp; ab'''''''''</b><i> ab&nbsp;&nbsp;b c'</i>\nїaї"}
+{"id":"random-124","pass":"rules","text":"--\t&nbsp;","given":"--\t&nbsp;"}
+{"id":"random-125","pass":"switches","text":"__TOC____FORCETOC____зміст____NOINDEX____ЗМІСТ____NOINDEX____NOTOC____hiddencat____FORCETOC__a__FORCETOC__ї__notoc____TOC____FORCETOC__\tb cb c__ЗМІСТ____FORCETOC__ \n__toc____NOTOC_____NOINDEX____TOC____ЗМІСТ____notoc__TOCTOC__ІНДЕКС____FORCETOC____ІНДЕКС____зміст____БЕЗ_ЗМІСТУ__","given":"<meta property=\"mw:PageProp/toc\" />__hiddencat__aї\tb cb c \n_TOCTOC"}
+{"id":"random-126","pass":"tables","text":"\n |\n|+|||\n|","given":"\n |\n|+|||\n|"}
+{"id":"random-127","pass":"blocks","text":"<figure><br />-{ -->\t<br>\t1<blockquote>\n","given":"<figure><br />-{ -->\t<br>\t1<blockquote>\n"}
+{"id":"random-128","pass":"headings","text":"= ========\n=======","given":"<h1 data-mw-wikitext>=======</h1>\n<h3 data-mw-wikitext>=</h3>"}
+{"id":"random-129","pass":"quotes","text":"\n'''b c''' ''' a'''''''' ''''''''0'''''1''''' ab''''''\n'''''''\t \n''ї''ї '''\n''''''''","given":"\n<b>b c</b> <b> a'''</b><i> '''</i><b>0</b><i>1</i><b> ab'</b><i></i>\n''<b><i>\t </i></b>\n<i>ї</i>ї <b></b>\n'''"}
+{"id":"random-130","pass":"rules","text":"\n--\n----ї-a\n----\n--ї\n","given":"\n--\n<hr />ї-a\n<hr />\n--ї\n"}
+{"id":"random-131","pass":"switches","text":"\n__HIDDENCAT____notoc____зміст__\nTOCa","given":"\n<meta property=\"mw:PageProp/toc\" />\nTOCa"}
+{"id":"random-132","pass":"tables","text":"\n| >1}\n |-{","given":"\n| >1}\n |-{"}
+{"id":"random-133","pass":"blocks","text":"\n1<figure>\n<br>\n","given":"1<figure>\n<p><br>\n</p>"}
+{"id":"random-134","pass":"headings","text":"\n==== =","given":"\n<h1 data-mw-wikitext>===</h1>"}
+{"id":"random-135","pass":"quotes","text":"''","given":"<i></i>"}
+{"id":"random-136","pass":"rules","text":"\n-----\n-----\n-----\n-----\n-- -------","given":"\n<hr />\n<hr />\n<hr />\n<hr />\n-- -------"}
+{"id":"random-137","pass":"switches","text":"\tї__TOC____NOTOC__ __NOTOC____ЗМІСТ____toc____NOEDITSECTION____NOTOC__b c","given":"\tї<meta property=\"mw:PageProp/toc\" /> b c"}
+{"id":"random-138","pass":"tables","text":" \t","given":" \t"}
+{"id":"random-139","pass":"blocks","text":"<div>&nbsp;</a><TD><p>\n\n<tr><p>\n<tdx></h2>/></a>\n;</style>a</h2>\n a<;\n\n;<ul>\n*1 <div>\n","given":"<div>&nbsp;</a><TD><p>\n<tr><p>\n<tdx></h2>/></a>\n<dl><dt></style>a</h2></dt></dl>\n<pre>a<;\n</pre>\n<dl><dt><ul></dt></dl>\n<ul><li>1 <div></li></ul>\n"}
+{"id":"random-140","pass":"headings","text":"========= ==","given":"<h2 data-mw-wikitext>=======</h2>"}
+{"id":"random-141","pass":"quotes","text":"1 ab\t0 a '''''' ab ","given":"1 ab\t0 a '<b><i> ab </i></b>"}
+{"id":"random-142","pass":"rules","text":"&nbsp; \n------","given":"&nbsp; \n<hr />"}
+{"id":"random-143","pass":"switches","text":"\t__toc__\t__HIDDENCAT____ЗМІСТ____hiddencat____NOTOC___\t__HIDDENCAT__ ","given":"\t<meta property=\"mw:PageProp/toc\" />\t__hiddencat___\t "}
+{"id":"random-144","pass":"tables","text":"-{\n|---!&nbsp;\n{|\n|ї\t<\n|-1\n\n|+|||!\t\n|}b c\n|-{\n\n:{|\n:{| \n\t&nbsp;\n\n |||[[a|b]]\n їcolspan=2|","given":"-{\n|---!&nbsp;\n<table>\n<tr>\n<td>ї\t<\n</td></tr>\n\n<caption></caption>\n<caption>!\n</caption></table>b c\n|-{\n\n<dl><dd><table>\n<dl><dd><table>\n\t&nbsp;\n\n<tr>\n<td></td>\n<td>[[a|b]]\n їcolspan=2|\n</td>\n</tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-145","pass":"blocks","text":"<center><!--1;<br>\n ї<table\n<table>\n *&nbsp;ї<style a>\n<figure>\n:</pre><a href=\"b:c\"><td>* \n","given":"<center><!--1;<br>\n ї<table\n<table>\n *&nbsp;ї<style a>\n<figure>\n<dl><dd></pre><a href=\"b:c\"><td>*</dd></dl>\n"}
+{"id":"random-146","pass":"headings","text":"====== ==\n=====\n=======b c== &nbsp;\n===","given":"<h2 data-mw-wikitext>====</h2>\n<h2 data-mw-wikitext>=</h2>\n=======b c== &nbsp;\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-147","pass":"quotes","text":" ''1 ''''''''' '''' a'''' ab b c0\t a'''''''0 a''''''''a","given":" <i>1 ''''</i><b> '</b> a'<b> ab b c0\t a''</b><i>0 a'''</i><b>a</b>"}
+{"id":"random-148","pass":"rules","text":"--\n----\n---------\n ------&nbsp;","given":"--\n<hr />\n<hr />\n ------&nbsp;"}
+{"id":"random-149","pass":"switches","text":"__ЗМІСТ__","given":"<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-150","pass":"tables","text":"a","given":"a"}
+{"id":"random-151","pass":"blocks","text":"ї\n<table\t <style a>","given":"<p>ї\n</p>\n<table\t <style a>"}
+{"id":"random-152","pass":"headings","text":"a1&nbsp;===ї====== ==\n\n==\n== ==","given":"a1&nbsp;===ї====== ==\n\n==\n<h2 data-mw-wikitext></h2>"}
+{"id":"random-153","pass":"quotes","text":" ї'''''''''' '''''' ''''' a ab","given":" ї'''''<i><b> '</b></i> <b><i> a ab</i></b>"}
+{"id":"random-154","pass":"rules","text":"----a\t","given":"<hr />a\t"}
+{"id":"random-155","pass":"switches","text":"__БЕЗ_ЗМІСТУ____NOINDEX__a\t","given":"a\t"}
+{"id":"random-156","pass":"tables","text":"\n|---\n  {|}\n|---colspan=2|\n  {|","given":"\n|---\n<table>\n\n<table>\n<tr><td></td></tr>\n</table>\n</table>"}
+{"id":"random-157","pass":"blocks","text":"</p>\tb c </a>}-b c<td><pre>\n\n<meta property=\"mw:a\">*","given":"</p>\tb c </a>}-b c<td><pre>\n\n<meta property=\"mw:a\">*"}
+{"id":"random-158","pass":"headings","text":"b c== aa\n==ї ==\n=======a","given":"b c== aa\n<h2 data-mw-wikitext>ї</h2>\n=======a"}
+{"id":"random-159","pass":"quotes","text":" '&nbsp;''''''\n''&nbsp;0''''' '''''0'''b c''''''''''''a''0\t0'","given":" '&nbsp;'\n<i>&nbsp;0</i><b> </b><i>0<b>b c'''''''</b></i>a<i>0\t0'</i>"}
+{"id":"random-160","pass":"rules","text":"\t\n","given":"\t\n"}
+{"id":"random-161","pass":"switches","text":"__БЕЗ_ЗМІСТУ__\t","given":"\t"}
+{"id":"random-162","pass":"tables","text":"\n|}\n}\n|>b ca<b title=\"!!\">1 \n||||!\n|\n|a\t","given":"\n|}\n}\n|>b ca<b title=\"!!\">1 \n||||!\n|\n|a\t"}
+{"id":"random-163","pass":"blocks","text":"<blockquote>","given":"<blockquote>"}
+{"id":"random-164","pass":"headings","text":"\n===\n========= ==========\n======\n========= a\n==\n===== &nbsp;=\n=ї==\n=======\n=======\t&nbsp;\n===ї","given":"\n<h1 data-mw-wikitext>=</h1>\n<h6 data-mw-wikitext>=== ====</h6>\n<h2 data-mw-wikitext>==</h2>\n========= a\n==\n<h1 data-mw-wikitext>==== &nbsp;</h1>\n<h1 data-mw-wikitext>ї=</h1>\n<h3 data-mw-wikitext>=</h3>\n=======\t&nbsp;\n===ї"}
+{"id":"random-165","pass":"quotes","text":"'''' ab'''&nbsp;","given":"'<b> ab</b>&nbsp;"}
+{"id":"random-166","pass":"rules","text":"\n-------\n-\n--\n-----","given":"\n<hr />\n-\n--\n<hr />"}
+{"id":"random-167","pass":"switches","text":"a__notoc____NOINDEX__ __hiddencat____notoc__","given":"a __hiddencat__"}
+{"id":"random-168","pass":"tables","text":"acolspan=2| !!\n\n|---\n{| ","given":"acolspan=2| !!\n\n|---\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-169","pass":"blocks","text":"-{<TD>-{\n</table><figure><h2>1</blockquote> </td>&nbsp;","given":"-{<TD>-{\n</table><figure><h2>1</blockquote> </td>&nbsp;"}
+{"id":"random-170","pass":"headings","text":"ї\n====b c== \n===\n======","given":"ї\n<h2 data-mw-wikitext>==b c</h2>\n<h1 data-mw-wikitext>=</h1>\n<h2 data-mw-wikitext>==</h2>"}
+{"id":"random-171","pass":"quotes","text":"1","given":"1"}
+{"id":"random-172","pass":"rules","text":"\t11----\t\n--a\n-\n------\nї----1\n-----\n----\n---------ї\n------\n--","given":"\t11----\t\n--a\n-\n<hr />\nї----1\n<hr />\n<hr />\n<hr />ї\n<hr />\n--"}
+{"id":"random-173","pass":"switches","text":"\n\n__NOINDEX____БЕЗ_ЗМІСТУ______NOTOC__\n__TOC____зміст____NOEDITSECTION__a","given":"\n\n__\n<meta property=\"mw:PageProp/toc\" />a"}
+{"id":"random-174","pass":"tables","text":"|||colspan=2|a!\n:{|aї!!b c\n  {|\n|---","given":"|||colspan=2|a!\n<dl><dd><table>\n<table>\n\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-175","pass":"blocks","text":"ї&nbsp;<b>\t\n","given":"<p>ї&nbsp;<b>\t\n</p>"}
+{"id":"random-176","pass":"headings","text":"\n======","given":"\n<h2 data-mw-wikitext>==</h2>"}
+{"id":"random-177","pass":"quotes","text":" a\n ","given":" a\n "}
+{"id":"random-178","pass":"rules","text":"1--a\n-----\n----\n--\n----","given":"1--a\n<hr />\n<hr />\n--\n<hr />"}
+{"id":"random-179","pass":"switches","text":"a__NOTOC____toc____toc__aї__NOEDITSECTION__","given":"a<meta property=\"mw:PageProp/toc\" />aї"}
+{"id":"random-180","pass":"tables","text":" [[a|b]]\n|}\n|\n |\n|---\n|+>-{}\n|}\n|---","given":" [[a|b]]\n|}\n|\n |\n|---\n|+>-{}\n|}\n|---"}
+{"id":"random-181","pass":"blocks","text":"ї<table>&nbsp;","given":"ї<table>&nbsp;"}
+{"id":"random-182","pass":"headings","text":"1\n===\t== ==b c","given":"1\n===\t== ==b c"}
+{"id":"random-183","pass":"quotes","text":"їb cї ab 0'''''' ab '","given":"їb cї ab 0'<b><i> ab '</i></b>"}
+{"id":"random-184","pass":"rules","text":"--\n----\t-\n-----b c\n-----\n-----\n---b c \n--\n--\n--\n----","given":"--\n<hr />\t-\n<hr />b c\n<hr />\n<hr />\n---b c \n--\n--\n--\n<hr />"}
+{"id":"random-185","pass":"switches","text":"__HIDDENCAT__\n__hiddencat__1__NOTOC__","given":"\n__hiddencat__1"}
+{"id":"random-186","pass":"tables","text":"class=b","given":"class=b"}
+{"id":"random-187","pass":"blocks","text":"<hr /><tr></td>ї<li><blockquote><table>\n\n</p><center><\n;","given":"<hr /><tr></td>ї<li><blockquote><table>\n</p><center><\n<dl><dt></dt></dl>"}
+{"id":"random-188","pass":"headings","text":"\n===","given":"\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-189","pass":"quotes","text":" ab''0","given":" ab<i>0</i>"}
+{"id":"random-190","pass":"rules","text":"----\n----","given":"<hr />\n<hr />"}
+{"id":"random-191","pass":"switches","text":"TOCa__зміст__ї__HIDDENCAT__1__notoc____БЕЗ_ЗМІСТУ__","given":"TOCa<meta property=\"mw:PageProp/toc\" />ї1"}
+{"id":"random-192","pass":"tables","text":"\n ||||! style=\"a\" b ccolspan=2|\n|+","given":"\n ||||! style=\"a\" b ccolspan=2|\n|+"}
+{"id":"random-193","pass":"blocks","text":"<td>\n\n#\n#</table></div><a href=\"b:c\">&nbsp;","given":"<td>\n<ol><li></li>\n<li></table></div><a href=\"b:c\">&nbsp;</li></ol>"}
+{"id":"random-194","pass":"headings","text":"&nbsp;\t\t ==","given":"&nbsp;\t\t =="}
+{"id":"random-195","pass":"quotes","text":"''''1\n'''''''''b c ї''''","given":"'<b>1</b>\n''''<i><b>b c ї'</b></i>"}
+{"id":"random-196","pass":"rules","text":"---------\n--\n-----\n------\n----","given":"<hr />\n--\n<hr />\n<hr />\n<hr />"}
+{"id":"random-197","pass":"switches","text":"TOC&nbsp;__toc__&nbsp;","given":"TOC&nbsp;<meta property=\"mw:PageProp/toc\" />&nbsp;"}
+{"id":"random-198","pass":"tables","text":"\n|  \n!\n\n{| \n\n |ї 1\n\n|a\n| style=\"a\" \n{| \n|\n\n:: {|\n|-їa\n|-\n\n\n{|\n!!<b title=\"!!\"><&nbsp;\n|---[[a|b]]","given":"\n|  \n!\n\n<table>\n\n<tr>\n<td>ї 1\n\n</td>\n<td>a\n</td>\n<td>style=\"a\"\n<table>\n<tr>\n<td>\n\n<dl><dd><dl><dd><table>\n\n\n\n\n<table>\n<tr>\n<th>!<b title=\"!!\"><&nbsp;\n</th></tr>\n</table>\n</table>\n</td>\n</tr>\n</table>\n</td>\n</tr>\n</table>"}
+{"id":"random-199","pass":"blocks","text":"</a></li><ul>\n <table>\t}-: ","given":"</a></li><ul>\n <table>\t}-: "}
+{"id":"random-200","pass":"headings","text":"aaї\t\n=\n=b c==&nbsp; ==","given":"aaї\t\n=\n<h1 data-mw-wikitext>b c==&nbsp; =</h1>"}
+{"id":"random-201","pass":"quotes","text":"1'''''''''їb c'' ab''''''","given":"1''''<b><i>їb c</i> ab'</b><i></i>"}
+{"id":"random-202","pass":"rules","text":"\n--\n-----\n-------------","given":"\n--\n<hr />\n<hr />"}
+{"id":"random-203","pass":"switches","text":" __TOC__TOC__TOC__a__ЗМІСТ____ЗМІСТ__a__ЗМІСТ__TOC__hiddencat__","given":" <meta property=\"mw:PageProp/toc\" />TOCaaTOC__hiddencat__"}
+{"id":"random-204","pass":"tables","text":"|||","given":"|||"}
+{"id":"random-205","pass":"blocks","text":"\n\n}-b c<!--","given":"<p><br />\n}-b c<!--\n</p>"}
+{"id":"random-206","pass":"headings","text":"\n======= ==\n==b c\t","given":"\n<h2 data-mw-wikitext>=====</h2>\n==b c\t"}
+{"id":"random-207","pass":"quotes","text":" &nbsp;ї'''\n''''''''' ab''''''' a''' a\n''\n''''ї","given":" &nbsp;ї<b></b>\n''''<i><b> ab''</b></i> a<b> a</b>\n<i></i>\n'<b>ї</b>"}
+{"id":"random-208","pass":"rules","text":"&nbsp;ї\n----","given":"&nbsp;ї\n<hr />"}
+{"id":"random-209","pass":"switches","text":"b c1\n__NOINDEX__","given":"b c1\n"}
+{"id":"random-210","pass":"tables","text":"|ї\n&nbsp;!!\n:{|ї&nbsp;\n{| \t!\n|}","given":"|ї\n&nbsp;!!\n<dl><dd><table>\n<table>\n<tr><td></td></tr></table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-211","pass":"blocks","text":"&nbsp;</div>ї#<table<tdx>\n#  \tї","given":"&nbsp;</div>ї#<table<tdx>\n<ol><li>ї</li></ol>"}
+{"id":"random-212","pass":"headings","text":"=========\n=======\t== a= ==== =====a\n==\n===\n=======\n===ї======","given":"<h4 data-mw-wikitext>=</h4>\n=======\t== a= ==== =====a\n==\n<h1 data-mw-wikitext>=</h1>\n<h3 data-mw-wikitext>=</h3>\n<h3 data-mw-wikitext>ї===</h3>"}
+{"id":"random-213","pass":"quotes","text":"''''''''","given":"'''"}
+{"id":"random-214","pass":"rules","text":"\n-----\n--&nbsp;\n----b c--","given":"\n<hr />\n--&nbsp;\n<hr />b c--"}
+{"id":"random-215","pass":"switches","text":"__NOINDEX____NOINDEX____FORCETOC__TOC__ЗМІСТ__\tї1\n","given":"__FORCETOC<meta property=\"mw:PageProp/toc\" />ЗМІСТ__\tї1\n"}
+{"id":"random-216","pass":"tables","text":"\n|-<b title=\"!!\">\n{| !!\t || \n{| style=\"a\" \n|\n|+|||\n|+","given":"\n|-<b title=\"!!\">\n<table>\n<table style=\"a\">\n<tr>\n<td>\n</td>\n<caption></caption>\n<caption>\n</caption>\n<caption>\n</td>\n</tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-217","pass":"blocks","text":" \n*\n#</p>\n \t</td></div>&nbsp;<tdx>","given":"<ul><li></li></ul>\n<ol><li></p></li></ol>\n \t</td></div>&nbsp;<tdx>"}
+{"id":"random-218","pass":"headings","text":"\n==\n===\n\n","given":"\n==\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-219","pass":"quotes","text":"\n","given":"\n"}
+{"id":"random-220","pass":"rules","text":"-----&nbsp;","given":"<hr />&nbsp;"}
+{"id":"random-221","pass":"switches","text":"__toc__&nbsp;\t__ЗМІСТ__\n_\n&nbsp;__NOTOC____FORCETOC____toc__TOCTOC\n__HIDDENCAT__ї__HIDDENCAT__ 1__NOTOC____NOTOC__","given":"<meta property=\"mw:PageProp/toc\" />&nbsp;\t\n_\n&nbsp;TOCTOC\nї 1"}
+{"id":"random-222","pass":"tables","text":"\n|-||\n{| \n|-\n|-1\n:{|\t","given":"\n|-||\n<table>\n\n\n<dl><dd><table>\n<tr><td></td></tr>\n</table>\n</table>"}
+{"id":"random-223","pass":"blocks","text":"-{","given":"<p>-{\n</p>"}
+{"id":"random-224","pass":"headings","text":"\n\n= =====a\n=======\n=","given":"\n\n= =====a\n<h3 data-mw-wikitext>=</h3>\n="}
+{"id":"random-225","pass":"quotes","text":"'''''''","given":"''"}
+{"id":"random-226","pass":"rules","text":"\n----\n-----\nї\n--&nbsp;","given":"\n<hr />\n<hr />\nї\n--&nbsp;"}
+{"id":"random-227","pass":"switches","text":"_\nї__toc__a","given":"_\nї<meta property=\"mw:PageProp/toc\" />a"}
+{"id":"random-228","pass":"tables","text":" |[[a|b]]>[[a|b]]  \n|","given":" |[[a|b]]>[[a|b]]  \n|"}
+{"id":"random-229","pass":"blocks","text":";її/></b>}-<div><td>\n","given":"<dl><dt>її/></b>}-<div><td></dt></dl>\n"}
+{"id":"random-230","pass":"headings","text":"=\n=\n1\nb c=======","given":"=\n=\n1\nb c======="}
+{"id":"random-231","pass":"quotes","text":" ї'''їa a'''''''\n'''''''01ї\n'''''''ї'''''\n''ї a\n ''''&nbsp;''''''''''ї'''''","given":" ї<b>їa a''</b><i></i>\n''<b><i>01ї</i></b>\n''<i><b>ї</b></i>\n<i>ї a</i>\n '<b>&nbsp;'''''</b><i>ї</i><b></b>"}
+{"id":"random-232","pass":"rules","text":"a&nbsp; ------\n-----\n","given":"a&nbsp; ------\n<hr />\n"}
+{"id":"random-233","pass":"switches","text":"b cTOC\n__зміст____hiddencat__&nbsp; __ІНДЕКС____ЗМІСТ__TOC\n__ЗМІСТ__","given":"b cTOC\n<meta property=\"mw:PageProp/toc\" />__hiddencat__&nbsp; TOC\n"}
+{"id":"random-234","pass":"tables","text":"\n |\n}\n|->a\t}\n| colspan=2| style=\"a\" ","given":"\n |\n}\n|->a\t}\n| colspan=2| style=\"a\" "}
+{"id":"random-235","pass":"blocks","text":"</h2><a href=\"b:c\"><div>; </td>\n*</td><hr />1","given":"</h2><a href=\"b:c\"><div>; </td>\n<ul><li></td><hr />1</li></ul>"}
+{"id":"random-236","pass":"headings","text":"\n========\n==&nbsp; ============","given":"\n<h3 data-mw-wikitext>==</h3>\n<h2 data-mw-wikitext>&nbsp; ==========</h2>"}
+{"id":"random-237","pass":"quotes","text":"''a''b c\n ab","given":"<i>a</i>b c\n ab"}
+{"id":"random-238","pass":"rules","text":"ї","given":"ї"}
+{"id":"random-239","pass":"switches","text":"TOC\n__БЕЗ_ЗМІСТУ____БЕЗ_ЗМІСТУ__\t__NOTOC___b c","given":"TOC\n\t_b c"}
+{"id":"random-240","pass":"tables","text":"\n|","given":"\n|"}
+{"id":"random-241","pass":"blocks","text":"-{}-\n ї<br /><figure>/></table></pre>\n*ї<table<br />\n*\t<tr>\n<tr>1-{</b></p><br><div>\n#\n#</b> </li>\n \nb c<<br>\t<tr></div>","given":"<p>-{}-\n</p>\n ї<br /><figure>/></table></pre>\n<ul><li>ї<table<br /></li>\n<li><tr></li></ul>\n<tr>1-{</b></p><br><div>\n<ol><li></li>\n<li></b> </li></li></ol>\nb c<<br>\t<tr></div>"}
+{"id":"random-242","pass":"headings","text":"\n========= = ==","given":"\n<h2 data-mw-wikitext>======= =</h2>"}
+{"id":"random-243","pass":"quotes","text":"'''' ab'''''''''' &nbsp;'''' aa a","given":"''<i> ab'''''</i><b> &nbsp;'</b> aa a"}
+{"id":"random-244","pass":"rules","text":"1  ","given":"1  "}
+{"id":"random-245","pass":"switches","text":"__notoc__","given":""}
+{"id":"random-246","pass":"tables","text":"\n  {|<\n  {|!","given":"\n<table>\n<table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-247","pass":"blocks","text":"<table><link rel=\"a\">","given":"<table><link rel=\"a\">"}
+{"id":"random-248","pass":"headings","text":"== ","given":"== "}
+{"id":"random-249","pass":"quotes","text":"''' a''''''","given":"<b> a'</b><i></i>"}
+{"id":"random-250","pass":"rules","text":"-aa--\n-----\n-----&nbsp;\n-- \n----\n-----\n-----","given":"-aa--\n<hr />\n<hr />&nbsp;\n-- \n<hr />\n<hr />\n<hr />"}
+{"id":"random-251","pass":"switches","text":"1_TOC__HIDDENCAT__TOCTOC__ЗМІСТ__\t__FORCETOC____TOC___","given":"1_TOCTOCTOC<meta property=\"mw:PageProp/toc\" />\t_"}
+{"id":"random-252","pass":"tables","text":"ї\n|-ї\n\n|--{\n{| a\n|-\n|","given":"ї\n|-ї\n\n|--{\n<table>\n\n<tr>\n<td>\n</td>\n</tr>\n</table>"}
+{"id":"random-253","pass":"blocks","text":"-{</blockquote>\n1<b>a:<tr></td></table>\n</a><table</pre><h2>>\n\n \n\n<style a>1<ul>a<li></p>ї","given":"-{</blockquote>\n1<b>a:<tr></td></table>\n</a><table</pre><h2>>\n<p><br /> \n</p>\n<style a>1<ul>a<li></p>ї"}
+{"id":"random-254","pass":"headings","text":"\n===","given":"\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-255","pass":"quotes","text":" a''1'''''''''''' '''","given":" a<i>1'''''''</i><b> </b>"}
+{"id":"random-256","pass":"rules","text":"\n----\n----\n\n ----","given":"\n<hr />\n<hr />\n\n ----"}
+{"id":"random-257","pass":"switches","text":"__notoc____notoc__1__hiddencat____ІНДЕКС_____hiddencat__&nbsp; ","given":"1__hiddencat_____hiddencat__&nbsp; "}
+{"id":"random-258","pass":"tables","text":"\n|\nclass=b\n!\n|+b c style=\"a\" \n|-\n|-!colspan=2|colspan=2|\n| style=\"a\" b ca!ab c ","given":"\n|\nclass=b\n!\n|+b c style=\"a\" \n|-\n|-!colspan=2|colspan=2|\n| style=\"a\" b ca!ab c "}
+{"id":"random-259","pass":"blocks","text":"<ul><style a>:</style>\n#</pre>ї\n ї","given":"<ul><style a>:</style>\n<ol><li></pre>ї</li></ol>\n ї"}
+{"id":"random-260","pass":"headings","text":"&nbsp;\n===a","given":"&nbsp;\n===a"}
+{"id":"random-261","pass":"quotes","text":"'''''''''1'''''''ї' a&nbsp;''''''\t","given":"''''<i><b>1''</b></i>ї' a&nbsp;'<b><i>\t</i></b>"}
+{"id":"random-262","pass":"rules","text":"----","given":"<hr />"}
+{"id":"random-263","pass":"switches","text":"__FORCETOC__1__hiddencat____БЕЗ_ЗМІСТУ__","given":"1__hiddencat__"}
+{"id":"random-264","pass":"tables","text":"\n|-","given":"\n|-"}
+{"id":"random-265","pass":"blocks","text":"</blockquote>\t<b>&nbsp;</b>\n","given":"</blockquote>\t<b>&nbsp;</b>\n"}
+{"id":"random-266","pass":"headings","text":"==================== \t\n=== ====  ===\n","given":"<h6 data-mw-wikitext>========</h6>\n<h3 data-mw-wikitext>====</h3>"}
+{"id":"random-267","pass":"quotes","text":"''''''' &nbsp;'''ї &nbsp;ab c \n''''''","given":"''<i><b> &nbsp;</b>ї &nbsp;ab c </i>\n'"}
+{"id":"random-268","pass":"rules","text":"\n--\n-----\n--\t\n-----a\n\n----\n----------\n----------\n--&nbsp;\n----\n------\n-----a","given":"\n--\n<hr />\n--\t\n<hr />a\n\n<hr />\n<hr />\n<hr />\n--&nbsp;\n<hr />\n<hr />\n<hr />a"}
+{"id":"random-269","pass":"switches","text":"__NOTOC____TOC____БЕЗ_ЗМІСТУ____ІНДЕКС____notoc__&nbsp;__HIDDENCAT_____ЗМІСТ____FORCETOC____NOEDITSECTION__","given":"<meta property=\"mw:PageProp/toc\" />&nbsp;_"}
+{"id":"random-270","pass":"tables","text":"\n|---\n|+>colspan=2||\n{|\n|}\n|\n|---\n |\n!\n:{|\n|+ b c&nbsp; \n|}\n:{|\t\n\ncolspan=2|||||","given":"\n|---\n|+>colspan=2||\n<table>\n<tr><td></td></tr></table>\n|\n|---\n |\n!\n<dl><dd><table>\n<caption>b c&nbsp;\n</caption><tr><td></td></tr></table></dd></dl>\n<dl><dd><table>\n\ncolspan=2|||||\n<tr><td></td></tr>\n</table>"}
+{"id":"random-271","pass":"blocks","text":"\n\n*","given":"<p><br />\n</p>\n<ul><li></li></ul>"}
+{"id":"random-272","pass":"headings","text":" \tb c","given":" \tb c"}
+{"id":"random-273","pass":"quotes","text":"1&nbsp; ab a''''''","given":"1&nbsp; ab a'"}
+{"id":"random-274","pass":"rules","text":"\n----&nbsp; \t\n------","given":"\n<hr />&nbsp; \t\n<hr />"}
+{"id":"random-275","pass":"switches","text":"\ta__TOC____БЕЗ_ЗМІСТУ____БЕЗ_ЗМІСТУ__a__NOTOC__a&nbsp;","given":"\ta<meta property=\"mw:PageProp/toc\" />aa&nbsp;"}
+{"id":"random-276","pass":"tables","text":"\n:: {|\n|їa>\n","given":"\n<dl><dd><dl><dd><table>\n<tr>\n<td>їa>\n\n</td>\n</tr>\n</table>"}
+{"id":"random-277","pass":"blocks","text":"-->-->","given":"<p>-->-->\n</p>"}
+{"id":"random-278","pass":"headings","text":"\n======= ==== ======a","given":"\n======= ==== ======a"}
+{"id":"random-279","pass":"quotes","text":"'''\tb c","given":"<b>\tb c</b>"}
+{"id":"random-280","pass":"rules","text":"-\n----\n\t","given":"-\n<hr />\n\t"}
+{"id":"random-281","pass":"switches","text":"a\n__ЗМІСТ____БЕЗ_ЗМІСТУ__1__TOC____HIDDENCAT__TOC__toc____NOTOC____FORCETOC____notoc____БЕЗ_ЗМІСТУ__\nb c__HIDDENCAT__1","given":"a\n<meta property=\"mw:PageProp/toc\" />1__HIDDENCATtoc__\nb c1"}
+{"id":"random-282","pass":"tables","text":"1colspan=2|>","given":"1colspan=2|>"}
+{"id":"random-283","pass":"blocks","text":"\n<link rel=\"a\"><li><table<h2>\n1<center><br>","given":"<link rel=\"a\"><li><table<h2>\n1<center><br>"}
+{"id":"random-284","pass":"headings","text":"====\n=================&nbsp;","given":"<h1 data-mw-wikitext>==</h1>\n=================&nbsp;"}
+{"id":"random-285","pass":"quotes","text":" 1 '''''''1b c ab","given":" 1 ''<b><i>1b c ab</i></b>"}
+{"id":"random-286","pass":"rules","text":"--------","given":"<hr />"}
+{"id":"random-287","pass":"switches","text":"__ІНДЕКС____hiddencat__ __toc____hiddencat__ __NOEDITSECTION__ \n\n","given":"__hiddencat__ <meta property=\"mw:PageProp/toc\" />__hiddencat__  \n\n"}
+{"id":"random-288","pass":"tables","text":"\t","given":"\t"}
+{"id":"random-289","pass":"blocks","text":"<li><div>><br>\n;\n\n\t</li>;*<br><center><tdx>: </li>#</div>b c-{1</div>;< </h2><!--\tї <h2>#}-\n\n&nbsp;<table><div>","given":"<li><div>><br>\n<dl><dt></dt></dl>\n\t</li>;*<br><center><tdx>: </li>#</div>b c-{1</div>;< </h2><!--\tї <h2>#}-\n&nbsp;<table><div>"}
+{"id":"random-290","pass":"headings","text":"== ==  =====\n=======\n&nbsp;\n===\n===\n ==","given":"<h2 data-mw-wikitext>==  ===</h2>\n<h3 data-mw-wikitext>=</h3>\n&nbsp;\n<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n =="}
+{"id":"random-291","pass":"quotes","text":"''&nbsp;'''''''  '' '' a a","given":"<i>&nbsp;''</i><b>  <i> </i> a a</b>"}
+{"id":"random-292","pass":"rules","text":"-&nbsp;---\n-----\n--\n----b c--\n-----\n--\n-- b c\n------11----\n-----1\n-------","given":"-&nbsp;---\n<hr />\n--\n<hr />b c--\n<hr />\n--\n-- b c\n<hr />11----\n<hr />1\n<hr />"}
+{"id":"random-293","pass":"switches","text":"її__toc____ЗМІСТ__a__NOTOC__їTOC__ІНДЕКС____БЕЗ_ЗМІСТУ__1__ІНДЕКС__","given":"її<meta property=\"mw:PageProp/toc\" />aїTOC1"}
+{"id":"random-294","pass":"tables","text":"<<b title=\"!!\">\n!\n!1colspan=2|<b title=\"!!\">\n|+\nclass=b\t","given":"<<b title=\"!!\">\n!\n!1colspan=2|<b title=\"!!\">\n|+\nclass=b\t"}
+{"id":"random-295","pass":"blocks","text":";","given":"<dl><dt></dt></dl>"}
+{"id":"random-296","pass":"headings","text":"&nbsp;= ==\n=====","given":"&nbsp;= ==\n<h2 data-mw-wikitext>=</h2>"}
+{"id":"random-297","pass":"quotes","text":"'''''0 ab a0' ab&nbsp; \na","given":"<b><i>0 ab a0' ab&nbsp; </i></b>\na"}
+{"id":"random-298","pass":"rules","text":"--\n","given":"--\n"}
+{"id":"random-299","pass":"switches","text":"_\t__NOINDEX__&nbsp;__notoc__","given":"_\t&nbsp;"}
+{"id":"random-300","pass":"tables","text":"}\n{| class=b&nbsp;","given":"}\n<table class=\"b \">\n<tr><td></td></tr>\n</table>"}
+{"id":"random-301","pass":"blocks","text":"</pre><blockquote>їb c\n<meta property=\"mw:a\">}-<table\n#\n/>","given":"</pre><blockquote>їb c\n<meta property=\"mw:a\">}-<table\n<ol><li></li></ol>\n<p>/>\n</p>"}
+{"id":"random-302","pass":"headings","text":" ==1\nb c\n=======b c=\n \n========== \n\n==b c\n======= ==\n==\n","given":" ==1\nb c\n<h1 data-mw-wikitext>======b c</h1>\n<h4 data-mw-wikitext>==</h4>\n==b c\n<h2 data-mw-wikitext>=====</h2>\n==\n"}
+{"id":"random-303","pass":"quotes","text":"'''","given":"<b></b>"}
+{"id":"random-304","pass":"rules","text":"--&nbsp;----ї\n-----\n-------\n------\n-----------\n--1----1--1\n----\n----b c","given":"--&nbsp;----ї\n<hr />\n<hr />\n<hr />\n<hr />\n--1----1--1\n<hr />\n<hr />b c"}
+{"id":"random-305","pass":"switches","text":"\tTOC__HIDDENCAT____TOC____NOTOC____NOTOC____ІНДЕКС____toc____FORCETOC____hiddencat__","given":"\tTOC<meta property=\"mw:PageProp/toc\" />__hiddencat__"}
+{"id":"random-306","pass":"tables","text":"\n|\n|\t-{|||\t\t\n  {|<b title=\"!!\">class=b\n{|\ncolspan=2|\n:{|\t\n|- \n |-{ \n|+}\n|---1< ","given":"\n|\n|\t-{|||\t\t\n<table title=\"!!\" class=\"b\">\n<table>\ncolspan=2|\n<dl><dd><table>\n\n\n<caption>}\n</caption>\n</table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-307","pass":"blocks","text":"-{&nbsp;-->b ca</h2>b cїї\n</td>}-<<!--<#ї/><table</pre>;</blockquote>1<\n \n*/>\n: \n</pre>#aa\n<meta property=\"mw:a\"><b>","given":"-{&nbsp;-->b ca</h2>b cїї\n</td>}-<<!--<#ї/><table</pre>;</blockquote>1<\n<ul><li>/></li></ul>\n<dl><dd></dd></dl>\n</pre>#aa\n<meta property=\"mw:a\"><b>"}
+{"id":"random-308","pass":"headings","text":"\n======== ","given":"\n<h3 data-mw-wikitext>==</h3>"}
+{"id":"random-309","pass":"quotes","text":"'''''&nbsp;'''''","given":"<i><b>&nbsp;</b></i>"}
+{"id":"random-310","pass":"rules","text":"-їb c","given":"-їb c"}
+{"id":"random-311","pass":"switches","text":"__a__БЕЗ_ЗМІСТУ__TOC\n__HIDDENCAT____NOTOC__\t__toc__","given":"__aTOC\n\t<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-312","pass":"tables","text":"\na||\n!\n|--{\n|-\n|b c\n|-\n{| \n:: {|\n|-&nbsp;1a> |\n!\n|\n{|\n |\n\n\t\t\n|-\n{|>1","given":"\na||\n!\n|--{\n|-\n|b c\n|-\n<table>\n<dl><dd><dl><dd><table>\n\n<tr>\n<th>\n</th>\n<td>\n<table>\n<tr>\n<td>\n\n\t\t\n</td></tr>\n<table>\n<tr><td></td></tr>\n</table>\n</table>\n</td>\n</tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-313","pass":"blocks","text":"<figure>a","given":"<figure>a"}
+{"id":"random-314","pass":"headings","text":"=b c\n=======\n=============== ","given":"=b c\n<h3 data-mw-wikitext>=</h3>\n<h6 data-mw-wikitext>===</h6>"}
+{"id":"random-315","pass":"quotes","text":"''aab c'''a00 1 \na\t''''''''''' ''0\n ab ab''b ca'' 1''0''''''","given":"<i>aab c'</i>a00 1 \na\t''''''<b><i> </i>0</b>\n ab ab<i>b ca</i> 1<i>0'</i><b></b>"}
+{"id":"random-316","pass":"rules","text":"\n----\n--b c\n----\n-----\n----\n--------a\n-----","given":"\n<hr />\n--b c\n<hr />\n<hr />\n<hr />\n<hr />a\n<hr />"}
+{"id":"random-317","pass":"switches","text":" __NOEDITSECTION__","given":" "}
+{"id":"random-318","pass":"tables","text":"\n| !\n  {| ","given":"\n| !\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-319","pass":"blocks","text":"</blockquote></td><br />: :\t\n ї<tr>a<li>\n \n#1</a>><table>: <b c\n</p> --></td><br> </td>&nbsp;<td>&nbsp;\t<br />/></table>","given":"</blockquote></td><br />: :\t\n ї<tr>a<li>\n \n<ol><li>1</a>><table>: <b c</li></ol>\n</p> --></td><br> </td>&nbsp;<td>&nbsp;\t<br />/></table>"}
+{"id":"random-320","pass":"headings","text":"==\n","given":"==\n"}
+{"id":"random-321","pass":"quotes","text":"0 ab'&nbsp;'''''''b c0''''' a'''''\t","given":"0 ab'&nbsp;''<i><b>b c0</b></i> a<b><i>\t</i></b>"}
+{"id":"random-322","pass":"rules","text":"a\n-----\n-----&nbsp;----&nbsp;\t\n------a\n-----&nbsp;--\n----\n----\n------\n---- \n---------\n--------------1\n-----\n----\n-----\n-----\n----\n----\n-------\n----\n--------","given":"a\n<hr />\n<hr />&nbsp;----&nbsp;\t\n<hr />a\n<hr />&nbsp;--\n<hr />\n<hr />\n<hr />\n<hr /> \n<hr />\n<hr />1\n<hr />\n<hr />\n<hr />\n<hr />\n<hr />\n<hr />\n<hr />\n<hr />\n<hr />"}
+{"id":"random-323","pass":"switches","text":"__HIDDENCAT____зміст____БЕЗ_ЗМІСТУ__ __&nbsp;__ІНДЕКС__\n\t__toc____hiddencat__&nbsp;","given":"<meta property=\"mw:PageProp/toc\" /> __&nbsp;\n\t__hiddencat__&nbsp;"}
+{"id":"random-324","pass":"tables","text":"\n{|\n  {|[[a|b]]\n| }&nbsp; \n|---ї-{&nbsp;","given":"\n<table>\n<table>\n<tr>\n<td>}&nbsp;\n</td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-325","pass":"blocks","text":"<link rel=\"a\">\n </p>","given":"<link rel=\"a\">\n </p>"}
+{"id":"random-326","pass":"headings","text":"======ї===== \n=====\n====\n=","given":"<h5 data-mw-wikitext>=ї</h5>\n<h2 data-mw-wikitext>=</h2>\n<h1 data-mw-wikitext>==</h1>\n="}
+{"id":"random-327","pass":"quotes","text":"aї''''''","given":"aї'"}
+{"id":"random-328","pass":"rules","text":"\n----b c--\n---\n------b cї","given":"\n<hr />b c--\n---\n<hr />b cї"}
+{"id":"random-329","pass":"switches","text":"a__ЗМІСТ____aїb c__ЗМІСТ__ї__HIDDENCAT__TOC","given":"a<meta property=\"mw:PageProp/toc\" />__aїb cїTOC"}
+{"id":"random-330","pass":"tables","text":"1<b title=\"!!\"><\n|---\n|||\t|||}b ccolspan=2|","given":"1<b title=\"!!\"><\n|---\n|||\t|||}b ccolspan=2|"}
+{"id":"random-331","pass":"blocks","text":"<h2>:\n<!--<tr></blockquote>","given":"<h2>:\n<!--<tr></blockquote>"}
+{"id":"random-332","pass":"headings","text":"=b c\n===a\n=============\n===\n==b c==ї ==&nbsp;====== ==","given":"=b c\n===a\n<h6 data-mw-wikitext>=</h6>\n<h1 data-mw-wikitext>=</h1>\n<h2 data-mw-wikitext>b c==ї ==&nbsp;======</h2>"}
+{"id":"random-333","pass":"quotes","text":" \n'''","given":" \n<b></b>"}
+{"id":"random-334","pass":"rules","text":"-1\n--\n-----\t-----\n-- \t\n--\n----\t--\n---------\n-----\n\n-----\n-\n-----\n\n--------\n-----","given":"-1\n--\n<hr />\t-----\n-- \t\n--\n<hr />\t--\n<hr />\n<hr />\n\n<hr />\n-\n<hr />\n\n<hr />\n<hr />"}
+{"id":"random-335","pass":"switches","text":"__ЗМІСТ____ІНДЕКС__b c__hiddencat__","given":"<meta property=\"mw:PageProp/toc\" />b c__hiddencat__"}
+{"id":"random-336","pass":"tables","text":" \n\n| \t\t\n|}\n\n:{|","given":" \n\n| \t\t\n|}\n\n<dl><dd><table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-337","pass":"blocks","text":"<center>b c*</div>a-{","given":"<center>b c*</div>a-{"}
+{"id":"random-338","pass":"headings","text":" ==1 ======\n ==","given":" ==1 ======\n =="}
+{"id":"random-339","pass":"quotes","text":"'''''''''''''''' ''' a ab''''' b c'''''' ab\n'''''&nbsp;0 ab'0''''' ab\n \n''ї '''''' \nb c&nbsp;b c","given":"'''''''''''<i><b> </b> a ab</i><b> b c'</b><i> ab</i>\n<i><b>&nbsp;0 ab'0</b></i> ab\n \n<i>ї '</i><b> </b>\nb c&nbsp;b c"}
+{"id":"random-340","pass":"rules","text":"----\n----1","given":"<hr />\n<hr />1"}
+{"id":"random-341","pass":"switches","text":"TOCab c__HIDDENCAT______NOTOC______notoc_____","given":"TOCab c_______"}
+{"id":"random-342","pass":"tables","text":"<b title=\"!!\">\n:{|\n{|\n|-\t\n|}\n\n|\t&nbsp;<b title=\"!!\">","given":"<b title=\"!!\">\n<dl><dd><table>\n<table>\n\n</table>\n\n<tr>\n<td>&nbsp;<b title=\"!!\">\n</td>\n</tr>\n</table>"}
+{"id":"random-343","pass":"blocks","text":"</p>","given":"</p>"}
+{"id":"random-344","pass":"headings","text":"== =&nbsp;","given":"== =&nbsp;"}
+{"id":"random-345","pass":"quotes","text":"\t'''''b c''''''''''&nbsp;'' a'''0'''''''''","given":"\t<i><b>b c'''''</b></i>&nbsp;<i> a<b>0''''</b></i>"}
+{"id":"random-346","pass":"rules","text":"\nb c\n-----\n----\n----1a\n---","given":"\nb c\n<hr />\n<hr />\n<hr />1a\n---"}
+{"id":"random-347","pass":"switches","text":"b c__hiddencat__\ta__NOINDEX__ї\n","given":"b c__hiddencat__\taї\n"}
+{"id":"random-348","pass":"tables","text":"colspan=2|\n|-","given":"colspan=2|\n|-"}
+{"id":"random-349","pass":"blocks","text":"<TD>&nbsp;/>\t\n \n\ta","given":"<TD>&nbsp;/>\t\n<p>\ta\n</p>"}
+{"id":"random-350","pass":"headings","text":"\n=\n=== ===\n\n===\n=======\n=====","given":"\n=\n<h3 data-mw-wikitext></h3>\n<h1 data-mw-wikitext>=</h1>\n<h3 data-mw-wikitext>=</h3>\n<h2 data-mw-wikitext>=</h2>"}
+{"id":"random-351","pass":"quotes","text":"'''b c0''''''' '''' a a'''''''''b cї0''' '''''\t''1&nbsp;'''''\t'''''1ї abї\t''''1&nbsp;\n a","given":"<b>b c0''</b><i> '<b> a a''''</b></i>b cї0<b> </b><i>\t</i>1&nbsp;<i><b>\t</b></i>1ї abї\t'<b>1&nbsp;</b>\n a"}
+{"id":"random-352","pass":"rules","text":"\n-----b c\n--","given":"\n<hr />b c\n--"}
+{"id":"random-353","pass":"switches","text":"__NOINDEX___","given":"_"}
+{"id":"random-354","pass":"tables","text":" \t|||ї\n:{|||\n{|","given":" \t|||ї\n<dl><dd><table>\n<table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-355","pass":"blocks","text":"\t","given":""}
+{"id":"random-356","pass":"headings","text":"a\n==\n=======ї===ї===\n===ї ========= ======== == ==ї====== ==1&nbsp;1\n==b c== == \nb c=====&nbsp;======== ї== == ","given":"a\n==\n<h3 data-mw-wikitext>====ї===ї</h3>\n===ї ========= ======== == ==ї====== ==1&nbsp;1\n<h2 data-mw-wikitext>b c==</h2>\nb c=====&nbsp;======== ї== == "}
+{"id":"random-357","pass":"quotes","text":"''''' ї","given":"<b><i> ї</i></b>"}
+{"id":"random-358","pass":"rules","text":"-\ta-1\n---\n--","given":"-\ta-1\n---\n--"}
+{"id":"random-359","pass":"switches","text":"1TOC","given":"1TOC"}
+{"id":"random-360","pass":"tables","text":"a&nbsp;|\n:: {|a-{a\n\tcolspan=2|","given":"a&nbsp;|\n<dl><dd><dl><dd><table>\n\tcolspan=2|\n<tr><td></td></tr>\n</table>"}
+{"id":"random-361","pass":"blocks","text":"</style>1\n#*","given":"<p></style>1\n</p>\n<ol><li><ul><li></li></ul></li></ol>"}
+{"id":"random-362","pass":"headings","text":"======a1\t== ======\n=====\n===\n==","given":"<h6 data-mw-wikitext>a1\t==</h6>\n<h2 data-mw-wikitext>=</h2>\n<h1 data-mw-wikitext>=</h1>\n=="}
+{"id":"random-363","pass":"quotes","text":" ab'' ''''''' '''''''0\n0 ''''''' ab\n a ab ab\t ї'''ї","given":" ab<i> ''</i><b> ''</b><i>0</i>\n0 ''<b><i> ab</i></b>\n a ab ab\t ї<b>ї</b>"}
+{"id":"random-364","pass":"rules","text":"---\n----b c\t\n\n--- \n------------\n--\n--\n--\n-----\n&nbsp;\t","given":"---\n<hr />b c\t\n\n--- \n<hr />\n--\n--\n--\n<hr />\n&nbsp;\t"}
+{"id":"random-365","pass":"switches","text":"_\n\n__TOC__\n__hiddencat____\t_","given":"_\n\n<meta property=\"mw:PageProp/toc\" />\n__hiddencat____\t_"}
+{"id":"random-366","pass":"tables","text":"&nbsp;\n","given":"&nbsp;\n"}
+{"id":"random-367","pass":"blocks","text":"</a>;<table<br>\n1#/>b c<h2>\n ","given":"</a>;<table<br>\n1#/>b c<h2>\n "}
+{"id":"random-368","pass":"headings","text":"\n===\n=== ==== \n===\n=a\n==&nbsp;\n=a====\n==","given":"\n<h1 data-mw-wikitext>=</h1>\n<h3 data-mw-wikitext>=</h3>\n<h1 data-mw-wikitext>=</h1>\n=a\n==&nbsp;\n<h1 data-mw-wikitext>a===</h1>\n=="}
+{"id":"random-369","pass":"quotes","text":"&nbsp;","given":"&nbsp;"}
+{"id":"random-370","pass":"rules","text":"\n------\n---1\n---\n----\n-----\n-----------------\t\n\n-ї---------\t\n------a\n--------\n----ї&nbsp;\n---------","given":"\n<hr />\n---1\n---\n<hr />\n<hr />\n<hr />\t\n\n-ї---------\t\n<hr />a\n<hr />\n<hr />ї&nbsp;\n<hr />"}
+{"id":"random-371","pass":"switches","text":"\t__БЕЗ_ЗМІСТУ__","given":"\t"}
+{"id":"random-372","pass":"tables","text":"\n|--->\t1< style=\"a\" <\n{| &nbsp;[[a|b]]\n  {|\n|\n\n|-\n||||\n!\n|---ї\n|-b c\n:: {|\n|---colspan=2|&nbsp;b c\n|-!\n|+class=b style=\"a\" ><b title=\"!!\">","given":"\n|--->\t1< style=\"a\" <\n<table>\n<table>\n<tr>\n<td>\n\n</td></tr>\n<tr>\n<td></td>\n<td>\n</td>\n<th>\n</th></tr>\n\n<dl><dd><dl><dd><table>\n\n\n<caption>class=b style=\"a\" ><b title=\"!!\">\n</td>\n</table>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-373","pass":"blocks","text":"\n*","given":"<ul><li></li></ul>"}
+{"id":"random-374","pass":"headings","text":"\n\n==b c\t\na&nbsp;\n===\n","given":"\n\n==b c\t\na&nbsp;\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-375","pass":"quotes","text":"''''''''''b c0''''' a","given":"'''''<i><b>b c0</b></i> a"}
+{"id":"random-376","pass":"rules","text":" 1-\n----","given":" 1-\n<hr />"}
+{"id":"random-377","pass":"switches","text":"__FORCETOC____ЗМІСТ__&nbsp;____ІНДЕКС__ї__NOINDEX____NOTOC____ІНДЕКС____FORCETOC____HIDDENCAT__ї__зміст____notoc____зміст__\n__hiddencat__TOCa__БЕЗ_ЗМІСТУ____зміст____зміст____зміст____\n__зміст___\n__ІНДЕКС__1&nbsp;","given":"<meta property=\"mw:PageProp/toc\" />&nbsp;__її\n__hiddencat__TOCa__\n_\n1&nbsp;"}
+{"id":"random-378","pass":"tables","text":"a\n|\n|+b ca\n| ї|||\n  {|","given":"a\n|\n|+b ca\n| ї|||\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-379","pass":"blocks","text":"<tdx><ul>ї: a\n;","given":"<tdx><ul>ї: a\n<dl><dt></dt></dl>"}
+{"id":"random-380","pass":"headings","text":"========\n=========\n=== ","given":"<h3 data-mw-wikitext>==</h3>\n<h4 data-mw-wikitext>=</h4>\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-381","pass":"quotes","text":"''' ab''''\n'''''a '''''''''''01a\n a'''  ''' '''''''\t0 ''''''a\t''''b c&nbsp;","given":"<b> ab'</b>\n<i><b>a ''''''</b></i>01a\n a<b>  </b> ''<i><b>\t0 '</b></i>a\t'<b>b c&nbsp;</b>"}
+{"id":"random-382","pass":"rules","text":"------ї---b c--\n--\n-----","given":"<hr />ї---b c--\n--\n<hr />"}
+{"id":"random-383","pass":"switches","text":"_TOC b c&nbsp;__ІНДЕКС____NOINDEX____FORCETOC____ЗМІСТ___\t__зміст______NOTOC__TOCTOC__hiddencat__&nbsp;__HIDDENCAT__TOCї\n__NOEDITSECTION______ї_\ta_____NOTOC__","given":"_TOC b c&nbsp;<meta property=\"mw:PageProp/toc\" />_\t__TOCTOC__hiddencat__&nbsp;TOCї\n____ї_\ta___"}
+{"id":"random-384","pass":"tables","text":"\n|}\n:: {|b c\n{| \n|---[[a|b]]b c|\n| }\n<b title=\"!!\">\n:: {|\t style=\"a\" &nbsp;&nbsp;[[a|b]]\n|+\n\n |\n  {|\n<\t\n|}\n|---ї\n:{|\n| \n!1\n\n{| \n!","given":"\n|}\n<dl><dd><dl><dd><table>\n<table>\n\n<tr>\n<td>}\n<b title=\"!!\">\n<dl><dd><dl><dd><table style=\"a\">\n<caption>\n\n</caption>\n<tr>\n<td>\n<table>\n<\t\n<tr><td></td></tr></table>\n</td></tr>\n<dl><dd><table>\n<tr>\n<td>\n</td>\n<th>1\n\n<table>\n<tr>\n<th>\n</td>\n</tr>\n</table>\n</td>\n</tr>\n</table>\n</table>\n</td>\n</tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-385","pass":"blocks","text":"ї/><b><li>\n;>></p>","given":"ї/><b><li>\n<dl><dt>>></p></dt></dl>"}
+{"id":"random-386","pass":"headings","text":"\n=&nbsp;=\n===== &nbsp;\n==========","given":"\n<h1 data-mw-wikitext>&nbsp;</h1>\n===== &nbsp;\n<h4 data-mw-wikitext>==</h4>"}
+{"id":"random-387","pass":"quotes","text":"'''''b c a\n''11''' ","given":"<b><i>b c a</i></b>\n<i>11'</i> "}
+{"id":"random-388","pass":"rules","text":"----\t-----\t\n--\n--","given":"<hr />\t-----\t\n--\n--"}
+{"id":"random-389","pass":"switches","text":"__TOC__\nb cb cTOC__HIDDENCAT____hiddencat__b c\n","given":"<meta property=\"mw:PageProp/toc\" />\nb cb cTOC__hiddencat__b c\n"}
+{"id":"random-390","pass":"tables","text":"ї\n{|","given":"ї\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-391","pass":"blocks","text":"b c</b>\n</table><tableb c\n <\n}-","given":"<p>b c</b>\n</p>\n</table><tableb c\n<pre><\n</pre>\n<p>}-\n</p>"}
+{"id":"random-392","pass":"headings","text":"\n===&nbsp;\n=== ========\n===ї","given":"\n===&nbsp;\n<h3 data-mw-wikitext>=====</h3>\n===ї"}
+{"id":"random-393","pass":"quotes","text":"0'''","given":"0<b></b>"}
+{"id":"random-394","pass":"rules","text":"ї\n\n-----ї\n--\n---\n--\n-----","given":"ї\n\n<hr />ї\n--\n---\n--\n<hr />"}
+{"id":"random-395","pass":"switches","text":"__ІНДЕКС____hiddencat__\n\t\taї__hiddencat______NOTOC____NOTOC____ЗМІСТ__","given":"__hiddencat__\n\t\taї__hiddencat____<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-396","pass":"tables","text":"\n:{|\n\n:: {|\n!\n","given":"\n<dl><dd><table>\n\n<dl><dd><dl><dd><table>\n<tr>\n<th>\n\n</td>\n</tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-397","pass":"blocks","text":"}-*&nbsp;","given":"<p>}-*&nbsp;\n</p>"}
+{"id":"random-398","pass":"headings","text":"== ==\na ======\n","given":"<h2 data-mw-wikitext></h2>\na ======\n"}
+{"id":"random-399","pass":"quotes","text":"''' a'''''","given":"<b> a</b><i></i>"}
+{"id":"random-400","pass":"rules","text":"\n------\n----","given":"\n<hr />\n<hr />"}
+{"id":"random-401","pass":"switches","text":"__ЗМІСТ__1__зміст__\t\n__FORCETOC____ІНДЕКС____TOC__b c1","given":"<meta property=\"mw:PageProp/toc\" />1\t\nb c1"}
+{"id":"random-402","pass":"tables","text":"\n|---\n| \t-{\nb c1\n|\n  {|\t","given":"\n|---\n| \t-{\nb c1\n|\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-403","pass":"blocks","text":"\n#ab c<blockquote>\n#<br>\n-{: ","given":"<ol><li>ab c<blockquote></li>\n<li><br></li></ol>\n<p>-{: \n</p>"}
+{"id":"random-404","pass":"headings","text":"\n==\n===\n=======b c\n===b ca\n======a\n=======a======\n=======","given":"\n==\n<h1 data-mw-wikitext>=</h1>\n=======b c\n===b ca\n======a\n<h6 data-mw-wikitext>=a</h6>\n<h3 data-mw-wikitext>=</h3>"}
+{"id":"random-405","pass":"quotes","text":"''''''\nb c''''' 0'''","given":"'\nb c<i><b> 0</b></i>"}
+{"id":"random-406","pass":"rules","text":"b c\n----1","given":"b c\n<hr />1"}
+{"id":"random-407","pass":"switches","text":"1__БЕЗ_ЗМІСТУ____HIDDENCAT__b c__HIDDENCAT__ї__notoc__ &nbsp;____toc____ІНДЕКС____БЕЗ_ЗМІСТУ____toc____NOTOC____TOC__\tї\n__БЕЗ_ЗМІСТУ____hiddencat__11__notoc__\tb c___NOINDEX__ __HIDDENCAT____ЗМІСТ____NOINDEX__","given":"1b cї &nbsp;__<meta property=\"mw:PageProp/toc\" />\tї\n__hiddencat__11\tb c_ "}
+{"id":"random-408","pass":"tables","text":" ї\n:: {|b c\n\n:{|","given":" ї\n<dl><dd><dl><dd><table>\n\n<dl><dd><table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-409","pass":"blocks","text":"<hr />&nbsp;<p><meta property=\"mw:a\">\n\n\n;<br />1їa\n</b></li>\t<table>: <figure>-->**<b>:","given":"<hr />&nbsp;<p><meta property=\"mw:a\">\n<p><br />\n</p>\n<dl><dt><br />1їa</dt></dl>\n</b></li>\t<table>: <figure>-->**<b>:"}
+{"id":"random-410","pass":"headings","text":"1 \n=======\n====\t===b c\n\t==","given":"1 \n<h3 data-mw-wikitext>=</h3>\n====\t===b c\n\t=="}
+{"id":"random-411","pass":"quotes","text":"'''' ''","given":"''<i> </i>"}
+{"id":"random-412","pass":"rules","text":"-- \n- \n--\n-------\n&nbsp;b c\n\n----\n------1\t-\n--\t\n--","given":"-- \n- \n--\n<hr />\n&nbsp;b c\n\n<hr />\n<hr />1\t-\n--\t\n--"}
+{"id":"random-413","pass":"switches","text":"\n__ЗМІСТ____ІНДЕКС____HIDDENCAT____ІНДЕКС____NOEDITSECTION__","given":"\n<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-414","pass":"tables","text":" style=\"a\" b c&nbsp;","given":" style=\"a\" b c&nbsp;"}
+{"id":"random-415","pass":"blocks","text":"\n aї<b><!--<li>;</table><\n*<hr />-{","given":" aї<b><!--<li>;</table><\n<ul><li><hr />-{</li></ul>"}
+{"id":"random-416","pass":"headings","text":"\n=\n\n==========ї\n=======\n==========\n==&nbsp;=== \n=\n============\n=== ==\n=========\n\n==\n\n=","given":"\n=\n\n==========ї\n<h3 data-mw-wikitext>=</h3>\n<h4 data-mw-wikitext>==</h4>\n<h2 data-mw-wikitext>&nbsp;=</h2>\n=\n<h5 data-mw-wikitext>==</h5>\n<h2 data-mw-wikitext>=</h2>\n<h4 data-mw-wikitext>=</h4>\n==\n\n="}
+{"id":"random-417","pass":"quotes","text":"00''''''ї '","given":"00'<b><i>ї '</i></b>"}
+{"id":"random-418","pass":"rules","text":"a\n--\n\n------\n----\t----\n----11","given":"a\n--\n\n<hr />\n<hr />\t----\n<hr />11"}
+{"id":"random-419","pass":"switches","text":"____NOTOC____ЗМІСТ__1","given":"__<meta property=\"mw:PageProp/toc\" />1"}
+{"id":"random-420","pass":"tables","text":" 1\n |\n|---\n|b ccolspan=2|\n:: {|!\n!","given":" 1\n |\n|---\n|b ccolspan=2|\n<dl><dd><dl><dd><table>\n<tr>\n<th>\n</td>\n</tr>\n</table>"}
+{"id":"random-421","pass":"blocks","text":"<blockquote>\n\n","given":"<blockquote>\n<p><br />\n</p>"}
+{"id":"random-422","pass":"headings","text":"==\n=======\n=== ==== \n==\n====== ==ї========\n=1=== a11==  ========\n1====== ==\n=\n\t=\n\n\n========= ======1\n==\n==========","given":"==\n<h3 data-mw-wikitext>=</h3>\n<h3 data-mw-wikitext>=</h3>\n==\n<h6 data-mw-wikitext>==ї==</h6>\n<h1 data-mw-wikitext>1=== a11==  =======</h1>\n1====== ==\n=\n\t=\n\n\n========= ======1\n==\n<h4 data-mw-wikitext>==</h4>"}
+{"id":"random-423","pass":"quotes","text":"''''a0 '''' a\t''1'''","given":"'<b>a0 ''<i> a\t</i>1</b>"}
+{"id":"random-424","pass":"rules","text":"--\n-----a\tї\n---&nbsp;\t--\n--a","given":"--\n<hr />a\tї\n---&nbsp;\t--\n--a"}
+{"id":"random-425","pass":"switches","text":"\t__HIDDENCAT____hiddencat__1","given":"\t__hiddencat__1"}
+{"id":"random-426","pass":"tables","text":"\n|\n:: {|||!!1|||||\na\n|+","given":"\n|\n<dl><dd><dl><dd><table>\na\n<caption>\n</td>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-427","pass":"blocks","text":"<meta property=\"mw:a\">b c </div>&nbsp;\n </style>ї&nbsp;ї","given":"<meta property=\"mw:a\">b c </div>&nbsp;\n<pre></style>ї&nbsp;ї\n</pre>"}
+{"id":"random-428","pass":"headings","text":"== ==\n========== ===&nbsp;== a","given":"<h2 data-mw-wikitext></h2>\n========== ===&nbsp;== a"}
+{"id":"random-429","pass":"quotes","text":"&nbsp;","given":"&nbsp;"}
+{"id":"random-430","pass":"rules","text":"--ї","given":"--ї"}
+{"id":"random-431","pass":"switches","text":"__NOINDEX____TOC____ЗМІСТ______toc__b c","given":"<meta property=\"mw:PageProp/toc\" />__b c"}
+{"id":"random-432","pass":"tables","text":"\n|-<b title=\"!!\">\n:: {|","given":"\n|-<b title=\"!!\">\n<dl><dd><dl><dd><table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-433","pass":"blocks","text":"-->-{b c\n*<meta property=\"mw:a\"><ul></a>1<<pre></table>","given":"<p>-->-{b c\n</p>\n<ul><li><meta property=\"mw:a\"><ul></a>1<<pre></table></li></ul>"}
+{"id":"random-434","pass":"headings","text":"\n=&nbsp;====\n=======","given":"\n<h1 data-mw-wikitext>&nbsp;===</h1>\n<h3 data-mw-wikitext>=</h3>"}
+{"id":"random-435","pass":"quotes","text":"'''''''''","given":"''''"}
+{"id":"random-436","pass":"rules","text":"\n----ї\n----\n-----\n-----","given":"\n<hr />ї\n<hr />\n<hr />\n<hr />"}
+{"id":"random-437","pass":"switches","text":" \t__БЕЗ_ЗМІСТУ____ІНДЕКС____зміст__\n\n__hiddencat____FORCETOC____TOC____hiddencat____ІНДЕКС__","given":" \t<meta property=\"mw:PageProp/toc\" />\n\n__hiddencat____hiddencat__"}
+{"id":"random-438","pass":"tables","text":" |||ї&nbsp;a1\n  {|\n\n|}\n|+\n{| ","given":" |||ї&nbsp;a1\n<table>\n\n<tr><td></td></tr></table>\n|+\n<table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-439","pass":"blocks","text":"\n<li><td></td><TD>\n \nb c<b>\n<br />: a&nbsp;ab c\n:a b c","given":"<li><td></td><TD>\n<p>b c<b>\n<br />: a&nbsp;ab c\n</p>\n<dl><dd>a b c</dd></dl>"}
+{"id":"random-440","pass":"headings","text":"її&nbsp;\n========= ==\n ==\n==","given":"її&nbsp;\n<h2 data-mw-wikitext>=======</h2>\n ==\n=="}
+{"id":"random-441","pass":"quotes","text":"''''''","given":"'"}
+{"id":"random-442","pass":"rules","text":"\n--\n--ї-b caї1-\n--\t---ї----\n--------\n----ї","given":"\n--\n--ї-b caї1-\n--\t---ї----\n<hr />\n<hr />ї"}
+{"id":"random-443","pass":"switches","text":"b c\n__HIDDENCAT__їb c\n&nbsp;__FORCETOC____notoc____NOINDEX__ __hiddencat____TOC____NOEDITSECTION____NOTOC____notoc____NOINDEX____hiddencat____NOTOC______NOTOC__ї__toc____NOTOC____NOEDITSECTION__&nbsp;__зміст__ї __notoc____NOTOC____hiddencat____notoc__\n__notoc____hiddencat____ЗМІСТ____NOINDEX__","given":"b c\nїb c\n&nbsp; __hiddencat__<meta property=\"mw:PageProp/toc\" />__hiddencat____ї&nbsp;ї __hiddencat__\n__hiddencat__"}
+{"id":"random-444","pass":"tables","text":"!!class=b\n{| ||\n ||||<b title=\"!!\">>}>}","given":"!!class=b\n<table>\n<tr>\n<td></td>\n<td><b title=\"!!\">>}>}\n</td>\n</tr>\n</table>"}
+{"id":"random-445","pass":"blocks","text":":<ul>1<td>\t&nbsp;*</td>","given":"<dl><dd><ul>1<td>\t&nbsp;*</td></dd></dl>"}
+{"id":"random-446","pass":"headings","text":"=======\n\n=======\nї\t= ==b c\n=","given":"<h3 data-mw-wikitext>=</h3>\n<h3 data-mw-wikitext>=</h3>\nї\t= ==b c\n="}
+{"id":"random-447","pass":"quotes","text":" ab''\n0  'ab c''0'''''''''''''''''''' '''\n''''''' '''''01'''''' ab","given":" ab<i></i>\n0  'ab c<i>0'''''''''''''''</i><b> </b>\n''<i><b> </b></i>01'<b><i> ab</i></b>"}
+{"id":"random-448","pass":"rules","text":"b c1----&nbsp;\n--a-\n---------","given":"b c1----&nbsp;\n--a-\n<hr />"}
+{"id":"random-449","pass":"switches","text":"TOC__БЕЗ_ЗМІСТУ____notoc____notoc__ї__NOINDEX____NOINDEX__","given":"TOCї"}
+{"id":"random-450","pass":"tables","text":" style=\"a\" \n  {|\n|- |||\n:{|||\n|  \n  {|\n| \n|---1\t\n|\n:{|\n|}\n| \n|-b c\n|}a\n{|\n|\n|\n{| \n<b title=\"!!\">&nbsp; style=\"a\" \n:: {||||","given":" style=\"a\" \n<table>\n\n<dl><dd><table>\n<tr>\n<td>\n<table>\n<tr>\n<td>\n</td></tr>\n<tr>\n<td>\n<dl><dd><table>\n<tr><td></td></tr></table></dd></dl>\n</td>\n<td>\n</td></tr>\n</table>a</dd></dl>\n<table>\n<tr>\n<td>\n</td>\n<td>\n<table>\n<b title=\"!!\">&nbsp; style=\"a\" \n<dl><dd><dl><dd><table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>\n</td>\n</tr>\n</table>\n</td>\n</tr>\n</table>\n</table>"}
+{"id":"random-451","pass":"blocks","text":"\t*<h2>&nbsp;\n;<a href=\"b:c\">","given":"\t*<h2>&nbsp;\n<dl><dt><a href=\"b:c\"></dt></dl>"}
+{"id":"random-452","pass":"headings","text":"\n=\n======\n== =====ї\n===\n= ==\n=========  ====  ======1\n===\n=\n======= ===","given":"\n=\n<h2 data-mw-wikitext>==</h2>\n== =====ї\n<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n=========  ====  ======1\n<h1 data-mw-wikitext>=</h1>\n=\n<h3 data-mw-wikitext>====</h3>"}
+{"id":"random-453","pass":"quotes","text":"''' a'''''''","given":"<b> a''</b><i></i>"}
+{"id":"random-454","pass":"rules","text":"\n\nї\n-------b c\n--------ї ","given":"\n\nї\n<hr />b c\n<hr />ї "}
+{"id":"random-455","pass":"switches","text":"__ЗМІСТ____NOINDEX____ЗМІСТ__TOC__notoc__\n1__hiddencat__","given":"<meta property=\"mw:PageProp/toc\" />__NOINDEXnotoc__\n1__hiddencat__"}
+{"id":"random-456","pass":"tables","text":"\n  {|\n|-colspan=2|1[[a|b]]ї!!<b title=\"!!\">1||\n|+b c\n|---\n:: {|\n  {|\n|-}\n|}colspan=2|a\n\n:{|\n|---class=b\n|---\n:: {|\n|}\n|+1&nbsp;>-{\n{|[[a|b]]","given":"\n<table>\n\n<caption>b c\n</caption>\n<dl><dd><dl><dd><table>\n<table>\n\n</table>colspan=2|a\n\n<dl><dd><table>\n\n\n<dl><dd><dl><dd><table>\n<tr><td></td></tr></table></dd></dl></dd></dl>\n<caption>1&nbsp;>-{\n<table>\n<tr><td></td></tr>\n</table>\n</td>\n</table>\n<tr><td></td></tr>\n</table>\n</table>"}
+{"id":"random-457","pass":"blocks","text":"</td><meta property=\"mw:a\"><table <p><pre><style a>ї</table>","given":"</td><meta property=\"mw:a\"><table <p><pre><style a>ї</table>"}
+{"id":"random-458","pass":"headings","text":"== \n===\n","given":"== \n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-459","pass":"quotes","text":"\t''''' ab ''''' a ","given":"\t<i><b> ab </b></i> a "}
+{"id":"random-460","pass":"rules","text":"1----\n--\n--\n\n--\n-----\n-\n----\n-----\n----\n-----\n--","given":"1----\n--\n--\n\n--\n<hr />\n-\n<hr />\n<hr />\n<hr />\n<hr />\n--"}
+{"id":"random-461","pass":"switches","text":"__NOINDEX____TOC____hiddencat____hiddencat__&nbsp;__зміст__","given":"<meta property=\"mw:PageProp/toc\" />__hiddencat____hiddencat__&nbsp;"}
+{"id":"random-462","pass":"tables","text":"|||\n|---\n{| \n:{|\n|-1\n\t\n  {| style=\"a\" її","given":"|||\n|---\n<table>\n<dl><dd><table>\n\n\t\n<table style=\"a\">\n<tr><td></td></tr>\n</table>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-463","pass":"blocks","text":"a1&nbsp;<tdx>\n<tr>\n<table>","given":"<p>a1&nbsp;<tdx>\n</p>\n<tr>\n<table>"}
+{"id":"random-464","pass":"headings","text":"======ї\t======= &nbsp;====\n\n===\n========\n===\n=\n=a=======a============ ==\n=== ===\n=======\n=======1=","given":"<h4 data-mw-wikitext>==ї\t======= &nbsp;</h4>\n<h1 data-mw-wikitext>=</h1>\n<h3 data-mw-wikitext>==</h3>\n<h1 data-mw-wikitext>=</h1>\n=\n<h1 data-mw-wikitext>a=======a============ =</h1>\n<h3 data-mw-wikitext></h3>\n<h3 data-mw-wikitext>=</h3>\n<h1 data-mw-wikitext>======1</h1>"}
+{"id":"random-465","pass":"quotes","text":"\n'''''&nbsp; a1''' ","given":"\n<i><b>&nbsp; a1</b> </i>"}
+{"id":"random-466","pass":"rules","text":"--\n--","given":"--\n--"}
+{"id":"random-467","pass":"switches","text":"\n1__ІНДЕКС__1__ЗМІСТ__","given":"\n11<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-468","pass":"tables","text":"||1<b title=\"!!\">ї\n|1","given":"||1<b title=\"!!\">ї\n|1"}
+{"id":"random-469","pass":"blocks","text":"<center><center>&nbsp;/>\n </a>","given":"<center><center>&nbsp;/>\n<pre></a>\n</pre>"}
+{"id":"random-470","pass":"headings","text":"\n===\n1\n===\n====== ==","given":"\n<h1 data-mw-wikitext>=</h1>\n1\n<h1 data-mw-wikitext>=</h1>\n<h2 data-mw-wikitext>====</h2>"}
+{"id":"random-471","pass":"quotes","text":"'''''a''''' ab0\t''''''''''''''ї''''0'''' a''''''' ab c","given":"<i><b>a</b></i> ab0\t'''''''''<i><b>ї'</b>0'<b> a''</b></i> ab c"}
+{"id":"random-472","pass":"rules","text":"\n----","given":"\n<hr />"}
+{"id":"random-473","pass":"switches","text":"\t__БЕЗ_ЗМІСТУ__b c\n\n\t____TOC__b c1b c__FORCETOC__\n__FORCETOC_____зміст____notoc__","given":"\tb c\n\n\t__<meta property=\"mw:PageProp/toc\" />b c1b c\n_"}
+{"id":"random-474","pass":"tables","text":"\n|-ї\n{|\n&nbsp; |||\n:{|\n-{\n|---[[a|b]]\n|}||\n|\n|+\n|  \n|---\n|-\t[[a|b]]||\n |-{\t!\n{| style=\"a\" |!!&nbsp; style=\"a\" -{ style=\"a\" \n|-","given":"\n|-ї\n<table>\n&nbsp; |||\n<dl><dd><table>\n-{\n\n</table>||</dd></dl>\n<tr>\n<td>\n</td>\n<caption>\n</caption>\n<td>\n</td></tr>\n\n\n<table style=\"a\">\n\n</table>\n</table>"}
+{"id":"random-475","pass":"blocks","text":"<table*\t<td><td>}-\n","given":"<table*\t<td><td>}-\n"}
+{"id":"random-476","pass":"headings","text":"\n==b c \n==\n=======\n=\n=======\n==\n============ === ======================\n= ==\n&nbsp;&nbsp;====== ==1ї","given":"\n==b c \n==\n<h3 data-mw-wikitext>=</h3>\n=\n<h3 data-mw-wikitext>=</h3>\n==\n<h6 data-mw-wikitext>====== === ================</h6>\n<h1 data-mw-wikitext>=</h1>\n&nbsp;&nbsp;====== ==1ї"}
+{"id":"random-477","pass":"quotes","text":"'''''","given":""}
+{"id":"random-478","pass":"rules","text":"--------\n----b c----b c\n--","given":"<hr />\n<hr />b c----b c\n--"}
+{"id":"random-479","pass":"switches","text":"\n__FORCETOC____notoc____NOEDITSECTION__\t__зміст_____hiddencat__a\t","given":"\n\t<meta property=\"mw:PageProp/toc\" />___hiddencat__a\t"}
+{"id":"random-480","pass":"tables","text":"\n:{|\n|-&nbsp;\n  {|\n|1a\n|-\n|---[[a|b]]","given":"\n<dl><dd><table>\n\n<table>\n<tr>\n<td>1a\n</td></tr>\n\n</table>\n</table>"}
+{"id":"random-481","pass":"blocks","text":"</blockquote><br /><li></li>b c","given":"</blockquote><br /><li></li>b c"}
+{"id":"random-482","pass":"headings","text":"b c ==\n========\n==\n=== == \n= ====a","given":"b c ==\n<h3 data-mw-wikitext>==</h3>\n==\n<h2 data-mw-wikitext>=</h2>\n= ====a"}
+{"id":"random-483","pass":"quotes","text":"\t","given":"\t"}
+{"id":"random-484","pass":"rules","text":"----&nbsp;\n----\n\n----\n-- &nbsp; ","given":"<hr />&nbsp;\n<hr />\n\n<hr />\n-- &nbsp; "}
+{"id":"random-485","pass":"switches","text":"__hiddencat__TOC\nTOCTOC\n__notoc__","given":"__hiddencat__TOC\nTOCTOC\n"}
+{"id":"random-486","pass":"tables","text":"\t\n|---","given":"\t\n|---"}
+{"id":"random-487","pass":"blocks","text":"<div>&nbsp;a#b c 1&nbsp;</td>;-{<p></h2>b c<link rel=\"a\">\n\n#;\t</a></h2>\n<tdx>a/>їa","given":"<div>&nbsp;a#b c 1&nbsp;</td>;-{<p></h2>b c<link rel=\"a\">\n<ol><li><dl><dt></a></h2></dt></dl></li></ol>\n<p><tdx>a/>їa\n</p>"}
+{"id":"random-488","pass":"headings","text":"\n========= ==&nbsp;","given":"\n========= ==&nbsp;"}
+{"id":"random-489","pass":"quotes","text":"\t0'''''''''","given":"\t0''''"}
+{"id":"random-490","pass":"rules","text":"a\n--------a------\n---------","given":"a\n<hr />a------\n<hr />"}
+{"id":"random-491","pass":"switches","text":"___TOC____NOTOC____NOTOC__","given":"_<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-492","pass":"tables","text":"\n |>ї\n{|\n|-\n!\n| ab c\n|}","given":"\n |>ї\n<table>\n\n<tr>\n<th>\n</th>\n<td>ab c\n</td></tr></table>"}
+{"id":"random-493","pass":"blocks","text":"\n</h2>1","given":"</h2>1"}
+{"id":"random-494","pass":"headings","text":"\n======\n== ==","given":"\n<h2 data-mw-wikitext>==</h2>\n<h2 data-mw-wikitext></h2>"}
+{"id":"random-495","pass":"quotes","text":"10''''''''''' ab ab\n''b c'''''","given":"10''''''<b><i> ab ab</i></b>\n<i>b c</i><b></b>"}
+{"id":"random-496","pass":"rules","text":"ї-\nb c--------\n----\n----\n--------- \n----","given":"ї-\nb c--------\n<hr />\n<hr />\n<hr /> \n<hr />"}
+{"id":"random-497","pass":"switches","text":"__NOTOC____FORCETOC____NOINDEX__\t__ІНДЕКС__TOC__ІНДЕКС____TOC____ІНДЕКС__\n___ЗМІСТ____hiddencat__\tїb c__ІНДЕКС______FORCETOC____NOINDEX____NOEDITSECTION____hiddencat__ \n__HIDDENCAT__ї____HIDDENCAT__\t__NOTOC____FORCETOC__&nbsp;__TOC__","given":"\t__ІНДЕКС<meta property=\"mw:PageProp/toc\" />ІНДЕКС__\n___hiddencat__\tїb c____hiddencat__ \nї__\t&nbsp;"}
+{"id":"random-498","pass":"tables","text":"\n:: {|>> <}-{\n|\n{| \n1\n|colspan=2| style=\"a\" \n|---ї","given":"\n<dl><dd><dl><dd><table>\n<tr>\n<td>\n<table>\n1\n<tr>\n<td colspan=\"2\">style=\"a\"\n</td></tr>\n</table>\n</td>\n</tr>\n</table>"}
+{"id":"random-499","pass":"blocks","text":"<a href=\"b:c\"><}-\nїї\n","given":"<p><a href=\"b:c\"><}-\nїї\n</p>"}
+{"id":"random-500","pass":"headings","text":"====== == ====== \n=\n\n=","given":"<h6 data-mw-wikitext>==</h6>\n=\n\n="}
+{"id":"random-501","pass":"quotes","text":"a ''''''b c0","given":"a '<b><i>b c0</i></b>"}
+{"id":"random-502","pass":"rules","text":"\n---------\n--1\n----------ї--\n----","given":"\n<hr />\n--1\n<hr />ї--\n<hr />"}
+{"id":"random-503","pass":"switches","text":"_ ____ІНДЕКС____ЗМІСТ__&nbsp;TOC__TOC____","given":"_ __<meta property=\"mw:PageProp/toc\" />&nbsp;TOC__"}
+{"id":"random-504","pass":"tables","text":"a\n|+\n| \t\n  {|[[a|b]]|[[a|b]]\n:{|<","given":"a\n|+\n| \t\n<table>\n<dl><dd><table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-505","pass":"blocks","text":"b c--></table><div>1a</a><table>","given":"b c--></table><div>1a</a><table>"}
+{"id":"random-506","pass":"headings","text":"\n\nb c== \n======= ==== ===","given":"\n\nb c== \n<h3 data-mw-wikitext>==== ====</h3>"}
+{"id":"random-507","pass":"quotes","text":"''''b c'''''''''' a'' a\nb c''''","given":"'<b>b c'''''</b><i> a</i> a\nb c'<b></b>"}
+{"id":"random-508","pass":"rules","text":"a-----&nbsp;","given":"a-----&nbsp;"}
+{"id":"random-509","pass":"switches","text":"__NOINDEX__\t__ІНДЕКС____","given":"\t__"}
+{"id":"random-510","pass":"tables","text":"b c [[a|b]]\n|}","given":"b c [[a|b]]\n|}"}
+{"id":"random-511","pass":"blocks","text":"<p><b>/></h2><!--<figure>\n\nї<table<figure><TD>--></table></b>:  </pre></b>\n\n\n\n;\n#<table></pre><a href=\"b:c\">","given":"<p><b>/></h2><!--<figure>\nї<table<figure><TD>--></table></b>:  </pre></b>\n<p><br />\n</p>\n<dl><dt></dt></dl>\n<ol><li><table></pre><a href=\"b:c\"></li></ol>"}
+{"id":"random-512","pass":"headings","text":"=\n=======\n1ї\nї&nbsp;a\n===&nbsp;","given":"=\n<h3 data-mw-wikitext>=</h3>\n1ї\nї&nbsp;a\n===&nbsp;"}
+{"id":"random-513","pass":"quotes","text":"\n1ї ''''' ab''''''  &nbsp; a&nbsp;'''0\n''''''''''01'''\t a''''їb cb c'' ","given":"\n1ї <i><b> ab'</b></i>  &nbsp; a&nbsp;<b>0</b>\n'''''<i><b>01</b>\t a'<b>їb cb c</b></i><b> </b>"}
+{"id":"random-514","pass":"rules","text":"\n--------\t\n--ї\n--a\n----","given":"\n<hr />\t\n--ї\n--a\n<hr />"}
+{"id":"random-515","pass":"switches","text":"___NOTOC____notoc____БЕЗ_ЗМІСТУ__\n","given":"_\n"}
+{"id":"random-516","pass":"tables","text":"1\n|-< \n[[a|b]]\n:: {|>","given":"1\n|-< \n[[a|b]]\n<dl><dd><dl><dd><table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-517","pass":"blocks","text":"<h2><pre><TD>\n<h2><table><pre><style a>><p><tdx></pre>1</style>-->b c<style a></b></style>-{a<&nbsp;<blockquote>\n<br>\naa<center><!--\n\n<blockquote>","given":"<h2><pre><TD>\n<h2><table><pre><style a>><p><tdx></pre>1</style>-->b c<style a></b></style>-{a<&nbsp;<blockquote>\n<p><br>\n</p>\naa<center><!--\n<blockquote>"}
+{"id":"random-518","pass":"headings","text":"=========\n==== \t1\n===\t ==\n=============","given":"<h4 data-mw-wikitext>=</h4>\n==== \t1\n<h2 data-mw-wikitext>=</h2>\n<h6 data-mw-wikitext>=</h6>"}
+{"id":"random-519","pass":"quotes","text":"'''a'''''''''''''''''","given":"<b>a''''''''''''</b><i></i>"}
+{"id":"random-520","pass":"rules","text":"---\n------\n--\n--------\n------\t\t\n----\n&nbsp;--&nbsp;\n-----\n--------  \n-----\n----\n----\t------\n----","given":"---\n<hr />\n--\n<hr />\n<hr />\t\t\n<hr />\n&nbsp;--&nbsp;\n<hr />\n<hr />  \n<hr />\n<hr />\n<hr />\t------\n<hr />"}
+{"id":"random-521","pass":"switches","text":"__ІНДЕКС____ІНДЕКС____NOEDITSECTION____FORCETOC__","given":""}
+{"id":"random-522","pass":"tables","text":"ї\t\t \n:{|","given":"ї\t\t \n<dl><dd><table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-523","pass":"blocks","text":"\n#<style a>","given":"<ol><li><style a></li></ol>"}
+{"id":"random-524","pass":"headings","text":"1\n==\t ====== ==\t\n\t==","given":"1\n<h2 data-mw-wikitext>======</h2>\n\t=="}
+{"id":"random-525","pass":"quotes","text":"ї'''\t0''''''\n  a''''''''' ","given":"ї<b>\t0'</b><i></i>\n  a''''<b><i> </i></b>"}
+{"id":"random-526","pass":"rules","text":"\n----b c\n---- \n-----\nї","given":"\n<hr />b c\n<hr /> \n<hr />\nї"}
+{"id":"random-527","pass":"switches","text":"&nbsp;__notoc____NOEDITSECTION____NOINDEX__\n\n\n__NOTOC__","given":"&nbsp;\n\n\n"}
+{"id":"random-528","pass":"tables","text":" \n |<b title=\"!!\">a\n|-1-{\n|\tclass=b\n |!colspan=2|\n|} style=\"a\" \n{||||\tb ccolspan=2|11\n!\n|-class=b>\n|\n\n|\n:{|\t\n&nbsp;}ї\n:: {|","given":" \n |<b title=\"!!\">a\n|-1-{\n|\tclass=b\n |!colspan=2|\n|} style=\"a\" \n<table>\n<tr>\n<th>\n</th></tr>\n<tr class=\"b\">\n<td>\n\n</td>\n<td>\n<dl><dd><table>\n&nbsp;}ї\n<dl><dd><dl><dd><table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>\n</td>\n</tr>\n</table>"}
+{"id":"random-529","pass":"blocks","text":"\n\n <meta property=\"mw:a\">}-</b>\n \n\n*</b>&nbsp;1</style>","given":"<p><br />\n</p>\n <meta property=\"mw:a\">}-</b>\n<p><br />\n</p>\n<ul><li></b>&nbsp;1</style></li></ul>"}
+{"id":"random-530","pass":"headings","text":"\n ==\n========= ","given":"\n ==\n<h4 data-mw-wikitext>=</h4>"}
+{"id":"random-531","pass":"quotes","text":"''''''  '''''' a\n","given":"'<i><b>  '</b></i> a\n"}
+{"id":"random-532","pass":"rules","text":"----\n-----\n--\n---------\n--ї\n--\n-----------1\n---------------1ї\n-----\nb c----------------\n----\n---- \n---------","given":"<hr />\n<hr />\n--\n<hr />\n--ї\n--\n<hr />1\n<hr />1ї\n<hr />\nb c----------------\n<hr />\n<hr /> \n<hr />"}
+{"id":"random-533","pass":"switches","text":"__toc____NOINDEX__\n","given":"<meta property=\"mw:PageProp/toc\" />\n"}
+{"id":"random-534","pass":"tables","text":"|\n|-1\n|}a<\n!b c\n|}\n|-","given":"|\n|-1\n|}a<\n!b c\n|}\n|-"}
+{"id":"random-535","pass":"blocks","text":"ї<table>::</blockquote>-->","given":"ї<table>::</blockquote>-->"}
+{"id":"random-536","pass":"headings","text":"=====","given":"<h2 data-mw-wikitext>=</h2>"}
+{"id":"random-537","pass":"quotes","text":"&nbsp;\n  ''''''''''''' a'''''''''''''","given":"&nbsp;\n  ''''''''<i><b> a''''''''</b></i>"}
+{"id":"random-538","pass":"rules","text":"&nbsp;1\n-----\n------\n-----\n--\n-----\n----------aї\n------\n-----------\n------ї----\n----b c\n--------\n----\n-----\n--її--\n","given":"&nbsp;1\n<hr />\n<hr />\n<hr />\n--\n<hr />\n<hr />aї\n<hr />\n<hr />\n<hr />ї----\n<hr />b c\n<hr />\n<hr />\n<hr />\n--її--\n"}
+{"id":"random-539","pass":"switches","text":"__NOTOC__\t\t__HIDDENCAT__TOC&nbsp;\n__NOEDITSECTION__\t__ІНДЕКС__1","given":"\t\tTOC&nbsp;\n\t1"}
+{"id":"random-540","pass":"tables","text":"}","given":"}"}
+{"id":"random-541","pass":"blocks","text":"\n#\n</pre> &nbsp;a<style a><p><a href=\"b:c\">","given":"<ol><li></li></ol>\n</pre> &nbsp;a<style a><p><a href=\"b:c\">"}
+{"id":"random-542","pass":"headings","text":"======\n ====== ====\n=======a\n\n===","given":"<h2 data-mw-wikitext>==</h2>\n ====== ====\n=======a\n\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-543","pass":"quotes","text":"''''''","given":"'"}
+{"id":"random-544","pass":"rules","text":"--\n----\n----------\t------\n------ ","given":"--\n<hr />\n<hr />\t------\n<hr /> "}
+{"id":"random-545","pass":"switches","text":"\t\na__NOTOC____ЗМІСТ____NOTOC__ї","given":"\t\na<meta property=\"mw:PageProp/toc\" />ї"}
+{"id":"random-546","pass":"tables","text":" 1\t","given":" 1\t"}
+{"id":"random-547","pass":"blocks","text":":ї</li><blockquote>:<<pre>\n#<p>ї<!--</li>\n\n#<","given":"<dl><dd>ї</li><blockquote>:<<pre></dd></dl>\n<ol><li><p>ї<!--</li></li></ol>\n<ol><li><</li></ol>"}
+{"id":"random-548","pass":"headings","text":"\n===  \n==","given":"\n<h1 data-mw-wikitext>=</h1>\n=="}
+{"id":"random-549","pass":"quotes","text":"a0ї ab\n","given":"a0ї ab\n"}
+{"id":"random-550","pass":"rules","text":"----------","given":"<hr />"}
+{"id":"random-551","pass":"switches","text":"TOC__FORCETOC__TOC\n1__NOINDEX____БЕЗ_ЗМІСТУ____NOINDEX____NOEDITSECTION__","given":"TOCTOC\n1"}
+{"id":"random-552","pass":"tables","text":"ї\n:{|class=bb cїcolspan=2|ї\n:: {|\n|\n!","given":"ї\n<dl><dd><table class=\"bb\">\n<dl><dd><dl><dd><table>\n<tr>\n<td>\n</td>\n<th>\n</td>\n</tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-553","pass":"blocks","text":": b c","given":"<dl><dd>b c</dd></dl>"}
+{"id":"random-554","pass":"headings","text":"=======\n==\t=a\n\n= ====a\n==","given":"<h3 data-mw-wikitext>=</h3>\n==\t=a\n\n= ====a\n=="}
+{"id":"random-555","pass":"quotes","text":" ab\t ї'''''''''''' a''''ї'","given":" ab\t ї'''''''<i><b> a'</b>ї'</i>"}
+{"id":"random-556","pass":"rules","text":"----1------ї\n","given":"<hr />1------ї\n"}
+{"id":"random-557","pass":"switches","text":"1__зміст____ІНДЕКС____FORCETOC______toc__","given":"1<meta property=\"mw:PageProp/toc\" />__"}
+{"id":"random-558","pass":"tables","text":">\n| \n{| a\n{|","given":">\n| \n<table>\n<table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-559","pass":"blocks","text":"<h2><center>","given":"<h2><center>"}
+{"id":"random-560","pass":"headings","text":"\n===\nb c\n==їb c====== a\n=======\n===&nbsp;============ ==\n=======\n\n\n===","given":"\n<h1 data-mw-wikitext>=</h1>\nb c\n==їb c====== a\n<h3 data-mw-wikitext>=</h3>\n<h2 data-mw-wikitext>=&nbsp;============</h2>\n<h3 data-mw-wikitext>=</h3>\n<h1 data-mw-wikitext>=</h1>"}
+{"id":"random-561","pass":"quotes","text":"'''''' ab  a ab''0ї\n'''''''''''''''''''''''''' ''''11 ab'  a''''","given":"'<b><i> ab  a ab</i>0ї</b>\n'''''''''''''''''''''<b><i> ''</i>11 ab'  a'</b>"}
+{"id":"random-562","pass":"rules","text":"\n----\n----\n1\t-","given":"\n<hr />\n<hr />\n1\t-"}
+{"id":"random-563","pass":"switches","text":"____hiddencat__&nbsp;__hiddencat__\n","given":"____hiddencat__&nbsp;__hiddencat__\n"}
+{"id":"random-564","pass":"tables","text":"ї\t\n:{|-{\n\n<b title=\"!!\">\n|-class=b\n  {|-{!","given":"ї\t\n<dl><dd><table>\n\n<b title=\"!!\">\n\n<table>\n<tr><td></td></tr>\n</table>\n</table>"}
+{"id":"random-565","pass":"blocks","text":"<!--<pre><tdx></p>:<b></div><center>","given":"<!--<pre><tdx></p>:<b></div><center>"}
+{"id":"random-566","pass":"headings","text":"\n=======\t \n==  ==== \t&nbsp;ї","given":"\n<h3 data-mw-wikitext>=</h3>\n==  ==== \t&nbsp;ї"}
+{"id":"random-567","pass":"quotes","text":"\n''''&nbsp; 1&nbsp;'''\n'''''''\t ","given":"\n'<b>&nbsp; 1&nbsp;</b>\n''<b><i>\t </i></b>"}
+{"id":"random-568","pass":"rules","text":"\n-----\n---a\n-----\n----","given":"\n<hr />\n---a\n<hr />\n<hr />"}
+{"id":"random-569","pass":"switches","text":"__ІНДЕКС__ ї__зміст____FORCETOC__","given":" ї<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-570","pass":"tables","text":"}\t","given":"}\t"}
+{"id":"random-571","pass":"blocks","text":"b c \n\n","given":"<p>b c \n</p><p><br />\n</p>"}
+{"id":"random-572","pass":"headings","text":" ==\n\n=======a\t== a== \n==","given":" ==\n\n<h2 data-mw-wikitext>=====a\t== a</h2>\n=="}
+{"id":"random-573","pass":"quotes","text":"''&nbsp; ''a'''''''\t","given":"<i>&nbsp; </i>a''<b><i>\t</i></b>"}
+{"id":"random-574","pass":"rules","text":"------------\n-----\n------\n-----\n\na","given":"<hr />\n<hr />\n<hr />\n<hr />\n\na"}
+{"id":"random-575","pass":"switches","text":"\n\n__NOINDEX____NOINDEX____NOINDEX____БЕЗ_ЗМІСТУ__\n__БЕЗ_ЗМІСТУ____notoc____FORCETOC____FORCETOC__","given":"\n\n\n"}
+{"id":"random-576","pass":"tables","text":"<b title=\"!!\">\n!!!-{\n|---b cb cclass=b\n|+\n{| \n  {|\n:: {|","given":"<b title=\"!!\">\n!!!-{\n|---b cb cclass=b\n|+\n<table>\n<table>\n<dl><dd><dl><dd><table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>"}
+{"id":"random-577","pass":"blocks","text":"<!--<","given":"<p><!--<\n</p>"}
+{"id":"random-578","pass":"headings","text":"=== ======\n ==b c\n=======\t\n==ї\t1\n======\n======= ==\n========\n==============1 ","given":"<h3 data-mw-wikitext>===</h3>\n ==b c\n<h3 data-mw-wikitext>=</h3>\n==ї\t1\n<h2 data-mw-wikitext>==</h2>\n<h2 data-mw-wikitext>=====</h2>\n<h3 data-mw-wikitext>==</h3>\n==============1 "}
+{"id":"random-579","pass":"quotes","text":"a''''''","given":"a'"}
+{"id":"random-580","pass":"rules","text":"---- -","given":"<hr /> -"}
+{"id":"random-581","pass":"switches","text":"\n__БЕЗ_ЗМІСТУ__b c__TOC__&nbsp;\t__toc__","given":"\nb c<meta property=\"mw:PageProp/toc\" />&nbsp;\t"}
+{"id":"random-582","pass":"tables","text":"\n| ","given":"\n| "}
+{"id":"random-583","pass":"blocks","text":"</b><meta property=\"mw:a\"></div>;\n ","given":"</b><meta property=\"mw:a\"></div>;\n"}
+{"id":"random-584","pass":"headings","text":"===\n===\n===\n== ====\n=== \n==","given":"<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n<h1 data-mw-wikitext>=</h1>\n<h2 data-mw-wikitext>==</h2>\n<h1 data-mw-wikitext>=</h1>\n=="}
+{"id":"random-585","pass":"quotes","text":"''''ї0'''''''0\n \t0'''''","given":"'<b>ї0''</b><i>0</i>\n \t0"}
+{"id":"random-586","pass":"rules","text":"\n-----\n----- --\n---ї-----\n----\n--","given":"\n<hr />\n<hr /> --\n---ї-----\n<hr />\n--"}
+{"id":"random-587","pass":"switches","text":"aa__notoc__","given":"aa"}
+{"id":"random-588","pass":"tables","text":"\n|---!!1b c style=\"a\" !!\n!","given":"\n|---!!1b c style=\"a\" !!\n!"}
+{"id":"random-589","pass":"blocks","text":"\n#\n<link rel=\"a\">1</p>","given":"<ol><li></li></ol>\n<link rel=\"a\">1</p>"}
+{"id":"random-590","pass":"headings","text":"\n=========\n=\n== ==\t","given":"\n<h4 data-mw-wikitext>=</h4>\n=\n<h2 data-mw-wikitext></h2>"}
+{"id":"random-591","pass":"quotes","text":"'''''''","given":"''"}
+{"id":"random-592","pass":"rules","text":"\n-----\n-----\n1","given":"\n<hr />\n<hr />\n1"}
+{"id":"random-593","pass":"switches","text":"a__ЗМІСТ__","given":"a<meta property=\"mw:PageProp/toc\" />"}
+{"id":"random-594","pass":"tables","text":"\n\n!1!\n| ї\n|-\n{|colspan=2|\n|---\n!\n|}","given":"\n\n!1!\n| ї\n|-\n<table>\n\n<tr>\n<th>\n</th></tr></table>"}
+{"id":"random-595","pass":"blocks","text":" \n:<p>\n*","given":"<dl><dd><p></dd></dl>\n<ul><li></li></ul>"}
+{"id":"random-596","pass":"headings","text":"========== &nbsp;\nb c\n==","given":"========== &nbsp;\nb c\n=="}
+{"id":"random-597","pass":"quotes","text":"''''&nbsp;0''b c'a","given":"''<i>&nbsp;0</i>b c'a"}
+{"id":"random-598","pass":"rules","text":"-\n-----a1\n--\n-----\n-----\n-------","given":"-\n<hr />a1\n--\n<hr />\n<hr />\n<hr />"}
+{"id":"random-599","pass":"switches","text":"__TOC____a1\tїa ","given":"<meta property=\"mw:PageProp/toc\" />__a1\tїa "}
+{"id":"random-600","pass":"tables","text":"!!\n|---\n{|\n style=\"a\" \n\n{| <b title=\"!!\">\n\t\n|---colspan=2||||\n  {|\n|}[[a|b]]!class=b!! !!\n|---\n|---b c-{|||class=bacolspan=2|\n  {|class=b\n\n{|","given":"!!\n|---\n<table>\n style=\"a\" \n\n<table title=\"!!\">\n\t\n\n<table>\n<tr><td></td></tr></table>[[a|b]]!class=b!! !!\n\n\n<table class=\"b\">\n\n<table>\n<tr><td></td></tr>\n</table>\n<tr><td></td></tr>\n</table>\n</table>\n<tr><td></td></tr>\n</table>"}

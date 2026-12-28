@@ -79,7 +79,9 @@ final class Expansion private[expand] (
     /** The title that the page shows for its own, `{{DISPLAYTITLE:…}}`. */
     val displayTitle: Option[String],
     /** The page's outermost calls, in its order. */
-    val pieces: Vector[Piece]
+    val pieces: Vector[Piece],
+    /** What the marks in [[marked]] stand for. */
+    private[wikitext] val marks: Marks
 ):
 
   /** The categories of the page, those that templates add among them. */

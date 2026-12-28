@@ -18,6 +18,11 @@
 //   tidy     {"id","html","tidied"}: HTML with its badly nested tags repaired (Tidy)
 //   filter   {"id","text","filtered"}: text with the tags and attributes that a page may not have
 //            taken out or escaped (Sanitizer)
+//   passes   {"id","pass","text","given"}: what one step of the parser makes of a text, by its name
+//            in PASSES
+//   html     {"id","title","text","pages","html","headings"}: a page as it is viewed, without its
+//            contents box, the links that edit a section and the element around it; of each heading
+//            [level, line, anchor], the line as the contents box has it
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
@@ -25,6 +30,8 @@ use MediaWiki\Api\ApiMain;
 use MediaWiki\Content\ContentHandler;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\LinkCache;
+use MediaWiki\Parser\BlockLevelPass;
+use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutputLinkTypes;
 use MediaWiki\Parser\Preprocessor;
@@ -76,6 +83,11 @@ class Truth extends Maintenance {
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
     ];
+    // The steps of the parser that `passes` runs, with `blocks` and `rules`.
+    private const PASSES = [
+        'tables' => 'handleTables', 'switches' => 'handleDoubleUnderscore',
+        'quotes' => 'handleAllQuotes', 'headings' => 'handleHeadings',
+    ];
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.
     private const INCLUDE_BYTES = 2048 * 1024;
@@ -94,7 +106,8 @@ class Truth extends Maintenance {
             $this->write(MW_VERSION);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
-        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter'])) {
+        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
+            'passes', 'html'])) {
             $this->prepare();
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
@@ -146,6 +159,18 @@ class Truth extends Maintenance {
                 continue;
             }
             $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
+            if ($mode === 'passes') {
+                $given = $this->pass($case['pass'], $case['text']);
+                $this->write($this->json(['id' => $case['id'], 'pass' => $case['pass'],
+                    'text' => $case['text'], 'given' => $given]));
+                continue;
+            }
+            if ($mode === 'html') {
+                $given = $this->html($case);
+                $case['pages'] = (object)$case['pages'];
+                $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
             if ($mode === 'expand') {
                 $expanded = $this->expanded($case);
                 $case['pages'] = (object)$case['pages'];
@@ -315,6 +340,46 @@ class Truth extends Maintenance {
 
     // The wiki holds no page but those of the case: its text store is never asked.
     private function expanded($case) {
+        [$title, $options] = $this->wikiOf($case);
+        $text = $this->parser->preprocess($case['text'], $title, $options);
+        $output = $this->parser->getOutput();
+        return [
+            'expanded' => $text,
+            'defaultSort' => $output->getPageProperty('defaultsort'),
+            'displayTitle' => $output->getPageProperty('displaytitle'),
+        ];
+    }
+
+    private function html($case) {
+        [$title, $options] = $this->wikiOf($case);
+        $output = $this->parser->parse($case['text'], $title, $options);
+        $headings = [];
+        foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
+            $headings[] = [$one->hLevel, $one->line, $one->anchor];
+        }
+        $html = $output->runOutputPipeline($options, [
+            'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
+        ])->getContentHolderText();
+        $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
+        return ['html' => $html, 'headings' => $headings];
+    }
+
+    private function pass($name, $text) {
+        $this->parser->startExternalParse(
+            $this->page(), ParserOptions::newFromAnon(), Parser::OT_HTML
+        );
+        if ($name === 'blocks') {
+            return BlockLevelPass::doBlockLevels($text, true);
+        }
+        if ($name === 'rules') {
+            return preg_replace('/(^|\n)-----*/', '\\1<hr />', $text);
+        }
+        return (new ReflectionMethod($this->parser, self::PASSES[$name]))
+            ->invoke($this->parser, $text);
+    }
+
+    // Makes the pages of the case those of the wiki, and gives its title and the options.
+    private function wikiOf($case) {
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
@@ -343,14 +408,7 @@ class Truth extends Maintenance {
         (static function () {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
-        $title = Title::newFromTextThrow($case['title']);
-        $text = $this->parser->preprocess($case['text'], $title, $options);
-        $output = $this->parser->getOutput();
-        return [
-            'expanded' => $text,
-            'defaultSort' => $output->getPageProperty('defaultsort'),
-            'displayTitle' => $output->getPageProperty('displaytitle'),
-        ];
+        return [Title::newFromTextThrow($case['title']), $options];
     }
 
     // What the wiki would read of a page that is there.

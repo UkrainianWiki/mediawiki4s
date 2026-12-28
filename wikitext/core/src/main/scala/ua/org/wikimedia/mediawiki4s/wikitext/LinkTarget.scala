@@ -74,7 +74,9 @@ private[wikitext] object LinkTarget:
   /** `name` as MediaWiki reads a title: references to characters decoded, and without the marks of
     * direction.
     */
-  def decoded(name: String): String = Escapes.referencesDecoded(name).filterNot(isDirection)
+  def decoded(name: String): String = withoutDirection(Escapes.referencesDecoded(name))
+
+  def withoutDirection(name: String): String = name.filterNot(isDirection)
 
   private val PagesAbove = """^(?:\.\./)++""".r
 

@@ -6,7 +6,11 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
   */
 private[html] object Tidy:
 
-  def tidied(html: String): String = HtmlWriter(tree(html)).written
+  def tidied(html: String): String = tidied(html, identity)
+
+  /** `html` repaired, with `ofText` made on each of its texts. */
+  def tidied(html: String, ofText: String => String): String =
+    HtmlWriter(tree(html), ofText).written
 
   /** The tree of `html`, in an element of its own. */
   def tree(html: String): Element =
