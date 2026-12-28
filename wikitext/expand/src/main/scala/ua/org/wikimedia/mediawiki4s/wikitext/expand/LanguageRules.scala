@@ -23,7 +23,7 @@ import LanguageRules.{Whole, WordRule}
   * @param time
   *   its names of months and days and its forms of a date
   */
-private[expand] final case class LanguageRules(
+private[wikitext] final case class LanguageRules(
     code: String,
     decimal: String,
     group: String,
@@ -44,7 +44,7 @@ private[expand] final case class LanguageRules(
     val rules = cases.getOrElse(name, Vector.empty)
     rules.iterator.flatMap(_.changed(word)).nextOption().getOrElse(word)
 
-private[expand] object LanguageRules:
+private[wikitext] object LanguageRules:
 
   /** A word that ends with `ending` has `to` there, and `before` at its beginning. With `isPart`
     * the ending has to have something before it. Of a text with several lines the last is the word.

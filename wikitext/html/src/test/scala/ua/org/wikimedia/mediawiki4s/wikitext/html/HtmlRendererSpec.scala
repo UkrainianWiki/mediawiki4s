@@ -35,7 +35,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       all.linked(here(titles))
 
   private def render(text: String, limits: Limits = Limits.Default): Rendered =
-    HtmlRenderer(wiki.site, wiki.links, Source, limits).render(Title, text, wiki.at)
+    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), Source, limits)
+      .render(Title, text, wiki.at)
 
   /** The kinds of a page's problems, each with the text that stands at its place. */
   private def told(text: String): Vector[(Problem.Kind, String)] =
@@ -87,8 +88,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   "A tag that is not supported" should "be told with its place" in {
-    told("{{A}}<ref>a</ref>{{Tag}}<nowiki>a</nowiki><pre>b</pre>") shouldBe
-      Vector(NoTag("ref") -> "<ref>a</ref>", NoTag("gallery") -> "{{Tag}}")
+    told("{{A}}<indicator>a</indicator>{{Tag}}<nowiki>a</nowiki><pre>b</pre>") shouldBe
+      Vector(NoTag("indicator") -> "<indicator>a</indicator>", NoTag("gallery") -> "{{Tag}}")
     told("{{#tag:pre|<gallery>a</gallery>}}").map((kind, _) => kind) shouldBe
       Vector(NoTag("gallery"))
     val twice = "{{Nested}} {{Nested}}"
@@ -102,7 +103,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     val pages = PageSource.of(
       Map(PageTitle("Шаблон:Twice") -> "{{#tag:pre|{{{1}}}{{{1}}}}}")
     )
-    val renderer = HtmlRenderer(wiki.site, wiki.links, pages)
+    val renderer = HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), pages)
     Soon.within(20.seconds)(renderer.render(Title, deep, wiki.at).problems.size) should be > 0
   }
 
@@ -136,7 +137,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
 
   it should "tell a file that is not known, and not its page, which is missing" in {
     val source = PageSource.of(Map.empty)
-    val used = HtmlRenderer(wiki.site, wiki.links, source)
+    val used = HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), source)
       .render(Title, "[[:Файл:D.jpg]]", wiki.at)
       .used
     used.notKnown.map(_.value.dropWhile(_ != ':')) shouldBe Set(":D.jpg")
@@ -169,18 +170,19 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     val mark = "\u007f'\"`UNIQ--nowiki-00000000-QINU`\"'\u007f"
     render(s"$mark<nowiki>a</nowiki>").html should not include "\u007f"
     val message = wiki.site.copy(messages = wiki.site.messages + ("red-link-title" -> mark))
-    val page = HtmlRenderer(message, wiki.links, PageSource.of(Map.empty))
-      .render(Title, "[[a]]<nowiki><b></nowiki>", wiki.at)
+    val page =
+      HtmlRenderer(message, PageRules(wiki.links, ReferenceRules.Default), PageSource.of(Map.empty))
+        .render(Title, "[[a]]<nowiki><b></nowiki>", wiki.at)
     page.html should not include "\u007f"
   }
 
   "A title that no page can have" should "still give a page" in {
-    HtmlRenderer(wiki.site, wiki.links, Source)
+    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), Source)
       .render(PageTitle("[<b>"), "{{PAGENAME}} [[/a]]", wiki.at)
       .html should startWith("<p>")
   }
 
   "Many problems" should "be told soon" in {
-    val text = "{{A}}[[X]]<ref/>" * 50_000
+    val text = "{{A}}[[X]]<gallery/>" * 50_000
     Soon.within(20.seconds)(render(text).problems.size) shouldBe 100_000
   }

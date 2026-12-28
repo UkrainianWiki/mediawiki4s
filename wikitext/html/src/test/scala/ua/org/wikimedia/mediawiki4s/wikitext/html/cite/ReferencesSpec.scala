@@ -1,0 +1,80 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html.cite
+
+import scala.concurrent.duration.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Problem, Soon}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlCases, HtmlCheck, Rendered}
+
+/** What the saved pages of footnotes do not show: what is told of a page, and long and hostile
+  * ones.
+  */
+class ReferencesSpec extends AnyFlatSpec with Matchers:
+
+  private def page(text: String, pages: (String, String)*): Rendered =
+    HtmlCases.footnotes.ours(PageCase("", "Приклад", text, pages.toMap), hasMagicLinks = false)
+
+  "A footnote" should "be no problem, nor what its text holds" in {
+    page("a<ref>[[Б]] {{A}}</ref>\n<references/>", "Шаблон:A" -> "b").problems shouldBe empty
+  }
+
+  it should "count though the function that has it shows nothing of it" in {
+    page("{{#if:<ref>a</ref>||}}x<ref>b</ref>").html should include("id=\"cite&#95;ref-2\"")
+  }
+
+  it should "have its links and categories told as the page's" in {
+    val made = page("a<ref>[[Б]] [https://example.org c] [[Категорія:В]]</ref>")
+    made.links.map(_.value) shouldBe Vector("Б")
+    made.webLinks shouldBe Vector("https://example.org")
+    made.categories.map(_.name.value) shouldBe Vector("В")
+  }
+
+  "A tag in a footnote" should "have its problem told at the place of the footnote" in {
+    val text = "a<ref>b<gallery>c</gallery></ref>"
+    val problems = page(text).problems
+    problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("gallery"))
+    problems
+      .map(_.call.in(text))
+      .foreach(at => "<ref>b<gallery>c</gallery></ref>".should(include(at)))
+  }
+
+  "A name" should "not leave its attribute" in {
+    for value <- Vector(
+        "\"><img onerror=x",
+        "[[a|",
+        "'''",
+        "{{!}}",
+        "&quot;><script>",
+        "http://a.b"
+      )
+    do
+      withClue(value):
+        for text <- Vector(
+            s"<ref name='$value'>a</ref><ref name='$value'/>",
+            s"<ref group='$value'>a</ref>\n<references group='$value'/>",
+            s"<ref follow='$value'>a</ref>",
+            s"<ref $value='a'>a</ref>"
+          )
+        do HtmlCheck.faults(page(text).html) shouldBe empty
+  }
+
+  for (name, text) <- Vector(
+      "uses of one name" -> ("<ref name=a>b</ref>" + "<ref name=a/>" * 25_000),
+      "footnotes" -> "<ref>a</ref>" * 30_000,
+      "groups" -> (1 to 10_000).map(n => s"<ref group=g$n>a</ref>").mkString,
+      "parts of one footnote" -> ("<ref name=a>b</ref>" + "<ref follow=a>c</ref>" * 30_000),
+      "footnotes in lists" -> "<references><ref name=a>b</ref></references>" * 15_000,
+      "footnotes of a list" -> ("<references>" + "<ref name=a>b</ref>" * 30_000 + "</references>"),
+      "footnotes that #tag takes back" ->
+        ("{{#tag:references|" + "<ref name=a>b</ref>" * 30_000 + "}}"),
+      "footnotes left open" -> ("<ref><b>" + "<ref " * 100_000 + "</ref>"),
+      "footnotes with other texts" ->
+        ("<ref name=a><nowiki/></ref>" + "<ref follow=a><nowiki/>c</ref>" * 15_000 +
+          "<ref name=a><nowiki/>b</ref>" * 15_000)
+    )
+  do
+    s"A page of many $name" should "end soon" in {
+      Soon.within(20.seconds)(page(text).html.length) should be > 0
+    }

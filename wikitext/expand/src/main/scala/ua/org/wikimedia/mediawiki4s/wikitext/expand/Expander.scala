@@ -15,20 +15,13 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{Siblings, Wikitext}
   * @param scripting
   *   runs the modules that `{{#invoke:…}}` calls; with it `source` may be asked on another thread
   *   than the caller's, which waits meanwhile
-  * @param tags
-  *   is told of each tag while the page is expanded
   */
 final class Expander(
     wiki: ExpansionSite,
     source: PageSource,
     limits: Limits,
-    scripting: Scripting,
-    tags: TagReader
+    scripting: Scripting
 ):
-
-  /** One that tells nobody of the tags. */
-  def this(site: ExpansionSite, source: PageSource, limits: Limits, scripting: Scripting) =
-    this(site, source, limits, scripting, TagReader.None)
 
   /** One without modules. */
   def this(site: ExpansionSite, source: PageSource, limits: Limits) =
@@ -47,9 +40,21 @@ final class Expander(
 
   /** Expands `text`, the wikitext of the page `title`, as it is at the time `at`. */
   def expand(title: PageTitle, text: String, at: Instant): Expansion =
+    val (expansion, _) = expand(title, text, at, _ => TagsOfPage.Ignored)
+    expansion
+
+  /** The same; what `begin` makes for the page is told of its tags, and given back. */
+  private[wikitext] def expand[Tags <: TagsOfPage](
+      title: PageTitle,
+      text: String,
+      at: Instant,
+      begin: TagPage => Tags
+  ): (Expansion, Tags) =
     val page = titles
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
     val pages = Templates(source, templates, site, titles)
-    val run = Run(site, page, titles, pages, limits, at, scripting, tags)
-    scripting.expanding(run.expansion(Wikitext.parse(Siblings.readFrom(text), site.syntax)))
+    val run = Run(site, page, titles, pages, limits, at, scripting)
+    val tags = begin(TagPage(run))
+    val document = Wikitext.parse(Siblings.readFrom(text), site.syntax)
+    (scripting.expanding(run.expansion(document, tags)), tags)

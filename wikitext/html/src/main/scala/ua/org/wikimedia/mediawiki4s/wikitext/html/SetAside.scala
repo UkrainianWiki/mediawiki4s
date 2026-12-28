@@ -6,13 +6,15 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.Held
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Limits, Marks, Notices, Tag}
 
 /** The HTML that was set aside behind marks, so that no step of the parser reads it (`StripState`).
-  * It is put back in two times: that of `<nowiki>` last.
+  * It is put back in two times: that of `<nowiki>` last. `known` has that of the tags that were
+  * read while the page was expanded.
   */
 final private[html] class SetAside(
     marks: Marks,
     limits: Limits,
     notices: Notices,
-    attributes: AttributeFilter
+    attributes: AttributeFilter,
+    known: Tag => Option[String]
 ):
 
   private val core = CoreTags(attributes, marks.replaced(_)(_ => Some("")), marks.source)
@@ -50,8 +52,13 @@ final private[html] class SetAside(
   private def tooMuch: String = notice("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
   private def htmlOf(held: Held): TagHtml = held match
-    case Held.OfTag(tag)   => made.getOrElseUpdate(tag, core.html(tag))
+    case Held.OfTag(tag)   => htmlOf(tag)
     case Held.OfItem(html) => TagHtml(html, isLast = false)
+
+  private def htmlOf(tag: Tag): TagHtml =
+    known(tag) match
+      case Some(html) => TagHtml(html, isLast = false)
+      case None       => made.getOrElseUpdate(tag, core.html(tag))
 
   private def notice(key: String, limit: Long, name: String): String =
     limitsPassed += name

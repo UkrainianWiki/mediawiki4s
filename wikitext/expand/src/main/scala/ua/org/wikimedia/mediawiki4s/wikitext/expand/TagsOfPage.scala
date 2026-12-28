@@ -1,0 +1,74 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import ua.org.wikimedia.mediawiki4s.wikitext.Wikitext
+
+/** What is told of each tag of a page at the moment at which MediaWiki would run its extension, so
+  * that references are numbered in its order.
+  */
+private[mediawiki4s] trait TagsOfPage:
+
+  /** Reads `tag`, whose mark was just made; it is the very object that [[Expansion.tags]] has.
+    * Tells whether a template that holds it must be expanded again at each call
+    * (`PPFrame::setVolatile`).
+    */
+  def read(tag: Tag): Boolean
+
+  /** Gives what forgets all that is read after this moment. */
+  def undo(): () => Unit
+
+  /** The page is expanded to its end. */
+  def ended(): Unit
+
+private[mediawiki4s] object TagsOfPage:
+
+  /** Reads no tag. */
+  object Ignored extends TagsOfPage:
+    def read(tag: Tag): Boolean = false
+    def undo(): () => Unit = Nothing
+    def ended(): Unit = ()
+
+  private val Nothing = () => ()
+
+/** What the tags of a page may ask of it. */
+private[mediawiki4s] final class TagPage private[expand] (run: Run):
+
+  import TagPage.*
+
+  /** `text` with its calls expanded and marks for its tags, as if it stood in no template
+    * (`Parser::recursiveTagParse` without a frame). A call that needs what is not here stays as it
+    * is written, with a problem at the call that gave the tag in which it is written: `tagAt` gives
+    * that for a place in `text`, `None` for what no tag has.
+    */
+  def expanded(text: String, tagAt: Int => Option[Tag]): Expanded =
+    val pieces = Vector.newBuilder[Piece]
+    val document = Wikitext.parse(text, run.site.syntax)
+    val written = run.elsewhere: outer =>
+      Frame
+        .root(run, document.source)
+        .apart(
+          document.nodesWithoutLinks,
+          node => run.standsIn(tagAt(node.span.start), outer)
+        )(pieces += _)
+    Expanded(written, pieces.result())
+
+  /** The message `key` as wikitext, in English when the wiki's own is not known. */
+  def message(key: String, values: String*): String = run.message(key, values*)
+
+  /** The wiki's own text for `key`. */
+  def own(key: String): Option[String] = run.site.messages.get(key)
+
+  /** `text` with what `put` gives in place of the mark of each tag; without that the mark stays. */
+  def unmarked(text: String)(put: Tag => Option[String]): String =
+    run.marks.replaced(text):
+      case Marks.Held.OfTag(tag)   => put(tag)
+      case Marks.Held.OfItem(html) => Some(html)
+
+  /** `tag` as a page writes it. */
+  def source(tag: Tag): String = run.marks.source(tag)
+
+private[mediawiki4s] object TagPage:
+
+  /** An expanded text, and its parts in their order, each with the call of the page that gave the
+    * tag in which it is written. One that is not expanded stands there as it is written.
+    */
+  final case class Expanded(text: String, pieces: Vector[Piece])

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.title.{LinkRules, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.Siblings
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 
@@ -16,27 +16,25 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
   * It keeps the templates that it has read apart, so use one for all pages of a wiki; `source` is
   * asked for their texts for every page. Several threads may use it at once.
   *
-  * @param links
-  *   the wiki's rules of links (`wiki.site.linkRules`)
   * @param scripting
   *   runs the modules that `{{#invoke:…}}` calls; with it `source` may be asked on another thread
   *   than the caller's, which waits meanwhile
   */
 final class HtmlRenderer(
     site: ExpansionSite,
-    links: LinkRules,
+    rules: PageRules,
     source: PageSource,
     limits: Limits,
     scripting: Scripting
 ):
 
   /** One without modules. */
-  def this(site: ExpansionSite, links: LinkRules, source: PageSource, limits: Limits) =
-    this(site, links, source, limits, Scripting.None)
+  def this(site: ExpansionSite, rules: PageRules, source: PageSource, limits: Limits) =
+    this(site, rules, source, limits, Scripting.None)
 
   /** One with [[Limits.Default]]. */
-  def this(site: ExpansionSite, links: LinkRules, source: PageSource) =
-    this(site, links, source, Limits.Default)
+  def this(site: ExpansionSite, rules: PageRules, source: PageSource) =
+    this(site, rules, source, Limits.Default)
 
   private val expander = Expander(site, source, limits, scripting)
 
@@ -44,8 +42,9 @@ final class HtmlRenderer(
   def render(title: PageTitle, text: String, at: Instant): Rendered =
     val written = text.replace("\u0000", "")
     val name = PageTitle(Siblings.readFrom(title.value))
-    val expansion = expander.expand(name, written, at)
-    val page = PageRun(expander.site, links, source, limits, name, expansion, written.length)
+    val (expansion, tags) =
+      expander.expand(name, written, at, PageTags(_, expander.site, rules.references))
+    val page = PageRun(expander.site, rules, source, limits, name, expansion, tags, written.length)
     val led = page.links
     Rendered(
       page.html,

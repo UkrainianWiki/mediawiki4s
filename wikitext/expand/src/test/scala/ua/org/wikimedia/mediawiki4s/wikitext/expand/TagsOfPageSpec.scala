@@ -4,9 +4,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.wikitext.Span
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.TagReaderSpec.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.TagsOfPageSpec.*
 
-class TagReaderSpec extends AnyFlatSpec with Matchers:
+class TagsOfPageSpec extends AnyFlatSpec with Matchers:
 
   /** The texts of the `<ref>`s that the reader has heard of and not forgotten. */
   private def heard(page: String, templates: (String, String)*): Vector[String] =
@@ -77,27 +77,27 @@ class TagReaderSpec extends AnyFlatSpec with Matchers:
     page.text shouldBe "<ref>a {{B}}</ref>"
   }
 
-object TagReaderSpec:
+object TagsOfPageSpec:
 
   private def expansion(
-      reader: TagReader,
+      reader: Recorded,
       page: String,
       templates: (String, String)*
   ): Expansion =
-    Expander(
+    val (made, _) = Expander(
       Expanding.site,
       Expanding.templates(templates*),
       Limits.Default,
-      Scripting.None,
-      reader
-    ).expand(Expanding.Page, page, Answers.saved.at)
+      Scripting.None
+    ).expand(Expanding.Page, page, Answers.saved.at, reader.begin)
+    made
 
   /** Notes the `<ref>`s, and expands their texts at a `<references>` or at the page's end. */
   private final class Recorded(
       isVolatile: Boolean = true,
       readsList: Boolean = false,
       readsAtEnd: Boolean = false
-  ) extends TagReader:
+  ):
     // scalafix:off DisableSyntax.var
     private var waiting = Vector.empty[Tag]
     var lists: Vector[Vector[String]] = Vector.empty
@@ -105,11 +105,11 @@ object TagReaderSpec:
 
     def heard: Vector[String] = waiting.flatMap(_.content)
 
-    private[mediawiki4s] def begin(page: TagPage): TagsOfPage = new TagsOfPage:
+    def begin(page: TagPage): TagsOfPage = new TagsOfPage:
       private def list(): Unit =
         val tags = waiting
         waiting = Vector.empty
-        lists :+= tags.map(tag => page.expanded(tag.content.getOrElse(""), tag))
+        lists :+= tags.map(tag => page.expanded(tag.content.getOrElse(""), _ => Some(tag)).text)
 
       def read(tag: Tag): Boolean =
         if tag.name == "ref" then waiting :+= tag

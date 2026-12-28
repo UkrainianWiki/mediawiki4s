@@ -23,8 +23,7 @@ private[expand] final class Run(
     val pages: Templates,
     val limits: Limits,
     at: Instant,
-    scripting: Scripting,
-    reader: TagReader
+    scripting: Scripting
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -59,9 +58,6 @@ private[expand] final class Run(
       begun = Some(made)
       made
 
-  /** The tags of the page, as their reader has them. */
-  private lazy val tags = reader.begin(TagPage(this))
-
   /** The calls that gave the tags, by the tags themselves: two may be equal. */
   private val places = IdentityHashMap[Tag, Span]
 
@@ -72,6 +68,9 @@ private[expand] final class Run(
   // scalafix:off DisableSyntax.var
   /** What the page has set for itself so far. */
   var facts: Facts = Facts(None, None)
+
+  /** Is told of the tags of the page. */
+  private var tags: TagsOfPage = TagsOfPage.Ignored
   private var call = Span(0, 0)
   private var nodes = 0
   private var depth = 0
@@ -83,7 +82,9 @@ private[expand] final class Run(
   private var begun: Option[Scripts] = None
   // scalafix:on DisableSyntax.var
 
-  def expansion(document: Document): Expansion =
+  /** Expands the page; `reader` is told of its tags. */
+  def expansion(document: Document, reader: TagsOfPage): Expansion =
+    tags = reader
     call = Span(0, document.source.length)
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
@@ -159,10 +160,7 @@ private[expand] final class Run(
   def outermost(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
     val from = out.length
     call = node.span
-    isInCall = true
-    val isWhole =
-      try attempt(node, source, out)(body)
-      finally isInCall = false
+    val isWhole = attempt(node, source, out)(body)
     pieces += Piece(node.span, Span(from, out.length), isWhole)
     isWhole
 
@@ -172,6 +170,8 @@ private[expand] final class Run(
     val (made, before) = (marks.size, facts)
     val known = problems.size
     val forget = tags.undo()
+    val wasInCall = isInCall
+    isInCall = true
     try
       body
       true
@@ -186,21 +186,28 @@ private[expand] final class Run(
         note(unsupported.kind)
         out ++= node.span.in(source)
         false
+    finally isInCall = wasInCall
 
   /** Tells the reader of `tag`, and whether it must be made again at each call. */
   def reads(tag: Tag): Boolean =
     places.put(tag, call): Unit
     tags.read(tag)
 
-  /** Runs `body` for what stands in `tag`: its problems are those of the call that gave `tag`. */
-  def within[A](tag: Tag)(body: => A): A =
+  /** Runs `body` for a text that is not written where the page is read now, which it is given. */
+  def elsewhere[A](body: Span => A): A =
     val (around, wasInCall) = (call, isInCall)
-    call = Option(places.get(tag)).getOrElse(call)
-    isInCall = true
-    try body
+    isInCall = false
+    try body(around)
     finally
       call = around
       isInCall = wasInCall
+
+  /** Tells that what follows stands in `tag`, or without one at `outer`: its problems are those of
+    * the call that gave `tag`, whose place this gives.
+    */
+  def standsIn(tag: Option[Tag], outer: Span): Span =
+    call = tag.flatMap(one => Option(places.get(one))).getOrElse(outer)
+    call
 
   /** Tells that what follows stands in `node` of the page, which is no call. */
   def outside(node: Node): Unit = call = node.span
@@ -215,6 +222,16 @@ private[expand] final class Run(
   def notice(key: String, values: String*): String =
     if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
     notices.text(key, values*)
+
+  /** The message `key` of Cite as wikitext, which may have calls in it. That the wiki's own is not
+    * known is told once.
+    */
+  def message(key: String, values: String*): String =
+    val own = site.messages.get(key)
+    if own.isEmpty && lacking.add(key) then note(Kind.MessageNotKnown(key))
+    Notices.filled(own.getOrElse(CiteMessages.English(key)), values*)
+
+  private val lacking = mutable.HashSet.empty[String]
 
   /** The wiki's own word for `key`, `other` when it is not known. */
   def word(key: String, other: String): String =

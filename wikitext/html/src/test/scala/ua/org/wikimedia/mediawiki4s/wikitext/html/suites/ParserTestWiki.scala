@@ -8,7 +8,12 @@ import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, Rendered}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{
+  HtmlRenderer,
+  PageRules,
+  ReferenceRules,
+  Rendered
+}
 
 /** The wiki of MediaWiki's tests of its parser, an English one with the settings of
   * `ParserTestRunner`.
@@ -87,7 +92,8 @@ object ParserTestWiki:
     val articles = one.articles.map((name, text) => whole(wiki, name) -> text)
     val title = PageTitle(whole(wiki, one.title))
     val source = PageCase("", title.value, one.text, articles).source(wiki.site.syntax)
-    HtmlRenderer(wiki.site, wiki.links, source).render(title, one.text, Now)
+    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), source)
+      .render(title, one.text, Now)
 
   /** A title as the wiki writes it. */
   private def whole(wiki: Answers, name: String): String =

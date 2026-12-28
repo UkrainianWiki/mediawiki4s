@@ -6,21 +6,19 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.Span
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.Held
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expansion, Marks, Piece, Problem, Tag}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Marks, Piece, Problem, Tag}
 
 /** Something that is not as MediaWiki has it, met in the link that begins with the `link`-th `[[`
   * of the text that was read.
   */
 final private[html] case class Met(kind: Problem.Kind, link: Int)
 
-/** The expanded page as the steps begin to read it, and where each part of it comes from in the
-  * page of `length` characters.
+/** An expanded text as the steps begin to read it: `marked`, made of `parts`, in which `marks`
+  * stand for tags. It tells where each part of it comes from in the page of `length` characters.
   */
-final private[html] class Places(expansion: Expansion, length: Int):
+final private[html] class Places(marks: Marks, marked: String, parts: Vector[Piece], length: Int):
 
   import Places.*
-
-  private val marks = expansion.marks
 
   /** The expanded text, in which nothing reads a call that is left as it is written, and the calls
     * with their places in it.
@@ -28,14 +26,14 @@ final private[html] class Places(expansion: Expansion, length: Int):
   val (text: String, pieces: Vector[Piece]) =
     val out = StringBuilder()
     val moved = Vector.newBuilder[Piece]
-    val end = expansion.pieces.foldLeft(0): (from, piece) =>
-      out ++= expansion.marked.substring(from, piece.result.start)
+    val end = parts.foldLeft(0): (from, piece) =>
+      out ++= marked.substring(from, piece.result.start)
       val start = out.length
-      val result = piece.result.in(expansion.marked)
+      val result = piece.result.in(marked)
       out ++= (if piece.isExpanded then result else asWritten(result))
       moved += piece.copy(result = Span(start, out.length))
       piece.result.end
-    out ++= expansion.marked.substring(end)
+    out ++= marked.substring(end)
     (out.toString, moved.result())
 
   private val starts = pieces.map(_.result.start).toArray
@@ -63,15 +61,20 @@ final private[html] class Places(expansion: Expansion, length: Int):
     val next = starts.indexWhere(_ > starts(found), found)
     (if next < 0 then starts.length else next) - 1
 
-  /** Each of `met`, in links of `read`, at its place. That is the whole page when a step has taken
-    * a `[[` away, since the links are found by their order.
+  /** Each of `met`, in links of `read`, whose first is the page's one of number `first`, at its
+    * place. That is the whole page when a step has taken a `[[` away, since the links are found by
+    * their order.
     */
-  def of(met: Vector[Met], read: String): Vector[Problem] =
+  def of(all: Vector[Met], read: String, first: Int): Vector[Problem] =
+    val end = first + links(read)
+    val met = all.filter(one => one.link >= first && one.link < end)
     if met.isEmpty then Vector.empty
     else
       val links = opens(text)
-      val isSure = links.length == opens(read).length
-      met.map(one => Problem(one.kind, if isSure then placeAt(links(one.link)) else whole)).distinct
+      val isSure = links.length == end - first
+      met
+        .map(one => Problem(one.kind, if isSure then placeAt(links(one.link - first)) else whole))
+        .distinct
 
   /** The tags whose text only their extensions read. */
   def tags: Vector[Problem] =
@@ -91,8 +94,10 @@ final private[html] class Places(expansion: Expansion, length: Int):
       case Held.OfItem(_)  => Vector.empty
       case Held.OfTag(tag) =>
         val name = Attributes.lowered(tag.name)
-        val own = Option.unless(CoreTags.isRead(name))(name).toVector
-        tag.content.filter(_.contains(Marks.Prefix)) match
+        val own = Option.unless(CoreTags.isRead(name) || PageTags.isRead(name))(name).toVector
+        // What Cite reads of a tag is a text of its own.
+        val inside = if PageTags.isRead(name) then None else tag.content
+        inside.filter(_.contains(Marks.Prefix)) match
           case None          => own
           case Some(content) =>
             known.getOrElse(
@@ -105,6 +110,9 @@ final private[html] class Places(expansion: Expansion, length: Int):
             )
 
 private[html] object Places:
+
+  /** How many `[[` `text` has. */
+  def links(text: String): Int = opens(text).length
 
   /** Where each `[[` of `text` stands. */
   private def opens(text: String): Array[Int] =

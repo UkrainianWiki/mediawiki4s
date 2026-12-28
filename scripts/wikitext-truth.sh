@@ -20,7 +20,8 @@
 #   html {in.jsonl} {out.jsonl} [en]  from lines {"id","title","text","pages"} to the same with "html",
 #                                 the page as it is viewed, without contents box and edit links, its
 #                                 headings, and the links, languages, categories and addresses that
-#                                 it has; "magicLinks":true in a line has RFC, PMID and ISBN link
+#                                 it has; "magicLinks":true in a line has RFC, PMID and ISBN link,
+#                                 and "wikimedia":true Wikimedia's settings of Cite
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
@@ -187,6 +188,7 @@ wfLoadExtension('ParserFunctions');
 wfLoadExtension('SyntaxHighlight_GeSHi');
 wfLoadExtension('Scribunto');
 wfLoadExtension('cldr');
+wfLoadExtension('Cite');
 $wgScribuntoDefaultEngine = 'luasandbox';
 $wgSitename = 'ExampleWiki';
 $wgMetaNamespace = 'ExampleWiki';
@@ -195,6 +197,15 @@ $wgScriptPath = '/w';
 $wgArticlePath = '/wiki/$1';
 $wgLocaltimezone = 'Europe/Kyiv';
 $wgNamespacesWithSubpages = array_fill(0, 16, true);
+// Labels of footnotes, as wikis write them for groups.
+$wgHooks['MessagesPreLoad'][] = static function ( $title, &$message ) {
+	$labels = [ 'lower-alpha' => 'a b c', 'upper-alpha' => 'A B C', 'decimal' => '1 2 3',
+		'lower-roman' => 'i ii iii', 'upper-roman' => 'I II III', 'lower-greek' => 'α β γ' ];
+	$group = preg_replace( '/^Cite[ _]link[ _]label[ _]group-|\/.*$/', '', $title );
+	if ( $group !== $title && isset( $labels[$group] ) ) {
+		$message = $labels[$group];
+	}
+};
 END
     fail "the wiki could not be set up"
   # Wikis that links lead to: this one by another name, some languages, and one more of its group.

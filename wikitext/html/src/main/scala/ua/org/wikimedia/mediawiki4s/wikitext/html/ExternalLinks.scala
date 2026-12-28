@@ -17,6 +17,9 @@ final private[html] class ExternalLinks(
 
   import ExternalLinks.*
 
+  /** How many links without words the page has so far. */
+  private var numbered = 0 // scalafix:ok DisableSyntax.var
+
   private val opening = Pattern.compile(s"\\[(${protocols.pattern}${WebAddress.Rest})\\p{Zs}*+")
 
   def read(text: String): String =
@@ -24,22 +27,22 @@ final private[html] class ExternalLinks(
     val link = opening.matcher(text)
     val ends = Upcoming.of(text, AfterWords)
 
-    @tailrec def from(copied: Int, at: Int, numbered: Int): Unit =
+    @tailrec def from(copied: Int, at: Int): Unit =
       if !link.find(at) then out ++= text.substring(copied): Unit
       else
         val close = ends.from(link.end)
-        if close == text.length || text.charAt(close) != ']' then from(copied, link.end, numbered)
+        if close == text.length || text.charAt(close) != ']' then from(copied, link.end)
         else
           val (address, words) = parted(link.group(1), text.substring(link.end, close))
-          val number = if words.isEmpty then numbered + 1 else numbered
+          if words.isEmpty then numbered += 1
           out ++= text.substring(copied, link.start)
           out ++= (
             if words.isEmpty then
-              links.recorded(WebAddress.clean(address), s"[${numberOf(number)}]", "autonumber")
+              links.recorded(WebAddress.clean(address), s"[${numberOf(numbered)}]", "autonumber")
             else links.recorded(WebAddress.clean(address), words, "text")
           )
-          from(close + 1, close + 1, number)
-    from(0, 0, 0)
+          from(close + 1, close + 1)
+    from(0, 0)
     out.toString
 
   /** An address ends before a `<` or `>` written as a code, and the words begin with it. */

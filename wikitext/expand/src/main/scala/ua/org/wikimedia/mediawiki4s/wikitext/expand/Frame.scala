@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Node, Part}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Node, Part, Span}
 
 import Frame.*
 
@@ -46,15 +46,26 @@ private[expand] final class Frame private (
           walk(Iterator(node), out)
       out.toString
 
-  /** Expands a text that came up in the page, each of its outermost calls apart from the others. */
-  def apart(nodes: Vector[Node]): String =
+  /** Expands a text that came up in the page, each of its outermost calls apart from the others.
+    * `callOf` is asked before each node for the call that it belongs to, and `made` told what the
+    * node gave.
+    */
+  def apart(nodes: Vector[Node], callOf: Node => Span)(made: Piece => Unit): String =
     run.counted:
       val out = StringBuilder()
-      outsideHeadings(nodes).foreach:
-        case call: (Node.Template | Node.Parameter) =>
-          val before = kept.bare
-          if !run.attempt(call, source, out)(walk(Iterator(call), out)) then kept.bare = before
-        case node => walk(Iterator(node), out)
+      outsideHeadings(nodes).foreach: node =>
+        val from = out.length
+        val belongsTo = callOf(node)
+        val isExpanded = node match
+          case call: (Node.Template | Node.Parameter) =>
+            val before = kept.bare
+            val isWhole = run.attempt(call, source, out)(walk(Iterator(call), out))
+            if !isWhole then kept.bare = before
+            isWhole
+          case _ =>
+            walk(Iterator(node), out)
+            true
+        made(Piece(belongsTo, Span(from, out.length), isExpanded))
       out.toString
 
   def expand(nodes: Iterator[Item]): String =

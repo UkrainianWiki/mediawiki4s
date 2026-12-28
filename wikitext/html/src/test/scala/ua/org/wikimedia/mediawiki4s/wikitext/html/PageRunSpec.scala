@@ -48,8 +48,8 @@ class PageRunSpec extends AnyFlatSpec with Matchers:
     run("<gallery a=\"b\">'''a''' <b>c</b></gallery>").html shouldBe
       "<p><span class=\"mw4s-unsupported\">&lt;gallery a=\"b\"&gt;'''a''' " +
       "&lt;b&gt;c&lt;/b&gt;&lt;/gallery&gt;</span>\n</p>"
-    run("a<ref name=\"b\" />").html shouldBe
-      "<p>a<span class=\"mw4s-unsupported\">&lt;ref name=\"b\" /&gt;</span>\n</p>"
+    run("a<gallery name=\"b\" />").html shouldBe
+      "<p>a<span class=\"mw4s-unsupported\">&lt;gallery name=\"b\" /&gt;</span>\n</p>"
     run("{{#tag:ref|a<pre>b</pre><nowiki>c</nowiki>|name=d}}").html should not include "\u007f"
   }
 

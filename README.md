@@ -334,7 +334,7 @@ import ua.org.wikimedia.mediawiki4s.modules.Info
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
 val pages = new PageSource:
@@ -357,7 +357,8 @@ val pages = new PageSource:
     answers.toMap
 
 val limits = Limits.Default
-val renderer = HtmlRenderer(site, wiki.site.linkRules, pages, limits, LuaModules())
+val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia)
+val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
 val shown = renderer.render(title, text, Instant.now())
 println(shown.html)
 println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(gallery)
