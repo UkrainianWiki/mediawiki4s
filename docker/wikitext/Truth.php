@@ -169,7 +169,7 @@ class Truth extends Maintenance {
             if ($mode === 'html') {
                 $given = $this->html($case);
                 $case['pages'] = (object)$case['pages'];
-                $this->write($this->json($case + $given));
+                $this->write($this->json(array_replace($case, $given)));
                 continue;
             }
             if ($mode === 'expand') {

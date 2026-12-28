@@ -28,6 +28,9 @@ private[html] object Blocks:
     /** Whether a tag has begun after which text is in no paragraph. */
     private var isInBlock: Boolean = false
     private var isInQuotation: Boolean = false
+
+    /** The text of a line in which no other term ends, so that nobody looks again. */
+    private var withoutColon: String = ""
     // scalafix:on DisableSyntax.var
 
     def read(text: String): String =
@@ -65,7 +68,7 @@ private[html] object Blocks:
       if marks.nonEmpty || last.nonEmpty then pending = Pending.None
       if marks.nonEmpty && plain == last then
         nextItem(marks.last)
-        if marks.last == ';' then term(text) else text
+        if marks.last == ';' then text.substring(term(text, 0)) else text
       else if marks.nonEmpty || last.nonEmpty then
         val common = marks.lazyZip(last).takeWhile(_ == _).size
         last.substring(common).reverseIterator.foreach(closeList)
@@ -74,22 +77,26 @@ private[html] object Blocks:
         if last.nonEmpty && marks.length > common then write("\n")
         val left = marks
           .substring(common)
-          .foldLeft(text): (rest, mark) =>
+          .foldLeft(0): (at, mark) =>
             openList(mark)
-            if mark == ';' then term(rest) else rest
+            if mark == ';' then term(text, at) else at
         if marks.isEmpty then write("\n")
         last = plain
-        left
+        text.substring(left)
       else text
 
-    /** Writes the term of `; term : text` when there is one, and gives the text. */
-    private def term(text: String): String =
-      val colon = DefinitionColon.in(text)
-      if colon < 0 then text
+    /** Writes the term of `; term : text` that begins at `at` when there is one, and tells where
+      * the text begins.
+      */
+    private def term(text: String, at: Int): Int =
+      val colon = if withoutColon eq text then -1 else DefinitionColon.in(text, at)
+      if colon < 0 then
+        withoutColon = text
+        at
       else
-        write(Blanks.trimmed(text.substring(0, colon)))
+        write(Blanks.trimmed(text.substring(at, colon)))
         nextItem(':')
-        text.substring(colon + 1)
+        colon + 1
 
     private def openList(mark: Char): Unit =
       closeParagraph(isAtEnd = false)

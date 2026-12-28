@@ -7,8 +7,8 @@ import scala.annotation.tailrec
   */
 private[html] object DefinitionColon:
 
-  /** Where it stands in `line`; -1 for none. */
-  def in(line: String): Int =
+  /** Where the first one from `from` on stands in `line`; -1 for none. */
+  def in(line: String, from: Int): Int =
 
     /** From `at`, which is in the text of `depth` elements. */
     @tailrec def inText(at: Int, depth: Int): Int =
@@ -18,24 +18,36 @@ private[html] object DefinitionColon:
         val tag = Tag.at(line, next)
         if tag.end < 0 then -1 else inText(tag.end, (depth + tag.depth).max(0))
       else if line.startsWith(VariantStart, next) then
-        val end = afterVariants(line, next + VariantStart.length, 1)
+        val end = afterVariants(line, next + VariantStart.length)
         if end < 0 then -1 else inText(end, depth)
       else if line.charAt(next) == ':' && depth == 0 then next
       else inText(next + 1, depth)
 
-    inText(0, 0)
+    inText(from, 0)
 
   private val VariantStart = "-{"
   private val VariantEnd = "}-"
 
-  @tailrec private def afterVariants(line: String, at: Int, depth: Int): Int =
-    val end = line.indexOf(VariantEnd, at)
-    val start = line.indexOf(VariantStart, at)
-    if end < 0 && start < 0 then -1
-    else if start >= 0 && (end < 0 || start < end) then
-      afterVariants(line, start + VariantStart.length, depth + 1)
-    else if depth == 1 then end + VariantEnd.length
-    else afterVariants(line, end + VariantEnd.length, depth - 1)
+  /** After the end of the variants whose text begins at `from`; -1 for no end. */
+  private def afterVariants(line: String, from: Int): Int =
+    /** The first `pattern` from `at` on, the end of the line for none. `last` was the first one
+      * from an earlier place on: only when it is passed does anybody look again.
+      */
+    def next(pattern: String, at: Int, last: Int): Int =
+      if last >= at then last
+      else
+        val found = line.indexOf(pattern, at)
+        if found < 0 then line.length else found
+
+    @tailrec def after(at: Int, depth: Int, lastStart: Int, lastEnd: Int): Int =
+      val start = next(VariantStart, at, lastStart)
+      val end = next(VariantEnd, at, lastEnd)
+      if end == line.length then -1
+      else if start < end then after(start + VariantStart.length, depth + 1, start, end)
+      else if depth == 1 then end + VariantEnd.length
+      else after(end + VariantEnd.length, depth - 1, start, end)
+
+    after(from, 1, -1, -1)
 
   /** What a `<` begins: where the text goes on, -1 for never, and by how many elements it is deeper
     * then.

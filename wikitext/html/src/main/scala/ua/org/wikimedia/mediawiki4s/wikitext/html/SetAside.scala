@@ -40,11 +40,14 @@ final private[html] class SetAside(
         .map: found =>
           if depth >= limits.unstripDepth then
             notice("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
+          else if bytes > limits.unstripBytes then tooMuch
           else
             bytes += Escaping.bytes(found.html)
-            if bytes > limits.unstripBytes then
-              notice("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
+            if bytes > limits.unstripBytes then tooMuch
             else putBack(found.html, isLast, depth + 1)
+
+  /** What is too much once stays so: nothing after that is measured. */
+  private def tooMuch: String = notice("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
   private def htmlOf(held: Held): TagHtml = held match
     case Held.OfTag(tag)   => made.getOrElseUpdate(tag, core.html(tag))

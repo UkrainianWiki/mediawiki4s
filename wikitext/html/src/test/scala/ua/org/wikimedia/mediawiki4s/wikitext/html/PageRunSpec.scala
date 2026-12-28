@@ -10,8 +10,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
 /** Pages that nobody writes but to make a reader of them slow, and what is not MediaWiki's. */
 class PageRunSpec extends AnyFlatSpec with Matchers:
 
-  private def run(text: String): Rendered =
-    HtmlCases.saved.ours(PageCase("", "Приклад", text, Map.empty), hasMagicLinks = false)
+  private def run(text: String, pages: Map[String, String] = Map.empty): Rendered =
+    HtmlCases.saved.ours(PageCase("", "Приклад", text, pages), hasMagicLinks = false)
 
   private val Many = 100_000
 
@@ -33,6 +33,12 @@ class PageRunSpec extends AnyFlatSpec with Matchers:
     s"A page of many $what" should "be made soon" in {
       Soon.within(20.seconds)(run(text).html.length) should be > 0
     }
+
+  "A long text set aside that a template repeats" should "not be measured each time" in {
+    val pages = Map("Шаблон:T" -> "{{{1}}}" * 60_000)
+    val text = s"{{T|<nowiki>${"я" * 500_000}</nowiki>}}"
+    Soon.within(20.seconds)(run(text, pages).html.length) should be > 0
+  }
 
   "Two hundred headings alike" should "each have a name of its own" in {
     run("== a ==\n" * 200).headings.map(_.anchor).distinct.size shouldBe 200
