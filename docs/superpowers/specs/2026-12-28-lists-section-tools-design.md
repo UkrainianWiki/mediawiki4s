@@ -135,13 +135,16 @@ down" are the same step for one section. A section keeps its rows and stays in i
 **When others edit meanwhile (my call):** a section step is made whole on the newer page or not at all. One that cannot be made is told, with its text to copy, and holds no save up; no new
 kind of question is asked.
 
+A section is found again for certain only when it still has its heading and either that heading stands once on both pages, or a row of the section is found in it, or all headings of the page stand
+as they did. Otherwise a step on it is not made, and told: two empty sections of one name are not told apart by their order alone.
+
 | Somebody else | What happens |
 |---|---|
 | changed rows of a section that I moved or renamed | both are kept |
 | added a row to a section that I moved | the row goes along |
 | added a row to a section that I removed | the section stays, and I am told |
 | renamed the section that I renamed otherwise | theirs stays, and I am told |
-| renamed or removed the section that I moved, so that it is not found for certain | it is not moved, and I am told |
+| renamed or removed the section that I moved, or removed the one that I renamed, so that it is not found for certain | my step is not made, and I am told |
 | removed the section that my rows go to, or that my new one goes after | I am asked for a section, as today for rows; a new section goes to the table's end |
 | did the same as I | nothing is left to do |
 
