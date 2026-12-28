@@ -48,7 +48,7 @@ final private[html] class PageRun(
     val formatting = Option.unless(repaired.isWhole)("formatting")
     val limits = (steps.aside.passed ++ formatting)
       .map(name => Problem(Problem.Kind.OverLimit(name), body.places.whole))
-    val met = steps.met ++ unknown
+    val met = Places.byLink(steps.met ++ unknown)
     val passages = before ++ after
     val shown = passages
       .zip(tags.before ++ tags.after)

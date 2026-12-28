@@ -63,6 +63,12 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
       case Marks.Held.OfTag(tag)   => put(tag)
       case Marks.Held.OfItem(html) => Some(html)
 
+  /** `text` cut at its marks: what stands between them, and each mark with what it stands for. */
+  def partsOf(text: String): Vector[Either[String, (String, Marks.Held)]] = run.marks.partsOf(text)
+
+  /** Tells `kind` of the call or the tag that is read now. */
+  def tell(kind: Problem.Kind): Unit = run.note(kind)
+
   /** `tag` as a page writes it. */
   def source(tag: Tag): String = run.marks.source(tag)
 

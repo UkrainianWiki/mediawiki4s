@@ -117,4 +117,4 @@ private[html] object FirstSteps:
     def end: Int = first + Places.links(withHeadings)
 
     /** Those of `met` that stand in this text. */
-    def problemsOf(met: Vector[Met]): Vector[Problem] = places.of(met, withHeadings, first)
+    def problemsOf(met: Places.Links): Vector[Problem] = places.of(met, withHeadings, first)

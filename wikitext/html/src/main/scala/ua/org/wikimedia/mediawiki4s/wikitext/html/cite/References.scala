@@ -89,8 +89,10 @@ final private[html] case class References(
       .warned(Option.when(isOther)(CiteError.warning("ref_conflicting_dir", arguments.encodedName)))
     (one.text, text) match
       case (None, Some(_)) => warned.copy(text = text, dir = arguments.dir)
-      case (Some(old), Some(own)) if !isSame(old, own) => warned.warned(Some(duplicate(name)))
-      case _                                           => warned
+      // Only the first thing that is wrong is shown.
+      case (Some(old), Some(own)) if warned.warning.isEmpty && !isSame(old, own) =>
+        warned.warned(Some(duplicate(name)))
+      case _ => warned
 
   private def created(arguments: RefArguments, text: Option[TagText]): Reference =
     Reference(

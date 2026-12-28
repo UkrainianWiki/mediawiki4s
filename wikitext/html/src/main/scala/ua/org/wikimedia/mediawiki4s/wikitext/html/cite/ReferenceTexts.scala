@@ -124,7 +124,7 @@ private[html] object ReferenceTexts:
 
   private val ErrorMessage = "cite_error"
 
-  /** Stands for the text of a footnote in its message; no page has it. */
+  /** Stands for the text of a footnote in its message, whose values never have it. */
   private val Place = "\u0000"
 
   /** The languages that are written from right to left. */
@@ -189,6 +189,7 @@ private[html] object ReferenceTexts:
     "0" * (of.toString.length - digits.length) + digits
 
   private val InWikitext = Escaping.Replacements(
+    Place -> "",
     "&" -> "&amp;",
     "<" -> "&lt;",
     ">" -> "&gt;",

@@ -63,6 +63,9 @@ private[expand] final class Run(
 
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
+
+  /** The same ones: each is told once. */
+  private val told = mutable.HashSet.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
   // One thread runs one expansion.
   // scalafix:off DisableSyntax.var
@@ -182,6 +185,7 @@ private[expand] final class Run(
         forget()
         begun.foreach(_.giveUp())
         facts = before
+        told --= problems.iterator.drop(known)
         problems.takeInPlace(known)
         note(unsupported.kind)
         out ++= node.span.in(source)
@@ -215,8 +219,7 @@ private[expand] final class Run(
   /** Tells `kind` of the outermost call, once. */
   def note(kind: Kind): Unit =
     val problem = Problem(kind, call)
-    if !problems.reverseIterator.takeWhile(_.call == call).contains(problem) then
-      problems += problem
+    if told.add(problem) then problems += problem
 
   /** The notice `key`, in English when the wiki's own is not known. */
   def notice(key: String, values: String*): String =

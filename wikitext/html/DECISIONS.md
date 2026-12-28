@@ -86,7 +86,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   problem. All other texts are messages too. A footnote without `dir` gets none: a wiki that turns `$wgCiteDefaultRefDirAuto` on is not known by its `siteinfo`.
 - **The letters of links back** (`↑ а б в`) are the older ones, from the message `cite_references_link_many_format_backlink_labels` or as numbers (`1,0`). No Wikimedia wiki has
   turned them off (`$wgCiteUseLegacyBacklinkLabels`); the newer ones need the alphabet of every language, which is not here.
-- **Footnotes in parts** (`details`) are not read: they are off in MediaWiki 1.47 unless a wiki turns them on. `details` is then an attribute that Cite does not know.
+- **Footnotes in parts** (`details`) are off in MediaWiki 1.47 and on in Wikimedia's wikis (`ReferenceRules.inParts`). They are not read: with `inParts` such a footnote is shown without its part, with the problem `NoTag(ref)`. Without it `details` is an attribute that Cite does not know.
+- **Two texts of one name are compared by their length and a hash of 61 bits** when tags stand in them (`TextPrint`), since a template can make them far longer than the page. MediaWiki compares them whole, up to its limit of 5,000,000 bytes.
+- **U+0000 in the name of a footnote**, which only a template or a module can have, is left out.
 - **The categories of pages with errors** are not among the page's categories, as none is that only finds pages with something in them.
 - **A `<ref>` in a `<references>` that `{{#tag:references}}` gives** was read before as one of the page, and is taken back by counting, as in MediaWiki, with its mistakes: the last
   ones that were read are taken back, whichever they are.
