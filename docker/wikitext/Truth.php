@@ -54,7 +54,7 @@ class Truth extends Maintenance {
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
-        'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
         'pfunc_time_too_small', 'pfunc_timef_bad_format', 'january', 'february', 'march', 'april',
         'may_long', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
@@ -306,13 +306,13 @@ class Truth extends Maintenance {
             $title = Title::newFromTextThrow($name);
             $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
-            $record->setContent(SlotRecord::MAIN,
-                ContentHandler::makeContent($text, $title, $model));
+            $content = ContentHandler::makeContent($text, $title, $model);
+            $record->setContent(SlotRecord::MAIN, $content);
             $record->setId(count($pages) + 1);
             $pages[$title->getPrefixedDBkey()] = $record;
             // It has looked for the page when it was asked about the model.
             $title->resetArticleID(count($pages));
-            $links->addGoodLinkObjFromRow($title, $this->row($model, count($pages), strlen($text)));
+            $links->addGoodLinkObjFromRow($title, $this->row($content, count($pages)));
         }
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
@@ -336,10 +336,11 @@ class Truth extends Maintenance {
     }
 
     // What the wiki would read of a page that is there.
-    private function row($model, $id, $bytes) {
+    private function row($content, $id) {
         $row = array_fill_keys(LinkCache::getSelectFields(), null);
-        return (object)(['page_id' => $id, 'page_len' => $bytes, 'page_is_redirect' => 0,
-            'page_is_new' => 0, 'page_latest' => $id, 'page_content_model' => $model,
+        return (object)(['page_id' => $id, 'page_len' => $content->getSize(),
+            'page_is_redirect' => (int)$content->isRedirect(),
+            'page_is_new' => 0, 'page_latest' => $id, 'page_content_model' => $content->getModel(),
             'page_touched' => self::TIME] + $row);
     }
 

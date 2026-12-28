@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.text.Normalizer
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleCodec, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle, Title, TitleCodec, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
 /** Reads the titles that a text of a page names (`Title::newFromText`). */
@@ -66,6 +66,12 @@ private[wikitext] final class Titles(codec: TitleCodec):
 
   private def beginsWithColon(name: String): Boolean =
     withoutBlanks(name).startsWith(":")
+
+  /** The namespaces of the wiki, by their numbers. */
+  def namespaces: Vector[NamespaceInfo] = codec.namespaces
+
+  /** The other names of `namespace`. */
+  def aliases(namespace: Namespace): Vector[String] = codec.aliases(namespace)
 
   /** The name of `namespace` as the wiki writes it, empty for the main one. */
   def nameOf(namespace: Namespace): Option[String] =

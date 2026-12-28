@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Stretch, WikiSyntax, Wikitext}
 
@@ -40,6 +40,7 @@ private[expand] final class Templates(
   private val reached = mutable.Map.empty[PageTitle, Reached]
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
+  private val ids = mutable.Map.empty[PageTitle, PageId]
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
 
@@ -60,6 +61,11 @@ private[expand] final class Templates(
     val isThere = source.exist(Vector(name)).getOrElse(name, notKnownTo(name))
     asked(name) = isThere
     isThere
+
+  /** The number of the page `title`, which is there. */
+  def id(title: Title): PageId =
+    val name = titles.pageTitle(title)
+    ids.getOrElseUpdate(name, source.ids(Vector(name)).getOrElse(name, notKnownTo(name)))
 
   /** Whether there is the file that `title` names, one of `Media:`. */
   def askForFile(title: Title): Boolean =
@@ -101,7 +107,8 @@ private[expand] final class Templates(
   /** The text of the page `title`, called `name`, a redirect's own too. */
   def source(title: Title, name: PageTitle): Option[String] = textOf(title, name)
 
-  private def redirect(text: String): Option[Title] =
+  /** The page that `text` is only a redirect to. */
+  def redirect(text: String): Option[Title] =
     Wikitext
       .redirect(text, site.syntax)
       .flatMap(target => titles.parsed(target))

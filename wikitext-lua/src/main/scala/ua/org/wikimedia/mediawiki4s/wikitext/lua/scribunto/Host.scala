@@ -28,6 +28,8 @@ private[lua] final class Host(
   private val uri = Uri(page, exchange)
   private val hash = Hash(exchange)
   private val svg = Svg(page, exchange)
+  private val site = SiteFunctions(page, exchange)
+  private val titles = TitleFunctions(page, exchange, pages, uri)
 
   /** The frames of the running module. */
   val frames: Frames = Frames(page, machine.meter, fail)
@@ -80,8 +82,10 @@ private[lua] final class Host(
       case other           => sys.error(other.kind)
     val options = LuaTable(machine.meter, 0, 0)
     machine.call(field(mw, "setupInterface"), Array(options)): Unit
+    setUpLibrary(LuaFiles.Site, site.functions, site.options)
     setUpLibrary(LuaFiles.Ustring, ustring.functions, ustring.options)
     addToString(mw)
+    setUpLibrary(LuaFiles.Title, titles.functions, titles.options)
     setUpLibrary(LuaFiles.Text, texts.functions, texts.options)
     setUpLibrary(LuaFiles.Uri, uri.functions, uri.options)
     setUpLibrary(
@@ -268,8 +272,6 @@ private object Host:
   private val Elsewhere = Set(
     "wikibase",
     "smw",
-    "site",
     "language",
-    "message",
-    "title"
+    "message"
   )

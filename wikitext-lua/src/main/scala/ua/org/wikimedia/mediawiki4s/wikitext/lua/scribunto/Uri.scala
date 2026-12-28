@@ -24,15 +24,19 @@ private[lua] final class Uri(page: ScriptPage, exchange: Exchange):
   def options: LuaTable = exchange.table("defaultUrl" -> text(page.ownAddress))
 
   private def address(function: String)(call: Arguments): Array[Value] =
-    val query = exchange.toPhp(call(Second)) match
-      case Php.Entries(all) =>
-        val out = Buffer(machine)
-        writeQuery(all, None, out)
-        out.text
-      case other => written(other)
     Array(
-      page.address(function, parsed(call.text(1)), parsed(query)).fold[Value](Nil)(text(_))
+      page
+        .address(function, parsed(call.text(1)), parsed(query(call(Second))))
+        .fold[Value](Nil)(text(_))
     )
+
+  /** The query that `value` is, or that the table `value` makes. */
+  def query(value: Value): LuaString = exchange.toPhp(value) match
+    case Php.Entries(all) =>
+      val out = Buffer(machine)
+      writeQuery(all, None, out)
+      out.text
+    case other => written(other)
 
   private def parsed(text: LuaString): String =
     exchange.parsing(text)

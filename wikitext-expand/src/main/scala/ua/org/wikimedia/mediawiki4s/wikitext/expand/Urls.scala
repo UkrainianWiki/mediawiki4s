@@ -39,6 +39,11 @@ private[expand] object Urls:
   def of(function: String, text: String, query: String, run: Run): Option[String] =
     titleOf(text, run.titles).map(addressOf(_, query, OfPage(function), run))
 
+  /** The address of `title` as the function `function` writes it, one of `Media:` too. */
+  def ofTitle(function: String, title: Title, query: String, run: Run): String =
+    title.interwiki.foreach(name => throw Unsupported(Problem.Kind.OtherWiki(name)))
+    OfPage(function)(title, query, run)
+
   /** The full address of the page itself. */
   def ofPage(run: Run): String = full(run.page, "", run)
 

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
 
 import Problem.Kind
@@ -101,6 +101,29 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
     */
   def address(function: String, name: String, query: String): Option[String] =
     Urls.of(function, name, query, run)
+
+  /** The address of `title` as `{{function:…}}` writes it. */
+  def address(function: String, title: Title, query: String): String =
+    Urls.ofTitle(function, title, query, run)
+
+  /** The name of `title` without its namespace, as it stands in an address. */
+  def partialAddress(title: Title): String = Urls.ofPage(title.text.value)
+
+  /** Whether `title` is a page. Who asks counts it by [[expensive]]. */
+  def exists(title: Title): Boolean = run.isPage(title)
+
+  /** Whether there is the file `title`, one of `Media:` or `File:`. */
+  def fileExists(title: Title): Boolean =
+    run.pages.askForFile(title.copy(ns = Namespace.Media, fragment = None))
+
+  /** The number of the page `title`, which is there. */
+  def id(title: Title): Long = run.pages.id(title).value
+
+  /** The page that the wikitext `text` is only a redirect to. */
+  def redirect(text: String): Option[Title] = run.pages.redirect(text)
+
+  /** The code of the language in which the page `title` is written. */
+  def languageOf(title: Title): String = LanguageRules.codeOf(title, site.general.lang)
 
   /** The full address of the page. */
   def ownAddress: String = Urls.ofPage(run)

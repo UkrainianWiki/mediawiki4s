@@ -95,10 +95,20 @@ private[expand] final class Run(
     else if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
     else if title.ns == Namespace.Media then mayAsk() && pages.askForFile(title)
     else
-      val isThere =
-        pages.known(title).orElse(Option.when(isOfPage(title) || mayAsk())(pages.ask(title)))
-      if isThere.contains(false) then missing(titles.pageTitle(title))
-      isThere.contains(true)
+      pages.known(title) match
+        case Some(isThere) => found(title, isThere)
+        case None          => (isOfPage(title) || mayAsk()) && found(title, pages.ask(title))
+
+  /** Whether `title` is a page, a question that is counted elsewhere. */
+  def isPage(title: Title): Boolean =
+    if title.interwiki.isDefined || title.text.value.isEmpty then false
+    else if title.ns.value < Namespace.Main.value then
+      throw Unsupported(Kind.SpecialPage(title.text.value))
+    else found(title, pages.known(title).getOrElse(pages.ask(title)))
+
+  private def found(title: Title, isThere: Boolean): Boolean =
+    if !isThere then missing(titles.pageTitle(title))
+    isThere
 
   /** Tells that `title` is taken for missing, where the wiki would look further. */
   def missing(title: PageTitle): Unit =
