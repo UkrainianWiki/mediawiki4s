@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
   */
 final class TitleCodec private (
     byId: Map[Namespace, NamespaceInfo],
+    aliasesById: Map[Namespace, Vector[String]],
     byName: Map[String, Namespace],
     interwikis: Set[String],
     defaultCase: NamespaceInfo.Case
@@ -82,6 +83,12 @@ final class TitleCodec private (
 
   def normalize(text: String): Either[TitleError, String] = parse(text).map(format)
 
+  /** The namespaces that the site lists, by their numbers. */
+  def namespaces: Vector[NamespaceInfo] = byId.values.toVector.sortBy(_.id)
+
+  /** The other names of the namespace `id`, in the site's order. */
+  def aliases(id: Namespace): Vector[String] = aliasesById.getOrElse(id, Vector.empty)
+
   /** Both parse, to titles equal but for the fragment. */
   def same(a: String, b: String): Boolean =
     (parse(a), parse(b)) match
@@ -148,6 +155,7 @@ object TitleCodec:
     val names = (canonical ++ aliasNames ++ local).reverse.toMap - ""
     new TitleCodec(
       namespaces.map(n => n.id -> n).toMap,
+      aliases.groupMap(_.id)(_.alias),
       names,
       interwiki.map(w => key(w.prefix)).toSet,
       defaultCase

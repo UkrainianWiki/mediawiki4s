@@ -74,7 +74,7 @@ object SuiteFiles:
     sha256 = "953c31930500b4fc811b9f42b35352e70db6e3bf494be04784ca2692ef44f13f"
   )
 
-  /** The tests of Scribunto's libraries, at the commit of `scripts/scribunto-source.sh`. */
+  /** The tests of Scribunto's libraries, at the commit of `scripts/extension-source.sh`. */
   val Scribunto: Suite = Suite.gitHub(
     name = "scribunto",
     repository = "wikimedia/mediawiki-extensions-Scribunto",

@@ -25,7 +25,9 @@ object MarkupWords:
   /** A magic word as a page may write it: its `text`, and whether its case matters. */
   final case class Word(text: String, caseSensitive: Boolean):
 
+    private lazy val lowered = text.toLowerCase(Locale.ROOT)
+
     /** Whether `written` is this word. */
     def matches(written: String): Boolean =
       if caseSensitive then written == text
-      else written.toLowerCase(Locale.ROOT) == text.toLowerCase(Locale.ROOT)
+      else written.toLowerCase(Locale.ROOT) == lowered

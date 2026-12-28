@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Instant, LocalDateTime, ZoneId, ZoneOffset}
 import java.time.format.DateTimeFormatter
 
+import scala.collection.immutable.VectorMap
 import scala.io.Source
 import scala.util.Using
 
@@ -59,7 +60,7 @@ object Answers:
         json("id").str,
         json("title").str,
         json("text").str,
-        json("pages").obj.view.mapValues(_.str).toMap
+        VectorMap.from(json("pages").obj.view.mapValues(_.str))
       ),
       json("expanded").str,
       json("defaultSort").strOpt,

@@ -34,7 +34,7 @@ private[lua] final class ModulePages(
       !documentation.exists(_.matches(titles.format(title)))
 
   /** Whether `title` is of JSON. */
-  private def isJson(title: Title): Boolean =
+  def isJson(title: Title): Boolean =
     title.interwiki.isEmpty && title.text.value.endsWith(JsonEnd) &&
       (title.ns == Module || title.ns == Namespace.MediaWiki ||
         (title.ns == Namespace.User && title.text.value.contains('/')))
@@ -59,7 +59,6 @@ private[lua] final class ModulePages(
       )
 
   /** The text of the module `title`, with the name of the page that has it. */
-
   @tailrec
   private def followed(title: Title, redirects: Int): Option[(String, String)] =
     page.source(title) match
@@ -70,7 +69,7 @@ private[lua] final class ModulePages(
           case None       => Some(titles.format(title).replace(' ', '_') -> text)
 
   /** The module that `text` is only a redirect to. */
-  private def target(text: String): Option[Title] =
+  def target(text: String): Option[Title] =
     Redirect.findFirstMatchIn(text).flatMap(found => titles.read(found.group(1))).filter(isModule)
 
   /** The text of the data on the page called `name`. */

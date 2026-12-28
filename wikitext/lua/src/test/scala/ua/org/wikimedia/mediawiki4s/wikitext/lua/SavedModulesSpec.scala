@@ -26,6 +26,10 @@ object SavedModules:
 /** Compares what modules give with MediaWiki's own answers. */
 class SavedModulesSpec extends AnyFlatSpec with Matchers:
 
+  private def ByNumber = "a page asked for by its number, which no source is asked for"
+  private def Special = "whether there is a special page is not known here"
+  private def Length = "the wiki's words for lengths of time are not here"
+
   private def NotKnown = "asks for a message of the wiki that is not there, which is a problem"
 
   /** Answers that we do not give, with the reason. */
@@ -34,6 +38,18 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
     "line-8" -> NotKnown,
     "line-12" -> NotKnown,
     "line-16" -> NotKnown,
+    "title page-46" -> Special,
+    "title new-14" -> ByNumber,
+    "title new-15" -> ByNumber,
+    "title new-17" -> ByNumber,
+    "title batch-3" -> Special,
+    "language length-1" -> Length,
+    "language length-2" -> Length,
+    "language length-3" -> Length,
+    "language length-4" -> Length,
+    "message-15" -> NotKnown,
+    "message-20" -> "asks for the wiki's text in another language",
+    "message-23" -> NotKnown,
     "mark-4" -> "MediaWiki numbers the marks of a page with modules from 1, seen in a cut mark only"
   )
 

@@ -32,6 +32,8 @@
 #                                 cases-en.jsonl alone, in an English wiki
 #   save-modules {out.jsonl}      writes the file of SavedModulesSpec: the same for the pages with Lua
 #                                 modules of the cases.jsonl beside it
+#   save-languages {out.tsv}      writes the table of languages of mediawiki4s-wikitext-lua: what
+#                                 MediaWiki, with the extension cldr, knows of each (Languages.php)
 # The texts are shared among 4 processes of the one container.
 # Exit status: 0 done; 2 a usage error; 3 refused before anything was started (an input that cannot
 # be read, no folder for the output, no docker); 1 any other failure. The output is written only
@@ -51,6 +53,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh save-languages {out.tsv}" >&2
   exit 2
 }
 
@@ -113,6 +116,10 @@ case "$COMMAND" in
     MORE="$PWD/wikitext/lua/src/test/resources/modules/cases.jsonl"
     readable "$MORE"
     ;;
+  save-languages)
+    if [ "$#" -ne 2 ]; then usage; fi
+    OUT="$(absolute "$2")"
+    ;;
   *) usage ;;
 esac
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
@@ -134,10 +141,14 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | save-expansions | save-modules)
-      # The image has a Scribunto of its own, which is older than the files of wikitext-lua.
-      SCRIBUNTO="$(scripts/scribunto-source.sh)" || fail "Scribunto could not be had"
-      mounts=(-v "$SCRIBUNTO:/var/www/html/extensions/Scribunto:ro")
+    expand | save-expansions | save-modules | save-languages)
+      # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
+      SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
+      CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
+      mounts=(
+        -v "$SCRIBUNTO:/var/www/html/extensions/Scribunto:ro"
+        -v "$CLDR:/var/www/html/extensions/cldr:ro"
+      )
       ;;
   esac
   STARTED=1
@@ -149,7 +160,7 @@ start() {
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
   case "$COMMAND" in
-    expand | save-expansions | save-modules) with_functions ;;
+    expand | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php" ||
     fail "Truth.php could not be copied into the container"
@@ -161,6 +172,7 @@ with_functions() {
 wfLoadExtension('ParserFunctions');
 wfLoadExtension('SyntaxHighlight_GeSHi');
 wfLoadExtension('Scribunto');
+wfLoadExtension('cldr');
 $wgScribuntoDefaultEngine = 'luasandbox';
 $wgSitename = 'ExampleWiki';
 $wgMetaNamespace = 'ExampleWiki';
@@ -281,8 +293,19 @@ save_expansions() {
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/expanded") pages to $OUT" >&2
 }
 
+save_languages() {
+  start
+  docker cp -q docker/wikitext/Languages.php "$NAME:/tmp/Languages.php" ||
+    fail "Languages.php could not be copied into the container"
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php /tmp/Languages.php > "$WORK/out" ||
+    fail "MediaWiki did not tell of its languages"
+  publish
+  echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT" >&2
+}
+
 case "$COMMAND" in
   save-expansions | save-modules) save_expansions ;;
+  save-languages) save_languages ;;
   save) save trees 3000 2000000 ;;
   save-transcluded) save transcluded 1000 1000000 marked ;;
   *) trees_or_links ;;

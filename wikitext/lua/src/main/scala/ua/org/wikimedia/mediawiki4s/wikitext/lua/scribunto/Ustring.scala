@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
 import java.lang.StringBuilder as JStringBuilder
 import java.text.Normalizer
-import java.util.{LinkedHashMap, Locale, Map as JavaMap}
+import java.util.{LinkedHashMap, Map as JavaMap}
 
 import scala.annotation.tailrec
 
@@ -34,8 +34,6 @@ private[lua] final class Ustring(exchange: Exchange):
     "char" -> char,
     "len" -> length,
     "sub" -> sub,
-    "upper" -> changed("uc", _.toUpperCase(Locale.ROOT)),
-    "lower" -> changed("lc", _.toLowerCase(Locale.ROOT)),
     "find" -> find,
     "match" -> matched,
     "gmatch_init" -> beginMatches,
@@ -151,12 +149,6 @@ private[lua] final class Ustring(exchange: Exchange):
     val value = string(name, call)
     changing(value)
     Array(Utf8.valid(value).fold(Nil)(valid => text(Normalizer.normalize(valid, form))))
-
-  /** `mw.ustring.upper` and `lower` are the functions `uc` and `lc` of the wiki's language. */
-  private def changed(name: String, change: String => String)(call: Arguments): Array[Value] =
-    val source = exchange.string(name, call, 1)
-    changing(source)
-    Array(text(change(Utf8.questioned(source))))
 
   /** Counts the work of making other characters of those of `text`. */
   private def changing(text: LuaString): Unit = meter.steps(text.length.toLong)

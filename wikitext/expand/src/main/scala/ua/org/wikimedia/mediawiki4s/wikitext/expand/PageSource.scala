@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import scala.annotation.unused
 
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 
 /** What a [[PageSource]] knows about a page. */
@@ -33,6 +33,12 @@ trait PageSource:
     * does not know about is left out, and so is every one unless a source says otherwise.
     */
   def filesExist(@unused names: Vector[FileName]): Map[FileName, Boolean] = Map.empty
+
+  /** The numbers of those of `titles` that are there, which a module may ask for
+    * (`mw.title.new(…).id`). One the source does not know about is left out, and so is every one
+    * unless a source says otherwise.
+    */
+  def ids(@unused titles: Vector[PageTitle]): Map[PageTitle, PageId] = Map.empty
 
 object PageSource:
 

@@ -14,7 +14,7 @@ import TableCopy.*
   */
 private[lua] final class TableCopy private (meter: Meter) extends Holder:
 
-  private val copies = IdentityHashMap[LuaTable, LuaTable]()
+  private val copies = IdentityHashMap[LuaTable, LuaTable](Expected)
 
   /** The copies that are there so far; what they hold beside one another is the program's. */
   private[lua] def addTo(live: Live): Unit = copies.values.forEach(live.add(_))
@@ -26,12 +26,14 @@ private[lua] final class TableCopy private (meter: Meter) extends Holder:
     table.metatable.foreach: metatable =>
       if Watched.exists(event => metatable.get(event) ne Nil) then throw NotPlain
       copy.metatable = Some(ofTable(metatable, depth))
+    val layout = table.layout()
+    copy.begin(layout)
     @tailrec def walk(place: Int): Unit =
       if place >= 0 then
         val value = table.valueAt(place) match
           case inner: LuaTable => ofTable(inner, depth)
           case other           => other
-        copy.set(table.keyAt(place), value)
+        copy.fill(layout(place), value)
         walk(table.after(place))
     walk(table.after(-1))
     copy
@@ -55,5 +57,8 @@ private[lua] object TableCopy:
 
   private val Watched = Vector(Events.Pairs, Events.NewIndex, Events.Metatable)
   private val MostDepth = 100
+
+  /** The global tables are about 80. */
+  private val Expected = 128
 
   private object NotPlain extends RuntimeException with NoStackTrace

@@ -14,13 +14,16 @@ private[expand] object Words:
     // Without a digit it is 0, and the wiki's words for what is no number need not be known.
     val hasDigit = call.first.exists(char => char >= '0' && char <= '9')
     val count = if hasDigit then counted(call.run.numbers.read(call.first)) else "0"
-    val (numbered, forms) = call.rest.partition(isNumbered)
+    Result.Text(formFor(count, call.rest, call.run.language))
+
+  /** The one of the forms `all` for the number `count`, as PHP writes it. */
+  def formFor(count: String, all: Seq[String], language: => LanguageRules): String =
+    val (numbered, forms) = all.partition(isNumbered)
     val exact = numbered.find(form => form.substring(0, form.indexOf('=')) == count)
-    Result.Text:
-      exact match
-        case Some(form)            => form.substring(form.indexOf('=') + 1)
-        case None if forms.isEmpty => ""
-        case None                  => forms(call.run.language.pluralForm(count).min(forms.size - 1))
+    exact match
+      case Some(form)            => form.substring(form.indexOf('=') + 1)
+      case None if forms.isEmpty => ""
+      case None                  => forms(language.pluralForm(count).min(forms.size - 1))
 
   /** Whether `form` is given for one number, as `0=none`: a digit stands before a `=` in it. */
   private def isNumbered(form: String): Boolean =
@@ -44,13 +47,16 @@ private[expand] object Words:
 
   /** The form for what an account has told of itself, which only the wiki knows. */
   private def gender(call: PlainCall): Result =
-    call.rest match
-      case Vector()     => Result.Text("")
-      case Vector(form) => Result.Text(form)
-      case forms        =>
-        if call.run.titles.read(call.first, Namespace.User).exists(mayBeAccount) then
-          throw Unsupported(Problem.Kind.NoFunction("gender"))
-        else Result.Text(forms.lift(Neutral).getOrElse(forms(0)))
+    Result.Text(formOf(call.first, call.rest.toVector, call.run.titles))
+
+  /** The one of `forms` for the account `name`. */
+  def formOf(name: String, forms: Vector[String], titles: Titles): String = forms match
+    case Vector()     => ""
+    case Vector(form) => form
+    case _            =>
+      if titles.read(name, Namespace.User).exists(mayBeAccount) then
+        throw Unsupported(Problem.Kind.NoFunction("gender"))
+      else forms.lift(Neutral).getOrElse(forms(0))
 
   /** Which form is for somebody who has told nothing. */
   private val Neutral = 2

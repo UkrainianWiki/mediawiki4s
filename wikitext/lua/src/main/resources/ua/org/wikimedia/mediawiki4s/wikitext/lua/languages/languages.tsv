@@ -1,0 +1,1491 @@
+code	is	now	bcp47	fallbacks	self	uk	en
+aa	own,known				Qafár af	афарська	Afar
+aae	own,texts,known			it	Arbërisht	Arbëresh	Arbëresh
+ab	own,texts,known			ru	аԥсшәа	абхазька	Abkhazian
+abe	known					Western Abenaki	Western Abenaki
+abq	known					Abaza	Abaza
+abq-latn	known					Abaza	Abaza
+abr	own,texts,known			tw,fr	Abron	Abron	Abron
+abs	own,texts,known			id	bahasa ambon	Ambonese Malay	Ambonese Malay
+abu	known					Abure	Abure
+ace	own,texts,known			id	Acèh	ачехська	Acehnese
+acf	own,texts,known				Kwéyòl Sent Lisi	Saint Lucian Creole	Saint Lucian Creole
+ach	known					ачолі	Acoli
+acm	own,texts,known,rtl			ar	عراقي	Iraqi Arabic	Iraqi Arabic
+ada	known					адангме	Adangme
+adg	known					Andegerebinha	Andegerebinha
+adj	known					Adjukru	Adjukru
+ady	own,texts,known			ady-cyrl	адыгабзэ	адигейська	Adyghe
+ady-cyrl	own,texts,known				адыгабзэ	Adyghe (Cyrillic script)	Adyghe (Cyrillic script)
+ady-latn	known					Adyghe (Latin script)	Adyghe (Latin script)
+ae	known					авестійська	Avestan
+aeb	own,texts,known,rtl			aeb-arab	تونسي / Tûnsî	Tunisian Arabic	Tunisian Arabic
+aeb-arab	own,texts,known,rtl			ar	تونسي	Tunisian Arabic (Arabic script)	Tunisian Arabic (Arabic script)
+aeb-latn	own,texts,known				Tûnsî	Tunisian Arabic (Latin script)	Tunisian Arabic (Latin script)
+aec	known					Saʽidi Arabic	Saʽidi Arabic
+aee	known					Northeast Pashai	Northeast Pashai
+aer	known					Eastern Arrernte	Eastern Arrernte
+af	own,texts,known				Afrikaans	африкаанс	Afrikaans
+afa	known					Afroasiatic languages	Afroasiatic languages
+afh	known					африхілі	Afrihili
+agq	known					агем	Aghem
+aha	known					Ahanta	Ahanta
+ahr	known					Ahirani	Ahirani
+aig	own,texts,known				Aanteegan an' Baabyuudan	Antiguan and Barbudan Creole English	Antiguan and Barbudan Creole English
+aii	texts,known,rtl					Assyrian Neo-Aramaic	Assyrian Neo-Aramaic
+ain	known					айнська	Ainu
+ajg	known					Ajagbe	Ajagbe
+ajp	known					South Levantine Arabic	South Levantine Arabic
+ajp-arab	known					South Levantine Arabic (Arabic script)	South Levantine Arabic (Arabic script)
+ajp-latn	known					South Levantine Arabic (Latin script)	South Levantine Arabic (Latin script)
+ak	texts,known					акан	Akan
+akb	known					Batak Angkola	Batak Angkola
+akk	known					аккадська	Akkadian
+akk-latn	known					Akkadian (Latin script)	Akkadian (Latin script)
+akk-xsux	known					Akkadian (Cuneiform script)	Akkadian (Cuneiform script)
+akz	known					алабама	Alabama
+alc	known					Kawésqar	Kawésqar
+ale	known					алеутська	Aleut
+ale-cyrl	known					Aleut (Cyrillic script)	Aleut (Cyrillic script)
+alg	known					Algonquian languages	Algonquian languages
+aln	own,texts,known			sq	Gegë	Gheg Albanian	Gheg Albanian
+alq	known					Algonquin	Algonquin
+als	own,known	gsw	gsw		Alemannisch	Alemannic	Alemannic
+alt	own,texts,known			ru	алтай тил	південноалтайська	Southern Altai
+aly	known					Alyawarr	Alyawarr
+am	own,texts,known				አማርኛ	амхарська	Amharic
+ami	own,texts,known			zh-tw,zh-hant,zh,zh-hans	Pangcah	Amis	Amis
+amx	known					Anmatyerre	Anmatyerre
+an	own,texts,known			es	aragonés	арагонська	Aragonese
+ane	known					Xârâcùù	Xârâcùù
+ang	own,texts,known				Ænglisc	давньоанглійська	Old English
+ann	own,texts,known				Obolo	оболо	Obolo
+anp	own,texts,known			hi	अंगिका	ангіка	Angika
+apa	known					Southern Athabaskan	Southern Athabaskan
+apc	own,texts,known,rtl			ar	شامي	Levantine Arabic	Levantine Arabic
+apc-arab	known					Levantine Arabic (Arabic script)	Levantine Arabic (Arabic script)
+apc-latn	known					Levantine Arabic (Latin script)	Levantine Arabic (Latin script)
+apw	known					Western Apache	Western Apache
+ar	own,texts,known,rtl				العربية	арабська	Arabic
+ar-001	known					сучасна стандартна арабська	Modern Standard Arabic
+arc	own,texts,known,rtl				ܐܪܡܝܐ	арамейська	Aramaic
+are	known					Western Arrarnta	Western Arrarnta
+arn	own,texts,known			es	mapudungun	арауканська	Mapuche
+aro	known					араона	Araona
+arp	known					арапахо	Arapaho
+arq	own,texts,known,rtl			ar	جازايرية	алжирська арабська	Algerian Arabic
+ars	known					надждійська арабська	Najdi Arabic
+art	known					constructed languages	constructed languages
+arw	known					аравакська	Arawak
+ary	own,texts,known,rtl			ar	الدارجة	Moroccan Arabic	Moroccan Arabic
+ary-arab	known					Moroccan Arabic (Arabic script)	Moroccan Arabic (Arabic script)
+ary-latn	known					Moroccan Arabic (Latin script)	Moroccan Arabic (Latin script)
+arz	own,texts,known,rtl			ar	مصرى	Egyptian Arabic	Egyptian Arabic
+as	own,texts,known				অসমীয়া	ассамська	Assamese
+asa	known					асу	Asu
+ase	own,texts,known				American sign language	американська мова рухів	American Sign Language
+ast	own,texts,known				asturianu	астурійська	Asturian
+ath	known					Athabaskan languages	Athabaskan languages
+ati	known					Attié	Attié
+atj	own,texts,known			fr	Atikamekw	атикамек	Atikamekw
+atv	known					Northern Altai	Northern Altai
+aus	known					Australian Aboriginal languages	Australian Aboriginal languages
+av	own,texts,known			ru	авар	аварська	Avaric
+avi	known					Avikam	Avikam
+avk	own,texts,known			fr,es,ru	Kotava	Kotava	Kotava
+awa	own,texts,known			hi	अवधी	авадхі	Awadhi
+axe	known					Ayerrerenge	Ayerrerenge
+axl	known					Lower Southern Aranda	Lower Southern Aranda
+ay	own,texts,known			es	Aymar aru	аймара	Aymara
+ayh	texts,known,rtl					Hadhrami Arabic	Hadhrami Arabic
+ayz	known					Maybrat	Maybrat
+az	own,texts,known				azərbaycanca	азербайджанська	Azerbaijani
+az-arab	known					південноазербайджанська	Azerbaijani (Arabic script)
+az-cyrl	known					азербайджанська кирилицею	Azerbaijani (Cyrillic script)
+az-latn	known					Azerbaijani (Latin script)	Azerbaijani (Latin script)
+azb	own,texts,known,rtl			fa	تۆرکجه	South Azerbaijani	South Azerbaijani
+azj	known					North Azerbaijani	North Azerbaijani
+ba	own,texts,known			ru	башҡортса	башкирська	Bashkir
+bad	known					Banda languages	Banda languages
+bag	known					Tuki	Tuki
+bai	known					Bamileke languages	Bamileke languages
+bal	known					балучі	Baluchi
+bal-latn	known					Baluchi (Latin script)	Baluchi (Latin script)
+ban	own,texts,known			id	Basa Bali	балійська	Balinese
+ban-bali	own,texts,known			ban	ᬩᬲᬩᬮᬶ	Balinese (Balinese script)	Balinese (Balinese script)
+bar	own,texts,known			de	Boarisch	баеріш	Bavarian
+bas	known					баса	Basaa
+bat	known					Baltic languages	Baltic languages
+bat-smg	own,known	sgs	sgs		žemaitėška	Samogitian	Samogitian
+bax	known					бамум	Bamun
+bbc	own,texts,known			bbc-latn	Batak Toba	батак тоба	Batak Toba
+bbc-batk	known					Batak Toba (Batak script)	Batak Toba (Batak script)
+bbc-latn	own,texts,known			id	Batak Toba	Batak Toba (Latin script)	Batak Toba (Latin script)
+bbj	known					гомала	Ghomala
+bcc	own,texts,known,rtl			fa	جهلسری بلوچی	Southern Balochi	Southern Balochi
+bci	own,texts,known			fr	wawle	Baoulé	Baoulé
+bcl	own,texts,known				Bikol Central	Central Bikol	Central Bikol
+bdr	own,texts,known			ms	Bajau Sama	West Coast Bajau	West Coast Bajau
+be	own,texts,known				беларуская	білоруська	Belarusian
+be-tarask	own,texts,known			be	беларуская (тарашкевіца)	Belarusian (Taraškievica orthography)	Belarusian (Taraškievica orthography)
+be-x-old	own,known	be-tarask	be-tarask		беларуская (тарашкевіца)	Belarusian (Taraškievica orthography)	Belarusian (Taraškievica orthography)
+bej	known					беджа	Beja
+bem	known					бемба	Bemba
+ber	known					Berber languages	Berber languages
+bew	own,texts,known			id	Betawi	бетаві	Betawi
+bez	known					бена	Bena
+bfa	known					Bari	Bari
+bfd	known					бафут	Bafut
+bfi	known					британська мова жестів	British Sign Language
+bfq	known					бадага	Badaga
+bft	texts,known,rtl					Balti	Balti
+bft-tibt	known					Balti (Tibetan script)	Balti (Tibetan script)
+bfw	known					Bonda	Bonda
+bfz	known					Mahasu Pahari	Mahasu Pahari
+bfz-deva	known					Mahasu Pahari (Devanagari script)	Mahasu Pahari (Devanagari script)
+bfz-takr	known					Mahasu Pahari (Takri script)	Mahasu Pahari (Takri script)
+bg	own,texts,known				български	болгарська	Bulgarian
+bgc	own,texts,known				हरियाणवी	харʼянві	Haryanvi
+bgc-arab	texts,known,rtl					Haryanvi (Arabic script)	Haryanvi (Arabic script)
+bgc-deva	known					Haryanvi (Devanagari script)	Haryanvi (Devanagari script)
+bgn	own,texts,known,rtl			fa	روچ کپتین بلوچی	східнобелуджійська	Western Balochi
+bgp	known					Eastern Balochi	Eastern Balochi
+bgq	known					Bagri	Bagri
+bgq-arab	known					Bagri (Arabic script)	Bagri (Arabic script)
+bgq-deva	known					Bagri (Devanagari script)	Bagri (Devanagari script)
+bh	own,texts,known			bho	भोजपुरी	Bhojpuri	Bhojpuri
+bha	known					Bharia	Bharia
+bhd	known					Bhadrawahi	Bhadrawahi
+bhd-deva	known					Bhadrawahi (Devanagari script)	Bhadrawahi (Devanagari script)
+bhd-takr	known					Bhadrawahi (Takri script)	Bhadrawahi (Takri script)
+bho	own,texts,known				भोजपुरी	бходжпурі	Bhojpuri
+bi	own,texts,known			en	Bislama	біслама	Bislama
+bik	known					бікольська	Bikol
+bin	known					біні	Bini
+bjj	known					Kannauji	Kannauji
+bjn	own,texts,known			id	Banjar	банджарська	Banjar
+bkc	known					Baka	Baka
+bkh	known					Bakoko	Bakoko
+bkm	known					ком	Kom
+bkn	known					Bukitan	Bukitan
+bla	known					сіксіка	Siksiká
+blc	known					Nuxalk	Nuxalk
+blk	own,texts,known			my	ပအိုဝ်ႏဘာႏသာႏ	Pa'O	Pa'O
+blo	known					анії	Anii
+blt	known					Tai Dam	Tai Dam
+bm	own,texts,known			fr	bamanankan	бамбара	Bambara
+bn	own,texts,known				বাংলা	бенгальська	Bangla
+bn-sylo	known					Bangla (Sylheti Nagri script)	Bangla (Sylheti Nagri script)
+bnb	known					Bookan	Bookan
+bnn	known					Bunun	Bunun
+bnt	known					Bantu languages	Bantu languages
+bny	known					Bintulu	Bintulu
+bo	own,texts,known				བོད་ཡིག	тибетська	Tibetan
+bol	own,texts,known				bòo pìkkà	Bole	Bole
+bom	known					Berom	Berom
+bpy	own,texts,known			bn	বিষ্ণুপ্রিয়া মণিপুরী	Bishnupriya	Bishnupriya
+bqi	own,texts,known,rtl			fa	بختیاری	бахтіарі	Bakhtiari
+bqz	known					Mka'a	Mka'a
+br	own,texts,known				brezhoneg	бретонська	Breton
+bra	known					брадж	Braj
+brh	own,texts,known				Bráhuí	Brahui	Brahui
+brh-arab	known					Brahui (Arabic script)	Brahui (Arabic script)
+brh-latn	known					Brahui (Latin script)	Brahui (Latin script)
+brx	known					бодо	Bodo
+bs	own,texts,known				bosanski	боснійська	Bosnian
+bse	known					Wushi	Wushi
+bsk	known					Burushaski	Burushaski
+bss	known					акус	Akoose
+btd	known					Batak Dairi	Batak Dairi
+bth	known					Biatah	Biatah
+btk	known					Batak languages	Batak languages
+btm	own,texts,known			id	Batak Mandailing	Batak Mandailing	Batak Mandailing
+bto	own,texts,known				Iriga Bicolano	Rinconada Bikol	Rinconada Bikol
+bts	known					Batak Simalungun	Batak Simalungun
+btx	known					Batak Karo	Batak Karo
+btz	known					Batak Alas-Kluet	Batak Alas-Kluet
+bua	known					бурятська	Buriat
+bug	own,texts,known			id	Basa Ugi	бугійська	Buginese
+bug-bugi	own,texts,known			id	ᨅᨔ ᨕᨘᨁᨗ	Buginese (Buginese script)	Buginese (Buginese script)
+bum	known					булу	Bulu
+bvb	known					Bube	Bube
+bwr	known					Bura-Pabir	Bura-Pabir
+bxr	own,texts,known			ru	буряад	Russia Buriat	Russia Buriat
+byn	known					блін	Blin
+byv	known					медумба	Medumba
+bzj	known					Belize Kriol	Belize Kriol
+bzs	known					Brazilian Sign Language	Brazilian Sign Language
+ca	own,texts,known			oc	català	каталонська	Catalan
+cad	known					каддо	Caddo
+cai	known					Mesoamerican languages	Mesoamerican languages
+cak	known					каккікель	Kaqchikel
+cal	known					Carolinian	Carolinian
+car	known					карібська	Carib
+cau	known					Caucasian languages	Caucasian languages
+cay	known					кайюга	Cayuga
+cbk	known					Chavacano	Chavacano
+cbk-zam	own,texts,known		cbk	es	Chavacano de Zamboanga	Chavacano	Chavacano
+cch	known					атсам	Atsam
+ccp	own,texts,known				𑄌𑄋𑄴𑄟𑄳𑄦	чакма	Chakma
+ccp-beng	known					чакма бенгальською мовою	Chakma (Bengali script)
+cdo	own,texts,known			cdo-latn,cdo-hant,nan-hant,zh-hant,zh,zh-hans	閩東語 / Mìng-dĕ̤ng-ngṳ̄	Mindong	Mindong
+cdo-hani	known					Mindong (Han script)	Mindong (Han script)
+cdo-hant	own,texts,known			cdo,cdo-latn,nan-hant,zh-hant,zh,zh-hans	閩東語（傳統漢字）	Mindong (Traditional Han script)	Mindong (Traditional Han script)
+cdo-latn	own,texts,known			cdo,cdo-hant,nan-hant,zh-hant,zh,zh-hans	Mìng-dĕ̤ng-ngṳ̄ (Bàng-uâ-cê)	Mindong (Latin script)	Mindong (Latin script)
+cdz-beng	known					Koda (Bengali script)	Koda (Bengali script)
+ce	own,texts,known			ru	нохчийн	чеченська	Chechen
+ceb	own,texts,known				Cebuano	себуанська	Cebuano
+cel	known					Celtic languages	Celtic languages
+cgg	known					кіга	Chiga
+ch	own,texts,known				Chamoru	чаморро	Chamorro
+chb	known					чібча	Chibcha
+chg	known					чагатайська	Chagatai
+chk	known					чуукська	Chuukese
+chm	known					марійська	Mari
+chn	own,texts,known				chinuk wawa	чинук жаргон	Chinook Jargon
+cho	own,known				Chahta anumpa	чокто	Choctaw
+chp	known					чипевʼян	Chipewyan
+chr	own,texts,known				ᏣᎳᎩ	черокі	Cherokee
+chy	own,texts,known				Tsetsêhestâhese	чейєнн	Cheyenne
+cic	known					Chickasaw	Chickasaw
+ciw	known					Chippewa	Chippewa
+cja	known					Western Cham	Western Cham
+cja-arab	known					Western Cham (Arabic script)	Western Cham (Arabic script)
+cja-cham	known					Western Cham (Cham script)	Western Cham (Cham script)
+cja-latn	known					Western Cham (Latin script)	Western Cham (Latin script)
+cjm	known					Eastern Cham	Eastern Cham
+cjm-arab	known					Eastern Cham (Arabic script)	Eastern Cham (Arabic script)
+cjm-cham	known					Eastern Cham (Cham script)	Eastern Cham (Cham script)
+cjm-latn	known					Eastern Cham (Latin script)	Eastern Cham (Latin script)
+cjy	known					Jin	Jin
+cjy-hans	known					Jin (Simplified Han script)	Jin (Simplified Han script)
+cjy-hant	known					Jin (Traditional Han script)	Jin (Traditional Han script)
+ckb	own,texts,known,rtl				کوردی	центральнокурдська	Central Kurdish
+ckb-arab	known					Central Kurdish (Arabic script)	Central Kurdish (Arabic script)
+ckb-latn	known					Central Kurdish (Latin script)	Central Kurdish (Latin script)
+cko	known					Anufo	Anufo
+ckt	known					Chukchi	Chukchi
+ckv	known					Kavalan	Kavalan
+clc	known					чилкотін	Chilcotin
+cmc	known					Chamic languages	Chamic languages
+cmg	known					Classical Mongolian	Classical Mongolian
+cmn-latn-cn-pinyin	known					Mandarin (Latin script, China, Hanyu Pinyin)	Mandarin (Latin script, China, Hanyu Pinyin)
+cmn-latn-tw-pinyin	known					Mandarin (Latin script, Taiwan, Hanyu Pinyin)	Mandarin (Latin script, Taiwan, Hanyu Pinyin)
+cmn-latn-tw-tongyong	known					Mandarin (Latin script, Taiwan, Tongyong Pinyin)	Mandarin (Latin script, Taiwan, Tongyong Pinyin)
+cmn-latn-tw-wadegile	known					Mandarin (Latin script, Taiwan, Wade-Giles romanization)	Mandarin (Latin script, Taiwan, Wade-Giles romanization)
+cnh	known					хакха-китай	Hakha-Chin
+cnr	known					Montenegrin	Montenegrin
+cnr-cyrl	known					Montenegrin (Cyrillic script)	Montenegrin (Cyrillic script)
+cnr-latn	known					Montenegrin (Latin script)	Montenegrin (Latin script)
+cnx	known					Middle Cornish	Middle Cornish
+co	own,texts,known			it	corsu	корсиканська	Corsican
+coa	known					Cocos Malay	Cocos Malay
+cop	own,texts,known				ϯⲙⲉⲧⲣⲉⲙⲛ̀ⲭⲏⲙⲓ	коптська	Coptic
+cpe	known					English-based creole languages	English-based creole languages
+cpf	known					French-based creole languages	French-based creole languages
+cpp	known					Portuguese-based creole languages	Portuguese-based creole languages
+cps	own,texts,known				Capiceño	Capiznon	Capiznon
+cpx	own,texts,known			cpx-hant,cpx-hans,cpx-latn,cdo,zh-hant,zh,zh-hans	莆仙語 / Pó-sing-gṳ̂	Puxian	Puxian
+cpx-hans	own,texts,known			cpx,cpx-hant,cpx-latn,cdo,zh-hans,zh,zh-hant	莆仙语（简体）	Puxian (Simplified Han script)	Puxian (Simplified Han script)
+cpx-hant	own,texts,known			cpx,cpx-hans,cpx-latn,cdo,zh-hant,zh,zh-hans	莆仙語（繁體）	Puxian (Traditional Han script)	Puxian (Traditional Han script)
+cpx-latn	own,known				Pó-sing-gṳ̂ (Báⁿ-uā-ci̍)	Puxian (Latin script)	Puxian (Latin script)
+cr	own,texts,known				Nēhiyawēwin / ᓀᐦᐃᔭᐍᐏᐣ	крі	Cree
+cr-cans	known					Cree (Canadian Aboriginal syllabics)	Cree (Canadian Aboriginal syllabics)
+cr-latn	known					Cree (Latin script)	Cree (Latin script)
+crb	known					Island Carib	Island Carib
+crg	known					мічиф	Michif
+crh	own,texts,known			crh-latn,tr	qırımtatarca	кримськотатарська	Crimean Tatar
+crh-cyrl	own,texts,known			tr	къырымтатарджа (Кирилл)	Crimean Tatar (Cyrillic script)	Crimean Tatar (Cyrillic script)
+crh-latn	own,texts,known			tr	qırımtatarca (Latin)	Crimean Tatar (Latin script)	Crimean Tatar (Latin script)
+crh-ro	own,texts,known		crh-Latn-RO		tatarşa	Dobrujan Tatar	Dobrujan Tatar
+crj	known					південно-східна крі	Southern East Cree
+crk	known					рівнинна крі	Plains Cree
+crl	known					північна іст-крі	Northern East Cree
+crm	known					муз-крі	Moose Cree
+crp	known					creoles and pidgins	creoles and pidgins
+crr	known					каролінська алгонкінська	Carolina Algonquian
+crs	known					сейшельська креольська	Seselwa Creole French
+cs	own,texts,known			sk	čeština	чеська	Czech
+csb	own,texts,known			pl	kaszëbsczi	кашубська	Kashubian
+csw	known					свампі-крі	Swampy Cree
+ctg	known					читтагонський	Chittagonian
+cu	own,texts,known				словѣньскъ / ⰔⰎⰑⰂⰡⰐⰠⰔⰍⰟ	церковнословʼянська	Church Slavic
+cus	known					Cushitic languages	Cushitic languages
+cv	own,texts,known			ru	чӑвашла	чуваська	Chuvash
+cy	own,texts,known				Cymraeg	валлійська	Welsh
+da	own,texts,known				dansk	данська	Danish
+dag	own,texts,known				dagbanli	Dagbani	Dagbani
+dak	known					дакота	Dakota
+dar	known					даргінська	Dargwa
+dav	known					таїта	Taita
+day	known					Land Dayak languages	Land Dayak languages
+dbj	known					Idaʼan	Idaʼan
+ddn	known					Dendi	Dendi
+de	own,texts,known				Deutsch	німецька	German
+de-1901	known					німецька (до реформи 1996 року)	German (traditional orthography)
+de-at	own,texts,known			de	Österreichisches Deutsch	Austrian German	Austrian German
+de-ch	own,texts,known			de	Schweizer Hochdeutsch	верхньонімецька (Швейцарія)	Swiss High German
+de-formal	own,texts,known		de-x-formal	de	Deutsch (Sie-Form)	German (formal address)	German (formal address)
+del	known					делаварська	Delaware
+den	known					слейв	Slave
+dga	own,texts,known				Dagaare	Southern Dagaare	Southern Dagaare
+dgr	known					догрибська	Dogrib
+din	own,texts,known				Thuɔŋjäŋ	дінка	Dinka
+diq	own,texts,known				Zazaki	Dimli	Dimli
+dje	known					джерма	Zarma
+djk	known					Ndyuka	Ndyuka
+dkr	known					Kuijau	Kuijau
+dlg	own,texts,known			ru	долган тыла	Dolgan	Dolgan
+dmg	known					Upper Kinabatangan	Upper Kinabatangan
+dmv	known					Dumpas	Dumpas
+doi	known					догрі	Dogri
+doi-arab	known					Dogri (Arabic script)	Dogri (Arabic script)
+doi-deva	known					Dogri (Devanagari script)	Dogri (Devanagari script)
+doi-dogr	known					Dogri (Dogra script)	Dogri (Dogra script)
+dpp	known					Papar	Papar
+dra	known					Dravidian languages	Dravidian languages
+drg	known					Rungus	Rungus
+dro	known					Daro-Matu	Daro-Matu
+dru	known					Rukai	Rukai
+dsb	own,texts,known			hsb,de	dolnoserbski	нижньолужицька	Lower Sorbian
+dso	known					Desiya	Desiya
+dtb	known					Eastern Kadazan	Eastern Kadazan
+dtp	own,texts,known			ms	Kadazandusun	Central Dusun	Central Dusun
+dtr	known					Lotud	Lotud
+dty	own,texts,known			ne	डोटेली	Doteli	Doteli
+dua	own,texts,known			fr	Duálá	дуала	Duala
+duf	known					Dumbea	Dumbea
+dum	known					середньонідерландська	Middle Dutch
+dv	own,texts,known,rtl				ދިވެހިބަސް	дивехі	Divehi
+dyo	known					дьола-фоні	Jola-Fonyi
+dyu	known					діула	Dyula
+dz	own,texts,known				ཇོང་ཁ	дзонг-ке	Dzongkha
+dzg	known					дазага	Dazaga
+ebu	known					ембу	Embu
+ee	own,texts,known				eʋegbe	еве	Ewe
+efi	own,texts,known				Efịk	ефік	Efik
+egl	own,texts,known			it	Emiliàn	Emilian	Emilian
+egy	known					давньоєгипетська	Ancient Egyptian
+eka	known					екаджук	Ekajuk
+ekp	known					Ekpeye	Ekpeye
+el	own,texts,known				Ελληνικά	грецька	Greek
+el-cy	known					Cypriot Greek	Cypriot Greek
+elm	known					Eleme	Eleme
+elx	known					еламська	Elamite
+eme	known					Emerillon	Emerillon
+eml	own,texts,known		egl	it	emiliàn e rumagnòl	Emiliano-Romagnolo	Emiliano-Romagnolo
+en	own,texts,known				English	англійська	English
+en-au	known					Australian English	Australian English
+en-ca	own,texts,known			en	Canadian English	Canadian English	Canadian English
+en-dsrt	known					English (Deseret script)	English (Deseret script)
+en-emodeng	known					Early Modern English	Early Modern English
+en-gb	own,texts,known			en	British English	British English	British English
+en-in	known					Indian English	Indian English
+en-jm	known					Jamaican English	Jamaican English
+en-nz	known					New Zealand English	New Zealand English
+en-rtl	texts,rtl		en-x-rtl				
+en-shaw	known					English (Shavian script)	English (Shavian script)
+en-simple	known					Simple English	Simple English
+en-uk	known					British English	British English
+en-us	known					American English	American English
+en-x-piglatin	known					Pig Latin	
+enm	known					середньоанглійська	Middle English
+eo	own,texts,known				Esperanto	есперанто	Esperanto
+eo-hsistemo	known					есперанто (системою h)	Esperanto (h-system orthography)
+eo-shaw	known					Esperanto (Shavian script)	Esperanto (Shavian script)
+eo-xsistemo	known					есперанто (системою x)	Esperanto (x-system orthography)
+es	own,texts,known				español	іспанська	Spanish
+es-419	own,known				español de América Latina	Latin American Spanish	Latin American Spanish
+es-es	known					European Spanish	European Spanish
+es-formal	own,texts,known		es-x-formal	es	español (formal)	Spanish (formal address)	Spanish (formal address)
+es-mx	known					Mexican Spanish	Mexican Spanish
+es-ni	known					Spanish (Nicaragua)	Spanish (Nicaragua)
+ess	known					Central Siberian Yupik	Central Siberian Yupik
+esu	known					Central Yupik	Central Yupik
+et	own,texts,known				eesti	естонська	Estonian
+eto	known					Eton	Eton
+ett	known					Etruscan	Etruscan
+etu	known					Ejagham	Ejagham
+eu	own,texts,known				euskara	баскська	Basque
+ewo	known					евондо	Ewondo
+ext	own,texts,known			es	estremeñu	Extremaduran	Extremaduran
+eya	known					Eyak	Eyak
+fa	own,texts,known,rtl				فارسی	перська	Persian
+fa-034	known					Persian (South Asia)	Persian (South Asia)
+fa-af	known					дарі	Dari
+fab	known					Annobonese Creole	Annobonese Creole
+fan	known					фанг	Fang
+fat	own,texts,known				mfantse	фанті	Fanti
+fax	known					Fala	Fala
+fay	known					Kuhmareyi	Kuhmareyi
+ff	own,texts,known				Fulfulde	фула	Fula
+fi	own,texts,known				suomi	фінська	Finnish
+fil	known					філіппінська	Filipino
+fit	own,texts,known			fi	meänkieli	Tornedalen Finnish	Tornedalen Finnish
+fiu	known					Finno-Ugric languages	Finno-Ugric languages
+fiu-vro	own,known	vro	vro		võro	Võro	Võro
+fj	own,texts,known				Na Vosa Vakaviti	фіджі	Fijian
+fkv	known					Kvensk	Kvensk
+fmp	known					Fe'Fe'	Fe'Fe'
+fo	own,texts,known				føroyskt	фарерська	Faroese
+fon	own,texts,known			fr	fɔ̀ngbè	фон	Fon
+fos	known					Siraya	Siraya
+fr	own,texts,known				français	французька	French
+fr-be	known					Belgian French	Belgian French
+fr-ca	known					Canadian French	Canadian French
+fr-ch	known					Swiss French	Swiss French
+frc	own,texts,known			fr	français cadien	кажунська французька	Cajun French
+frk	known					Frankish	Frankish
+frm	known					середньофранцузька	Middle French
+fro	known					давньофранцузька	Old French
+frp	own,texts,known			fr	arpetan	арпітанська	Arpitan
+frr	own,texts,known			de	Nordfriisk	фризька північна	Northern Frisian
+frs	own,texts,known			de	Oostfräisk	фризька східна	Eastern Frisian Low Saxon
+fsl	known					French Sign Language	French Sign Language
+fud	known					Futunan	Futunan
+fuf	known					Pular	Pular
+fur	own,texts,known			it	furlan	фріульська	Friulian
+fvr	own,texts,known				poor’íŋ belé’ŋ	Fur	Fur
+fy	own,texts,known				Frysk	західнофризька	Western Frisian
+ga	own,texts,known				Gaeilge	ірландська	Irish
+gaa	own,texts,known				Ga	га	Ga
+gag	own,texts,known			tr	Gagauz	гагаузька	Gagauz
+gah	known					Alekano	Alekano
+gan	own,texts,known			gan-hant,gan-hans,zh-hant,zh,zh-hans	贛語	ґань	Gan
+gan-hans	own,texts,known			gan,gan-hant,zh-hans,zh,zh-hant	赣语（简体）	Gan (Simplified Han script)	Gan (Simplified Han script)
+gan-hant	own,texts,known			gan,gan-hans,zh-hant,zh,zh-hans	贛語（繁體）	Gan (Traditional Han script)	Gan (Traditional Han script)
+gay	known					гайо	Gayo
+gba	known					гбайя	Gbaya
+gbb	known					Kaytetye	Kaytetye
+gbk	known					Gaddi	Gaddi
+gbk-deva	known					Gaddi (Devanagari script)	Gaddi (Devanagari script)
+gbk-takr	known					Gaddi (Takri script)	Gaddi (Takri script)
+gbm	known					Garhwali	Garhwali
+gbz	known					Zoroastrian Dari	Zoroastrian Dari
+gcf	own,texts,known			fr	kréyòl Gwadloup	Guadeloupean Creole	Guadeloupean Creole
+gcr	own,texts,known			fr	kriyòl gwiyannen	Guianan Creole	Guianan Creole
+gd	own,texts,known				Gàidhlig	шотландська гельська	Scottish Gaelic
+gdo	known					Godoberi	Godoberi
+gem	known					Germanic languages	Germanic languages
+gez	known					гєез	Geez
+gil	known					гільбертська	Gilbertese
+gju	known					Gujari	Gujari
+gju-arab	known					Gujari (Arabic script)	Gujari (Arabic script)
+gju-deva	known					Gujari (Devanagari script)	Gujari (Devanagari script)
+gl	own,texts,known			pt	galego	галісійська	Galician
+gld	own,texts,known			ru	на̄ни	Nanai	Nanai
+glh	known					Northwest Pashai	Northwest Pashai
+glk	own,texts,known,rtl			fa	گیلکی	Gilaki	Gilaki
+gmh	known					середньоверхньонімецька	Middle High German
+gml	known					Middle Low German	Middle Low German
+gmy	known					Mycenaean Greek	Mycenaean Greek
+gn	own,texts,known			es	Avañe'ẽ	гуарані	Guarani
+gnq	known					Ganaʼ	Ganaʼ
+goh	known					давньоверхньонімецька	Old High German
+gom	own,texts,known			gom-deva,gom-latn	गोंयची कोंकणी / Gõychi Konknni	Goan Konkani	Goan Konkani
+gom-deva	own,texts,known			gom-latn	गोंयची कोंकणी	Goan Konkani (Devanagari script)	Goan Konkani (Devanagari script)
+gom-latn	own,texts,known				Gõychi Konknni	Goan Konkani (Latin script)	Goan Konkani (Latin script)
+gon	known					гонді	Gondi
+gor	own,texts,known			id	Bahasa Hulontalo	горонтало	Gorontalo
+got	own,texts,known				𐌲𐌿𐍄𐌹𐍃𐌺	готська	Gothic
+gpe	own,texts,known			en	Ghanaian Pidgin	Ghanaian Pidgin	Ghanaian Pidgin
+grb	known					гребо	Grebo
+grc	own,texts,known				Ἀρχαία ἑλληνικὴ	давньогрецька	Ancient Greek
+gsg	known					німецька мова жестів	German Sign Language
+gsw	own,texts,known			de	Alemannisch	німецька (Швейцарія)	Alemannic
+gsw-fr	known					Alsatian	Alsatian
+gu	own,texts,known				ગુજરાતી	гуджараті	Gujarati
+guc	own,texts,known			es	wayuunaiki	Wayuu	Wayuu
+gum	known					Guambiano	Guambiano
+gur	own,texts,known				farefare	Frafra	Frafra
+guw	own,texts,known				gungbe	Gun	Gun
+guz	known					гусії	Gusii
+gv	own,texts,known				Gaelg	менкська	Manx
+gwi	known					кучін	Gwichʼin
+gya	known					Gbaya	Gbaya
+ha	own,texts,known				Hausa	хауса	Hausa
+ha-arab	known					хауса арабським письмом	Hausa (Arabic script)
+ha-latn	known					Hausa (Latin script)	Hausa (Latin script)
+ha-ne	known					Hausa (Niger)	Hausa (Niger)
+hac	known					Gurani	Gurani
+hai	known					хайда	Haida
+hak	own,texts,known			hak-latn,hak-hant,hak-hans,zh-hant,zh,zh-hans	客家語 / Hak-kâ-ngî	хаккаська	Hakka Chinese
+hak-hans	own,texts,known			hak,hak-hant,hak-latn,zh-hant,zh,zh-hans	客家语（简体）	Hakka (Simplified Han script)	Hakka (Simplified Han script)
+hak-hant	own,texts,known			hak,hak-hans,hak-latn,zh-hant,zh,zh-hans	客家語（繁體）	Hakka (Traditional Han script)	Hakka (Traditional Han script)
+hak-latn	own,texts,known			hak,hak-hant,hak-hans,zh-hant,zh,zh-hans	Hak-kâ-ngî (Pha̍k-fa-sṳ)	Hakka (Latin script)	Hakka (Latin script)
+hav	known					Havu	Havu
+haw	own,texts,known				Hawaiʻi	гавайська	Hawaiian
+hax	known					південна гайда	Southern Haida
+haz	known					Hazaragi	Hazaragi
+hbo	known					Biblical Hebrew	Biblical Hebrew
+he	own,texts,known,rtl				עברית	іврит	Hebrew
+hea	known					Northern Qiandong Miao	Northern Qiandong Miao
+hi	own,texts,known				हिन्दी	гінді	Hindi
+hi-kthi	known					Hindi (Kaithi script)	Hindi (Kaithi script)
+hi-latn	known					Hindi (Latin)	Hindi (Latin)
+hif	own,texts,known			hif-latn	Fiji Hindi	Fiji Hindi	Fiji Hindi
+hif-deva	known					Fiji Hindi (Devanagari script)	Fiji Hindi (Devanagari script)
+hif-latn	own,texts,known				Fiji Hindi	Fiji Hindi (Latin script)	Fiji Hindi (Latin script)
+hil	own,texts,known				Ilonggo	хілігайнон	Hiligaynon
+him	known					Western Pahari	Western Pahari
+hit	known					хітіті	Hittite
+hit-latn	known					Hittite (Latin script)	Hittite (Latin script)
+hit-xsux	known					Hittite (Cuneiform script)	Hittite (Cuneiform script)
+hke	own,texts,known			fr	kihunde	Hunde	Hunde
+hmn	known					хмонг	Hmong
+hne	known					Chhattisgarhi	Chhattisgarhi
+hnj	known					Hmong Njua	Hmong Njua
+hno	own,texts,known,rtl				ہندکو	Northern Hindko	Northern Hindko
+ho	own,known				Hiri Motu	хірі-моту	Hiri Motu
+hoc	known					Ho	Ho
+hoc-latn	own,texts,known				Ho	Ho (Latin script)	Ho (Latin script)
+hr	own,texts,known				hrvatski	хорватська	Croatian
+hr-glag	known					Croatian (Glagolitic script)	Croatian (Glagolitic script)
+hrx	own,texts,known			de	Hunsrik	Hunsrik	Hunsrik
+hsb	own,texts,known			dsb,de	hornjoserbsce	верхньолужицька	Upper Sorbian
+hsn	own,texts,known			zh-hant,zh,zh-hans	湘語	сянська китайська	Xiang
+hsn-hans	known					Xiang (Simplified Han script)	Xiang (Simplified Han script)
+hsn-hant	known					Xiang (Traditional Han script)	Xiang (Traditional Han script)
+ht	own,texts,known			fr	Kreyòl ayisyen	гаїтянська креольська	Haitian Creole
+hts	known					Hadza	Hadza
+hu	own,texts,known				magyar	угорська	Hungarian
+hu-formal	own,texts,known		hu-x-formal	hu	magyar (formal)	Hungarian (formal address)	Hungarian (formal address)
+hup	known					хупа	Hupa
+hur	known					галкомелем	Halkomelem
+hy	own,texts,known				հայերեն	вірменська	Armenian
+hyw	own,texts,known			hy	Արեւմտահայերէն	Western Armenian	Western Armenian
+hz	own,known				Otsiherero	гереро	Herero
+ia	own,texts,known				interlingua	інтерлінгва	Interlingua
+iba	own,texts,known			ms	Jaku Iban	ібанська	Iban
+ibb	own,texts,known				ibibio	ібібіо	Ibibio
+id	own,texts,known				Bahasa Indonesia	індонезійська	Indonesian
+ie	own,texts,known				Interlingue	інтерлінгве	Interlingue
+ifu	known					Mayoyao Ifugao	Mayoyao Ifugao
+ig	own,texts,known				Igbo	ігбо	Igbo
+igb	known					Ebira	Ebira
+igl	own,texts,known				Igala	Igala	Igala
+ii	own,texts,known			zh-cn,zh-hans,zh,zh-hant	ꆇꉙ	сичуаньська ї	Sichuan Yi
+ijo	known					Ijaw languages	Ijaw languages
+ik	own,texts,known				Iñupiatun	інупіак	Inupiaq
+ike-cans	own,texts,known			iu	ᐃᓄᒃᑎᑐᑦ	Eastern Canadian Inuktitut (Aboriginal syllabics)	Eastern Canadian Inuktitut (Aboriginal syllabics)
+ike-latn	own,texts,known			iu	inuktitut	Eastern Canadian Inuktitut (Latin script)	Eastern Canadian Inuktitut (Latin script)
+ikt	known					західноканадська інуктитут	Western Canadian Inuktitut
+ilo	own,texts,known				Ilokano	ілоканська	Iloko
+inc	known					Indo-Aryan languages	Indo-Aryan languages
+ine	known					Indo-European languages	Indo-European languages
+inh	own,texts,known			ru	гӀалгӀай	інгуська	Ingush
+io	own,texts,known			eo	Ido	ідо	Ido
+ira	known					Iranian languages	Iranian languages
+iro	known					Iroquoian languages	Iroquoian languages
+is	own,texts,known				íslenska	ісландська	Icelandic
+ish	known					Esan	Esan
+isk-arab	known					Ishkashimi (Arabic script)	Ishkashimi (Arabic script)
+isk-cyrl	known					Ishkashimi (Cyrillic script)	Ishkashimi (Cyrillic script)
+isk-latn	known					Ishkashimi (Latin script)	Ishkashimi (Latin script)
+ist	known					Istriot	Istriot
+isu	known					Isu	Isu
+isv	own,texts,known			isv-latn,isv-cyrl	medžuslovjansky	Interslavic	Interslavic
+isv-cyrl	own,texts,known			isv,isv-latn	меджусловјанскы	Interslavic (Cyrillic script)	Interslavic (Cyrillic script)
+isv-latn	own,texts,known			isv,isv-cyrl	medžuslovjansky	Interslavic (Latin script)	Interslavic (Latin script)
+it	own,texts,known				italiano	італійська	Italian
+iu	own,texts,known			ike-cans	ᐃᓄᒃᑎᑐᑦ / inuktitut	інуктитут	Inuktitut
+ivb	known					Ibatan	Ibatan
+izh	known					Ingrian	Ingrian
+izr	known					Izere	Izere
+ja	own,texts,known				日本語	японська	Japanese
+ja-hani	known					Japanese (Kanji script)	Japanese (Kanji script)
+ja-hira	known					японська хіраґаною	Japanese (Hiragana script)
+ja-hrkt	known					японська хіраґаною та катаканою	Japanese (Kana script)
+ja-kana	known					японська катаканою	Japanese (Katakana script)
+jac	known					Popti'	Popti'
+jak	known					Jakun	Jakun
+jam	own,texts,known			en	Patois	Jamaican Creole English	Jamaican Creole English
+jax	known					Jambi Malay	Jambi Malay
+jbo	own,texts,known				la .lojban.	ложбан	Lojban
+jdt	known					Judeo-Tat	Judeo-Tat
+jdt-cyrl	known					Judeo-Tat (Cyrillic script)	Judeo-Tat (Cyrillic script)
+jgo	known					нгомба	Ngomba
+jje	known					Jeju	Jeju
+jmc	known					мачаме	Machame
+jpr	known					юдео-перська	Judeo-Persian
+jrb	known					юдео-арабська	Judeo-Arabic
+juk	known					Wapan	Wapan
+jut	own,texts,known			da	jysk	Jutish	Jutish
+jv	own,texts,known			id	Jawa	яванська	Javanese
+jv-java	own,texts,known			jv	ꦗꦮ	Javanese (Javanese script)	Javanese (Javanese script)
+ka	own,texts,known				ქართული	грузинська	Georgian
+kaa	own,texts,known			kk-latn,kk-cyrl	Qaraqalpaqsha	каракалпацька	Kara-Kalpak
+kab	own,texts,known			fr	Taqbaylit	кабільська	Kabyle
+kac	known					качін	Kachin
+kag	known					Kajaman	Kajaman
+kai	own,texts,known				Karai-karai	Karekare	Karekare
+kaj	own,texts,known				Jju	йю	Jju
+kam	known					камба	Kamba
+kar	known					Karenic languages	Karenic languages
+kaw	known					каві	Kawi
+kbd	own,texts,known			kbd-cyrl	адыгэбзэ	кабардинська	Kabardian
+kbd-cyrl	own,texts,known				адыгэбзэ	Kabardian (Cyrillic script)	Kabardian (Cyrillic script)
+kbd-latn	known					Kabardian (Latin script)	Kabardian (Latin script)
+kbl	known					канембу	Kanembu
+kbp	own,texts,known			fr	Kabɩyɛ	Kabiye	Kabiye
+kcg	own,texts,known				Tyap	тіап	Tyap
+kck	known					Kalanga	Kalanga
+kde	known					маконде	Makonde
+kea	own,texts,known			pt	kabuverdianu	кабувердіану	Cape Verdean Creole
+kek	known					Qʼeqchiʼ	Qʼeqchiʼ
+ken	known					Kenyang	Kenyang
+ker	known					Kera	Kera
+kfo	known					коро	Koro
+kfr	known					Kutchi	Kutchi
+kg	own,texts,known				Kongo	конґолезька	Kongo
+kge	own,texts,known			id	Kumoring	Komering	Komering
+kge-arab	known					Komering (Arabic script)	Komering (Arabic script)
+kgg	known					Kusunda	Kusunda
+kgp	known					кайнґанґ	Kaingang
+kha	known					кхасі	Khasi
+khi	known					Khoisan languages	Khoisan languages
+kho	known					хотаносакська	Khotanese
+khq	known					койра чиїні	Koyra Chiini
+khw	own,texts,known,rtl			ur	کھوار	Khowar	Khowar
+ki	own,texts,known				Gĩkũyũ	кікуйю	Kikuyu
+kip	known					Sheshi Kham	Sheshi Kham
+kiu	own,texts,known			tr	Kırmancki	Kirmanjki	Kirmanjki
+kix	known					Khiamniungan Naga	Khiamniungan Naga
+kj	own,known				Kwanyama	кунама	Kuanyama
+kjh	own,texts,known			ru	хакас	Khakas	Khakas
+kjp	own,texts,known			my	ဖၠုံလိက်	Eastern Pwo	Eastern Pwo
+kk	own,texts,known			kk-cyrl	қазақша	казахська	Kazakh
+kk-arab	own,texts,known,rtl			kk,kk-cyrl	قازاقشا (تٴوتە)	Kazakh (Arabic script)	Kazakh (Arabic script)
+kk-cn	own,texts,known,rtl		kk-Arab-CN	kk-arab,kk,kk-cyrl	قازاقشا (جۇنگو)	Kazakh (China)	Kazakh (China)
+kk-cyrl	own,texts,known			kk	қазақша (кирил)	Kazakh (Cyrillic script)	Kazakh (Cyrillic script)
+kk-kz	own,texts,known			kk-cyrl,kk	қазақша (Қазақстан)	Kazakh (Kazakhstan)	Kazakh (Kazakhstan)
+kk-latn	own,texts,known			kk,kk-cyrl	qazaqşa (latın)	Kazakh (Latin script)	Kazakh (Latin script)
+kk-tr	own,texts,known		kk-Latn-TR	kk-latn,kk,kk-cyrl	qazaqşa (Türkïya)	Kazakh (Turkey)	Kazakh (Turkey)
+kkj	known					како	Kako
+kl	own,texts,known			da	kalaallisut	калааллісут	Kalaallisut
+kld	known					Gamilaraay	Gamilaraay
+kln	known					календжин	Kalenjin
+kls	known					Kalasha	Kalasha
+kls-arab	known					Kalasha (Arabic script)	Kalasha (Arabic script)
+kls-latn	known					Kalasha (Latin script)	Kalasha (Latin script)
+km	own,texts,known				ភាសាខ្មែរ	кхмерська	Khmer
+kmb	known					кімбунду	Kimbundu
+kmr	known					Northern Kurdish	Northern Kurdish
+kmr-arab	known					Northern Kurdish (Arabic script)	Northern Kurdish (Arabic script)
+kmr-latn	known					Northern Kurdish (Latin script)	Northern Kurdish (Latin script)
+kmz	known					Khorasani Turkic	Khorasani Turkic
+kn	own,texts,known				ಕನ್ನಡ	каннада	Kannada
+knc	own,texts,known				Yerwa Kanuri	Central Kanuri	Central Kanuri
+kne	known					Kankanaey	Kankanaey
+knn	known					Maharashtrian Konkani	Maharashtrian Konkani
+knq	known					Kintaq	Kintaq
+ko	own,texts,known				한국어	корейська	Korean
+ko-cn	known					Корейська (Китай)	Korean (China)
+ko-hani	known					Korean (Hanja script)	Korean (Hanja script)
+ko-kore	known					Корейська (змішана писемність)	Korean (mixed script)
+ko-kp	own,texts,known			ko	조선말	Корейська (Північна Корея)	Korean (North Korea)
+ko-kr	known					Корейська (Південна Корея)	Korean (South Korea)
+koi	own,texts,known			ru	перем коми	комі-перм’яцька	Komi-Permyak
+kok	known					конкані	Konkani
+kos	known					косрае	Kosraean
+koy	known					Koyukon	Koyukon
+kpe	known					кпеллє	Kpelle
+kqr	known					Kimaragang	Kimaragang
+kqt	known					Klias River Kadazan	Klias River Kadazan
+kqv	known					Okolod	Okolod
+kr	own,texts,known			knc	kanuri	канурі	Kanuri
+krc	own,texts,known			ru	къарачай-малкъар	карачаєво-балкарська	Karachay-Balkar
+kri	own,texts,known				Krio	Krio	Krio
+krj	own,texts,known				Kinaray-a	Kinaray-a	Kinaray-a
+krl	own,texts,known			fi	karjal	карельська	Karelian
+kro	known					Kru languages	Kru languages
+kru	known					курукх	Kurukh
+ks	own,texts,known,rtl				کٲشُر	кашмірська	Kashmiri
+ks-arab	own,texts,known,rtl			ks	کٲشُر	Kashmiri (Arabic script)	Kashmiri (Arabic script)
+ks-deva	own,texts,known				कॉशुर	Kashmiri (Devanagari script)	Kashmiri (Devanagari script)
+ksb	known					шамбала	Shambala
+ksf	known					бафіа	Bafia
+ksh	own,texts,known			de	Ripoarisch	кельнська	Colognian
+ksw	own,texts,known			my	စှီၤ	S'gaw Karen	S'gaw Karen
+ksy-beng	known					Kharia Thar (Bengali script)	Kharia Thar (Bengali script)
+ku	own,texts,known			ku-latn	kurdî	курдська	Kurdish
+ku-arab	own,texts,known,rtl			ku,ckb	کوردی (عەرەبی)	Kurdish (Arabic script)	Kurdish (Arabic script)
+ku-latn	own,texts,known			ku	kurdî (latînî)	Kurdish (Latin script)	Kurdish (Latin script)
+kum	own,texts,known			ru	къумукъ	кумицька	Kumyk
+kus	own,texts,known				Kʋsaal	Kusaal	Kusaal
+kut	known					кутенаї	Kutenai
+kv	own,texts,known			ru	коми	комі	Komi
+kve	known					Kalabakan	Kalabakan
+kw	own,texts,known				kernowek	корнська	Cornish
+kwk	known					кваквала	Kwakʼwala
+kxd	known					Brunei Malay	Brunei Malay
+kxi	known					Keningau Murut	Keningau Murut
+kxn	known					Kanowit	Kanowit
+kxv	known					куві	Kuvi
+ky	own,texts,known				кыргызча	киргизька	Kyrgyz
+kyw-beng	known					Kurmali (Bengali script)	Kurmali (Bengali script)
+kyw-deva	known					Kurmali (Devanagari script)	Kurmali (Devanagari script)
+la	own,texts,known				Latina	латинська	Latin
+lad	own,texts,known			es	Ladino	ладино	Ladino
+lad-hebr	texts,known,rtl					Ladino (Hebrew script)	Ladino (Hebrew script)
+lad-latn	known					Ladino (Latin script)	Ladino (Latin script)
+lag	known					лангі	Langi
+lah	known					ланда	Western Panjabi
+laj	known					Lango	Lango
+lam	known					ламба	Lamba
+lb	own,texts,known			de	Lëtzebuergesch	люксембурзька	Luxembourgish
+lbe	own,texts,known			ru	лакку	Lak	Lak
+lcm	known					Tungag	Tungag
+ldn	known					Láadan	Láadan
+lem	known					Nomaande	Nomaande
+lez	own,texts,known			ru	лезги	лезгінська	Lezghian
+lfn	own,texts,known				Lingua Franca Nova	Lingua Franca Nova	Lingua Franca Nova
+lg	own,texts,known				Luganda	ганда	Ganda
+li	own,texts,known			nl	Limburgs	лімбургійська	Limburgish
+li-be	known					Belgian Limburgish	Belgian Limburgish
+li-nl	known					Dutch Limburgish	Dutch Limburgish
+lij	own,texts,known			it	Ligure	лігурійська	Ligurian
+lij-mc	known					монегаск	Monégasque
+lil	known					лілуетська	Lillooet
+liv	own,texts,known			et	Līvõ kēļ	Livonian	Livonian
+ljp	own,texts,known			id	Lampung Api	Lampung Api	Lampung Api
+lki	own,texts,known,rtl			fa	لەکی	Laki	Laki
+lkt	own,texts,known				Lakȟótiyapi	лакота	Lakota
+lld	own,texts,known			it,rm,fur	Ladin	ладинська	Ladin
+lmn	known					Lambadi	Lambadi
+lmn-deva	known					Lambadi (Devanagari script)	Lambadi (Devanagari script)
+lmn-knda	known					Lambadi (Kannada script)	Lambadi (Kannada script)
+lmn-taml	known					Lambadi (Tamil script)	Lambadi (Tamil script)
+lmn-telu	known					Lambadi (Telugu script)	Lambadi (Telugu script)
+lmo	own,texts,known			pms,eml,lij,vec,it	lombard	ломбардська	Lombard
+ln	own,texts,known			fr	lingála	лінгала	Lingala
+lns	known					Lamnso'	Lamnso'
+lo	own,texts,known				ລາວ	лаоська	Lao
+lol	known					монго	Mongo
+lom	known					Loma	Loma
+lou	known					луїзіанська креольська	Louisiana Creole
+loz	own,texts,known				Silozi	лозі	Lozi
+lrc	own,texts,known,rtl			fa	لۊری شومالی	північнолурська	Northern Luri
+lsm	known					самія	Saamia
+lt	own,texts,known				lietuvių	литовська	Lithuanian
+ltg	own,texts,known			lv	latgaļu	латгальська	Latgalian
+lu	known					луба-катанга	Luba-Katanga
+lua	own,texts,known			fr	ciluba	луба-лулуа	Luba-Lulua
+lud	known					Ludic	Ludic
+lui	known					луїсеньо	Luiseno
+lun	known					лунда	Lunda
+luo	known					луо	Luo
+lus	own,texts,known				Mizo ţawng	мізо	Mizo
+lut	known					Lushootseed	Lushootseed
+luy	known					луйя	Luyia
+luz	own,texts,known,rtl			fa	لئری دوٙمینی	Southern Luri	Southern Luri
+lv	own,texts,known				latviešu	латиська	Latvian
+lzh	own,texts,known			zh-hant,zh,zh-hans	文言	Literary Chinese	Literary Chinese
+lzz	own,texts,known			tr	Lazuri	Laz	Laz
+mad	own,texts,known			id	Madhurâ	мадурська	Madurese
+maf	known					мафа	Mafa
+mag	own,texts,known				मगही	магадхі	Magahi
+mai	own,texts,known			hi	मैथिली	майтхілі	Maithili
+mak	known					макасарська	Makasar
+mak-bugi	known					Makasar (Buginese script)	Makasar (Buginese script)
+man	known					мандінго	Mandingo
+map	known					Austronesian languages	Austronesian languages
+map-bms	own,texts,known		jv-x-bms	jv,id	Basa Banyumasan	Banyumasan	Banyumasan
+mas	known					масаї	Masai
+maw	known					Mampruli	Mampruli
+mcn	known					Massa	Massa
+mcp	known					Maka	Maka
+mde	known					маба	Maba
+mdf	own,texts,known			ru	мокшень	мокша	Moksha
+mdh	known					Maguindanaon	Maguindanaon
+mdr	known					мандарська	Mandar
+men	known					менде	Mende
+mer	known					меру	Meru
+mey	texts,known,rtl					Hassaniyya	Hassaniyya
+mfa	known					Kelantan-Pattani Malay	Kelantan-Pattani Malay
+mfe	known					маврикійська креольська	Morisyen
+mg	own,texts,known			fr	Malagasy	малагасійська	Malagasy
+mga	known					середньоірландська	Middle Irish
+mgh	known					макува-меето	Makhuwa-Meetto
+mgo	known					мета	Metaʼ
+mh	own,known				Ebon	маршалльська	Marshallese
+mhk	known					Mungaka	Mungaka
+mhn	known					Mòcheno	Mòcheno
+mhr	own,texts,known			ru	олык марий	Eastern Mari	Eastern Mari
+mi	own,texts,known				Māori	маорі	Māori
+mic	known					мікмак	Mi'kmaw
+mid	known					Mandaic	Mandaic
+min	own,texts,known			id	Minangkabau	мінангкабау	Minangkabau
+miq	known					Miskito	Miskito
+mis	known					інші	unsupported language
+mix	known					Mixtec	Mixtec
+mjd	known					Northwestern Maidu	Northwestern Maidu
+mjx-beng	known					Mahali (Bengali script)	Mahali (Bengali script)
+mk	own,texts,known				македонски	македонська	Macedonian
+mkh	known					Mon-Khmer	Mon-Khmer
+ml	own,texts,known				മലയാളം	малаялам	Malayalam
+mn	own,texts,known				монгол	монгольська	Mongolian
+mn-cyrl	known					Mongolian (Cyrillic script)	Mongolian (Cyrillic script)
+mn-mong	known					Mongolian (Mongolian script)	Mongolian (Mongolian script)
+mnc	own,texts,known				manju gisun	манчжурська	Manchu
+mnc-latn	own,texts,known			mnc	manju gisun	Manchu (Latin script)	Manchu (Latin script)
+mnc-mong	own,texts,known			mnc	ᠮᠠᠨᠵᡠ ᡤᡳᠰᡠᠨ	Manchu (Mongolian script)	Manchu (Mongolian script)
+mni	own,texts,known				ꯃꯤꯇꯩ ꯂꯣꯟ	маніпурі	Manipuri
+mni-beng	known					Manipuri (Bengali script)	Manipuri (Bengali script)
+mnj	known					Munji	Munji
+mno	known					Manobo languages	Manobo languages
+mnq	known					Minriq	Minriq
+mns	known					Mansi	Mansi
+mnw	own,texts,known			my	ဘာသာမန်	Mon	Mon
+mo	own,texts,known		ro-Cyrl-MD	ro	молдовеняскэ	Moldovan	Moldovan
+moe	known					інну-аймун	Innu-aimun
+moh	known					магавк	Mohawk
+mos	own,texts,known				moore	моссі	Mossi
+mr	own,texts,known				मराठी	маратхі	Marathi
+mr-modi	known					Marathi (Modi script)	Marathi (Modi script)
+mrh	own,texts,known				Mara	Mara	Mara
+mrj	own,texts,known			ru	кырык мары	Western Mari	Western Mari
+mrt	known					Marghi Central	Marghi Central
+mrv	known					Mangareva	Mangareva
+ms	own,texts,known				Bahasa Melayu	малайська	Malay
+ms-arab	own,texts,known,rtl			ms	بهاس ملايو	Malay (Jawi script)	Malay (Jawi script)
+msi	known					Sabah Malay	Sabah Malay
+mt	own,texts,known				Malti	мальтійська	Maltese
+mua	known					мунданг	Mundang
+mui	own,texts,known			id	Baso Palembang	Musi	Musi
+mul	known					кілька мов	multiple languages
+mun	known					Munda languages	Munda languages
+mus	own,known				Mvskoke	крік	Muscogee
+mvf	known					периферійна монгольська	Peripheral Mongolian
+mvi	known					Miyako	Miyako
+mvi-hira	known					Miyako (Hiragana script)	Miyako (Hiragana script)
+mvv	known					Tagol	Tagol
+mwl	own,texts,known			pt	Mirandés	мірандська	Mirandese
+mwr	known					марварі	Marwari
+mwv	known					Mentawai	Mentawai
+mww	known					Hmong Daw	Hmong Daw
+mww-latn	known					Hmong Daw (Latin script)	Hmong Daw (Latin script)
+my	own,texts,known				မြန်မာဘာသာ	бірманська	Burmese
+mye	known					миін	Myene
+myn	known					Mayan languages	Mayan languages
+myv	own,texts,known			ru	эрзянь	ерзя	Erzya
+mzn	own,texts,known,rtl			fa	مازِرونی	мазандеранська	Mazanderani
+na	own,known				Dorerin Naoero	науру	Nauru
+nah	own,texts,known			es	Nāhuatl	Nahuatl	Nahuatl
+nai	known					Indigenous languages of North America	Indigenous languages of North America
+nan	own,texts,known			nan-latn-pehoeji,nan-latn-tailo,nan-hant,cdo-hant,zh-hant,zh,zh-hans	閩南語 / Bân-lâm-gí	південноміньська	Minnan
+nan-hani	known					Minnan (Han script)	Minnan (Han script)
+nan-hans	known					Minnan (Simplified Han script)	Minnan (Simplified Han script)
+nan-hant	own,texts,known			nan,nan-latn-pehoeji,nan-latn-tailo,cdo-hant,zh-hant,zh,zh-hans	閩南語（傳統漢字）	Minnan (Traditional Han script)	Minnan (Traditional Han script)
+nan-latn-pehoeji	own,texts,known			nan-latn,nan-latn-tailo,nan,nan-hant,cdo-hant,zh-hant,zh,zh-hans	Bân-lâm-gí (Pe̍h-ōe-jī)	Minnan (Pe̍h-ōe-jī)	Minnan (Pe̍h-ōe-jī)
+nan-latn-tailo	own,texts,known			nan-latn,nan-latn-pehoeji,nan,nan-hant,cdo,zh-hant,zh,zh-hans	Bân-lâm-gí (Tâi-lô)	Minnan (Tâi-lô)	Minnan (Tâi-lô)
+nap	own,texts,known			it	Napulitano	неаполітанська	Neapolitan
+naq	known					нама	Nama
+nb	own,texts,known			no,nn	norsk bokmål	норвезька (букмол)	Norwegian Bokmål
+nd	known					північна ндебеле	North Ndebele
+nds	own,texts,known			de	Plattdüütsch	нижньонімецька	Low German
+nds-nl	own,texts,known			nl	Nedersaksies	нижньосаксонська	Low Saxon
+ne	own,texts,known				नेपाली	непальська	Nepali
+new	own,texts,known				नेपाल भाषा	неварі	Newari
+ng	own,known				Oshiwambo	ндонга	Ndonga
+nge	known					Ngémba	Ngémba
+nia	own,texts,known			id	Li Niha	ніаська	Nias
+nic	known					Niger–Congo languages	Niger–Congo languages
+nit	own,texts,known				కొలామి	Southeastern Kolami	Southeastern Kolami
+niu	own,texts,known				Niuē	ніуе	Niuean
+njo	known					ао нага	Ao Naga
+nl	own,texts,known				Nederlands	нідерландська	Dutch
+nl-aw	known					Aruban Dutch	Aruban Dutch
+nl-be	known					фламандська	Belgian Dutch
+nl-cw	known					Curaçaoan Dutch	Curaçaoan Dutch
+nl-informal	own,texts,known		nl-x-informal	nl	Nederlands (informeel)	Dutch (informal address)	Dutch (informal address)
+nl-nl	known					Netherlands Dutch	Netherlands Dutch
+nl-sr	known					Surinamese Dutch	Surinamese Dutch
+nl-sx	known					Sint Maarten Dutch	Sint Maarten Dutch
+nl-u-sd-bebru	known					Brussels Dutch	Brussels Dutch
+nla	known					Ngombala	Ngombala
+nmg	known					квазіо	Kwasio
+nmz	own,texts,known				nawdm	Nawdm	Nawdm
+nn	own,texts,known			no,nb	norsk nynorsk	норвезька (нюношк)	Norwegian Nynorsk
+nn-hognorsk	known					гогнорськ	Norwegian Høgnorsk
+nnh	known					нгємбун	Ngiemboon
+nnz	known					Nda'Nda'	Nda'Nda'
+no	own,texts,known			nb,nn	norsk	норвезька	Norwegian
+nod	own,texts,known				ᨣᩤᩴᨾᩮᩬᩥᨦ	Northern Thai	Northern Thai
+nod-thai	known					Northern Thai (Thai script)	Northern Thai (Thai script)
+nog	own,texts,known				ногайша	ногайська	Nogai
+non	known					давньонорвезька	Old Norse
+non-runr	known					староскандинавська рунічним письмом	Old Norse (Runic script)
+nov	own,texts,known				Novial	Novial	Novial
+nqo	own,texts,known,rtl				ߒߞߏ	нко	N’Ko
+nr	own,texts,known				isiNdebele seSewula	ндебелє південна	South Ndebele
+nrf-gg	known					гернсі	Guernésiais
+nrf-je	known					джерріа	Jèrriais
+nrm	own,texts,known		nrf	nrf,fr	Nouormand	Norman	Norman
+nsk	known					Naskapi	Naskapi
+nsl	known					Norwegian Sign Language	Norwegian Sign Language
+nso	own,texts,known				Sesotho sa Leboa	північна сото	Northern Sotho
+ntd	known					Sesayap Tidung	Sesayap Tidung
+nub	known					Nubian languages	Nubian languages
+nup	own,texts,known				Nupe	Nupe	Nupe
+nus	known					нуер	Nuer
+nv	own,texts,known				Diné bizaad	навахо	Navajo
+nwc	known					неварі класична	Classical Newari
+nxm	known					Numidian	Numidian
+ny	own,texts,known				Chi-Chewa	ньянджа	Nyanja
+nym	known					ньямвезі	Nyamwezi
+nyn	own,texts,known				runyankore	ньянколе	Nyankole
+nyo	own,texts,known			ttj,nyn,lg,sw	Orunyoro	ньоро	Nyoro
+nys	own,texts,known				Nyunga	Nyungar	Nyungar
+nzi	known					нзіма	Nzima
+obt	known					Old Breton	Old Breton
+oc	own,texts,known			ca,fr	occitan	окситанська	Occitan
+oco	known					Old Cornish	Old Cornish
+odt	known					Old Dutch	Old Dutch
+ofs	known					Old Frisian	Old Frisian
+oj	known					оджібва	Ojibwa
+ojb	own,texts,known				Ojibwemowin	північно-західна оджибве	Northwestern Ojibwa
+ojc	known					центральна оджибве	Central Ojibwa
+ojp	known					Old Japanese	Old Japanese
+ojp-hani	known					Old Japanese (Kanji script)	Old Japanese (Kanji script)
+ojp-hira	known					Old Japanese (Hiragana script)	Old Japanese (Hiragana script)
+ojs	known					оджи-крі	Oji-Cree
+ojw	known					західна оджибве	Western Ojibwa
+oka	known					оканаганська	Okanagan
+olo	own,texts,known			fi	livvinkarjala	Livvi-Karelian	Livvi-Karelian
+om	own,texts,known				Oromoo	оромо	Oromo
+oma	known					Omaha-Ponca	Omaha-Ponca
+onw	known					Old Nubian	Old Nubian
+ood	known					O'odham	O'odham
+or	own,texts,known				ଓଡ଼ିଆ	одія	Odia
+os	own,texts,known			ru	ирон	осетинська	Ossetic
+osa	known					осейдж	Osage
+osa-latn	known					Osage (Latin script)	Osage (Latin script)
+osi	known					Osing	Osing
+osx	known					Old Saxon	Old Saxon
+ota	texts,known,rtl					османська	Ottoman Turkish
+otk	known					Old Turkish	Old Turkish
+oto	known					Otomian languages	Otomian languages
+ovd	known					Elfdalian	Elfdalian
+owl	known					Old Welsh	Old Welsh
+oym	known					Wayampi	Wayampi
+pa	own,texts,known				ਪੰਜਾਬੀ	панджабі	Punjabi
+pa-guru	known					Punjabi (Gurmukhi script)	Punjabi (Gurmukhi script)
+paa	known					Papuan languages	Papuan languages
+pag	own,texts,known				Pangasinan	пангасінанська	Pangasinan
+pal	known					пехлеві	Pahlavi
+pal-phli	known					Pahlavi (Inscriptional Pahlavi script)	Pahlavi (Inscriptional Pahlavi script)
+pal-phlp	known					Pahlavi (Psalter Pahlavi script)	Pahlavi (Psalter Pahlavi script)
+pal-phlv	known					Pahlavi (Book Pahlavi script)	Pahlavi (Book Pahlavi script)
+pam	own,texts,known				Kapampangan	пампанга	Pampanga
+pao	known					Northern Paiute	Northern Paiute
+pap	own,texts,known				Papiamentu	папʼяменто	Papiamento
+pap-aw	own,texts,known			pap	Papiamento (Aruba)	Papiamento (Aruba)	Papiamento (Aruba)
+paq	known					Parya	Parya
+pau	known					палауанська	Palauan
+pbb	known					Páez	Páez
+pcd	own,texts,known			fr	Picard	Picard	Picard
+pcd-be	known					Belgian Picard	Belgian Picard
+pcd-fr	known					French Picard	French Picard
+pcm	own,texts,known				Naijá	нігерійсько-креольська	Nigerian Pidgin
+pdc	own,texts,known			de	Deitsch	Pennsylvania German	Pennsylvania German
+pdt	own,texts,known			de	Plautdietsch	Plautdietsch	Plautdietsch
+peo	known					давньоперська	Old Persian
+pfl	own,texts,known			de	Pälzisch	Palatine German	Palatine German
+pgd	known					Gāndhārī	Gāndhārī
+pgd-arab	known					Gāndhārī (Arabic script)	Gāndhārī (Arabic script)
+pgd-deva	known					Gāndhārī (Devanagari script)	Gāndhārī (Devanagari script)
+pgd-khar	known					Gāndhārī (Kharoshthi script)	Gāndhārī (Kharoshthi script)
+pgl	known					Primitive Irish	Primitive Irish
+phi	known					Philippine languages	Philippine languages
+phl	known					Palula	Palula
+phn	known					фінікійсько-пунічна	Phoenician
+phn-latn	known					Phoenician (Latin script)	Phoenician (Latin script)
+phn-phnx	known					Phoenician (Phoenician script)	Phoenician (Phoenician script)
+phr	texts,known,rtl					Pahari-Potwari	Pahari-Potwari
+pi	own,texts,known				पालि	палі	Pali
+pi-sidd	known					Pali (Siddham script)	Pali (Siddham script)
+pih	own,texts,known			en	Norfuk / Pitkern	Pitcairn-Norfolk	Pitcairn-Norfolk
+pis	known					піджин	Pijin
+pjt	known					Pitjantjatjara	Pitjantjatjara
+pkc	known					Paekche	Paekche
+pko	known					Pökoot	Pökoot
+pks	known					Pakistan Sign Language	Pakistan Sign Language
+pl	own,texts,known				polski	польська	Polish
+plu	known					Palikur	Palikur
+plv	known					Southwest Palawano	Southwest Palawano
+plw	known					Brooke's Point Palawano	Brooke's Point Palawano
+pms	own,texts,known			it	Piemontèis	Piedmontese	Piedmontese
+pnb	own,texts,known,rtl				پنجابی	Western Punjabi	Western Punjabi
+pnt	own,texts,known			el	Ποντιακά	Pontic	Pontic
+pon	known					понапе	Pohnpeian
+pov	known					Upper Guinea Crioulo	Upper Guinea Crioulo
+ppl	own,texts,known			es	Nawat	Nawat	Nawat
+ppu	known					Papora-Hoanya	Papora-Hoanya
+pqm	known					малесіт-пасамакводі	Maliseet-Passamaquoddy
+pra	known					Prakrit	Prakrit
+prc	known					Parachi	Parachi
+prg	own,texts,known				prūsiskan	прусська	Prussian
+pro	known					давньопровансальська	Old Provençal
+prs	texts,known,rtl					Dari	Dari
+ps	own,texts,known,rtl				پښتو	пушту	Pashto
+ps-af	known					Pashto (Afghanistan)	Pashto (Afghanistan)
+ps-pk	known					Pashto (Pakistan)	Pashto (Pakistan)
+psh	known					Southwest Pashai	Southwest Pashai
+psi	known					Southeast Pashai	Southeast Pashai
+psu	known					Sauraseni Prākrit	Sauraseni Prākrit
+psu-arab	known					Sauraseni Prākrit (Arabic script)	Sauraseni Prākrit (Arabic script)
+psu-brah	known					Sauraseni Prākrit (Brahmi script)	Sauraseni Prākrit (Brahmi script)
+psu-deva	known					Sauraseni Prākrit (Devanagari script)	Sauraseni Prākrit (Devanagari script)
+psu-guru	known					Sauraseni Prākrit (Gurmukhi script)	Sauraseni Prākrit (Gurmukhi script)
+pt	own,texts,known			pt-br	português	португальська	Portuguese
+pt-ao1990	known					португальська (правописна конвенція 1990 р.)	Portuguese (1990 Orthographic Agreement)
+pt-br	own,texts,known			pt	português do Brasil	Brazilian Portuguese	Brazilian Portuguese
+pt-colb1945	known					португальська (правописна конвенція 1945 р.)	Portuguese (1945 Orthographic Agreement)
+pt-pt	known					European Portuguese	European Portuguese
+pwn	own,texts,known			zh-tw,zh-hant,zh,zh-hans	pinayuanan	Paiwan	Paiwan
+pwo	known					Western Pwo	Western Pwo
+pyu	known					Puyuma	Puyuma
+pzh	known					Pazeh	Pazeh
+qu	own,texts,known			qug,es	Runa Simi	кечуа	Quechua
+quc	known					кіче	Kʼicheʼ
+qug	own,texts,known			qu,es	Runa shimi	Chimborazo Highland Quichua	Chimborazo Highland Quichua
+qwh	known					Huaylas Ancash Quechua	Huaylas Ancash Quechua
+qxp	known					Puno Quechua	Puno Quechua
+qxq	known					Qashqai	Qashqai
+qya	known					Quenya	Quenya
+rag	known					Logooli	Logooli
+rah	known					рабха	Rabha
+raj	known					раджастхані	Rajasthani
+rap	known					рапануї	Rapanui
+rar	known					раротонга	Rarotongan
+rcf	known					Réunion Creole French	Réunion Creole French
+rej	known					Rejang	Rejang
+rgn	own,texts,known			it	Rumagnôl	Romagnol	Romagnol
+rhg	known					рогінджа	Rohingya
+rhg-arab	known					Rohingya (Arabic script)	Rohingya (Arabic script)
+rhg-rohg	known					рохінджа ханафітським письмом	Rohingya (Hanifi Rohingya script)
+rif	own,texts,known				Tarifit	Riffian	Riffian
+rji	known					Raji	Raji
+rki	own,texts,known				ရခိုင်	Arakanese	Arakanese
+rkt	known					рангпурі	Rangpuri
+rm	own,texts,known			de	rumantsch	романшська	Romansh
+rm-puter	known					путeрський діалект романшської	Putèr
+rm-rumgr	known					руманч ґріжун	Rumantsch Grischun
+rm-surmiran	known					сурміранський діалект романшської	Surmiran
+rm-sursilv	known					сурсільванський діалект романшської	Sursilvan
+rm-sutsilv	known					сутсільванський діалект романшської	Sutsilvan
+rm-vallader	known					валладерський діалект романшської	Vallader
+rmc	own,texts,known				romaňi čhib	Carpathian Romani	Carpathian Romani
+rmf	known					Finnish Kalo	Finnish Kalo
+rmg	known					Traveller Norwegian	Traveller Norwegian
+rml	known					Baltic Romani	Baltic Romani
+rml-cyrl	known					Baltic Romani (Cyrillic script)	Baltic Romani (Cyrillic script)
+rmn	known					Balkan Romani	Balkan Romani
+rmo	known					Sinte Romani	Sinte Romani
+rmw	known					Welsh-Romani	Welsh-Romani
+rmy	own,texts,known			ro	romani čhib	Vlax Romani	Vlax Romani
+rn	own,texts,known				ikirundi	рунді	Rundi
+rnp	known					Rangpo	Rangpo
+ro	own,texts,known				română	румунська	Romanian
+ro-md	known					молдавська	Moldovan Romanian
+roa	known					Romance languages	Romance languages
+roa-rup	own,known	rup	rup		armãneashti	Aromanian	Aromanian
+roa-tara	own,texts,known		nap-x-tara	it	tarandíne	Tarantino	Tarantino
+rof	known					ромбо	Rombo
+rom	known					циганська	Romany
+rsk	own,texts,known			sr-ec,sr-cyrl	руски	Pannonian Rusyn	Pannonian Rusyn
+rtm	known					Rotuman	Rotuman
+ru	own,texts,known				русский	російська	Russian
+ru-petr1708	known					Russian (Petrine orthography)	Russian (Petrine orthography)
+rue	own,texts,known			uk,ru	русиньскый	Rusyn	Rusyn
+rug	known					Roviana	Roviana
+ruo	known					Istro Romanian	Istro Romanian
+rup	own,texts,known			ro	armãneashti	арумунська	Aromanian
+ruq	own,texts,known			ruq-latn,ro	Vlăheşte	Megleno-Romanian	Megleno-Romanian
+ruq-cyrl	own,texts,known			mk	Влахесте	Megleno-Romanian (Cyrillic script)	Megleno-Romanian (Cyrillic script)
+ruq-latn	own,texts,known			ro	Vlăheşte	Megleno-Romanian (Latin script)	Megleno-Romanian (Latin script)
+rut	own,texts,known			ru	мыхаӀбишды	Rutul	Rutul
+rw	own,texts,known				Ikinyarwanda	кіньяруанда	Kinyarwanda
+rwk	known					рва	Rwa
+rwr	known					Marwari (India)	Marwari (India)
+rys	known					Yaeyama	Yaeyama
+rys-hira	known					Yaeyama (Hiragana script)	Yaeyama (Hiragana script)
+ryu	own,texts,known				うちなーぐち	Okinawan	Okinawan
+ryu-hira	known					Okinawan (Hiragana script)	Okinawan (Hiragana script)
+sa	own,texts,known			hi	संस्कृतम्	санскрит	Sanskrit
+sa-sidd	known					Sanskrit (Siddham script)	Sanskrit (Siddham script)
+sad	known					сандаве	Sandawe
+sah	own,texts,known			ru	саха тыла	якутська	Yakut
+sai	known					South American indigenous languages	South American indigenous languages
+sal	known					Salishan languages	Salishan languages
+sam	known					самаритянська арамейська	Samaritan Aramaic
+saq	known					самбуру	Samburu
+sas	own,texts,known			id	Sasak	сасакська	Sasak
+sat	own,texts,known				ᱥᱟᱱᱛᱟᱲᱤ	сантальська	Santali
+sat-beng	known					санталі бенгальським письмом	Santali (Bengali script)
+sat-latn	known					санталі латинським письмом	Santali (Latin script)
+sat-orya	known					санталі орійським письмом	Santali (Oriya script)
+saz	known					Sourashtra	Sourashtra
+sba	known					нгамбай	Ngambay
+sbp	known					сангу	Sangu
+sc	own,texts,known				sardu	сардинська	Sardinian
+sci	known					Sri Lanka Malay	Sri Lanka Malay
+scl	known					Shina	Shina
+scn	own,texts,known			it	sicilianu	сицилійська	Sicilian
+sco	own,texts,known			en	Scots	шотландська	Scots
+scz	known					Shetlandic	Shetlandic
+sd	own,texts,known,rtl				سنڌي	синдхі	Sindhi
+sd-deva	known					Sindhi (Devanagari script)	Sindhi (Devanagari script)
+sd-gujr	known					Sindhi (Gujarati script)	Sindhi (Gujarati script)
+sd-khoj	known					Sindhi (Khojki script)	Sindhi (Khojki script)
+sd-sind	known					Sindhi (Khudawadi script)	Sindhi (Khudawadi script)
+sdc	own,texts,known			it	Sassaresu	Sassarese Sardinian	Sassarese Sardinian
+sdh	own,texts,known,rtl			ckb,fa	کوردی خوارگ	південнокурдська	Southern Kurdish
+sdh-arab	known					Southern Kurdish (Arabic script)	Southern Kurdish (Arabic script)
+sdh-latn	known					Southern Kurdish (Latin script)	Southern Kurdish (Latin script)
+sdo	known					Bukar–Sadong	Bukar–Sadong
+se	own,texts,known			nb,fi	davvisámegiella	північносаамська	Northern Sami
+se-fi	own,texts,known			se,fi,sv	davvisámegiella (Suoma bealde)	Northern Sami (Finland)	Northern Sami (Finland)
+se-no	own,texts,known			se,nb,nn	davvisámegiella (Norgga bealde)	Northern Sami (Norway)	Northern Sami (Norway)
+se-se	own,texts,known			se,sv	davvisámegiella (Ruoŧa bealde)	Northern Sami (Sweden)	Northern Sami (Sweden)
+sea	known					Semai	Semai
+see	known					сенека	Seneca
+seh	known					сена	Sena
+sei	own,texts,known				Cmique Itom	Seri	Seri
+sel	known					селькупська	Selkup
+sem	known					Semitic languages	Semitic languages
+ser	known					Serrano	Serrano
+ses	own,texts,known			fr	Koyraboro Senni	койраборо сені	Koyraboro Senni
+sfb	known					French Belgian Sign Language	French Belgian Sign Language
+sg	own,texts,known			fr	Sängö	санго	Sango
+sga	known					давньоірландська	Old Irish
+sgh	known					Shughni	Shughni
+sgh-arab	known					Shughni (Arabic script)	Shughni (Arabic script)
+sgh-cyrl	known					Shughni (Cyrillic script)	Shughni (Cyrillic script)
+sgh-latn	known					Shughni (Latin script)	Shughni (Latin script)
+sgn	known					sign languages	sign languages
+sgs	own,texts,known			lt	žemaitėška	Samogitian	Samogitian
+sgy-arab	known					Sanglechi (Arabic script)	Sanglechi (Arabic script)
+sgy-latn	known					Sanglechi (Latin script)	Sanglechi (Latin script)
+sh	own,texts,known			sh-latn,bs,hr,sr-latn,sr-el,sh-cyrl,sr-cyrl,sr-ec	srpskohrvatski / српскохрватски	сербсько-хорватська	Serbo-Croatian
+sh-cyrl	own,texts,known			sr-cyrl,sr-ec,sr-latn,sr-el,sh,sh-latn,bs,hr	српскохрватски (ћирилица)	Serbo-Croatian (Cyrillic script)	Serbo-Croatian (Cyrillic script)
+sh-latn	own,texts,known			sh,bs,hr,sr-latn,sr-el,sh-cyrl,sr-cyrl,sr-ec	srpskohrvatski (latinica)	Serbo-Croatian (Latin script)	Serbo-Croatian (Latin script)
+shd	known					Kundal Shahi	Kundal Shahi
+shi	own,texts,known			shi-latn,fr	Taclḥit	тачеліт	Tachelhit
+shi-latn	own,known				Taclḥit	Tachelhit (Latin script)	Tachelhit (Latin script)
+shi-tfng	own,known				ⵜⴰⵛⵍⵃⵉⵜ	Tachelhit (Tifinagh script)	Tachelhit (Tifinagh script)
+shn	own,texts,known				တႆး	шанська	Shan
+shu	known					чадійська арабська	Chadian Arabic
+shy	own,texts,known			shy-latn	tacawit	Shawiya	Shawiya
+shy-arab	known					Shawiya (Arabic script)	Shawiya (Arabic script)
+shy-latn	own,texts,known			fr	tacawit	Shawiya (Latin script)	Shawiya (Latin script)
+shy-tfng	known					Shawiya (Tifinagh script)	Shawiya (Tifinagh script)
+si	own,texts,known				සිංහල	сингальська	Sinhala
+sia	known					Akkala Sami	Akkala Sami
+sid	known					сідамо	Sidamo
+simple	own,known		en-simple		Simple English	Simple English	Simple English
+sio	known					Siouan languages	Siouan languages
+sit	known					Sino-Tibetan languages	Sino-Tibetan languages
+sjd	own,texts,known			ru	кӣллт са̄мь кӣлл	Kildin Sami	Kildin Sami
+sje	own,texts,known				bidumsámegiella	Pite Sami	Pite Sami
+sjk	known					Kemi Sami	Kemi Sami
+sjn	known					Sindarin	Sindarin
+sjo	known					Xibe	Xibe
+sjs	known					Senhaja De Srair	Senhaja De Srair
+sjt	known					Ter Sami	Ter Sami
+sju	known					Ume Sami	Ume Sami
+sk	own,texts,known			cs	slovenčina	словацька	Slovak
+skr	own,texts,known,rtl			skr-arab	سرائیکی	Saraiki	Saraiki
+skr-arab	own,texts,known,rtl			skr	سرائیکی	Saraiki (Arabic script)	Saraiki (Arabic script)
+sl	own,texts,known				slovenščina	словенська	Slovenian
+sla	known					Slavic languages	Slavic languages
+slh	known					південна лушуцид	Southern Lushootseed
+sli	own,texts,known			de	Schläsch	Lower Silesian	Lower Silesian
+slr	known					Salar	Salar
+sly	known					Selayar	Selayar
+sm	own,texts,known				Gagana Samoa	самоанська	Samoan
+sma	own,texts,known			sv,nb	åarjelsaemien	південносаамська	Southern Sami
+smi	known					Sámi languages	Sámi languages
+smj	known					саамська луле	Lule Sami
+smn	own,texts,known			fi	anarâškielâ	саамська інарі	Inari Sami
+sms	own,texts,known				nuõrttsääʹmǩiõll	скольт-саамська	Skolt Sami
+sn	own,texts,known				chiShona	шона	Shona
+sne	known					Jagoi	Jagoi
+snk	known					сонінке	Soninke
+so	own,texts,known				Soomaaliga	сомалі	Somali
+sog	known					согдійська	Sogdien
+son	known					Songhay languages	Songhay languages
+spv	known					Sambalpuri	Sambalpuri
+sq	own,texts,known				shqip	албанська	Albanian
+sr	own,texts,known			sr-ec,sr-cyrl,sr-el,sr-latn	српски / srpski	сербська	Serbian
+sr-cyrl	known					Serbian (Cyrillic script)	Serbian (Cyrillic script)
+sr-ec	own,texts,known		sr-Cyrl	sr-cyrl,sr	српски (ћирилица)	Serbian (Cyrillic script)	Serbian (Cyrillic script)
+sr-el	own,texts,known		sr-Latn	sr-latn,sr	srpski (latinica)	Serbian (Latin script)	Serbian (Latin script)
+sr-latn	known					Serbian (Latin script)	Serbian (Latin script)
+sr-me	known					Montenegrin	Montenegrin
+srh-arab	known					Sarikoli (Arabic script)	Sarikoli (Arabic script)
+srh-cyrl	known					Sarikoli (Cyrillic script)	Sarikoli (Cyrillic script)
+srh-latn	known					Sarikoli (Latin script)	Sarikoli (Latin script)
+srk	known					Serudung	Serudung
+srn	own,texts,known			nl	Sranantongo	сранан тонго	Sranan Tongo
+sro	own,texts,known			it	sardu campidanesu	Campidanese Sardinian	Campidanese Sardinian
+srq	known					Sirionó	Sirionó
+srr	known					серер	Serer
+ss	own,texts,known				SiSwati	сисваті	Swati
+ssa	known					Nilo-Saharan languages	Nilo-Saharan languages
+ssb	known					Southern Sama	Southern Sama
+ssf	known					Thao	Thao
+ssy	known					сахо	Saho
+st	own,texts,known				Sesotho	південна сото	Southern Sotho
+sth	known					Shelta	Shelta
+stq	own,texts,known			de	Seeltersk	Saterland Frisian	Saterland Frisian
+str	known					саліська стрейт	Straits Salish
+sty	own,texts,known			ru	себертатар	Siberian Tatar	Siberian Tatar
+su	own,texts,known			id	Sunda	сунданська	Sundanese
+suk	known					сукума	Sukuma
+sus	known					сусу	Susu
+sux	known					шумерська	Sumerian
+sux-latn	known					шумерська латинським письмом	Sumerian (Latin script)
+sux-xsux	known					шумерська шумерським письмом	Sumerian (Cuneiform script)
+suz	known					Sunwar	Sunwar
+sv	own,texts,known				svenska	шведська	Swedish
+sva	known					Svan	Svan
+svm	known					Molise Slavic	Molise Slavic
+sw	own,texts,known				Kiswahili	суахілі	Swahili
+sw-arab	known					Swahili (Arabic script)	Swahili (Arabic script)
+sw-arab-cd	known					Swahili (Arabic script, Congo)	Swahili (Arabic script, Congo)
+sw-arab-mz	known					Swahili (Arabic script, Mozambique)	Swahili (Arabic script, Mozambique)
+sw-cd	known					суахілі (Конго)	Congo Swahili
+swb	known					коморська	Comorian
+sxr	known					Saaroa	Saaroa
+sxu	known					Upper Saxon	Upper Saxon
+syc	known					сирійська класична	Classical Syriac
+syl	own,texts,known				ꠍꠤꠟꠐꠤ	Sylheti	Sylheti
+syl-beng	known					силхеті бенгальським письмом	Sylheti (Bengali script)
+syl-sylo	known					Sylheti (Sylheti Nagri script)	Sylheti (Sylheti Nagri script)
+syr	known					сирійська	Syriac
+szl	own,texts,known			pl	ślůnski	сілезька	Silesian
+szy	own,texts,known			zh-tw,zh-hant,zh,zh-hans	Sakizaya	Sakizaya	Sakizaya
+ta	own,texts,known				தமிழ்	тамільська	Tamil
+tai	known					Tai languages	Tai languages
+tao	known					Yami	Yami
+tay	own,texts,known			zh-tw,zh-hant,zh,zh-hans	Tayal	Atayal	Atayal
+tbl	known					Tboli	Tboli
+tce	known					південна тутчон	Southern Tutchone
+tcy	own,texts,known			kn	ತುಳು	Tulu	Tulu
+tdd	own,texts,known				ᥖᥭᥰ ᥖᥬᥲ ᥑᥨᥒᥰ	Tai Nuea	Tai Nuea
+te	own,texts,known				తెలుగు	телугу	Telugu
+tem	known					темне	Timne
+teo	known					тесо	Teso
+ter	known					терено	Tereno
+tet	own,texts,known			pt	tetun	тетум	Tetum
+tg	own,texts,known			tg-cyrl	тоҷикӣ	таджицька	Tajik
+tg-cyrl	own,texts,known			tg	тоҷикӣ	Tajik (Cyrillic script)	Tajik (Cyrillic script)
+tg-latn	own,texts,known			tg	tojikī	Tajik (Latin script)	Tajik (Latin script)
+tgx	known					тагіш	Tagish
+th	own,texts,known				ไทย	тайська	Thai
+thq	known					Kochila Tharu	Kochila Tharu
+thr	known					Rana Tharu	Rana Tharu
+tht	known					талтан	Tahltan
+ti	own,texts,known				ትግርኛ	тигринья	Tigrinya
+tig	own,texts,known				ትግሬ	тигре	Tigre
+tih	known					Timugon	Timugon
+tiv	known					тів	Tiv
+tji	known					Northern Tujia	Northern Tujia
+tk	own,texts,known				Türkmençe	туркменська	Turkmen
+tkl	known					токелау	Tokelauan
+tkr	known					Tsakhur	Tsakhur
+tl	own,texts,known				Tagalog	тагальська	Tagalog
+tlb	known					Tobelo	Tobelo
+tlh	known					клінгонська	Klingon
+tlh-latn	known					клінгон латинським письмом	Klingon (Latin script)
+tlh-piqd	known					клінгон клінгонським письмом	Klingon (Klingon script)
+tli	known					тлінгіт	Tlingit
+tly	own,texts,known				tolışi	Talysh	Talysh
+tly-cyrl	own,known				толыши	Talysh (Cyrillic script)	Talysh (Cyrillic script)
+tmh	known					тамашек	Tamashek
+tmr	texts,known,rtl					Jewish Babylonian Aramaic	Jewish Babylonian Aramaic
+tn	own,texts,known				Setswana	тсвана	Tswana
+tnq	known					Taíno	Taíno
+to	own,texts,known				lea faka-Tonga	тонганська	Tongan
+tog	known					ньяса тонга	Nyasa Tonga
+toi	known					Tonga (Botatwe)	Tonga (Botatwe)
+tok	own,texts,known				toki pona	токі-пона	Toki Pona
+tpi	own,texts,known				Tok Pisin	ток-пісін	Tok Pisin
+tr	own,texts,known				Türkçe	турецька	Turkish
+trp	known					Kokborok	Kokborok
+tru	own,texts,known				Ṫuroyo	Turoyo	Turoyo
+trv	own,texts,known			zh-tw,zh-hant,zh,zh-hans	Seediq	тароко	Taroko
+trw	texts,known,rtl					Torwali	Torwali
+ts	own,texts,known				Xitsonga	тсонга	Tsonga
+tsd	known					Tsakonian	Tsakonian
+tsg	known					Tausug	Tausug
+tsi	known					цимшиан	Tsimshian
+tsu	known					Tsou	Tsou
+tsw	known					Tsishingini	Tsishingini
+tt	own,texts,known			tt-cyrl,ru	татарча / tatarça	татарська	Tatar
+tt-cyrl	own,texts,known			ru	татарча	Tatar (Cyrillic script)	Tatar (Cyrillic script)
+tt-latn	own,texts,known				tatarça	Tatar (Latin script)	Tatar (Latin script)
+ttj	own,texts,known			nyo,nyn,lg,sw	Orutooro	Tooro	Tooro
+ttm	known					північна тутчон	Northern Tutchone
+ttt	known					Muslim Tat	Muslim Tat
+tui	known					Tupuri	Tupuri
+tum	own,texts,known				chiTumbuka	тумбука	Tumbuka
+tup	known					Tupian languages	Tupian languages
+tut	known					Altaic languages	Altaic languages
+tvl	known					тувалу	Tuvalu
+tvu	known					Tunen	Tunen
+tw	own,texts,known				Twi	тві	Twi
+twd	known					Tweants	Tweants
+twq	known					тасавак	Tasawaq
+txa	known					Tombonuwo	Tombonuwo
+txg	known					Tangut	Tangut
+txo-beng	known					Toto (Bengali script)	Toto (Bengali script)
+txo-toto	known					Toto (Toto script)	Toto (Toto script)
+txx	known					Tatana	Tatana
+ty	own,texts,known			fr	reo tahiti	таїтянська	Tahitian
+tyv	own,texts,known			ru	тыва дыл	тувинська	Tuvinian
+tzl	known					Talossan	Talossan
+tzm	own,texts,known				ⵜⴰⵎⴰⵣⵉⵖⵜ	центральноатласька тамазігт	Central Atlas Tamazight
+tzo	known					Tzotzil	Tzotzil
+udm	own,texts,known			ru	удмурт	удмуртська	Udmurt
+ug	own,texts,known,rtl			ug-arab	ئۇيغۇرچە / Uyghurche	уйгурська	Uyghur
+ug-arab	own,texts,known,rtl				ئۇيغۇرچە	Uyghur (Arabic script)	Uyghur (Arabic script)
+ug-cyrl	known					Uyghur (Cyrillic script)	Uyghur (Cyrillic script)
+ug-latn	own,texts,known				Uyghurche	Uyghur (Latin script)	Uyghur (Latin script)
+uga	known					угаритська	Ugaritic
+uk	own,texts,known				українська	українська	Ukrainian
+ulc	known					Ulch	Ulch
+uln	known					Unserdeutsch	Unserdeutsch
+umb	known					умбунду	Umbundu
+umu	known					Munsee	Munsee
+und	known					невідома мова	undetermined language
+unr	known					Mundari	Mundari
+unr-deva	known					Mundari (Devanagari script)	Mundari (Devanagari script)
+unr-nagm	known					Mundari (Nag Mundari script)	Mundari (Nag Mundari script)
+uon	known					Kulon	Kulon
+ur	own,texts,known,rtl				اردو	урду	Urdu
+urk	known					Urak Lawoiʼ	Urak Lawoiʼ
+ush	known					Ushoji	Ushoji
+uun	known					Pazeh	Pazeh
+uz	own,texts,known				oʻzbekcha / ўзбекча	узбецька	Uzbek
+uz-cyrl	own,known				ўзбекча	Uzbek (Cyrillic script)	Uzbek (Cyrillic script)
+uz-latn	own,known				oʻzbekcha	Uzbek (Latin script)	Uzbek (Latin script)
+uzs	texts,known,rtl					Southern Uzbek	Southern Uzbek
+vai	known					ваї	Vai
+ve	own,texts,known				Tshivenda	венда	Venda
+vec	own,texts,known			it	vèneto	венеційська	Venetian
+vep	own,texts,known			et	vepsän kel’	Veps	Veps
+vgt	known					Flemish Sign Language	Flemish Sign Language
+vi	own,texts,known				Tiếng Việt	вʼєтнамська	Vietnamese
+vi-hani	known					Vietnamese (Han script)	Vietnamese (Han script)
+vls	own,texts,known			nl	West-Vlams	West Flemish	West Flemish
+vls-be	known					Belgian Flemish	Belgian Flemish
+vls-fr	known					French Flemish	French Flemish
+vls-nl	known					Dutch Flemish	Dutch Flemish
+vmf	own,texts,known			de	Mainfränkisch	Main-Franconian	Main-Franconian
+vmw	own,texts,known			pt	emakhuwa	макува	Makhuwa
+vo	own,texts,known				Volapük	волапюк	Volapük
+vot	own,texts,known			fi	Vaďďa	водська	Votic
+vro	own,texts,known			et	võro	Võro	Võro
+vun	known					вуньо	Vunjo
+vut	known					Vute	Vute
+wa	own,texts,known			fr	walon	валлонська	Walloon
+wae	known					вальзерська	Walser
+wak	known					Wakashan languages	Wakashan languages
+wal	own,texts,known				wolaytta	волайтта	Wolaytta
+war	own,texts,known				Winaray	варай	Waray
+was	known					вашо	Washo
+way	known					Wayana	Wayana
+wbl-arab	known					Wakhi (Arabic script)	Wakhi (Arabic script)
+wbl-arab-af	known					Wakhi (Arabic script, Afghanistan)	Wakhi (Arabic script, Afghanistan)
+wbl-arab-cn	known					Wakhi (Arabic script, China)	Wakhi (Arabic script, China)
+wbl-arab-pk	known					Wakhi (Arabic script, Pakistan)	Wakhi (Arabic script, Pakistan)
+wbl-cyrl	known					Wakhi (Cyrillic script)	Wakhi (Cyrillic script)
+wbl-latn	known					Wakhi (Latin script)	Wakhi (Latin script)
+wbp	known					валпірі	Warlpiri
+wen	known					Sorbian languages	Sorbian languages
+wes	known					Pidgin (Cameroon)	Pidgin (Cameroon)
+wlm	known					Middle Welsh	Middle Welsh
+wls	own,texts,known			fr	Fakaʻuvea	Wallisian	Wallisian
+wlx	own,texts,known				waale	Wali	Wali
+wo	own,texts,known			fr	Wolof	волоф	Wolof
+wsg	known					Adilabad Gondi	Adilabad Gondi
+wsv	known					Wotapuri-Katarqalai	Wotapuri-Katarqalai
+wuu	own,texts,known			wuu-hans,wuu-hant,zh-hans,zh,zh-hant	吴语	китайська уська	Wu
+wuu-hans	own,texts,known			wuu,wuu-hant,zh-hans,zh,zh-hant	吴语（简体）	Wu (Simplified Han script)	Wu (Simplified Han script)
+wuu-hant	own,texts,known			wuu,wuu-hans,zh-hant,zh,zh-hans	吳語（正體）	Wu (Traditional Han script)	Wu (Traditional Han script)
+wya	known					Wyandot	Wyandot
+wyi	known					Woiwurrung	Woiwurrung
+xal	own,texts,known			ru	хальмг	калмицька	Kalmyk
+xaq	known					Aquitanian	Aquitanian
+xbm	known					Middle Breton	Middle Breton
+xh	own,texts,known				isiXhosa	кхоса	Xhosa
+xmf	own,texts,known			ka	მარგალური	Mingrelian	Mingrelian
+xmm	known					Manado Malay	Manado Malay
+xnb	known					Kanakanavu	Kanakanavu
+xno	known					Anglo-Norman	Anglo-Norman
+xnr	known					кангрі	Kangri
+xnr-deva	known					Kangri (Devanagari script)	Kangri (Devanagari script)
+xnr-takr	known					Kangri (Takri script)	Kangri (Takri script)
+xog	known					сога	Soga
+xon	known					Konkomba	Konkomba
+xpu	known					Punic	Punic
+xsu	known					Sanumá	Sanumá
+xsy	own,texts,known				saisiyat	Saisiyat	Saisiyat
+yag	known					Yaghan	Yaghan
+yah-cyrl	known					Yazghulami (Cyrillic script)	Yazghulami (Cyrillic script)
+yah-latn	known					Yazghulami (Latin script)	Yazghulami (Latin script)
+yai-cyrl	known					Yaghnobi (Cyrillic script)	Yaghnobi (Cyrillic script)
+yai-latn	known					Yaghnobi (Latin script)	Yaghnobi (Latin script)
+yao	known					яо	Yao
+yap	known					яп	Yapese
+yas	known					Nugunu	Nugunu
+yat	known					Yambeta	Yambeta
+yav	known					янгбен	Yangben
+ybb	known					ємба	Yemba
+ydd	known					Eastern Yiddish	Eastern Yiddish
+ydg	known					Yidgha	Yidgha
+yec	known					Yeniche	Yeniche
+yi	own,texts,known,rtl			he	ייִדיש	їдиш	Yiddish
+ykg	known					Tundra Yukaghir	Tundra Yukaghir
+yo	own,texts,known				Yorùbá	йоруба	Yoruba
+yoi	known					Yonaguni	Yonaguni
+yoi-hira	known					Yonaguni (Hiragana script)	Yonaguni (Hiragana script)
+yox	known					Yoron	Yoron
+yox-hira	known					Yoron (Hiragana script)	Yoron (Hiragana script)
+ypk	known					Yupik languages	Yupik languages
+yrk	known					Nenets	Nenets
+yrl	own,texts,known				Nhẽẽgatú	ньєнґату	Nheengatu
+yua	own,texts,known			es	maaya t’aan	Yucatec Maya	Yucatec Maya
+yue	own,texts,known			yue-hant,yue-hans	粵語	кантонська	Cantonese
+yue-hans	own,texts,known			yue,yue-hant	粵语（简体）	Cantonese (Simplified Han script)	Cantonese (Simplified Han script)
+yue-hant	own,texts,known			yue,yue-hans	粵語（繁體）	Cantonese (Traditional Han script)	Cantonese (Traditional Han script)
+za	own,texts,known			zh-hans,zh,zh-hant	Vahcuengh	чжуан	Zhuang
+zai	known					Isthmus Zapotec	Isthmus Zapotec
+zap	known					сапотекська	Zapotec
+zbl	known					блісса мова	Blissymbols
+zea	own,texts,known			nl	Zeêuws	Zeelandic	Zeelandic
+zen	known					зенага	Zenaga
+zgh	own,texts,known				ⵜⴰⵎⴰⵣⵉⵖⵜ ⵜⴰⵏⴰⵡⴰⵢⵜ	стандартна марокканська берберська	Standard Moroccan Tamazight
+zgh-latn	own,known				tamaziɣt tanawayt	Standard Moroccan Tamazight (Latin script)	Standard Moroccan Tamazight (Latin script)
+zh	own,texts,known			zh-hans,zh-hant,zh-cn,zh-tw,zh-hk	中文	китайська	Chinese
+zh-classical	own,known	lzh	lzh		文言	Literary Chinese	Literary Chinese
+zh-cn	own,texts,known		zh-Hans-CN	zh-hans,zh,zh-hant	中文（中国大陆）	Chinese (China)	Chinese (China)
+zh-hans	own,texts,known			zh-cn,zh,zh-hant	中文（简体）	китайська (спрощене письмо)	Simplified Chinese
+zh-hant	own,texts,known			zh-tw,zh-hk,zh,zh-hans	中文（繁體）	китайська (традиційне письмо)	Traditional Chinese
+zh-hk	own,texts,known		zh-Hant-HK	zh-hant,zh-tw,zh,zh-hans	中文（香港）	Chinese (Hong Kong)	Chinese (Hong Kong)
+zh-min-nan	own,known	nan	nan		Bân-lâm-gú	Minnan	Minnan
+zh-mo	own,texts,known		zh-Hant-MO	zh-hk,zh-hant,zh-tw,zh,zh-hans	中文（澳門）	Chinese (Macau)	Chinese (Macau)
+zh-my	own,texts,known		zh-Hans-MY	zh-sg,zh-hans,zh-cn,zh,zh-hant	中文（马来西亚）	Chinese (Malaysia)	Chinese (Malaysia)
+zh-sg	own,texts,known		zh-Hans-SG	zh-hans,zh-cn,zh,zh-hant	中文（新加坡）	Chinese (Singapore)	Chinese (Singapore)
+zh-tw	own,texts,known		zh-Hant-TW	zh-hant,zh-hk,zh,zh-hans	中文（臺灣）	Chinese (Taiwan)	Chinese (Taiwan)
+zh-yue	own,known	yue	yue		粵語	Cantonese	Cantonese
+zmi	known					Negeri Sembilan Malay	Negeri Sembilan Malay
+znd	known					Zande languages	Zande languages
+zpu	known					Yalálag Zapotec	Yalálag Zapotec
+zu	own,texts,known				isiZulu	зулуська	Zulu
+zun	known					зуньї	Zuni
+zxx	known					без мовного вмісту	no linguistic content
+zza	known					зазакі	Zaza

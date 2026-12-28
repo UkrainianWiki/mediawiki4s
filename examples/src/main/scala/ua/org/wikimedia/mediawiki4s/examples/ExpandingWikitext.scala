@@ -1,6 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's snippet of expanding a page's templates. Compiled, never run. */
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, PageSource}
+
+/** The README's snippets of expanding a page's templates and running its Lua modules. Compiled,
+  * never run.
+  */
 object ExpandingWikitext:
 
   def categories(): Unit =
@@ -44,3 +49,17 @@ object ExpandingWikitext:
     val page = expander.expand(title, text, Instant.now())
     println(page.categories.map(_.name)) // those that templates add too
     println(page.problems.map(_.kind)) // what could not be expanded, as NoFunction(invoke)
+
+  def withModules(
+      site: ExpansionSite,
+      templates: PageSource,
+      title: PageTitle,
+      text: String
+  ): Unit =
+    import java.time.Instant
+    import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Limits}
+    import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+
+    val withLua = Expander(site, templates, Limits.Default, LuaModules())
+    val whole = withLua.expand(title, text, Instant.now())
+    println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)

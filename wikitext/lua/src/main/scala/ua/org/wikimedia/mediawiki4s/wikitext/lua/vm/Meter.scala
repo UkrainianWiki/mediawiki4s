@@ -59,6 +59,9 @@ private[mediawiki4s] final class Meter(mostWork: Long, mostBytes: Long):
   /** Throws when a limit was passed before. */
   def check(): Unit = stopped.foreach(stop)
 
+  /** The steps so far. */
+  private[vm] def count: Long = done
+
   /** The work in seconds of LuaSandbox. */
   def seconds: Double = done.toDouble / StepsOfSecond
 
@@ -96,6 +99,9 @@ private[mediawiki4s] object Meter:
 
   /** To read a table of the parts of a time. */
   val StepsOfTime: Int = 30
+
+  /** To write a number, a date or a form of a word as a language has it. */
+  val StepsOfWords: Int = 300
 
   /** To call a function of the host, beside what it does. */
   val StepsOfHost: Int = 8

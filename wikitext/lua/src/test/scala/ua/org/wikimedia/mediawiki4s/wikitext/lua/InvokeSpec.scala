@@ -6,7 +6,8 @@ import java.util.concurrent.{CountDownLatch, FutureTask}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 
@@ -63,6 +64,38 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     val module = f("if frame.args[1] then return mw.wikibase end return 'x'")
     expand("{{#invoke:M|f}}{{#invoke:M|f|1}}{{#invoke:M|f}}", module).text shouldBe
       "x{{#invoke:M|f|1}}x"
+  }
+
+  "What a wiki tells and is not known here" should "be a problem, and never nil" in {
+    val general = saved.site.general
+    val portal =
+      NamespaceInfo(Namespace(100), "Портал", Some("Portal"), general.caseRule, true, true)
+    val spaces = saved.site.syntax.titles.namespaces :+ portal
+    val titles =
+      TitleCodec(SiteInfo(general, spaces, Vector.empty, Vector.empty, Vector.empty))
+    val site = saved.site.copy(syntax = WikiSyntax.wikimedia(titles))
+    def told(what: String) =
+      val modules = source(Map("M" -> f(s"return tostring($what)")))
+      kinds(
+        Expander(site, modules, Limits.Default, LuaModules())
+          .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      )
+    told("mw.site.namespaces[100].defaultContentModel") shouldBe
+      Vector(Kind.NoLuaFunction("mw.site.defaultContentModel"))
+    told("mw.site.namespaces[828].defaultContentModel") shouldBe Vector.empty
+    told("mw.site.namespaces[10].other") shouldBe Vector.empty
+    told("mw.message.new('parentheses', 'a'):useDatabase(false):plain()") shouldBe
+      Vector(Kind.MessageNotKnown("parentheses"))
+    told("mw.message.newRawMessage('$1', 'a'):useDatabase(false):plain()") shouldBe Vector.empty
+  }
+
+  "Numbers of a language" should "not be written as the page's language has them" in {
+    val module = f("return mw.language.new('uk'):formatNum(1234567.5)")
+    def on(page: String) =
+      Expander(saved.site, source(Map("M" -> module)), Limits.Default, LuaModules())
+        .expand(PageTitle(page), "{{#invoke:M|f}}", saved.at)
+        .text
+    on("MediaWiki:Example/en") shouldBe on("Example")
   }
 
   "An image that a module makes" should "stay itself after a call that was given up" in {

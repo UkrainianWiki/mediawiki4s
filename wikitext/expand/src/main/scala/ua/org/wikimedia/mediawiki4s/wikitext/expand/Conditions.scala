@@ -54,7 +54,7 @@ private[expand] object Conditions:
   /** The value of the first case that is `first`. */
   private def switch(call: FunctionCall): Result =
     val sought = read(call.first)
-    def isSought(name: String) = PhpNumber.looselyEqual(name, sought)
+    val isSought = PhpNumber.looselyEqualTo(sought)
     def isDefault(name: String) = call.run.site.syntax.isWord("default", name)
 
     @tailrec def from(n: Int, before: Before): String =
