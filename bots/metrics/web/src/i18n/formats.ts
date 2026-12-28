@@ -115,6 +115,11 @@ export function instantText(instant: string, timeZone: string): string {
   }).format(new Date(instant))
 }
 
+/** One of these. */
+export function orText(items: string[]): string {
+  return new Intl.ListFormat(language.value, { type: 'disjunction' }).format(items)
+}
+
 export function listText(items: string[]): string {
   return new Intl.ListFormat(language.value).format(items)
 }

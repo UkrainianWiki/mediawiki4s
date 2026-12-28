@@ -304,7 +304,9 @@
   "budgetChecks": [
     "parts-differ",
     "total-differs",
-    "published-differs"
+    "published-differs",
+    "spent-differs",
+    "over-budget"
   ],
   "pageNotCompared": [
     "no-fund",
@@ -323,5 +325,119 @@
     "no-such-sheet",
     "no-such-fund",
     "unknown-form"
+  ],
+  "spentNotCompared": [
+    "year-not-over",
+    "not-read",
+    "unused",
+    "no-rows",
+    "not-from-the-start",
+    "not-to-the-end"
+  ],
+  "unusedReasons": [
+    "no-fund",
+    "no-date",
+    "in-future",
+    "outside-fund",
+    "no-year",
+    "no-line",
+    "lost-zero",
+    "unknown-line",
+    "line-gone",
+    "lines-differ",
+    "sums-differ",
+    "no-amount",
+    "no-currency",
+    "no-rate"
+  ],
+  "expenseColumns": [
+    "date",
+    "amount",
+    "received",
+    "line",
+    "currency",
+    "inFund",
+    "fund",
+    "year",
+    "payee",
+    "purpose",
+    "taxNumber",
+    "document",
+    "ownAccount",
+    "otherAccount"
+  ],
+  "expenseQuestions": [
+    "day-or-month",
+    "turned-dates",
+    "thousands",
+    "negative"
+  ],
+  "expenseProblems": [
+    "no-file",
+    "changing",
+    "not-table",
+    "too-big",
+    "too-many-rows",
+    "not-text",
+    "quotes",
+    "big-workbook",
+    "not-opened",
+    "no-sheet",
+    "which-sheet",
+    "no-table",
+    "which-separator",
+    "which-row",
+    "no-row",
+    "payment-row",
+    "columns-again",
+    "no-heading",
+    "heading-twice",
+    "unanswered",
+    "not-looked-at"
+  ],
+  "expenseNotes": [
+    "windows-1251",
+    "marks-as-written",
+    "other-forms",
+    "not-read",
+    "unknown-currency",
+    "amount-above",
+    "unknown-sign",
+    "marks-in-fund",
+    "aside",
+    "maybe-lost-zero",
+    "no-payments",
+    "only-received",
+    "mostly-received",
+    "several-funds"
+  ],
+  "expenseFilesProblems": [
+    "register-not-read"
+  ],
+  "separators": [
+    "semicolon",
+    "comma",
+    "tab"
+  ],
+  "paymentKinds": [
+    "positive",
+    "negative",
+    "own-column"
+  ],
+  "dateOrders": [
+    "day-first",
+    "month-first"
+  ],
+  "trueDateKinds": [
+    "right",
+    "turned"
+  ],
+  "decimals": [
+    "point",
+    "comma"
+  ],
+  "changedNumberKinds": [
+    "lost-zero",
+    "date"
   ]
 }

@@ -1,7 +1,8 @@
 # An editor for monument lists: a gadget and a site (design, 26 December 2026)
 
 **Status:** approved by the owner, 26 December 2026. The plan for stage 1 is in
-[docs/superpowers/plans/2026-12-26-monument-lists-editor.md](../plans/2026-12-26-monument-lists-editor.md). Points marked **(my call)** were
+[docs/superpowers/plans/2026-12-26-monument-lists-editor.md](../plans/2026-12-26-monument-lists-editor.md). The tools for
+sections have [a design of their own](2026-12-28-lists-section-tools-design.md). Points marked **(my call)** were
 decided by the writer of this document and not by the owner.
 
 ## Intent

@@ -434,6 +434,15 @@ describe('What was read', () => {
     expect(text(gone)).toContain('Example week')
   })
 
+  it('says of a line that goes why it stays all the same', async () => {
+    const staying = [{ key: line(9).key, moves: 1, pairs: 0, payments: 2 }]
+    await readPlan({ ...preview, gone: [line(9), line(8)], staying })
+    const [first, second] = [...byRole('list', 'Lines that go').children].map((one) => text(one as HTMLElement))
+    expect(first).toContain('It stays in your budget all the same: you put 2 payments on it')
+    expect(first).toContain('1 move of money names it')
+    expect(second).not.toContain('stays')
+  })
+
   it('tells what was left out', async () => {
     await readPlan({ ...preview, revenues: 3, otherFunds: ['Another grant'] })
     expect(rows(table('Granted otherwise in the report'))[0]).toEqual([
@@ -713,7 +722,7 @@ describe('Saying what a line pays for', () => {
 })
 
 describe('What does not add up', () => {
-  it('stands above the tree, each with both sums', async () => {
+  it('stands below the tree, each with both sums', async () => {
     const parts: BudgetFindingView = {
       ...main.findings[0]!,
       key: 'k',
@@ -728,8 +737,8 @@ describe('What does not add up', () => {
     expect(cards).toContain('the page of the published report has 812.30')
     expect(cards).toContain('at least 910.00')
     const heading = byRole('heading', /^What does not add up/)
-    const after = heading.compareDocumentPosition(table())
-    expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const before = heading.compareDocumentPosition(table())
+    expect(before & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   })
 
   it('is one sentence when all adds up', async () => {

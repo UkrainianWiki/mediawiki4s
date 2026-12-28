@@ -17,7 +17,10 @@ const props = defineProps<{
   line: string
   /** There when a person explained it. */
   reason?: string
-  /** Called once it is saved. No event, as the card has gone to another place by then. */
+  /**
+   * Called once it is saved, and when the card goes as its form is closed. No event, as the card has
+   * gone to another place by then.
+   */
   saved: () => void
 }>()
 
@@ -60,7 +63,8 @@ async function close(): Promise<void> {
   if (change.value?.isSaving) return
   reasons.delete(key.value)
   await nextTick()
-  root.value?.querySelector<HTMLElement>('[data-explain]')?.focus()
+  if (root.value) root.value.querySelector<HTMLElement>('[data-explain]')?.focus()
+  else props.saved()
 }
 
 async function give(said: string): Promise<void> {

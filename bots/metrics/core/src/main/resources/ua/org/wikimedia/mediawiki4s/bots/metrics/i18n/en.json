@@ -181,5 +181,14 @@
 	"metrics-date-history": "The edits come from Wikimedia’s monthly files of edit history, version $1. They show the wikis as they were when the files were made, early in the next month.",
 	"metrics-date-history-wikis": "The edits of these activities were not read from the files: $1.",
 	"metrics-date-history-partly": "Some of the edits of these activities were not read from the files: $1.",
-	"metrics-date-changing": "Pages are deleted and accounts renamed later, so another count may differ."
+	"metrics-date-changing": "Pages are deleted and accounts renamed later, so another count may differ.",
+	"metrics-category-prizes": "Prizes",
+	"metrics-category-souvenirs": "Souvenirs",
+	"metrics-category-travel": "Travel",
+	"metrics-category-accommodation": "Accommodation",
+	"metrics-category-food": "Food",
+	"metrics-category-printing": "Printing",
+	"metrics-category-postage": "Postage",
+	"metrics-category-services": "Services",
+	"metrics-category-bank-fees": "Bank fees"
 }

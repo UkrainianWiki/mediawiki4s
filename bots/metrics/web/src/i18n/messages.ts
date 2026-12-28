@@ -40,7 +40,16 @@ export function setLanguage(code: Language): void {
 export function msg(key: MessageKey, ...values: (string | number)[]): string {
   // Read here, so that what shows the text depends on the language.
   void current.value
-  return banana.i18n(key, ...values)
+  return withoutTwoPoints(banana.i18n(key, ...values), values)
+}
+
+/** A value that ends with a point, as a day in Ukrainian does (`2026 р.`), ends its sentence too. */
+function withoutTwoPoints(text: string, values: (string | number)[]): string {
+  return values.reduce<string>(
+    (now, value) =>
+      typeof value === 'string' && /[^.]\.$/.test(value) ? now.replaceAll(`${value}.`, () => value) : now,
+    text
+  )
 }
 
 function use(code: Language): void {

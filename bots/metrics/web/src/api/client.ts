@@ -7,20 +7,33 @@ import type {
   BudgetOfferedAnswer,
   BudgetPreviewAnswer,
   BudgetReadRequest,
+  CategoriesRequest,
   CheckView,
   DecisionRequest,
   DecisionsView,
   DirectionPairRequest,
   DocumentView,
+  ExpenseHeadingsAnswer,
+  ExpenseHeadingsRequest,
+  ExpenseTablesRequest,
   ExplainRequest,
   HeldReportView,
   KeptView,
+  LinePairsRequest,
   LiveReportView,
+  MoveRemoval,
+  MoveRequest,
+  MoveTriedView,
   NamesView,
   PairRequest,
+  PaidSumsView,
+  PaymentName,
+  PaymentsAnswer,
+  PaymentsRequest,
   PeopleView,
   ProjectView,
   PublishedView,
+  RatesRequest,
   ReadAnswer,
   ReportFile,
   ReportView,
@@ -255,6 +268,61 @@ export function putFunds(asked: BudgetFundsRequest): Promise<BudgetAnswer> {
 /** Explains findings of the budget; an empty reason takes that back. */
 export function putBudgetExplained(asked: BudgetExplainRequest): Promise<BudgetAnswer> {
   return ask('PUT', ['budget', 'explained'], asked)
+}
+
+/** The columns of a table of expenses, or why it has none. */
+export function getHeadings(asked: ExpenseHeadingsRequest): Promise<ExpenseHeadingsAnswer> {
+  return ask('POST', ['budget', 'expenses', 'headings'], asked)
+}
+
+/** Chooses the tables of expenses, all at once; `version` is the tables' own. */
+export function putExpenses(asked: ExpenseTablesRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'expenses'], asked)
+}
+
+/** Pairs the ways in which tables name lines with lines. */
+export function putLinePairs(asked: LinePairsRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'expense-lines'], asked)
+}
+
+/** Puts these rates in place of all of the project's. */
+export function putRates(asked: RatesRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'rates'], asked)
+}
+
+/** Moves money from a line to another. */
+export function postMove(asked: MoveRequest): Promise<BudgetAnswer> {
+  return ask('POST', ['budget', 'moves'], asked)
+}
+
+/** What both lines would have after a move. Nothing is kept, so it is answered during a count too. */
+export function tryMove(asked: MoveRequest): Promise<MoveTriedView> {
+  return ask('POST', ['budget', 'moves', 'tried'], asked)
+}
+
+/** Takes a move back, which is found by all that it has. */
+export function removeMove(asked: MoveRemoval): Promise<BudgetAnswer> {
+  return ask('POST', ['budget', 'moves', 'remove'], asked)
+}
+
+/** The payments of `year`, with whom they were paid to: asked for only while their list is open. */
+export function getPayments(year: number): Promise<PaymentsAnswer> {
+  return ask('GET', ['budget', 'payments', `${year}`])
+}
+
+/** Says for some payments which lines and categories they are of, for all of them or for none. */
+export function putPayments(asked: PaymentsRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'payments'], asked)
+}
+
+/** What payments come to. Nothing is kept, so it is answered during a count too. */
+export function sumPayments(payments: PaymentName[]): Promise<PaidSumsView> {
+  return ask('POST', ['budget', 'payments', 'sums'], { payments })
+}
+
+/** Puts another list in place of the project's categories. */
+export function putCategories(asked: CategoriesRequest): Promise<BudgetAnswer> {
+  return ask('PUT', ['budget', 'categories'], asked)
 }
 
 type Method = 'GET' | 'POST' | 'PUT'
