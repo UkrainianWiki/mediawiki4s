@@ -29,6 +29,16 @@ class SwitchesSpec extends AnyFlatSpec with Matchers:
       Switched("ab", Set("notoc"))
   }
 
+  it should "be found in any case when its word begins with a sign that has two" in {
+    for (word, written) <- Vector("\u2160notoc__" -> "\u2170NOTOC__", "_\u24b6__" -> "_\u24d0__")
+    do
+      withClue(word):
+        of("notoc" -> Word(word, caseSensitive = false)).read(s"a${written}b") shouldBe
+          Switched("ab", Set("notoc"))
+    val deseret = of("notoc" -> Word("\ud801\udc00__", caseSensitive = false))
+    deseret.read("a\ud801\udc28__b") shouldBe Switched("ab", Set("notoc"))
+  }
+
   it should "be found when its word begins with a character of a pattern" in {
     of("notoc" -> Word("^no", true), "index" -> Word("]in", true)).read("a^no]in-") shouldBe
       Switched("a-", Set("notoc", "index"))

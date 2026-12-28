@@ -329,8 +329,10 @@ A module gets the pages of the `PageSource` and the time of the expansion, and n
 `mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's rules of links and, when templates call modules, a `LuaModules`:
 
 ```scala
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.Info
 import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
@@ -338,17 +340,21 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 val pages = new PageSource:
   def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = templates.pages(titles)
   def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = templates.exist(titles)
+  override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] = templates.ids(titles)
+  override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
+    templates.filesExist(names)
   override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
-    wiki.query
-      .titles(titles)
-      .prop(Info())
-      .pages
-      .all
-      .collect:
+    val answers = for
+      batch <- wiki.query.titles(titles).prop(Info()).batches.all
+      known = batch.pages.collect {
         case PageResult.Found(_, _, title, page, _) =>
           title -> (if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page)
         case PageResult.Missing(Some(title), _) => title -> LinkedPage.Missing
-      .toMap
+      }.toMap
+      title <- titles // the wiki may write it otherwise in its answer
+      page <- known.get(batch.titles.resolve(title))
+    yield title -> page
+    answers.toMap
 
 val limits = Limits.Default
 val renderer = HtmlRenderer(site, wiki.site.linkRules, pages, limits, LuaModules())

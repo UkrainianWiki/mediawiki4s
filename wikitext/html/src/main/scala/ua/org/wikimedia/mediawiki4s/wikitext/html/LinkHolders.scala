@@ -62,6 +62,10 @@ final private[html] class LinkHolders(
         .replaceAll: found =>
           Matcher.quoteReplacement(write(held(found.group(1).toInt)))
 
+  /** By what a file is asked for, which is not its page: that may be on another wiki. */
+  private def ofFile(file: FileName): PageTitle =
+    titles.pageTitle(Title(Namespace.Media, TitleText(file.value)))
+
   private def isHere(title: Title): Boolean =
     title.interwiki.isEmpty && !LinkHtml.isSpecial(title)
 
@@ -80,7 +84,7 @@ final private[html] class LinkHolders(
         linked.get(name) match
           case Some(LinkedPage.Page)     => Look.Plain
           case Some(LinkedPage.Redirect) => Look.Redirect
-          case None                      => notKnownPage(name, link)
+          case None                      => notKnownPage(name, name, link)
           case Some(LinkedPage.Missing)  => missing(link, name)
 
     /** A file of another wiki and a text of the software are shown without a page here. */
@@ -90,7 +94,7 @@ final private[html] class LinkHolders(
         files.get(FileName(title.text.value)) match
           case Some(true)  => Look.Plain
           case Some(false) => red(link)
-          case None        => notKnownPage(name, link)
+          case None        => notKnownPage(name, ofFile(FileName(title.text.value)), link)
       else if title.ns == Namespace.MediaWiki then
         val key = Templates.messageKey(title.text.value)
         if site.messages.contains(key) then Look.Plain else plain(Kind.MessageNotKnown(key), link)
@@ -101,8 +105,9 @@ final private[html] class LinkHolders(
         problems += Met(Kind.MessageNotKnown(LinkHtml.NotThere), link.number): Unit
       Look.Missing
 
-    private def notKnownPage(name: PageTitle, link: Held): Look =
-      notKnown += name
+    /** The source told nothing about `asked`, so nobody knows the page called `name`. */
+    private def notKnownPage(name: PageTitle, asked: PageTitle, link: Held): Look =
+      notKnown += asked
       plain(Kind.PageNotKnown(name), link)
 
     private def plain(problem: Kind, link: Held): Look =
@@ -119,7 +124,7 @@ final private[html] class LinkHolders(
         .toVector
         .distinct
       asked ++= linked
-      asked ++= files.map(file => titles.pageTitle(Title(Namespace.Media, TitleText(file.value))))
+      asked ++= files.map(ofFile)
       Known(
         if linked.isEmpty then Map.empty else source.linked(linked),
         if files.isEmpty then Map.empty else source.filesExist(files)

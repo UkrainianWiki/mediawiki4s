@@ -74,8 +74,10 @@ object ExpandingWikitext:
       text: String
   ): Unit =
     import java.time.Instant
+    import ua.org.wikimedia.mediawiki4s.id.PageId
     import ua.org.wikimedia.mediawiki4s.modules.Info
     import ua.org.wikimedia.mediawiki4s.query.PageResult
+    import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
     import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
     import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
     import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
@@ -83,17 +85,21 @@ object ExpandingWikitext:
     val pages = new PageSource:
       def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = templates.pages(titles)
       def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = templates.exist(titles)
+      override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] = templates.ids(titles)
+      override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
+        templates.filesExist(names)
       override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
-        wiki.query
-          .titles(titles)
-          .prop(Info())
-          .pages
-          .all
-          .collect:
+        val answers = for
+          batch <- wiki.query.titles(titles).prop(Info()).batches.all
+          known = batch.pages.collect {
             case PageResult.Found(_, _, title, page, _) =>
               title -> (if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page)
             case PageResult.Missing(Some(title), _) => title -> LinkedPage.Missing
-          .toMap
+          }.toMap
+          title <- titles // the wiki may write it otherwise in its answer
+          page <- known.get(batch.titles.resolve(title))
+        yield title -> page
+        answers.toMap
 
     val limits = Limits.Default
     val renderer = HtmlRenderer(site, wiki.site.linkRules, pages, limits, LuaModules())

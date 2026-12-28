@@ -84,7 +84,7 @@ object HtmlCheck:
     val written = decoded(value).filter(_ > ' ').toLowerCase
     val scheme = written.takeWhile(one => !"/?#".contains(one)).split(":", 2)
     val isAddress = Addresses(name) && scheme.length == 2 && !Schemes(scheme.head)
-    val isStyle = name == "style" && Bad.findFirstIn(decoded(value)).isDefined
+    val isStyle = name == "style" && Bad.findFirstIn(unescaped(decoded(value))).isDefined
     Option.when(!isKnown || isAddress || isStyle)(s"$name=\"$value\"")
 
   /** The codes with which a browser would read an address or a style. */
@@ -96,6 +96,18 @@ object HtmlCheck:
         Regex.quoteReplacement(Character.toString(number))
     )
     numbers.replace("&colon;", ":").replace("&Tab;", "").replace("&NewLine;", "")
+
+  /** The characters that a style writes by a `\\`, as a browser reads them: `\\75 rl` is `url`. */
+  private def unescaped(style: String): String =
+    "\\\\(?:([0-9a-fA-F]{1,6})\\s?|(.))".r.replaceAllIn(
+      style,
+      code =>
+        val written = Option(code.group(1)).map(Integer.parseInt(_, 16)) match
+          case Some(number) if Character.isValidCodePoint(number) => Character.toString(number)
+          case Some(_)                                            => "?"
+          case None                                               => code.group(2)
+        Regex.quoteReplacement(written)
+    )
 
   @tailrec private def nesting(
       tags: List[(Boolean, String, Boolean)],

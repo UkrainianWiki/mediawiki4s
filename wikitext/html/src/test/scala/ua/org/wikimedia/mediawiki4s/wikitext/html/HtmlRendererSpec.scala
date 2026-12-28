@@ -21,6 +21,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     "Шаблон:A" -> "b",
     "Шаблон:Links" -> "[[Y]] [[Є]] [[Файл:c.jpg]]",
     "Шаблон:Tag" -> "a<gallery>b</gallery>",
+    "Шаблон:Nested" -> "{{#tag:pre|<gallery>a</gallery>}}",
     "Є" -> "a"
   ).map((name, text) => PageTitle(name) -> text)
 
@@ -90,6 +91,19 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       Vector(NoTag("ref") -> "<ref>a</ref>", NoTag("gallery") -> "{{Tag}}")
     told("{{#tag:pre|<gallery>a</gallery>}}").map((kind, _) => kind) shouldBe
       Vector(NoTag("gallery"))
+    val twice = "{{Nested}} {{Nested}}"
+    render(twice).problems.map(one => (one.call.start, one.call.end)) shouldBe
+      Vector((0, 10), (11, 21))
+  }
+
+  "Tags with two others in each" should "be told soon" in {
+    val deep = (1 to 40).foldLeft("<gallery/>"): (inside, _) =>
+      s"{{Twice|$inside}}"
+    val pages = PageSource.of(
+      Map(PageTitle("Шаблон:Twice") -> "{{#tag:pre|{{{1}}}{{{1}}}}}")
+    )
+    val renderer = HtmlRenderer(wiki.site, wiki.links, pages)
+    Soon.within(20.seconds)(renderer.render(Title, deep, wiki.at).problems.size) should be > 0
   }
 
   "Tags too deep in one another" should "be told" in {
@@ -118,6 +132,16 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     page.used.askedFor should contain allOf (PageTitle("Y"), PageTitle("Є"))
     page.used.notKnown should contain allOf (PageTitle("Y"), PageTitle("Шаблон:Немає"))
     page.used.notKnown should not contain PageTitle("Є")
+  }
+
+  it should "tell a file that is not known, and not its page, which is missing" in {
+    val source = PageSource.of(Map.empty)
+    val used = HtmlRenderer(wiki.site, wiki.links, source)
+      .render(Title, "[[:Файл:D.jpg]]", wiki.at)
+      .used
+    used.notKnown.map(_.value.dropWhile(_ != ':')) shouldBe Set(":D.jpg")
+    used.notKnown should not contain PageTitle("Файл:D.jpg")
+    used.askedFor should contain(PageTitle("Файл:D.jpg"))
   }
 
   "A page" should "give its headings, categories, links and switches" in {

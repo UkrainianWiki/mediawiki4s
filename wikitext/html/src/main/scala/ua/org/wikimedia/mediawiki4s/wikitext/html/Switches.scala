@@ -35,8 +35,8 @@ final private[html] class Switches(words: MarkupWords):
   /** What a text with a switch has, `__` in most languages; nothing when that cannot be told. */
   private val openings: Vector[String] =
     val all = Ids.flatMap(id => words.others.getOrElse(id, Set.empty)).map(_.text)
-    if all.exists(_.headOption.forall(_.isLetter)) then Vector.empty
-    else all.map(_.takeWhile(!_.isLetter)).distinct
+    if all.exists(_.headOption.forall(mayHaveCase)) then Vector.empty
+    else all.map(_.takeWhile(!mayHaveCase(_))).distinct
 
   def read(text: String): Switched =
     if openings.nonEmpty && !openings.exists(text.contains(_)) then Switched(text, Set.empty)
@@ -85,6 +85,12 @@ private[html] object Switches:
     Contents
   )
 
+  /** Whether `char` may be written in capitals or not: a letter, but also `Ⅰ` and `Ⓐ`, and half of
+    * a character that takes two.
+    */
+  private def mayHaveCase(char: Char): Boolean =
+    char.isLetter || char.isSurrogate || char.toUpper != char || char.toLower != char
+
   /** Finds any of `words`, each in a group with the name of its id. */
   private def pattern(words: Vector[(String, MarkupWords.Word)], flags: Int): Option[Pattern] =
     val groups = words
@@ -92,8 +98,8 @@ private[html] object Switches:
       .toVector
       .sortBy((id, _) => id)
       .map((id, texts) => s"(?<$id>${texts.mkString("|")})")
-    // One that begins with a letter may stand there in another case.
+    // One that begins with such a character may stand there in another case.
     val starts =
-      if words.exists((_, word) => word.text.headOption.exists(_.isLetter)) then ""
+      if words.exists((_, word) => word.text.headOption.exists(mayHaveCase)) then ""
       else AnyOf.startOf(words.map((_, word) => word.text))
     Option.when(groups.nonEmpty)(Pattern.compile(s"$starts(?:${groups.mkString("|")})", flags))

@@ -75,25 +75,34 @@ final private[html] class Places(expansion: Expansion, length: Int):
 
   /** The tags whose text only their extensions read. */
   def tags: Vector[Problem] =
-    val seen = mutable.HashSet.empty[Tag]
+    val known = mutable.HashMap.empty[Tag, Vector[String]]
     marks
       .heldIn(text)
       .flatMap((at, held) =>
-        unread(held, seen).map(name => Problem(Problem.Kind.NoTag(name), placeAt(at)))
+        unread(held, known).map(name => Problem(Problem.Kind.NoTag(name), placeAt(at)))
       )
       .distinct
 
-  /** The names of such tags in `held`; what stands in several of them is looked at once. */
-  private def unread(held: Held, seen: mutable.Set[Tag]): Vector[String] = held match
-    case Held.OfItem(_)  => Vector.empty
-    case Held.OfTag(tag) =>
-      val name = Attributes.lowered(tag.name)
-      val inside = tag.content
-        .filter(_.contains(Marks.Prefix) && seen.add(tag))
-        .toVector
-        .flatMap(marks.heldIn)
-        .flatMap((_, one) => unread(one, seen))
-      Option.unless(CoreTags.isRead(name))(name).toVector ++ inside
+  /** The names of such tags in `held`, each once. `known` has those of the tags that hold others:
+    * one may stand in many places.
+    */
+  private def unread(held: Held, known: mutable.Map[Tag, Vector[String]]): Vector[String] =
+    held match
+      case Held.OfItem(_)  => Vector.empty
+      case Held.OfTag(tag) =>
+        val name = Attributes.lowered(tag.name)
+        val own = Option.unless(CoreTags.isRead(name))(name).toVector
+        tag.content.filter(_.contains(Marks.Prefix)) match
+          case None          => own
+          case Some(content) =>
+            known.getOrElse(
+              tag, {
+                val inside = marks.heldIn(content).flatMap((_, one) => unread(one, known))
+                val all = (own ++ inside).distinct
+                known(tag) = all
+                all
+              }
+            )
 
 private[html] object Places:
 

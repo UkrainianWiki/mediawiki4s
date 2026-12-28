@@ -15,7 +15,7 @@ final private[html] class SetAside(
     attributes: AttributeFilter
 ):
 
-  private val core = CoreTags(attributes, marks.replaced(_)(_ => Some("")))
+  private val core = CoreTags(attributes, marks.replaced(_)(_ => Some("")), marks.source)
   private val limitsPassed = mutable.LinkedHashSet.empty[String]
   private val made = mutable.HashMap.empty[Tag, TagHtml]
 

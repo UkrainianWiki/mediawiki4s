@@ -12,9 +12,13 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Tag}
 final private[html] case class TagHtml(html: String, isLast: Boolean)
 
 /** The tags of MediaWiki itself, `<nowiki>` and `<pre>` (`ParserCoreTagHooks`). `withoutMarks`
-  * takes the marks out of an attribute.
+  * takes the marks out of an attribute, `source` gives a tag as it is written.
   */
-final private[html] class CoreTags(attributes: AttributeFilter, withoutMarks: String => String):
+final private[html] class CoreTags(
+    attributes: AttributeFilter,
+    withoutMarks: String => String,
+    source: Tag => String
+):
 
   import CoreTags.*
 
@@ -24,7 +28,7 @@ final private[html] class CoreTags(attributes: AttributeFilter, withoutMarks: St
       case "nowiki" =>
         TagHtml(InNowiki.in(content), true)
       case "pre" => TagHtml(preformatted(tag, content), false)
-      case _     => TagHtml(unsupported(content), true)
+      case _     => TagHtml(unsupported(source(tag)), true)
 
   private def preformatted(tag: Tag, content: String): String =
     val written = Attributes.read(tag.attributeText)

@@ -6,7 +6,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<gallery>`, `<ref>`), a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<gallery>`, `<ref>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -15,7 +15,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **Every page of random and hostile text is checked by `HtmlCheck`**, which knows nothing of the module: only tags, attributes and addresses of its own lists, all tags
   closed in order. One page it does not try would fail: a heading inside another that was not closed on its line keeps the mark `data-mw-wikitext`.
 - **The name of an attribute of `{{#tag:pre}}`** must be a name. MediaWiki lets marks and quotes through there, which breaks the tag.
-- **After the limit of 200,000 repaired tags** no more are made, not even a few.
+- **After the limit of 200,000 repaired tags** no formatted text begins again and no paragraph is cut in two, not even a few times. Only the closing of a badly
+  nested tag still makes its copies, a bounded number for each.
 - **Real pages** were compared too: [the note](../../docs/research/2026-12-28-wikitext-html.md).
 
 ## The repair of badly nested tags (`html.tidy`)

@@ -170,7 +170,8 @@ private[wikitext] final class Marks private[expand] (
   private def nowiki(mark: Regex.Match): Option[String] =
     tagOf(mark).filter(_.name.equalsIgnoreCase("nowiki")).map(_.content.getOrElse(""))
 
-  private def source(tag: Tag): String =
+  /** `tag` as a page writes it; it may hold marks of other tags. */
+  def source(tag: Tag): String =
     val attributes = tag.attributes.map(attribute(_, _))
     val opening = s"<${tag.name}${tag.attributeText}${attributes.mkString}"
     tag.content.fold(s"$opening/>")(content => s"$opening>$content${tag.close}")
