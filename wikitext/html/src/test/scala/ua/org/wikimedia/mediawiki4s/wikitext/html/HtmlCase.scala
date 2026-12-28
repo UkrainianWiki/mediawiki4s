@@ -99,7 +99,9 @@ object HtmlCases:
       Heading(heading(0).num.toInt, heading(1).str, heading(2).str)
     val languages = json("languages").arr.toVector.map(one => (one(0).str, one(1).str, one(2).str))
     val isWikimedia = json.obj.get("wikimedia").exists(_.bool)
-    val references = if isWikimedia then ReferenceRules.Wikimedia else ReferenceRules.Default
+    // The wiki that gave the answers has no footnotes in parts, as Wikimedia's wikis have.
+    val references =
+      if isWikimedia then ReferenceRules.Wikimedia.copy(inParts = false) else ReferenceRules.Default
     val hasMagicLinks = json.obj.get("magicLinks").exists(_.bool)
     val written = json("categories").arr.filterNot(one => OfTracking.matches(one(0).str))
     // MediaWiki leaves its own marks in the keys.

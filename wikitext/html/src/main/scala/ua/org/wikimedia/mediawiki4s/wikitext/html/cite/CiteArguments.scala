@@ -19,6 +19,7 @@ final private[html] case class RefArguments(
     encodedName: String,
     follow: Option[String],
     dir: Option[String],
+    isPart: Boolean,
     errors: Vector[CiteError]
 ):
 
@@ -33,9 +34,11 @@ final private[html] case class ListArguments(
 )
 
 /** Reads the attributes of Cite's tags (`Cite\Validator`). `encoded` writes a value so that no step
-  * reads it as wikitext.
+  * reads it as wikitext. `inParts` tells whether the wiki has footnotes in parts, by `details`.
   */
-final private[html] class CiteArguments(encoded: String => String):
+final private[html] class CiteArguments(encoded: String => String, inParts: Boolean):
+
+  private val ofRefs = if inParts then OfRef :+ Details else OfRef
 
   /** Those of a `<ref>` with `text`, which stands in the `<references>` of `list` if in any. */
   def ofRef(tag: Tag, text: Option[String], list: Option[String]): RefArguments =
@@ -61,7 +64,8 @@ final private[html] class CiteArguments(encoded: String => String):
       encoded(name.getOrElse("")),
       follow.filter(isSet),
       dir.filter(_ => isDir),
-      joined(joined(unknown(all, OfRef).toVector, general), ofPlace)
+      inParts && written.get(Details).exists(!isBlank(_)),
+      joined(joined(unknown(all, ofRefs).toVector, general), ofPlace)
     )
 
   private def onPage(name: Option[String], text: Option[String]): Vector[CiteError] =
@@ -97,6 +101,7 @@ final private[html] class CiteArguments(encoded: String => String):
 private[html] object CiteArguments:
 
   private val OfRef = Vector("group", "name", "follow", "dir")
+  private val Details = "details"
   private val OfList = Vector("group", "responsive")
   private val Directions = Set("rtl", "ltr", "auto")
 

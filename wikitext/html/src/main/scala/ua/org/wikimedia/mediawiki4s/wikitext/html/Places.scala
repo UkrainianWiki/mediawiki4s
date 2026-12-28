@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import java.util.Arrays
 
+import scala.collection.immutable.TreeMap
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.Span
@@ -65,9 +66,9 @@ final private[html] class Places(marks: Marks, marked: String, parts: Vector[Pie
     * place. That is the whole page when a step has taken a `[[` away, since the links are found by
     * their order.
     */
-  def of(all: Vector[Met], read: String, first: Int): Vector[Problem] =
+  def of(all: Places.Links, read: String, first: Int): Vector[Problem] =
     val end = first + links(read)
-    val met = all.filter(one => one.link >= first && one.link < end)
+    val met = all.range(first, end).values.flatten.toVector
     if met.isEmpty then Vector.empty
     else
       val links = opens(text)
@@ -110,6 +111,11 @@ final private[html] class Places(marks: Marks, marked: String, parts: Vector[Pie
             )
 
 private[html] object Places:
+
+  /** What was met in the links of a page, by their numbers. */
+  type Links = TreeMap[Int, Vector[Met]]
+
+  def byLink(all: Vector[Met]): Links = TreeMap.from(all.groupBy(_.link))
 
   /** How many `[[` `text` has. */
   def links(text: String): Int = opens(text).length

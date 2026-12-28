@@ -18,6 +18,28 @@ pages that are linked to, so nearly all links are red. The HTML was compared byt
 - 1 has a link to the main page, the one page that the container has.
 - 1 has a file in the name of a file, of which the cut left the outer one.
 
+## Pages with their footnotes, MediaWiki 1.47 in a container
+
+The same 23,563 pages once more, with their footnotes (step 5). Now each side expanded the page itself, with its templates and modules, since a footnote's text is read only
+where its list stands. Files, links to special pages and all tags but `<ref>`, `<references>`, `<nowiki>` and `<pre>` were cut out after the expansion, so that the footnotes
+keep their order. On both sides `{{REVISIONID}}` was 1, and the module of citations did without `mw.site.interwikiMap` and the table on Commons, which this library does not have yet: without that
+the citations of `Cite web` would have stopped most pages. The container has no Wikidata.
+
+**149 of 23,563 pages differ; 15,912 of all have footnotes.** Of the 1,650 lists six differ, and only by a category.
+
+| pages | cause |
+| ---: | --- |
+| 97 | a module fails for want of Wikidata, and MediaWiki makes the class of its notice of the whole trace: on 52 pages only that class differs, on 45 a template compares two notices |
+| 28 | told as problems: a date in Russian, German or another language without rules here (27), and a message that the source does not know |
+| 8 | a category of MediaWiki's own maintenance: too large templates, a title that is not shown |
+| 6 | a module draws a random number for the name of a footnote |
+| 5 | MediaWiki's running number of a tag's mark, which a module put into an address |
+| 3 | the capitals of `ß` and of Georgian letters, as above |
+| 1 | the main page, as above |
+| 1 | the mark of a `<templatestyles>` in the name of a footnote, a tag that the module does not read yet |
+
+Of 63,000 random pages of footnotes one differs, by the blank in a heading inside an unclosed one, as below.
+
 ## Real lists, the wiki itself
 
 100 of the lists, chosen by a seed, went to `action=parse` of the Ukrainian Wikipedia as text, cut in the same way, one at a time. Our side had the wiki's own site info, words,

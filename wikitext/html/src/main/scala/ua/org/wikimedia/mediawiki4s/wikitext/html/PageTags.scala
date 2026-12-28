@@ -19,10 +19,13 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
     page.source
   )
   private val texts = ReferenceTexts(page, site)
-  private val arguments = CiteArguments(texts.encoded)
+  private val arguments = CiteArguments(texts.encoded, rules.inParts)
 
   /** What stands for each tag in the page. */
   private val results = IdentityHashMap[Tag, Vector[Part]]
+
+  /** The prints of what tags and items show, and of the texts that were compared. */
+  private val prints = IdentityHashMap[AnyRef, TextPrint]
 
   // One thread expands one page.
   // scalafix:off DisableSyntax.var
@@ -71,6 +74,7 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
 
   private def ref(tag: Tag): Vector[Part] =
     val used = arguments.ofRef(tag, tag.content, state.list)
+    if used.isPart then page.tell(Problem.Kind.NoTag(Ref))
     val text = tag.content.filterNot(CiteArguments.isBlank).map(TagText.of(tag, _))
     if state.list.isDefined then
       defined(used, text)
@@ -162,11 +166,28 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
   /** Whether two texts show the same, though the marks of their tags differ. */
   private def isSame(one: TagText, other: TagText): Boolean =
     one.text == other.text ||
-      (one.hasMarks || other.hasMarks) && unmarked(one) == unmarked(other)
+      (one.hasMarks || other.hasMarks) && printOf(one) == printOf(other)
 
-  private def unmarked(text: TagText): String =
-    page.unmarked(text.text): tag =>
-      Option.unless(isRead(Attributes.lowered(tag.name)))(core.html(tag).html)
+  /** That of `text` with what its tags show. They may show far more than the page has: a template
+    * may put one tag in many places.
+    */
+  private def printOf(text: TagText): TextPrint =
+    kept(text):
+      page
+        .partsOf(text.text)
+        .foldLeft(TextPrint.Empty): (before, part) =>
+          before ++ part.fold(TextPrint.of, printOf(_, _))
+
+  private def printOf(mark: String, held: Marks.Held): TextPrint = held match
+    case Marks.Held.OfItem(html) => kept(html)(TextPrint.of(html))
+    case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)
+    case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
+
+  private def kept(what: AnyRef)(print: => TextPrint): TextPrint =
+    Option(prints.get(what)).getOrElse:
+      val made = print
+      prints.put(what, made): Unit
+      made
 
   /** Makes the lists of the groups that have none. */
   def ended(): Unit =

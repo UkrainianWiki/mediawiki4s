@@ -61,8 +61,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
 
   "A problem of a link" should "have the call that gave the link" in {
     told("{{A}} {{Links}} {{A}}") shouldBe Vector(
-      NoFile(FileName("C.jpg")) -> "{{Links}}",
-      PageNotKnown(PageTitle("Y")) -> "{{Links}}"
+      PageNotKnown(PageTitle("Y")) -> "{{Links}}",
+      NoFile(FileName("C.jpg")) -> "{{Links}}"
     )
   }
 

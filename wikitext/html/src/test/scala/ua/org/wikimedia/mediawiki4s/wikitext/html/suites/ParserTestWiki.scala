@@ -100,7 +100,8 @@ object ParserTestWiki:
       case (s"MediaWiki:$key", text) => s"${key.head.toLower}${key.tail.replace(' ', '_')}" -> text
     val site = wiki.site.copy(messages = wiki.site.messages ++ messages)
     // The runner has them in columns, as Cite's own setting is.
-    val references = ReferenceRules(one.settings.get(Responsive).forall(_ == "true"))
+    val references =
+      ReferenceRules(one.settings.get(Responsive).forall(_ == "true"), inParts = false)
     HtmlRenderer(site, PageRules(wiki.links, references), source)
       .render(title, one.text, Now)
 

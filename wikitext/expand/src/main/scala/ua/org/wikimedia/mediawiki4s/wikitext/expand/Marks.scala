@@ -127,6 +127,19 @@ private[wikitext] final class Marks private[expand] (
         mark => Matcher.quoteReplacement(heldBy(mark).flatMap(put).getOrElse(mark.matched))
       )
 
+  /** `text` cut at its marks; one that stands for nothing is text. */
+  private[wikitext] def partsOf(text: String): Vector[Either[String, (String, Held)]] =
+    if !text.contains(Prefix) then Vector(Left(text))
+    else
+      val found =
+        Mark.findAllMatchIn(text).flatMap(mark => heldBy(mark).map(mark -> _)).toVector
+      val starts = found.map((mark, _) => mark.start) :+ text.length
+      val ends = 0 +: found.map((mark, _) => mark.end)
+      val between = ends.zip(starts).map((from, until) => Left(text.substring(from, until)))
+      between.head +: found
+        .zip(between.tail)
+        .flatMap { case ((mark, held), after) => Vector(Right(mark.matched -> held), after) }
+
   /** What stands behind the marks in `text`, with the place of each. */
   private[wikitext] def heldIn(text: String): Vector[(Int, Held)] =
     if !text.contains(Prefix) then Vector.empty
