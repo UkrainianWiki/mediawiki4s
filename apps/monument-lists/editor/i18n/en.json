@@ -369,6 +369,7 @@
 	"review-stops": "Saving is off: {{PLURAL:$1|$1 error|$1 errors}} to mend first.",
 	"review-warnings": "{{PLURAL:$1|$1 warning|$1 warnings}}; they do not stop the save.",
 	"review-go": "Go to the row",
+	"review-blank": "{{PLURAL:$1|$1 new row is|$1 new rows are}} empty and will not be saved.",
 	"review-unfinished": "{{PLURAL:$1|$1 wikitext is|$1 wikitexts are}} not applied and will not be saved. The text is kept.",
 	"review-unfinished-lost": "{{PLURAL:$1|$1 of them is of a row that is|$1 of them are of rows that are}} gone; copy it above the table.",
 	"review-new": "new row",

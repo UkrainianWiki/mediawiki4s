@@ -369,6 +369,7 @@
 	"review-stops": "$1: the number.",
 	"review-warnings": "$1: the number.",
 	"review-go": "Button beside a row named in the window.",
+	"review-blank": "$1: the number of new rows in which nothing is written. Below stands each, with a button that leads to it.",
 	"review-unfinished": "$1: the number of rows whose wikitext is being written.",
 	"review-unfinished-lost": "$1: the number.",
 	"review-new": "Mark of a row in the list of changes.",

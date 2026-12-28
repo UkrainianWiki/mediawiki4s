@@ -327,6 +327,23 @@ describe('the toolbar', () => {
   const names = (editor: Awaited<ReturnType<typeof openEditor>>['editor']) =>
     rows(editor).map((_, at) => cell(editor, at, 'Name').text())
 
+  test('finds rows by the whole name of their template, or by its beginning after brackets', async () => {
+    const mixed = `${listOf(row('01-001', 'Row of oaks'), row('01-002', 'Church'))}{{Old row\n| ID = 01-003\n}}\n`
+    const templates = { ...config.templates, row: ['Row', 'Old row'] }
+    const { editor } = await openEditor(mixed, { settings: { ...config, templates } })
+    const search = editor.find('input[type="search"]')
+    const found = async (sought: string) => {
+      await search.setValue(sought)
+      return rows(editor).length
+    }
+    expect(await found('old row')).toBe(1)
+    expect(await found('{{Old')).toBe(1)
+    expect(await found('{{Row')).toBe(2)
+    // A part of the name finds by the values alone.
+    expect(await found('row of')).toBe(1)
+    expect(await found('old')).toBe(0)
+  })
+
   test('searches the values of the rows', async () => {
     const { editor } = await openEditor(text)
     await editor.find('input[type="search"]').setValue('CHUR')

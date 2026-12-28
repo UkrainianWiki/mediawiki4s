@@ -213,9 +213,9 @@ test('a wiki that is too busy to save is said to be so', async () => {
   expect(shownText()).not.toContain('refused the edit')
 })
 
-test('a new row with nothing filled is found by being there', async () => {
+test('a new row is found on the page', async () => {
   const { list } = await lostSave(l => {
-    l.addAtEnd(0)
+    l.setValues(l.addAtEnd(0)!, [['name', 'Kiln']])
   })
   await readAgain(list)
   expect(shownText()).toContain(saved)

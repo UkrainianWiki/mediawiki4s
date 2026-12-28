@@ -20,7 +20,7 @@ import {
 } from '../wiki/pages.ts'
 import { takesAt, type applyChanges, type Change, type Layout, type Place, type Source } from '../wikitext/change.ts'
 import { mendedText, type Mend } from '../wikitext/mend.ts'
-import { readPage, type Page, type Span } from '../wikitext/page.ts'
+import { readPage, writtenName, type Page, type Span } from '../wikitext/page.ts'
 import type { Conflict } from '../wikitext/reapply.ts'
 import {
   arrivalOf,
@@ -59,12 +59,15 @@ import type { Apart, Group, Kept } from './record.ts'
 import {
   addRow,
   indexOf,
+  isBlank,
   keyOf,
   moveRow,
   removeRow,
   restoreRow,
   setValue,
   withField,
+  settled,
+  worthSaving,
   type Entry,
   type Sheet
 } from './rows.ts'
@@ -337,7 +340,7 @@ export function useList(
     for (const { revision, conflict } of pending.value) {
       held.set(revision, [...(held.get(revision) ?? []), conflict.change])
     }
-    const own = afterSave.value ? { entries: [], mends: [] } : { entries: entries.value, mends: mends.value }
+    const own = afterSave.value ? { entries: [], mends: [] } : { entries: meant.value, mends: mends.value }
     const kept = store.write({
       ...(base.value && { title: base.value.revision.title }),
       revision: base.value?.revision.id ?? 0,
@@ -384,7 +387,7 @@ export function useList(
         revision: current.revision.id,
         page: current.read,
         mends: afterSave.value ? [] : mends.value,
-        changes: afterSave.value ? [] : entries.value.map(entry => entry.change)
+        changes: afterSave.value ? [] : changes.value
       }
       return {
         groups: [...conflicted, own],
@@ -406,7 +409,8 @@ export function useList(
     return {
       groups: [...stored.held, stored].map(({ revision, changes, mends }) => ({
         revision,
-        changes,
+        // An older version kept new rows with nothing in them too.
+        changes: changes.filter(change => !isBlank(change)),
         ...(mends && { mends })
       })),
       sent: text === undefined ? undefined : { revision, ...about, text },
@@ -769,7 +773,13 @@ export function useList(
     nextKey += page.rows.length
     const carried = reapplyGroups(sheet, read, config, written, newKey, saved)
     const { entries, pending, mends } = carried
-    put({ base: { ...carried.sheet, revision, read: page }, entries, pending, mends })
+    put({
+      base: { ...carried.sheet, revision, read: page },
+      // A kept move may have been past a row that is not there now.
+      entries: settled(carried.sheet, entries),
+      pending,
+      mends
+    })
     lost.value = [...before, ...carried.lost]
     origins = carried.origins
     versionsUnused.value = carried.versionsUnused
@@ -788,11 +798,17 @@ export function useList(
     return all.some(row => row.removed) ? all.filter(row => !row.removed) : all
   })
   const tables = computed(() => (base.value?.page.tables ?? []).map(({ heading }) => ({ heading })))
-  const changes = computed(() => entries.value.map(entry => entry.change))
+  /** What a save writes, which leaves out the new rows with nothing in them. */
+  const meant = computed(() => (base.value ? worthSaving(base.value, entries.value) : entries.value))
+  const changes = computed(() => meant.value.map(entry => entry.change))
+  /** The keys of the new rows with nothing in them. */
+  const blank = computed(
+    () => new Set(entries.value.flatMap(({ change, key }) => (isBlank(change) ? [key!] : [])))
+  )
   const conflicts = computed(() => pending.value.map(p => p.conflict))
   const revision = computed(() => base.value?.revision)
   /** The changes of the person still to be saved: those of rows and those of the text. */
-  const count = computed(() => (afterSave.value ? 0 : entries.value.length + mends.value.length))
+  const count = computed(() => (afterSave.value ? 0 : meant.value.length + mends.value.length))
 
   const unapplied = computed((): Unapplied[] => [
     ...apart.value.map(what => ({ what, newer: false })),
@@ -803,7 +819,7 @@ export function useList(
 
   const findings = computed(() =>
     base.value
-      ? findingsOf(base.value, rows.value, entries.value, written, config, known.value)
+      ? findingsOf(base.value, rows.value, meant.value, written, config, known.value)
       : []
   )
 
@@ -1341,14 +1357,21 @@ export function useList(
     return span ? page!.text.slice(span.start, span.end) : ''
   }
 
+  /** The name of the template that a row of the page is written with; '' for a new one. */
+  function template(row: number | undefined): string {
+    const page = base.value?.page
+    const read = row === undefined ? undefined : page?.rows[row]
+    return read ? writtenName(page!.text, read) : ''
+  }
+
   const wikiMsg = messagesIn(() => config.lang)
 
   /** The proposed summary, without what a save adds to it. */
   function summary(): string {
     const sheet = base.value
     // With nothing but conflicts there is nothing done to tell of.
-    if (!sheet || entries.value.length + mends.value.length === 0) return ''
-    const edited = editedRows(sheet, rows.value, entries.value, config.idFields)
+    if (!sheet || meant.value.length + mends.value.length === 0) return ''
+    const edited = editedRows(sheet, rows.value, meant.value, config.idFields)
     const label = (name: string): string => labelOf(config, name, config.lang)
     return summaryOf(edited, wikiMsg, label, config.lang)
   }
@@ -1389,7 +1412,7 @@ export function useList(
       summary: full,
       account: shown?.account,
       made: madeOf(changes.value, mends.value),
-      left: leftOf(sheet.read, sheet, entries.value, mends.value, text, config),
+      left: leftOf(sheet.read, sheet, meant.value, mends.value, text, config),
       items: itemsOf(sheet.page, changes.value, config),
       ids: changedIds(sheet.read, sheet, changes.value, text, config)
     }
@@ -1483,6 +1506,7 @@ export function useList(
     versionsUnused,
     known,
     count,
+    blank,
     lost,
     dismiss,
     drafts,
@@ -1518,6 +1542,7 @@ export function useList(
     diff,
     original,
     wikitext,
+    template,
     offset,
     summary,
     save,

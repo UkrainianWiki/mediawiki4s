@@ -103,7 +103,7 @@ const orderOf = (sheet: Sheet, entries: Entry[]): string =>
  * it was taken past has moved or gone: written, it would put the row after itself. The removed rows
  * count where they stand, so that a row seen beyond one stays moved.
  */
-function settled(sheet: Sheet, entries: Entry[]): Entry[] {
+export function settled(sheet: Sheet, entries: Entry[]): Entry[] {
   const seen = (list: Entry[]): string =>
     JSON.stringify(layout(sheet, list, true).map(table => table.map(s => s.row ?? `+${s.entry.key}`)))
   const idle = entries.find(
@@ -186,6 +186,19 @@ export function moveRow(
   // A row put back where it was read is not moved.
   if (!added && orderOf(sheet, next) === orderOf(sheet, without)) next = without
   return orderOf(sheet, next) === orderOf(sheet, entries) ? entries : settled(sheet, next)
+}
+
+/** Whether a new row has nothing in it, so that there is nothing to save of it. */
+export const isBlank = (change: Change): boolean =>
+  change.kind === 'add' && change.values.every(([, value]) => trimmed(value) === '')
+
+/**
+ * The entries that a save writes: a new row with nothing in it stays on the screen alone, and so
+ * does a move that only took a row past such a one.
+ */
+export function worthSaving(sheet: Sheet, entries: Entry[]): Entry[] {
+  if (!entries.some(({ change }) => isBlank(change))) return entries
+  return settled(sheet, entries.filter(({ change }) => !isBlank(change)))
 }
 
 export function removeRow(sheet: Sheet, entries: Entry[], key: number): Entry[] {

@@ -133,13 +133,18 @@ export function reviewOf(list: Reviewed, config: ListConfig): ReviewItem[] {
   const written = list.written()
   if (!written) return []
   const { read, page, mends } = written
-  const rows = list.listed.value
+  // A new row with nothing in it is not saved.
+  const rows = list.listed.value.filter(
+    view => !view.added || [...view.values.values()].some(value => value !== '')
+  )
   const named = (row: RowView): Named => ({ key: row.key, ...namesOf(row.values, config) })
   const order = config.fields.map(field => field.name)
   const rank = (field: string): number => order.indexOf(field)
   const byRank = (a: FieldChange, b: FieldChange): number => rank(a.field) - rank(b.field)
   const sets = new Map<number, FieldChange[]>()
+  const moves = new Set<number>()
   for (const change of list.changes.value) {
+    if (change.kind === 'move') moves.add(change.row)
     if (change.kind !== 'set') continue
     const { row, field, from, to } = change
     const of = sets.get(row)
@@ -161,7 +166,8 @@ export function reviewOf(list: Reviewed, config: ListConfig): ReviewItem[] {
   const items: { at: number; item: ReviewItem }[] = []
 
   rows.forEach((view, at) => {
-    const how = view.added ? 'new' : view.removed ? 'removed' : view.moved ? 'moved' : 'changed'
+    const isMoved = view.row !== undefined && moves.has(view.row)
+    const how = view.added ? 'new' : view.removed ? 'removed' : isMoved ? 'moved' : 'changed'
     if (how === 'new') {
       const fields = [...view.values]
         .filter(([, value]) => value !== '')

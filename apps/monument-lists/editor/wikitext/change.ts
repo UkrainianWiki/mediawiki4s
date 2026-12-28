@@ -5,6 +5,7 @@ import {
   readPage,
   templateNames,
   valueOf,
+  writtenName,
   type Page,
   type Param,
   type Row,
@@ -24,7 +25,7 @@ export type Change =
   | { kind: 'delete'; row: number; source: Source }
   | { kind: 'move'; row: number; after: Place; table: number; source: Source }
 
-/** The name new rows are written with, and the order of fields. */
+/** The name new rows are written with on a page without rows, and the order of fields. */
 export interface Layout {
   rowTemplate: string
   order: string[]
@@ -206,6 +207,8 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
     }
   }
 
+  const nameBy = (change: Add, at: number): string | undefined =>
+    nameNear(page, changes, moves, deleted, change, at)
   const usedSpots = new Set<number>()
   for (const change of changes) {
     if (change.kind !== 'add' && change.kind !== 'move') continue
@@ -216,7 +219,7 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
     const { spot, anchor } = spotOf(page, change)
     const written =
       change.kind === 'add'
-        ? newRow(page, change, anchor, layout, eol)
+        ? newRow(page, change, anchor, nameBy(change, spot.at) ?? layout.rowTemplate, eol)
         : { ...rewritten[change.row]!, index: change.row }
     // At the very end of a text whose last line goes, no line end is left to add.
     const onGoneLine =
@@ -549,7 +552,7 @@ function newRow(
   page: Page,
   change: Add,
   anchor: Row | undefined,
-  layout: Layout,
+  name: string,
   eol: string
 ): Rewritten {
   const names = new Set<string>()
@@ -564,9 +567,45 @@ function newRow(
   const form = formNear(page, anchor, eol)
   const written = values.map(([name, value]) => parameter(form.spacing(name), name, value))
   return {
-    text: `{{${layout.rowTemplate}${written.join('')}${form.close}}}`,
+    text: `{{${name}${written.join('')}${form.close}}}`,
     params: values
   }
+}
+
+/**
+ * The name that the row before the new one is written with, else the first one after it, in the
+ * order that the rows will have: a list may use any of its templates' names, and a new row is to
+ * look like its neighbours. Where no row is left, one that goes gives its name.
+ */
+function nameNear(
+  page: Page,
+  changes: Change[],
+  moves: Map<number, Move>,
+  deleted: Set<number>,
+  add: Add,
+  at: number
+): string | undefined {
+  const templateOf = templateNames(page.templates)
+  const own = changes.indexOf(add)
+  const placed = page.rows.map(row => {
+    const move = deleted.has(row.index) ? undefined : moves.get(row.index)
+    if (!move) return { row, start: row.span.start, isBefore: row.span.start < at }
+    // Rows put at one place are written in the order of the changes.
+    const { at: start } = spotOf(page, move).spot
+    return { row, start, isBefore: start < at || (start === at && changes.indexOf(move) < own) }
+  })
+  // The sort keeps the order of equals: what is put before a row that stays comes first.
+  const rank = ({ row }: { row: Row }): number =>
+    moves.has(row.index) ? changes.indexOf(moves.get(row.index)!) : changes.length
+  placed.sort((a, b) => a.start - b.start || rank(a) - rank(b))
+  const nameIn = (rows: typeof placed): string | undefined => {
+    const names = (side: typeof placed): string[] =>
+      side.map(({ row }) => writtenName(page.text, row)).filter(name => templateOf(name) === 'row')
+    return (
+      names(rows.filter(one => one.isBefore)).at(-1) ?? names(rows.filter(one => !one.isBefore))[0]
+    )
+  }
+  return nameIn(placed.filter(({ row }) => !deleted.has(row.index))) ?? nameIn(placed)
 }
 
 /** The text of the row with the replacements in it, which are told by their place in the page. */
