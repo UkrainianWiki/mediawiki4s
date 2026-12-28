@@ -106,9 +106,25 @@ lazy val wikitextLua = project
     )
   )
 
+// The HTML of a page, made of its expanded text as MediaWiki's classic parser makes it; its specs
+// read cases in JSON.
+lazy val wikitextHtml = project
+  .in(file("wikitext/html"))
+  .dependsOn(wikitextExpand % "compile->compile;test->test", wikitextCore % "test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-html",
+    description := "The HTML of a wikitext page made without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 lazy val wikitext = project
   .in(file("wikitext"))
-  .aggregate(wikitextCore, wikitextExpand, wikitextLua)
+  .aggregate(wikitextCore, wikitextExpand, wikitextLua, wikitextHtml)
   .settings(compatNotPublished, publish / skip := true)
 
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
@@ -414,6 +430,7 @@ lazy val examples = project
     wikitextCore,
     wikitextExpand,
     wikitextLua,
+    wikitextHtml,
     dumpsCategories,
     dumpsHistory,
     dumpsPages,

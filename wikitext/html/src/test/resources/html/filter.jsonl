@@ -1,0 +1,292 @@
+{"id":"tags-1","text":"<b>a</b>","filtered":"<b>a</b>"}
+{"id":"tags-2","text":"<B>a</b>","filtered":"<b>a</b>"}
+{"id":"tags-3","text":"<script>a</script>","filtered":"&lt;script&gt;a&lt;/script&gt;"}
+{"id":"tags-4","text":"<a href=\"x\">a</a>","filtered":"&lt;a href=\"x\"&gt;a&lt;/a&gt;"}
+{"id":"tags-5","text":"<b","filtered":"&lt;b"}
+{"id":"tags-6","text":"<b a","filtered":"&lt;b a"}
+{"id":"tags-7","text":"b > a < c","filtered":"b &gt; a &lt; c"}
+{"id":"tags-8","text":"<b/>","filtered":"<b>"}
+{"id":"tags-9","text":"<b />","filtered":"<b>"}
+{"id":"tags-10","text":"<li/>a","filtered":"<li></li>a"}
+{"id":"tags-11","text":"<br/>","filtered":"<br/>"}
+{"id":"tags-12","text":"<br>","filtered":"<br>"}
+{"id":"tags-13","text":"</br>","filtered":"</br>"}
+{"id":"tags-14","text":"</br/>","filtered":"</br/>"}
+{"id":"tags-15","text":"<td/>a","filtered":"<td>a"}
+{"id":"tags-16","text":"<hr / >","filtered":"<hr>"}
+{"id":"tags-17","text":"<b/ >","filtered":"<b>"}
+{"id":"tags-18","text":"<bx>","filtered":"&lt;bx&gt;"}
+{"id":"tags-19","text":"<b\u000b>","filtered":"<b>"}
+{"id":"tags-20","text":"<b\r>","filtered":"<b>"}
+{"id":"tags-21","text":"<b\f>","filtered":"<b>"}
+{"id":"tags-22","text":"<b\u0000>","filtered":"<b>"}
+{"id":"tags-23","text":"<b;>","filtered":"&lt;b;&gt;"}
+{"id":"tags-24","text":"<1>","filtered":"&lt;1&gt;"}
+{"id":"tags-25","text":"< b>","filtered":"&lt; b&gt;"}
+{"id":"tags-26","text":"</ b>","filtered":"&lt;/ b&gt;"}
+{"id":"tags-27","text":"<//b>","filtered":"&lt;//b&gt;"}
+{"id":"tags-28","text":"</b id=a>","filtered":"</b id=\"a\">"}
+{"id":"tags-29","text":"<b<i>>","filtered":"&lt;b<i>&gt;"}
+{"id":"tags-30","text":"<b><","filtered":"<b>&lt;"}
+{"id":"tags-31","text":"<>","filtered":"&lt;&gt;"}
+{"id":"tags-32","text":"</>","filtered":"&lt;/&gt;"}
+{"id":"tags-33","text":"<b>>","filtered":"<b>&gt;"}
+{"id":"tags-34","text":"<tbody>","filtered":"&lt;tbody&gt;"}
+{"id":"tags-35","text":"<caption>","filtered":"<caption>"}
+{"id":"tags-36","text":"<col>","filtered":"&lt;col&gt;"}
+{"id":"tags-37","text":"<button>","filtered":"&lt;button&gt;"}
+{"id":"tags-38","text":"<img src=x onerror=y>","filtered":"&lt;img src=x onerror=y&gt;"}
+{"id":"tags-39","text":"<ins>a</ins>","filtered":"<ins>a</ins>"}
+{"id":"tags-40","text":"<del cite=a datetime=b foo=c>","filtered":"<del cite=\"a\" datetime=\"b\">"}
+{"id":"tags-41","text":"<unknown/>","filtered":"&lt;unknown/&gt;"}
+{"id":"tags-42","text":"<style>a</style>","filtered":"&lt;style&gt;a&lt;/style&gt;"}
+{"id":"tags-43","text":"<svg/onload=a>","filtered":"&lt;svg/onload=a&gt;"}
+{"id":"tags-44","text":"<b id=a/>","filtered":"<b id=\"a\">"}
+{"id":"tags-45","text":"<b id=\"a\"/>","filtered":"<b id=\"a\">"}
+{"id":"tags-46","text":"<p/>a","filtered":"<p>a"}
+{"id":"tags-47","text":"<div/>a","filtered":"<div>a"}
+{"id":"tags-48","text":"<span/>","filtered":"<span>"}
+{"id":"tags-49","text":"<dt/>","filtered":"<dt></dt>"}
+{"id":"tags-50","text":"<meta/>","filtered":"&lt;meta/&gt;"}
+{"id":"tags-51","text":"<rtc>a","filtered":"<rtc>a"}
+{"id":"tags-52","text":"<bdo dir=rtl>a</bdo>","filtered":"<bdo dir=\"rtl\">a</bdo>"}
+{"id":"tags-53","text":"<q cite=\"a\">b</q>","filtered":"<q cite=\"a\">b</q>"}
+{"id":"comments-1","text":"a<!-- b -->c","filtered":"ac"}
+{"id":"comments-2","text":"a\n<!-- b -->\nc","filtered":"a\nc"}
+{"id":"comments-3","text":"a\n  <!-- b -->  \nc","filtered":"a\nc"}
+{"id":"comments-4","text":"a <!-- b --> c","filtered":"a  c"}
+{"id":"comments-5","text":"<!-- a -->\nb","filtered":"\nb"}
+{"id":"comments-6","text":"a\n<!-- b -->","filtered":"a\n"}
+{"id":"comments-7","text":"<!-- a","filtered":"&lt;!-- a"}
+{"id":"comments-8","text":"a<!<!-- b -->-- c -->d","filtered":"ad"}
+{"id":"comments-9","text":"\n<!-- a -->\n<!-- b -->\n","filtered":"\n"}
+{"id":"comments-10","text":"\n<!-- a --> <!-- b -->\nc","filtered":"\nc"}
+{"id":"comments-11","text":"<!---->a","filtered":"a"}
+{"id":"comments-12","text":"<!--->a","filtered":"&lt;!---&gt;a"}
+{"id":"comments-13","text":"<!-- a --!>b-->c","filtered":"c"}
+{"id":"comments-14","text":"<b <!-- a --> id=x>c","filtered":"<b id=\"x\">c"}
+{"id":"comments-15","text":" <!-- a -->\nb","filtered":" \nb"}
+{"id":"elements-1","text":"<b id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<b id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-2","text":"<bdi id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<bdi id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-3","text":"<del id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<del id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" cite=\"x\" datetime=\"x\">"}
+{"id":"elements-4","text":"<i id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<i id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-5","text":"<ins id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<ins id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" cite=\"x\" datetime=\"x\">"}
+{"id":"elements-6","text":"<u id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<u id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-7","text":"<font id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<font id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" size=\"x\" color=\"x\" face=\"x\">"}
+{"id":"elements-8","text":"<big id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<big id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-9","text":"<small id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<small id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-10","text":"<sub id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<sub id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-11","text":"<sup id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<sup id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-12","text":"<h1 id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<h1 id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\">"}
+{"id":"elements-13","text":"<h6 id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<h6 id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\">"}
+{"id":"elements-14","text":"<cite id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<cite id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-15","text":"<code id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<code id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-16","text":"<em id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<em id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-17","text":"<s id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<s id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-18","text":"<strike id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<strike id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-19","text":"<strong id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<strong id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-20","text":"<tt id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<tt id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-21","text":"<var id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<var id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-22","text":"<div id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<div id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\">"}
+{"id":"elements-23","text":"<center id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<center id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-24","text":"<blockquote id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<blockquote id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" cite=\"x\">"}
+{"id":"elements-25","text":"<ol id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<ol id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" type=\"x\" start=\"x\" reversed=\"x\">"}
+{"id":"elements-26","text":"<ul id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<ul id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" type=\"x\">"}
+{"id":"elements-27","text":"<dl id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<dl id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-28","text":"<table id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<table id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\" width=\"x\" summary=\"x\" border=\"x\" frame=\"x\" rules=\"x\" cellspacing=\"x\" cellpadding=\"x\" bgcolor=\"x\">"}
+{"id":"elements-29","text":"<caption id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<caption id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\">"}
+{"id":"elements-30","text":"<pre id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<pre id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" width=\"x\">"}
+{"id":"elements-31","text":"<ruby id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<ruby id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-32","text":"<rb id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<rb id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-33","text":"<rp id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<rp id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-34","text":"<rt id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<rt id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-35","text":"<rtc id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<rtc id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-36","text":"<p id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<p id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\">"}
+{"id":"elements-37","text":"<span id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<span id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-38","text":"<abbr id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<abbr id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-39","text":"<dfn id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<dfn id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-40","text":"<kbd id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<kbd id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-41","text":"<samp id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<samp id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-42","text":"<data id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<data id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" value=\"x\">"}
+{"id":"elements-43","text":"<time id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<time id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" datetime=\"x\">"}
+{"id":"elements-44","text":"<mark id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<mark id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-45","text":"<br id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<br id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" clear=\"x\">"}
+{"id":"elements-46","text":"<wbr id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<wbr id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-47","text":"<hr id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<hr id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" width=\"x\">"}
+{"id":"elements-48","text":"<li id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<li id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" type=\"x\" value=\"x\">"}
+{"id":"elements-49","text":"<dt id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<dt id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-50","text":"<dd id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<dd id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"elements-51","text":"<tr id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<tr id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\" bgcolor=\"x\" valign=\"x\">"}
+{"id":"elements-52","text":"<td id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<td id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\" width=\"x\" bgcolor=\"x\" abbr=\"x\" axis=\"x\" headers=\"x\" scope=\"x\" rowspan=\"x\" colspan=\"x\" nowrap=\"x\" height=\"x\" valign=\"x\">"}
+{"id":"elements-53","text":"<th id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<th id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" align=\"x\" width=\"x\" bgcolor=\"x\" abbr=\"x\" axis=\"x\" headers=\"x\" scope=\"x\" rowspan=\"x\" colspan=\"x\" nowrap=\"x\" height=\"x\" valign=\"x\">"}
+{"id":"elements-54","text":"<q id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<q id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\" cite=\"x\">"}
+{"id":"elements-55","text":"<bdo id=x class=x style=x lang=x dir=x title=x tabindex=0 aria-hidden=x role=x about=x property=x itemprop=x align=x width=x cite=x type=x start=x value=x reversed=x datetime=x clear=x summary=x border=x frame=x rules=x cellspacing=x cellpadding=x bgcolor=x size=x color=x face=x abbr=x axis=x headers=x scope=x rowspan=x colspan=x nowrap=x height=x valign=x href=x src=x name=x content=x span=x background=x>","filtered":"<bdo id=\"x\" class=\"x\" style=\"x\" lang=\"x\" dir=\"x\" title=\"x\" tabindex=\"0\" aria-hidden=\"x\" role=\"x\" about=\"x\" property=\"x\" itemprop=\"x\">"}
+{"id":"attributes-1","text":"<b id=a id=b title=c>","filtered":"<b id=\"b\" title=\"c\">"}
+{"id":"attributes-2","text":"<b ID=\"A\">","filtered":"<b id=\"A\">"}
+{"id":"attributes-3","text":"<b id=\"a b\tc\">","filtered":"<b id=\"a&#95;b&#95;c\">"}
+{"id":"attributes-4","text":"<b id=\"\">","filtered":"<b>"}
+{"id":"attributes-5","text":"<b id=\" \">","filtered":"<b>"}
+{"id":"attributes-6","text":"<b id=\"a&#10;b\">","filtered":"<b id=\"a&#95;b\">"}
+{"id":"attributes-7","text":"<b id='a\"b'>","filtered":"<b id=\"a&quot;b\">"}
+{"id":"attributes-8","text":"<b title=\"a'b''c\">","filtered":"<b title=\"a&#039;b&#039;&#039;c\">"}
+{"id":"attributes-9","text":"<b title=\"a\n  b\">","filtered":"<b title=\"a b\">"}
+{"id":"attributes-10","text":"<b title=' a '>","filtered":"<b title=\"a\">"}
+{"id":"attributes-11","text":"<b title=\"[[a]] {{b}} | __c__\">","filtered":"<b title=\"&#91;&#91;a&#93;&#93; &#123;&#123;b&#125;&#125; &#124; &#95;&#95;c&#95;&#95;\">"}
+{"id":"attributes-12","text":"<b title=\"ISBN 1 RFC 2 PMID 3\">","filtered":"<b title=\"&#73;SBN 1 &#82;FC 2 &#80;MID 3\">"}
+{"id":"attributes-13","text":"<b title=\"＿＿TOC＿＿\">","filtered":"<b title=\"&#xFF3F;&#xFF3F;TOC&#xFF3F;&#xFF3F;\">"}
+{"id":"attributes-14","text":"<b title=\"http://a MAILTO:b // c:\">","filtered":"<b title=\"http&#58;//a MAILTO&#58;b // c:\">"}
+{"id":"attributes-15","text":"<b title=\"a<b\">c</b>","filtered":"&lt;b title=\"a&lt;b\"&gt;c</b>"}
+{"id":"attributes-16","text":"<b title=a>b>","filtered":"<b title=\"a\">b&gt;"}
+{"id":"attributes-17","text":"<b title=\"a>b\">","filtered":"<b title=\"a\">b\"&gt;"}
+{"id":"attributes-18","text":"<b title=&lt;a&gt;>","filtered":"<b title=\"&lt;a&gt;\">"}
+{"id":"attributes-19","text":"<b title=\"&amp;amp;\">","filtered":"<b title=\"&amp;amp;\">"}
+{"id":"attributes-20","text":"<b title=\"&#65534;&#xffff;&#1;\">","filtered":"<b title=\"���\">"}
+{"id":"attributes-21","text":"<b title=\"&eacute;&unknown;\">","filtered":"<b title=\"é&amp;unknown;\">"}
+{"id":"attributes-22","text":"<b title>","filtered":"<b title=\"\">"}
+{"id":"attributes-23","text":"<b title=>","filtered":"<b title=\"\">"}
+{"id":"attributes-24","text":"<b title = a>","filtered":"<b title=\"a\">"}
+{"id":"attributes-25","text":"<b =a title=b>","filtered":"<b title=\"b\">"}
+{"id":"attributes-26","text":"<b title=a/b>","filtered":"<b title=\"a/b\">"}
+{"id":"attributes-27","text":"<b title=\"a>","filtered":"<b title=\"a\">"}
+{"id":"attributes-28","text":"<b title='a\">","filtered":"<b title=\"a&quot;\">"}
+{"id":"attributes-29","text":"<b title=a\"b>","filtered":"<b title=\"a&quot;b\">"}
+{"id":"attributes-30","text":"<b a.b=c>","filtered":"<b>"}
+{"id":"attributes-31","text":"<b title=a,lang=b>","filtered":"<b title=\"a,lang=b\">"}
+{"id":"attributes-32","text":"<b title=a;lang=b>","filtered":"<b title=\"a;lang=b\">"}
+{"id":"attributes-33","text":"<b\ntitle=a\nlang=b>","filtered":"<b title=\"a\" lang=\"b\">"}
+{"id":"attributes-34","text":"<b title=\"a\"lang=\"b\">","filtered":"<b title=\"a\" lang=\"b\">"}
+{"id":"attributes-35","text":"<b class=\"a b\">","filtered":"<b class=\"a b\">"}
+{"id":"attributes-36","text":"<b title=\"\">","filtered":"<b title=\"\">"}
+{"id":"attributes-37","text":"<b xmlns:a=\"b\">","filtered":"<b xmlns:a=\"b\">"}
+{"id":"attributes-38","text":"<b xmlns:a=\"javascript:b\">","filtered":"<b>"}
+{"id":"attributes-39","text":"<b xmlns:a=\"x javascript:b\">","filtered":"<b>"}
+{"id":"attributes-40","text":"<b xmlns:=a>","filtered":"<b>"}
+{"id":"attributes-41","text":"<b xmlns:a_b-c.d:e=f>","filtered":"<b xmlns:a_b-c.d:e=\"f\">"}
+{"id":"attributes-42","text":"<b data-a=b data-A=c>","filtered":"<b data-a=\"c\">"}
+{"id":"attributes-43","text":"<b data-=a>","filtered":"<b data-=\"a\">"}
+{"id":"attributes-44","text":"<b data-mw=a data-mw-b=c data-parsoid=d data-ooui=e data-mwx=f>","filtered":"<b>"}
+{"id":"attributes-45","text":"<b data-a_b=c>","filtered":"<b>"}
+{"id":"attributes-46","text":"<b data-a:b=c>","filtered":"<b>"}
+{"id":"attributes-47","text":"<b data-імя=a>","filtered":"<b>"}
+{"id":"attributes-48","text":"<b data-аж=a>","filtered":"<b data-аж=\"a\">"}
+{"id":"attributes-49","text":"<b data-пм=a>","filtered":"<b>"}
+{"id":"attributes-50","text":"<b data-é=a>","filtered":"<b data-é=\"a\">"}
+{"id":"attributes-51","text":"<b tabindex=0>","filtered":"<b tabindex=\"0\">"}
+{"id":"attributes-52","text":"<b tabindex=1>","filtered":"<b>"}
+{"id":"attributes-53","text":"<b tabindex=00>","filtered":"<b>"}
+{"id":"attributes-54","text":"<b aria-hidden=true aria-label=a aria-level=1>","filtered":"<b aria-hidden=\"true\" aria-label=\"a\" aria-level=\"1\">"}
+{"id":"attributes-55","text":"<b aria-describedby=\" a  b \" aria-owns=\"a&#9;b\">","filtered":"<b aria-describedby=\"a b\" aria-owns=\"a b\">"}
+{"id":"attributes-56","text":"<b aria-labelledby=\"\">","filtered":"<b aria-labelledby=\"\">"}
+{"id":"attributes-57","text":"<b aria-foo=a>","filtered":"<b>"}
+{"id":"attributes-58","text":"<b role=button>","filtered":"<b role=\"button\">"}
+{"id":"attributes-59","text":"<b onclick=a>","filtered":"<b>"}
+{"id":"attributes-60","text":"<b itemscope itemtype=a itemid=b itemref=c>","filtered":"<b itemscope=\"\" itemtype=\"a\" itemid=\"b\" itemref=\"c\">"}
+{"id":"attributes-61","text":"<b itemtype=a itemid=b itemref=c itemprop=d>","filtered":"<b itemprop=\"d\">"}
+{"id":"attributes-62","text":"<b itemprop=\"javascript:a\">","filtered":"<b>"}
+{"id":"attributes-63","text":"<b itemscope itemid=\"JavaScript :a\">","filtered":"<b itemscope=\"\">"}
+{"id":"attributes-64","text":"<b itemscope itemid=\"xjavascript:a\">","filtered":"<b itemscope=\"\" itemid=\"xjavascript:a\">"}
+{"id":"attributes-65","text":"<b itemscope itemid=\"a */ vbscript\">","filtered":"<b itemscope=\"\">"}
+{"id":"attributes-66","text":"<b itemscope itemid=\"&#106;avascript:a\">","filtered":"<b itemscope=\"\">"}
+{"id":"attributes-67","text":"<b itemscope itemid=\"java&#10;script:a\">","filtered":"<b itemscope=\"\" itemid=\"java&#10;script:a\">"}
+{"id":"attributes-68","text":"<b typeof=\"mw:File\" about=a property=b resource=c datatype=d>","filtered":"<b typeof=\"mw:File\" about=\"a\" property=\"b\" resource=\"c\" datatype=\"d\">"}
+{"id":"attributes-69","text":"<b rel=a>","filtered":"<b>"}
+{"id":"attributes-70","text":"<link itemprop=a href=http://b>","filtered":"<link itemprop=\"a\" href=\"http&#58;//b\">"}
+{"id":"attributes-71","text":"<link itemprop=a href=\"javascript:b\">","filtered":"<link itemprop=\"a\">"}
+{"id":"attributes-72","text":"<link itemprop=a href=\"//b\" title=c rel=d>","filtered":"<link itemprop=\"a\" href=\"//b\" title=\"c\">"}
+{"id":"attributes-73","text":"<link itemprop=a href=\"HTTP://b\">","filtered":"<link itemprop=\"a\">"}
+{"id":"attributes-74","text":"<link itemprop=a href=\"http://b c\">","filtered":"<link itemprop=\"a\">"}
+{"id":"attributes-75","text":"<link itemprop=a href=\"http://b&#10;\">","filtered":"<link itemprop=\"a\" href=\"http&#58;//b&#10;\">"}
+{"id":"attributes-76","text":"<link itemprop=a href=\"http:\">","filtered":"<link itemprop=\"a\">"}
+{"id":"attributes-77","text":"<link href=a>","filtered":"&lt;link href=a&gt;"}
+{"id":"attributes-78","text":"<link itemprop=a>","filtered":"&lt;link itemprop=a&gt;"}
+{"id":"attributes-79","text":"<meta itemprop=a content=b>","filtered":"<meta itemprop=\"a\" content=\"b\">"}
+{"id":"attributes-80","text":"<meta itemprop=a>","filtered":"&lt;meta itemprop=a&gt;"}
+{"id":"attributes-81","text":"<meta content=a>","filtered":"&lt;meta content=a&gt;"}
+{"id":"attributes-82","text":"<meta itemprop=a content=\"\" name=c />","filtered":"<meta itemprop=\"a\" content=\"\"/>"}
+{"id":"attributes-83","text":"<blockquote cite=\"javascript:a\">","filtered":"<blockquote cite=\"javascript:a\">"}
+{"id":"attributes-84","text":"<td colspan=2 rowspan='3' nowrap scope=row foo=a>","filtered":"<td colspan=\"2\" rowspan=\"3\" nowrap=\"\" scope=\"row\">"}
+{"id":"attributes-85","text":"<ol start=2 reversed type=a>","filtered":"<ol start=\"2\" reversed=\"\" type=\"a\">"}
+{"id":"attributes-86","text":"<font size=1 color=red face=b>","filtered":"<font size=\"1\" color=\"red\" face=\"b\">"}
+{"id":"attributes-87","text":"<b кирилиця=a>","filtered":"<b>"}
+{"id":"attributes-88","text":"<b title=\"кирилиця\">","filtered":"<b title=\"кирилиця\">"}
+{"id":"attributes-89","text":"<b title=\"\\\">","filtered":"<b title=\"\\\">"}
+{"id":"attributes-90","text":"<b title=\"ab c\">","filtered":"<b title=\"ab c\">"}
+{"id":"attributes-91","text":"<b title=`a`>","filtered":"<b title=\"`a`\">"}
+{"id":"attributes-92","text":"<b title=\"$1 \\1\">","filtered":"<b title=\"$1 \\1\">"}
+{"id":"styles-1","text":"<b style=\"color:red\">","filtered":"<b style=\"color:red\">"}
+{"id":"styles-2","text":"<b style=\"background:url(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-3","text":"<b style=\"background: URL ( a )\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-4","text":"<b style=\"width:expression(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-5","text":"<b style=\"width:expr/**/ession(a)\">","filtered":"<b style=\"width:expr ession(a)\">"}
+{"id":"styles-6","text":"<b style=\"width:exp/* a */ression(a)\">","filtered":"<b style=\"width:exp ression(a)\">"}
+{"id":"styles-7","text":"<b style=\"\\65 xpression(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-8","text":"<b style=\"\\65xpression(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-9","text":"<b style=\"\\000065xpression(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-10","text":"<b style=\"\\0000065xpression(a)\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-11","text":"<b style=\"\\75 rl(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-12","text":"<b style=\"u\\\nrl(a)\">","filtered":"<b style=\"u rl(a)\">"}
+{"id":"styles-13","text":"<b style=\"color:red/* a\">","filtered":"<b style=\"color:red\">"}
+{"id":"styles-14","text":"<b style=\"color:red/* a */;b:c\">","filtered":"<b style=\"color:red ;b:c\">"}
+{"id":"styles-15","text":"<b style=\"/* a */\">","filtered":"<b style=\"/* a */\">"}
+{"id":"styles-16","text":"<b style=\"/* a */ /* b */\">","filtered":"<b style=\"   \">"}
+{"id":"styles-17","text":"<b style=\" /* a */ \">","filtered":"<b style=\"/* a */\">"}
+{"id":"styles-18","text":"<b style=\"/* a / b */\">","filtered":"<b style=\" \">"}
+{"id":"styles-19","text":"<b style=\"a/*/b\">","filtered":"<b style=\"a\">"}
+{"id":"styles-20","text":"<b style=\"a/*/b*/c\">","filtered":"<b style=\"a c\">"}
+{"id":"styles-21","text":"<b style=\"a*/b\">","filtered":"<b style=\"a*/b\">"}
+{"id":"styles-22","text":"<b style=\"a\\\">","filtered":"<b style=\"a\\5c \">"}
+{"id":"styles-23","text":"<b style=\"\\\">","filtered":"<b style=\"\\5c \">"}
+{"id":"styles-24","text":"<b style=\"\\\\\">","filtered":"<b style=\"\\5c \">"}
+{"id":"styles-25","text":"<b style=\"\\'\">","filtered":"<b style=\"\\27 \">"}
+{"id":"styles-26","text":"<b style=\"\\&quot;a\">","filtered":"<b style=\"\\22 a\">"}
+{"id":"styles-27","text":"<b style=\"a\\27 b\">","filtered":"<b style=\"a\\27 b\">"}
+{"id":"styles-28","text":"<b style=\"a\\22 b\">","filtered":"<b style=\"a\\22 b\">"}
+{"id":"styles-29","text":"<b style=\"a\\5c b\">","filtered":"<b style=\"a\\5c b\">"}
+{"id":"styles-30","text":"<b style=\"\\a b\">","filtered":"<b style=\"\\a b\">"}
+{"id":"styles-31","text":"<b style=\"\\1\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-32","text":"<b style=\"\\0 a\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-33","text":"<b style=\"\\110000 a\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-34","text":"<b style=\"\\d800 a\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-35","text":"<b style=\"a&#1;b\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-36","text":"<b style=\"a&#11;b\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-37","text":"<b style=\"a&#12;b\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-38","text":"<b style=\"a\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-39","text":"<b style=\"&#x65;xpression\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-40","text":"<b style=\"ｅxpression(a)\">","filtered":"<b style=\"ｅxpression(a)\">"}
+{"id":"styles-41","text":"<b style=\"ｕｒｌ(a)\">","filtered":"<b style=\"ｕｒｌ(a)\">"}
+{"id":"styles-42","text":"<b style=\"-o-link:a\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-43","text":"<b style=\"-o-link :a\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-44","text":"<b style=\"-o-link-source:a\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-45","text":"<b style=\"-o-replace:a\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-46","text":"<b style=\"accelerator:a\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-47","text":"<b style=\"accelerator\">","filtered":"<b style=\"accelerator\">"}
+{"id":"styles-48","text":"<b style=\"image(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-49","text":"<b style=\"image-set (a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-50","text":"<b style=\"src(a)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-51","text":"<b style=\"attr(a url)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-52","text":"<b style=\"attr(a, url)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-53","text":"<b style=\"attr(a,url\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-54","text":"<b style=\"attr(aurl)\">","filtered":"<b style=\"attr(aurl)\">"}
+{"id":"styles-55","text":"<b style=\"attr( url)\">","filtered":"<b style=\"attr( url)\">"}
+{"id":"styles-56","text":"<b style=\"attr(  url)\">","filtered":"<b style=\"attr( url)\">"}
+{"id":"styles-57","text":"<b style=\"attr(a) url\">","filtered":"<b style=\"attr(a) url\">"}
+{"id":"styles-58","text":"<b style=\"attr(a)b,url\">","filtered":"<b style=\"attr(a)b,url\">"}
+{"id":"styles-59","text":"<b style=\"attr((a url\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-60","text":"<b style=\"attr(a\nurl)\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-61","text":"<b style=\"xattr (a url\">","filtered":"<b style=\"/* insecure input */\">"}
+{"id":"styles-62","text":"<b style=\"font-family:'a'\">","filtered":"<b style=\"font-family:&#039;a&#039;\">"}
+{"id":"styles-63","text":"<b style=\"font-family:&quot;a&quot;\">","filtered":"<b style=\"font-family:&quot;a&quot;\">"}
+{"id":"styles-64","text":"<b style=\"a:b;;c\">","filtered":"<b style=\"a:b;;c\">"}
+{"id":"styles-65","text":"<b style=\"behavior:a\">","filtered":"<b style=\"behavior:a\">"}
+{"id":"styles-66","text":"<b style=\"-moz-binding:a\">","filtered":"<b style=\"-moz-binding:a\">"}
+{"id":"styles-67","text":"<b style=\"javascript:a\">","filtered":"<b style=\"javascript:a\">"}
+{"id":"styles-68","text":"<b style=\"a�b\">","filtered":"<b style=\"/* invalid control char */\">"}
+{"id":"styles-69","text":"<b style=\"content:'\\201c'\">","filtered":"<b style=\"content:&#039;“&#039;\">"}
+{"id":"styles-70","text":"<b style=\"width:calc(1px + 2px)\">","filtered":"<b style=\"width:calc(1px + 2px)\">"}
+{"id":"styles-71","text":"<b style=\"position:fixed\">","filtered":"<b style=\"position:fixed\">"}
+{"id":"styles-72","text":"<b style=\"\\zz\">","filtered":"<b style=\"zz\">"}
+{"id":"styles-73","text":"<b style=\"\\g\">","filtered":"<b style=\"g\">"}
+{"id":"styles-74","text":"<b style=\"é\\é\">","filtered":"<b style=\"éé\">"}
+{"id":"styles-75","text":"<b style=\"/*\\*/a*/\">","filtered":"<b style=\" a*/\">"}
+{"id":"styles-76","text":"<b style=\"/*/\">","filtered":"<b style=\"\">"}
+{"id":"styles-77","text":"<b style=\"/**/\">","filtered":"<b style=\"/**/\">"}

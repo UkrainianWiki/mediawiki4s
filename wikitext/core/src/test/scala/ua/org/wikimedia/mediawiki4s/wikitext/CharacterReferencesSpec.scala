@@ -20,8 +20,9 @@ class CharacterReferencesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give U+FFFD for a number that no character has" in {
-    Vector("&#0;", "&#xD800;", "&#x110000;", "&#99999999999999999999;").foreach: text =>
-      withClue(text)(decoded(text) shouldBe "\ufffd")
+    Vector("&#0;", "&#xD800;", "&#xFFFE;", "&#65535;", "&#x110000;", "&#99999999999999999999;")
+      .foreach: text =>
+        withClue(text)(decoded(text) shouldBe "\ufffd")
   }
 
   it should "read %XX too in the target of a link, before the others" in {

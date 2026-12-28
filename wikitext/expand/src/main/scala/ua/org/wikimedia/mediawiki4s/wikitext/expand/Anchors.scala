@@ -7,19 +7,22 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 /** The parts of a page as an address names them, on a wiki whose `$wgFragmentMode` begins with
   * `html5`, as MediaWiki's own setting and Wikimedia's do.
   */
-private[expand] object Anchors:
+private[wikitext] object Anchors:
 
   /** `section` as it stands after the `#` of an address (`Sanitizer::escapeIdForLink`). */
-  def id(section: String): String =
-    val most = section.offsetByCodePoints(0, section.codePointCount(0, section.length).min(Longest))
-    Percent.replaceAllIn(Blank.replaceAllIn(section.substring(0, most), "_"), "%25$1")
+  def id(section: String): String = Percent.replaceAllIn(attribute(section), "%25$1")
+
+  /** `id` as an attribute `id` has it (`Sanitizer::escapeIdForAttribute`). */
+  def attribute(id: String): String =
+    val most = id.offsetByCodePoints(0, id.codePointCount(0, id.length).min(Longest))
+    Blank.replaceAllIn(id.substring(0, most), "_")
 
   private val Longest = 1024
   private val Blank = "[\t\n\f\r ]".r
   private val Percent = "%([a-fA-F0-9]{2})".r
 
   /** `{{anchorencode:}}`: the place in a page of a heading that is written as `text`. */
-  def inAttribute(text: String, run: Run): String =
+  private[expand] def inAttribute(text: String, run: Run): String =
     val stripped = Blanks.replaceAllIn(plain(Marks.removed(text), run.protocols), " ")
     val attribute = InAttribute.in(Escaping.htmlWithApostrophe(id(read(Php.trimmed(stripped)))))
     run.protocols.withCodes(attribute)
