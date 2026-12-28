@@ -102,7 +102,7 @@ sbt scalafmtCheckAll scalafmtSbtCheck  # Check formatting (must pass; CI's build
 ```
 
 ```bash
-sbt compatCheck   # MiMa and TASTy-MiMa of the twenty-five published artifacts against CompatBaseline (empty until the first release; -Dmediawiki4s.compat.baseline={version} probes one); CI's compat job runs it
+sbt compatCheck   # MiMa and TASTy-MiMa of the twenty-six published artifacts against CompatBaseline (empty until the first release; -Dmediawiki4s.compat.baseline={version} probes one); CI's compat job runs it
 ```
 The policy (scheme, what "typed" promises, what a snapshot refresh may change) is in [docs/compatibility.md](docs/compatibility.md).
 
