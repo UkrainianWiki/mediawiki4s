@@ -10,7 +10,7 @@ private[files] object Languages:
     val variant = "(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3})"
     val extension = "[a-wy-z](?:-[a-z0-9]{2,8})+"
     val own = "x(?:-[a-z0-9]{1,8})+"
-    val usual = s"(?:[a-z]{2,8}|[a-z]{2,3}-[a-z]{3})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?" +
+    val usual = "(?:[a-z]{2,8}|[a-z]{2,3}-[a-z]{3})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?" +
       s"(?:-$variant)*(?:-$extension)*(?:-$own)?"
     val old =
       "en-gb-oed|i-(?:ami|bnn|default|enochian|hak|klingon|lux|mingo|navajo|pwn|tao|tay|tsu)" +

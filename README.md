@@ -357,14 +357,14 @@ val pages = new PageSource:
     answers.toMap
 
 val limits = Limits.Default
-val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia)
+val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia, wiki.site.fileRules)
 val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
 val shown = renderer.render(title, text, Instant.now())
 println(shown.html)
 println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(gallery)
 ```
 
-No page makes it fail. **Pictures, galleries and the tags of extensions but `<ref>` and `<references>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
+No page makes it fail. **Galleries, sound, video and books, and the tags of extensions but `<ref>` and `<references>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. It is asked for the files that the page shows in the same way (`files`: their sizes and kinds), and `FileRules` (`wiki.site.fileRules`) has the wiki's sizes and addresses of pictures. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
 
 ## Page views
 

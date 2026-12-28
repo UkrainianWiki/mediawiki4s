@@ -42,17 +42,20 @@ final case class PageCase(
           .map((name, facts) => name -> facts.fold(FileAnswer.Missing)(FileAnswer.Found(_)))
           .toMap
 
-  def toJson: ujson.Obj = ujson.Obj(
-    "id" -> id,
-    "title" -> title,
-    "text" -> text,
-    "pages" -> ujson.Obj.from(
-      pages.toVector.sortBy((name, _) => name).map((name, text) => name -> ujson.Str(text))
-    ),
-    "files" -> ujson.Obj.from(
-      files.toVector.sortBy((name, _) => name.value).map((name, facts) => name.value -> json(facts))
+  /** Without `files` when there are none: PHP would write them back as an empty list. */
+  def toJson: ujson.Obj =
+    val page = ujson.Obj(
+      "id" -> id,
+      "title" -> title,
+      "text" -> text,
+      "pages" -> ujson.Obj.from(
+        pages.toVector.sortBy((name, _) => name).map((name, text) => name -> ujson.Str(text))
+      )
     )
-  )
+    if files.nonEmpty then
+      val sorted = files.toVector.sortBy((name, _) => name.value)
+      page("files") = ujson.Obj.from(sorted.map((name, facts) => name.value -> json(facts)))
+    page
 
   private def json(facts: FileFacts): ujson.Obj = ujson.Obj(
     "name" -> facts.name.value,

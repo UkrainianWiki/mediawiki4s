@@ -33,7 +33,7 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
       width: Long,
       height: Option[Long] = None,
       rules: FileRules = wikimedia
-  ): Option[Thumbnail] = rules.thumbnail(file, AskedSize(Some(width), height), "uk")
+  ): Option[Thumbnail] = rules.thumbnail(file, AskedSize(Some(width), height), FileRules.English)
 
   "A drawing" should "be a picture of the next width that is made" in {
     thumbnail(flag, 22) shouldBe Some(
@@ -140,4 +140,27 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
     val name = s"${"а" * 90}.JPG"
     thumbnail(file(name, 1000, 500, FileKind.Jpeg), 100).get.url should
       endWith("/120px-thumbnail.jpg")
+  }
+
+  it should "tell the language of a drawing's texts but English, and of a drawing alone" in {
+    def address(file: FileFacts, language: String) =
+      wikimedia.thumbnail(file, AskedSize(Some(20), None), language).map(_.url)
+    address(flag, "zh-Hant") shouldBe
+      Some(s"$Thumbs/4/49/Flag_of_Ukraine.svg/langzh-hant-20px-Flag_of_Ukraine.svg.png")
+    address(flag, "en") shouldBe
+      Some(s"$Thumbs/4/49/Flag_of_Ukraine.svg/20px-Flag_of_Ukraine.svg.png")
+    address(example, "uk") shouldBe Some(s"$Thumbs/a/a9/Example.jpg/20px-Example.jpg")
+  }
+
+  "The original of a file" should "be known where its place is" in {
+    wikimedia.original(flag) shouldBe Some(s"$Originals/4/49/Flag_of_Ukraine.svg")
+    wikimedia.original(flag.copy(repository = "elsewhere")) shouldBe None
+  }
+
+  "A drawing with texts" should "have those of a language in any capitals and of its variants" in {
+    val map = flag.copy(languages = Set("uk", "zh-Hans"))
+    map.hasTextsIn("UK") shouldBe true
+    map.hasTextsIn("zh") shouldBe true
+    map.hasTextsIn("z") shouldBe false
+    map.hasTextsIn("uk-latn") shouldBe false
   }

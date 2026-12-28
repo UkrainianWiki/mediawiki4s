@@ -188,12 +188,15 @@ private[html] object FileOptions:
   /** What PHP takes for a number (`is_numeric`). */
   private val Numeric = "[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?".r
 
+  private val Open = "-{"
+  private val Close = "}-"
+
   /** `text` cut at each `|` that stands in no `-{…}-` (`StringUtils::delimiterExplode`). */
   def parts(text: String): Vector[String] =
     @tailrec def from(start: Int, at: Int, depth: Int, so: Vector[String]): Vector[String] =
       if at >= text.length then so :+ text.substring(start)
-      else if text.startsWith("-{", at) then from(start, at + 2, depth + 1, so)
-      else if text.startsWith("}-", at) then from(start, at + 2, depth - 1, so)
+      else if text.startsWith(Open, at) then from(start, at + Open.length, depth + 1, so)
+      else if text.startsWith(Close, at) then from(start, at + Close.length, depth - 1, so)
       else if text.charAt(at) == '|' && depth == 0 then
         from(at + 1, at + 1, depth, so :+ text.substring(start, at))
       else from(start, at + 1, depth, so)

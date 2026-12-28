@@ -49,7 +49,9 @@ object Problem:
     /** A page of another wiki, which has the prefix `name`. */
     case OtherWiki(name: String)
 
-    /** A file that the page shows, or whose address it gives (`[[Media:…]]`). */
+    /** A file that the page shows, or whose address it gives (`[[Media:…]]`), when the source does
+      * not know about it or it is no picture (sound, video, a book).
+      */
     case NoFile(name: FileName)
 
     /** A tag whose text only an extension reads, by its name in small letters (`gallery`). The page

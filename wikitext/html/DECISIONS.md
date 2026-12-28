@@ -56,8 +56,6 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   site's messages. When neither tells, the link is plain, with a problem.
 - **A special page** gets a plain link under the name that the page writes, and the problem `SpecialPage`. MediaWiki writes its name in the wiki's language, and
   a link to one that does not exist in red.
-- **A file** (`[[File:…]]`, `[[Media:…]]`) stands as it is written, in `<span class="mw4s-unsupported">`, with the problem `NoFile`. What its caption links to
-  and its categories still count for the page. Links to the web in a caption are not read.
 - **The class `mw-disambig`** of links to pages of disambiguation is not there: an extension adds it.
 - **A sort key has none of MediaWiki's marks.** MediaWiki leaves its own in the key of a category whose text holds a `<nowiki>`, a `<pre>` or a heading.
 - **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
@@ -76,6 +74,21 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **A `<nowiki>` in an attribute that `{{#tag:pre}}` gives** is written out in the attribute. MediaWiki leaves it out there.
 - **`{{PAGENAME}}` of a page called `RFC 1234`** is a link here where the wiki links such numbers. MediaWiki writes the blank as a code there, by a setting of the
   links that the expansion does not have.
+
+## Pictures and other files
+
+- **The files of a page are asked for in one question** (`PageSource.files`), before its links are read: the text is looked through for links to files first, so a few may be asked for
+  that the page then does not show. A file that the source does not know about stands as it is written, with the problem `NoFile`; one that it says is missing is red.
+- **Drawings and photos are shown** (SVG, PNG, JPEG, GIF, WebP). Sound, video, books (`page=`) and every other kind stand as they are written, with `NoFile`.
+- **A red link leads to** `FileRules.uploadPage`, else to `Special:Upload` with the wiki's name of the namespace. MediaWiki writes the name of the page in the wiki's language too. A
+  wiki where nobody may upload has another link there, which `siteinfo` does not tell.
+- **A missing file whose page leads to another missing one** gets the red link here. MediaWiki links the page, with the class `mw-redirect`.
+- **The list of pictures that are not shown** (`MediaWiki:Bad image list`) is not read: such a picture is shown.
+- **A drawing is always a PNG** made of it, as in Wikimedia's wikis (`$wgSVGNativeRendering` off).
+- **The words of options** (`thumb`, `праворуч`) are the wiki's own (`MarkupWords`, from `siteinfo`), and the English ones where it has told none (`WikiSyntax.wikimedia`).
+- **The categories of pages with missing files or with odd sizes** are not among the page's categories, as none is that only finds pages with something in them.
+- **A bare address after a link to a file's page, both in the words of a link to the web** (`[http://a.b [[:File:C.jpg]] http://d.e]`), is no link here. MediaWiki makes it one, since
+  it knows of files before it comes to the web. Of 40,000 random pages of pictures one differs by this, and one by the `<nowiki>` in a `<pre>` told above.
 
 ## Footnotes (`<ref>`, `<references>`)
 
@@ -98,7 +111,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - **`ParserTestsSpec` runs the 1,735 of 2,159** that show a page of an English wiki, those of its extension Cite with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,403 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 200 show an image, 63 have a tag that only an extension reads, 64 a call that
+- **1,545 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 58 show a gallery, a page of a book, or a picture by one of the gaps above, 63 have a tag that only an extension reads, 64 a call that
   needs the wiki and is told as a problem.
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

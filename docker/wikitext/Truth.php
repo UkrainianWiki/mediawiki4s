@@ -25,7 +25,8 @@
 //            [level, line, anchor], the line as the contents box has it; "files" of a line has the
 //            wiki's files by their names, any other is missing: {"width","height","mime",
 //            "repository":"local"|"shared"}, "languages" those of a drawing, "name" that of the
-//            file to which a redirect of this name leads
+//            file to which a redirect of this name leads; "shown" of the answer has the files that
+//            the page uses
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 

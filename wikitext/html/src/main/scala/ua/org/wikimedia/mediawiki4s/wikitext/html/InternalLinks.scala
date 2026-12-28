@@ -5,7 +5,6 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Pictures
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   ExpansionSite,
   Marks,
@@ -13,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   Quotes,
   Titles
 }
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Pictures
 
 /** The links of the page `page` in double brackets (`Parser::handleInternalLinks2`). `setAside`
   * keeps HTML from the steps that follow and gives the mark that stands for it, `external` writes
