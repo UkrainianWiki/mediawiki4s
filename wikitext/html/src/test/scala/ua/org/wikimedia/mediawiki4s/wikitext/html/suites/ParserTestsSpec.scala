@@ -1,0 +1,128 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html.suites
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+
+import scala.util.Using
+import scala.util.matching.Regex
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+/** Runs MediaWiki's own tests of its parser, all that show a page of an English wiki with the usual
+  * settings. Those that do not pass are in `suites/parser-tests.tsv` with the reason.
+  */
+class ParserTestsSpec extends AnyFlatSpec with Matchers:
+  import ParserTestsSpec.*
+
+  "MediaWiki's own tests" should "pass" in {
+    val failed =
+      ParserTests.cases.filter(isOfViewedPage).filter(difference(_).isDefined).map(Key.of)
+    val known = Known.keySet
+    withClue("they fail: ")(failed.filterNot(known) shouldBe empty)
+    withClue("no longer needed: ")(known.diff(failed.toSet) shouldBe empty)
+  }
+
+  they should "be there" in {
+    ParserTests.cases.size shouldBe Cases
+    ParserTests.cases.count(isOfViewedPage) shouldBe Viewed
+  }
+
+  "A call that needs the wiki" should "be told" in {
+    val calls = ParserTests.cases.filter(one => Known.get(Key.of(one)).contains("calls"))
+    calls.filter(ParserTestWiki.made(_).expansion.problems.isEmpty).map(Key.of) shouldBe empty
+  }
+
+  "Every reason" should "be one of those that are told" in {
+    Known.values.toSet.diff(Reasons) shouldBe empty
+  }
+
+object ParserTestsSpec:
+
+  private val Cases = 2010
+  private val Viewed = 1579
+
+  /** `images`: a file or a gallery is shown. `tags`: a tag whose text only its extension reads, or
+    * `<pre format="wikitext">`. `calls`: a call that needs the wiki. `special pages`: which there
+    * are. `anchors`: only the older form of an anchor is written. `magic links`: the name of a page
+    * holds one. `task 9`: not there yet.
+    */
+  private val Reasons =
+    Set("images", "tags", "calls", "special pages", "anchors", "magic links", "task 9")
+
+  final case class Key(file: String, name: String)
+
+  object Key:
+    def of(one: ParserTestCase): Key = Key(one.file, one.name.replaceAll("\\s+", " "))
+
+  /** Options that ask the parser for something else than a page. */
+  private val OtherEntryPoints =
+    Set("pst", "msg", "section", "replace", "comment", "preload", "nohtml", "preprocessor")
+
+  /** Those that change what a page is, which no caller can say here. */
+  private val OtherSettings = Set(
+    "htmlVariantLanguage",
+    "variant",
+    "userLanguage",
+    "wgRawHtml",
+    "wgAllowExternalImages",
+    "wgLinkHolderBatchSize",
+    "wgMaxTocLevel",
+    "wgNonincludableNamespaces",
+    "wgEnableUploads",
+    "externallinktarget",
+    "maxincludesize",
+    "maxtemplatedepth",
+    "styletag",
+    "disabled"
+  )
+
+  def isOfViewedPage(one: ParserTestCase): Boolean =
+    val isEnglish = !one.options.exists(_.startsWith("language=")) || one.options("language=en")
+    isEnglish && one.settings.isEmpty && (one.options & (OtherEntryPoints ++ OtherSettings)).isEmpty
+
+  /** Links for editing and the contents box, which the skin of a page adds. */
+  private val EditLink = "<span class=\"mw-editsection\">.*?\\]</span></span>".r
+  private val Contents = "(?s)<div id=\"toc\" class=\"toc\".*?\n</div>(\n|$)".r
+
+  private def withoutSkin(html: String): String =
+    Contents.replaceAllIn(EditLink.replaceAllIn(html, ""), "")
+
+  /** The tests write only the older of a heading's two anchors, which is the second one here. */
+  private val TwoAnchors = "id=\"[^\"]*[^\\w.:\"-][^\"]*\"([^>]*)><span id=(\"[^\"]*\")></span>".r
+
+  private def withOldAnchors(html: String): String =
+    TwoAnchors.replaceAllIn(
+      html,
+      one => Regex.quoteReplacement(s"id=${one.group(2)}${one.group(1)}>")
+    )
+
+  /** What MediaWiki has and what is had here, when they differ. */
+  def difference(one: ParserTestCase): Option[(String, String)] =
+    val expected = withoutSkin(one.html).stripTrailing
+    val ours = withOldAnchors(ParserTestWiki.made(one).page.html).stripTrailing
+    Option.when(ours != expected)(expected -> ours)
+
+  val Known: Map[Key, String] =
+    Using.resource(getClass.getResourceAsStream("/suites/parser-tests.tsv")): in =>
+      String(in.readAllBytes, UTF_8).linesIterator
+        .drop(1)
+        .map(_.split("\t"))
+        .collect { case Array(file, name, reason) => Key(file, name) -> reason }
+        .toMap
+
+/** `{out}`: the tests that do not pass, as `ComparePages` writes pages. */
+object CompareParserTests:
+  import ParserTestsSpec.Key
+
+  def main(args: Array[String]): Unit =
+    val cases = ParserTests.cases.filter(ParserTestsSpec.isOfViewedPage)
+    val told = cases.flatMap: one =>
+      ParserTestsSpec
+        .difference(one)
+        .map: (expected, ours) =>
+          s"${one.file}\t${Key.of(one).name}\n${one.text}\n--- MediaWiki\n$expected\n--- ours\n$ours"
+    println(
+      s"${ParserTests.cases.size} cases, ${cases.size} of pages, ${told.size} differ"
+    ) // scalafix:ok DisableSyntax.println
+    Files.writeString(Path.of(args(0)), told.mkString("\n\n=====\n")): Unit

@@ -34,8 +34,9 @@ final private[html] class LinkHtml(
     val section = title.fragment.fold(""): part =>
       if wiki.exists(_.isLocal) then s"#${Anchors.id(part)}"
       else s"#${Anchors.legacyAttribute(part)}"
-    val address = wiki.fold("")(_.url).replace("$1", Urls.ofPage(title.text.value)) + section
-    written(address, "extiw", s"$prefix:${title.text.value}", inside)
+    val page = wiki.fold("")(_.url).replace("$1", Urls.ofPage(title.text.value))
+    // MediaWiki leaves out a query with nothing in it.
+    written(page.stripSuffix("?") + section, "extiw", s"$prefix:${title.text.value}", inside)
 
   /** What a link to the page itself becomes. */
   def toItself(title: Title, words: String): String =

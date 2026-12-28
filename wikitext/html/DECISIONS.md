@@ -59,3 +59,14 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **The addresses of a page** are recorded as MediaWiki does (`Parser::normalizeLinkUrl`), without those of the wiki itself. Domains that a wiki leaves out by
   `$wgExternalLinksIgnoreDomains` are there, since `siteinfo` does not tell them.
 - **A `<nowiki>` in an attribute that `{{#tag:pre}}` gives** is written out in the attribute. MediaWiki leaves it out there.
+- **`{{PAGENAME}}` of a page called `RFC 1234`** is a link here where the wiki links such numbers. MediaWiki writes the blank as a code there, by a setting of the
+  links that the expansion does not have.
+
+## MediaWiki's own tests of its parser
+
+- **`ParserTestsSpec` runs the 1,579 of 2,010** that show a page of an English wiki. The others are of another language, of something else than a page (a section, a
+  summary, a text before it is saved) or have settings that no `siteinfo` tells.
+- **1,254 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 195 show an image, 62 have a tag that only an extension reads, 61 a call that
+  needs the wiki and is told as a problem.
+- **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
+- **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.
