@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CdxButton } from '@wikimedia/codex'
 import { computed, useId, useTemplateRef } from 'vue'
 
 import type { BudgetAnswer, UnusedView } from '../api/types'
@@ -7,6 +8,8 @@ import { tallyText } from './expenseTexts'
 
 /** Why payments are not counted, by reason. What is no mistake is told as such, after the others. */
 const props = defineProps<{ view: BudgetAnswer }>()
+/** To the money received in the list of payments. */
+const emit = defineEmits<{ received: [] }>()
 
 const id = useId()
 const heading = useTemplateRef('heading')
@@ -17,6 +20,10 @@ const unused = computed(() => {
   return [...paid.filter((one) => !isUsual(one)), ...paid.filter(isUsual)]
 })
 const received = computed(() => props.view.uncounted.received)
+/** Whether some of it is in the list as waiting for a line. */
+const isToPut = computed(() =>
+  props.view.unused.some(({ needsLine, received }) => needsLine && received.rows > 0)
+)
 const noGrant = computed(() => {
   const { paid, received } = props.view.payments.noGrant ?? {}
   return [paid, received].flatMap((one) => (one?.rows ? [one] : []))
@@ -56,7 +63,12 @@ defineExpose({
         </li>
       </ul>
     </template>
-    <p v-if="received.rows">{{ msg('unused-received', tallyText(received)) }}</p>
+    <template v-if="received.rows">
+      <p>{{ msg('unused-received', tallyText(received)) }}</p>
+      <p v-if="isToPut">
+        <cdx-button @click="emit('received')">{{ msg('unused-show-received') }}</cdx-button>
+      </p>
+    </template>
     <p v-for="(one, at) in noGrant" :key="at">{{ msg('unused-no-grant', tallyText(one)) }}</p>
   </div>
 </template>

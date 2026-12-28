@@ -161,6 +161,10 @@ final case class ExpenseTableAsked(
     */
   private[ui] def name: String = sheet.fold(file)(of => s"$file / $of")
 
+  /** Whether the `other` has the same columns of the same file. */
+  private[ui] def isSame(other: ExpenseTableAsked): Boolean =
+    file == other.file && sheet == other.sheet && columns == other.columns
+
   /** The same with its columns to be chosen again. */
   private[ui] def again: ExpenseTableAsked = copy(columns = columns.again)
 

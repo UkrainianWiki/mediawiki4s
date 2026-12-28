@@ -301,6 +301,51 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     of.has(Settings) shouldBe false
   }
 
+  it should "be refused when the file has no column of a name, which is not repeated" in {
+    val of = planned()
+    rows(of, "2026-01-10\t100\tExample prizes")
+    def refused(table: ujson.Value) =
+      val told = why(choose(of, table), 422)
+      told should include(Table)
+      told should not include "Example prizes"
+    def named(change: (String, ujson.Value)*) =
+      having(Chosen, "columns" -> having(Columns, change*))
+    refused(named("payee" -> Payee))
+    refused(named("purpose" -> "Example prizes"))
+    refused(named("document" -> "Number"))
+    refused(named("payments" -> "own-column", "received" -> "Credit"))
+    // Without headings the columns have letters.
+    val lettered = Vector[(String, ujson.Value)](
+      "head" -> 0,
+      "date" -> "A",
+      "amount" -> "B",
+      "line" -> "C"
+    )
+    refused(named(lettered :+ ("payee" -> Payee)*))
+    of.has(Settings) shouldBe false
+    ok(choose(of, named(lettered :+ ("payee" -> "D")*))): Unit
+  }
+
+  it should "be refused a name of a column while its file cannot be read" in {
+    val of = planned()
+    of.write(Table, "Date;Sum,Item\n1;2,3\n")
+    why(choose(of, having(Chosen, "columns" -> having(Columns, "payee" -> Payee))), 422) should
+      include(Table)
+    of.has(Settings) shouldBe false
+  }
+
+  it should "stay as it is beside others when its headings are other ones now" in {
+    val of = spent("2026-01-10\t100\tExample prizes")
+    of.write(Table, "Day\tMoney\n2026-01-10\t100\n")
+    of.write("more.tsv", "Date\tSum\tItem\n2026-01-11\t5\tExample prizes\n")
+    ok(choose(of, Chosen, having(Chosen, "file" -> "more.tsv")))("tables")("chosen")(0)(
+      "problem"
+    )("problem").str shouldBe "which-row"
+    val other = having(Chosen, "columns" -> having(Columns, "payee" -> Payee))
+    why(choose(of, other), 422) should include(Table)
+    ok(choose(of)): Unit
+  }
+
   it should "be read again only when its file is another" in {
     val of = spent("2026-01-10\t100\tExample prizes")
     val path = of.path(Table)

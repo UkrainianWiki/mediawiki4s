@@ -50,15 +50,6 @@ const isWaiting = computed(() =>
 )
 const isOther = computed(() => !isUncounted.value && !unread.value.length && late.value === undefined)
 
-/** Money received that is on no line, and may be a refund of what was spent. */
-const received = computed(() =>
-  props.shown.until === null
-    ? 0
-    : props.view.unused
-        .filter(({ fund, needsLine }) => fund === props.shown.fund && needsLine)
-        .reduce((rows, one) => rows + one.received.rows, 0)
-)
-
 /** How many payments of a `fund` are not counted, `null` for those of which it is not known. */
 function rowsOf(fund: string | null): number {
   const own = props.view.unused.filter((one) => one.fund === fund)
@@ -92,7 +83,6 @@ function rowsOf(fund: string | null): number {
       </ul>
     </template>
     <p v-if="shown.maybeTwice">{{ msg('spent-maybe-twice', shown.maybeTwice) }}</p>
-    <p v-if="received">{{ msg('spent-maybe-refund', received) }}</p>
   </div>
 </template>
 

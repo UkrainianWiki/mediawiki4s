@@ -178,6 +178,12 @@ enum ExpenseNote:
     */
   case OnlyReceived
 
+  /** More rows are read as money received than as payments, as they are in a year's statement when
+    * a person told the wrong meaning of a minus. It may be right for an account that mostly
+    * receives.
+    */
+  case MostlyReceived
+
   /** A column that by its heading has the fund names this many different ones in the rows with
     * money, where rows without any are one more. While no column is chosen as the fund, they all
     * count on the one fund of the table.

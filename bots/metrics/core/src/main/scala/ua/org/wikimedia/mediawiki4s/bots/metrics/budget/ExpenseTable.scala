@@ -178,6 +178,14 @@ object ExpenseTable:
       .read(file, sheet, ExpenseParting(separator, head, Vector.empty), Files.readAllBytes)
       .flatMap(ExpenseProposals.of(file.getFileName.toString, _, head))
 
+  /** Why the table does not have each of the `columns` by its name, or why nobody can tell. */
+  def lacks(file: Path, sheet: Option[String], columns: Columns): Option[ExpenseProblem] =
+    ExpenseGrid
+      .read(file, sheet, partingOf(columns), Files.readAllBytes)
+      .flatMap(ExpenseRows.found(file.getFileName.toString, _, columns))
+      .left
+      .toOption
+
   /** The expenses of a table by the `columns` chosen; what others hold is never given. The words of
     * the payments are read only by the [[PaymentColumns]] that are there.
     */
@@ -191,7 +199,9 @@ object ExpenseTable:
       columns: Columns,
       bytes: Path => Array[Byte]
   ): ExpenseSource = () =>
-    val by = ExpenseParting(columns.separator, columns.head, ExpenseRows.names(columns))
     ExpenseGrid
-      .read(file, sheet, by, bytes)
+      .read(file, sheet, partingOf(columns), bytes)
       .flatMap(ExpenseRows.read(file.getFileName.toString, _, columns))
+
+  private def partingOf(columns: Columns): ExpenseParting =
+    ExpenseParting(columns.separator, columns.head, ExpenseRows.names(columns))

@@ -85,10 +85,7 @@ private[budget] object ExpenseRows:
       columns: Columns
   ): Either[ExpenseProblem, ExpensesRead] =
     for
-      head <- columns.head.fold(
-        ExpenseHead.having(grid, names(columns)).toRight(ExpenseProblem.WhichRow(file))
-      )(ExpenseHead.told(file, grid, _))
-      places <- ExpensePlaces.of(file, head, columns)
+      (head, places) <- found(file, grid, columns)
       (below, above) = grid.lines.partition(head.hasBelow)
       (lines, others) = below.partition(line =>
         places.needed.exists(column => line.cell(column.at).isOwn)
@@ -100,15 +97,32 @@ private[budget] object ExpenseRows:
     yield read.copy(notes =
       grid.notes ++ read.notes ++ amountsAbove(below, places) ++
         Option.when(read.rows.isEmpty)(ExpenseNote.NoPayments) ++
-        Option.when(isOnlyReceived(read.rows))(ExpenseNote.OnlyReceived)
+        received(read.rows)
     )
 
-  private def isOnlyReceived(rows: Vector[ExpenseRow]): Boolean =
+  /** The headings, and where each of the chosen `columns` stands: a problem where one does not. */
+  def found(
+      file: String,
+      grid: ExpenseGrid,
+      columns: Columns
+  ): Either[ExpenseProblem, (ExpenseHead, ExpensePlaces)] =
+    for
+      head <- columns.head.fold(
+        ExpenseHead.having(grid, names(columns)).toRight(ExpenseProblem.WhichRow(file))
+      )(ExpenseHead.told(file, grid, _))
+      places <- ExpensePlaces.of(file, head, columns)
+    yield (head, places)
+
+  /** What a wrong answer on the minus would look like. */
+  private def received(rows: Vector[ExpenseRow]): Option[ExpenseNote] =
     val signs = rows
       .flatMap(row => row.amount.filter(_.signum != 0).orElse(row.inFund.known))
       .map(_.signum)
       .filter(_ != 0)
-    signs.nonEmpty && signs.forall(_ < 0)
+    val (received, paid) = signs.partition(_ < 0)
+    Option.when(received.sizeIs > paid.size)(
+      if paid.isEmpty then ExpenseNote.OnlyReceived else ExpenseNote.MostlyReceived
+    )
 
   private def amountsAbove(
       lines: Vector[ExpenseLine],

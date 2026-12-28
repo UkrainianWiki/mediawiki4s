@@ -96,11 +96,16 @@ const withoutRate = computed(() =>
   props.view.unused.filter(({ reason, paid }) => reason === 'no-rate' && paid.rows > 0)
 )
 
-/** The tables of which no column tells whom somebody paid, or what for. */
+/**
+ * The tables of which no column tells whom somebody paid, or what for. One that names the lines
+ * itself, as books do, may have none, and needs none.
+ */
 const nameless = computed(() =>
   props.view.tables.chosen
     .filter(({ problem, replaced }) => problem === null && !replaced)
-    .filter(({ asked: { columns } }) => columns.payee === null && columns.purpose === null)
+    .filter(({ asked: { columns } }) =>
+      [columns.payee, columns.purpose, columns.line].every((of) => of === null)
+    )
     .map(({ name }) => name)
 )
 

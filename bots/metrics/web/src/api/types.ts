@@ -1295,6 +1295,7 @@ export const expenseNotes = [
   'no-payments',
   /** All that has a sum was read as received, as by a wrong answer on the minus. */
   'only-received',
+  'mostly-received',
   /**
    * The column that tells the fund by its heading has several, or one beside rows without any, and
    * while no column is chosen as the fund all rows count on the table's one fund.

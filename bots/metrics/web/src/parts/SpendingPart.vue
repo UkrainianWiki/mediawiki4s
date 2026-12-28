@@ -23,8 +23,8 @@ import WrittenWays from './WrittenWays.vue'
  * tables are of all funds, so this stands once, before them.
  */
 const props = defineProps<{ view: BudgetAnswer; tree: Tree }>()
-/** To the list of single payments. */
-const emit = defineEmits<{ put: [] }>()
+/** To the list of single payments, or to the money received in it. */
+const emit = defineEmits<{ put: []; received: [] }>()
 
 const { spending } = useBudget()
 const { table: form, news } = spending
@@ -192,7 +192,7 @@ defineExpose({
     </p>
     <spending-rates :view="view" @done="heading?.focus()" />
     <written-ways :view="view" :tree="tree" @done="heading?.focus()" />
-    <unused-payments ref="unused" :view="view" />
+    <unused-payments ref="unused" :view="view" @received="emit('received')" />
     <p v-if="tables.chosen.length">
       <cdx-button data-payments @click="emit('put')">
         {{ waiting ? msg('payments-open-waiting', waiting) : msg('payments-open') }}

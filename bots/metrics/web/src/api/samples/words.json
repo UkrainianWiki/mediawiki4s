@@ -408,6 +408,7 @@
     "maybe-lost-zero",
     "no-payments",
     "only-received",
+    "mostly-received",
     "several-funds"
   ],
   "expenseFilesProblems": [

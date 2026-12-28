@@ -64,6 +64,7 @@ export function noteText({ note, heading, rows, first, marks }: ExpenseNoteView)
     case 'marks-as-written':
     case 'no-payments':
     case 'only-received':
+    case 'mostly-received':
       return msg(`expense-note-${note}`)
     case 'other-forms':
     case 'several-funds':

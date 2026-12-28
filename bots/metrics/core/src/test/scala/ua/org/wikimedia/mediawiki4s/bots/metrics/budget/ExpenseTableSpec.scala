@@ -674,6 +674,10 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     notes(Payments.Positive, "-5", "-6", "0") shouldBe Vector(ExpenseNote.OnlyReceived)
     notes(Payments.Negative, "5", "6") shouldBe Vector(ExpenseNote.OnlyReceived)
     notes(Payments.Negative, "5", "-6") shouldBe empty
+    // A year's statement, whose payments have the other sign.
+    notes(Payments.Positive, "-100", "-50", "-70", "5000") shouldBe
+      Vector(ExpenseNote.MostlyReceived)
+    notes(Payments.Negative, "-100", "-50", "-70", "5000") shouldBe empty
     notes(Payments.Positive, "0") shouldBe empty
   }
 

@@ -119,13 +119,14 @@ object ExpenseNoteView:
     "maybe-lost-zero",
     "no-payments",
     "only-received",
+    "mostly-received",
     "several-funds"
   )
 
   private[ui] def of(note: ExpenseNote): ExpenseNoteView =
     val (heading, rows, marks) = note match
       case ExpenseNote.Windows1251 | ExpenseNote.MarksAsWritten | ExpenseNote.NoPayments |
-          ExpenseNote.OnlyReceived =>
+          ExpenseNote.OnlyReceived | ExpenseNote.MostlyReceived =>
         (None, Vector.empty, Vector.empty)
       case ExpenseNote.OtherForms(heading)          => (Some(heading), Vector.empty, Vector.empty)
       case ExpenseNote.NotRead(heading, rows)       => (Some(heading), rows, Vector.empty)

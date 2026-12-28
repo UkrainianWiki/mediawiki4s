@@ -1175,7 +1175,8 @@ reason until one of its two sums changes. The bot does not say which of the two 
 ### What was spent during the year
 
 Give the bot a table of your payments, and the page shows for each line what was spent and what is left. Any
-program will do: a bank's statement, or a report of the accounting program.
+program will do: a bank's statement, or a report of the accounting program. **Give each payment once**: a
+bank's statement and the accounting's report of the same payments would count them twice.
 
 1. Save the table to your project's folder as `.xlsx` or `.csv`, **with a row for each payment**. An old
    `.xls` has to be opened in a spreadsheet program and saved as `.xlsx` first.
@@ -1313,6 +1314,8 @@ names is taken out of your files, the page tells the line; correct it there.
 
 - The payments are known as far as your tables go: the page tells the first and the last day, but not that a
   table lacks a month between them.
+- A payment made in January for last year's budget cannot be put on last year's lines on the page: it counts in
+  the new year, or not at all. A table with a column for the year of the budget can say so.
 - A line's sum in the local currency is compared only while a spreadsheet is read, and not kept.
 - A fund cannot be removed on the page. Without its lines it can be taken out of `funds.tsv`.
 - When you change both the name of a line and what was granted for it in `lines.tsv`, the next reading of a report

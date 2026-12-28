@@ -612,8 +612,8 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
     val headings =
       ujson.Obj("file" -> Statement, "sheet" -> Null, "head" -> Null, "separator" -> Null)
     ok(of.post("expenses/headings", headings)): Unit
-    val twice = having(Chosen, "columns" -> having(Columns, "payee" -> "Nowhere"))
-    ok(choose(of, twice)): Unit
+    val nowhere = having(Chosen, "columns" -> having(Columns, "payee" -> Payee))
+    why(choose(of, nowhere), 422): Unit
     for path <- Vector("api/project", "api/budget/2026", "api/budget/2027", "api/runs/current") do
       ok(of.request(Method.Get, path, Null)): Unit
     answer(of.request(Method.Get, "api/budget/payments", Null), 405): Unit

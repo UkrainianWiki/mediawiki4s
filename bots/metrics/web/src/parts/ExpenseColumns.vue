@@ -234,6 +234,7 @@ onMounted(async () => {
     <h4 ref="heading" class="columns__heading" tabindex="-1">
       {{ form.of === undefined ? msg('expense-add') : msg('finding-act', form.of, msg('expense-change')) }}
     </h4>
+    <p>{{ msg('expense-once') }}</p>
     <p v-if="form.isKnown">{{ msg('expense-already') }}</p>
     <cdx-field v-if="form.of === undefined" :disabled="isBusy">
       <template #label>{{ msg('budget-file') }}</template>

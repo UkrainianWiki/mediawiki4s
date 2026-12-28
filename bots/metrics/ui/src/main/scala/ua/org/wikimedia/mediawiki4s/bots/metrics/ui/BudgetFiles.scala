@@ -255,7 +255,8 @@ final class BudgetFiles private[ui] (
     )
 
   /** Puts other tables of expenses in place of those chosen. One that is gone may stay among them,
-    * but not come in anew.
+    * but not come in anew, and one whose headings are other ones now as well: only what is chosen
+    * anew is held against the file.
     */
   def setTables(asked: ExpenseTablesRequest): Either[BudgetRefusal, Unit] = changing {
     val before = project.expenses
@@ -268,12 +269,13 @@ final class BudgetFiles private[ui] (
       _ <- Either.cond(asked.tables.forall(of => known.contains(of.file)), (), NoTable)
       _ <- Either.cond(!project.isTwice(asked.tables), (), Unfit(Twice))
       // One whose columns are to be chosen again stays so beside others.
-      again = before.tables.getOrElse(Vector.empty).map(_.again).toSet
+      saved = before.tables.getOrElse(Vector.empty)
+      again = saved.map(_.again).toSet
       _ <- asked.tables
         .filterNot(again)
         .flatMap(table =>
           unfit(table, names, whole.budget.funds)
-            .orElse(Some(table).filter(of => offered.contains(of.file)).flatMap(ofPayment))
+            .orElse(ofColumns(table, offered.contains(table.file), saved.exists(table.isSame)))
         )
         .headOption
         .toLeft(())
@@ -284,18 +286,29 @@ final class BudgetFiles private[ui] (
     yield ()
   }
 
-  /** Why a table cannot be chosen when the row that a person takes for its headings is a payment.
+  /** Why a table cannot have its columns: the row of its headings is a payment, or, unless it
+    * `isSaved` so, the file has no column of a name, which may then be anything, also whom somebody
+    * paid. A file that is not offered is not opened.
     */
-  private def ofPayment(asked: ExpenseTableAsked): Option[BudgetRefusal] =
-    val columns = asked.columns
-    val told = ExpenseTable.headings(
-      project.inRoot(asked.file),
-      asked.sheet,
-      ColumnsView.headOf(columns.head),
-      ColumnsView.separatorOf(columns.separator).flatten
-    )
-    told.left.toOption
-      .collect { case why: ExpenseProblem.PaymentRow => Unfit(why.text) }
+  private def ofColumns(
+      asked: ExpenseTableAsked,
+      isOffered: Boolean,
+      isSaved: Boolean
+  ): Option[BudgetRefusal] =
+    if !isOffered then Option.when(!isSaved)(NoTable)
+    else
+      asked.columns.columns
+        .flatMap(ExpenseTable.lacks(project.inRoot(asked.file), asked.sheet, _))
+        .collect {
+          case why: ExpenseProblem.PaymentRow => Unfit(why.text)
+          case _: ExpenseProblem.NoHeading | _: ExpenseProblem.HeadingTwice if !isSaved =>
+            // The name is not repeated.
+            Unfit(
+              s"columns of ${asked.name}: the file has no column of a name that is given, or " +
+                "several: choose the columns again"
+            )
+          case why if !isSaved => Unfit(why.text)
+        }
 
   /** Why a table cannot be chosen so, of all that have the `names`. */
   private def unfit(

@@ -280,6 +280,15 @@ describe('Tables of expenses', () => {
     expect(warning).toContain('How does the table tell payments from money received?')
   })
 
+  it('in which more is received than paid say so as a warning, only as what may be', async () => {
+    hasTable({ notes: [note({ note: 'mostly-received' })] })
+    await opened()
+    const warning = [...document.querySelectorAll<HTMLElement>('.cdx-message--warning')].map(text).join()
+    expect(warning).toContain('More of the rows were read as money received than as payments. If that is not so')
+    expect(warning).toContain('Change the columns')
+    expect(warning).toContain('How does the table tell payments from money received?')
+  })
+
   it('are taken away after a question, the others staying', async () => {
     bot.replies[choose] = () => [200, { ...spent, tables: { ...spent.tables, chosen: [table] } }]
     await opened()
@@ -1061,7 +1070,7 @@ describe('Payments that are not counted', () => {
     expect(shown()).toContain('1 payment (100.00 XXX): the day is missing')
   })
 
-  it('without a line, and received money, are told as usual', async () => {
+  it('without a line are told as usual, and money received with what to do', async () => {
     const received: TallyView = { rows: 1, sums: [{ currency: 'USD', amount: '9000' }], unsummed: 0 }
     const [noLine] = statement.unused
     has({
@@ -1071,7 +1080,11 @@ describe('Payments that are not counted', () => {
     })
     await opened()
     expect(shown()).toContain('In a bank’s statement that is usual')
-    expect(shown()).toContain('Money received and put on no line: 1 payment (9,000.00 USD). That is usual')
+    expect(shown()).toContain('Money received and put on no line: 1 payment (9,000.00 USD).')
+    expect(shown()).toContain('put it on the line of its payment')
+    expect(shown()).toContain('Mark the rest “Not from a grant”')
+    expect(shown().split(/usual/)).toHaveLength(2)
+    expect(shown().split(/received/)).toHaveLength(3)
     expect(shown()).toContain('Not from a grant, as was chosen for them: 1 payment (5.00 USD).')
   })
 
@@ -1238,7 +1251,7 @@ describe('The budget of a running year', () => {
     expect(reach).not.toContain('theirs.csv')
   })
 
-  it('says that it may be too high where payments may be counted twice, or a refund has no line', async () => {
+  it('says that it may be too high where payments may be counted twice, and nothing there of money received', async () => {
     const [ofMain] = spent.unused
     const received: TallyView = { rows: 2, sums: [{ currency: 'USD', amount: '30' }], unsummed: 0 }
     const refund = { ...ofMain!, reason: 'no-line' as const, needsLine: true, paid: nothing, received }
@@ -1259,8 +1272,7 @@ describe('The budget of a running year', () => {
     await opened()
     expect(shown()).not.toContain('What was spent is at least this')
     expect(shown()).toContain('3 payments may be counted twice: the sum may be too high.')
-    expect(shown()).toContain('2 sums of money received are on no line: if one is a refund, less was spent.')
-    expect(shown()).not.toContain('9 sums')
+    expect(shown()).not.toMatch(/received|refund/)
   })
 
   it('says a day after the year with its year, and none that is not known', async () => {

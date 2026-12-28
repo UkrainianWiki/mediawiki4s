@@ -35,7 +35,7 @@ const isRead = computed(() => props.table.problem === null && !props.table.repla
       <p v-if="table.totals">{{ msg('expense-totals', table.totals) }}</p>
       <p v-if="table.zeroInFund">{{ msg('expense-zero', table.zeroInFund) }}</p>
       <template v-for="(note, at) in table.notes" :key="at">
-        <cdx-message v-if="note.note === 'only-received'" type="warning">
+        <cdx-message v-if="['only-received', 'mostly-received'].includes(note.note)" type="warning">
           {{ noteText(note) }}
         </cdx-message>
         <p v-else>{{ noteText(note) }}</p>

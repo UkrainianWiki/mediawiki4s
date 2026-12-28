@@ -18,7 +18,7 @@ import WithReason from '../parts/WithReason.vue'
 import YearCategories from '../parts/YearCategories.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useAddress } from '../state/address'
-import { isTypedIn } from '../state/payments'
+import { isTypedIn, type Which } from '../state/payments'
 import { newDraft, useBudget, type WantedLine } from '../state/useBudget'
 import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
@@ -102,13 +102,13 @@ const lost = computed(() => {
   return msg(notKept === 'changed' ? 'budget-keep-changed' : 'budget-keep-unknown')
 })
 
-function openList(): void {
+function openList(which?: Which): void {
   const now = document.activeElement
   cameFrom = now instanceof HTMLElement ? now : undefined
   const isWaiting = view.value?.unused.some(
     ({ needsLine, paid }) => needsLine && paid.rows > 0
   )
-  payments.open(year.value!, isWaiting ? 'no-line' : 'all')
+  payments.open(year.value!, which ?? (isWaiting ? 'no-line' : 'all'))
 }
 
 /** Closes it, and goes on to the line that waited, or to the `columns` of a table. */
@@ -360,7 +360,14 @@ usePageSeen(() => {
           </cdx-button>
         </budget-read-form>
         <template v-if="hasLines || view.funds.length">
-          <spending-part ref="spending" :key="year" :view="view" :tree="tree" @put="openList" />
+          <spending-part
+            ref="spending"
+            :key="year"
+            :view="view"
+            :tree="tree"
+            @put="openList()"
+            @received="openList('received')"
+          />
           <budget-fund
             v-for="one in shown"
             :key="one.shown.fund"
@@ -372,7 +379,7 @@ usePageSeen(() => {
             :no-report="noReport"
             :tree="tree"
             @why="spending?.showWhy()"
-            @put="openList"
+            @put="openList()"
           />
           <all-spent
             v-if="view.allSpent"

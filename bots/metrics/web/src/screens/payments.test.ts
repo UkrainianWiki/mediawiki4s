@@ -320,6 +320,37 @@ describe('The way to the list', () => {
     expect(names()).toHaveLength(4)
   })
 
+  describe('of money received', () => {
+    const show = 'Show the money received'
+    const tranche: PaymentView = { ...parcel, amount: '-900.00', document: 'r1', payee: 'Example fund', others: [], suggested: [] }
+
+    function hasReceived(needsLine: boolean): void {
+      const received = tallied(1, '900.00')
+      const [noLine] = statement.unused
+      has(
+        { payments: [tranche, ...sample.payments] },
+        { unused: [{ ...noLine!, needsLine, received }], uncounted: { ...statement.uncounted, received } }
+      )
+    }
+
+    it('is opened with that alone, and leads back', async () => {
+      hasReceived(true)
+      await opened()
+      await press(show)
+      expect(names()).toHaveLength(1)
+      expect(names()[0]).toContain('Example fund')
+      expect(text(byRole('combobox', 'Show'))).toBe('Money received, without a line')
+      await press('Back to the budget')
+      expect(focused()).toBe(show)
+    })
+
+    it('has no way to it where none of it can be put on a line', async () => {
+      hasReceived(false)
+      await opened()
+      expect(allByRole('button', show)).toEqual([])
+    })
+  })
+
   it('has nothing of a payment in the address, the title or the storage, nor after it is closed', async () => {
     await openedList()
     const words = /courier|parcels/i
@@ -505,8 +536,8 @@ describe('A payment that stands in two tables', () => {
     hasTwins()
     await openedList()
     const [first, second] = allByRole('listitem', parcelName).map(text)
-    expect(first).toContain('may stand in “second.csv” too, and is then counted twice')
-    expect(second).toContain('may stand in “statement.csv” too, and is then counted twice')
+    expect(first).toContain('may stand in “second.csv” too, and would then be counted twice')
+    expect(second).toContain('may stand in “statement.csv” too, and would then be counted twice')
     expect(first).toContain('let the newer table take the place of the older one')
   })
 
@@ -526,10 +557,10 @@ describe('A payment that stands in two tables', () => {
 })
 
 describe('Whom a table was paid to', () => {
-  function hasColumns(payee: string | null, purpose: string | null): void {
+  function hasColumns(payee: string | null, purpose: string | null, line: string | null = null): void {
     const tables = structuredClone(statement.tables)
     const [first] = tables.chosen
-    Object.assign(first!.asked.columns, { payee, purpose })
+    Object.assign(first!.asked.columns, { payee, purpose, line })
     has({}, { tables })
   }
 
@@ -553,6 +584,12 @@ describe('Whom a table was paid to', () => {
     await press('Close without saving')
     expect(lists()).toHaveLength(0)
     expect(allByRole('combobox', 'Day of the payment')).toHaveLength(1)
+  })
+
+  it('is not asked for where the table itself names the lines', async () => {
+    hasColumns(null, null, 'Item')
+    await openedList()
+    expect(screen()).not.toContain('It is not known of')
   })
 
   it('is not asked for where one of the two is there', async () => {
