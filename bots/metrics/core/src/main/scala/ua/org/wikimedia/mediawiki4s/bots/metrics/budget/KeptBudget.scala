@@ -17,13 +17,13 @@ private[budget] object KeptBudget:
 
   private val IdColumn = "id"
   private val NameColumn = "name"
-  private val CurrencyColumn = "currency"
+  val CurrencyColumn: String = "currency"
   private val FirstColumn = "first_day"
   private val LastColumn = "last_day"
   private val ByYearColumn = "by_year"
-  private val FundColumn = "fund"
-  private val YearColumn = "year"
-  private val KeyColumn = "key"
+  val FundColumn: String = "fund"
+  val YearColumn: String = "year"
+  val KeyColumn: String = "key"
   private val UnderColumn = "under"
   private val NumberColumn = "number"
   private val RequestedColumn = "requested"
@@ -64,7 +64,7 @@ private[budget] object KeptBudget:
 
   private val WebAddress = """https?://\S+""".r
 
-  private def text[R](name: String)(of: R => String): Column[R] =
+  def text[R](name: String)(of: R => String): Column[R] =
     Column.text(name)(row => KeptCell.written(of(row)))
 
   private def optional[R](name: String)(of: R => Option[String]): Column[R] =
@@ -213,7 +213,7 @@ private[budget] object KeptBudget:
   /** What the rows of a file hold, or their problems and those found `across` them, where it is
     * given the rows with too many cells too: others may name them.
     */
-  private def checked[A](
+  def checked[A](
       kept: InputFile.Kept,
       one: Record => Checked[A],
       across: InputFile.Kept => Vector[ReadError]
@@ -254,6 +254,14 @@ private[budget] object KeptBudget:
       case (Right(of), Right(shown), Right(code), Right(from), Right(to), Right(years)) =>
         Right(Fund(of, shown, code, from, to, years))
       case _ => Left(Vector(id, name, currency, first, last, byYear).flatMap(_.left.toOption))
+
+  /** The problem of a row whose fund is not one of the budget's. */
+  private def notFund(record: Record): ReadError =
+    problem(record, FundColumn, s"fund is not a fund of ${BudgetFile.Funds.fileName}")
+
+  /** The fund of `budget` that a row of another file names. */
+  def fundOf(record: Record, budget: Budget): Either[ReadError, Fund] =
+    filled(record, FundColumn).flatMap(id => budget.funds.find(_.id == id).toRight(notFund(record)))
 
   private def source(record: Record): Checked[Source] =
     val id = filled(record, IdColumn)
@@ -297,7 +305,7 @@ private[budget] object KeptBudget:
   private def line(record: Record, known: Known): Checked[Line] =
     val fund = filled(record, FundColumn).filterOrElse(
       id => known.funds.forall(_.contains(id)),
-      problem(record, FundColumn, s"fund is not a fund of ${BudgetFile.Funds.fileName}")
+      notFund(record)
     )
     val ownFund = fund.toOption.flatMap(known.byId.get)
     val currency = ownFund.map(_.currency)
@@ -360,7 +368,7 @@ private[budget] object KeptBudget:
     )
 
   /** The year of a line, which goes by its `fund` where that is known. */
-  private def yearOf(record: Record, fund: Option[Fund]): Either[ReadError, Option[Int]] =
+  def yearOf(record: Record, fund: Option[Fund]): Either[ReadError, Option[Int]] =
     def refused(message: String) = Left(problem(record, YearColumn, message))
     (some(record, YearColumn), fund) match
       case (Some(text), _) if !FourDigits.matches(text) =>
@@ -372,7 +380,7 @@ private[budget] object KeptBudget:
         refused("the fund has no day in this year")
       case (text, _) => Right(text.map(_.toInt))
 
-  private def keyOf(record: Record, column: String, text: String): Either[ReadError, LineKey] =
+  def keyOf(record: Record, column: String, text: String): Either[ReadError, LineKey] =
     LineKey
       .read(text)
       .toRight(problem(record, column, s"$column is of letters, digits and -, as in prizes-2"))
@@ -409,7 +417,7 @@ private[budget] object KeptBudget:
       yield Amount(Some(amount), Some(source))
 
   /** Whether a sum has a sign that is not of this `currency`; a dollar is of many. */
-  private def isInOther(text: String, currency: String): Boolean =
+  def isInOther(text: String, currency: String): Boolean =
     Signs.exists((sign, of) => text.contains(sign) && of != currency) ||
       text.contains(Dollar) && Signs.values.exists(_ == currency)
 
@@ -466,7 +474,7 @@ private[budget] object KeptBudget:
   private def some(record: Record, column: String): Option[String] =
     Some(cell(record, column)).filter(_.nonEmpty)
 
-  private def date(record: Record, column: String): Either[ReadError, LocalDate] =
+  def date(record: Record, column: String): Either[ReadError, LocalDate] =
     filled(record, column).flatMap(text =>
       try Right(LocalDate.parse(text))
       catch

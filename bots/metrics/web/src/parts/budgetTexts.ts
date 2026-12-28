@@ -98,6 +98,14 @@ export function findingText(
       return msg('budget-check-total', columnText(column), own, least)
     case 'published-differs':
       return msg('budget-check-published', own, least)
+    case 'spent-differs':
+      return line
+        ? msg('budget-check-spent', line, own, least)
+        : msg('budget-check-spent-total', own, least)
+    case 'over-budget':
+      return line
+        ? msg('budget-check-over', line, own, least)
+        : msg('budget-check-over-total', own, least)
   }
 }
 

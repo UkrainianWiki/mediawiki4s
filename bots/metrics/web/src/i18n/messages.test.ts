@@ -52,9 +52,10 @@ describe('The three files', () => {
   })
 
   it('take the same values, each explained', () => {
+    const [ukrainian, notes] = [texts(uk), texts(qqq)]
     for (const [key, text] of Object.entries(texts(en))) {
-      expect(values(texts(uk)[key]!), key).toEqual(values(text))
-      expect(values(texts(qqq)[key]!), key).toEqual(values(text))
+      expect(values(ukrainian[key]!), key).toEqual(values(text))
+      expect(values(notes[key]!), key).toEqual(values(text))
     }
   })
 })
@@ -141,6 +142,14 @@ describe('The first language', () => {
     expect(await first('uk')).toBe('uk')
     setLanguage('uk')
     expect(language.value).toBe('uk')
+  })
+})
+
+describe('A value that ends with a point', () => {
+  it('ends the sentence too, as a day in Ukrainian does', () => {
+    setLanguage('uk')
+    expect(msg('spent-until', '20 грудня 2026 р.')).toMatch(/2026 р\.$/)
+    expect(msg('spent-until', '20 грудня')).toMatch(/грудня\.$/)
   })
 })
 

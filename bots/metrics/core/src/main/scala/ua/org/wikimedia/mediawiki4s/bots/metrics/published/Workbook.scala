@@ -15,20 +15,36 @@ import java.time.LocalDate
   *
   * One that `isNumberAsText` looks like a number and is a text, in which somebody may have meant
   * something else: `1.234` for thousands.
+  *
+  * The `units` of a number are what its format alone shows beside it, a sign or a code of money or
+  * any other word, each once: `$` for a 12 that is shown as `$12.00`. A format that shows the money
+  * of whoever opens the file has [[SheetCell.LocalMoney]].
   */
 final case class SheetCell(
     value: String,
     formula: Option[String],
     comment: Option[String],
     date: Option[LocalDate],
-    isNumberAsText: Boolean
+    isNumberAsText: Boolean,
+    units: Vector[String]
 )
 
 object SheetCell:
 
+  val LocalMoney: String = "¤"
+
   /** That is not shown as a date, and no number that is a text. */
   def apply(value: String, formula: Option[String], comment: Option[String]): SheetCell =
     SheetCell(value, formula, comment, None, isNumberAsText = false)
+
+  /** Whose format shows nothing beside it. */
+  def apply(
+      value: String,
+      formula: Option[String],
+      comment: Option[String],
+      date: Option[LocalDate],
+      isNumberAsText: Boolean
+  ): SheetCell = SheetCell(value, formula, comment, date, isNumberAsText, Vector.empty)
 
 /** A sheet of a workbook. A cell that has nothing but its look is not among the `cells`. Of the
   * cells of a `merged` range only the first is shown.
@@ -55,6 +71,9 @@ enum WorkbookError(val text: String):
   */
 object Workbook:
 
+  /** The cells, texts, comments and links that all sheets of a workbook may have together. */
+  private[metrics] val MostThings: Long = 500_000L
+
   /** The letters that a cell of a spreadsheet can have; a longer text is cut, so that a small file
     * cannot make the reading of its sheets slow.
     */
@@ -79,12 +98,12 @@ object Workbook:
     val strings = all
       .filter(_.kind == "sharedStrings")
       .flatMap(link => PartXml.read(parts.take(link.part), "sst")(texts(_, parts.things)))
-    val styles = all.filter(_.kind == "styles").flatMap(link => stylesOf(parts, link))
-    val dates = SheetDates(styles.toSet, head.isFrom1904)
+    val styles =
+      all.find(_.kind == "styles").fold(SheetStyles.None)(link => stylesOf(parts, link))
     val read = head.sheets.flatMap { sheet =>
       val link = links.getOrElse(sheet.link, throw Refusal(WorkbookError.Damaged))
       Option.when(link.kind == "worksheet") {
-        val values = SheetCells.read(parts, link.part, strings, dates)
+        val values = SheetCells.read(parts, link.part, strings, styles, head.isFrom1904)
         Commented(
           Sheet(sheet.name, values.cells, values.merged),
           SheetComments.read(parts, link.part)
@@ -100,10 +119,10 @@ object Workbook:
     val people = ListedPeople(persons ++ read.flatMap(_.comments.names))
     read.map(_.told(people))
 
-  /** None where they do not read, since they tell no more than which numbers are dates. */
-  private def stylesOf(parts: WorkbookParts, link: PartLink): Set[Int] =
-    try PartXml.read(parts.take(link.part), "styleSheet")(SheetDates.styles)
-    catch case refusal: Refusal if refusal.error == WorkbookError.Damaged => Set.empty
+  /** None where they do not read, since they tell no more than how numbers are shown. */
+  private def stylesOf(parts: WorkbookParts, link: PartLink): SheetStyles =
+    try PartXml.read(parts.take(link.part), "styleSheet")(SheetStyles.read)
+    catch case refusal: Refusal if refusal.error == WorkbookError.Damaged => SheetStyles.None
 
   /** A sheet without its comments yet, and these as the file has them. */
   private final case class Commented(sheet: Sheet, comments: SheetComments):

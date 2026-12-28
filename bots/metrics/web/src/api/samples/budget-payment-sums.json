@@ -1,0 +1,26 @@
+{
+  "paid": {
+    "rows": 3,
+    "sums": [
+      {
+        "currency": "EUR",
+        "amount": "25"
+      },
+      {
+        "currency": "USD",
+        "amount": "150"
+      }
+    ],
+    "unsummed": 0
+  },
+  "received": {
+    "rows": 1,
+    "sums": [
+      {
+        "currency": "USD",
+        "amount": "20"
+      }
+    ],
+    "unsummed": 0
+  }
+}

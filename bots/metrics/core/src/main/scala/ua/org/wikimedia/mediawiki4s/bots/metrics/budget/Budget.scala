@@ -116,6 +116,10 @@ final case class Budget(funds: Vector[Fund], lines: Vector[Line], sources: Vecto
   /** The total that the workbooks of a fund and year have themselves. */
   def total(fund: String, year: Option[Int]): Option[Line] = linesOf(fund, year).find(_.isTotal)
 
+  /** The lines of all funds and years, without the totals. */
+  private[budget] lazy val linesAt: Set[LineAt] =
+    lines.filterNot(_.isTotal).map(line => LineAt(line.fund, line.year, line.key)).toSet
+
   /** Whether a sum made of parts `from` these sources is published: when each of them is. */
   def isPublished(from: Vector[SourceId]): Boolean = from.nonEmpty && from.forall(published)
 
@@ -130,13 +134,29 @@ enum BudgetFile(val fileName: String, val columns: Vector[String]):
   case Lines extends BudgetFile("lines.tsv", KeptBudget.LineColumns)
   case Sources extends BudgetFile("sources.tsv", KeptBudget.SourceColumns)
 
+  /** The [[Rates]]. */
+  case LocalRates extends BudgetFile(Rates.FileName, Rates.Header)
+
+  /** The [[LinePair]]s. */
+  case LinePairs extends BudgetFile(LinePair.FileName, LinePair.Header)
+
+  /** The [[Move]]s. */
+  case Moves extends BudgetFile(Move.FileName, Move.Header)
+
+  /** The [[PaymentChoice]]s. */
+  case Payments extends BudgetFile(PaymentChoice.FileName, PaymentChoice.Header)
+
+  /** The [[Category]] list. */
+  case Categories extends BudgetFile(Category.FileName, Category.Header)
+
   /** The problem of one that is there and cannot be read. */
   def notRead: Vector[ReadError] =
     Vector(ReadError(fileName, None, None, s"$fileName cannot be read"))
 
-/** The three files of a budget in the project's folder: `funds.tsv`, `lines.tsv` and `sources.tsv`,
-  * TSV files that staff may edit. The header of each must have every column, so that a misspelt one
-  * is not read as empty; other columns are not read.
+/** The three files of a budget's lines in the project's folder: `funds.tsv`, `lines.tsv` and
+  * `sources.tsv`, TSV files that staff may edit; [[SpendingFiles]] has the others. The header of
+  * each must have every column, so that a misspelt one is not read as empty; other columns are not
+  * read.
   */
 object Budget:
 

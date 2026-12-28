@@ -22,9 +22,10 @@ private[ui] final case class BudgetReading(
 ):
 
   /** The budget with this reading in its `fund`, and what changes by that. A source that no line
-    * names is not added.
+    * names is not added, and a line that the `files` name stays.
     */
-  def merged(budget: Budget, fund: Fund): (Budget, Merged) =
+  def merged(budget: Budget, files: SpendingFiles, fund: Fund): (Budget, Merged) =
+    val inYear = Option.when(fund.byYear)(year)
     val source = Source(newId(budget.sources), of, Some(sheet), readOn, Some(fills))
     val change = Merge.of(
       budget.lines,
@@ -32,9 +33,9 @@ private[ui] final case class BudgetReading(
       read,
       source,
       fund,
-      Option.when(fund.byYear)(year),
+      inYear,
       fills,
-      Set.empty
+      files.named(fund.id, inYear)
     )
     val isNamed = change.lines.exists(line =>
       line.from.name == source.id || Fills.values.exists(line.source(_).contains(source.id))

@@ -14,7 +14,7 @@ import BudgetTree from './BudgetTree.vue'
 import { fundSaidText } from './budgetTexts'
 import NotSavedText from './NotSavedText.vue'
 
-/** A fund in the year: what it is, what does not add up in it, and its lines. */
+/** A fund in the year: what it is, its lines, and what does not add up in it. */
 const props = defineProps<{
   view: BudgetAnswer
   fund: BudgetFundView
@@ -23,6 +23,8 @@ const props = defineProps<{
   noReport: boolean
   tree: Tree
 }>()
+/** To where it is told why payments are not counted. */
+const emit = defineEmits<{ why: []; put: [] }>()
 
 const { funds, setFund } = useBudget()
 const root = useTemplateRef('root')
@@ -151,7 +153,6 @@ defineExpose({
     </form>
     <p v-if="!shown.lines.length">{{ msg('budget-no-lines', view.year) }}</p>
     <template v-else>
-      <budget-checks :view="view" :shown="shown" :tree="tree" />
       <budget-tree
         ref="lines"
         :view="view"
@@ -160,7 +161,10 @@ defineExpose({
         :report="report"
         :no-report="noReport"
         :tree="tree"
+        @why="emit('why')"
+        @put="emit('put')"
       />
+      <budget-checks :view="view" :shown="shown" :tree="tree" />
     </template>
   </section>
 </template>

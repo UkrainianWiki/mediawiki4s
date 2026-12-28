@@ -240,6 +240,43 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
     datesOf(old) shouldBe Map("A1" -> "1904-01-01", "B1" -> "2026-03-31")
   }
 
+  "What a format shows beside a number" should "be told with its cell" in {
+    val formats = Vector(
+      "[$$-409]#,##0.00" -> Vector("$"),
+      "#,##0.00 &quot;₴&quot;" -> Vector("₴"),
+      "[$USD] #,##0.00" -> Vector("USD"),
+      "#,##0.00\\ [$грн.-422]" -> Vector("грн."),
+      "_-* #,##0.00\\ \\г\\р\\н_-;-* #,##0.00\\ \\г\\р\\н_-;_-* &quot;-&quot;??_-;_-@_-" -> Vector(
+        "грн"
+      ),
+      "[Red]-€#,##0;($#,##0)" -> Vector("€", "$"),
+      "General &quot;zł&quot;;;&quot;none&quot;" -> Vector("zł"),
+      "#,##0.00&quot; days; USD&quot;" -> Vector("days", "USD"),
+      "[$-409]#,##0.00_);[Red]\\(0%\\)" -> Vector.empty,
+      "0.00E+00" -> Vector.empty,
+      "[$€-2]dd\\.mm\\.yyyy" -> Vector.empty
+    )
+    val own = formats.zipWithIndex.map { case ((code, _), at) =>
+      s"""<numFmt numFmtId="${(at + 164).toString}" formatCode="$code"/>"""
+    }
+    val ids = formats.indices.map(_ + 164) ++ Vector(44, 4, 0)
+    val styles = own.mkString("<numFmts>", "", "</numFmts>") +
+      ids.map(id => s"""<xf numFmtId="${id.toString}"/>""").mkString("<cellXfs>", "", "</cellXfs>")
+    val cells = ids.indices.map(at => s"""<c s="${at.toString}"><v>46112</v></c>""").mkString
+    val read = cellsOf(styled(styles, s"<row>$cells</row>"))
+    val units = ids.indices.map(at => read(CellRef(at, 0).text).units)
+    units shouldBe formats
+      .map((_, units) => units) ++ Vector(Vector("¤"), Vector.empty, Vector.empty)
+  }
+
+  it should "not be told of a text or of an empty cell" in {
+    val dollars = """<numFmts><numFmt numFmtId="164" formatCode="$0"/></numFmts>
+      |<cellXfs><xf numFmtId="164"/></cellXfs>""".stripMargin
+    cellsOf(styled(dollars, """<row><c t="str"><v>5</v></c><c/><c><v>5</v></c></row>""")).view
+      .mapValues(_.units)
+      .toMap shouldBe Map("A1" -> Vector.empty, "C1" -> Vector("$"))
+  }
+
   "A shared formula" should "be given to each cell that shares it, moved" in {
     val cells = cellsOf(
       TestWorkbook(
@@ -340,7 +377,7 @@ class WorkbookSpec extends AnyFlatSpec with Matchers:
       .having("xl/notes/example.xml", comments)
 
   private def commentsOf(workbook: TestWorkbook): Map[String, String] =
-    cellsOf(workbook).collect { case (at, SheetCell(_, _, Some(text), _, _)) => at -> text }
+    cellsOf(workbook).collect { case (at, SheetCell(_, _, Some(text), _, _, _)) => at -> text }
 
   "A comment" should "be its text alone, without its author, found by the sheet's links" in {
     val workbook = noted(

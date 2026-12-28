@@ -70,6 +70,13 @@ class ReadingFileSpec extends AnyFlatSpec with Matchers with OptionValues:
     ReadingFile.read(ujson.write(json)).value shouldBe Read
   }
 
+  it should "know nothing of the money when a sum has no end that anybody could write" in {
+    val json = ujson.read(ReadingFile.write(Read.copy(money = Some(Money))))
+    for sum <- Vector("1e999999999", "1e-999999999", "9" * 41) do
+      json("money")("total") = sum
+      withClue(sum)(ReadingFile.read(ujson.write(json)).value shouldBe Read)
+  }
+
   it should "not read in another form, or broken" in {
     changed(_("form") = 2) shouldBe None
     changed(_.obj.remove("readAt"): Unit) shouldBe None

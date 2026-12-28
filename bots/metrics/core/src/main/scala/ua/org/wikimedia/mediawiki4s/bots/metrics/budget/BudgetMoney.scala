@@ -18,6 +18,15 @@ private[budget] object BudgetMoney:
   private lazy val Known: Set[String] =
     Currency.getAvailableCurrencies.asScala.map(_.getCurrencyCode).toSet
 
+  /** The codes by their numbers of ISO 4217, such as 980, without those that two have. */
+  private lazy val Numbered: Map[String, String] =
+    Currency.getAvailableCurrencies.asScala.toVector
+      .filter(_.getNumericCode > 0)
+      .groupMap(_.getNumericCodeAsString)(_.getCurrencyCode)
+      .collect { case (number, Vector(code)) => number -> code }
+
+  def ofNumber(number: String): Option[String] = Numbered.get(number)
+
   def isKnown(code: String): Boolean = Known(code)
 
   /** The currency that a title tells, as in `Budget plan (in USD)`; other capitals are none. */

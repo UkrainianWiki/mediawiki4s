@@ -10,6 +10,8 @@ defineProps<{
   action: string
   /** Whether it does away with something for good. */
   destructive?: boolean
+  /** What the other button does, where that is more than to cancel. */
+  cancel?: string
 }>()
 const emit = defineEmits<{ confirm: []; close: [] }>()
 </script>
@@ -19,7 +21,7 @@ const emit = defineEmits<{ confirm: []; close: [] }>()
     open
     :title="title"
     :primary-action="{ label: action, actionType: destructive ? 'destructive' : 'progressive' }"
-    :default-action="{ label: msg('cancel') }"
+    :default-action="{ label: cancel ?? msg('cancel') }"
     @primary="emit('confirm')"
     @default="emit('close')"
     @update:open="emit('close')"

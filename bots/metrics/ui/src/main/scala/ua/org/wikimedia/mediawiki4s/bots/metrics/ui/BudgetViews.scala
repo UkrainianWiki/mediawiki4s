@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PublishedMoney, Reason}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PlainNumber, PublishedMoney, Reason}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, Register}
 import upickle.default.{ReadWriter, readwriter}
 
@@ -12,7 +12,10 @@ import upickle.default.{ReadWriter, readwriter}
   */
 private[ui] object BudgetJson:
   given ReadWriter[BigDecimal] =
-    readwriter[String].bimap[BigDecimal](_.bigDecimal.toPlainString, BigDecimal(_))
+    readwriter[String].bimap[BigDecimal](
+      _.bigDecimal.toPlainString,
+      PlainNumber.read(_).getOrElse(throw IllegalArgumentException("no number"))
+    )
   given ReadWriter[LocalDate] = readwriter[String].bimap[LocalDate](_.toString, LocalDate.parse(_))
 
 import BudgetJson.given
@@ -127,6 +130,11 @@ object PaysForView:
 /** A line of a budget with those `under` it. `namePublished` tells whether its name was read where
   * anybody may see it. `pays` is `None` where neither the line nor one above it says anything. A
   * note is of no source, so it is not known to be published.
+  *
+  * What was `moved`, `spent` and is `left` is of the line and of those under it, each `None` where
+  * it is not known, and `moved` also where nothing was moved in the fund. The `months` are those of
+  * what was spent, and the `moves` the line's own. The `categories` make what was spent, by their
+  * keys, and are at least that where it is.
   */
 final case class BudgetLineView(
     key: String,
@@ -136,11 +144,14 @@ final case class BudgetLineView(
     namePublished: Boolean,
     requested: Option[BudgetSumView],
     granted: Option[BudgetSumView],
-    moved: Option[BudgetSumView],
-    spent: Option[BudgetSumView],
-    left: Option[BudgetSumView],
+    moved: Option[BigDecimal],
+    spent: Option[SpentView],
+    left: Option[LeftView],
     reported: Option[BudgetSumView],
     over: Boolean,
+    months: Vector[MonthView],
+    categories: Vector[CategorySumView],
+    moves: Vector[MoveView],
     pays: Option[PaysForView],
     activity: Option[String],
     note: Option[String],
@@ -149,10 +160,14 @@ final case class BudgetLineView(
 
 object BudgetLineView:
 
-  /** `above` is what the line above pays for. */
+  /** `fund` has the line, `moves` are those of the file with their places, and `above` is what the
+    * line above pays for.
+    */
   private[ui] def of(
       budget: Budget,
+      fund: FundView,
       view: LineView,
+      moves: Vector[(Move, Int)],
       above: Option[PaysForView]
   ): BudgetLineView =
     val line = view.line
@@ -167,15 +182,18 @@ object BudgetLineView:
       budget.isPublished(Vector(line.from.name)),
       sum(Fills.Requested),
       sum(Fills.Granted),
-      None,
-      None,
-      None,
+      view.figures.moved,
+      view.figures.spent.map(SpentView.of(_, fund)),
+      LeftView.of(view.figures, fund),
       sum(Fills.Reported),
       view.isOver,
+      view.months.map(MonthView.of),
+      CategorySumView.of(view.categories),
+      moves.filter((move, _) => view.moves.contains(move)).map(MoveView.of(_, _, fund.fund)),
       pays,
       line.activity,
       line.note,
-      view.under.map(of(budget, _, pays))
+      view.under.map(of(budget, fund, _, moves, pays))
     )
 
 /** The total of a fund: the workbook's `own`, or where that is not known what the lines make. */
@@ -183,11 +201,12 @@ final case class BudgetTotalView(
     own: Boolean,
     requested: Option[BudgetSumView],
     granted: Option[BudgetSumView],
-    moved: Option[BudgetSumView],
-    spent: Option[BudgetSumView],
-    left: Option[BudgetSumView],
+    moved: Option[BigDecimal],
+    spent: Option[SpentView],
+    left: Option[LeftView],
     reported: Option[BudgetSumView],
-    note: Option[String]
+    note: Option[String],
+    categories: Vector[CategorySumView]
 ) derives ReadWriter
 
 /** Two sums that should be one: `check` is the id of a [[BudgetCheck]], `line` the key of a line,
@@ -219,7 +238,14 @@ object BudgetFindingView:
 final case class BudgetExplainedView(finding: BudgetFindingView, reason: String) derives ReadWriter
 
 /** The budget of a `fund`, by its id, in a year: `year` is `None` for one that is not looked at by
-  * year. `notCompared` is the id of a [[PageNotCompared]].
+  * year. `until` is the last day that the tables of expenses have of the fund's year, and without
+  * one nothing is known of what was spent; it may be after the year, of a payment made later.
+  * `since` is the first day of the fund in the year that they cover, `None` also where they all end
+  * before that day though there is an `until`, and it may be after the year too. They `beginLate`
+  * where it is after the fund's first month there: then what was spent is at least what is known.
+  * `notCompared` is the id of a [[PageNotCompared]], and `spentNotCompared` that of a
+  * [[SpentNotCompared]]. `maybeTwice` payments on its lines may stand in two tables, and then what
+  * was spent is less.
   */
 final case class FundInYearView(
     fund: String,
@@ -228,15 +254,23 @@ final case class FundInYearView(
     total: BudgetTotalView,
     findings: Vector[BudgetFindingView],
     explained: Vector[BudgetExplainedView],
-    notCompared: Option[String]
+    notCompared: Option[String],
+    since: Option[LocalDate],
+    until: Option[LocalDate],
+    beginLate: Boolean,
+    maybeTwice: Int,
+    spentNotCompared: Option[String]
 ) derives ReadWriter
 
 object FundInYearView:
   private[ui] def of(
       budget: Budget,
       view: FundView,
-      said: Vector[BudgetExplained]
+      moves: Vector[Move],
+      said: Vector[BudgetExplained],
+      maybeTwice: Int
   ): FundInYearView =
+    val placed = moves.zipWithIndex
     def sum(of: Fills) =
       BudgetSumView.of(budget, of, view.total.sum(of), view.sources(of), view.atLeast)
     val (explained, open) = view.checks
@@ -245,22 +279,28 @@ object FundInYearView:
     FundInYearView(
       view.fund.id,
       view.year,
-      view.lines.map(BudgetLineView.of(budget, _, None)),
+      view.lines.map(BudgetLineView.of(budget, view, _, placed, None)),
       BudgetTotalView(
         view.own.isDefined,
         sum(Fills.Requested),
         sum(Fills.Granted),
-        None,
-        None,
-        None,
+        view.total.moved,
+        view.total.spent.map(SpentView.of(_, view)),
+        LeftView.of(view.total, view),
         sum(Fills.Reported),
-        view.own.flatMap(_.note)
+        view.own.flatMap(_.note),
+        CategorySumView.of(view.categories)
       ),
       open.map((finding, _) => BudgetFindingView.of(finding)),
       explained.flatMap((finding, reason) =>
         reason.map(of => BudgetExplainedView(BudgetFindingView.of(finding), of.reason))
       ),
-      view.notCompared.map(_.id)
+      view.notCompared.map(_.id),
+      view.since,
+      view.until,
+      view.beginLate,
+      maybeTwice,
+      view.spentNotCompared.map(_.id)
     )
 
 /** What the page of the year's published report tells of the money spent, as it was last read; the
@@ -286,7 +326,7 @@ object OurActivity:
 /** What the project has of its budget, seen in a year.
   *
   * @param version
-  *   that of the three files of the budget together, empty without any, which a save gives back
+  *   that of the eight files of the budget together, empty without any, which a save gives back
   * @param canSave
   *   whether there can be a save: not when a file does not read or has columns of a person's own
   * @param funds
@@ -305,7 +345,34 @@ object OurActivity:
   * @param files
   *   the workbooks of the folder that can be read
   * @param problems
-  *   those of the files; a budget that does not read is not shown at all
+  *   those of the files; a budget that does not read is not shown at all, and without its rates,
+  *   pairs or moves nothing is known of what was moved and spent
+  * @param tables
+  *   the tables of expenses
+  * @param unused
+  *   the rows that are not counted, of the shown funds and years and of those that no fund has
+  * @param uncounted
+  *   the same all together
+  * @param ways
+  *   those in which the tables name lines that are not known, to be paired, the most money first
+  * @param allSpent
+  *   `None` where no table that was read has a row of the year
+  * @param rates
+  *   all of the project's
+  * @param ratesNeeded
+  *   those that payments of the year lack
+  * @param proposedRates
+  *   those of the workbooks kept since the server began for the year, which no rate is of yet
+  * @param pairs
+  *   those of the shown funds and years
+  * @param payments
+  *   what a person chose for single payments, which [[PaymentsAnswer]] alone tells
+  * @param joined
+  *   the payments that two tables have, of all years
+  * @param categories
+  *   the project's list
+  * @param byCategory
+  *   what was spent in the year, one for each currency of the funds
   */
 final case class BudgetAnswer(
     year: Int,
@@ -319,7 +386,21 @@ final case class BudgetAnswer(
     ours: OursView,
     activities: Vector[OurActivity],
     files: Vector[String],
-    problems: Vector[ProblemView]
+    problems: Vector[ProblemView],
+    tables: ExpenseTablesView,
+    unused: Vector[UnusedView],
+    uncounted: UncountedView,
+    ways: Vector[WrittenWayView],
+    repeated: Vector[RepeatedView],
+    allSpent: Option[AllSpentView],
+    rates: Vector[RateView],
+    ratesNeeded: Vector[RateNeededView],
+    proposedRates: Vector[ProposedRateView],
+    pairs: Vector[LinePairView],
+    payments: PaymentSumsView,
+    joined: Vector[JoinedView],
+    categories: CategoriesView,
+    byCategory: Vector[CategoryTotalsView]
 ) derives ReadWriter
 
 /** Why a workbook is not to be kept: `reason` is the id of a [[Reason]] or a constant of
@@ -413,6 +494,12 @@ object PreviewLineView:
 
 final case class ChangedLineView(before: PreviewLineView, now: PreviewLineView) derives ReadWriter
 
+/** A line, by its key, that the workbook has no more and that stays, since so many `moves`, `pairs`
+  * and `payments` name it, or a line under it.
+  */
+final case class StayingLineView(key: String, moves: Int, pairs: Int, payments: Int)
+    derives ReadWriter
+
 /** A line that was found under another name: as it is kept, and its `name` in the workbook. */
 final case class RewordedLineView(line: PreviewLineView, name: String) derives ReadWriter
 
@@ -440,7 +527,8 @@ final case class ReadTotalView(of: String, sum: BigDecimal) derives ReadWriter
   *   of how many lines, which are not among the `changed`, nothing changes but that what they have
   *   is from a public address now
   * @param gone
-  *   the lines that go, with what a person said of them, which goes too
+  *   the lines that go, with what a person said of them, which goes too; `staying` are those among
+  *   them that are kept all the same
   * @param reworded
   *   the lines found under another name, at which a person has to look
   * @param leavesGranted
@@ -449,6 +537,8 @@ final case class ReadTotalView(of: String, sum: BigDecimal) derives ReadWriter
   *   how many revenues were read, which are not kept
   * @param notes
   *   what else is to be known, in English
+  * @param proposedRate
+  *   the workbook's rate, where the project has none for the year: it is not kept with the reading
   */
 final case class BudgetPreviewAnswer(
     read: Option[String],
@@ -467,12 +557,14 @@ final case class BudgetPreviewAnswer(
     changed: Vector[ChangedLineView],
     sourcesOnly: Int,
     gone: Vector[PreviewLineView],
+    staying: Vector[StayingLineView],
     reworded: Vector[RewordedLineView],
     leavesGranted: Boolean,
     grantedDiffers: Vector[GrantedDiffersView],
     revenues: Int,
     notRead: Vector[NotReadView],
-    notes: Vector[String]
+    notes: Vector[String],
+    proposedRate: Option[ProposedRateView]
 ) derives ReadWriter
 
 object BudgetPreviewAnswer:
@@ -496,12 +588,14 @@ object BudgetPreviewAnswer:
       changed = Vector.empty,
       sourcesOnly = 0,
       gone = Vector.empty,
+      staying = Vector.empty,
       reworded = Vector.empty,
       leavesGranted = false,
       grantedDiffers = Vector.empty,
       revenues = 0,
       notRead = Vector.empty,
-      notes = Vector.empty
+      notes = Vector.empty,
+      proposedRate = None
     )
 
 /** A spreadsheet that the affiliate's pages link to, by its own `title` where the site told it and

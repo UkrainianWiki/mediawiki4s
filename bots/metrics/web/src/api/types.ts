@@ -1168,8 +1168,14 @@ export type BudgetFills = (typeof budgetFills)[number]
 export const budgetSourceKinds = ['address', 'file', 'typed'] as const
 export type BudgetSourceKind = (typeof budgetSourceKinds)[number]
 
-/** What two sums should be one; `BudgetCheck` of `BudgetView.scala` tells of each. */
-export const budgetChecks = ['parts-differ', 'total-differs', 'published-differs'] as const
+/** What two sums do not go together; `BudgetCheck` of `BudgetView.scala` tells of each. */
+export const budgetChecks = [
+  'parts-differ',
+  'total-differs',
+  'published-differs',
+  'spent-differs',
+  'over-budget'
+] as const
 export type BudgetCheck = (typeof budgetChecks)[number]
 
 /** Why the total of the published report's page was not compared with a fund's. */
@@ -1184,6 +1190,143 @@ export type PageNotCompared = (typeof pageNotCompared)[number]
 /** The pages of an affiliate that link to spreadsheets: of the grant request and of the report. */
 export const linkedFrom = ['grant', 'report'] as const
 export type LinkedFrom = (typeof linkedFrom)[number]
+
+/** Why what was reported was not compared with what was spent. */
+export const spentNotCompared = [
+  'year-not-over',
+  'not-read',
+  'unused',
+  /** No table has a row of the fund and year, so what was spent is not known. */
+  'no-rows',
+  /** The tables begin after the first month. */
+  'not-from-the-start',
+  /** The tables do not reach the last month. */
+  'not-to-the-end'
+] as const
+export type SpentNotCompared = (typeof spentNotCompared)[number]
+
+/** Why rows of a table of expenses are not counted. */
+export const unusedReasons = [
+  'no-fund',
+  'no-date',
+  'in-future',
+  'outside-fund',
+  'no-year',
+  'no-line',
+  'lost-zero',
+  'unknown-line',
+  'line-gone',
+  'lines-differ',
+  'sums-differ',
+  'no-amount',
+  'no-currency',
+  'no-rate'
+] as const
+export type UnusedReason = (typeof unusedReasons)[number]
+
+/** The columns of a table of expenses, by their names in `ExpenseColumns`. */
+export const expenseColumns = [
+  'date',
+  'amount',
+  'received',
+  'line',
+  'currency',
+  'inFund',
+  'fund',
+  'year',
+  'payee',
+  'purpose',
+  'taxNumber',
+  'document',
+  'ownAccount',
+  'otherAccount'
+] as const
+export type ExpenseColumn = (typeof expenseColumns)[number]
+
+/** What only a person can tell of a column. */
+export const expenseQuestions = ['day-or-month', 'turned-dates', 'thousands', 'negative'] as const
+export type ExpenseQuestion = (typeof expenseQuestions)[number]
+
+/** Why a table of expenses gives nothing. */
+export const expenseProblems = [
+  'no-file',
+  'changing',
+  'not-table',
+  'too-big',
+  'too-many-rows',
+  'not-text',
+  'quotes',
+  'big-workbook',
+  'not-opened',
+  'no-sheet',
+  'which-sheet',
+  'no-table',
+  'which-separator',
+  'which-row',
+  'no-row',
+  'payment-row',
+  'columns-again',
+  'no-heading',
+  'heading-twice',
+  'unanswered',
+  /** The register does not read, which may name the file as a list of accounts. */
+  'not-looked-at'
+] as const
+export type ExpenseProblem = (typeof expenseProblems)[number]
+
+/** Why no file is offered as a table of expenses. */
+export const expenseFilesProblems = ['register-not-read'] as const
+export type ExpenseFilesProblem = (typeof expenseFilesProblems)[number]
+
+/** What a person should know of a table that was read. */
+export const expenseNotes = [
+  'windows-1251',
+  'marks-as-written',
+  'other-forms',
+  'not-read',
+  'unknown-currency',
+  'amount-above',
+  'unknown-sign',
+  'marks-in-fund',
+  'aside',
+  /** Rows on line 2.1 of a file that cannot tell whether 2.10 was typed, which is a line too. */
+  'maybe-lost-zero',
+  /** Nothing of a payment stands in the chosen columns: headings alone, or others are to be chosen. */
+  'no-payments',
+  /** All that has a sum was read as received, as by a wrong answer on the minus. */
+  'only-received',
+  'mostly-received',
+  /**
+   * The column that tells the fund by its heading has several, or one beside rows without any, and
+   * while no column is chosen as the fund all rows count on the table's one fund.
+   */
+  'several-funds'
+] as const
+export type ExpenseNote = (typeof expenseNotes)[number]
+
+/** What parts the cells of a `.csv` file. */
+export const separators = ['semicolon', 'comma', 'tab'] as const
+export type Separator = (typeof separators)[number]
+
+/** How a table tells money paid from money received. */
+export const paymentKinds = ['positive', 'negative', 'own-column'] as const
+export type PaymentKind = (typeof paymentKinds)[number]
+
+/** How dates are read that are written as text. */
+export const dateOrders = ['day-first', 'month-first'] as const
+export type DateOrder = (typeof dateOrders)[number]
+
+/** Whether a spreadsheet program changed the day and the month of its own dates about. */
+export const trueDateKinds = ['right', 'turned'] as const
+export type TrueDateKind = (typeof trueDateKinds)[number]
+
+/** What parts the cents. */
+export const decimals = ['point', 'comma'] as const
+export type Decimal = (typeof decimals)[number]
+
+/** What a spreadsheet program made of a line’s number. */
+export const changedNumberKinds = ['lost-zero', 'date'] as const
+export type ChangedNumberKind = (typeof changedNumberKinds)[number]
 
 /** Why a workbook cannot be kept, beside a `NotReadReason`. */
 export const budgetProblemReasons = [
@@ -1236,6 +1379,38 @@ export interface PaysForView {
   inherited: boolean
 }
 
+export interface SpentView {
+  amount: Amount
+  /** Some payments are not counted, a table did not read, or the tables begin late. */
+  atLeast: boolean
+}
+
+/** Less than nothing where more was spent than there was. */
+export interface LeftView {
+  amount: Amount
+  /** It is at most this where what was spent is at least what is known. */
+  atMost: boolean
+}
+
+export interface MonthView {
+  /** `2026-03`. */
+  month: string
+  amount: Amount
+}
+
+/** Money moved between two lines, by their keys. All of it is given back to remove it. */
+export interface MoveView {
+  /** Its place in the file. */
+  at: number
+  date: Day
+  from: string
+  to: string
+  amount: Amount
+  reason: string
+  /** Its day is none of the fund's, which may be a slip. */
+  outsideFund: boolean
+}
+
 export interface BudgetLineView {
   key: string
   number: string | null
@@ -1245,13 +1420,20 @@ export interface BudgetLineView {
   namePublished: boolean
   requested: BudgetSumView | null
   granted: BudgetSumView | null
-  /** With `spent` and `left` always `null` until payments are read. */
-  moved: BudgetSumView | null
-  spent: BudgetSumView | null
-  left: BudgetSumView | null
+  /** Of the line and of those under it; `null` also where nothing was moved in the fund. */
+  moved: Amount | null
+  /** `null` where it is not known, never for nothing spent. */
+  spent: SpentView | null
+  left: LeftView | null
   reported: BudgetSumView | null
   /** More was used than there was. */
   over: boolean
+  /** What was spent by month, in their order. */
+  months: MonthView[]
+  /** Those from the line itself and to it. */
+  /** They make what was `spent`, and are at least that where it is. */
+  categories: CategorySumView[]
+  moves: MoveView[]
   pays: PaysForView | null
   /** The id of an activity. */
   activity: string | null
@@ -1265,14 +1447,16 @@ export interface BudgetTotalView {
   own: boolean
   requested: BudgetSumView | null
   granted: BudgetSumView | null
-  moved: BudgetSumView | null
-  spent: BudgetSumView | null
-  left: BudgetSumView | null
+  moved: Amount | null
+  spent: SpentView | null
+  left: LeftView | null
   reported: BudgetSumView | null
   note: string | null
+  /** They make what was `spent`. */
+  categories: CategorySumView[]
 }
 
-/** Two sums that should be one. `key`, `sum` and `other` are given back to explain it. */
+/** Two sums that do not go together. `key`, `sum` and `other` are given back to explain it. */
 export interface BudgetFindingView {
   key: string
   check: BudgetCheck
@@ -1302,6 +1486,301 @@ export interface FundInYearView {
   findings: BudgetFindingView[]
   explained: BudgetExplainedView[]
   notCompared: PageNotCompared | null
+  /** The last day that the tables of expenses have of the fund's year; without one nothing is known
+   * of what was spent. It may be after the year: a payment of its budget made later.
+   */
+  until: Day | null
+  /** The first day of the fund in the year that these tables cover, whatever fund their first rows
+   * are of. `null` also where they all end before that day, though there is an `until`; and it may be
+   * after the year too.
+   */
+  since: Day | null
+  /** They begin after the fund's first month in the year, so what was spent is at least that. */
+  beginLate: boolean
+  /** Payments on its lines that another table may have too, so that less may have been spent. */
+  maybeTwice: number
+  spentNotCompared: SpentNotCompared | null
+}
+
+/** The columns of a table of expenses by their headings, and what a person says of them. */
+export interface ExpenseColumns {
+  /** The row of the headings: 0 where there are none, `null` where the bot finds them. */
+  head: number | null
+  separator: Separator | null
+  date: string
+  amount: string
+  /** `null` where nothing names the budget lines, as in a bank's statement. */
+  line: string | null
+  currency: string | null
+  /** The amounts in the fund's currency. */
+  inFund: string | null
+  fund: string | null
+  year: string | null
+  payments: PaymentKind | null
+  /** Only with the payments `own-column`. */
+  received: string | null
+  dates: DateOrder | null
+  trueDates: TrueDateKind | null
+  decimal: Decimal | null
+  /**
+   * The last six are those by which a payment is known. `PaymentsAnswer` alone tells what the first
+   * four of them have, and no answer what the accounts are, which are only compared.
+   */
+  payee: string | null
+  purpose: string | null
+  taxNumber: string | null
+  document: string | null
+  /** The payer's own. */
+  ownAccount: string | null
+  /** The payee's. */
+  otherAccount: string | null
+}
+
+/** A table that is chosen; every key has to be there. */
+export interface ExpenseTableAsked {
+  file: string
+  sheet: string | null
+  /** The id of a fund; `null` where a column tells it. */
+  fund: string | null
+  /** The table's own, for rows that tell no other. */
+  currency: string | null
+  /** The names of the tables in whose place it stands: the file, or `file / sheet`. */
+  replaces: string[]
+  columns: ExpenseColumns
+}
+
+export interface ExpenseQuestionView {
+  question: ExpenseQuestion
+  heading: string
+  examples: string[]
+}
+
+export interface ExpenseProblemView {
+  problem: ExpenseProblem
+  /** Rows, sheets or headings. */
+  values: string[]
+  /** The same in English. */
+  text: string
+  /** What is to be answered first, by `unanswered` alone. */
+  questions: ExpenseQuestionView[]
+}
+
+export interface ExpenseNoteView {
+  note: ExpenseNote
+  heading: string | null
+  /** Of how many rows it is, with the numbers of the first. */
+  rows: number
+  first: number[]
+  /** Marks of money. */
+  marks: string[]
+  /** How many funds the column has, rows without any as one more, by `several-funds` alone; else 0. */
+  values: number
+}
+
+export interface ExpenseHeadingView {
+  name: string
+  proposal: ExpenseColumn | null
+  examples: string[]
+  questions: ExpenseQuestionView[]
+}
+
+/** `POST api/budget/expenses/headings`. */
+export interface ExpenseHeadingsAnswer {
+  problem: ExpenseProblemView | null
+  /** By which the file was read; they go into `ExpenseColumns`. */
+  head: number | null
+  separator: Separator | null
+  columns: ExpenseHeadingView[]
+  /** `several-funds` alone, also of a column proposed as the fund: for when a person leaves it out. */
+  notes: ExpenseNoteView[]
+}
+
+export interface ExpenseTableView {
+  /** By which `replaces` of another names it. */
+  name: string
+  asked: ExpenseTableAsked
+  problem: ExpenseProblemView | null
+  rows: number
+  /** Those counted on lines, and those of money paid that are not, or not whole. */
+  onLines: number
+  notOnLines: number
+  /** The days that it reaches; `null` where it is `replaced` or has no day until today. */
+  first: Day | null
+  last: Day | null
+  /** Another stands in its place: none of its rows is counted. */
+  replaced: boolean
+  /** Rows that add up others, which are left out. */
+  totals: number
+  /** Rows counted by a rate, since they have a 0 in the fund's currency. */
+  zeroInFund: number
+  /** Its rows that are equal to another one of it. */
+  again: number
+  /** The other tables that have rows of it, by their names, the one with the most first. */
+  overlaps: { table: string; rows: number }[]
+  /** The tables that are left out, and are counted again once this one is taken away. */
+  countAgain: string[]
+  notes: ExpenseNoteView[]
+}
+
+export interface ExpenseTablesView {
+  /** The tables' own version, which `ExpenseTablesRequest` gives back. */
+  version: string
+  /** The files of the folder that can be chosen, none where `filesProblem` tells why. */
+  files: string[]
+  filesProblem: ExpenseFilesProblem | null
+  /** Tables of older programs, `.xls` and `.dbf`, to be saved as `.xlsx` or `.csv` first. */
+  toSaveAgain: string[]
+  chosen: ExpenseTableView[]
+  /** Why the settings name none, in English. */
+  problem: string | null
+}
+
+export interface TallyView {
+  rows: number
+  sums: { currency: string; amount: Amount }[]
+  /** How many of the rows have no sum that is known. */
+  unsummed: number
+}
+
+/** Rows that are not counted. */
+export interface UnusedView {
+  /** `null` where it is not known, as the year. */
+  fund: string | null
+  year: number | null
+  reason: UnusedReason
+  /** Whether a line, chosen by a person, is what they lack. */
+  needsLine: boolean
+  paid: TallyView
+  received: TallyView
+}
+
+/** A way in which the tables name a line that is not known, to be paired. */
+export interface WrittenWayView {
+  fund: string
+  year: number | null
+  written: string
+  rows: TallyView
+  first: Day
+  last: Day
+  changed: ChangedNumberView | null
+  /** Keys of lines, none where none is alike; `null` where they were not looked for. */
+  likely: string[] | null
+}
+
+export interface ChangedNumberView {
+  kind: ChangedNumberKind
+  /** What the number may have been. */
+  numbers: string[]
+  /** The same in English, with what helps. */
+  text: string
+}
+
+/** Rows of a fund that may stand in two tables, or again in one, whose name is then both. */
+export interface RepeatedView {
+  fund: string
+  table: string
+  other: string
+  counted: boolean
+  rows: number
+}
+
+/** All rows of the year that are not counted: while something was `paid` among them, what was spent is
+ * at least what is known.
+ */
+export interface UncountedView {
+  paid: TallyView
+  received: TallyView
+}
+
+/** A rate that payments lack, as a `RateView` would have it. */
+export interface RateNeededView {
+  currency: string
+  local: string
+  /** Of all its months. */
+  rows: number
+  /** `2026-03`, with how many payments of it need one. */
+  months: { month: string; rows: number }[]
+}
+
+/** Payments that stand in both tables for certain: they are counted once. */
+export interface JoinedView {
+  table: string
+  other: string
+  payments: number
+}
+
+/** What was spent of a `category` by its key; `null` for the payments without one. */
+export interface CategorySumView {
+  category: string | null
+  amount: Amount
+}
+
+/** What was spent of all funds of a currency in the year, by category. */
+export interface CategoryTotalsView {
+  currency: string
+  /** Their ids. */
+  funds: string[]
+  sums: CategorySumView[]
+  atLeast: boolean
+}
+
+export interface CategoryView {
+  key: string
+  name: string
+  /** How many of all years and tables a person put in it. */
+  payments: number
+}
+
+/** The project's categories of payments. */
+export interface CategoriesView {
+  /** That of their file, empty without one; `CategoriesRequest` gives it back. */
+  version: string
+  /** In the order of the list. */
+  all: CategoryView[]
+  /** Keys that payments have and the list lacks. */
+  unknown: { key: string; payments: number }[]
+  /** Lists to begin with, one a language, with the same keys; empty once the project has one. */
+  offered: { language: string; categories: { key: string; name: string }[] }[]
+}
+
+/** What was spent of all funds in the year, in local money as it was paid. */
+export interface AllSpentView {
+  currency: string | null
+  /** `null` where no row is in it, as without a currency. */
+  sum: Amount | null
+  rows: number
+  /** Those that are not in the sum. */
+  others: TallyView
+  /** The ids of the funds that have a line in the year and of whose spending no table tells. */
+  missingFunds: string[]
+  /** Also with a missing fund. */
+  atLeast: boolean
+}
+
+/** One of a `currency` is `rate` of the `local` one. */
+export interface RateView {
+  currency: string
+  local: string
+  /** `2026-03` or `2026`. */
+  period: string
+  rate: Amount
+}
+
+/** A rate that a workbook has: a person keeps it, never the bot by itself. */
+export interface ProposedRateView {
+  rate: RateView
+  /** The address or the file's name. */
+  where: string
+  sheet: string
+}
+
+export interface LinePairView {
+  fund: string
+  year: number | null
+  written: string
+  key: string
+  /** The budget has no such line any more. */
+  gone: boolean
 }
 
 /** What the page of the year's published report tells of the money spent, as it was last read. */
@@ -1320,7 +1799,7 @@ export interface OurActivity {
 /** `GET api/budget/{year}`, and what each change of the budget is answered with. */
 export interface BudgetAnswer {
   year: number
-  /** That of the three files of the budget together; a save gives it back. */
+  /** That of the eight files of the budget together; a save gives it back. */
   version: string
   canSave: boolean
   /** All of the project's. */
@@ -1337,6 +1816,149 @@ export interface BudgetAnswer {
   /** The workbooks of the folder that can be read. */
   files: string[]
   problems: ProblemView[]
+  tables: ExpenseTablesView
+  unused: UnusedView[]
+  /** These all together. */
+  uncounted: UncountedView
+  /** The most money first. */
+  ways: WrittenWayView[]
+  repeated: RepeatedView[]
+  /** `null` where no table that was read has a row of the year. */
+  allSpent: AllSpentView | null
+  /** All of the project's. */
+  rates: RateView[]
+  /** Those that payments of the year lack. */
+  ratesNeeded: RateNeededView[]
+  /** Those of the workbooks kept since the bot began, for a year without one. */
+  proposedRates: ProposedRateView[]
+  pairs: LinePairView[]
+  /** What was chosen for single payments, which `PaymentsAnswer` tells. */
+  payments: PaymentSumsView
+  /** Of all years. */
+  joined: JoinedView[]
+  categories: CategoriesView
+  /** One for each currency of the funds, never two together. */
+  byCategory: CategoryTotalsView[]
+}
+
+/** What the budget tells of the choices for payments, by sums and numbers alone. */
+export interface PaymentSumsView {
+  /** That of the file of the choices, which `PaymentsRequest` gives back. */
+  version: string
+  /** What was not paid from a grant in the year; `null` where there is nothing of it. */
+  noGrant: { paid: TallyView; received: TallyView } | null
+  /** Choices of all years that count nowhere: their payment is in no table. */
+  withoutPayment: number
+  /** More or fewer payments are equal to theirs now, so that a person is asked again. */
+  otherNumber: number
+  /** Their line is gone from the budget. */
+  gone: number
+}
+
+/** A line of a fund; the year is `null` for a fund that is not looked at by year. */
+export interface LineAt {
+  fund: string
+  year: number | null
+  key: string
+}
+
+/**
+ * What a person chose for a payment or a part of it: a line, or `noGrant`, or neither, which leaves
+ * it where its table has it and needs a category.
+ */
+export interface ChosenPart {
+  fund: string | null
+  year: number | null
+  key: string | null
+  noGrant: boolean
+  /** The key of a category. */
+  category: string | null
+  /** With the payment's sign; `null` for the whole payment. */
+  part: Amount | null
+}
+
+/** By what a payment is named: which it is, `nth`, `of` the equal ones, the first 1. */
+export interface PaymentName {
+  day: Day
+  amount: Amount
+  currency: string
+  document: string
+  nth: number
+  of: number
+}
+
+/** Where a payment, or a part of it, stands now: one of the last three is there. */
+export interface PlacedPartView {
+  amount: Amount | null
+  /** The key of its category, which the project's list may lack. */
+  category: string | null
+  line: LineAt | null
+  /** The line that a person or its table names for it, also where it is not counted there. */
+  named: LineAt | null
+  noGrant: boolean
+  /** Why it is not counted. */
+  reason: UnusedReason | null
+  /** Whether a line, chosen by a person, is what it lacks. */
+  needsLine: boolean
+}
+
+/** A row of a table, paid positive and received negative. */
+export interface PaymentView {
+  table: string
+  row: number
+  day: Day | null
+  amount: Amount | null
+  currency: string | null
+  document: string
+  /** `null`, as `of`, where nobody can choose, since the day or the money is not known. */
+  nth: number | null
+  of: number | null
+  payee: string
+  purpose: string
+  /** How the table names its line. */
+  written: string
+  /** The rows of other tables that are the same payment. A choice is for all of them. */
+  others: { table: string; row: number; written: string }[]
+  /** Other tables that may have the same payment, which is then counted again there. */
+  maybeIn: string[]
+  parts: PlacedPartView[]
+  /** `null` where nobody chose. */
+  choice: ChosenPart[] | null
+  /** The likeliest first; nothing counts there until a person takes one. */
+  suggested: LineAt[]
+  /** The same of categories, by their keys. */
+  suggestedCategories: string[]
+  /** What has to be told before anybody can choose: something exactly where `nth` is `null`. */
+  lacks: PaymentLack[]
+}
+
+export type PaymentLack = 'day' | 'amount' | 'currency'
+
+/** What payments come to, apart from money that was received. */
+export interface PaidSumsView {
+  paid: TallyView
+  received: TallyView
+}
+
+/**
+ * `GET api/budget/payments/{year}`: the one answer that tells whom somebody paid. It is asked for
+ * only while its screen is open, and nothing of it is kept.
+ */
+export interface PaymentsAnswer {
+  year: number
+  /** That of the file of the choices, empty without one; a save gives it back. */
+  version: string
+  canSave: boolean
+  problems: ProblemView[]
+  /** A table with a problem may have its payments all the same, without whom they were paid to. */
+  tables: { name: string; problem: ExpenseProblemView | null }[]
+  /**
+   * Those of the year's days and lines, and all that its `unused` counts, which may be of another
+   * year's days. The newest first, those without a day last.
+   */
+  payments: PaymentView[]
+  /** The choices of the year that count nowhere; they can only be taken back. */
+  unused: (PaymentName & { choice: ChosenPart[] })[]
 }
 
 export interface BudgetProblemView {
@@ -1408,6 +2030,8 @@ export interface BudgetPreviewAnswer {
   sourcesOnly: number
   /** They go with what a person said of them, `pays`, `activity` and `note`. */
   gone: PreviewLineView[]
+  /** Those of `gone` that are kept all the same, since moves or pairs name them. */
+  staying: { key: string; moves: number; pairs: number; payments: number }[]
   reworded: RewordedLineView[]
   /** The budgeted sums of a report were left out; `grantedDiffers` has those that differ. */
   leavesGranted: boolean
@@ -1417,6 +2041,8 @@ export interface BudgetPreviewAnswer {
   notRead: NotReadView[]
   /** What else is to be known, in English. */
   notes: string[]
+  /** The workbook's, where the project has none for the year. */
+  proposedRate: ProposedRateView | null
 }
 
 export interface OfferedSheetView {
@@ -1476,4 +2102,89 @@ export interface BudgetExplainRequest {
   year: number
   findings: Pick<BudgetFindingView, 'key' | 'sum' | 'other'>[]
   reason: string
+}
+
+/** Asks for the columns of a table; every key has to be there. */
+export interface ExpenseHeadingsRequest {
+  file: string
+  sheet: string | null
+  /** The row of the headings, 0 for none, where a person tells it. */
+  head: number | null
+  separator: Separator | null
+}
+
+/** Puts these tables in place of those chosen. */
+export interface ExpenseTablesRequest {
+  /** That of `ExpenseTablesView`, not the budget's. */
+  version: string
+  year: number
+  tables: ExpenseTableAsked[]
+}
+
+/** Pairs what the accounting writes with lines, `null` to take a pair back; the others stay. */
+export interface LinePairsRequest {
+  version: string
+  year: number
+  fund: string
+  pairs: { written: string; key: string | null }[]
+}
+
+/**
+ * `PUT api/budget/payments`: what was chosen for these payments, all or none; the others stay. No
+ * `parts` takes a choice back. One field more, such as a payee, and it is refused.
+ */
+export interface PaymentsRequest {
+  /** That of `PaymentsAnswer` or `PaymentSumsView`, not the budget's. */
+  version: string
+  year: number
+  payments: (PaymentName & { parts: ChosenPart[] })[]
+  /**
+   * The language of the offered list that becomes the project's when a category is chosen before
+   * there is one; `null` where no offered category is.
+   */
+  offered: string | null
+}
+
+/** `PUT api/budget/categories`: the whole list in its new order. */
+export interface CategoriesRequest {
+  /** That of `CategoriesView`, not the budget's. */
+  version: string
+  year: number
+  /** A new one has no `key`; a list to begin with may take the offered keys. */
+  categories: { key: string | null; name: string }[]
+  /** Those that go though payments have them, each with the number of these; else it is refused. */
+  removed: { key: string; payments: number }[]
+}
+
+/** Puts these rates in place of all of the project's. */
+export interface RatesRequest {
+  version: string
+  year: number
+  /** As they were typed. */
+  rates: { currency: string; local: string; period: string; rate: string }[]
+}
+
+export interface MoveRequest extends Omit<MoveView, 'at' | 'outsideFund'> {
+  version: string
+  /** The year that is shown, also for a fund that is not looked at by year. */
+  year: number
+  fund: string
+}
+
+/** Takes back the move as `MoveView` has it. */
+export interface MoveRemoval extends MoveRequest {
+  at: number
+}
+
+/** What a line would have after a move: `granted` with all that was moved. */
+export interface LineAfterView {
+  granted: Amount | null
+  left: LeftView | null
+  over: boolean
+}
+
+/** `POST api/budget/moves/tried`, which takes a `MoveRequest`, also without a reason, and keeps nothing. */
+export interface MoveTriedView {
+  from: LineAfterView
+  to: LineAfterView
 }

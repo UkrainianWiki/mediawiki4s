@@ -50,6 +50,10 @@ const { checked, refused, again } = useCheck()
 const { startCount, notStarted } = useStart(year)
 
 const id = useId()
+/** By which the bot is started with another folder; a path has its own place in it. */
+const startCommand = computed(
+  () => `java -jar mediawiki4s-metrics.jar ui {${msg('no-register-folder')}}`
+)
 const problemsHeading = useTemplateRef('problemsHeading')
 const progress = useTemplateRef('progress')
 const checkButton = useTemplateRef('checkButton')
@@ -292,7 +296,12 @@ onUpdated(() => {
     </section>
 
     <cdx-message v-if="!project.years.length" class="check__message">
-      <p>{{ hasRegister ? msg('no-activities') : msg('no-register', project.name) }}</p>
+      <p v-if="hasRegister">{{ msg('no-activities') }}</p>
+      <template v-else>
+        <p>{{ msg('no-register', project.name) }}</p>
+        <p>{{ msg('no-register-other', startCommand) }}</p>
+        <p>{{ msg('no-register-make') }}</p>
+      </template>
       <p>
         <a class="page__link" :href="registerColumns" target="_blank" rel="noreferrer noopener">{{
           msg('register-columns')

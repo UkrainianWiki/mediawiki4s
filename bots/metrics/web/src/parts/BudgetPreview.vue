@@ -236,6 +236,18 @@ function goneText({ pays, activity }: PreviewLineView): string {
   return text === undefined ? '' : msg('budget-gone-pays', text)
 }
 
+/** Why a line that the spreadsheet lacks is kept: what a person did with it names it. */
+function staysText(key: string): string | undefined {
+  const line = props.answer.staying.find((one) => one.key === key)
+  if (!line) return undefined
+  const reasons = [
+    ...(line.payments ? [msg('budget-stays-payments', line.payments)] : []),
+    ...(line.moves ? [msg('budget-stays-moves', line.moves)] : []),
+    ...(line.pairs ? [msg('budget-stays-pairs', line.pairs)] : [])
+  ]
+  return msg('budget-gone-stays', listText(reasons))
+}
+
 function keep(): void {
   if (!isBusy.value && isFundGiven.value) emit('keep')
 }
@@ -345,6 +357,7 @@ defineExpose({ focus: () => heading.value?.focus() })
             {{ previewLineText(line) }}<template v-if="goneText(line) || line.note !== null">.</template>
             {{ goneText(line) }}
             <template v-if="line.note !== null">{{ msg('budget-gone-note', line.note) }}</template>
+            <p v-if="staysText(line.key) !== undefined">{{ staysText(line.key) }}</p>
           </li>
         </ul>
       </template>

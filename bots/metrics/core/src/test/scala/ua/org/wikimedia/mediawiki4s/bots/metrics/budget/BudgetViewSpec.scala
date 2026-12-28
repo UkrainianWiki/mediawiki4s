@@ -442,5 +442,5 @@ class BudgetViewSpec extends AnyFlatSpec with Matchers:
     )
     (first +: others).map(_.key).distinct should have size (others.size + 1).toLong
     BudgetCheck.values.map(_.id) shouldBe
-      Array("parts-differ", "total-differs", "published-differs")
+      Array("parts-differ", "total-differs", "published-differs", "spent-differs", "over-budget")
   }

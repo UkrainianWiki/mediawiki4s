@@ -5,10 +5,12 @@ const native: Record<string, string> = {
   group: 'fieldset',
   heading: 'h1, h2, h3, h4, h5',
   link: 'a[href]',
-  list: 'ul',
+  list: 'ul, ol',
+  listitem: 'li',
   main: 'main',
   radio: 'input[type=radio]',
   row: 'tr',
+  searchbox: 'input[type=search]',
   table: 'table',
   textbox: 'input[type=text], textarea'
 }
@@ -17,7 +19,7 @@ const native: Record<string, string> = {
 export function allByRole(role: string, name?: string | RegExp): HTMLElement[] {
   const selector = [`[role=${role}]`, native[role]].filter(Boolean).join(', ')
   return [...document.querySelectorAll<HTMLElement>(selector)].filter((element) => {
-    if (element.closest('[aria-hidden=true]')) return false
+    if (element.closest('[aria-hidden=true], [hidden]')) return false
     if (name === undefined) return true
     const own = nameOf(element)
     return typeof name === 'string' ? own === name : name.test(own)
