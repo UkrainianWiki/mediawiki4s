@@ -29,19 +29,28 @@ private[expand] final class Times(run: Run):
     val asked =
       if request.date.isEmpty then request.copy(date = now.atZone(Utc).format(Stamp)) else request
     known.get(asked) match
-      case Some(found) => inZone(request, found).merge
+      case Some(found) => inZone(request, found).fold(told, identity)
       case None        => writtenFirst(request, asked)
 
   private def writtenFirst(request: Request, asked: Request): String =
     seconds(request.date) match
-      case None        => error("pfunc_time_error")
+      case None        => told(TimeFault.NoTime)
       case Some(found) =>
         bytes += Escaping.bytes(request.format)
         if bytes > MostBytes then error("pfunc_time_too_long")
         else
           val text = inZone(request, found)
           if text.isRight && isKept(asked) then known(asked) = found
-          text.merge
+          text.fold(told, identity)
+
+  /** What a module's `request` asks for: MediaWiki does not bound those. */
+  def forModule(request: Request): Either[TimeFault, String] =
+    seconds(request.date).toRight(TimeFault.NoTime).flatMap(inZone(request, _))
+
+  private def told(fault: TimeFault): String = error(fault match
+    case TimeFault.NoTime   => "pfunc_time_error"
+    case TimeFault.TooSmall => "pfunc_time_too_small"
+    case TimeFault.TooBig   => "pfunc_time_too_big")
 
   /** The seconds since 1970 of `date`. */
   private def seconds(date: String): Option[Long] =
@@ -49,11 +58,11 @@ private[expand] final class Times(run: Run):
     // PHP takes four digits for hours and minutes.
     else PhpDate.read(if Year.matches(date) then s"00:00 $date" else date, now)
 
-  private def inZone(request: Request, seconds: Long): Either[String, String] =
+  private def inZone(request: Request, seconds: Long): Either[TimeFault, String] =
     val zone = if request.isLocal then run.site.zone else Utc
     val local = Civil.of(seconds + DateZone.Region(zone.getRules).offsetAt(seconds))
-    if local.year < 0 then Left(error("pfunc_time_too_small"))
-    else if local.year > LastYear then Left(error("pfunc_time_too_big"))
+    if local.year < 0 then Left(TimeFault.TooSmall)
+    else if local.year > LastYear then Left(TimeFault.TooBig)
     else
       val rules = rulesOf(request.language)
       Right(DateFormat.written(request.format, shown(local, zone), names(rules)))

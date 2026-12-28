@@ -30,6 +30,8 @@ private[lua] final class Host(
   private val svg = Svg(page, exchange)
   private val site = SiteFunctions(page, exchange)
   private val titles = TitleFunctions(page, exchange, pages, uri)
+  private val languages = LanguageFunctions(page, exchange)
+  private val messages = MessageFunctions(page, exchange)
 
   /** The frames of the running module. */
   val frames: Frames = Frames(page, machine.meter, fail)
@@ -84,7 +86,8 @@ private[lua] final class Host(
     machine.call(field(mw, "setupInterface"), Array(options)): Unit
     setUpLibrary(LuaFiles.Site, site.functions, site.options)
     setUpLibrary(LuaFiles.Ustring, ustring.functions, ustring.options)
-    addToString(mw)
+    setUpLibrary(LuaFiles.Language, languages.functions, languages.options)
+    setUpLibrary(LuaFiles.Message, messages.functions, messages.options)
     setUpLibrary(LuaFiles.Title, titles.functions, titles.options)
     setUpLibrary(LuaFiles.Text, texts.functions, texts.options)
     setUpLibrary(LuaFiles.Uri, uri.functions, uri.options)
@@ -104,14 +107,6 @@ private[lua] final class Host(
     watch(extensions, "mw.ext", _ => true)
     watch(mw, "mw", Elsewhere)
     field(mw, "executeModule")
-
-  /** `("ї"):uupper()`. */
-  private def addToString(mw: LuaTable): Unit =
-    (field(machine.globals, "string"), field(mw, "ustring")) match
-      case (string: LuaTable, ustring: LuaTable) =>
-        set(string, "uupper", field(ustring, "upper"))
-        set(string, "ulower", field(ustring, "lower"))
-      case _ => ()
 
   private def runFile(name: String): Value =
     val chunk = LuaFiles.required(name).getOrElse(sys.error(name))
@@ -271,7 +266,5 @@ private object Host:
   /** Libraries of `mw` that a module may look for and that are not here. */
   private val Elsewhere = Set(
     "wikibase",
-    "smw",
-    "language",
-    "message"
+    "smw"
   )

@@ -98,7 +98,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - PCRE's own limit of tries is not here: a pattern that tries every way ends at the limit of work, a problem, where MediaWiki gives an error of Lua's.
 - **Characters newer than Unicode 14** may be in another class than in MediaWiki: PCRE there knows 14, Java 21 knows 15, and the normal forms there are
   those of 16. All others were compared, each code point in each class, in capitals, small letters and the four forms.
-- `mw.ustring.upper` and `lower` (and `string.uupper`, `ulower`) follow no rules of a language yet: a Turkish wiki has its own.
+- `mw.ustring.upper` and `lower` (and `string.uupper`, `ulower`) are those of `mw.language`, as there, and follow no rules of a language: MediaWiki has
+  such only for a first letter (`ucfirst`).
 - `require('ustring')` gives the functions of `mw.ustring`. In Scribunto it is a version in Lua, with some other errors; its other files
   (`ustring/upper` and so on) are not there.
 - `mw.text.unstrip` gives a `<nowiki>` with its tags, as `action=expandtemplates` does; in a page as it is viewed only the text is left.
@@ -115,6 +116,24 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `mw.svg` puts an image in the page as a mark (`…-item-…`), which stands in `Expansion.marked` and for which `Expansion.tags` has nothing;
   `Expansion.text` has the image. A `style` of over 10,000 characters is the problem `NoLuaFunction`: MediaWiki's check of it would take too long.
 
-## Not there yet
+## `mw.title` and `mw.site`
 
-- `mw.site`, `mw.language`, `mw.message` and `mw.title`.
+- **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
+  Each title costs one of the page's expensive questions, once, as there.
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), what is known of a file that exists,
+  categories and protection of a page, `mw.site.stats` and `mw.site.interwikiMap`. Whether a special page exists is the problem `SpecialPage`, and the
+  address of a page of another wiki `OtherWiki`.
+- The content of a page in one of `$wgNonincludableNamespaces` is given, where MediaWiki gives `nil`: the settings of the wiki do not tell them.
+- `mw.site.stylePath` is `{scriptPath}/skins`, MediaWiki's default, since `meta=siteinfo` does not tell it. The `aliases` of a namespace stand in the
+  order of `meta=siteinfo`, which sorts them.
+
+## `mw.language` and `mw.message`
+
+- **Numbers, words and dates are written in Ukrainian and in English only**, the languages of the expansion; any other is the problem `NoLanguage`.
+- **Codes and names are known of all languages**, from a table that MediaWiki writes itself (`languages/languages.tsv`): its fallbacks, its direction and
+  its name in itself, in Ukrainian and in English. A name in another language is the problem `NoLanguage`. The table is that of a wiki with the
+  extension `cldr`, which all wikis of Wikimedia have; without it MediaWiki gives each language's own name only.
+- `formatDuration` and `getDurationIntervals` are the problem `NoLuaFunction`.
+- **A message is known when the site has its text** (`ExpansionSite.messages`), in the wiki's own language. Any other is the problem `MessageNotKnown`,
+  also where a module only asks whether there is one, and in another language `NoLanguage`.
+- `gender` knows nothing of accounts: for a name that may be one it is a problem, as `{{gender:}}` is.

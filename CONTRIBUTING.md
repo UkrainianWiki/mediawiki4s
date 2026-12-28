@@ -738,12 +738,13 @@ scripts/php-dates.sh zones                                     # writes the shor
 
 Pages that call modules are compared as the pages with templates are. A new case goes into
 `wikitext/lua/src/test/resources/modules/cases.jsonl` (made-up modules only). Scribunto is taken at one pinned commit, by
-`scripts/scribunto-source.sh`, both for the wiki that answers and for its Lua files in the module's resources, which are
-never edited by hand:
+`scripts/extension-source.sh`, both for the wiki that answers and for its Lua files in the module's resources, which are
+never edited by hand. The names of languages come from the extension `cldr`, pinned in the same script:
 
 ```bash
 scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
 scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
+scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv
 ```
 
 A change to the patterns of `mw.ustring` is compared on random calls, 50 to a page:
@@ -775,7 +776,7 @@ return the seconds they took, those of LuaSandbox, those counted and those that 
 `LuaSuiteSpec` runs the tests of Lua 5.1 itself, downloaded once from lua.org and kept as the two suites below are. What they ask of
 functions that LuaSandbox does not give is left out, each place with a line in `wikitext/lua/src/test/resources/suites/lua-5.1.tsv`, and a
 line that is not needed fails. `ScribuntoSuiteSpec` runs Scribunto's own tests of its libraries in the same way, with
-`suites/scribunto.tsv`, at the commit of `scripts/scribunto-source.sh`.
+`suites/scribunto.tsv`, at the commit of `scripts/extension-source.sh`.
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each

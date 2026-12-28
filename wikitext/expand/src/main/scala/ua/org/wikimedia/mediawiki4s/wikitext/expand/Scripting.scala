@@ -125,6 +125,17 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** The code of the language in which the page `title` is written. */
   def languageOf(title: Title): String = LanguageRules.codeOf(title, site.general.lang)
 
+  /** What `code`, a language's, decides; one that is not here is a [[Problem.Kind.NoLanguage]]. */
+  def language(code: String): ScriptLanguage =
+    ScriptLanguage(run, LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code))))
+
+  /** `text` with a capital or a small letter first, as the language `code` has them. */
+  def capitalised(text: String, code: String): String = Languages.capitalised(text, code)
+  def uncapitalised(text: String, code: String): String = Languages.uncapitalised(text, code)
+
+  /** The one of `forms` for the account `name`, of which nothing is known here. */
+  def formOf(name: String, forms: Vector[String]): String = Words.formOf(name, forms, titles)
+
   /** The full address of the page. */
   def ownAddress: String = Urls.ofPage(run)
 
@@ -133,6 +144,38 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
 
   /** What `#expr` gives for `text`, `None` for what is no expression. */
   def expression(text: String): Option[String] = Expression.value(text).toOption
+
+/** Why a time cannot be written: it is none, or its year is below 0 or over 9999. */
+private[mediawiki4s] enum TimeFault:
+  case NoTime, TooSmall, TooBig
+
+/** Numbers, words and times in one language. */
+private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules: LanguageRules):
+
+  private lazy val numbers =
+    if rules.code == run.site.general.lang then run.numbers
+    else Numbers(rules, None, Notices.English("formatnum-nan"))
+
+  /** The number `text` in groups, or without them. */
+  def number(text: String, isGrouped: Boolean): String =
+    if isGrouped then numbers.written(text) else numbers.ungrouped(text)
+
+  /** What [[number]] was before. */
+  def read(text: String): String = numbers.read(text)
+
+  /** The one of `forms` for `number`. */
+  def plural(number: String, forms: Seq[String]): String = Words.formFor(number, forms, rules)
+
+  /** `word` in the case `name`. */
+  def inCase(word: String, name: String): String =
+    if name == "@metadata" then throw Unsupported(Kind.NoLuaFunction("mw.language:convertGrammar"))
+    rules.inCase(word, name)
+
+  /** `date` as `format` has it, or why it cannot be written. An empty one is the time of the
+    * expansion.
+    */
+  def time(format: String, date: String, isLocal: Boolean): Either[TimeFault, String] =
+    run.times.forModule(Times.Request(format, date, rules.code, isLocal))
 
 private[mediawiki4s] object ScriptPage:
 

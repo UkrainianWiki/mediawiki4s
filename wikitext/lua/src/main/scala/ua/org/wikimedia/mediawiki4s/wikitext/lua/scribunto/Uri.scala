@@ -81,7 +81,7 @@ private[lua] object Uri:
     writeEncoded(written(value), out)
 
   /** `value` as PHP makes a text of it. */
-  private def written(value: Php): LuaString = value match
+  def written(value: Php): LuaString = value match
     case Php.Text(value)               => value
     case Php.Whole(value)              => LuaString.of(value.toString)
     case Php.Real(value)               => LuaString.of(Exchange.written(value))
