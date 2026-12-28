@@ -34,6 +34,14 @@ private[wikitext] final class Marks private[expand] (
 
   def tags: Vector[Tag] = made.toVector
 
+  /** The same marks for when the expansion is over: they do not hold what has made it. */
+  def kept: Marks =
+    val copy = Marks(limits, (_, _, _) => "")
+    copy.made ++= made
+    copy.items ++= items
+    copy.held = held
+    copy
+
   /** How much there is, for [[cutTo]]. */
   def size: Size = Size(made.size, items.size)
 

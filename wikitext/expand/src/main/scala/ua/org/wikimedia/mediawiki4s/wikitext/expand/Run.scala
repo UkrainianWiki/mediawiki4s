@@ -90,7 +90,7 @@ private[expand] final class Run(
       facts.defaultSort,
       facts.displayTitle,
       pieces.toVector,
-      marks
+      marks.kept
     )
 
   /** Whether `title` is a page, for `#ifexist`. */
