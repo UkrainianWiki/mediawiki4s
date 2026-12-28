@@ -18,8 +18,8 @@ object SiteInfo:
     * `minuploadchunksize` are written for every wiki by `ApiQuerySiteinfo::appendGeneralInfo`
     * (REL1_35 to master), so they are plain. `maxuploadsize` is written always too, but
     * `UploadBase::getMaxUploadSize` returns `$wgMaxUploadSize['*']` when that setting is an array,
-    * which is null for an array without `'*'`: so it is an `Option`, `None` for null. In `miserMode`
-    * the wiki spares its database, as Wikimedia's do.
+    * which is null for an array without `'*'`: so it is an `Option`, `None` for null. In
+    * `miserMode` the wiki spares its database, as Wikimedia's do.
     */
   final case class General(
       sitename: String,
@@ -47,7 +47,62 @@ object SiteInfo:
 
   final case class NamespaceAlias(id: Namespace, alias: String)
 
-  final case class Interwiki(prefix: String, url: String, local: Boolean, language: Option[String])
+  /** A prefix of `interwikimap`.
+    *
+    * @param url
+    *   the address of a page there, with `$1` for its name; the wiki writes the protocol of the
+    *   request before one that has none
+    * @param local
+    *   whether that wiki is of the same group as this one
+    * @param language
+    *   the name of the language, for a prefix of one
+    * @param protocolRelative
+    *   whether the wiki keeps the address without a protocol
+    * @param transcludable
+    *   whether a page there may be put into one here (`iw_trans`)
+    * @param currentWiki
+    *   whether the prefix leads to this wiki
+    * @param extraLanguage
+    *   what a prefix that is no language but is shown among them is called
+    */
+  final case class Interwiki(
+      prefix: String,
+      url: String,
+      local: Boolean,
+      language: Option[String],
+      protocolRelative: Boolean,
+      transcludable: Boolean,
+      currentWiki: Boolean,
+      extraLanguage: Option[ExtraLanguage]
+  ):
+
+    /** The address as the wiki keeps it and writes it in links: from `//` on when it has no
+      * protocol.
+      */
+    def ownUrl: String = if protocolRelative then Interwiki.withoutProtocol(url) else url
+
+  object Interwiki:
+
+    private[mediawiki4s] def withoutProtocol(url: String): String =
+      url.stripPrefix("https:").stripPrefix("http:")
+
+    /** One of which no more is known: another wiki, whose address has a protocol. */
+    def apply(prefix: String, url: String, local: Boolean, language: Option[String]): Interwiki =
+      Interwiki(
+        prefix,
+        url,
+        local,
+        language,
+        protocolRelative = false,
+        transcludable = false,
+        currentWiki = false,
+        extraLanguage = None
+      )
+
+  /** The word for a link of `$wgExtraInterlanguageLinkPrefixes` and what the wiki there is called,
+    * when the wiki has these messages.
+    */
+  final case class ExtraLanguage(text: Option[String], siteName: Option[String])
 
   /** An entry of `extensions`.
     *

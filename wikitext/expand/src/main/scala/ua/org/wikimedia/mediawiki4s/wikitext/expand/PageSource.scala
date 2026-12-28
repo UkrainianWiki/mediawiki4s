@@ -4,7 +4,7 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
 /** What a [[PageSource]] knows about a page. */
@@ -51,6 +51,13 @@ trait PageSource:
     * about is left out, and so is every one unless a source says otherwise.
     */
   def linked(@unused titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] = Map.empty
+
+  /** The JSON of tables of Commons, the pages `Data:…` there, for modules that read them
+    * (`mw.ext.data.get`): `titles` are their names without that prefix, such as
+    * `Example/Numbers.tab`. One the source does not know about is left out, and so is every one
+    * unless a source says otherwise.
+    */
+  def data(@unused titles: Vector[TitleText]): Map[TitleText, PageAnswer] = Map.empty
 
 /** What a [[PageSource]] knows about a file. */
 enum FileAnswer:

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
@@ -26,8 +26,40 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
       )
     ),
     "loadStats" -> notHere("mw.site.stats"),
-    "interwikiMap" -> notHere("mw.site.interwikiMap")
+    "interwikiMap" -> interwikiMap
   )
+
+  private def interwikiMap(call: Arguments): Array[Value] =
+    val isWanted: SiteInfo.Interwiki => Boolean = call(1) match
+      case Nil               => _ => true
+      case filter: LuaString =>
+        filter.utf8 match
+          case "local"  => _.local
+          case "!local" => !_.local
+          case other    => exchange.fail("interwikiMap", 1, s"unknown filter '$other'")
+      case other => exchange.failType("interwikiMap", 1, "string", other)
+    val all = page.site.interwiki.getOrElse:
+      throw Unsupported(Kind.NoLuaFunction("mw.site.interwikiMap"))
+    val map = table()
+    exchange.machine.hold(map)
+    all.filter(isWanted).foreach(one => set(map, one.prefix, about(one)))
+    exchange.machine.release()
+    Array(map)
+
+  private def about(one: SiteInfo.Interwiki): LuaTable =
+    val made = table(
+      "prefix" -> text(one.prefix),
+      "url" -> text(one.ownUrl),
+      "isProtocolRelative" -> Bool(one.protocolRelative),
+      "isLocal" -> Bool(one.local),
+      "isTranscludable" -> Bool(one.transcludable),
+      "isCurrentWiki" -> Bool(one.currentWiki),
+      "isExtraLanguageLink" -> Bool(one.extraLanguage.isDefined)
+    )
+    one.extraLanguage.foreach: shown =>
+      shown.text.foreach(word => set(made, "displayText", text(word)))
+      shown.siteName.foreach(name => set(made, "tooltip", text(name)))
+    made
 
   private def notHere(name: String)(call: Arguments): Array[Value] =
     throw Unsupported(Kind.NoLuaFunction(name))

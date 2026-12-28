@@ -3,7 +3,8 @@
 # branch REL1_47: downloaded once, checked, and kept in the cache.
 #   scribunto   Lua modules: the files of mediawiki4s-wikitext-lua (scripts/scribunto-files.sh)
 #   cldr        the names of languages: its table of them (scripts/wikitext-truth.sh save-languages)
-# The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has both. To
+#   jsonconfig  tables of Commons, for modules
+# The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has them all. To
 # take another commit, change COMMIT and SHA256.
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
 set -euo pipefail
@@ -20,10 +21,15 @@ case "$NAME" in
     COMMIT=a9b93c49539bc09537040a0338c99643cb82c4b2
     SHA256=a7a7f3cbe136871469ae0488d0cc1067adf14531b2e860d2e2f6d312f0e6aac0
     ;;
+  jsonconfig)
+    REPOSITORY=mediawiki-extensions-JsonConfig
+    COMMIT=b75e250423fefdf6b9a8201b0243368611b36d4a
+    SHA256=207d48bc34e2dc169282368ea127a87f45cf440cf06d04e060c2255684897e36
+    ;;
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"

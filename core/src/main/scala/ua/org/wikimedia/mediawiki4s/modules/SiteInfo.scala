@@ -5,7 +5,13 @@ import java.util.Locale
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
-import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{Extension, General, Interwiki, NamespaceAlias}
+import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{
+  Extension,
+  ExtraLanguage,
+  General,
+  Interwiki,
+  NamespaceAlias
+}
 import ua.org.wikimedia.mediawiki4s.title.{
   LinkRules,
   MarkupWords,
@@ -112,8 +118,9 @@ object SiteInfo:
       trail = requiredStr(general, "linktrail"),
       prefixCharset = str(general, "linkprefixcharset").getOrElse(""),
       otherWikis = arraySection(query, "interwikimap") { (_, w) =>
+        val url = w("url").str
         w("prefix").str -> LinkRules.OtherWiki(
-          url = w("url").str,
+          url = if bool(w.obj, "protorel") then Interwiki.withoutProtocol(url) else url,
           isLocal = bool(w.obj, "local"),
           isThisWiki = bool(w.obj, "localinterwiki"),
           isLanguage = w.obj.contains("language") || bool(w.obj, "extralanglink")
@@ -188,7 +195,13 @@ object SiteInfo:
             w("prefix").str,
             w("url").str,
             bool(w.obj, "local"),
-            str(w.obj, "language")
+            str(w.obj, "language"),
+            protocolRelative = bool(w.obj, "protorel"),
+            transcludable = bool(w.obj, "trans"),
+            currentWiki = bool(w.obj, "localinterwiki"),
+            extraLanguage = Option.when(bool(w.obj, "extralanglink"))(
+              ExtraLanguage(str(w.obj, "linktext"), str(w.obj, "sitename"))
+            )
           )
         }
       },

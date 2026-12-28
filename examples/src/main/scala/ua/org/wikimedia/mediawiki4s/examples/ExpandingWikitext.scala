@@ -43,7 +43,14 @@ object ExpandingWikitext:
           message <- answer("query")("allmessages").arr
           text <- message.obj.get("content")
         yield message("name").str -> text.str
-    val site = ExpansionSite(wiki.site.info.general, syntax, messages.toMap, ZoneId.of("UTC"))
+    val info = wiki.site.info
+    val site = ExpansionSite(
+      info.general,
+      syntax,
+      messages.toMap,
+      ZoneId.of("UTC"),
+      Some(info.interwikiMap)
+    )
     val expander = Expander(site, templates)
 
     val title = PageTitle("File:Example.jpg")

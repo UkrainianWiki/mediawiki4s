@@ -95,6 +95,7 @@ class LinkRulesSpec extends AnyFlatSpec with Matchers:
       |"interwikimap":[{"prefix":"w","local":true,"localinterwiki":true,"url":"https://example.org/$1"},
       |{"prefix":"de","local":true,"language":"Deutsch","url":"https://de.example.org/$1"},
       |{"prefix":"mul","extralanglink":true,"url":"https://mul.example.org/$1"},
+      |{"prefix":"rel","protorel":true,"url":"https://rel.example.org/$1"},
       |{"prefix":"c","url":"https://c.example.org/$1"}]}}""".stripMargin) shouldBe
       LinkRules(
         trail = "/^([a-z»]+)(.*)$/sDu",
@@ -103,6 +104,7 @@ class LinkRulesSpec extends AnyFlatSpec with Matchers:
           "w" -> OtherWiki("https://example.org/$1", true, isThisWiki = true, isLanguage = false),
           "de" -> OtherWiki("https://de.example.org/$1", true, isThisWiki = false, true),
           "mul" -> OtherWiki("https://mul.example.org/$1", false, isThisWiki = false, true),
+          "rel" -> OtherWiki("//rel.example.org/$1", false, isThisWiki = false, false),
           "c" -> OtherWiki("https://c.example.org/$1", false, isThisWiki = false, false)
         ),
         magicLinks = Set("ISBN", "RFC"),

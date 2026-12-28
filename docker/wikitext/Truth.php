@@ -35,6 +35,8 @@
 
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Extension\JsonConfig\JCContentHandler;
+use MediaWiki\Extension\JsonConfig\JCSingleton;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
 use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
@@ -94,6 +96,7 @@ class Truth extends Maintenance {
         'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
         'json-error-utf8', 'json-error-utf16', 'red-link-title', 'rfcurl', 'thumbnail_error',
         'thumbnail_invalid_params', 'pubmedurl',
+        'jsonconfig-license-name-CC0-1.0', 'jsonconfig-license-url-CC0-1.0',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
         'cite_error', 'cite_error_ref_invalid_dir', 'cite_error_ref_conflicting_dir',
@@ -530,7 +533,19 @@ class Truth extends Maintenance {
         Title::clearCaches();
         $pages = [];
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
+        $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
+        $tables->setValue(null, []);
         foreach ($case['pages'] as $name => $text) {
+            if (str_starts_with($name, 'Data:')) {
+                // A table, for which JsonConfig would ask another wiki.
+                $table = JCSingleton::parseTitle(substr($name, strlen('Data:')), NS_DATA);
+                JCSingleton::getContentFromLocalCache($table);
+                $handler = new JCContentHandler($table->getConfig()->model);
+                $tables->getValue()[NS_DATA]->set(
+                    $table->getDBkey(), $handler->unserializeContent($text, null, false)
+                );
+                continue;
+            }
             $title = Title::newFromTextThrow($name);
             $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);

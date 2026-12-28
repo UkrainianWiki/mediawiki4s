@@ -6,7 +6,7 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Stretch, WikiSyntax, Wikitext}
 
 import Problem.Kind
@@ -78,6 +78,18 @@ private[expand] final class Templates(
         isThere
       }
     )
+
+  /** The JSON of the table `title` of Commons, `None` when there is none. */
+  def data(title: TitleText): Option[String] =
+    val name = PageTitle(s"${Templates.Data}:${title.value}")
+    source.data(Vector(title)).get(title) match
+      case Some(PageAnswer.Found(text, revision)) =>
+        pages(name) = revision
+        Some(text)
+      case Some(PageAnswer.Missing) =>
+        missing += name
+        None
+      case None => notKnownTo(name)
 
   private def notKnownTo(name: PageTitle): Nothing =
     notKnown += name
@@ -153,6 +165,9 @@ private[expand] final class Templates(
     site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
 
 private[wikitext] object Templates:
+
+  /** The namespace of tables, on Commons. */
+  private val Data = "Data"
 
   /** Special pages that no redirect leads to (`$wgInvalidRedirectTargets`), by their English names.
     */

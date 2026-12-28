@@ -36,6 +36,26 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "read what the interwiki map tells of a prefix" in {
+    val q = query()
+    q("interwikimap") = ujson.read("""[
+      {"prefix": "plain", "url": "https://plain.example.org/$1"},
+      {"prefix": "here", "url": "https://here.example.org/$1", "local": true, "protorel": true,
+       "trans": true, "localinterwiki": true},
+      {"prefix": "mul", "url": "https://mul.example.org/$1", "extralanglink": true,
+       "linktext": "Many", "sitename": "A wiki of many"},
+      {"prefix": "sco", "url": "https://sco.example.org/$1", "extralanglink": true}
+    ]""")
+    val read = modules.SiteInfo.read(q).interwikiMap
+    read(0) shouldBe SiteInfo.Interwiki("plain", "https://plain.example.org/$1", false, None)
+    val here = read(1)
+    (here.protocolRelative, here.transcludable, here.currentWiki) shouldBe (true, true, true)
+    here.extraLanguage shouldBe None
+    read(2).extraLanguage shouldBe
+      Some(SiteInfo.ExtraLanguage(Some("Many"), Some("A wiki of many")))
+    read(3).extraLanguage shouldBe Some(SiteInfo.ExtraLanguage(None, None))
+  }
+
   it should "read a null maxuploadsize as none" in {
     val q = query()
     q("general")("maxuploadsize") = ujson.Null

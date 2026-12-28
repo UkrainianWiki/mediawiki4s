@@ -32,6 +32,8 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
 
   private def NotKnown = "asks for a message of the wiki that is not there, which is a problem"
 
+  private def Comments = "a table with comments, which Commons does not keep when it is saved"
+
   /** Answers that we do not give, with the reason. */
   private val Others = Map(
     "line-4" -> NotKnown,
@@ -50,6 +52,8 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
     "message-15" -> NotKnown,
     "message-20" -> "asks for the wiki's text in another language",
     "message-23" -> NotKnown,
+    "table-of-commons-88" -> Comments,
+    "table-of-commons-89" -> Comments,
     "mark-4" -> "MediaWiki numbers the marks of a page with modules from 1, seen in a cut mark only"
   )
 

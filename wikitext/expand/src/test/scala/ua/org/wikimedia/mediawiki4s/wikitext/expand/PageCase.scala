@@ -4,7 +4,7 @@ import scala.collection.immutable.VectorMap
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** A page to expand, the texts of the other pages of its wiki in their order, and the wiki's files:
@@ -45,6 +45,13 @@ final case class PageCase(
         numbers.view.filterKeys(titles.contains).toMap
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         names.map(name => name -> PageCase.this.files.contains(name)).toMap
+      override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
+        titles
+          .map: title =>
+            title -> PageCase.this.pages
+              .get(s"Data:${title.value}")
+              .fold(PageAnswer.Missing)(PageAnswer.Found(_, None))
+          .toMap
       override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
         names
           .map(name => name -> PageCase.this.files.get(name))

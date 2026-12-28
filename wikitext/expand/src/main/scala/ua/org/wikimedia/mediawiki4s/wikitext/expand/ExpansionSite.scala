@@ -18,12 +18,16 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   error in English, and a [[Problem]] tells so.
   * @param zone
   *   its time zone (`$wgLocaltimezone`), for `{{LOCALTIME}}`, `{{#timel:}}` and their like
+  * @param interwiki
+  *   the prefixes of other wikis in the order of `meta=siteinfo`, for modules that ask for them
+  *   (`mw.site.interwikiMap`); without them such a call is left as written, with a [[Problem]]
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
     syntax: WikiSyntax,
     messages: Map[String, String],
-    zone: ZoneId
+    zone: ZoneId,
+    interwiki: Option[Vector[SiteInfo.Interwiki]]
 )
 
 object ExpansionSite:

@@ -32,6 +32,7 @@ private[lua] final class Host(
   private val titles = TitleFunctions(page, exchange, pages, uri)
   private val languages = LanguageFunctions(page, exchange)
   private val messages = MessageFunctions(page, exchange)
+  private val data = DataFunctions(page, exchange)
 
   /** The frames of the running module. */
   val frames: Frames = Frames(page, machine.meter, fail)
@@ -103,6 +104,15 @@ private[lua] final class Host(
     setUpLibrary(LuaFiles.Svg, svg.functions, svg.options)
     val extensions = LuaTable(machine.meter, 0, 0)
     set(extensions, "ParserFunctions", library("expr" -> expression))
+    if !absent.exists(library => library == "mw.ext" || library == DataLibrary) then
+      val tables = library(exchange.counted(data.functions)*)
+      set(extensions, "data", tables)
+      field(machine.globals, "package") match
+        case packages: LuaTable =>
+          field(packages, "loaded") match
+            case loaded: LuaTable => set(loaded, DataLibrary, tables)
+            case _                => ()
+        case _ => ()
     set(mw, "ext", extensions)
     watch(extensions, "mw.ext", _ => true)
     watch(mw, "mw", Elsewhere)
@@ -262,6 +272,9 @@ private object Host:
   /** The numbers of arguments. */
   private val Second = 2
   private val Third = 3
+
+  /** The tables of Commons, of the extension JsonConfig. */
+  private val DataLibrary = "mw.ext.data"
 
   /** Libraries of `mw` that a module may look for and that are not here. */
   private val Elsewhere = Set(

@@ -56,7 +56,7 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
   it should "be a problem by each way to it" in {
     def kind(body: String) = kinds(expand("{{#invoke:M|f}}", f(body)))
     kind("return require('mw.wikibase')") shouldBe Vector(Kind.NoLuaLibrary("mw.wikibase"))
-    kind("return mw.ext.data and 1") shouldBe Vector(Kind.NoLuaLibrary("mw.ext.data"))
+    kind("return mw.ext.other and 1") shouldBe Vector(Kind.NoLuaLibrary("mw.ext.other"))
     kind("return tostring(mw.other)") shouldBe empty
   }
 

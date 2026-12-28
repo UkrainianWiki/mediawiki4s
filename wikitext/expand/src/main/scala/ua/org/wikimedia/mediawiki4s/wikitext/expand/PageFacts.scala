@@ -38,7 +38,7 @@ private[expand] object PageFacts:
     */
   private def stub(run: Run, title: Title): Option[String] =
     val isOwn = run.titles.pageTitle(title) == run.titles.pageTitle(run.page)
-    val isTalk = title.ns.value > 0 && title.ns.value % 2 == 1
+    val isTalk = title.ns.value > 0 && (title.ns.value & 1) == 1
     Option.when(isOwn && run.site.general.miserMode && !isTalk):
       if ownRevision(run).isEmpty then "" else "-"
 
