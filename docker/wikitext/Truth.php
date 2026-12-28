@@ -27,11 +27,16 @@
 //            "repository":"local"|"shared"}, "languages" those of a drawing, "name" that of the
 //            file to which a redirect of this name leads; "shown" of the answer has the files that
 //            the page uses
+//   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
+//            for one that it refuses whole, and what it finds wrong, each the key of its message
+//            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
+use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\FileRepo\RepoGroup;
@@ -47,6 +52,7 @@ use MediaWiki\Request\FauxRequest;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
+use Wikimedia\Message\MessageParam;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
 
@@ -111,6 +117,13 @@ class Truth extends Maintenance {
         'tables' => 'handleTables', 'switches' => 'handleDoubleUnderscore',
         'quotes' => 'handleAllQuotes', 'headings' => 'handleHeadings',
     ];
+    // $wgTemplateStylesAllowedUrls of Wikimedia's wikis, without the kinds that allow nothing.
+    private const WIKIMEDIA_STYLE_URLS = [
+        'audio' => ['<^(?:https:)?//(?:upload|thumb)\\.wikimedia\\.org/wikipedia/commons/(?:(?:thumb/)?[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*))?>'],
+        'image' => ['<^(?:https:)?//(?:upload|thumb)\\.wikimedia\\.org/wikipedia/commons/(?:(?:thumb/)?[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*))?>'],
+        'svg' => ['<^(?:https:)?//upload\\.wikimedia\\.org/wikipedia/commons/[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*\\.svg)(?:[?#]|$)>'],
+        'namespace' => ['<.>'],
+    ];
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.
     private const INCLUDE_BYTES = 2048 * 1024;
@@ -128,6 +141,8 @@ class Truth extends Maintenance {
         $mode = getenv('MODE');
         if ($mode === 'version') {
             $this->write(MW_VERSION);
+        } elseif ($mode === 'css') {
+            $this->read($mode);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
@@ -183,6 +198,10 @@ class Truth extends Maintenance {
                 continue;
             }
             $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
+            if ($mode === 'css') {
+                $this->write($this->json($case + $this->styles($case)));
+                continue;
+            }
             if ($mode === 'passes') {
                 $given = $this->pass($case['pass'], $case['text']);
                 $this->write($this->json(['id' => $case['id'], 'pass' => $case['pass'],
@@ -229,6 +248,28 @@ class Truth extends Maintenance {
                     + $this->links($text, $tracking)));
             }
         }
+    }
+
+    // The addresses are chosen once in a process, so a line of the other kind has a new matcher.
+    private function styles($case) {
+        global $wgTemplateStylesAllowedUrls;
+        static $standard = null;
+        $standard ??= $wgTemplateStylesAllowedUrls;
+        $urls = empty($case['wikimedia']) ? $standard : self::WIKIMEDIA_STYLE_URLS;
+        if ($urls !== $wgTemplateStylesAllowedUrls) {
+            $wgTemplateStylesAllowedUrls = $urls;
+            $hooks = new ReflectionClass(TemplateStylesHooks::class);
+            $hooks->setStaticPropertyValue('matcherFactory', null);
+            $hooks->setStaticPropertyValue('sanitizers', []);
+        }
+        $handler = MediaWikiServices::getInstance()->getContentHandlerFactory()
+            ->getContentHandler('sanitized-css');
+        $status = $handler->sanitize(new TemplateStylesContent($case['css']));
+        $errors = array_map(static fn($found) => [$found->getKey(), ...array_map(
+            static fn($value) => $value instanceof MessageParam ? $value->getValue() : $value,
+            $found->getParams()
+        )], $status->getMessages());
+        return ['filtered' => $status->isOK() ? $status->getValue() : null, 'errors' => $errors];
     }
 
     private function tree($text, $flag = 0) {

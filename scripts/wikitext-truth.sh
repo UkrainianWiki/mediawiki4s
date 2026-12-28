@@ -48,6 +48,11 @@
 #                                 modules of the cases.jsonl beside it
 #   save-languages {out.tsv}      writes the table of languages of mediawiki4s-wikitext-lua: what
 #                                 MediaWiki, with the extension cldr, knows of each (Languages.php)
+#   css {in.jsonl} {out.jsonl}    from lines {"id","css"} to the same with "filtered", the style sheet
+#                                 as TemplateStyles lets it through, null for one refused whole, and
+#                                 "errors", the keys of what it finds wrong, with their places
+#   save-style-grammar {out.tsv}  writes the table of what a style sheet may have, for
+#                                 mediawiki4s-wikitext-html (StyleGrammar.php)
 #   save-link-rules {out.jsonl}   writes the file of LinkRulesSpec: what each of MediaWiki's own languages takes
 #                                 into a link of the text beside it (LinkRules.php)
 # The texts are shared among 4 processes of the one container.
@@ -64,7 +69,7 @@ PARTS=4
 NOT_STARTED=3
 
 usage() {
-  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes {in.jsonl} {out.jsonl}" >&2
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh expand|html {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
@@ -101,7 +106,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html)
+  trees | transcluded | links | tidy | filter | passes | expand | html | css)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -133,7 +138,7 @@ case "$COMMAND" in
     MORE="$PWD/wikitext/lua/src/test/resources/modules/cases.jsonl"
     readable "$MORE"
     ;;
-  save-languages | save-link-rules)
+  save-languages | save-link-rules | save-style-grammar)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
     ;;
@@ -178,6 +183,12 @@ start() {
     fail "the wiki could not be installed"
   case "$COMMAND" in
     expand | html | save-expansions | save-modules | save-languages) with_functions ;;
+  esac
+  case "$COMMAND" in
+    css | save-style-grammar)
+      docker exec "$NAME" sh -c "echo \"wfLoadExtension('TemplateStyles');\" >> LocalSettings.php" ||
+        fail "the wiki could not be set up"
+      ;;
   esac
   docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php" ||
     fail "Truth.php could not be copied into the container"
@@ -350,6 +361,18 @@ save_languages() {
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT" >&2
 }
 
+save_style_grammar() {
+  start
+  docker cp -q docker/wikitext/StyleGrammar.php "$NAME:/tmp/StyleGrammar.php" ||
+    fail "StyleGrammar.php could not be copied into the container"
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php /tmp/StyleGrammar.php > "$WORK/out" || {
+    cat "$WORK/out" >&2
+    fail "MediaWiki did not tell of its styles"
+  }
+  publish
+  echo "wikitext-truth: saved $(texts "$OUT") lines of the grammar of styles to $OUT" >&2
+}
+
 save_link_rules() {
   start
   docker cp -q docker/wikitext/LinkRules.php "$NAME:/tmp/LinkRules.php" ||
@@ -362,6 +385,7 @@ save_link_rules() {
 
 case "$COMMAND" in
   save-link-rules) save_link_rules ;;
+  save-style-grammar) save_style_grammar ;;
   save-expansions | save-modules) save_expansions ;;
   save-languages) save_languages ;;
   save) save trees 3000 2000000 ;;
