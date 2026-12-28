@@ -48,6 +48,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Edit" -> "fixed",
     "EmbeddedIn" -> "fixed",
     "ExpandTemplates" -> "selected",
+    "FileRepoInfo" -> "fixed",
     "ImageInfo" -> "selected",
     "Images" -> "fixed",
     "Info" -> "selected",
@@ -250,6 +251,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("ImageInfo.apply(Fields, ImageInfoParams)", ImageInfoParams.meta)(
       ImageInfo(files, ImageInfoParams().urlwidth(120)).params
     ),
+    form("ImageInfo.facts()", ImageInfoParams.meta)(ImageInfo.facts().params),
     form("ImageInfo.history(Object, Fields, FileForm)", ImageInfoParams.meta)(
       ImageInfo.history(File("Example.png"), files).request.params
     ),
@@ -402,6 +404,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       "iilimit counts the versions of each file, not rows: without it the latest version only",
     "ImageInfo.apply(Fields, ImageInfoParams)" ->
       "iilimit counts the versions of each file, not rows: without it the latest version only",
+    "ImageInfo.facts()" -> "a picture is of the latest version",
     "Revisions.apply(Fields)" -> "rvlimit pages one page's history: the prop form refuses it",
     "Revisions.apply(Fields, RevisionsParams)" -> "rvlimit pages one page's history: the prop form refuses it"
   )

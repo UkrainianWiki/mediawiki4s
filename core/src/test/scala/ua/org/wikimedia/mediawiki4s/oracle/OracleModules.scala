@@ -799,6 +799,9 @@ object OracleModules:
     ),
     // calls of a fixed row
     fixed(SiteInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ => callForm(SiteInfo())),
+    fixed(FileRepoInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ =>
+      callForm(FileRepoInfo())
+    ),
     fixed(UserInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ => callForm(UserInfo())),
     fixed(ParamInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ =>
       callForm(ParamInfo(ParamInfoModules*))

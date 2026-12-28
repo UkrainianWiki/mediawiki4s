@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
@@ -35,6 +36,11 @@ trait PageSource:
     */
   def filesExist(@unused names: Vector[FileName]): Map[FileName, Boolean] = Map.empty
 
+  /** What is known of each file of `names`, for the pictures of a page. One the source does not
+    * know about is left out, and so is every one unless a source says otherwise.
+    */
+  def files(@unused names: Vector[FileName]): Map[FileName, FileAnswer] = Map.empty
+
   /** The numbers of those of `titles` that are there, which a module may ask for
     * (`mw.title.new(…).id`). One the source does not know about is left out, and so is every one
     * unless a source says otherwise.
@@ -45,6 +51,15 @@ trait PageSource:
     * about is left out, and so is every one unless a source says otherwise.
     */
   def linked(@unused titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] = Map.empty
+
+/** What a [[PageSource]] knows about a file. */
+enum FileAnswer:
+
+  /** The file, of a shared repository too. */
+  case Found(facts: FileFacts)
+
+  /** There is no such file. */
+  case Missing
 
 /** What a link to a page shows of it. */
 enum LinkedPage:

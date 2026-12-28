@@ -482,6 +482,14 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
+    check(FileRepoInfo().request, "query", "filerepoinfo") shouldBe empty
+    check(FileRepoInfo.rules().request, "query", "filerepoinfo", "siteinfo") shouldBe empty
+    check(
+      ApiRequest("query", ("prop" -> Single("imageinfo")) +: ImageInfo.facts().params),
+      "query",
+      "imageinfo"
+    ) shouldBe empty
+
     val siteInfoRequests = Seq(
       SiteInfo().request,
       SiteInfo.temporaryNames().request,

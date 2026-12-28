@@ -66,6 +66,8 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
     "query+siteinfo#2" -> NotTyped.Unreadable("query+siteinfo"),
     // Another `uiprop` than the one the session's decoder depends on.
     "query+userinfo#1" -> NotTyped.Changed("query+userinfo", "uiprop"),
+    // `FileRepoInfo` needs what the server sends without a `friprop`.
+    "query+filerepoinfo#0" -> NotTyped.Changed("query+filerepoinfo", "friprop"),
     // A generator beside `titles`: the query engine takes one page set.
     "query+categories#1" -> NotTyped.PageSetWithGenerator,
     "query+images#1" -> NotTyped.PageSetWithGenerator,

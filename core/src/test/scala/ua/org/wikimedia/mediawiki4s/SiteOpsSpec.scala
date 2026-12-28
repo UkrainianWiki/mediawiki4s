@@ -105,6 +105,25 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  "site.fileRules" should "be asked once per Wiki, again after a failed answer" in {
+    val fileRules = Step.api(
+      "action" -> "query",
+      "meta" -> "filerepoinfo|siteinfo",
+      "siprop" -> "general|defaultoptions"
+    )
+    val backend = ScriptedBackend.sync(
+      fileRules(Reply.json("""{"query":{"repos":1}}""")),
+      fileRules(Reply.json("""{"query":{"repos":[],"general":{"thumblimits":[100]},
+        |"defaultoptions":{"thumbsize":0}}}""".stripMargin))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    a[DecodeError] should be thrownBy wiki.site.fileRules
+    wiki.site.fileRules.defaultWidth shouldBe 100
+    wiki.site.fileRules.defaultWidth shouldBe 100
+    backend.sent should have size 2
+    backend.assertExhausted()
+  }
+
   private val markupWords = Step.api(
     "action" -> "query",
     "meta" -> "siteinfo",

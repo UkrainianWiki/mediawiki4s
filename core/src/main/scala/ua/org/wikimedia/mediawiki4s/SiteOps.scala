@@ -4,7 +4,7 @@ import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, Cell}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleUnavailable, ParamInfo}
-import ua.org.wikimedia.mediawiki4s.title.{LinkRules, MarkupWords, SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules, MarkupWords, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** What a wiki says about itself, fetched with `meta=siteinfo` on first use and kept for the life
@@ -40,6 +40,13 @@ final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
 
   /** What this wiki decides about links, asked by itself on first use and kept as [[info]] is. */
   def linkRules: F[LinkRules] = keptIn(links, modules.SiteInfo.linkRules())
+
+  private lazy val files: Cell[F, Option[FileRules]] = wiki.runtime.unsafeCell(None)
+
+  /** Where this wiki has its files and in which sizes it shows them, asked by itself on first use
+    * and kept as [[info]] is.
+    */
+  def fileRules: F[FileRules] = keptIn(files, modules.FileRepoInfo.rules())
 
   /** What `cell` holds, else the answer of `call`, kept there. */
   private def keptIn[A](cell: Cell[F, Option[A]], call: => ApiCall[A]): F[A] =

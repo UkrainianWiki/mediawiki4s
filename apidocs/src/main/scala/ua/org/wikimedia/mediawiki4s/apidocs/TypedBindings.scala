@@ -584,6 +584,7 @@ private[apidocs] object TypedBindings:
       // and reads an absent `namespaces` or other section as empty.
       reads = Vector(Condition.AbsentOrHolding("prop", Set("general")))
     ),
+    fixed("query+filerepoinfo", FileRepoInfo, Shape.Call, Set(EntryForm.Empty), None),
     fixed("query+userinfo", UserInfo, Shape.Call, Set(EntryForm.Empty), None).copy(
       // `session.UserInfo.request`, on which the session's decoder depends.
       additions = Vector(Addition("prop", "groups|rights|ratelimits", None, None))

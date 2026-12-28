@@ -397,6 +397,12 @@ object OracleTable:
       "query.namespaces{}.nonincludable"
     )
 
+  private val fileRepoInfo: Vector[Accepted] =
+    unread("query+filerepoinfo", NoField)(
+      Vector("canUpload", "favicon", "initialCapital", "rootUrl", "scriptDirUrl")
+        .map(key => s"query.repos[].$key")*
+    )
+
   private val ContribRow = "ApiQueryUserContribs::extractRowInfo"
 
   private val userContribs: Vector[Accepted] =
@@ -484,6 +490,7 @@ object OracleTable:
       revisions,
       search,
       siteInfo,
+      fileRepoInfo,
       userContribs,
       userInfo,
       users

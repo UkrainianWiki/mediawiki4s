@@ -307,6 +307,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
     "LogEvents" -> Right("leuser" -> "ExampleUser"),
     "AllDeletedRevisions" -> Right("adruser" -> "ExampleUser"),
     "SiteInfo" -> Right("siinlanguagecode" -> "en"),
+    "FileRepoInfo" -> Left("its only form, FileRepoInfo(), takes no params"),
     "UserInfo" -> Left("its only form, UserInfo(), takes no params"),
     "ParamInfo" -> Right("modules" -> "query"),
     "Parse" -> Right("title" -> "Example"),
@@ -515,7 +516,8 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse, when run, each parameter and value it is said to refuse, sending nothing" in {
     // The entries that take no params, where the refusals and pass-throughs cannot run.
-    TypedBindings.all.filter(paramsForm(_).isEmpty).map(_.binding).toSet shouldBe Set("UserInfo")
+    TypedBindings.all.filter(paramsForm(_).isEmpty).map(_.binding).toSet shouldBe
+      Set("FileRepoInfo", "UserInfo")
     val sent = for
       entry <- TypedBindings.all
       module = docs.module(entry.path).get
