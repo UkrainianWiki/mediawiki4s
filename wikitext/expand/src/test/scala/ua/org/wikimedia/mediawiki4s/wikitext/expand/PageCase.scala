@@ -1,13 +1,24 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 
-/** A page to expand and the texts of the other pages of its wiki, a line of what
+/** A page to expand and the texts of the other pages of its wiki in their order, a line of what
   * `scripts/wikitext-truth.sh expand` reads.
   */
 final case class PageCase(id: String, title: String, text: String, pages: Map[String, String]):
 
-  def source: PageSource = PageSource.of(pages.map((name, text) => PageTitle(name) -> text))
+  /** Its pages, which have their numbers in their order, as `Truth.php` gives them. */
+  def source: PageSource =
+    val texts = pages.map((name, text) => PageTitle(name) -> text)
+    val numbers = texts.keys.zipWithIndex.map((title, n) => title -> PageId(n + 1L)).toMap
+    val source = PageSource.of(texts)
+    new PageSource:
+      export source.{exist, pages}
+      override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
+        numbers.view.filterKeys(titles.contains).toMap
+      override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
+        names.map(_ -> false).toMap
 
   def toJson: ujson.Obj = ujson.Obj(
     "id" -> id,

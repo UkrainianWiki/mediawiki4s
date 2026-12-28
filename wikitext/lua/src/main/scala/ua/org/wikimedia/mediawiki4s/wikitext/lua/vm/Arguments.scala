@@ -15,6 +15,9 @@ private[mediawiki4s] final class Arguments(val machine: Machine, val values: Arr
   def isGiven(number: Int): Boolean = number <= values.length
   def isNilOrNone(number: Int): Boolean = apply(number) eq Nil
 
+  /** Those from the one after `count` on, numbered from 1 again. */
+  def after(count: Int): Arguments = Arguments(machine, values.drop(count))
+
   def any(number: Int): Value =
     if !isGiven(number) then fail(number, "value expected")
     apply(number)

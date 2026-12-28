@@ -18,6 +18,10 @@ private[lua] object LuaFiles:
   val Html: String = "mw.html"
   val Hash: String = "mw.hash"
   val Svg: String = "mw.svg"
+  val Site: String = "mw.site"
+  val Title: String = "mw.title"
+  val Language: String = "mw.language"
+  val Message: String = "mw.message"
 
   /** The files that `require` finds by these names. */
   private val ByName: Map[String, String] = Map(
@@ -32,7 +36,8 @@ private[lua] object LuaFiles:
   )
 
   /** Those that are named in errors as they are, and not as a path. */
-  private val Libraries = Vector(Init, Mw, Ustring, Text, Uri, Html, Hash, Svg)
+  private val Libraries =
+    Vector(Init, Mw, Ustring, Text, Uri, Html, Hash, Svg, Site, Title, Language, Message)
 
   private val OurUstring = "ustring"
 

@@ -105,23 +105,34 @@ private[wikitext] object PhpNumber:
     Read(whole, text.toDouble, isWhole && whole.isEmpty)
 
   private def numeric(text: String): Option[Read] =
-    Number
-      .findPrefixMatchOf(text)
+    Option
+      .when(mayBeNumber(text))(text)
+      .flatMap(Number.findPrefixMatchOf(_))
       .filter(found => text.indexWhere(!Blank.contains(_), found.end) < 0)
       .map(read)
+
+  /** Whether `text` begins as a number does. A `#switch` asks it of each case. */
+  private def mayBeNumber(text: String): Boolean =
+    text.headOption.exists: first =>
+      first >= '0' && first <= '9' || Blank.contains(first) || "+-.".contains(first)
 
   /** Whether `text` is a number, with blanks around it or not (`is_numeric`). */
   def isNumeric(text: String): Boolean = numeric(text).isDefined
 
   /** `==` of two texts: two numbers are compared as such. */
-  def looselyEqual(one: String, other: String): Boolean =
-    one == other || {
-      val both = for
-        first <- numeric(one)
-        second <- numeric(other)
-      yield equal(first, second)
-      both.getOrElse(false)
-    }
+  def looselyEqual(one: String, other: String): Boolean = looselyEqualTo(one)(other)
+
+  /** The same for many texts that are compared with `one`, which is read once. */
+  def looselyEqualTo(one: String): String => Boolean =
+    lazy val number = numeric(one)
+    other =>
+      one == other || {
+        val both = for
+          first <- number
+          second <- numeric(other)
+        yield equal(first, second)
+        both.getOrElse(false)
+      }
 
   /** Whether two numbers that are written otherwise are the same. */
   private def equal(one: Read, other: Read): Boolean =

@@ -16,6 +16,7 @@ apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguis
 wikitext/core/src/test/resources/trees/** linguist-generated
 wikitext/expand/src/test/resources/expansions/mediawiki-*.jsonl linguist-generated
 wikitext/lua/src/test/resources/lua/lua-*.jsonl linguist-generated
+wikitext/lua/src/main/resources/**/languages/languages.tsv linguist-generated
 
 # Written by `scripts/scribunto-files.sh` alone: the Lua files of Scribunto, unchanged.
 wikitext/lua/src/main/resources/**/scribunto/** linguist-vendored text eol=lf

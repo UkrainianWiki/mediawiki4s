@@ -31,4 +31,4 @@ object ExpansionSite:
   /** The messages that an expansion asks for by itself: notices of errors, and the names of months
     * and days.
     */
-  val MessageKeys: Vector[String] = (Notices.Keys ++ Times.Keys).sorted
+  val MessageKeys: Vector[String] = (Notices.Keys ++ Times.Keys :+ "blanknamespace").sorted

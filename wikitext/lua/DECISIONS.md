@@ -36,7 +36,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - `math.sin`, `exp`, `log`, `pow` and their like are Java's, whose last bit may be another than that of the C library. A number as text has 14 digits,
   which hide it but for one that is nearly a half of the last digit.
-- `math.random` gives the numbers of MediaWiki, those of glibc's `rand_r`.
+- `math.random` gives the numbers of MediaWiki, those of glibc's `rand_r`. A module that begins them by `os.clock()` (`Модуль:Sports table` does, for the names
+  of notes) gets others on each view of the page in MediaWiki. Here `os.clock()` goes by the work done, so the page is the same each time.
 - `os.time` and `os.date` know only UTC, whatever the wiki's own zone is.
 - `loadstring`, `load`, `coroutine`, `io` and what else LuaSandbox does not give is not there. What Lua's own tests ask of it is left out of the suite,
   each place with its reason in `src/test/resources/suites/lua-5.1.tsv`.
@@ -50,7 +51,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   long past the 10 s. That is no promise of a time: on one computer 51 endless programs, each written against one kind of work, ended within 20 s
   (`HostileLua`). What reads or copies much must count by its size, which `WorkSpec` asks of each function of Lua's own libraries. For what a module asks of
   the host (`mw.ustring`, `mw.text`, `mw.uri`, a frame and so on) `HostLimitsSpec` runs endless programs (`HostileModules`), one or more for each function
-  that takes a long text or table. A text that the host takes apart (wikitext, an address, JSON) counts 150 ns a byte, more than it often takes.
+  that takes a long text or table, and counts calls that take long for a short text (a number, a date). A text that the host takes apart (wikitext, an address, JSON) counts 150 ns a byte, more than it often takes.
 - **Memory is what a program still uses**, found by walking all that it can reach whenever it has taken another quarter of the limit; the walk counts as work.
   What the host holds for it counts too: child frames and up to 100 texts that were expanded for the running module, which MediaWiki has in PHP's memory
   and does not count, and arrays that are being made of tables.
@@ -73,7 +74,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   call. It takes about 0.4 ms. Work and memory go on being counted for the page.
 
 - Scribunto's own Lua files run as they are (`scripts/scribunto-files.sh`); only what they ask of PHP is written here, and `mw.clone`, which is done by
-  the host as long as no metamethod has a say in the copy: each `{{#invoke}}` copies all global tables. The copy has the order that Lua's has.
+  the host as long as no metamethod has a say in the copy: each `{{#invoke}}` copies all global tables. The copy has the order that Lua's has, and costs the
+  work that Lua's would. A table remembers the layout of its copies until it gets a new key, and they share its keys until one of them gets one.
 - **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
@@ -81,7 +83,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.
 - **An error of a module is MediaWiki's notice and no problem**, since the page of the wiki has it too. A passed limit of work or memory is a notice and a
   problem. Where the computer's stack ends, the call stays as it is written, with the problem `luaDepth`.
-- The class `mw-scribunto-error-…` of a notice is MediaWiki's only for an error without a place in a module: else MediaWiki makes it of the whole trace.
+- The class `mw-scribunto-error-…` of a notice is MediaWiki's only for an error without a place in a module: else MediaWiki makes it of the whole trace. So
+  two notices with the same words may be the same text here and not there, which a page that compares them (`{{#ifeq:}}`) shows.
 - MediaWiki numbers the marks of tags (`UNIQ…QINU`) of a page with modules from 1, here from 0. Only a module that takes a mark apart shows it.
 - A module and data on a page of JSON are known by the page's name, as MediaWiki knows them by default; a page whose content model was changed by hand is
   read by its name here too.
@@ -98,7 +101,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - PCRE's own limit of tries is not here: a pattern that tries every way ends at the limit of work, a problem, where MediaWiki gives an error of Lua's.
 - **Characters newer than Unicode 14** may be in another class than in MediaWiki: PCRE there knows 14, Java 21 knows 15, and the normal forms there are
   those of 16. All others were compared, each code point in each class, in capitals, small letters and the four forms.
-- `mw.ustring.upper` and `lower` (and `string.uupper`, `ulower`) follow no rules of a language yet: a Turkish wiki has its own.
+- `mw.ustring.upper` and `lower` (and `string.uupper`, `ulower`) are those of `mw.language`, as there, and follow no rules of a language: MediaWiki has
+  such only for a first letter (`ucfirst`).
 - `require('ustring')` gives the functions of `mw.ustring`. In Scribunto it is a version in Lua, with some other errors; its other files
   (`ustring/upper` and so on) are not there.
 - `mw.text.unstrip` gives a `<nowiki>` with its tags, as `action=expandtemplates` does; in a page as it is viewed only the text is left.
@@ -115,6 +119,29 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `mw.svg` puts an image in the page as a mark (`…-item-…`), which stands in `Expansion.marked` and for which `Expansion.tags` has nothing;
   `Expansion.text` has the image. A `style` of over 10,000 characters is the problem `NoLuaFunction`: MediaWiki's check of it would take too long.
 
-## Not there yet
+## `mw.title` and `mw.site`
 
-- `mw.site`, `mw.language`, `mw.message` and `mw.title`.
+- **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
+  Each title costs one of the page's expensive questions, once, as there.
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), what is known of a file that exists,
+  categories and protection of a page, `mw.site.stats` and `mw.site.interwikiMap`. Whether a special page exists is the problem `SpecialPage`, and the
+  address of a page of another wiki `OtherWiki`.
+- The content of a page in one of `$wgNonincludableNamespaces` is given, where MediaWiki gives `nil`, and `isIncludable` is true of every namespace: the
+  settings of the wiki do not tell them.
+- `defaultContentModel` is `nil` for the namespaces of MediaWiki and Scribunto, as there, and the problem `NoLuaFunction` for one that the wiki or another
+  extension adds, since `NamespaceInfo` does not have it. `getmetatable` of such a one gives the table that does this, where MediaWiki has none.
+- `mw.site.currentVersion` is the version alone. On a wiki that runs from git, as Wikimedia's do, MediaWiki adds the commit: `1.47.0 (0123456)`.
+- `mw.site.stylePath` is `{scriptPath}/skins`, MediaWiki's default, since `meta=siteinfo` does not tell it. The `aliases` of a namespace stand in the
+  order of `meta=siteinfo`, which sorts them.
+
+## `mw.language` and `mw.message`
+
+- **Numbers, words and dates are written in Ukrainian and in English only**, the languages of the expansion; any other is the problem `NoLanguage`.
+- **Codes and names are known of all languages**, from a table that MediaWiki writes itself (`languages/languages.tsv`): its fallbacks, its direction and
+  its name in itself, in Ukrainian and in English. A name in another language is the problem `NoLanguage`. The table is that of a wiki with the
+  extension `cldr`, which all wikis of Wikimedia have; without it MediaWiki gives each language's own name only.
+- `formatDuration` and `getDurationIntervals` are the problem `NoLuaFunction`.
+- **A message is known when the site has its text** (`ExpansionSite.messages`), in the wiki's own language. Any other is the problem `MessageNotKnown`,
+  also where a module only asks whether there is one, and in another language `NoLanguage`.
+  So is every message by its key with `useDatabase(false)`, which asks for the software's own text: only the wiki's is known.
+- `gender` knows nothing of accounts: for a name that may be one it is a problem, as `{{gender:}}` is.

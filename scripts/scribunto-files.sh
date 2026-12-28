@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes the Lua files of Scribunto that mediawiki4s-wikitext-lua runs, as they are at one commit of
 # its branch REL1_47, with their licence and a NOTICE.md, to the module's resources. Nothing else
-# writes there. The commit is that of scripts/scribunto-source.sh.
+# writes there. The commit is that of scripts/extension-source.sh.
 # Exit status: 0 done, 1 a failure, 2 a usage error. The files are gathered first; a failure while the
 # old ones are replaced leaves a part of them: restore the folder from git.
 set -euo pipefail
@@ -21,7 +21,7 @@ if [ "$#" -ne 0 ]; then
   exit 2
 fi
 
-ARCHIVE="$(scripts/scribunto-source.sh)"
+ARCHIVE="$(scripts/extension-source.sh scribunto)"
 COMMIT="$(basename "$ARCHIVE")"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

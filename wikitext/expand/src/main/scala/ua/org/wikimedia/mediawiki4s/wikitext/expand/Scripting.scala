@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
 
 import Problem.Kind
@@ -102,6 +102,40 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   def address(function: String, name: String, query: String): Option[String] =
     Urls.of(function, name, query, run)
 
+  /** The address of `title` as `{{function:…}}` writes it. */
+  def address(function: String, title: Title, query: String): String =
+    Urls.ofTitle(function, title, query, run)
+
+  /** The name of `title` without its namespace, as it stands in an address. */
+  def partialAddress(title: Title): String = Urls.ofPage(title.text.value)
+
+  /** Whether `title` is a page. Who asks counts it by [[expensive]]. */
+  def exists(title: Title): Boolean = run.isPage(title)
+
+  /** Whether there is the file `title`, one of `Media:` or `File:`. */
+  def fileExists(title: Title): Boolean =
+    run.pages.askForFile(title.copy(ns = Namespace.Media, fragment = None))
+
+  /** The number of the page `title`, which is there. */
+  def id(title: Title): Long = run.pages.id(title).value
+
+  /** The page that the wikitext `text` is only a redirect to. */
+  def redirect(text: String): Option[Title] = run.pages.redirect(text)
+
+  /** The code of the language in which the page `title` is written. */
+  def languageOf(title: Title): String = LanguageRules.codeOf(title, site.general.lang)
+
+  /** What `code`, a language's, decides; one that is not here is a [[Problem.Kind.NoLanguage]]. */
+  def language(code: String): ScriptLanguage =
+    ScriptLanguage(run, LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code))))
+
+  /** `text` with a capital or a small letter first, as the language `code` has them. */
+  def capitalised(text: String, code: String): String = Languages.capitalised(text, code)
+  def uncapitalised(text: String, code: String): String = Languages.uncapitalised(text, code)
+
+  /** The one of `forms` for the account `name`, of which nothing is known here. */
+  def formOf(name: String, forms: Vector[String]): String = Words.formOf(name, forms, titles)
+
   /** The full address of the page. */
   def ownAddress: String = Urls.ofPage(run)
 
@@ -110,6 +144,38 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
 
   /** What `#expr` gives for `text`, `None` for what is no expression. */
   def expression(text: String): Option[String] = Expression.value(text).toOption
+
+/** Why a time cannot be written: it is none, or its year is below 0 or over 9999. */
+private[mediawiki4s] enum TimeFault:
+  case NoTime, TooSmall, TooBig
+
+/** Numbers, words and times in one language. */
+private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules: LanguageRules):
+
+  private lazy val numbers =
+    if rules.code == run.site.general.lang then run.numbersOf(rules)
+    else Numbers(rules, None, Notices.English("formatnum-nan"))
+
+  /** The number `text` in groups, or without them. */
+  def number(text: String, isGrouped: Boolean): String =
+    if isGrouped then numbers.written(text) else numbers.ungrouped(text)
+
+  /** What [[number]] was before. */
+  def read(text: String): String = numbers.read(text)
+
+  /** The one of `forms` for `number`. */
+  def plural(number: String, forms: Seq[String]): String = Words.formFor(number, forms, rules)
+
+  /** `word` in the case `name`. */
+  def inCase(word: String, name: String): String =
+    if name == "@metadata" then throw Unsupported(Kind.NoLuaFunction("mw.language:convertGrammar"))
+    rules.inCase(word, name)
+
+  /** `date` as `format` has it, or why it cannot be written. An empty one is the time of the
+    * expansion.
+    */
+  def time(format: String, date: String, isLocal: Boolean): Either[TimeFault, String] =
+    run.times.forModule(Times.Request(format, date, rules.code, isLocal))
 
 private[mediawiki4s] object ScriptPage:
 

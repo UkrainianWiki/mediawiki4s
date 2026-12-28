@@ -28,6 +28,12 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
 
   /** No node from this one on is free. */
   private var free = 0
+
+  /** Whether `keys` and `nexts` are those of a [[Layout]], which nobody may write to. */
+  private var isShared = false
+
+  /** That of its copies, until it gets a new key. */
+  private var copied: Option[Layout] = None
   // scalafix:on DisableSyntax.var
 
   private[vm] def addTo(live: Live): Unit =
@@ -143,6 +149,11 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
     * grows.
     */
   private def insert(key: Value, value: Value): Unit =
+    copied = None
+    if isShared then
+      keys = keys.clone
+      nexts = nexts.clone
+      isShared = false
     val main = if keys.length == 0 then NoNode else mainNode(key)
     if main != NoNode && (values(main) eq Nil) then fill(main, key, value)
     else
@@ -273,6 +284,8 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
     Arrays.fill(array.asInstanceOf[Array[AnyRef]], had, size, Nil)
 
   private def newNodes(atLeast: Int): Unit =
+    copied = None
+    isShared = false
     if atLeast == 0 then
       keys = NoValues
       values = NoValues
@@ -288,6 +301,58 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
       Arrays.fill(nexts, NoNode)
       free = size
   // scalafix:on DisableSyntax.var
+
+  // Copies
+
+  /** The layout that a table gets into which the keys of this one are put, one by one in the order
+    * of a walk. It is made only when this one has other keys than at the last copy.
+    */
+  def layout(): Layout =
+    // They are all looked at, also those without a value
+    meter.steps(array.length.toLong + keys.length)
+    copied
+      .filter(isLaidOut)
+      .getOrElse:
+        val made = laidOut()
+        copied = Some(made)
+        made
+
+  /** Whether the same places have a value as when `layout` was made. */
+  // scalafix:off DisableSyntax.var
+  private def isLaidOut(layout: Layout): Boolean =
+    val places = layout.places
+    var at = 0
+    while at < places.length && (places(at) == NoNode) == (valueAt(at) eq Nil) do at += 1
+    at == places.length
+  // scalafix:on DisableSyntax.var
+
+  private def laidOut(): Layout =
+    // What it costs is counted for each copy
+    val counted = Meter(Long.MaxValue, Long.MaxValue)
+    val made = LuaTable(counted, 0, 0)
+    val before = counted.count
+    val taken = (0 until array.length + keys.length).filter(valueAt(_) ne Nil)
+    taken.foreach(place => made.set(keyAt(place), Bool.True))
+    val steps = counted.count - before
+    val places = Array.fill(array.length + keys.length)(NoNode)
+    taken.foreach(place => places(place) = made.place(keyAt(place)))
+    Layout(made.array.length, made.keys, made.nexts, made.free, places, steps)
+
+  /** Gives this table, which is empty, the layout. */
+  def begin(layout: Layout): Unit =
+    meter.take(ValueBytes * layout.inArray + NodeBytes * layout.keys.length)
+    meter.steps(layout.steps)
+    if layout.inArray > 0 then array = nils(layout.inArray)
+    if layout.keys.length > 0 then
+      keys = layout.keys
+      nexts = layout.nexts
+      values = nils(layout.keys.length)
+      free = layout.free
+      isShared = true
+
+  /** Puts the value of a key that the layout has at its place. */
+  def fill(place: Int, value: Value): Unit =
+    if place < array.length then array(place) = value else values(place - array.length) = value
 
   // The length
 
@@ -370,6 +435,24 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
     if place < array.length then array(place) else values(place - array.length)
 
 private[mediawiki4s] object LuaTable:
+
+  /** Where the keys of a table are in its copy.
+    *
+    * @param places
+    *   for each place of the table that in the copy, or -1 for one without a value
+    * @param steps
+    *   the work of putting the keys in one by one
+    */
+  final class Layout private[LuaTable] (
+      private[LuaTable] val inArray: Int,
+      private[LuaTable] val keys: Array[Value],
+      private[LuaTable] val nexts: Array[Int],
+      private[LuaTable] val free: Int,
+      private[LuaTable] val places: Array[Int],
+      private[LuaTable] val steps: Long
+  ):
+    /** The place in the copy of what is at `place` in the table. */
+    def apply(place: Int): Int = places(place)
 
   /** The place of a key that the table never had. */
   val Nowhere: Int = -2

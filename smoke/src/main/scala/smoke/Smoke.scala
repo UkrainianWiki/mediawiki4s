@@ -25,14 +25,14 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, PageSource}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
 /** A consumer's view of the published artifacts: public API only. */
 @main def smoke(): Unit =
@@ -197,14 +197,19 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
     maxuploadsize = None,
     minuploadchunksize = 1024
   )
-  val words = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
-  val expanded =
-    Expander(ExpansionSite(example, words, Map.empty, ZoneOffset.UTC), PageSource.of(Map.empty))
-      .expand(PageTitle("Example page"), "{{#if:a|{{SITENAME}}}}", Instant.EPOCH)
+  val modulesOf = NamespaceInfo(Namespace(828), "Module", None, NamespaceInfo.Case.FirstLetter)
+  val words = WikiSyntax.wikimedia(TitleCodec(Vector(modulesOf)))
+  val site = ExpansionSite(example, words, Map.empty, ZoneOffset.UTC)
+  val expanded = Expander(site, PageSource.of(Map.empty))
+    .expand(PageTitle("Example page"), "{{#if:a|{{SITENAME}}}}", Instant.EPOCH)
   require(expanded.text == "Example", s"wikitext-expand: ${expanded.problems}")
 
-  // mediawiki4s-wikitext-lua: how much the modules of a page may do
-  require(LuaLimits.Default.work > 0, "wikitext-lua")
+  // mediawiki4s-wikitext-lua: a module run
+  val module = "return { greet = function(frame) return 'Hello, ' .. frame.args[1] end }"
+  val modules = PageSource.of(Map(PageTitle("Module:Example") -> module))
+  val run = Expander(site, modules, Limits.Default, LuaModules(LuaLimits.Default))
+    .expand(PageTitle("Example page"), "{{#invoke:Example|greet|world}}", Instant.EPOCH)
+  require(run.text == "Hello, world", s"wikitext-lua: ${run.text}, ${run.problems}")
 
   // the effect adapters compile against the published artifacts
   locally:
