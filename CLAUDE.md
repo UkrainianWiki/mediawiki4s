@@ -31,7 +31,7 @@ sbt clean            # Clean build artifacts
 MEDIAWIKI4S_INTEGRATION=1 sbt test   # Also run the live-API tests (tagged Integration)
 ```
 
-The metrics bot's page and the monument lists editor are npm projects (Node 26, only for them and for `botsMetricsCli`'s `assembly` and `run`); CI's build job runs their checks and tests:
+The metrics bot's page and the monument lists editor are npm projects (Node 26, only for them and for `botsMetricsCli`'s `assembly` and `run`); CI's `web` job runs their checks and tests:
 ```bash
 (cd bots/metrics/web && npm ci --ignore-scripts && npm run check && npm test)   # The metrics page's types and tests
 (cd apps/monument-lists && npm ci --ignore-scripts && npm run check && npm test)   # The monument lists editor's
