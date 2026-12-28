@@ -13,7 +13,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.*
   * @param passed
   *   gives the notice for a limit that was passed: the message, its number and the limit's name
   */
-private[expand] final class Marks(limits: Limits, passed: (String, Long, String) => String):
+private[wikitext] final class Marks private[expand] (
+    limits: Limits,
+    passed: (String, Long, String) => String
+):
 
   private val made = mutable.ArrayBuffer.empty[Tag]
 
@@ -103,6 +106,19 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
       .filter(index => markOf(made(index), index) == mark.matched)
       .map(made)
 
+  /** `text` with what `put` gives in place of each mark. A mark for which it gives nothing, or that
+    * stands for nothing, stays.
+    */
+  private[wikitext] def replaced(text: String)(put: Held => Option[String]): String =
+    if !text.contains(Prefix) then text
+    else
+      Mark.replaceAllIn(
+        text,
+        mark =>
+          val held = tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark).map(Held.OfItem(_)))
+          Matcher.quoteReplacement(held.flatMap(put).getOrElse(mark.matched))
+      )
+
   private def itemOf(mark: Regex.Match): Option[String] =
     Option(mark.group("item")).flatMap(items.get)
 
@@ -141,7 +157,12 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
     val opening = s"<${tag.name}${tag.attributeText}${attributes.mkString}"
     tag.content.fold(s"$opening/>")(content => s"$opening>$content${tag.close}")
 
-private[expand] object Marks:
+private[wikitext] object Marks:
+
+  /** What a mark stands for: a tag, or HTML that MediaWiki or a module made. */
+  enum Held:
+    case OfTag(tag: Tag)
+    case OfItem(html: String)
 
   final case class Size(tags: Int, items: Int)
 

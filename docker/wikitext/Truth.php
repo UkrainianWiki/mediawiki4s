@@ -20,8 +20,9 @@
 //            taken out or escaped (Sanitizer)
 //   passes   {"id","pass","text","given"}: what one step of the parser makes of a text, by its name
 //            in PASSES
-//   html     {"id","title","text","pages","html"}: a page as it is viewed, without its contents
-//            box, the links that edit a section and the element around it
+//   html     {"id","title","text","pages","html","headings"}: a page as it is viewed, without its
+//            contents box, the links that edit a section and the element around it; of each heading
+//            [level, line, anchor], the line as the contents box has it
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
@@ -165,9 +166,9 @@ class Truth extends Maintenance {
                 continue;
             }
             if ($mode === 'html') {
-                $html = $this->html($case);
+                $given = $this->html($case);
                 $case['pages'] = (object)$case['pages'];
-                $this->write($this->json($case + ['html' => $html]));
+                $this->write($this->json($case + $given));
                 continue;
             }
             if ($mode === 'expand') {
@@ -351,10 +352,16 @@ class Truth extends Maintenance {
 
     private function html($case) {
         [$title, $options] = $this->wikiOf($case);
-        return $this->parser->parse($case['text'], $title, $options)
-            ->runOutputPipeline($options, [
-                'allowTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
-            ])->getContentHolderText();
+        $output = $this->parser->parse($case['text'], $title, $options);
+        $headings = [];
+        foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
+            $headings[] = [$one->hLevel, $one->line, $one->anchor];
+        }
+        $html = $output->runOutputPipeline($options, [
+            'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
+        ])->getContentHolderText();
+        $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
+        return ['html' => $html, 'headings' => $headings];
     }
 
     private function pass($name, $text) {

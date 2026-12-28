@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 /** The texts of the errors that an expansion writes into a page, in the wiki's own language when
   * the site has them, else in the English of MediaWiki 1.47.
   */
-private[expand] final class Notices(messages: Map[String, String]):
+private[wikitext] final class Notices(messages: Map[String, String]):
 
   /** Whether the site has the text of `key`, and one that can be filled in here. */
   def isKnown(key: String): Boolean = own(key).isDefined
@@ -19,7 +19,7 @@ private[expand] final class Notices(messages: Map[String, String]):
   /** Not one with a call in it, as `{{PLURAL:$1|…}}`. */
   private def isPlain(text: String): Boolean = !text.contains("{{")
 
-private[expand] object Notices:
+private[wikitext] object Notices:
 
   def filled(text: String, values: String*): String =
     Escaping

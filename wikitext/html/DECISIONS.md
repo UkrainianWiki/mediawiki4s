@@ -21,3 +21,14 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   so meets its bytes in other letters.
 - **`attr(` many times in one style** is looked at in one pass. MediaWiki's search gives up on such a style and calls it insecure; here it is insecure only
   when it holds what is looked for.
+
+## Tables, lists, headings and the rest of a page
+
+- **Each step is a class of its own, in MediaWiki's order**, and can be compared alone (`PassSpec`). `PageRun` puts them together.
+- **A heading is found in the expanded text.** MediaWiki also marks, before templates are put in, the headings that it sees there, and goes by the mark in
+  a few pages that nobody writes on purpose: `={{A}}=`, where the template itself begins with `=`, gets another level here; and a heading inside an
+  `<h2>` that was never closed keeps a blank before its text that MediaWiki leaves out when a template or an open `-{` hid the heading from it. Of 100,000
+  random pages 18 differ, all by this.
+- **The place of the contents box is left out of the HTML**, as is the box; the headings are given as data, with their names.
+- **A tag of an extension that is not here** (`<gallery>`, `<ref>`) shows what the page has in it, as text, in `<span class="mw4s-unsupported">`.
+- **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there.

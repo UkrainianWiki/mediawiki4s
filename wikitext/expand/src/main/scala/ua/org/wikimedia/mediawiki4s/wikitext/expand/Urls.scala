@@ -56,7 +56,7 @@ private[expand] object Urls:
   private val Hex = HexFormat.of.withUpperCase
 
   /** The bytes of `text` as `%XX`, but for letters, digits and those of `kept`. */
-  private def percent(text: String, kept: String): String =
+  def percent(text: String, kept: String): String =
     val out = StringBuilder()
     text
       .getBytes(UTF_8)

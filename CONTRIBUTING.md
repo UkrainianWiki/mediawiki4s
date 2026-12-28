@@ -780,8 +780,8 @@ functions that LuaSandbox does not give is left out, each place with a line in `
 line that is not needed fails. `ScribuntoSuiteSpec` runs Scribunto's own tests of its libraries in the same way, with
 `suites/scribunto.tsv`, at the commit of `scripts/extension-source.sh`.
 
-`mediawiki4s-wikitext-html` is compared with MediaWiki part by part: its repair of badly nested tags (`tidy`) and its filter of tags
-(`filter`). Its decisions and gaps are in [wikitext/html/DECISIONS.md](wikitext/html/DECISIONS.md). After a change compare random texts
+`mediawiki4s-wikitext-html` is compared with MediaWiki part by part: its repair of badly nested tags (`tidy`), its filter of tags
+(`filter`), its other steps each alone (`passes`) and whole pages (`html`). Its decisions and gaps are in [wikitext/html/DECISIONS.md](wikitext/html/DECISIONS.md). After a change compare random texts
 too:
 
 ```bash
@@ -792,9 +792,16 @@ sbt "wikitextHtml/Test/runMain $H.tidy.CompareTidy $PWD/target/tidied.jsonl $PWD
 sbt "wikitextHtml/Test/runMain $H.WriteFiltered {seed} 100000 $PWD/target/texts.jsonl"       # take a new seed
 scripts/wikitext-truth.sh filter target/texts.jsonl target/filtered.jsonl
 sbt "wikitextHtml/Test/runMain $H.CompareFiltered $PWD/target/filtered.jsonl $PWD/target/differences.txt"     # expects 0 differ
+sbt "wikitextHtml/Test/runMain $H.WritePasses {seed} 100000 $PWD/target/steps.jsonl"         # take a new seed
+scripts/wikitext-truth.sh passes target/steps.jsonl target/passed.jsonl
+sbt "wikitextHtml/Test/runMain $H.ComparePasses $PWD/target/passed.jsonl $PWD/target/differences.txt"         # expects 0 differ
+sbt "wikitextHtml/Test/runMain $H.WritePages {seed} 50000 $PWD/target/pages.jsonl"           # take a new seed
+scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
+sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md
 ```
 
-A new case goes at the end of `html/tidy.jsonl` or `html/filter.jsonl` in the test resources, as `{"id","html"}` or `{"id","text"}`; give
+A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl` or `html/pages.jsonl` in the test resources, as
+`{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`; give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their

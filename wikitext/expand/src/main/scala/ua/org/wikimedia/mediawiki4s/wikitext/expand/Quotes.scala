@@ -13,6 +13,10 @@ private[wikitext] object Quotes:
 
   private val Run = "''++".r
 
+  /** `text` with the tags of each of its lines. */
+  def inLines(text: String): String =
+    if text.contains("''") then text.split("\n", -1).map(html).mkString("\n") else text
+
   /** `line` with tags in place of the apostrophes that mean something. */
   def html(line: String): String =
     if !line.contains("''") then line

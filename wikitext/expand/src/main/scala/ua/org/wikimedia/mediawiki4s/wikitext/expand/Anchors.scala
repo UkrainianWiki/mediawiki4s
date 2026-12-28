@@ -14,8 +14,24 @@ private[wikitext] object Anchors:
 
   /** `id` as an attribute `id` has it (`Sanitizer::escapeIdForAttribute`). */
   def attribute(id: String): String =
-    val most = id.offsetByCodePoints(0, id.codePointCount(0, id.length).min(Longest))
-    Blank.replaceAllIn(id.substring(0, most), "_")
+    Blank.replaceAllIn(shortened(id), "_")
+
+  private def shortened(id: String): String =
+    id.substring(0, id.offsetByCodePoints(0, id.codePointCount(0, id.length).min(Longest)))
+
+  /** `id` as an attribute had it before HTML 5, with a code for each byte that is no Latin letter
+    * (`$wgFragmentMode`'s `legacy`).
+    */
+  def legacyAttribute(id: String): String =
+    Urls.percent(shortened(id).replace(' ', '_'), "-_.:").replace('%', '.')
+
+  /** The part of a page that `heading`, a text without codes, names (`Parser::normalizeSectionName`
+    * after `Sanitizer::normalizeSectionNameWhitespace`).
+    */
+  def section(heading: String): String =
+    val single = Php.trimmed(Blanks.replaceAllIn(heading, " "))
+    if single.contains(Escapes.Unreadable) then single
+    else Spaces.replaceAllIn(LinkTarget.withoutDirection(single), " ").stripSuffix(" ")
 
   private val Longest = 1024
   private val Blank = "[\t\n\f\r ]".r
