@@ -18,6 +18,11 @@ class PassSpec extends AnyFlatSpec with Matchers:
       withClue(wrong.take(5).mkString("\n", "\n", "\n"))(wrong.size shouldBe 0)
     }
 
+  "A line of a style" should "be known by its end, whatever letters it has" in {
+    Blocks.read("<style>\u0130</STYLE>") shouldBe "<style>\u0130</STYLE>"
+    Blocks.read("<style>\u0130</style>x") shouldBe "<p><style>\u0130</style>x\n</p>"
+  }
+
   private val Many = 200_000
   private val tables = TableMarkup(FilterCase.Filter.attributes, identity)
 
@@ -34,6 +39,10 @@ class PassSpec extends AnyFlatSpec with Matchers:
       "marks of a list" -> (() => Blocks.read((":" * Many + "\n") * 3 + "*" * Many)),
       "terms of a list" -> (() => Blocks.read((";" * 1000 + "a<b\n") * 100)),
       "terms with links" -> (() => Blocks.read(";" + "<a href=\"b:c\">" * Many)),
+      "terms before a long text" -> (() => Blocks.read(";" * Many + "a" * Many)),
+      "terms with texts" -> (() => Blocks.read(";" * Many + "a:" * Many)),
+      "terms with variants" -> (() => Blocks.read(";" + "-{" * Many * 2)),
+      "terms with variants that end" -> (() => Blocks.read(";" + "-{" * Many + "}-" * Many + ":a")),
       "links in a line" -> (() => Blocks.read("<link a>" * Many + "a")),
       "styles in a line" -> (() => Blocks.read("<style></style>" * Many + "a")),
       "empty lines" -> (() => Blocks.read("\n" * Many)),

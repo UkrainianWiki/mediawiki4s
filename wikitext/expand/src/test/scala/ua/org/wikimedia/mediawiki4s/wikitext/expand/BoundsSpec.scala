@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicInteger
 
 import scala.concurrent.duration.*
@@ -28,6 +29,23 @@ class BoundsSpec extends AnyFlatSpec with Matchers:
     val expansion = expand(nested(24, "{{D|", "q", "}}"), source)
     expansion.text should include("5000000")
     expansion.problems.map(_.kind) should contain(Kind.OverLimit("unstripBytes"))
+  }
+
+  "An expansion" should "not hold what was used to make it" in {
+    // The pages are asked for by the run, which has them all in its memory.
+    def made: (Expansion, WeakReference[PageSource]) =
+      val source = templates("A" -> "<ref>a</ref>{{{1}}}")
+      expand("{{A|b}}", source) -> WeakReference(source)
+    val (expansion, source) = made
+    val isGone = Iterator
+      .continually:
+        System.gc()
+        Thread.sleep(20)
+        source.get == null // scalafix:ok DisableSyntax.null
+      .take(50)
+      .exists(identity)
+    expansion.tags should have size 1
+    isGone shouldBe true
   }
 
   "A function" should "expand each of its arguments once" in soon {

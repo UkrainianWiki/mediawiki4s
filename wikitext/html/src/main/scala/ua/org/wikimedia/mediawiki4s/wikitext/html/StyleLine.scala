@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
-import java.util.Locale
 import java.util.regex.Pattern
 
 import scala.annotation.tailrec
@@ -16,7 +15,7 @@ private[html] object StyleLine:
     else
       val style = Style.matcher(line).region(first, line.length)
       // A style may hold what looks like its end, so the last one counts.
-      val end = line.toLowerCase(Locale.ROOT).lastIndexOf(StyleEnd)
+      val end = Attributes.lowered(line).lastIndexOf(StyleEnd)
       style.lookingAt() && end >= style.end &&
       afterLinks(line, afterBlanks(line, end + StyleEnd.length)) == line.length
 
