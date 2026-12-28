@@ -16,6 +16,8 @@
 //   expand-site  {"query","messages","time","zone"}: what the wiki tells of itself, as
 //            `meta=siteinfo` does, the texts of MESSAGES, and the time at which `expand` runs
 //   tidy     {"id","html","tidied"}: HTML with its badly nested tags repaired (Tidy)
+//   filter   {"id","text","filtered"}: text with the tags and attributes that a page may not have
+//            taken out or escaped (Sanitizer)
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
@@ -26,6 +28,7 @@ use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutputLinkTypes;
 use MediaWiki\Parser\Preprocessor;
+use MediaWiki\Parser\Sanitizer;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
@@ -91,7 +94,7 @@ class Truth extends Maintenance {
             $this->write(MW_VERSION);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
-        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy'])) {
+        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter'])) {
             $this->prepare();
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
@@ -154,6 +157,13 @@ class Truth extends Maintenance {
                 $tidied = MediaWikiServices::getInstance()->getTidy()->tidy($case['html']);
                 $this->write($this->json(
                     ['id' => $id, 'html' => $case['html'], 'tidied' => $tidied]
+                ));
+                continue;
+            }
+            if ($mode === 'filter') {
+                $filtered = Sanitizer::internalRemoveHtmlTags($case['text']);
+                $this->write($this->json(
+                    ['id' => $id, 'text' => $case['text'], 'filtered' => $filtered]
                 ));
                 continue;
             }

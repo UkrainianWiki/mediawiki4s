@@ -54,8 +54,10 @@ private[wikitext] object Escapes:
   /** The last character, 1114111, has seven digits. */
   private val MostDigits = 7
 
-  private def isCharacter(code: Int): Boolean =
+  /** Whether a code may name the character `code` (`Sanitizer::validateCodepoint`). */
+  def isCharacter(code: Int): Boolean =
     Character.isValidCodePoint(code) && Character.getType(code) != Character.SURROGATE &&
+      code != '\ufffe' && code != '\uffff' &&
       (!Character.isISOControl(code) || code == '\t' || code == '\n')
 
   /** The characters that HTML has names for, by them: the table of MediaWiki 1.47

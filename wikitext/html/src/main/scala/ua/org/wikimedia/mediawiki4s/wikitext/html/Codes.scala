@@ -50,7 +50,7 @@ private[html] object Codes:
     Option
       .when(digits.nonEmpty && digits.length <= MostDigits && text.startsWith(";", end)):
         (end + 1, Integer.parseInt(digits, radix))
-      .filter((_, point) => isValid(point))
+      .filter((_, point) => Escapes.isCharacter(point))
 
   private val Ascii = 0x80
   private val Decimal = 10
@@ -64,15 +64,6 @@ private[html] object Codes:
 
   private def isOfName(character: Char): Boolean =
     character >= Ascii || Character.isLetterOrDigit(character)
-
-  private def isValid(point: Int): Boolean =
-    point == '\t' || point == '\n' || (point >= ' ' && point <= '~') ||
-      (point >= FirstHigh && point < Character.MIN_SURROGATE) ||
-      (point > Character.MAX_SURROGATE && point <= LastOfPlane) ||
-      (point >= Character.MIN_SUPPLEMENTARY_CODE_POINT && point <= Character.MAX_CODE_POINT)
-
-  private val FirstHigh = 0xa0
-  private val LastOfPlane = 0xfffd
 
   private def named(name: String): String =
     if Kept(name) then s"&$name;"

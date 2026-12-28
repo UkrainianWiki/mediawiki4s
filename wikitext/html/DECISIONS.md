@@ -12,3 +12,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **Whether an element of some name is open** is known by counts and not by a search, so that no page can make the repair slow by opening many.
 - **Formatted text that is never closed begins again in every paragraph**, by the rules of HTML 5, so a page of 1 MB can ask for hundreds of millions of
   elements. The repair makes 200,000 of them by itself at most, and then leaves the text unformatted. MediaWiki has no such limit and runs out of memory.
+
+## The filter of tags (`TagFilter`)
+
+- **Its lists are copied from MediaWiki 1.47**: the tags and attributes that `Sanitizer` lets through. A wiki cannot add to them here, as an extension can
+  in MediaWiki.
+- **An attribute `data-…` with a Cyrillic `м` or `п` in its name is taken out**, as in MediaWiki, which looks for the wide `＿` (U+FF3F) byte by byte and
+  so meets its bytes in other letters.
+- **`attr(` many times in one style** is looked at in one pass. MediaWiki's search gives up on such a style and calls it insecure; here it is insecure only
+  when it holds what is looked for.

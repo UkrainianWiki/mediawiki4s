@@ -6,7 +6,7 @@ import scala.annotation.tailrec
 import scala.util.matching.Regex
 
 /** The protocols that an address may begin with on a wiki, as `mailto:` and `https://`. */
-private[expand] final class Protocols(names: Vector[String]):
+private[wikitext] final class Protocols(names: Vector[String]):
 
   private val any: Regex = s"(?i:${names.map(Pattern.quote).mkString("|")})".r
 

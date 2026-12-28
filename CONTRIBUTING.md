@@ -778,6 +778,23 @@ functions that LuaSandbox does not give is left out, each place with a line in `
 line that is not needed fails. `ScribuntoSuiteSpec` runs Scribunto's own tests of its libraries in the same way, with
 `suites/scribunto.tsv`, at the commit of `scripts/extension-source.sh`.
 
+`mediawiki4s-wikitext-html` is compared with MediaWiki part by part: its repair of badly nested tags (`tidy`) and its filter of tags
+(`filter`). Its decisions and gaps are in [wikitext/html/DECISIONS.md](wikitext/html/DECISIONS.md). After a change compare random texts
+too:
+
+```bash
+H=ua.org.wikimedia.mediawiki4s.wikitext.html
+sbt "wikitextHtml/Test/runMain $H.tidy.WriteTags {seed} 100000 $PWD/target/tags.jsonl"       # take a new seed
+scripts/wikitext-truth.sh tidy target/tags.jsonl target/tidied.jsonl
+sbt "wikitextHtml/Test/runMain $H.tidy.CompareTidy $PWD/target/tidied.jsonl $PWD/target/differences.txt"      # expects 0 differ
+sbt "wikitextHtml/Test/runMain $H.WriteFiltered {seed} 100000 $PWD/target/texts.jsonl"       # take a new seed
+scripts/wikitext-truth.sh filter target/texts.jsonl target/filtered.jsonl
+sbt "wikitextHtml/Test/runMain $H.CompareFiltered $PWD/target/filtered.jsonl $PWD/target/differences.txt"     # expects 0 differ
+```
+
+A new case goes at the end of `html/tidy.jsonl` or `html/filter.jsonl` in the test resources, as `{"id","html"}` or `{"id","text"}`; give
+the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
+
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each
 suite once from GitHub, at a pinned commit, into `$XDG_CACHE_HOME/mediawiki4s/suites/{name}-{commit}/` (else

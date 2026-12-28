@@ -12,6 +12,8 @@
 #                                 wiki's namespaces, interwiki prefixes and protocols
 #   tidy {in.jsonl} {out.jsonl}   from lines {"id","html"} to lines {"id","html","tidied"}: the HTML
 #                                 with its badly nested tags repaired, as the last step of a page
+#   filter {in.jsonl} {out.jsonl} from lines {"id","text"} to lines {"id","text","filtered"}: the text
+#                                 without the tags and attributes that a page may not have
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
@@ -50,7 +52,7 @@ PARTS=4
 NOT_STARTED=3
 
 usage() {
-  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy {in.jsonl} {out.jsonl}" >&2
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh expand {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
@@ -86,7 +88,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | expand)
+  trees | transcluded | links | tidy | filter | expand)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
