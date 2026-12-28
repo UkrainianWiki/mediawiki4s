@@ -110,7 +110,11 @@ lazy val wikitextLua = project
 // read cases in JSON.
 lazy val wikitextHtml = project
   .in(file("wikitext/html"))
-  .dependsOn(wikitextExpand % "compile->compile;test->test", wikitextCore % "test->test")
+  .dependsOn(
+    wikitextExpand % "compile->compile;test->test",
+    wikitextCore % "test->test",
+    wikitextLua % Test
+  )
   .settings(
     compatSettings,
     styleChecks,
