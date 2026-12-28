@@ -25,7 +25,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
