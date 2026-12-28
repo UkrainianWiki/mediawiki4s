@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 
 IMAGE=mediawiki:1.47
 PARTS=4
-CHUNKS=wikitext-lua/src/test/resources/lua
+CHUNKS=wikitext/lua/src/test/resources/lua
 
 usage() {
   echo "usage: scripts/lua-truth.sh run {in.jsonl} {out.jsonl} | save {seed}" >&2

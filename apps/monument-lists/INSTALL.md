@@ -14,7 +14,7 @@ with it yet. Begin with one small correction (step 4), and look at the differenc
 
 ### 1. Get the three files
 
-Download `monument-lists.zip` from [the project's page](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-2) and unpack it. It
+Download `monument-lists.zip` from [the project's page](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-3) and unpack it. It
 holds `loader.js`, `monument-lists.js` and `monument-lists.css`. You need no other programs.
 
 A script on your account can do anything that you can. So take the files only from this project, or from somebody whom you would trust
@@ -110,7 +110,7 @@ Remove the lines of step 3 from `common.js` and reload past the browser's cache.
 
 ### 1. Отримайте три файли
 
-Завантажте `monument-lists.zip` зі [сторінки проєкту](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-2) і розпакуйте. У ньому
+Завантажте `monument-lists.zip` зі [сторінки проєкту](https://github.com/UkrainianWiki/mediawiki4s/releases/tag/monument-lists-trial-3) і розпакуйте. У ньому
 `loader.js`, `monument-lists.js` і `monument-lists.css`. Інші програми не потрібні.
 
 Скрипт у вашому обліковому записі може все, що можете ви. Тому беріть файли лише з цього проєкту або в людини, якій довірили б свій

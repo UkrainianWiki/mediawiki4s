@@ -124,8 +124,13 @@ function stopText(finding: ListFinding): string {
   const value = finding.field === undefined ? undefined : row?.values.get(finding.field)
   return findingText(msg, finding, props.numberOf, value)
 }
+/** The new rows with nothing in them, which a save leaves out. */
+const blank = computed(() => [...props.list.blank.value])
 const warnings = computed(
-  () => props.findings.filter(finding => !finding.stops && !finding.calm).length
+  () =>
+    props.findings.filter(
+      ({ stops, calm, row }) => !stops && !calm && !props.list.blank.value.has(row!)
+    ).length
 )
 const conflicts = computed(() => props.list.conflicts.value)
 const unfinished = computed(() =>
@@ -583,6 +588,17 @@ const secondary = computed(() => ({
             </CdxButton>
           </li>
           <li v-if="lostTexts">{{ msg('review-unfinished-lost', lostTexts) }}</li>
+        </ul>
+      </CdxMessage>
+      <CdxMessage v-if="blank.length" class="ml-review__blank">
+        <p>{{ msg('review-blank', blank.length) }}</p>
+        <ul>
+          <li v-for="key in blank" :key="key">
+            {{ msg('row-ref', numberOf(key)) }}
+            <CdxButton weight="quiet" action="progressive" @click="emit('go', key)">
+              {{ msg('review-go') }}
+            </CdxButton>
+          </li>
         </ul>
       </CdxMessage>
       <p v-if="warnings" class="ml-review__warnings">{{ msg('review-warnings', warnings) }}</p>

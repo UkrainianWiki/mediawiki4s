@@ -128,7 +128,8 @@ const {
   unapplied,
   storageFailed,
   versionsUnused,
-  canUndo
+  canUndo,
+  blank
 } = list
 
 const {
@@ -208,6 +209,10 @@ function reveal(): void {
 function holds(row: RowView, sought: string): boolean {
   const values = [...row.values.values()]
   if (row.problem) values.push(list.wikitext(row.row!))
+  // By its template only when the whole name is asked for, or after its brackets: a part of the
+  // name, which nearly all rows have, would find them all.
+  const call = `{{${list.template(row.row)}`.toLocaleLowerCase()
+  if (sought.startsWith('{{') ? call.startsWith(sought) : call === `{{${sought}`) return true
   return values.some(value => value.toLocaleLowerCase().includes(sought))
 }
 
@@ -893,7 +898,7 @@ const found = computed(() => {
         ref="reviewButton"
         action="progressive"
         weight="primary"
-        :disabled="(readonly && !moved) || !reviewable"
+        :disabled="(readonly && !moved) || !(reviewable || blank.size > 0)"
         @click="reviewing = true"
       >
         {{ msg('review') }}

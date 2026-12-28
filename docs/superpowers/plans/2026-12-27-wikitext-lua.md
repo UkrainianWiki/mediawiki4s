@@ -20,7 +20,7 @@
 - The longest list of the trial, warm, is expanded in at most 350 ms on the computer where the trial's expander took 174 ms with the throw-away Lua and 527 ms with Cobalt.
 - The module depends on `wikitext-expand` alone. Public are only `LuaModules`, `LuaLimits` and what the port needs; everything else is `private[mediawiki4s]` or narrower.
 - CONTRIBUTING.md's code style; warnings are fatal. `nil` is an object of ours, never `null`. Where speed needs `var` and `while`, a file turns that one rule off with the reason beside it.
-- Decisions and gaps go in `wikitext-lua/DECISIONS.md`, with only a pointer elsewhere. No wiki's page or module in the repository; Lua's and Scribunto's tests are downloaded at a pin, checked by SHA-256 and kept in the cache.
+- Decisions and gaps go in `wikitext/lua/DECISIONS.md`, with only a pointer elsewhere. No wiki's page or module in the repository; Lua's and Scribunto's tests are downloaded at a pin, checked by SHA-256 and kept in the cache.
 - Three pull requests: Tasks 1–4, Tasks 5–7, Tasks 8–9. Never merge without the owner's word.
 
 ## Not in this plan
@@ -40,7 +40,7 @@
 
 ## File Structure
 
-`V` is `wikitext-lua/src/main/scala/ua/org/wikimedia/mediawiki4s/wikitext/lua/vm`, `L` its parent, `T` the same under `src/test/scala`, `R` is `wikitext-lua/src/test/resources`, `X` is the expansion module's package.
+`V` is `wikitext/lua/src/main/scala/ua/org/wikimedia/mediawiki4s/wikitext/lua/vm`, `L` its parent, `T` the same under `src/test/scala`, `R` is `wikitext/lua/src/test/resources`, `X` is the expansion module's package.
 
 | file | what it holds |
 | --- | --- |
@@ -52,7 +52,7 @@
 | `X/Scripting.scala` | the port: what the expander asks of modules and gives them |
 | `L/LuaModules.scala`, `L/LuaLimits.scala`, `L/ScriptRun.scala`, `L/Frames.scala` | the entry point; one page's Lua; the frames `mw.lua` asks about |
 | `L/{Ustring,TextFunctions,Json,Html,Uri,Hash,Svg,TitleFunctions,SiteFunctions,LanguageFunctions,MessageFunctions}.scala` | Scribunto's PHP half, a file for each of its libraries |
-| `wikitext-lua/src/main/resources/…/scribunto/` | Scribunto's 15 Lua files with `bit32`, `luabit` and `strict`, its `COPYING`, and a `NOTICE.md` with the commit; written by `scripts/scribunto-files.sh` alone |
+| `wikitext/lua/src/main/resources/…/scribunto/` | Scribunto's 15 Lua files with `bit32`, `luabit` and `strict`, its `COPYING`, and a `NOTICE.md` with the commit; written by `scripts/scribunto-files.sh` alone |
 | `docker/wikitext/Truth.php`, `scripts/wikitext-truth.sh` | the mode `lua`; Scribunto in the mode `expand` |
 
 ---
@@ -187,7 +187,7 @@ private val large = Vector(
 
 ### Task 5: The port, `#invoke` and frames
 
-**Files:** create `X/Scripting.scala`, `L/{LuaModules,LuaLimits,ScriptRun,Frames}.scala`, `scripts/scribunto-files.sh`, the resources, `wikitext-lua/DECISIONS.md`. Modify `X/{Expander,Run,Frame,Functions,Problem,Notices}.scala`, `docker/wikitext/Truth.php`, `scripts/wikitext-truth.sh`. Test: `T/{InvokeSpec,SavedModulesSpec}.scala`, `R/modules/{cases,mediawiki-1.47}.jsonl`.
+**Files:** create `X/Scripting.scala`, `L/{LuaModules,LuaLimits,ScriptRun,Frames}.scala`, `scripts/scribunto-files.sh`, the resources, `wikitext/lua/DECISIONS.md`. Modify `X/{Expander,Run,Frame,Functions,Problem,Notices}.scala`, `docker/wikitext/Truth.php`, `scripts/wikitext-truth.sh`. Test: `T/{InvokeSpec,SavedModulesSpec}.scala`, `R/modules/{cases,mediawiki-1.47}.jsonl`.
 
 **Interfaces — produces:**
 
