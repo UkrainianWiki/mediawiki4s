@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SOURCE="https://github.com/wikimedia/mediawiki-extensions-Scribunto"
-OUT=wikitext-lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/scribunto
+OUT=wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/scribunto
 # Not ustring/, a copy in Lua of what mw.ustring asks PHP for: here that is done in Scala.
 FILES=(
   mwInit.lua mw.lua package.lua libraryUtil.lua strict.lua bit32.lua luabit/bit.lua luabit/hex.lua

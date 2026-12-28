@@ -668,9 +668,9 @@ scripts/version-scan.sh all [{version}…]         # request, response, report a
 ## The wikitext parser
 
 `mediawiki4s-wikitext` reads wikitext as MediaWiki does, so MediaWiki judges it. Its decisions and known gaps are listed in
-[wikitext/DECISIONS.md](wikitext/DECISIONS.md). `sbt "wikitext/test"` needs no
+[wikitext/core/DECISIONS.md](wikitext/core/DECISIONS.md). `sbt "wikitextCore/test"` needs no
 Docker, but the network once, for the suites below. `SavedTreesSpec` compares the parser with MediaWiki 1.47's own trees, about 3,900 of pages as they are viewed and
-1,000 of pages as they are transcluded, kept in `wikitext/src/test/resources/trees/`, and needs no network. **Only the script writes those files.** A text that finds a
+1,000 of pages as they are transcluded, kept in `wikitext/core/src/test/resources/trees/`, and needs no network. **Only the script writes those files.** A text that finds a
 bug goes into the table of `TreeReaderSpec` with the tree MediaWiki gives for it.
 
 A change to how the parser reads is compared again, by hand, with `scripts/wikitext-truth.sh`. It asks a throw-away
@@ -679,13 +679,13 @@ the end), and reads and writes JSON lines, a text a line:
 
 ```bash
 M=ua.org.wikimedia.mediawiki4s.wikitext
-sbt "wikitext/Test/runMain $M.WriteGenerated {seed} 30000 $PWD/target/generated.jsonl"   # made-up texts; take a new seed
+sbt "wikitextCore/Test/runMain $M.WriteGenerated {seed} 30000 $PWD/target/generated.jsonl"   # made-up texts; take a new seed
 scripts/wikitext-truth.sh trees target/generated.jsonl target/trees.jsonl                # MediaWiki's preprocessor
-sbt "wikitext/Test/runMain $M.CompareTrees $PWD/target/trees.jsonl"                      # exits 1 when a tree differs
-sbt "wikitext/Test/runMain $M.WriteGenerated {seed} 30000 $PWD/target/marked.jsonl marked"  # texts full of <noinclude> and its kin
+sbt "wikitextCore/Test/runMain $M.CompareTrees $PWD/target/trees.jsonl"                      # exits 1 when a tree differs
+sbt "wikitextCore/Test/runMain $M.WriteGenerated {seed} 30000 $PWD/target/marked.jsonl marked"  # texts full of <noinclude> and its kin
 scripts/wikitext-truth.sh transcluded target/marked.jsonl target/marked-trees.jsonl      # as pages that call them get them; then CompareTrees
 scripts/wikitext-truth.sh links {pages}.jsonl target/links.jsonl                         # MediaWiki's recorded links
-sbt "wikitext/Test/runMain $M.CompareLinks $PWD/target/links.jsonl"                      # exits 1 when a text differs
+sbt "wikitextCore/Test/runMain $M.CompareLinks $PWD/target/links.jsonl"                      # exits 1 when a text differs
 ```
 
 The input is lines `{"id","text"}` (the id may be left out). `trees` expects `0 differ` for any text: a difference is
@@ -697,8 +697,8 @@ accounts: keep them, and what is made of them, out of the repository.
 The saved trees are written again, after a change to `Generated` or for a new MediaWiki, with
 
 ```bash
-scripts/wikitext-truth.sh save {seed} wikitext/src/test/resources/trees/mediawiki-1.47.jsonl [{more}.jsonl]
-scripts/wikitext-truth.sh save-transcluded {seed} wikitext/src/test/resources/trees/mediawiki-1.47-transcluded.jsonl
+scripts/wikitext-truth.sh save {seed} wikitext/core/src/test/resources/trees/mediawiki-1.47.jsonl [{more}.jsonl]
+scripts/wikitext-truth.sh save-transcluded {seed} wikitext/core/src/test/resources/trees/mediawiki-1.47-transcluded.jsonl
 ```
 
 which makes 3,000 texts of `Generated` from the seed, adds the texts of `{more}.jsonl` (made-up texts only: they are
@@ -708,15 +708,15 @@ throw-away wiki knows are listed in `docker/wikitext/Truth.php`; they are those 
 `SavedTreesSpec` checks.
 
 `mediawiki4s-wikitext-expand` is compared in the same way, by the text of whole pages with their templates expanded. Its
-decisions and gaps are in [wikitext-expand/DECISIONS.md](wikitext-expand/DECISIONS.md). A new case goes into
-`wikitext-expand/src/test/resources/expansions/cases.jsonl` (made-up texts only), and MediaWiki's answers beside it are
+decisions and gaps are in [wikitext/expand/DECISIONS.md](wikitext/expand/DECISIONS.md). A new case goes into
+`wikitext/expand/src/test/resources/expansions/cases.jsonl` (made-up texts only), and MediaWiki's answers beside it are
 written again, never by hand. What goes by the language of the wiki has cases for an English one too, in `cases-en.jsonl`
 and `mediawiki-1.47-en.jsonl`, for which the script takes a last word `en`:
 
 ```bash
 E=ua.org.wikimedia.mediawiki4s.wikitext.expand
-scripts/wikitext-truth.sh save-expansions 20261227 wikitext-expand/src/test/resources/expansions/mediawiki-1.47.jsonl
-scripts/wikitext-truth.sh save-expansions 20261227 wikitext-expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
+scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47.jsonl
+scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
@@ -726,7 +726,7 @@ sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl
 `plural` and `grammar`, or `#time`.
 
 How PHP reads a date is asked of PHP itself, in a container whose clock stands still, so that `now` and `next monday` have
-one answer. A new case goes into `wikitext-expand/src/test/resources/dates/cases.jsonl`:
+one answer. A new case goes into `wikitext/expand/src/test/resources/dates/cases.jsonl`:
 
 ```bash
 scripts/php-dates.sh save 20261227                             # PHP's answers for PhpDateSpec
@@ -737,12 +737,12 @@ scripts/php-dates.sh zones                                     # writes the shor
 ```
 
 Pages that call modules are compared as the pages with templates are. A new case goes into
-`wikitext-lua/src/test/resources/modules/cases.jsonl` (made-up modules only). Scribunto is taken at one pinned commit, by
+`wikitext/lua/src/test/resources/modules/cases.jsonl` (made-up modules only). Scribunto is taken at one pinned commit, by
 `scripts/scribunto-source.sh`, both for the wiki that answers and for its Lua files in the module's resources, which are
 never edited by hand:
 
 ```bash
-scripts/wikitext-truth.sh save-modules wikitext-lua/src/test/resources/modules/mediawiki-1.47.jsonl
+scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
 scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
 ```
 
@@ -756,8 +756,8 @@ sbt "wikitextLua/Test/runMain $L.CompareModules $PWD/target/answers.jsonl $PWD/t
 ```
 
 `mediawiki4s-wikitext-lua` is compared with the Lua of MediaWiki, its LuaSandbox, by what small chunks give. Its decisions and
-gaps are in [wikitext-lua/DECISIONS.md](wikitext-lua/DECISIONS.md). A new case goes into
-`wikitext-lua/src/test/resources/lua/cases.jsonl`, and the answers beside it are written again, never by hand:
+gaps are in [wikitext/lua/DECISIONS.md](wikitext/lua/DECISIONS.md). A new case goes into
+`wikitext/lua/src/test/resources/lua/cases.jsonl`, and the answers beside it are written again, never by hand:
 
 ```bash
 L=ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
@@ -773,7 +773,7 @@ memory with a page's whole limits, in a JVM of its own (`-Xmx512m`): each must e
 return the seconds they took, those of LuaSandbox, those counted and those that Java takes.
 
 `LuaSuiteSpec` runs the tests of Lua 5.1 itself, downloaded once from lua.org and kept as the two suites below are. What they ask of
-functions that LuaSandbox does not give is left out, each place with a line in `wikitext-lua/src/test/resources/suites/lua-5.1.tsv`, and a
+functions that LuaSandbox does not give is left out, each place with a line in `wikitext/lua/src/test/resources/suites/lua-5.1.tsv`, and a
 line that is not needed fails. `ScribuntoSuiteSpec` runs Scribunto's own tests of its libraries in the same way, with
 `suites/scribunto.tsv`, at the commit of `scripts/scribunto-source.sh`.
 
@@ -781,7 +781,7 @@ The tests of two other parsers, mwparserfromhell and Sweble, are run too (`Token
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each
 suite once from GitHub, at a pinned commit, into `$XDG_CACHE_HOME/mediawiki4s/suites/{name}-{commit}/` (else
 `~/.cache/…`) and checks at every run that the files are the pinned ones; files that were changed are downloaded
-again. A case that does not pass whole has a line in `wikitext/src/test/resources/suites/{suite}.tsv`: its kind
+again. A case that does not pass whole has a line in `wikitext/core/src/test/resources/suites/{suite}.tsv`: its kind
 (`exception`, or `stage 2` or `stage 3` for what the parser reads from then on), in how many pieces it differs, why,
 and what MediaWiki gives. A case that needs a line and has none fails, and so does a line that is not needed.
 

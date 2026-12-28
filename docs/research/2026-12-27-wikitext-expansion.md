@@ -3,7 +3,7 @@
 2026-12-27. How `mediawiki4s-wikitext-expand` ([plan](../superpowers/plans/2026-12-27-wikitext-expansion.md), step 2 of [the renderer's
 design](../superpowers/specs/2026-12-26-wikitext-html-design.md)) was compared with MediaWiki 1.47 in a container of its own, without network
 (`mediawiki:1.47`, PHP 8.3, ParserFunctions, no Scribunto, no Wikibase). What it does otherwise on purpose is in
-[its list of decisions](../../wikitext-expand/DECISIONS.md).
+[its list of decisions](../../wikitext/expand/DECISIONS.md).
 
 ## Made-up pages
 

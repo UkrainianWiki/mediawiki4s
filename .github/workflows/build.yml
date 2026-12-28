@@ -85,7 +85,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/mediawiki4s/suites
-          key: wikitext-suites-${{ hashFiles('wikitext/src/test/scala/**/suites/SuiteFiles.scala') }}
+          key: wikitext-suites-${{ hashFiles('wikitext/core/src/test/scala/**/suites/SuiteFiles.scala') }}
       - name: Test
         run: sbt -Dsbt.color=false test
       # The popular and the metrics bots' and the topics tool's jars build and start (their READMEs).

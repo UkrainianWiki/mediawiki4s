@@ -59,8 +59,8 @@ lazy val model = project
 // A parser of wikitext of our own, in which every node is a span of the source. Pure, on the shared
 // model; its specs read cases and trees in JSON (ujson) and unpack the archives of two other
 // parsers' test suites (commons-compress).
-lazy val wikitext = project
-  .in(file("wikitext"))
+lazy val wikitextCore = project
+  .in(file("wikitext/core"))
   .dependsOn(model)
   .settings(
     compatSettings,
@@ -77,8 +77,8 @@ lazy val wikitext = project
 // A page's templates expanded without a wiki, by the parser above; its specs read the wiki's own
 // description of itself with core.
 lazy val wikitextExpand = project
-  .in(file("wikitext-expand"))
-  .dependsOn(wikitext, core % Test)
+  .in(file("wikitext/expand"))
+  .dependsOn(wikitextCore, core % Test)
   .settings(
     compatSettings,
     styleChecks,
@@ -93,8 +93,8 @@ lazy val wikitextExpand = project
 // The Lua modules of a wiki (Scribunto) run without it, by a Lua 5.1 of our own; its specs read
 // cases in JSON and unpack Lua's own test suite.
 lazy val wikitextLua = project
-  .in(file("wikitext-lua"))
-  .dependsOn(wikitextExpand % "compile->compile;test->test", wikitext % "test->test")
+  .in(file("wikitext/lua"))
+  .dependsOn(wikitextExpand % "compile->compile;test->test", wikitextCore % "test->test")
   .settings(
     compatSettings,
     styleChecks,
@@ -105,6 +105,11 @@ lazy val wikitextLua = project
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )
+
+lazy val wikitext = project
+  .in(file("wikitext"))
+  .aggregate(wikitextCore, wikitextExpand, wikitextLua)
+  .settings(compatNotPublished, publish / skip := true)
 
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
 // or JSON and read back from CSV or TSV by its header. The base module depends on nothing; CSV and
@@ -406,7 +411,7 @@ lazy val examples = project
     extWikimedia,
     pageviews,
     cache,
-    wikitext,
+    wikitextCore,
     wikitextExpand,
     wikitextLua,
     dumpsCategories,
@@ -749,7 +754,7 @@ lazy val botsMetrics = project
     replicas % "compile->compile;test->test",
     tablesCore,
     tablesCsv,
-    wikitext
+    wikitextCore
   )
   .settings(
     compatNotPublished,
@@ -1037,8 +1042,6 @@ lazy val root = project
   .aggregate(
     model,
     wikitext,
-    wikitextExpand,
-    wikitextLua,
     tables,
     core,
     testkit,

@@ -104,13 +104,13 @@ case "$COMMAND" in
     OUT="$(absolute "$3")"
     SUFFIX=""
     if [ "$WIKI" = en ]; then SUFFIX=-en; fi
-    MORE="$PWD/wikitext-expand/src/test/resources/expansions/cases$SUFFIX.jsonl"
+    MORE="$PWD/wikitext/expand/src/test/resources/expansions/cases$SUFFIX.jsonl"
     readable "$MORE"
     ;;
   save-modules)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
-    MORE="$PWD/wikitext-lua/src/test/resources/modules/cases.jsonl"
+    MORE="$PWD/wikitext/lua/src/test/resources/modules/cases.jsonl"
     readable "$MORE"
     ;;
   *) usage ;;
@@ -240,7 +240,7 @@ trees_or_links() {
 save() {
   local mode="$1" count="$2" most="$3" kind="${4:+ $4}"
   local main=ua.org.wikimedia.mediawiki4s.wikitext.WriteGenerated version
-  sbt -batch "wikitext/Test/runMain $main $SEED $count $WORK/in$kind" > "$WORK/sbt.log" 2>&1 || {
+  sbt -batch "wikitextCore/Test/runMain $main $SEED $count $WORK/in$kind" > "$WORK/sbt.log" 2>&1 || {
     cat "$WORK/sbt.log" >&2
     fail "the texts could not be made"
   }
