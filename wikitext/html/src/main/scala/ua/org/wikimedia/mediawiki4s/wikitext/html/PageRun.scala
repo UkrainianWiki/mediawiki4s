@@ -20,9 +20,14 @@ final private[html] class PageRun(
   private val aside = SetAside(expansion.marks, limits, Notices(site.messages), filter.attributes)
   private val titles = Titles(site.syntax.titles)
   private val holders = LinkHolders(site, rules, titles, source)
+  private val protocols = Protocols(site.syntax.words.protocols)
+  private val page = titles.parsed(title).getOrElse(Title(Namespace.Main, TitleText(title.value)))
   private val internal =
-    val page = titles.parsed(title).getOrElse(Title(Namespace.Main, TitleText(title.value)))
-    InternalLinks(page, site, rules, titles, holders, expansion.marks.item)
+    InternalLinks(page, site, rules, protocols, titles, holders, expansion.marks.item)
+  private val web = WebLinks(page, site, rules)
+  private val external =
+    ExternalLinks(protocols, web, Numbers.onPage(page, site.general.lang, _))
+  private val free = FreeLinks(protocols, web, site, rules.magicLinks)
 
   private val switched: Switched =
     val filtered = filter.filtered(expansion.marked, aside.all)
@@ -30,12 +35,13 @@ final private[html] class PageRun(
     Switches(site.syntax.words).read(Rules.read(tables))
 
   private val anchored: Anchored =
-    val text = Quotes.inLines(internal.read(Headings.ofPage(switched.text)))
+    val linked = Quotes.inLines(internal.read(Headings.ofPage(switched.text)))
+    val text = free.read(Protocols.bare(external.read(linked)))
     HeadingAnchors(switched.ids, inside => aside.all(holders.words(inside))).read(text)
 
   def headings: Vector[Heading] = anchored.headings
 
-  def links: PageLinks = internal.links
+  def links: PageLinks = internal.linksWith(web.addresses)
 
   private lazy val (linked: String, unknown: Vector[Problem.Kind]) =
     holders.filled(Blocks.read(aside.general(anchored.text)))

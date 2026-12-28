@@ -5,7 +5,7 @@ import scala.collection.mutable
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, LinkRules, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind.*
 
@@ -131,9 +131,50 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     page.html should not include "UNIQ"
   }
 
+  "An ISBN" should "lead to the wiki's page of sources of books, by its English name" in {
+    val rules = wiki.links.copy(magicLinks = Set("ISBN"))
+    val title = PageTitle("Приклад")
+    val expansion =
+      Expander(wiki.site, Knowing()).expand(title, "ISBN 0-306&nbsp;40615x a", wiki.at)
+    val page = PageRun(wiki.site, rules, Knowing(), Limits.Default, title, expansion)
+    page.html should include("BookSources/030640615X\" class=\"internal mw-magiclink-isbn\">")
+    page.html should include(">ISBN 0-306 40615x</a> a")
+  }
+
+  "A wiki that lets search engines follow its links" should "write no rel" in {
+    val title = PageTitle("Приклад")
+    val expansion = Expander(wiki.site, Knowing()).expand(title, "[http://example.org a]", wiki.at)
+    def html(rules: LinkRules) =
+      PageRun(wiki.site, rules, Knowing(), Limits.Default, title, expansion).html
+    html(wiki.links.copy(noFollow = false)) should not include "rel="
+    html(wiki.links.copy(noFollowNamespaces = Set(Namespace.Main))) should not include "rel="
+    html(wiki.links) should include("rel=\"nofollow\"")
+  }
+
   "Many links that do not end" should "not make a page slow" in {
     val parts = Vector("[[", "[[a|", "[[Файл:a|", "[[Файл:a|]]", "[[Файл:a|[[b]]", "[[Є]]«")
-      ++ Vector("[[К:a]]", " [[Категорія:a]]", "«[[Категорія:a]]", "[[a[[Файл:b|c]]", "\n[[de:a]]")
+      ++ Vector(
+        "[http://a",
+        "[http://a ",
+        "[http://[0",
+        "http://a",
+        "[//a b",
+        "http://a;;;;",
+        "&lt;"
+      )
+      ++ Vector(
+        "http://a@",
+        "[http://a@[",
+        "http://a/../",
+        "<b>http://a",
+        "RFC ",
+        "ISBN 1",
+        "[[К:a]]",
+        " [[Категорія:a]]",
+        "«[[Категорія:a]]",
+        "[[a[[Файл:b|c]]",
+        "\n[[de:a]]"
+      )
     val blanks = Vector(" ", "«").map(one => one * 300_000 + "[[Категорія:a]]" * 20_000)
     val began = System.nanoTime
     for text <- parts.map(part => part * (300_000 / part.length)) ++ blanks do

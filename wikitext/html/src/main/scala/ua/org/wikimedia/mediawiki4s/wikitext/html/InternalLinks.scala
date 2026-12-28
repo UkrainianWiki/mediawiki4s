@@ -20,6 +20,7 @@ final private[html] class InternalLinks(
     page: Title,
     site: ExpansionSite,
     rules: LinkRules,
+    protocols: Protocols,
     titles: Titles,
     holders: LinkHolders,
     setAside: String => String
@@ -27,15 +28,15 @@ final private[html] class InternalLinks(
 
   import InternalLinks.*
 
-  private val protocols = Protocols(site.syntax.words.protocols)
   private val html = LinkHtml(site, rules, titles, holders.notices)
   private val isTalk = page.subject.ns != page.ns
   private val languages = mutable.LinkedHashMap.empty[String, LanguageLink]
   private val categories = mutable.LinkedHashMap.empty[CategoryName, PageCategory]
   private val files = mutable.LinkedHashSet.empty[Kind]
 
-  def links: PageLinks =
-    PageLinks(holders.pages, languages.values.toVector, categories.values.toVector)
+  /** Where the page leads to, `web` the addresses outside the wiki. */
+  def linksWith(web: Vector[String]): PageLinks =
+    PageLinks(holders.pages, languages.values.toVector, categories.values.toVector, web)
 
   /** The files that the page shows. */
   def problems: Vector[Kind] = files.toVector
@@ -171,7 +172,7 @@ final private[html] class InternalLinks(
     else
       val inside = out.takePrefix() + words
       val isSection = title.interwiki.isEmpty && title.text.value.isEmpty
-      out += (if isSection then html.toPage(title, inside, Look.Plain)
+      out += (if isSection then protocols.shielded(html.toPage(title, inside, Look.Plain))
               else holders.add(title, inside))
     out += rest
 

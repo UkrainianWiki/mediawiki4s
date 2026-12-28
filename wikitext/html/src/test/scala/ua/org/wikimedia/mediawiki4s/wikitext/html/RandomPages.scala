@@ -5,7 +5,7 @@ import scala.util.Random
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.PageCase
 
-/** Pages made at random of all that the renderer reads, but for links to the web and files. */
+/** Pages made at random of all that the renderer reads, but for files. */
 object RandomPages:
 
   private val Templates = VectorMap(
@@ -114,6 +114,20 @@ object RandomPages:
       ++ Vector("[[Категорія:Є]]", "\n[[Категорія:Є|b]]\n", "[[:Категорія:a]]", "[[Категорія:b|")
       ++ Vector("[[de:a]]", "\n[[fr:b]]", "[[:de:a|b]]", "[[far:b#ї]]", "[[here:Є]]", "[[:")
       ++ Vector("{{Link|Є}}", "{{Link|b}}", "{{Cat}}", "{{Cat|b}}", "[[mailto", "[[Обговорення:Є]]")
+      ++ Vector("[http://a.b c]", "[http://a.b]", "[http://a.b", "http://a.b/c", "[//a.b/ї d]", "]")
+      ++ Vector(
+        "http://",
+        "[mailto:a b]",
+        "https://a.b/?c=%20&d=1",
+        ".",
+        ";",
+        ")",
+        "(",
+        "[",
+        "&lt;"
+      )
+      ++ Vector("&nbsp;", "[[http://a.b c]]", "[[#a|http://a.b]]", "{{Link|http://a.b}}", "/../")
+      ++ Vector("RFC 12", "PMID&nbsp;3", "RFC ", "[https://www.mediawiki.org/a#b c]", "mailto:a@b")
       ++ Vector("{{#tag:nowiki|a<b>}}", "{{#tag:pre|<nowiki>a</nowiki>b|class=c}}"))
 
   /** `count` pages; one in four is long. */

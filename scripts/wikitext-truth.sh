@@ -19,7 +19,8 @@
 #                                 headings or blocks
 #   html {in.jsonl} {out.jsonl} [en]  from lines {"id","title","text","pages"} to the same with "html",
 #                                 the page as it is viewed, without contents box and edit links, its
-#                                 headings, and the links, languages and categories that it has
+#                                 headings, and the links, languages, categories and addresses that
+#                                 it has; "magicLinks":true in a line has RFC, PMID and ISBN link
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of

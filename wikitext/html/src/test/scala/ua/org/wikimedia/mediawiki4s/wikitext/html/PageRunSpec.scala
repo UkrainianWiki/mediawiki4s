@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
 class PageRunSpec extends AnyFlatSpec with Matchers:
 
   private def run(text: String): PageRun =
-    HtmlCases.saved.ours(PageCase("", "Приклад", text, Map.empty))
+    HtmlCases.saved.ours(PageCase("", "Приклад", text, Map.empty), hasMagicLinks = false)
 
   private val Many = 100_000
 

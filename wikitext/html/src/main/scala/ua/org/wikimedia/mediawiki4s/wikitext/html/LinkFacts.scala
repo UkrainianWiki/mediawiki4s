@@ -10,11 +10,14 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle, TitleText}
   *   the pages that say the same in other languages, one for each prefix
   * @param categories
   *   those that it is in
+  * @param web
+  *   the addresses outside the wiki, each once, as MediaWiki records them
   */
 final private[mediawiki4s] case class PageLinks(
     pages: Vector[PageTitle],
     languages: Vector[LanguageLink],
-    categories: Vector[PageCategory]
+    categories: Vector[PageCategory],
+    web: Vector[String]
 )
 
 /** The page `title` of the wiki that `prefix` leads to, maybe a `section` of it. */

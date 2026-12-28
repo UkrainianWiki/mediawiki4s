@@ -79,7 +79,8 @@ class Truth extends Maintenance {
         'scribunto-common-timeout', 'scribunto-common-no-details', 'scribunto-lua-error',
         'comma-separator', 'and', 'word-separator', 'ellipsis', 'json-error-depth',
         'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
-        'json-error-utf8', 'json-error-utf16', 'red-link-title',
+        'json-error-utf8', 'json-error-utf16', 'red-link-title', 'rfcurl',
+        'pubmedurl',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
     ];
@@ -352,6 +353,9 @@ class Truth extends Maintenance {
 
     private function html($case) {
         [$title, $options] = $this->wikiOf($case);
+        foreach (['magicISBNLinks', 'magicPMIDLinks', 'magicRFCLinks'] as $kind) {
+            $options->setOption($kind, $case['magicLinks'] ?? false);
+        }
         $output = $this->parser->parse($case['text'], $title, $options);
         $headings = [];
         foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
@@ -364,7 +368,7 @@ class Truth extends Maintenance {
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
     }
 
-    // The pages, languages and categories that a page leads to, with their names as they are shown.
+    // The pages, languages, categories and addresses that a page leads to, with their names as they are shown.
     private function recorded($output) {
         $format = MediaWikiServices::getInstance()->getTitleFormatter();
         $links = [];
@@ -380,7 +384,10 @@ class Truth extends Maintenance {
         foreach ($output->getLinkList(ParserOutputLinkTypes::CATEGORY) as $item) {
             $categories[] = [str_replace('_', ' ', $item['link']->getDBkey()), $item['sort']];
         }
-        return ['links' => $links, 'languages' => $languages, 'categories' => $categories];
+        $web = array_map('strval', array_keys($output->getExternalLinks()));
+        return [
+            'links' => $links, 'languages' => $languages, 'categories' => $categories, 'web' => $web,
+        ];
     }
 
     private function pass($name, $text) {

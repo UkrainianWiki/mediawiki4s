@@ -8,7 +8,22 @@ import scala.util.matching.Regex
 /** The protocols that an address may begin with on a wiki, as `mailto:` and `https://`. */
 private[wikitext] final class Protocols(names: Vector[String]):
 
-  private val any: Regex = s"(?i:${names.map(Pattern.quote).mkString("|")})".r
+  /** A pattern of any of them, in any case. */
+  val pattern: String = anyOf(names)
+
+  /** The same but for `//`, by which an address goes on with the protocol of the page. */
+  def absolute: String = anyOf(names.filterNot(_ == "//"))
+
+  private def anyOf(some: Vector[String]): String =
+    if some.isEmpty then "(?!)" else s"(?i:${some.map(Pattern.quote).mkString("|")})"
+
+  private val any: Regex = pattern.r
+
+  private lazy val atLetter = s"\\b$pattern".r
+
+  /** `text` in which none begins an address until [[Protocols.bare]] (`Parser::armorLinks`). */
+  def shielded(text: String): String =
+    atLetter.replaceAllIn(text, one => Matcher.quoteReplacement(Protocols.Shield + one.matched))
 
   /** Whether `text` begins with one. */
   def begins(text: String): Boolean = any.pattern.matcher(text).lookingAt()
@@ -72,3 +87,10 @@ private[wikitext] final class Protocols(names: Vector[String]):
   private def indexOr(text: String, char: Char, from: Int): Int =
     val at = text.indexOf(char, from)
     if at < 0 then text.length else at
+
+private[wikitext] object Protocols:
+
+  private val Shield = s"${Marks.Prefix}NOPARSE"
+
+  /** `text` without what [[Protocols.shielded]] put there. */
+  def bare(text: String): String = text.replace(Shield, "")

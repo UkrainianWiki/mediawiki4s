@@ -1,0 +1,34 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.title.{LinkRules, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.ExpansionSite
+
+/** Writes the links to the web of the page `page` and records where they lead to. */
+final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: LinkRules):
+
+  private val found = mutable.LinkedHashSet.empty[String]
+
+  /** The addresses outside the wiki, each once. */
+  def addresses: Vector[String] = found.toVector
+
+  /** The link of the class `kind` with `inside`, HTML, to `address`, a clean one. */
+  def recorded(address: String, inside: String, kind: String): String =
+    val normal = WebAddress.normal(address)
+    if !WebAddress.isOf(site.general.server, normal) then found += normal
+    link(relOf(address) ++ classOf(kind) :+ Attribute("href", address), inside)
+
+  /** The link of a number, as of `RFC 1`, which is not among the page's links. */
+  def ofNumber(address: String, inside: String, kind: String): String =
+    link(classOf(kind) ++ relOf(address) :+ Attribute("href", address), inside)
+
+  private def classOf(kind: String) = Vector(Attribute("class", s"external $kind"))
+
+  private def relOf(address: String): Vector[Attribute] =
+    val isFollowed = !rules.noFollow || rules.noFollowNamespaces(page.ns) ||
+      WebAddress.isIn(address, rules.noFollowDomains)
+    if isFollowed then Vector.empty else Vector(Attribute("rel", "nofollow"))
+
+  private def link(attributes: Vector[Attribute], inside: String): String =
+    s"<a${HtmlAttributes.written(attributes)}>$inside</a>"

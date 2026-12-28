@@ -48,3 +48,14 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
 - **The line of a heading in the contents box** may close and open a `<b>` or `<i>` once more than MediaWiki's when a tag in the heading was never closed: 4 of
   60,000 random pages. The heading in the page is the same.
+
+## Links to the web
+
+- **An image by its address** (`$wgAllowExternalImages`) is a link here. MediaWiki does so too unless a wiki says otherwise, which `siteinfo` does not tell.
+- **`RFC`, `PMID` and `ISBN`** are links where the wiki says so (`LinkRules.magicLinks`). The categories by which MediaWiki finds such pages are not among the
+  page's categories, as none is that only finds pages with something in them.
+- **`ISBN` leads to `Special:BookSources`**, the name that every wiki knows. MediaWiki writes the name in the wiki's own language.
+- **The number of a link without words** is written as numbers of the page's language are, and as it is where the rules of that language are not here.
+- **The addresses of a page** are recorded as MediaWiki does (`Parser::normalizeLinkUrl`), without those of the wiki itself. Domains that a wiki leaves out by
+  `$wgExternalLinksIgnoreDomains` are there, since `siteinfo` does not tell them.
+- **A `<nowiki>` in an attribute that `{{#tag:pre}}` gives** is written out in the attribute. MediaWiki leaves it out there.

@@ -4,6 +4,8 @@ import java.math.{BigDecimal, RoundingMode}
 
 import scala.util.matching.Regex
 
+import ua.org.wikimedia.mediawiki4s.title.Title
+
 /** Numbers as MediaWiki writes and reads them in a language (`Language::formatNum`).
   *
   * @param ownNotANumber
@@ -104,7 +106,13 @@ private[expand] final class Numbers(
     val groups = padded.take(first) +: padded.drop(first).grouped(Numbers.GroupSize).toVector
     groups.filter(_.nonEmpty).mkString(rules.group) + point + fraction.drop(1)
 
-private[expand] object Numbers:
+private[wikitext] object Numbers:
+
+  /** `number` in the language of `page`; as it is when the rules of that are not here. */
+  def onPage(page: Title, language: String, number: Int): String =
+    LanguageRules
+      .of(LanguageRules.codeOf(page, language))
+      .fold(number.toString)(Numbers(_, None, "").written(number.toString))
 
   private val Minus = "\u2212"
   private val Infinite = "∞"
