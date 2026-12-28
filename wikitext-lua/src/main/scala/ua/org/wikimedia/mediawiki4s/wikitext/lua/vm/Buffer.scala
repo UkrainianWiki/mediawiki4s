@@ -5,7 +5,7 @@ import java.util.Arrays
 import Buffer.*
 
 /** A text that a function of the host is making, whose bytes count while it grows. */
-private[vm] final class Buffer(machine: Machine):
+private[lua] final class Buffer(machine: Machine):
   private val meter = machine.meter
 
   // scalafix:off DisableSyntax.var
@@ -49,7 +49,7 @@ private[vm] final class Buffer(machine: Machine):
       meter.take(Live.TextBytes)
       LuaString(Arrays.copyOf(made, size))
 
-private object Buffer:
+private[lua] object Buffer:
   private val FirstBytes = 32
 
   /** The longest array that Java has for sure. */

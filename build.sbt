@@ -94,7 +94,7 @@ lazy val wikitextExpand = project
 // cases in JSON and unpack Lua's own test suite.
 lazy val wikitextLua = project
   .in(file("wikitext-lua"))
-  .dependsOn(wikitextExpand, wikitext % "test->test")
+  .dependsOn(wikitextExpand % "compile->compile;test->test", wikitext % "test->test")
   .settings(
     compatSettings,
     styleChecks,

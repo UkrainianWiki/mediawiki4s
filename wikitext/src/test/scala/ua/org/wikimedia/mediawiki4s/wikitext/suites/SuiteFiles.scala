@@ -74,6 +74,15 @@ object SuiteFiles:
     sha256 = "953c31930500b4fc811b9f42b35352e70db6e3bf494be04784ca2692ef44f13f"
   )
 
+  /** The tests of Scribunto's libraries, at the commit of `scripts/scribunto-source.sh`. */
+  val Scribunto: Suite = Suite.gitHub(
+    name = "scribunto",
+    repository = "wikimedia/mediawiki-extensions-Scribunto",
+    commit = "dd9f03d3c410917c1c43b79efa830d8a4eb5135c",
+    folder = "tests/phpunit/Engines/LuaCommon",
+    sha256 = "b1e3af3830c0ed837d1ed67687f92fe824b018339b9421e11c9770f1802d2716"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

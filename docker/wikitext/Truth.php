@@ -19,7 +19,7 @@
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use MediaWiki\Api\ApiMain;
-use MediaWiki\Content\WikitextContent;
+use MediaWiki\Content\ContentHandler;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\ParserOptions;
@@ -63,6 +63,14 @@ class Truth extends Maintenance {
         'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
         'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sun', 'mon', 'tue',
         'wed', 'thu', 'fri', 'sat',
+        'scribunto-common-nofunction', 'scribunto-common-nosuchmodule',
+        'scribunto-common-nosuchfunction', 'scribunto-common-notafunction',
+        'scribunto-common-timeout', 'scribunto-common-no-details', 'scribunto-lua-error',
+        'comma-separator', 'and', 'word-separator', 'ellipsis', 'json-error-depth',
+        'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
+        'json-error-utf8', 'json-error-utf16',
+        'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
+        'scribunto-module-line', 'scribunto-doc-page-name',
     ];
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.
@@ -293,13 +301,18 @@ class Truth extends Maintenance {
         $links->clear();
         Title::clearCaches();
         $pages = [];
+        $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         foreach ($case['pages'] as $name => $text) {
             $title = Title::newFromTextThrow($name);
+            $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
-            $record->setContent(SlotRecord::MAIN, new WikitextContent($text));
+            $record->setContent(SlotRecord::MAIN,
+                ContentHandler::makeContent($text, $title, $model));
             $record->setId(count($pages) + 1);
             $pages[$title->getPrefixedDBkey()] = $record;
-            $links->addGoodLinkObjFromRow($title, $this->row(count($pages), strlen($text)));
+            // It has looked for the page when it was asked about the model.
+            $title->resetArticleID(count($pages));
+            $links->addGoodLinkObjFromRow($title, $this->row($model, count($pages), strlen($text)));
         }
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
@@ -323,10 +336,11 @@ class Truth extends Maintenance {
     }
 
     // What the wiki would read of a page that is there.
-    private function row($id, $bytes) {
+    private function row($model, $id, $bytes) {
         $row = array_fill_keys(LinkCache::getSelectFields(), null);
         return (object)(['page_id' => $id, 'page_len' => $bytes, 'page_is_redirect' => 0,
-            'page_latest' => $id, 'page_touched' => self::TIME] + $row);
+            'page_is_new' => 0, 'page_latest' => $id, 'page_content_model' => $model,
+            'page_touched' => self::TIME] + $row);
     }
 
     private function expandSite() {

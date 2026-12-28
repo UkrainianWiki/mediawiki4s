@@ -10,7 +10,7 @@ class ComparedSpec extends AnyFlatSpec with Matchers:
 
   private def isSame(ours: String): Boolean =
     val answer = Answer(Answers.saved.pages.head.page, s"<nowiki>$Mark</nowiki>", None, None)
-    Compared(answer, Expanding.expand(ours)).difference.isEmpty
+    Compared(answer, Expanding.expand(ours), identity).difference.isEmpty
 
   "A tag that MediaWiki leaves as a mark" should "stand for one tag" in {
     for tag <- Vector("<ref/>", "<ref name=a />", "<ref>a</ref>", "<ref a=b>a<b/>c</ref>") do

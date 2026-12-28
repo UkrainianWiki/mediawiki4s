@@ -25,13 +25,13 @@ final case class Answers(site: ExpansionSite, at: Instant, pages: Vector[Answer]
 object Answers:
 
   /** Those of the Ukrainian wiki. */
-  lazy val saved: Answers = savedIn("mediawiki-1.47.jsonl")
+  lazy val saved: Answers = savedIn("/expansions/mediawiki-1.47.jsonl")
 
   /** Those of the English one. */
-  lazy val savedInEnglish: Answers = savedIn("mediawiki-1.47-en.jsonl")
+  lazy val savedInEnglish: Answers = savedIn("/expansions/mediawiki-1.47-en.jsonl")
 
-  private def savedIn(file: String): Answers =
-    Using.resource(getClass.getResourceAsStream(s"/expansions/$file")): in =>
+  def savedIn(file: String): Answers =
+    Using.resource(getClass.getResourceAsStream(file)): in =>
       read(Source.fromInputStream(in, UTF_8.name).getLines())
 
   def read(lines: Iterator[String]): Answers =

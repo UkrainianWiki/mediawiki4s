@@ -1,0 +1,25 @@
+suite	test	reason
+Common	setfenv global	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv invalid level	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv invalid environment	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv on unprotected past protected	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv from inside protected	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv protected function	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	setfenv on a non-function	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	getfenv(1)	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	getfenv(0)	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	getfenv with tail call	LuaSandbox has it with the option allowEnvFuncs only, which is off by default
+Common	table.move copies to another table	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move overlapping, destination after source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move overlapping, destination before source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move long range overlapping, destination after source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move long range overlapping, destination before source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move long range to another table	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move empty range	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move only moves integer keys in range	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move ignores metamethods	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move huge range on a small table	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move non-table source	newer than LuaSandbox 4.1.4, with which modules are compared
+Common	table.move non-table destination	newer than LuaSandbox 4.1.4, with which modules are compared
+TextLibrary	unstrip (nowiki)	action=expandtemplates, which we follow, keeps the tag; a page as it is viewed has only the text
+UriLibrary	uri.anchorEncode	the test is about a wiki that writes the names of sections in the older way ($wgFragmentMode legacy), as neither Wikimedia nor MediaWiki does unless it is told to

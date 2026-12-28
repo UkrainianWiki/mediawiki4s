@@ -21,7 +21,8 @@ private[expand] final class Run(
     val titles: Titles,
     val pages: Templates,
     val limits: Limits,
-    at: Instant
+    at: Instant,
+    scripting: Scripting
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -46,6 +47,13 @@ private[expand] final class Run(
   /** The times that the page has written. */
   lazy val times: Times = Times(this)
 
+  /** What runs the modules that the page calls. */
+  def scripts: Scripts =
+    begun.getOrElse:
+      val made = scripting.begin(ScriptPage(this))
+      begun = Some(made)
+      made
+
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
@@ -61,6 +69,7 @@ private[expand] final class Run(
   private var expensive = 0
   private var readsTime = false
   private var isInCall = false
+  private var begun: Option[Scripts] = None
   // scalafix:on DisableSyntax.var
 
   def expansion(document: Document): Expansion =
@@ -98,8 +107,8 @@ private[expand] final class Run(
   /** Whether `title` is the page itself, which the wiki knows without a question. */
   private def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
 
-  /** Counts a question of `#ifexist`, and tells whether it may be asked. */
-  private def mayAsk(): Boolean =
+  /** Counts a question of `#ifexist` or of a module, and tells whether it may be asked. */
+  def mayAsk(): Boolean =
     expensive += 1
     val isWithin = expensive <= limits.expensive
     if !isWithin then note(Kind.OverLimit("expensive"))
@@ -126,7 +135,7 @@ private[expand] final class Run(
     */
   def outermost(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
     val from = out.length
-    val (tags, before) = (marks.size, facts)
+    val (made, before) = (marks.size, facts)
     val known = problems.size
     call = node.span
     isInCall = true
@@ -137,7 +146,8 @@ private[expand] final class Run(
       catch
         case unsupported: Unsupported =>
           out.setLength(from)
-          marks.cutTo(tags)
+          marks.cutTo(made)
+          begun.foreach(_.giveUp())
           facts = before
           problems.takeInPlace(known)
           note(unsupported.kind)

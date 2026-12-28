@@ -29,6 +29,16 @@ object Problem:
       */
     case NoLanguage(code: String)
 
+    /** A function or a field of Scribunto's libraries that this library does not have, by its name
+      * in Lua (`mw.title.getContent`).
+      */
+    case NoLuaFunction(name: String)
+
+    /** A library of a wiki's modules that this library does not have, by its name in Lua
+      * (`mw.wikibase`). It is a problem as soon as a module looks for it.
+      */
+    case NoLuaLibrary(name: String)
+
     /** The [[PageSource]] does not know about this page, which `{{…}}` or `#ifexist` needs. */
     case PageNotKnown(title: PageTitle)
 
@@ -49,10 +59,11 @@ object Problem:
       */
     case Variants(title: PageTitle)
 
-    /** One of the [[Limits]] was passed, by its field's name. The text has MediaWiki's notice at
-      * that place, as the wiki's would, with its number written as 5000000; past `expensive`,
-      * `#ifexist` takes a page for a missing one, without a notice. For a text that is not a
-      * template's and grows past twenty times `includeBytes`, such as an argument, the call stays
-      * as it is written.
+    /** One of the [[Limits]] was passed, by its field's name, or one of the modules of the page:
+      * `luaWork`, `luaMemory`, or `luaDepth` for calls deeper in one another than there is room
+      * for, where the call stays as it is written. The text has MediaWiki's notice at that place,
+      * as the wiki's would, with its number written as 5000000; past `expensive`, `#ifexist` takes
+      * a page for a missing one, without a notice. For a text that is not a template's and grows
+      * past twenty times `includeBytes`, such as an argument, the call stays as it is written.
       */
     case OverLimit(limit: String)

@@ -5,7 +5,7 @@ import java.math.{BigDecimal, MathContext, RoundingMode}
 import scala.util.matching.Regex
 
 /** Numbers as PHP 8.3 reads, rounds and writes them. */
-private[expand] object PhpNumber:
+private[wikitext] object PhpNumber:
 
   /** The digits that a number is written with (`precision`). */
   private val Digits = 14
@@ -15,19 +15,41 @@ private[expand] object PhpNumber:
   private val Smallest = -4
 
   /** `number` as `echo` writes it. */
-  def text(number: Double): String =
+  def text(number: Double): String = text(number, BigDecimal(_).round(Written), Digits, 'E')
+
+  /** The digits up to which `json_encode` writes a number without an `e`. */
+  private val ExactDigits = 17
+
+  /** `number` as `json_encode` writes it: with as many digits as tell it from any other. */
+  def exact(number: Double): String =
+    text(number, shortest, ExactDigits, 'e')
+
+  /** Java gives two digits also where one is enough, which only the smallest numbers show. */
+  private def shortest(number: Double): BigDecimal =
+    val written = BigDecimal(number.toString)
+    val short = written.round(OneDigit)
+    if short.doubleValue == number then short else written
+
+  private val OneDigit = MathContext(1, RoundingMode.HALF_EVEN)
+
+  private def text(
+      number: Double,
+      digitsOf: Double => BigDecimal,
+      most: Int,
+      sign: Char
+  ): String =
     if number.isNaN then "NAN"
     else if number.isInfinite then if number > 0 then "INF" else "-INF"
     else if number == 0 then if 1 / number < 0 then "-0" else "0"
     else
-      val decimal = BigDecimal(number).round(Written).stripTrailingZeros
+      val decimal = digitsOf(number).stripTrailingZeros
       val exponent = decimal.precision - decimal.scale - 1
-      if exponent <= Digits - 1 && exponent >= Smallest then decimal.toPlainString
+      if exponent <= most - 1 && exponent >= Smallest then decimal.toPlainString
       else
         val digits = decimal.unscaledValue.abs.toString
-        val sign = if number < 0 then "-" else ""
+        val minus = if number < 0 then "-" else ""
         val rest = if digits.length == 1 then "0" else digits.substring(1)
-        s"$sign${digits.charAt(0)}.${rest}E${if exponent < 0 then "" else "+"}$exponent"
+        s"$minus${digits.charAt(0)}.$rest$sign${if exponent < 0 then "" else "+"}$exponent"
 
   /** Up to this many digits after the point a power of ten is exact. */
   private val ExactPower = 22
