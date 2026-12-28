@@ -4,7 +4,7 @@ import java.util.regex.{Matcher, Pattern}
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.title.{FileName, LinkRules, Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 
@@ -23,11 +23,13 @@ final private[html] class LinkHolders(
   val notices: Notices = Notices(site.messages)
   private val html = LinkHtml(site, rules, titles, notices)
   private val held = mutable.ArrayBuffer.empty[Held]
-  private val problems = mutable.LinkedHashSet.empty[Kind]
+  private val problems = mutable.LinkedHashSet.empty[Met]
+  private val asked = mutable.Set.empty[PageTitle]
+  private val notKnown = mutable.Set.empty[PageTitle]
 
-  /** What stands for a link to `title` with `inside` in it. */
-  def add(title: Title, inside: String): String =
-    held += Held(title, inside)
+  /** What stands for a link to `title` with `inside` in it, the page's one of number `number`. */
+  def add(title: Title, inside: String, number: Int): String =
+    held += Held(title, inside, number)
     s"<!--LINK'\" ${held.size - 1}-->"
 
   /** The pages of this wiki that the links lead to. */
@@ -38,15 +40,19 @@ final private[html] class LinkHolders(
   def words(text: String): String = replaced(text)(_.inside)
 
   /** `text` with its links, and what could not be told of them. */
-  def filled(text: String): (String, Vector[Kind]) =
+  def filled(text: String): (String, Vector[Met]) =
     if held.isEmpty then (text, Vector.empty)
     else
       val known = Known.ask()
       val written = replaced(text): link =>
         link.title.interwiki match
           case Some(prefix) => html.toWiki(prefix, link.title, link.inside)
-          case None         => html.toPage(link.title, link.inside, known.look(link.title))
+          case None         => html.toPage(link.title, link.inside, known.look(link))
       (written, problems.toVector)
+
+  /** `used` and what the source was asked for the links. */
+  def withUsed(used: Used): Used =
+    used.copy(askedFor = used.askedFor ++ asked, notKnown = used.notKnown ++ notKnown)
 
   private def replaced(text: String)(write: Held => String): String =
     if !text.contains(Start) then text
@@ -66,54 +72,62 @@ final private[html] class LinkHolders(
   ):
 
     /** A page that nobody knows about is never shown as a missing one. */
-    def look(title: Title): Look =
-      if LinkHtml.isSpecial(title) then plain(Kind.SpecialPage(title.text.value))
+    def look(link: Held): Look =
+      val title = link.title
+      if LinkHtml.isSpecial(title) then plain(Kind.SpecialPage(title.text.value), link)
       else
         val name = titles.pageTitle(title)
         linked.get(name) match
           case Some(LinkedPage.Page)     => Look.Plain
           case Some(LinkedPage.Redirect) => Look.Redirect
-          case None                      => plain(Kind.PageNotKnown(name))
-          case Some(LinkedPage.Missing)  => missing(title, name)
+          case None                      => notKnownPage(name, link)
+          case Some(LinkedPage.Missing)  => missing(link, name)
 
     /** A file of another wiki and a text of the software are shown without a page here. */
-    private def missing(title: Title, name: PageTitle): Look =
+    private def missing(link: Held, name: PageTitle): Look =
+      val title = link.title
       if title.ns == Namespace.File then
         files.get(FileName(title.text.value)) match
           case Some(true)  => Look.Plain
-          case Some(false) => red()
-          case None        => plain(Kind.PageNotKnown(name))
+          case Some(false) => red(link)
+          case None        => notKnownPage(name, link)
       else if title.ns == Namespace.MediaWiki then
         val key = Templates.messageKey(title.text.value)
-        if site.messages.contains(key) then Look.Plain else plain(Kind.MessageNotKnown(key))
-      else red()
+        if site.messages.contains(key) then Look.Plain else plain(Kind.MessageNotKnown(key), link)
+      else red(link)
 
-    private def red(): Look =
+    private def red(link: Held): Look =
       if !notices.isKnown(LinkHtml.NotThere) then
-        problems += Kind.MessageNotKnown(LinkHtml.NotThere): Unit
+        problems += Met(Kind.MessageNotKnown(LinkHtml.NotThere), link.number): Unit
       Look.Missing
 
-    private def plain(problem: Kind): Look =
-      problems += problem
+    private def notKnownPage(name: PageTitle, link: Held): Look =
+      notKnown += name
+      plain(Kind.PageNotKnown(name), link)
+
+    private def plain(problem: Kind, link: Held): Look =
+      problems += Met(problem, link.number)
       Look.Plain
 
   private object Known:
     def ask(): Known =
-      val asked = pages
+      val linked = pages
       val files = held.iterator
         .map(_.title)
         .filter(title => title.interwiki.isEmpty && title.ns == Namespace.File)
         .map(title => FileName(title.text.value))
         .toVector
         .distinct
+      asked ++= linked
+      asked ++= files.map(file => titles.pageTitle(Title(Namespace.Media, TitleText(file.value))))
       Known(
-        if asked.isEmpty then Map.empty else source.linked(asked),
+        if linked.isEmpty then Map.empty else source.linked(linked),
         if files.isEmpty then Map.empty else source.filesExist(files)
       )
 
 private[html] object LinkHolders:
 
-  final private case class Held(title: Title, inside: String)
+  final private case class Held(title: Title, inside: String, number: Int)
 
   private val Start = "<!--LINK'\" "
   private val Holder = Pattern.compile(s"$Start([0-9]++)-->")

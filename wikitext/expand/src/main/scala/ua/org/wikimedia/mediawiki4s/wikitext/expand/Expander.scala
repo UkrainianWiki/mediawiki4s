@@ -31,7 +31,7 @@ final class Expander(
   def this(site: ExpansionSite, source: PageSource) = this(site, source, Limits.Default)
 
   /** The wiki's own texts, in which nothing can be taken for the mark of a tag. */
-  private val site = wiki.copy(
+  private[wikitext] val site: ExpansionSite = wiki.copy(
     general = wiki.general.copy(sitename = Siblings.readFrom(wiki.general.sitename)),
     messages = wiki.messages.view.mapValues(Siblings.readFrom).toMap
   )

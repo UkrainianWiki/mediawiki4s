@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle, TitleText}
   * @param web
   *   the addresses outside the wiki, each once, as MediaWiki records them
   */
-final private[mediawiki4s] case class PageLinks(
+final private[html] case class PageLinks(
     pages: Vector[PageTitle],
     languages: Vector[LanguageLink],
     categories: Vector[PageCategory],
@@ -21,14 +21,14 @@ final private[mediawiki4s] case class PageLinks(
 )
 
 /** The page `title` of the wiki that `prefix` leads to, maybe a `section` of it. */
-final private[mediawiki4s] case class LanguageLink(
+final case class LanguageLink(
     prefix: String,
     title: TitleText,
     section: Option[String]
 )
 
 /** A category of a page and the key by which the page is sorted in it, when it gives one there. */
-final private[mediawiki4s] case class PageCategory(name: CategoryName, sortKey: Option[String])
+final case class PageCategory(name: CategoryName, sortKey: Option[String])
 
 /** How a link looks by what is known of its page. */
 private[html] enum Look:

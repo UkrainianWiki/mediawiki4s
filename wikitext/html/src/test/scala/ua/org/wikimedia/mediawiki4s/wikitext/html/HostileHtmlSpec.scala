@@ -1,0 +1,66 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import scala.concurrent.duration.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
+
+/** Pages that want to get into a reader's browser what no page may have, or to take for ever. */
+class HostileHtmlSpec extends AnyFlatSpec with Matchers:
+
+  private def html(text: String): String =
+    HtmlCases.saved.ours(PageCase("", "Приклад", text, Map.empty), hasMagicLinks = true).html
+
+  "The check" should "find what must not be there" in {
+    for bad <- Vector(
+        "<script>a</script>",
+        "<b onclick=\"a\">b</b>",
+        "<a href=\"javascript:a\">b</a>",
+        "<a href=\" JavaScript:a\">b</a>",
+        "<a href=\"data:text/html,a\">b</a>",
+        "<b style=\"background:url(a)\">b</b>",
+        "<b style=\"width:expression(a)\">b</b>",
+        "<b a=b>c</b>",
+        "a < b",
+        "<b title=\"a\"b\">c</b>",
+        "<b>a",
+        "<b><i>a</b></i>",
+        "\u007fa"
+      )
+    do withClue(bad)(HtmlCheck.faults(bad) should not be empty)
+    HtmlCheck.faults("<p class=\"a\">b<br /><a href=\"//a.b/c?d\">&lt;</a></p>") shouldBe empty
+  }
+
+  "No page" should "have a tag, an attribute or an address that the filter does not allow" in {
+    for text <- HostilePages.texts(seed = 9L, count = 10_000) do
+      withClue(s"$text\n")(HtmlCheck.faults(html(text)) shouldBe empty)
+  }
+
+  for part <- Vector(
+      "<b>",
+      "[[",
+      "'",
+      "*",
+      "{|\n|",
+      "[http://",
+      "<div style=\"",
+      "__",
+      ";a:",
+      "&",
+      "{{",
+      "<ref>",
+      "== a ==\n",
+      "<li>",
+      "<table><b>",
+      "[[a|'''",
+      "\n:*#;",
+      "<!--",
+      "]]",
+      "-{"
+    )
+  do
+    s"A page of 2 MB of $part".replace("\n", "\\n") should "end within a minute" in {
+      Soon.within(60.seconds)(html(part * (2_000_000 / part.length)).length) should be >= 0
+    }

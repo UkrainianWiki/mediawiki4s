@@ -1,6 +1,4 @@
 file	test	reason
-badCharacters	External links: invalid character NUL (stripped)	task 9
-badCharacters	Magic link: invalid character NUL (stripped)	task 9
 catAndLangLinks	PAGESINCATEGORY invalid title fatal (r33546 fix)	calls
 definitionLists	Parser function inside dl-dt list should be tokenized correctly	calls
 definitionLists	Void elements without self-closing slash in definition lists	images
@@ -29,7 +27,9 @@ indicators	Templates where an indicator is the leading content (1)	tags
 indicators	Templates where an indicator is the leading content (2)	tags
 interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an interlanguage link (T363538)	calls
 interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an interlanguage link, v2 (T363538)	calls
+interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an interlanguage link, v3 (T381977)	calls
 interwikiLinks	{{#interwikilink}} parser function as a means to force an interwiki link (T363538)	calls
+interwikiLinks	{{#interwikilink}} parser function as a means to force an interwiki link v2 (T381977)	calls
 langParserTests	Langconvert tag: crh-latn to crh-cyrl	tags
 langParserTests	Langconvert tag: gan-hans to gan-hant	tags
 langParserTests	Langconvert tag: ku-latn to ku-arab	tags

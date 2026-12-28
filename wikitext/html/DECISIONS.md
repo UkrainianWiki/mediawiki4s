@@ -3,6 +3,18 @@
 What the module does where MediaWiki leaves a choice, where it does otherwise than MediaWiki 1.47, and what it does not have. A new decision or gap goes
 here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-wikitext-parser).
 
+## What a page comes with (`HtmlRenderer`)
+
+- **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
+  tag that only an extension reads (`<gallery>`, `<ref>`), a file. Nothing in it is read as wikitext.
+- **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
+  by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
+- **A limit that was passed** has the whole page as its place.
+- **Characters of number 0 are taken out of the page first**, as MediaWiki does. A template's stay.
+- **`cite="javascript:…"`** on a quotation is let through, as in MediaWiki. No browser follows it.
+- **Every page of random and hostile text is checked by `HtmlCheck`**, which knows nothing of the module: only tags, attributes and addresses of its own lists, all tags
+  closed in order.
+
 ## The repair of badly nested tags (`html.tidy`)
 
 - **It is ours, not a library's.** MediaWiki leaves codes of characters as they are written, and wraps loose text in paragraphs while the tree is still being
@@ -11,7 +23,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   tags does not let through, and the insides of `<svg>` and `<math>`, which only extensions write. They are read as unknown tags.
 - **Whether an element of some name is open** is known by counts and not by a search, so that no page can make the repair slow by opening many.
 - **Formatted text that is never closed begins again in every paragraph**, by the rules of HTML 5, so a page of 1 MB can ask for hundreds of millions of
-  elements. The repair makes 200,000 of them by itself at most, and then leaves the text unformatted. MediaWiki has no such limit and runs out of memory.
+  elements. The repair makes 200,000 of them by itself at most, and then leaves the text unformatted and tells the problem `OverLimit("formatting")`. MediaWiki has no such limit and runs out of memory.
 
 ## The filter of tags (`TagFilter`)
 
@@ -30,7 +42,6 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   `<h2>` that was never closed keeps a blank before its text that MediaWiki leaves out when a template or an open `-{` hid the heading from it. Of 100,000
   random pages 18 differ, all by this.
 - **The place of the contents box is left out of the HTML**, as is the box; the headings are given as data, with their names.
-- **A tag of an extension that is not here** (`<gallery>`, `<ref>`) shows what the page has in it, as text, in `<span class="mw4s-unsupported">`.
 - **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there.
 
 ## Links to pages, categories and other wikis

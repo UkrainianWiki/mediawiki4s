@@ -114,10 +114,20 @@ private[wikitext] final class Marks private[expand] (
     else
       Mark.replaceAllIn(
         text,
-        mark =>
-          val held = tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark).map(Held.OfItem(_)))
-          Matcher.quoteReplacement(held.flatMap(put).getOrElse(mark.matched))
+        mark => Matcher.quoteReplacement(heldBy(mark).flatMap(put).getOrElse(mark.matched))
       )
+
+  /** What stands behind the marks in `text`, with the place of each. */
+  private[wikitext] def heldIn(text: String): Vector[(Int, Held)] =
+    if !text.contains(Prefix) then Vector.empty
+    else
+      Mark
+        .findAllMatchIn(text)
+        .flatMap(mark => heldBy(mark).map(mark.start -> _))
+        .toVector
+
+  private def heldBy(mark: Regex.Match): Option[Held] =
+    tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark).map(Held.OfItem(_)))
 
   private def itemOf(mark: Regex.Match): Option[String] =
     Option(mark.group("item")).flatMap(items.get)

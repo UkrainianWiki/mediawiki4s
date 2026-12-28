@@ -9,4 +9,4 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
   * @param anchor
   *   the `id` by which an address leads to it
   */
-final private[mediawiki4s] case class Heading(level: Int, text: String, anchor: String)
+final case class Heading(level: Int, text: String, anchor: String)

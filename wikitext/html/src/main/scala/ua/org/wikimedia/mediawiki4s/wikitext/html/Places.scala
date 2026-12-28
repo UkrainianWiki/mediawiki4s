@@ -1,0 +1,105 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import java.util.Arrays
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.wikitext.Span
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.Held
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expansion, Marks, Piece, Problem, Tag}
+
+/** Something that is not as MediaWiki has it, met in the link that begins with the `link`-th `[[`
+  * of the text that was read.
+  */
+final private[html] case class Met(kind: Problem.Kind, link: Int)
+
+/** The expanded page as the steps begin to read it, and where each part of it comes from in the
+  * page of `length` characters.
+  */
+final private[html] class Places(expansion: Expansion, length: Int):
+
+  import Places.*
+
+  private val marks = expansion.marks
+
+  /** The expanded text, in which nothing reads a call that is left as it is written, and the calls
+    * with their places in it.
+    */
+  val (text: String, pieces: Vector[Piece]) =
+    val out = StringBuilder()
+    val moved = Vector.newBuilder[Piece]
+    val end = expansion.pieces.foldLeft(0): (from, piece) =>
+      out ++= expansion.marked.substring(from, piece.result.start)
+      val start = out.length
+      val result = piece.result.in(expansion.marked)
+      out ++= (if piece.isExpanded then result else asWritten(result))
+      moved += piece.copy(result = Span(start, out.length))
+      piece.result.end
+    out ++= expansion.marked.substring(end)
+    (out.toString, moved.result())
+
+  private val starts = pieces.map(_.result.start).toArray
+
+  /** Shows `source`, whose text is put back after the last step has looked for lines. */
+  private def asWritten(source: String): String =
+    val inside = marks.add(Tag("nowiki", "", Vector.empty, Some(source), "</nowiki>"))
+    marks.item(s"<span class=\"${CoreTags.NotSupported}\">$inside</span>")
+
+  val whole: Span = Span(0, length)
+
+  /** The call whose result has the character of [[text]] at `at`, or what stands between two calls.
+    */
+  private def placeAt(at: Int): Span =
+    val found = Arrays.binarySearch(starts, at)
+    // Of several calls at one place all but the last gave nothing.
+    val last =
+      if found < 0 then -(found + 1) - 1 else lastAt(found)
+    pieces.lift(last) match
+      case Some(piece) if at < piece.result.end => piece.call
+      case before                               =>
+        Span(before.fold(0)(_.call.end), pieces.lift(last + 1).fold(length)(_.call.start))
+
+  private def lastAt(found: Int): Int =
+    val next = starts.indexWhere(_ > starts(found), found)
+    (if next < 0 then starts.length else next) - 1
+
+  /** Each of `met`, in links of `read`, at its place. That is the whole page when a step has taken
+    * a `[[` away, since the links are found by their order.
+    */
+  def of(met: Vector[Met], read: String): Vector[Problem] =
+    if met.isEmpty then Vector.empty
+    else
+      val links = opens(text)
+      val isSure = links.length == opens(read).length
+      met.map(one => Problem(one.kind, if isSure then placeAt(links(one.link)) else whole)).distinct
+
+  /** The tags whose text only their extensions read. */
+  def tags: Vector[Problem] =
+    val seen = mutable.HashSet.empty[Tag]
+    marks
+      .heldIn(text)
+      .flatMap((at, held) =>
+        unread(held, seen).map(name => Problem(Problem.Kind.NoTag(name), placeAt(at)))
+      )
+      .distinct
+
+  /** The names of such tags in `held`; what stands in several of them is looked at once. */
+  private def unread(held: Held, seen: mutable.Set[Tag]): Vector[String] = held match
+    case Held.OfItem(_)  => Vector.empty
+    case Held.OfTag(tag) =>
+      val name = Attributes.lowered(tag.name)
+      val inside = tag.content
+        .filter(_.contains(Marks.Prefix) && seen.add(tag))
+        .toVector
+        .flatMap(marks.heldIn)
+        .flatMap((_, one) => unread(one, seen))
+      Option.unless(CoreTags.isRead(name))(name).toVector ++ inside
+
+private[html] object Places:
+
+  /** Where each `[[` of `text` stands. */
+  private def opens(text: String): Array[Int] =
+    Iterator
+      .iterate(text.indexOf("[["))(at => text.indexOf("[[", at + "[[".length))
+      .takeWhile(_ >= 0)
+      .toArray

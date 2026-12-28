@@ -168,7 +168,7 @@ private[expand] final class Run(
           out ++= node.span.in(source)
           false
       finally isInCall = false
-    pieces += Piece(node.span, Span(from, out.length))
+    pieces += Piece(node.span, Span(from, out.length), isWhole)
     isWhole
 
   /** Tells that what follows stands in `node` of the page, which is no call. */

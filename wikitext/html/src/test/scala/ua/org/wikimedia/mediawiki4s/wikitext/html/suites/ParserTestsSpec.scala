@@ -30,7 +30,7 @@ class ParserTestsSpec extends AnyFlatSpec with Matchers:
 
   "A call that needs the wiki" should "be told" in {
     val calls = ParserTests.cases.filter(one => Known.get(Key.of(one)).contains("calls"))
-    calls.filter(ParserTestWiki.made(_).expansion.problems.isEmpty).map(Key.of) shouldBe empty
+    calls.filter(ParserTestWiki.made(_).problems.isEmpty).map(Key.of) shouldBe empty
   }
 
   "Every reason" should "be one of those that are told" in {
@@ -45,10 +45,10 @@ object ParserTestsSpec:
   /** `images`: a file or a gallery is shown. `tags`: a tag whose text only its extension reads, or
     * `<pre format="wikitext">`. `calls`: a call that needs the wiki. `special pages`: which there
     * are. `anchors`: only the older form of an anchor is written. `magic links`: the name of a page
-    * holds one. `task 9`: not there yet.
+    * holds one.
     */
   private val Reasons =
-    Set("images", "tags", "calls", "special pages", "anchors", "magic links", "task 9")
+    Set("images", "tags", "calls", "special pages", "anchors", "magic links")
 
   final case class Key(file: String, name: String)
 
@@ -100,7 +100,7 @@ object ParserTestsSpec:
   /** What MediaWiki has and what is had here, when they differ. */
   def difference(one: ParserTestCase): Option[(String, String)] =
     val expected = withoutSkin(one.html).stripTrailing
-    val ours = withOldAnchors(ParserTestWiki.made(one).page.html).stripTrailing
+    val ours = withOldAnchors(ParserTestWiki.made(one).html).stripTrailing
     Option.when(ours != expected)(expected -> ours)
 
   val Known: Map[Key, String] =

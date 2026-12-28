@@ -2,12 +2,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import java.nio.file.{Files, Path}
 
+import scala.collection.mutable
 import scala.io.Source
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Expander, Limits, Marks, PageCase}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Marks, PageCase}
 
 /** A page, and its HTML and its headings as MediaWiki gives them. */
 final case class HtmlCase(
@@ -31,44 +32,41 @@ final case class Recorded(
 /** What `scripts/wikitext-truth.sh html` wrote: a wiki and its pages. */
 final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
 
-  private val expanders = pages
-    .map(_.page.pages)
-    .distinct
-    .map(texts =>
-      texts -> Expander(wiki.site, PageCase("", "", "", texts).source(wiki.site.syntax))
-    )
-    .toMap
+  /** One for each set of templates and each choice of magic links. */
+  private val renderers = mutable.HashMap.empty[(Map[String, String], Boolean), HtmlRenderer]
 
-  def ours(page: PageCase, hasMagicLinks: Boolean): PageRun =
-    val source = page.source(wiki.site.syntax)
-    val expander = expanders.getOrElse(page.pages, Expander(wiki.site, source))
-    val title = PageTitle(page.title)
-    val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
-    val rules = wiki.links.copy(magicLinks = magic)
-    val expansion = expander.expand(title, page.text, wiki.at)
-    PageRun(wiki.site, rules, source, Limits.Default, title, expansion)
+  def ours(page: PageCase, hasMagicLinks: Boolean): Rendered =
+    val renderer = renderers.getOrElseUpdate(
+      (page.pages, hasMagicLinks), {
+        val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
+        val rules = wiki.links.copy(magicLinks = magic)
+        HtmlRenderer(wiki.site, rules, page.source(wiki.site.syntax))
+      }
+    )
+    renderer.render(PageTitle(page.title), page.text, wiki.at)
 
   def difference(one: HtmlCase): Option[String] =
     val run = ours(one.page, one.hasMagicLinks)
     if run.html != one.html then
       Some(s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n${one.html}\n--- ours\n${run.html}")
     else
-      val ours = (run.headings, recorded(run.links))
+      val ours = (run.headings, recorded(run))
       Option.when(ours != (one.headings, one.links))(
         s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n${(one.headings, one.links)}\n--- ours\n$ours"
       )
 
-  private def recorded(links: PageLinks): Recorded = Recorded(
-    links.pages.map(_.value).sorted,
-    links.languages.map(one => (one.prefix, one.title.value, one.section.getOrElse(""))),
-    links.categories.map(one => one.name.value -> one.sortKey.getOrElse("")).toMap,
-    links.web.sorted
+  private def recorded(page: Rendered): Recorded = Recorded(
+    page.links.map(_.value).sorted,
+    page.languageLinks.map(one => (one.prefix, one.title.value, one.section.getOrElse(""))),
+    page.categories.map(one => one.name.value -> one.sortKey.getOrElse("")).toMap,
+    page.webLinks.sorted
   )
 
 object HtmlCases:
 
   /** The categories by which MediaWiki finds the pages with `RFC 1` and its like. */
-  private val OfMagicLinks = "Сторінки, що використовують магічні посилання"
+  private val OfMagicLinks =
+    "Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -90,7 +88,7 @@ object HtmlCases:
       Heading(heading(0).num.toInt, heading(1).str, heading(2).str)
     val languages = json("languages").arr.toVector.map(one => (one(0).str, one(1).str, one(2).str))
     val hasMagicLinks = json.obj.get("magicLinks").exists(_.bool)
-    val written = json("categories").arr.filterNot(one => one(0).str.startsWith(OfMagicLinks))
+    val written = json("categories").arr.filterNot(one => OfMagicLinks.matches(one(0).str))
     // MediaWiki leaves its own marks in the keys.
     val categories =
       written

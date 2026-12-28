@@ -5,7 +5,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Span
 
 /** Why a piece of a page is not as MediaWiki would have it. `call` is the outermost call or
   * parameter of the page in which it happened, a tag of the page or the page as a whole: that is
-  * left as it was written, unless the [[Problem.Kind]] says otherwise.
+  * left as it was written, unless the [[Problem.Kind]] says otherwise. For a link or a tag that
+  * stands in the page itself the HTML of a page tells the stretch between two calls, and the whole
+  * page where the place is not certain.
   */
 final case class Problem(kind: Problem.Kind, call: Span)
 
@@ -50,6 +52,11 @@ object Problem:
     /** A file that the page shows, or whose address it gives (`[[Media:…]]`). */
     case NoFile(name: FileName)
 
+    /** A tag whose text only an extension reads, by its name in small letters (`gallery`). The page
+      * shows that text as it is written.
+      */
+    case NoTag(name: String)
+
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)
 
@@ -70,5 +77,7 @@ object Problem:
       * as the wiki's would, with its number written as 5000000; past `expensive`, `#ifexist` takes
       * a page for a missing one, without a notice. For a text that is not a template's and grows
       * past twenty times `includeBytes`, such as an argument, the call stays as it is written.
+      * `formatting` is no limit of MediaWiki: a tag such as `<b>` that is not closed begins again
+      * in every paragraph, and after 200,000 of these the rest of the page is not formatted.
       */
     case OverLimit(limit: String)

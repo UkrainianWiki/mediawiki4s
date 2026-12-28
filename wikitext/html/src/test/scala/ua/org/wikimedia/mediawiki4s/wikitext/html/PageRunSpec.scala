@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
 /** Pages that nobody writes but to make a reader of them slow, and what is not MediaWiki's. */
 class PageRunSpec extends AnyFlatSpec with Matchers:
 
-  private def run(text: String): PageRun =
+  private def run(text: String): Rendered =
     HtmlCases.saved.ours(PageCase("", "Приклад", text, Map.empty), hasMagicLinks = false)
 
   private val Many = 100_000
