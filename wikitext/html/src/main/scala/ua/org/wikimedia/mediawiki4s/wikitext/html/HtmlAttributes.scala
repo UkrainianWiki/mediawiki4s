@@ -20,7 +20,8 @@ private[html] object HtmlAttributes:
         else one.value
       InTag.in(Escaping.htmlWithApostrophe(value))
 
-  private val InTag = Escaping.Replacements("\n" -> "&#10;", "\r" -> "&#13;", "\t" -> "&#9;")
+  private val InTag =
+    Escaping.Replacements("\n" -> "&#10;", "\r" -> "&#13;", "\t" -> "&#9;", "\u0338" -> "&#x338;")
 
   /** Attributes whose value means nothing, of those that a page may have. */
   private val IsSwitch = Set("itemscope", "reversed")

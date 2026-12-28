@@ -4,11 +4,11 @@ import java.lang.Byte as JByte
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.HexFormat
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, SiteInfo, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
 
 /** Addresses of pages, and texts as they stand in an address. */
-private[expand] object Urls:
+private[wikitext] object Urls:
 
   /** An address of a page, with the query that follows it. */
   private type Address = (Title, String, Run) => String
@@ -92,11 +92,14 @@ private[expand] object Urls:
     titles.read(text).orElse(titles.readPlain(Escapes.percentDecoded(text.replace('+', ' '))))
 
   private def local(title: Title, query: String, run: Run): String =
-    val general = run.site.general
-    val name = ofPage(run.titles.format(title))
+    local(run.titles.format(title), query, run.site.general)
+
+  /** The address of the page called `name` on its own wiki. */
+  def local(name: String, query: String, general: SiteInfo.General): String =
+    val page = ofPage(name)
     val address =
-      if query.isEmpty then general.articlepath.replace("$1", name)
-      else s"${general.scriptpath}/index.php?title=$name&${if query == "-" then "" else query}"
+      if query.isEmpty then general.articlepath.replace("$1", page)
+      else s"${general.scriptpath}/index.php?title=$page&${if query == "-" then "" else query}"
     if address.startsWith("//") then s"/%2F${address.stripPrefix("//")}" else address
 
   private def full(title: Title, query: String, run: Run): String =

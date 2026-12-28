@@ -800,9 +800,16 @@ scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md
 ```
 
+`LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
+`scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
+
 A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl` or `html/pages.jsonl` in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`; give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
+
+`ParserTestsSpec` runs MediaWiki's own tests of its parser, those that show a page of an English wiki, downloaded once from Wikimedia's Gerrit at the commit of 1.47.1 and
+kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
+that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their
 files hold whole pages that name accounts, so they are never copied into the repository: `SuiteFiles` downloads each

@@ -24,7 +24,7 @@ final private[html] class CoreTags(attributes: AttributeFilter, withoutMarks: St
       case "nowiki" =>
         TagHtml(InNowiki.in(content), true)
       case "pre" => TagHtml(preformatted(tag, content), false)
-      case _     => TagHtml(s"<span class=\"$NotSupported\">${escaped(content)}</span>", false)
+      case _     => TagHtml(unsupported(content), false)
 
   private def preformatted(tag: Tag, content: String): String =
     val written = Attributes.read(tag.attributeText)
@@ -40,6 +40,10 @@ private[html] object CoreTags:
 
   /** The class of what stands for a tag that is not read. */
   val NotSupported: String = "mw4s-unsupported"
+
+  /** What stands for `source`, wikitext that is not read. */
+  def unsupported(source: String): String =
+    s"<span class=\"$NotSupported\">${escaped(source)}</span>"
 
   private val InNowiki =
     Escaping.Replacements("-{" -> "-&#123;", "}-" -> "&#125;-", "<" -> "&lt;", ">" -> "&gt;")

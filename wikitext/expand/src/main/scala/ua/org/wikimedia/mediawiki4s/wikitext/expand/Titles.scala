@@ -5,6 +5,11 @@ import java.text.Normalizer
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
+/** What a link names, seen from the page that it is on, and the words that it gets when it has none
+  * of its own: `[[/a/]]` is `a`. `None` for the name itself.
+  */
+private[wikitext] final case class LinkOnPage(name: String, words: Option[String])
+
 /** Reads the titles that a text of a page names (`Title::newFromText`). */
 private[wikitext] final class Titles(codec: TitleCodec):
 
@@ -20,7 +25,7 @@ private[wikitext] final class Titles(codec: TitleCodec):
   private def named(name: String, namespace: Namespace): Option[Title] =
     if name.contains(Escapes.Unreadable) then None
     else if namespace == Namespace.Main && isSection(name) then
-      val section = name.substring(name.indexOf('#') + 1).replace('_', ' ').stripTrailing
+      val section = Blank.replaceAllIn(name.substring(name.indexOf('#') + 1), " ").stripTrailing
       Some(Title(Namespace.Main, TitleText("")).copy(fragment = Some(section)))
     else
       titled(name)
@@ -31,6 +36,9 @@ private[wikitext] final class Titles(codec: TitleCodec):
   /** The title that `name` is, in which `&#97;` is no letter. */
   def readPlain(name: String): Option[Title] =
     Option.unless(name.contains(NoCharacter))(name).flatMap(named(_, Namespace.Main))
+
+  /** What a title has as one space: blanks of every kind, and underscores. */
+  private val Blank = "[\\p{Zs}\\x{2028}\\x{2029}_]++".r
 
   /** Stands for bytes that are no character. */
   private val NoCharacter = '\ufffd'
@@ -119,21 +127,27 @@ private[wikitext] final class Titles(codec: TitleCodec):
     * (`Linker::normalizeSubpageLink`); any other is given back, and so is every one where pages
     * have no subpages.
     */
-  def onPage(page: Title, target: String): String =
-    if !codec.namespace(page.ns).exists(_.subpages) then target
+  def onPage(page: Title, target: String): String = linkOnPage(page, target).name
+
+  /** The same, with the words that a link gets which has none of its own. */
+  def linkOnPage(page: Title, target: String): LinkOnPage =
+    if !codec.namespace(page.ns).exists(_.subpages) then LinkOnPage(target, None)
     else
       val hash = target.indexOf('#')
       val (name, section) = if hash < 0 then (target, "") else target.splitAt(hash)
       val path = Php.trimmed(name)
       if path.startsWith("/") then
-        s"${format(page)}/${Php.trimmed(withoutLast(path, '/').drop(1))}$section"
+        val below = withoutLast(path, '/').drop(1)
+        val words = if path.endsWith("/") then below else path
+        LinkOnPage(s"${format(page)}/${Php.trimmed(below)}$section", Some(words + section))
       else
         val (up, rest) = upwards(path)
         val above = format(page).split("/", -1).toVector.dropRight(up)
-        if up == 0 || above.isEmpty then target
+        if up == 0 || above.isEmpty then LinkOnPage(target, None)
         else
           val below = Php.trimmed(withoutLast(rest, '/'))
-          above.mkString("/") + (if below.isEmpty then "" else s"/$below") + section
+          val name = above.mkString("/") + (if below.isEmpty then "" else s"/$below") + section
+          LinkOnPage(name, Option.when(rest.endsWith("/"))(withoutLast(rest, '/') + section))
 
   /** How many `../` `path` begins with, and what follows them. */
   private def upwards(path: String): (Int, String) =

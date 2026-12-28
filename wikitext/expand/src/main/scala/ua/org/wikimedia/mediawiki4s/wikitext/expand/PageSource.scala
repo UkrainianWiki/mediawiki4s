@@ -4,6 +4,7 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
 /** What a [[PageSource]] knows about a page. */
 enum PageAnswer:
@@ -40,12 +41,47 @@ trait PageSource:
     */
   def ids(@unused titles: Vector[PageTitle]): Map[PageTitle, PageId] = Map.empty
 
+  /** What each of `titles`, the pages that a page has links to, is. One the source does not know
+    * about is left out, and so is every one unless a source says otherwise.
+    */
+  def linked(@unused titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] = Map.empty
+
+/** What a link to a page shows of it. */
+enum LinkedPage:
+
+  /** There is no such page. */
+  case Missing
+
+  case Page
+
+  /** The page only leads to another one. */
+  case Redirect
+
 object PageSource:
 
-  /** All the pages that a wiki has: any other is missing. Of files it knows nothing. */
-  def of(pages: Map[PageTitle, String]): PageSource = OfMap(pages)
+  /** All the pages that a wiki has: any other is missing. Of files it knows nothing. Of redirects
+    * it knows those that begin with `#REDIRECT`, not with the word of the wiki's language.
+    */
+  def of(pages: Map[PageTitle, String]): PageSource =
+    OfMap(pages, InEnglish.findPrefixOf(_).isDefined)
 
-  private final class OfMap(texts: Map[PageTitle, String]) extends PageSource:
+  /** The same, with the redirects of a wiki with `syntax`. */
+  def of(pages: Map[PageTitle, String], syntax: WikiSyntax): PageSource =
+    OfMap(pages, Wikitext.redirect(_, syntax).isDefined)
+
+  private val InEnglish = "(?i)\\s*+#redirect\\b".r
+
+  private final class OfMap(texts: Map[PageTitle, String], isRedirect: String => Boolean)
+      extends PageSource:
+
+    override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+      titles
+        .map: title =>
+          title -> texts
+            .get(title)
+            .fold(LinkedPage.Missing): text =>
+              if isRedirect(text) then LinkedPage.Redirect else LinkedPage.Page
+        .toMap
 
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
       titles.map(title => title -> answer(title)).toMap

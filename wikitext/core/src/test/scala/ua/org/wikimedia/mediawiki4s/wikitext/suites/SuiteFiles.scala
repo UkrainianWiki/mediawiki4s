@@ -83,6 +83,18 @@ object SuiteFiles:
     sha256 = "b1e3af3830c0ed837d1ed67687f92fe824b018339b9421e11c9770f1802d2716"
   )
 
+  /** MediaWiki's own tests of its parser, at the tag 1.47.1. */
+  val MediaWiki: Suite = Suite(
+    name = "mediawiki-parser-tests",
+    version = "1.47.1",
+    archive = URI(
+      "https://gerrit.wikimedia.org/g/mediawiki/core/+archive/" +
+        "5ed4906769d591101b6a19812102b8bfdee50528/tests/parser.tar.gz"
+    ),
+    root = "",
+    sha256 = "8b42fc4bfd18b4ace240b4fe5ccf92401ab0eea2b51c23787a2d474930058018"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

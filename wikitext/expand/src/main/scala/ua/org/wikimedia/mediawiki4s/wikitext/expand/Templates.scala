@@ -131,7 +131,7 @@ private[expand] final class Templates(
     val key = Templates.messageKey(title.text.value)
     site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
 
-private[expand] object Templates:
+private[wikitext] object Templates:
 
   /** Special pages that no redirect leads to (`$wgInvalidRedirectTargets`), by their English names.
     */

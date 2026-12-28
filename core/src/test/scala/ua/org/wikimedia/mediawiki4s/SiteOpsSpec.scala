@@ -90,6 +90,21 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
     wiki.site.temporaryNames shouldBe TemporaryNames(Vector("~2$1"))
   }
 
+  "site.linkRules" should "be asked once per Wiki, again after a failed answer" in {
+    val linkRules =
+      Step.api("action" -> "query", "meta" -> "siteinfo", "siprop" -> "general|interwikimap")
+    val backend = ScriptedBackend.sync(
+      linkRules(Reply.json("""{"query":{"general":1}}""")),
+      linkRules(Reply.json("""{"query":{"general":{"linktrail":"/^([a-z]+)(.*)$/sD"}}}"""))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    a[DecodeError] should be thrownBy wiki.site.linkRules
+    wiki.site.linkRules.trailOf("s and") shouldBe 1
+    wiki.site.linkRules.trailOf("1") shouldBe 0
+    backend.sent should have size 2
+    backend.assertExhausted()
+  }
+
   private val markupWords = Step.api(
     "action" -> "query",
     "meta" -> "siteinfo",

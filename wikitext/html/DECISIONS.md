@@ -32,3 +32,41 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **The place of the contents box is left out of the HTML**, as is the box; the headings are given as data, with their names.
 - **A tag of an extension that is not here** (`<gallery>`, `<ref>`) shows what the page has in it, as text, in `<span class="mw4s-unsupported">`.
 - **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there.
+
+## Links to pages, categories and other wikis
+
+- **All links of a page are asked about in one question** (`PageSource.linked`), each page once, after the page is read. A page that the source does not know
+  about gets a plain link and the problem `PageNotKnown`, never a red one.
+- **What the wiki shows without a page** is asked about where it can be: a file of a shared repository by `filesExist`, a message of the software by the
+  site's messages. When neither tells, the link is plain, with a problem.
+- **A special page** gets a plain link under the name that the page writes, and the problem `SpecialPage`. MediaWiki writes its name in the wiki's language, and
+  a link to one that does not exist in red.
+- **A file** (`[[File:…]]`, `[[Media:…]]`) stands as it is written, in `<span class="mw4s-unsupported">`, with the problem `NoFile`. What its caption links to
+  and its categories still count for the page. Links to the web in a caption are not read.
+- **The class `mw-disambig`** of links to pages of disambiguation is not there: an extension adds it.
+- **A sort key has none of MediaWiki's marks.** MediaWiki leaves its own in the key of a category whose text holds a `<nowiki>`, a `<pre>` or a heading.
+- **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
+- **The line of a heading in the contents box** may close and open a `<b>` or `<i>` once more than MediaWiki's when a tag in the heading was never closed: 4 of
+  60,000 random pages. The heading in the page is the same.
+
+## Links to the web
+
+- **An image by its address** (`$wgAllowExternalImages`) is a link here. MediaWiki does so too unless a wiki says otherwise, which `siteinfo` does not tell.
+- **`RFC`, `PMID` and `ISBN`** are links where the wiki says so (`LinkRules.magicLinks`). The categories by which MediaWiki finds such pages are not among the
+  page's categories, as none is that only finds pages with something in them.
+- **`ISBN` leads to `Special:BookSources`**, the name that every wiki knows. MediaWiki writes the name in the wiki's own language.
+- **The number of a link without words** is written as numbers of the page's language are, and as it is where the rules of that language are not here.
+- **The addresses of a page** are recorded as MediaWiki does (`Parser::normalizeLinkUrl`), without those of the wiki itself. Domains that a wiki leaves out by
+  `$wgExternalLinksIgnoreDomains` are there, since `siteinfo` does not tell them.
+- **A `<nowiki>` in an attribute that `{{#tag:pre}}` gives** is written out in the attribute. MediaWiki leaves it out there.
+- **`{{PAGENAME}}` of a page called `RFC 1234`** is a link here where the wiki links such numbers. MediaWiki writes the blank as a code there, by a setting of the
+  links that the expansion does not have.
+
+## MediaWiki's own tests of its parser
+
+- **`ParserTestsSpec` runs the 1,579 of 2,010** that show a page of an English wiki. The others are of another language, of something else than a page (a section, a
+  summary, a text before it is saved) or have settings that no `siteinfo` tells.
+- **1,254 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 195 show an image, 62 have a tag that only an extension reads, 61 a call that
+  needs the wiki and is told as a problem.
+- **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
+- **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

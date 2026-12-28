@@ -6,7 +6,13 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{Extension, General, Interwiki, NamespaceAlias}
-import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, Namespace, NamespaceInfo, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{
+  LinkRules,
+  MarkupWords,
+  Namespace,
+  NamespaceInfo,
+  PageTitle
+}
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
 /** The parameters of `meta=siteinfo`, generated from the snapshot.
@@ -87,6 +93,41 @@ object SiteInfo:
       others = (magicWords -- functions -- variables).view.mapValues(_.toSet).toMap,
       protocols = strings("protocols")
     )
+
+  /** What the wiki decides about links (`siprop=general|interwikimap`). A wiki that does not tell
+    * of its magic links has them all, as MediaWiki had before one could switch them off. A trail or
+    * a charset of prefixes that [[title.LinkRules]] does not read fails the call.
+    */
+  def linkRules(): ApiCall[LinkRules] =
+    val params =
+      SiteInfoParams().prop(SiteInfoParams.Prop.General, SiteInfoParams.Prop.Interwikimap)
+    ApiCall(ApiRequest("query", ("meta" -> Single("siteinfo")) +: params.toParams)) { response =>
+      readLinkRules(ujson.Obj(response.body("query").obj))
+    }
+
+  private[mediawiki4s] def readLinkRules(query: ujson.Obj): LinkRules =
+    val general = ujson.Obj(query("general").obj)
+    def listed(key: String) = present(general, key).fold(Vector.empty)(_.arr.toVector)
+    LinkRules(
+      trail = requiredStr(general, "linktrail"),
+      prefixCharset = str(general, "linkprefixcharset").getOrElse(""),
+      otherWikis = arraySection(query, "interwikimap") { (_, w) =>
+        w("prefix").str -> LinkRules.OtherWiki(
+          url = w("url").str,
+          isLocal = bool(w.obj, "local"),
+          isThisWiki = bool(w.obj, "localinterwiki"),
+          isLanguage = w.obj.contains("language") || bool(w.obj, "extralanglink")
+        )
+      }.toMap,
+      magicLinks = present(general, "magiclinks").fold(MagicLinks)(
+        _.obj.collect { case (name, on) if on.bool => name }.toSet
+      ),
+      noFollow = present(general, "nofollowlinks").forall(_.bool),
+      noFollowNamespaces = listed("nofollownsexceptions").map(id => Namespace(id.num.toInt)).toSet,
+      noFollowDomains = listed("nofollowdomainexceptions").map(_.str)
+    )
+
+  private val MagicLinks = Set("ISBN", "PMID", "RFC")
 
   private type MagicWords = Map[String, Vector[MarkupWords.Word]]
 
