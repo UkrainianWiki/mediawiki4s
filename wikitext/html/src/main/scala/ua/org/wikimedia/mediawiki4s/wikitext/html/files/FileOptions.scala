@@ -74,6 +74,11 @@ private[html] object FileSize:
       case _                   => Unset
     Option.unless(size.isEmpty)(size)
 
+  /** `100` or `100px` alone (`parseWidthParam` without a height). */
+  def widthOf(written: String): Option[Long] = written match
+    case Width(width) => number(width)
+    case _            => None
+
   private def number(digits: String): Option[Long] =
     val plain = digits.dropWhile(_ == '0')
     Option.when(plain.nonEmpty)(plain.toLongOption.getOrElse(Long.MaxValue))
@@ -111,10 +116,31 @@ private[html] object FileOptions:
     * that it cannot have, is the caption.
     */
   def read(text: String, kind: Option[FileKind], words: FileWords, reader: Reader): FileOptions =
-    val found = parts(text).foldLeft(Links(Empty)): (so, part) =>
+    read(text, reader): (so, part) =>
+      words.find(part, kind).flatMap(so.withWord(_, reader))
+
+  /** The same in a gallery, where all but a few words are part of the caption, and a link that
+    * leads nowhere is left out.
+    */
+  def inGallery(
+      text: String,
+      kind: Option[FileKind],
+      words: FileWords,
+      reader: Reader
+  ): FileOptions =
+    read(text, reader): (so, part) =>
       words
-        .find(Php.trimmed(part), kind)
-        .flatMap(so.withWord(_, reader))
+        .find(part, kind)
+        .filter(word => InGallery(word.id))
+        .flatMap(word => so.withWord(word, reader).orElse(Option.when(word.id == "link")(so)))
+
+  private val InGallery = Set("alt", "class", "link", "lang")
+
+  private def read(text: String, reader: Reader)(
+      withOption: (Links, String) => Option[Links]
+  ): FileOptions =
+    val found = parts(text).foldLeft(Links(Empty)): (so, part) =>
+      withOption(so, Php.trimmed(part))
         .getOrElse(so.copy(options = so.options.copy(caption = part)))
     val options = found.options.copy(link = found.link)
     // A text that nobody sees under the picture is told in its place.
@@ -216,10 +242,15 @@ final private[html] class FileWords(words: MarkupWords):
   private val forDrawings = sorted(general ++ patterns("lang") ++ patterns("width"))
   private val forOthers = sorted(general ++ patterns("width"))
   private val manual = patterns("manualthumb")
+  private val width = patterns("width")
 
   /** The word that `part` is, for a file of `kind`, `None` a missing one. */
   def find(part: String, kind: Option[FileKind]): Option[FileWord] =
     first(if kind.contains(FileKind.Svg) then forDrawings else forOthers, part)
+
+  /** The width that `text` gives, `200`, `200px` or as the wiki writes it. */
+  def widthOf(text: String): Option[Long] =
+    FileSize.widthOf(first(width, text).flatMap(_.value).getOrElse(text))
 
   /** The name of the file that is shown in another one's place. */
   def manualOf(part: String): Option[String] = first(manual, part).flatMap(_.value)

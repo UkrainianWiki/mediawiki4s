@@ -186,6 +186,11 @@ object RandomPages:
     pages(seed, count, Templates, Pieces ++ Vector.fill(4)(OfPictures).flatten)
       .map(_.copy(files = Files))
 
+  /** Pages of which most pieces are galleries and what stands in them. */
+  def galleries(seed: Long, count: Int): Vector[PageCase] =
+    pages(seed, count, Templates, Pieces ++ OfPictures ++ Vector.fill(8)(OfGalleries).flatten)
+      .map(_.copy(files = Files))
+
   private val Files: Map[FileName, FileFacts] = Vector(
     ("Example.jpg", "shared", 4000, 3000, FileKind.Jpeg),
     ("Small.jpg", "local", 100, 80, FileKind.Jpeg),
@@ -211,6 +216,30 @@ object RandomPages:
       ++ Vector.fill(24)("]]")
       ++ Vector("[[Медіа:Example.jpg]]", "[[Media:Missing.jpg|a]]", "[[Медіа:Flag.svg|''b'']]")
       ++ Vector("[[:Файл:Example.jpg]]")
+
+  private val OfGalleries =
+    Vector("Example.jpg", "Файл:Small.jpg", "Tall.png", "File:Flag.svg", "Map.svg", "Missing.jpg")
+      .flatMap(name => Vector(s"\n$name", s"\n$name|", s"\n$name|a [[Є]]"))
+      ++ Vector(
+        "<gallery>",
+        "<gallery>\n",
+        "<gallery mode=packed>",
+        "<gallery mode=\"packed-hover\">"
+      )
+      ++ Vector(
+        "<gallery mode=nolines perrow=3>",
+        "<gallery widths=200 heights=90px caption=\"a [[b]]\">"
+      )
+      ++ Vector("<gallery mode=slideshow showthumbnails class=\"a b\" style=\"color:red\">")
+      ++ Vector("<gallery showfilename mode=packed-overlay heights=33>", "{{#tag:gallery|")
+      ++ Vector(
+        "|mode=packed}}",
+        "|widths=50|caption=''c''}}",
+        "\nde:A|b",
+        "\nКатегорія:C|c",
+        "\n%41%"
+      )
+      ++ Vector.fill(12)("\n</gallery>")
 
   private def pages(
       seed: Long,

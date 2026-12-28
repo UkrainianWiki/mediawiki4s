@@ -151,7 +151,7 @@ object HtmlCases:
     )
     HtmlCase(PageCase.of(json), json("html").str, headings, links, hasMagicLinks, references)
 
-/** `WritePages {seed} {count} {file} [footnotes|pictures]`: writes random pages for
+/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries]`: writes random pages for
   * `scripts/wikitext-truth.sh html`.
   */
 object WritePages:
@@ -162,6 +162,7 @@ object WritePages:
       args.lift(3) match
         case Some("footnotes") => RandomPages.footnotes(seed, count)
         case Some("pictures")  => RandomPages.pictures(seed, count)
+        case Some("galleries") => RandomPages.galleries(seed, count)
         case _                 => RandomPages.pages(seed, count)
     val lines = pages.map(page => ujson.write(page.toJson))
     Files.write(Path.of(args(2)), lines.asJava): Unit

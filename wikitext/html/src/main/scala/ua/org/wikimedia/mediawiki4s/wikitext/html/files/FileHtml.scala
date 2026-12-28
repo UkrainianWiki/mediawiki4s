@@ -20,15 +20,35 @@ final private[html] class FileHtml(
   /** The picture of `file`. */
   def shown(file: FileFacts, options: FileOptions): String =
     val asked = askedSize(file, options)
-    val language = options.lang.getOrElse:
-      if file.hasTextsIn(site.general.lang) then site.general.lang else FileRules.English
-    rules.thumbnail(file, asked, language) match
+    thumbnail(file, asked, options) match
       case None       => failed(file.name, asked, options, notices.text(BadSize))
       case Some(made) =>
         // The picture of a photo in its own size is the photo.
         val isOwnSize = options.frame.contains(FileFrame.Framed) && file.kind != FileKind.Svg
         val picture = if isOwnSize then made.copy(doubled = None) else made
         whole("", image(file.name, picture, options), options)
+
+  /** The picture of `file` that is made for the size `asked`. */
+  def thumbnail(file: FileFacts, asked: AskedSize, options: FileOptions): Option[Thumbnail] =
+    val language = options.lang.getOrElse:
+      if file.hasTextsIn(site.general.lang) then site.general.lang else FileRules.English
+    rules.thumbnail(file, asked, language)
+
+  /** The picture `made` of `file` in a gallery. */
+  def inGallery(file: FileFacts, made: Thumbnail, options: FileOptions): String =
+    val attributes = Vector("class" -> options.kind.getOrElse(""), "typeof" -> "mw:File")
+    element("span", attributes, image(file.name, made, options))
+
+  /** What stands there for `file`, of which no picture of the size `asked` is made. */
+  def failedInGallery(file: FileFacts, asked: AskedSize): String =
+    element("span", Failure, linkToFailed(file.name, asked, notices.text(BadSize)))
+
+  /** What stands there for `title`, which is no file or one that is not there. */
+  def missingInGallery(title: Title, asked: AskedSize, options: FileOptions): String =
+    val (_, name) = links.target(Gallery.named(title))
+    val label = options.alt.filter(_.nonEmpty).getOrElse(name)
+    val file = FileName(title.text.value)
+    element("span", Failure, uploadLink(file, name, broken(label, asked)))
 
   /** The picture of `other`, when there is one, for `file`. */
   def replaced(file: FileFacts, other: Option[FileFacts], options: FileOptions): String =
@@ -73,9 +93,11 @@ final private[html] class FileHtml(
     element("a", Vector("href" -> address, "class" -> "new", "title" -> title), inside)
 
   private def failed(name: FileName, size: AskedSize, options: FileOptions, label: String): String =
+    whole(Failed, linkToFailed(name, size, label), options)
+
+  private def linkToFailed(name: FileName, size: AskedSize, label: String): String =
     val (address, title) = links.target(pageOf(name))
-    val attributes = Vector("href" -> address, "title" -> title)
-    whole(Failed, element("a", attributes, broken(label, size)), options)
+    element("a", Vector("href" -> address, "title" -> title), broken(label, size))
 
   private def broken(label: String, size: AskedSize): String =
     val attributes = Vector("class" -> s"$OfFile mw-broken-media") ++
@@ -193,6 +215,7 @@ private[html] object FileHtml:
 
   private val OfFile = "mw-file-element"
   private val Failed = "mw:Error "
+  private val Failure = Vector("typeof" -> s"${Failed}mw:File")
   private val BadSize = "thumbnail_invalid_params"
   private val NoThumbnail = "thumbnail_error"
 

@@ -20,8 +20,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   private val texts = Map(
     "Шаблон:A" -> "b",
     "Шаблон:Links" -> "[[Y]] [[Є]] [[Файл:c.jpg]]",
-    "Шаблон:Tag" -> "a<gallery>b</gallery>",
-    "Шаблон:Nested" -> "{{#tag:pre|<gallery>a</gallery>}}",
+    "Шаблон:Tag" -> "a<poem>b</poem>",
+    "Шаблон:Nested" -> "{{#tag:pre|<poem>a</poem>}}",
     "Є" -> "a"
   ).map((name, text) => PageTitle(name) -> text)
 
@@ -94,16 +94,47 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
 
   "A tag that is not supported" should "be told with its place" in {
     told("{{A}}<indicator>a</indicator>{{Tag}}<nowiki>a</nowiki><pre>b</pre>") shouldBe
-      Vector(NoTag("indicator") -> "<indicator>a</indicator>", NoTag("gallery") -> "{{Tag}}")
-    told("{{#tag:pre|<gallery>a</gallery>}}").map((kind, _) => kind) shouldBe
-      Vector(NoTag("gallery"))
+      Vector(NoTag("indicator") -> "<indicator>a</indicator>", NoTag("poem") -> "{{Tag}}")
+    told("{{#tag:pre|<poem>a</poem>}}").map((kind, _) => kind) shouldBe
+      Vector(NoTag("poem"))
     val twice = "{{Nested}} {{Nested}}"
     render(twice).problems.map(one => (one.call.start, one.call.end)) shouldBe
       Vector((0, 10), (11, 21))
   }
 
+  "A gallery" should "show the name of a file that is not known, and tell it with its place" in {
+    val gallery = "<gallery>\nA''.jpg|b [[X]]\nA''.jpg\n</gallery>"
+    val text = s"{{A}}$gallery"
+    told(text) should contain theSameElementsAs Vector(
+      PageNotKnown(PageTitle("X")) -> gallery,
+      NoFile(FileName("A''.jpg")) -> gallery
+    )
+    render(text).html should include("<span class=\"mw4s-unsupported\">A''.jpg</span></div>")
+  }
+
+  it should "tell a tag in its captions" in {
+    told("<gallery>\nA.jpg|<poem>b</poem>\n</gallery>").map((kind, _) => kind) should
+      contain theSameElementsAs Vector(NoFile(FileName("A.jpg")), NoTag("poem"))
+  }
+
+  it should "have the many files and tags in it soon" in {
+    val lines = (1 to 20_000).map(n => s"A$n.jpg|b [[X]]<ref>c</ref>").mkString("\n")
+    Soon.within(20.seconds)(render(s"<gallery>\n$lines\n</gallery>").problems.size) should
+      be > 20_000
+  }
+
+  "Galleries with two others in each line" should "be made soon" in {
+    val deep = (1 to 40).foldLeft("a")((inside, _) => s"{{Twice|$inside}}")
+    val pages = PageSource.of(
+      Map(PageTitle("Шаблон:Twice") -> "{{#tag:gallery|A.jpg{{!}}{{{1}}}{{{1}}}}}")
+    )
+    val renderer =
+      HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), pages)
+    Soon.within(20.seconds)(renderer.render(Title, deep, wiki.at).problems.size) should be > 0
+  }
+
   "Tags with two others in each" should "be told soon" in {
-    val deep = (1 to 40).foldLeft("<gallery/>"): (inside, _) =>
+    val deep = (1 to 40).foldLeft("<poem/>"): (inside, _) =>
       s"{{Twice|$inside}}"
     val pages = PageSource.of(
       Map(PageTitle("Шаблон:Twice") -> "{{#tag:pre|{{{1}}}{{{1}}}}}")
@@ -197,6 +228,6 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   "Many problems" should "be told soon" in {
-    val text = "{{A}}[[X]]<gallery/>" * 50_000
+    val text = "{{A}}[[X]]<poem/>" * 50_000
     Soon.within(20.seconds)(render(text).problems.size) shouldBe 100_000
   }

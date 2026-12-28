@@ -6,7 +6,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<gallery>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<poem>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -89,6 +89,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **The categories of pages with missing files or with odd sizes** are not among the page's categories, as none is that only finds pages with something in them.
 - **A bare address after a link to a file's page, both in the words of a link to the web** (`[http://a.b [[:File:C.jpg]] http://d.e]`), is no link here. MediaWiki makes it one, since
   it knows of files before it comes to the web. Of 40,000 random pages of pictures one differs by this, and one by the `<nowiki>` in a `<pre>` told above.
+- **Galleries** (`<gallery>`) are made of the same pictures. The line of a file that is not known stands in its box as its name is written, with `NoFile`. A gallery is as
+  large as MediaWiki makes it without settings (120 pixels, `$wgGalleryOptions`), which no `siteinfo` tells; Wikimedia's wikis have the same.
+- **A heading in the caption of a gallery** (`Example.jpg|== a ==`) is told once in the title of its picture. MediaWiki tells it twice there, by the words of its link to edit the
+  section. Of 12,000 random pages of galleries four differ, all by this.
+- **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
+- **A gallery whose `widths` no whole number of 64 bits holds** has the address for finer screens, which MediaWiki leaves out.
 
 ## Footnotes (`<ref>`, `<references>`)
 
@@ -111,7 +117,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - **`ParserTestsSpec` runs the 1,735 of 2,159** that show a page of an English wiki, those of its extension Cite with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,545 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 58 show a gallery, a page of a book, or a picture by one of the gaps above, 63 have a tag that only an extension reads, 64 a call that
+- **1,589 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 14 show a page of a book or a picture by one of the gaps above, 63 have a tag that only an extension reads, 64 a call that
   needs the wiki and is told as a problem.
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

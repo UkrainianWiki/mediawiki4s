@@ -19,7 +19,7 @@ final private[html] class PageRun(
 ):
 
   private val steps = FirstSteps(site, rules, source, limits, title, expansion.marks, tags, length)
-  steps.askForFiles(expansion.marked +: (tags.before ++ tags.after).map(_.expanded.text))
+  steps.askForFiles(expansion.marked, tags.before ++ tags.after)
   private val before = steps.passages(tags.before, 0)
   private val body = steps.page(expansion, before)
   private val after = steps.passages(tags.after, body.end)
@@ -29,7 +29,7 @@ final private[html] class PageRun(
 
   def headings: Vector[Heading] = body.anchored.headings
 
-  def links: PageLinks = steps.links
+  def links: PageLinks = steps.pageLinks
 
   private lazy val (linked: String, unknown: Vector[Met]) =
     val whole = body.anchored.text + steps.htmlOf(tags.atEnd)
@@ -50,13 +50,9 @@ final private[html] class PageRun(
     val limits = (steps.aside.passed ++ formatting)
       .map(name => Problem(Problem.Kind.OverLimit(name), body.places.whole))
     val met = Places.byLink(steps.met ++ unknown)
-    val passages = before ++ after
-    val shown = passages
-      .zip(tags.before ++ tags.after)
-      .collect:
-        case (one, passage) if passage.isShown => one
-    (body +: passages).flatMap(_.problemsOf(met)) ++
-      (body +: shown).flatMap(_.places.tags) ++ limits
+    val texts = body +: (before ++ after)
+    texts.flatMap(_.problemsOf(met)) ++
+      texts.filter(_.isShown).flatMap(_.places.tags(steps.problemsOf)) ++ limits
 
   /** What the page was made of, `expansion.used` and what its links asked for. */
   lazy val used: Used =

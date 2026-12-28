@@ -77,33 +77,37 @@ final private[html] class Places(marks: Marks, marked: String, parts: Vector[Pie
         .map(one => Problem(one.kind, if isSure then placeAt(links(one.link - first)) else whole))
         .distinct
 
-  /** The tags whose text only their extensions read. */
-  def tags: Vector[Problem] =
-    val known = mutable.HashMap.empty[Tag, Vector[String]]
+  /** The tags whose text only their extensions read, and what `ofRead` tells of the others. */
+  def tags(ofRead: Tag => Vector[Problem.Kind]): Vector[Problem] =
+    val known = mutable.HashMap.empty[Tag, Vector[Problem.Kind]]
     marks
       .heldIn(text)
-      .flatMap((at, held) =>
-        unread(held, known).map(name => Problem(Problem.Kind.NoTag(name), placeAt(at)))
-      )
+      .flatMap((at, held) => met(held, ofRead, known).map(Problem(_, placeAt(at))))
       .distinct
 
-  /** The names of such tags in `held`, each once. `known` has those of the tags that hold others:
-    * one may stand in many places.
+  /** What `held` has of them, each once. `known` has that of the tags that hold others: one may
+    * stand in many places.
     */
-  private def unread(held: Held, known: mutable.Map[Tag, Vector[String]]): Vector[String] =
+  private def met(
+      held: Held,
+      ofRead: Tag => Vector[Problem.Kind],
+      known: mutable.Map[Tag, Vector[Problem.Kind]]
+  ): Vector[Problem.Kind] =
     held match
       case Held.OfItem(_)  => Vector.empty
       case Held.OfTag(tag) =>
         val name = Attributes.lowered(tag.name)
-        val own = Option.unless(CoreTags.isRead(name) || PageTags.isRead(name))(name).toVector
-        // What Cite reads of a tag is a text of its own.
+        val own =
+          if PageTags.isRead(name) then ofRead(tag)
+          else Option.unless(CoreTags.isRead(name))(Problem.Kind.NoTag(name)).toVector
+        // What is read of such a tag is a text of its own.
         val inside = if PageTags.isRead(name) then None else tag.content
         inside.filter(_.contains(Marks.Prefix)) match
           case None          => own
           case Some(content) =>
             known.getOrElse(
               tag, {
-                val inside = marks.heldIn(content).flatMap((_, one) => unread(one, known))
+                val inside = marks.heldIn(content).flatMap((_, one) => met(one, ofRead, known))
                 val all = (own ++ inside).distinct
                 known(tag) = all
                 all

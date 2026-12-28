@@ -107,9 +107,7 @@ private[html] object CiteArguments:
 
   /** A tag that `#tag` made has no text of attributes. */
   private def attributesOf(tag: Tag): Vector[(String, String)] =
-    val written = Attributes.read(tag.attributeText).map(one => one.name -> one.value)
-    val names = written.map((name, _) => name).toSet
-    written ++ tag.attributes.filterNot((name, _) => names(name))
+    Attributes.of(tag).map(one => one.name -> one.value)
 
   /** Whether `text` has blanks alone, those that `trim` takes away. */
   def isBlank(text: String): Boolean = Php.trimmed(text).isEmpty

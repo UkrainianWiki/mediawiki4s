@@ -2,10 +2,10 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import java.util.IdentityHashMap
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.files.{PageFiles, Pictures}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.*
 
 /** The steps that each text of a page goes through by itself, the page's own and those that its
   * tags have made (`Parser::internalParse`). What they find is the page's: the links of all texts
@@ -43,9 +43,11 @@ final private[html] class FirstSteps(
   private val external =
     ExternalLinks(protocols, web, Numbers.onPage(page, site.general.lang, _))
   private val files = PageFiles(source, titles)
+  private val links = LinkHtml(site, rules.links, titles, holders.notices)
+  private val words = FileWords(site.syntax.words)
   private val pictures =
-    val links = LinkHtml(site, rules.links, titles, holders.notices)
-    Pictures(rules.files, site, files, protocols, titles, holders, links, web, aside.all)
+    Pictures(rules.files, site, words, files, protocols, titles, holders, links, web, aside.all)
+  private val galleries = Galleries(pictures, words, filter.attributes, links)
   private val internal =
     InternalLinks(
       page,
@@ -60,16 +62,21 @@ final private[html] class FirstSteps(
     )
   private val free = FreeLinks(protocols, web, site, rules.links.magicLinks)
 
-  private val htmlOfPassage = IdentityHashMap[Passage, String]
+  private val htmlOfMade = IdentityHashMap[Made, String]
+  private val unknownFiles = IdentityHashMap[Made, Vector[FileName]]
 
-  /** Asks at once about the files that `texts` seem to show. */
-  def askForFiles(texts: Vector[String]): Unit = files.ask(texts.flatMap(internal.filesIn))
+  /** Asks at once about the files that `text` and what the tags have made seem to show. */
+  def askForFiles(text: String, made: Vector[Made]): Unit =
+    val ofTags = made.flatMap:
+      case passage: Passage => internal.filesIn(passage.expanded.text)
+      case gallery: Gallery => gallery.files
+    files.ask(internal.filesIn(text) ++ ofTags)
 
   /** `used` and what the links and the files of the texts read so far were asked for. */
   def withUsed(used: Used): Used = files.withUsed(holders.withUsed(used))
 
   /** Where the texts read so far lead to. */
-  def links: PageLinks = internal.linksWith(web.addresses)
+  def pageLinks: PageLinks = internal.linksWith(web.addresses)
 
   /** What is not as MediaWiki has it in the links read so far. */
   def met: Vector[Met] = internal.problems
@@ -77,33 +84,56 @@ final private[html] class FirstSteps(
   def htmlOf(parts: Vector[Part]): String =
     parts
       .map:
-        case Part.Html(html)    => html
-        case Part.Text(passage) => Option(htmlOfPassage.get(passage)).getOrElse("")
+        case Part.Html(html) => html
+        case Part.Of(made)   => htmlOf(made)
       .mkString
+
+  private def htmlOf(made: Made): String = Option(htmlOfMade.get(made)).getOrElse("")
+
+  /** What `tag`, which was read while the page was expanded, shows that is not as MediaWiki has it.
+    */
+  def problemsOf(tag: Tag): Vector[Problem.Kind] =
+    tags
+      .partsOf(tag)
+      .getOrElse(Vector.empty)
+      .flatMap:
+        case Part.Of(made) => Option(unknownFiles.get(made)).getOrElse(Vector.empty)
+        case Part.Html(_)  => Vector.empty
+      .distinct
+      .map(Problem.Kind.NoFile(_))
 
   /** Reads the page's own text, after the texts `before` that its tags have made. */
   def page(expansion: Expansion, before: Vector[HalfParsed]): HalfParsed =
     // That one of them forbids a contents box, or has the place for it, is not forgotten.
     val switches = before.flatMap(_.switches).filter(OfContents).toSet
     val first = before.lastOption.fold(0)(_.end)
-    read(expansion.marked, expansion.pieces, first, own => own ++ switches)
+    read(expansion.marked, expansion.pieces, first, own => own ++ switches, isShown = true)
 
-  /** Reads `passages` in their order: what stands for a tag in one was made before. */
-  def passages(all: Vector[Passage], first: Int): Vector[HalfParsed] =
-    all
-      .scanLeft(Option.empty[HalfParsed]): (before, passage) =>
-        val from = before.fold(first)(_.end)
-        val made = read(passage.expanded.text, passage.expanded.pieces, from, _ => WithoutContents)
-        htmlOfPassage.put(passage, made.anchored.text): Unit
-        Some(made)
-      .flatten
+  /** Reads `all` in their order, since what stands for a tag in one was made before, and gives the
+    * texts among them.
+    */
+  def passages(all: Vector[Made], first: Int): Vector[HalfParsed] =
+    all.foldLeft(Vector.empty[HalfParsed]): (before, made) =>
+      made match
+        case passage: Passage =>
+          val from = before.lastOption.fold(first)(_.end)
+          val whole = passage.expanded
+          val one = read(whole.text, whole.pieces, from, _ => WithoutContents, passage.isShown)
+          htmlOfMade.put(passage, one.anchored.text): Unit
+          before :+ one
+        case gallery: Gallery =>
+          val (html, unknown) = galleries.html(gallery, htmlOf(_: Made))
+          htmlOfMade.put(gallery, html): Unit
+          unknownFiles.put(gallery, unknown): Unit
+          before
 
   /** `ofHeadings` gives the switches by which the contents box goes, by those of the text. */
   private def read(
       text: String,
       parts: Vector[Piece],
       first: Int,
-      ofHeadings: Set[String] => Set[String]
+      ofHeadings: Set[String] => Set[String],
+      isShown: Boolean
   ): HalfParsed =
     val places = Places(marks, text, parts, length)
     val filtered = filter.filtered(places.text, aside.all)
@@ -114,7 +144,7 @@ final private[html] class FirstSteps(
     val anchored =
       HeadingAnchors(ofHeadings(switched.ids), inside => aside.all(holders.words(inside)))
         .read(whole)
-    HalfParsed(places, switched.ids, withHeadings, anchored, first)
+    HalfParsed(places, switched.ids, withHeadings, anchored, first, isShown)
 
 private[html] object FirstSteps:
 
@@ -131,7 +161,8 @@ private[html] object FirstSteps:
       switches: Set[String],
       withHeadings: String,
       anchored: Anchored,
-      first: Int
+      first: Int,
+      isShown: Boolean
   ):
 
     /** The number of the first link after this text. */

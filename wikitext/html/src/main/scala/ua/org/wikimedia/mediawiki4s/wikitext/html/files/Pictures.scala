@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{LinkHolders, LinkHtml, WebLin
 final private[html] class Pictures(
     rules: FileRules,
     site: ExpansionSite,
+    words: FileWords,
     files: PageFiles,
     protocols: Protocols,
     titles: Titles,
@@ -19,7 +20,6 @@ final private[html] class Pictures(
     unmarked: String => String
 ):
 
-  private val words = FileWords(site.syntax.words)
   private val html = FileHtml(rules, site, titles, links, web, holders.notices)
   private val reader = Reader(protocols)
 
@@ -60,6 +60,35 @@ final private[html] class Pictures(
         case FileAnswer.Found(facts) =>
           rules.original(facts).map(html.linkTo(facts.name, _, inside))
 
+  /** What `line` of a gallery gives with its file in `text`, in which the links are read. */
+  def asked(line: Gallery.Line, text: String): FileOptions =
+    val kind = line.file
+      .flatMap(files.of)
+      .collect:
+        case FileAnswer.Found(facts) if isPicture(facts) => facts.kind
+    FileOptions.inGallery(text, kind, words, reader)
+
+  /** The picture of `line` in a gallery that asks for the size `asked` and shows it `shrunk`. */
+  def inGallery(
+      line: Gallery.Line,
+      options: FileOptions,
+      asked: AskedSize,
+      shrunk: Thumbnail => Thumbnail
+  ): InGallery =
+    line.file.map(files.show) match
+      case None | Some(Some(FileAnswer.Missing)) =>
+        val html = this.html.missingInGallery(line.title, asked, options)
+        InGallery(line.title, Some(GalleryPicture(html, None, None)))
+      case Some(Some(FileAnswer.Found(facts))) if isPicture(facts) =>
+        val picture = html.thumbnail(facts, asked, options) match
+          case None =>
+            GalleryPicture(html.failedInGallery(facts, asked), None, asked.width)
+          case Some(made) =>
+            val shown = html.inGallery(facts, shrunk(made), options)
+            GalleryPicture(shown, Some(made.width), None)
+        InGallery(Title(Namespace.File, TitleText(facts.name.value)), Some(picture))
+      case _ => InGallery(line.title, None)
+
   private def isPicture(facts: FileFacts): Boolean =
     facts.kind != FileKind.Other && rules.repositories.contains(facts.repository)
 
@@ -91,3 +120,16 @@ final private[html] class Pictures(
       case FileLink.Page(title)                    => holders.record(title)
       case FileLink.Web(address)                   => web.record(address)
       case FileLink.Description | FileLink.Nowhere => ()
+
+/** What a line of a gallery shows, `title` the page that it is about. There is no `picture` where
+  * the file is not known.
+  */
+final private[html] case class InGallery(title: Title, picture: Option[GalleryPicture])
+
+/** `width` is that of the picture that was made, `failedWidth` what was asked for one that was not.
+  */
+final private[html] case class GalleryPicture(
+    html: String,
+    width: Option[Long],
+    failedWidth: Option[Long]
+)
