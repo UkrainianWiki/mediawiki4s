@@ -28,9 +28,10 @@ class HostileLuaSpec extends AnyFlatSpec, Matchers:
   "An endless module" should "be stopped" in {
     // With a twentieth of the work that a page has each takes 2 s at most on a quiet computer
     val limits = LuaLimits.Default.copy(work = LuaLimits.Default.work / 20)
-    val goOn = HostileLua.Endless.filter: program =>
-      Try(RunLua.onDeepStack(Most)(RunLua(LuaString.of(program), limits))) !=
-        Success(WorkStopped)
+    val goOn = HostileLua.Endless
+      .map: program =>
+        program -> Try(RunLua.onDeepStack(Most)(RunLua(LuaString.of(program), limits)))
+      .filter((_, outcome) => outcome != Success(WorkStopped))
     goOn shouldBe Vector.empty
   }
 

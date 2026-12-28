@@ -72,5 +72,8 @@ private[wikitext] object Escapes:
           line.substring(0, at) -> codes.map(Character.toString).mkString
         .toMap ++ MarkNames
 
+  /** The characters that have a name, by it. */
+  def namedCharacters: Map[String, String] = Names
+
   /** The names that MediaWiki alone has, for the mark U+200F. */
   private val MarkNames = Vector("רלמ", "رلم").map(_ -> "\u200f")

@@ -10,8 +10,12 @@ private[mediawiki4s] abstract class Sized extends Value:
   private[vm] var found = 0
   // scalafix:on DisableSyntax.var
 
+/** Something of the host that holds what counts as the memory of the program. */
+private[lua] trait Holder:
+  private[lua] def addTo(live: Live): Unit
+
 /** Adds up what can be reached, each value once, in the bytes that C would take. */
-private[vm] final class Live:
+private[lua] final class Live:
   import Live.*
 
   private val mark = marks.incrementAndGet()
@@ -51,7 +55,7 @@ private[vm] final class Live:
     Found(bytes, values)
   // scalafix:on DisableSyntax.var
 
-private[vm] object Live:
+private[lua] object Live:
   final case class Found(bytes: Long, values: Long)
 
   /** What a text takes beside its bytes. */

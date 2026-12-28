@@ -17,6 +17,9 @@ wikitext/src/test/resources/trees/** linguist-generated
 wikitext-expand/src/test/resources/expansions/mediawiki-*.jsonl linguist-generated
 wikitext-lua/src/test/resources/lua/lua-*.jsonl linguist-generated
 
+# Written by `scripts/scribunto-files.sh` alone: the Lua files of Scribunto, unchanged.
+wikitext-lua/src/main/resources/**/scribunto/** linguist-vendored text eol=lf
+
 # Golden files compared byte for byte: the same line ends on every checkout.
 bots/popular/core/src/test/resources/**/golden/*.svg text eol=lf
 bots/metrics/core/src/test/resources/**/whole-reports/*.txt text eol=lf

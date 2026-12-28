@@ -17,6 +17,9 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
 
   private val made = mutable.ArrayBuffer.empty[Tag]
 
+  /** What stands for no tag, by the number in its mark, in the order in which it was made. */
+  private val items = mutable.LinkedHashMap.empty[String, String]
+
   // scalafix:off DisableSyntax.var
   /** How much has been written out. */
   private var bytes = 0L
@@ -24,18 +27,18 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
   /** How many characters the tags have. */
   private var held = 0L
 
-  /** How many templates were left out. */
-  private var leftOut = 0
   // scalafix:on DisableSyntax.var
 
   def tags: Vector[Tag] = made.toVector
 
-  def size: Int = made.size
+  /** How much there is, for [[cutTo]]. */
+  def size: Size = Size(made.size, items.size)
 
-  /** Forgets the tags after the first `size`. */
-  def cutTo(size: Int): Unit =
-    held -= made.iterator.drop(size).map(lengthOf).sum
-    made.takeInPlace(size)
+  /** Forgets what was made after `size`. */
+  def cutTo(size: Size): Unit =
+    held -= made.iterator.drop(size.tags).map(lengthOf).sum
+    made.takeInPlace(size.tags)
+    items.keys.drop(size.items).toVector.flatMap(items.remove).foreach(held -= _.length)
 
   /** Whether `length` characters more may be held in tags. */
   def mayHold(length: Long): Boolean = held + length <= limits.mostText
@@ -50,15 +53,19 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
       tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
     held += lengthOf(whole)
     made += whole
-    f"$Prefix-${tag.name}-${made.size - 1}%08X$Suffix"
+    markOf(whole, made.size - 1)
 
-  /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. Its
-    * number goes on from those of the tags, as MediaWiki's: its length counts where the text is put
-    * in.
+  /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. */
+  def omitted(): String = item(OmittedNotice)
+
+  /** A mark that stands for `html`. Its number goes on from those of the tags, as MediaWiki's: its
+    * length counts where the text is put in.
     */
-  def omitted(): String =
-    leftOut += 1
-    s"$Prefix-item-${made.size + leftOut - 1}-$Suffix"
+  def item(html: String): String =
+    val number = (made.size + items.size).toString
+    items += number -> html
+    held += html.length
+    s"$Prefix-item-$number-$Suffix"
 
   /** `text` with the tags written out in place of their marks. Like MediaWiki it stops at tags that
     * are too deep in one another or too much text together, which `#tag` can make: each tag may
@@ -73,7 +80,7 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
         text,
         mark =>
           val written = tagOf(mark) match
-            case None                                    => OmittedNotice
+            case None                                    => itemOf(mark).getOrElse(mark.matched)
             case Some(_) if depth >= limits.unstripDepth =>
               passed("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
             // What is over the limit once stays so: no tag after that is put together.
@@ -88,9 +95,18 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
   private def tooLong: String =
     passed("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
-  /** The tag that `mark` stands for, `None` when it stands for [[Marks.OmittedNotice]]. */
+  /** The tag that `mark` stands for. A module can write a mark that stands for none. */
   private def tagOf(mark: Regex.Match): Option[Tag] =
-    Option(mark.group("index")).map(index => made(Integer.parseInt(index, Hexadecimal)))
+    Option(mark.group("index"))
+      .map(Integer.parseUnsignedInt(_, Hexadecimal))
+      .filter(made.indices.contains)
+      .filter(index => markOf(made(index), index) == mark.matched)
+      .map(made)
+
+  private def itemOf(mark: Regex.Match): Option[String] =
+    Option(mark.group("item")).flatMap(items.get)
+
+  private def markOf(tag: Tag, index: Int): String = f"$Prefix-${tag.name}-$index%08X$Suffix"
 
   /** `text` with what stands in each `<nowiki>` in place of its mark; `None` when that is too much.
     */
@@ -101,6 +117,20 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
         text,
         mark => Matcher.quoteReplacement(nowiki(mark).getOrElse(mark.matched))
       )
+
+  /** `text` with `change` made on each whole `<nowiki>`, which stands in place of its mark. */
+  def withNowiki(text: String)(change: String => String): String =
+    val made = Mark
+      .findAllMatchIn(text)
+      .flatMap(mark => nowiki(mark).flatMap(_ => tagOf(mark)).map(tag => source(tag).length.toLong))
+      .sum
+    if made > limits.mostText then throw Unsupported.TooLong
+    Mark.replaceAllIn(
+      text,
+      mark =>
+        val tag = nowiki(mark).flatMap(_ => tagOf(mark))
+        Matcher.quoteReplacement(tag.fold(mark.matched)(found => change(source(found))))
+    )
 
   /** What stands in the `<nowiki>` of `mark`. */
   private def nowiki(mark: Regex.Match): Option[String] =
@@ -113,14 +143,16 @@ private[expand] final class Marks(limits: Limits, passed: (String, Long, String)
 
 private[expand] object Marks:
 
-  private val Prefix = "\u007f'\"`UNIQ-"
-  private val Suffix = "-QINU`\"'\u007f"
+  final case class Size(tags: Int, items: Int)
+
+  val Prefix: String = "\u007f'\"`UNIQ-"
+  val Suffix: String = "-QINU`\"'\u007f"
 
   private val OmittedNotice =
     "<!-- WARNING: template omitted, post-expand include size too large -->"
 
   private val Mark =
-    s"$Prefix-(?:item-[0-9]+-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
+    s"$Prefix-(?:item-(?<item>[0-9]+)-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
 
   private val Hexadecimal = 16
 

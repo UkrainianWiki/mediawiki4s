@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleCod
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
 /** Reads the titles that a text of a page names (`Title::newFromText`). */
-private[expand] final class Titles(codec: TitleCodec):
+private[wikitext] final class Titles(codec: TitleCodec):
 
   /** The title that `text` names, in the main namespace unless it says otherwise. */
   def read(text: String): Option[Title] = read(text, Namespace.Main)

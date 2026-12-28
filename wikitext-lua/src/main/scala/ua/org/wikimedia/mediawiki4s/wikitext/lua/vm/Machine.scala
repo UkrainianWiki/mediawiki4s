@@ -37,17 +37,23 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   // scalafix:on DisableSyntax.var
 
   /** What is not in a variable yet, or no more, while something else runs: values, arrays of them
-    * and [[Buffer]]s.
+    * [[Buffer]]s and [[Holder]]s.
     */
   // scalafix:off DisableSyntax.var
   private var held = new Array[AnyRef](FirstFrames)
   private var heldCount = 0
   // scalafix:on DisableSyntax.var
 
+  /** Holds something as long as the machine is there. */
+  // scalafix:off DisableSyntax.var
+  private[lua] var holder: Option[Holder] = None
+  // scalafix:on DisableSyntax.var
+
   meter.inUse = addTo
 
   private def addTo(live: Live): Unit =
     live.add(globals)
+    holder.foreach(_.addTo(live))
     texts.foreach(live.add)
     handler.foreach(live.add)
     frames.iterator
@@ -63,16 +69,17 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         case value: Value         => live.add(value)
         case values: Array[Value] => live.add(values)
         case buffer: Buffer       => live.add(buffer.length)
+        case holder: Holder       => holder.addTo(live)
         case _                    => ()
 
   /** Lets the memory count what only the host or a half done expression has. */
-  private[vm] def hold(what: AnyRef): Unit =
+  private[lua] def hold(what: AnyRef): Unit =
     if heldCount >= held.length then held = Array.copyOf(held, held.length << 1)
     held(heldCount) = what
     heldCount += 1
 
   /** Forgets the last that was held. */
-  private[vm] def release(): Unit =
+  private[lua] def release(): Unit =
     heldCount -= 1
     held(heldCount) = Nil
 
@@ -95,6 +102,8 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       restoring:
         // PHP calls Lua by a function of its own
         hostCalls += 1
+        // An error of this call is not the business of an `xpcall` around it
+        handler = None
         enter(Frame.Host)
         invoke(function, arguments)
     catch case _: StackOverflowError => throw Meter.Stopped(Meter.Limit.Depth)
@@ -136,7 +145,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   /** Calls `function`, by its `__call` if it is none, from a function of the host or for a
     * metamethod.
     */
-  private[vm] def invoke(function: Value, arguments: Array[Value]): Array[Value] =
+  private[lua] def invoke(function: Value, arguments: Array[Value]): Array[Value] =
     descend()
     val results = function match
       case ready: LuaFunction => ready.call(arguments)
@@ -184,7 +193,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   // Errors
 
   /** Throws `value` as it is. */
-  private[vm] def raise(value: Value): Nothing =
+  private[lua] def raise(value: Value): Nothing =
     throw LuaError(handler.fold(value)(function => first(invoke(function, Array(value)))))
 
   /** Throws what no program can catch, unless there is no room for one more call: that is an error
@@ -246,17 +255,17 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     meter.steps(1 + length / Meter.BytesOfStep)
 
   /** What a function has made. */
-  private[vm] def made(bytes: Array[Byte]): LuaString =
+  private[lua] def made(bytes: Array[Byte]): LuaString =
     count(bytes.length)
     if bytes.length == 0 then LuaString.Empty else LuaString(bytes)
 
   /** What a message is, with a character for each byte. */
-  private[vm] def madeOf(raw: String): LuaString =
+  private[lua] def madeOf(raw: String): LuaString =
     count(raw.length)
     LuaString.ofRaw(raw)
 
   /** `bytes` from `from` until `until`. */
-  private[vm] def cut(bytes: Array[Byte], from: Int, until: Int): LuaString =
+  private[lua] def cut(bytes: Array[Byte], from: Int, until: Int): LuaString =
     count(until - from)
     if from == until then LuaString.Empty else LuaString(Arrays.copyOfRange(bytes, from, until))
 

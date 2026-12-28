@@ -25,16 +25,13 @@ private[expand] final class Frame private (
     val run: Run,
     source: String,
     caller: Option[Frame],
-    arguments: Map[String, Given],
+    arguments: Arguments,
     opened: Set[PageTitle],
-    title: PageTitle,
+    val title: PageTitle,
     startsLine: Boolean,
-    val depth: Int
+    val depth: Int,
+    kept: Kept
 ):
-  private val values = mutable.Map.empty[String, String]
-
-  /** The texts of templates called from here without arguments, by the names they are called by. */
-  private var bare = Map.empty[PageTitle, String] // scalafix:ok DisableSyntax.var
 
   /** Expands the page itself; each of its calls apart from the others. */
   def page(nodes: Vector[Node]): String =
@@ -42,8 +39,8 @@ private[expand] final class Frame private (
       val out = StringBuilder()
       outsideHeadings(nodes).foreach:
         case call: (Node.Template | Node.Parameter) =>
-          val before = bare
-          if !run.outermost(call, source, out)(walk(Iterator(call), out)) then bare = before
+          val before = kept.bare
+          if !run.outermost(call, source, out)(walk(Iterator(call), out)) then kept.bare = before
         case node =>
           run.outside(node)
           walk(Iterator(node), out)
@@ -77,7 +74,9 @@ private[expand] final class Frame private (
   def expand(part: Part): String = expand(part.nodes.iterator)
 
   /** An argument with its name. */
-  def expand(argument: Argument): String = expand(items(argument))
+  def expand(argument: Passed): String = argument match
+    case written: Argument           => expand(items(written))
+    case Ready(name, value, isNamed) => if isNamed then s"$name=$value" else value
 
   private def walk(nodes: Iterator[Item], out: StringBuilder): Unit = walk(nodes, out, _ ++= _)
 
@@ -129,37 +128,66 @@ private[expand] final class Frame private (
     arguments
       .get(name)
       .map: written =>
-        values.getOrElse(
+        kept.values.getOrElse(
           name, {
-            val expanded = caller.fold("")(_.expand(written.value))
+            val expanded = written.value match
+              case text: String => text
+              case part: Part   => caller.fold("")(_.expand(part))
             val value = if written.isNamed then Php.trimmed(expanded) else expanded
-            values(name) = value
+            kept.values(name) = value
             value
           }
         )
+
+  /** The names of all arguments, see [[Arguments]]. */
+  def names: Vector[String] = arguments.names
 
   def isOpen(page: PageTitle): Boolean = opened.contains(page)
 
   /** The frame of `document`, the text of `page`, that `call` from here opens. */
   def called(document: Document, page: PageTitle, call: Node.Template): Frame =
-    val unnamed = Iterator.from(1)
-    val arguments = call.arguments.map: argument =>
-      argument.name match
-        case Some(name) => Php.trimmed(expand(name)) -> Given(argument.value, isNamed = true)
-        case None       => unnamed.next().toString -> Given(argument.value, isNamed = false)
-    Frame(
-      run,
-      document.source,
-      Some(this),
-      arguments.toMap,
-      opened + page,
-      page,
-      isAtLineStart(call),
-      depth + 1
-    )
+    called(document.source, page, call.arguments, isAtLineStart(call))
 
   /** The same for a text that is no page's. */
   def called(document: Document, call: Node.Template): Frame = called(document, title, call)
+
+  /** The frame of the text `source` of `page`, which is given `arguments`. */
+  def called(
+      source: String,
+      page: PageTitle,
+      arguments: Vector[Passed],
+      startsLine: Boolean
+  ): Frame =
+    val unnamed = Iterator.from(1)
+    val passed = arguments.map:
+      case Ready(name, value, isNamed) => Php.trimmed(name) -> Given(value, isNamed)
+      case Argument(Some(name), value) => Php.trimmed(expand(name)) -> Given(value, isNamed = true)
+      case Argument(None, value)       => unnamed.next().toString -> Given(value, isNamed = false)
+    Frame(
+      run,
+      source,
+      Some(this),
+      Arguments(passed),
+      opened + page,
+      page,
+      startsLine,
+      depth + 1,
+      Kept()
+    )
+
+  /** This frame for `document`, a text that has come up in it. */
+  def reading(document: Document): Frame =
+    Frame(
+      run,
+      document.source,
+      caller,
+      arguments,
+      opened,
+      title,
+      startsLine = false,
+      depth,
+      kept
+    )
 
   /** Expands `document`, which this frame was opened for. When it was called by `name` without
     * arguments, as often as it may be, the caller keeps the text.
@@ -169,27 +197,67 @@ private[expand] final class Frame private (
     caller.filter(_ => arguments.isEmpty) match
       case None        => text
       case Some(frame) =>
-        frame.bare.getOrElse(
-          name, {
-            val expanded = text
-            frame.bare += name -> expanded
-            expanded
-          }
-        )
+        frame.keptBare(name)(text)
+
+  /** The text that `name` gives here without arguments. */
+  private def keptBare(name: PageTitle)(text: => String): String =
+    kept.bare.getOrElse(
+      name, {
+        val expanded = text
+        kept.bare += name -> expanded
+        expanded
+      }
+    )
 
 private[expand] object Frame:
 
   /** What is expanded: a node, or a text that is ready. */
   type Item = Node | String
 
-  /** An argument as it is written; one with a name loses the blanks around its value. */
-  private final case class Given(value: Part, isNamed: Boolean)
+  /** An argument in a frame; one with a name loses the blanks around its value. */
+  private final case class Given(value: Part | String, isNamed: Boolean)
+
+  /** The arguments of a frame, of which the last one of a name counts. */
+  private final class Arguments(all: Vector[(String, Given)]):
+    private val byName = all.toMap
+
+    def get(name: String): Option[Given] = byName.get(name)
+    def isEmpty: Boolean = all.isEmpty
+
+    /** The names, first those of arguments that were given without one, as MediaWiki goes through
+      * them.
+      */
+    def names: Vector[String] =
+      val (numbered, named) = (mutable.LinkedHashSet[String](), mutable.LinkedHashSet[String]())
+      all.foreach: (name, argument) =>
+        val (its, other) = if argument.isNamed then (named, numbered) else (numbered, named)
+        its += name
+        other -= name
+      numbered.toVector ++ named
+
+  /** What a frame has expanded so far. */
+  private final class Kept:
+    val values: mutable.Map[String, String] = mutable.Map.empty
+
+    /** The texts of templates called from here without arguments, by the names they are called by.
+      */
+    var bare: Map[PageTitle, String] = Map.empty // scalafix:ok DisableSyntax.var
 
   private val ErrorStart = "<span class=\"error\">"
 
   def root(run: Run, source: String): Frame =
     val page = run.titles.pageTitle(run.page)
-    Frame(run, source, None, Map.empty, Set.empty, page, startsLine = false, depth = 0)
+    Frame(
+      run,
+      source,
+      None,
+      Arguments(Vector.empty),
+      Set.empty,
+      page,
+      startsLine = false,
+      depth = 0,
+      Kept()
+    )
 
   /** An argument with its name, as it is written. */
   def items(argument: Argument): Iterator[Item] =

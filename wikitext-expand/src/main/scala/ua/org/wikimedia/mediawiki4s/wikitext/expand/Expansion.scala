@@ -61,7 +61,8 @@ final class Expansion private[expand] (
     /** The text with a mark in the place of each tag, which `n` in `…-0000000n-QINU…`, a
       * hexadecimal number, gives the place of in [[tags]]. One tag has several marks when a
       * template without arguments is called again. A mark like `…--item-0--QINU…` stands for no tag
-      * but for MediaWiki's comment that a template was left out.
+      * but for MediaWiki's comment that a template was left out, or for an image that a module made
+      * (`mw.svg`); [[text]] has them.
       */
     val marked: String,
     /** The page as `Special:ExpandTemplates` and `action=expandtemplates` give it, without

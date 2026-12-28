@@ -18,8 +18,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Lua's limits are kept**: 200 calls in one another by way of C ("C stack overflow"), 16,384 of Lua's own ("stack overflow"), 200 levels of syntax,
   200 variables and 60 variables of functions around in a function. A program can catch the first two, as there.
 - **The stack of the computer's thread** may end before Lua's 16,384 calls. The program is then stopped, and no `pcall` catches it: what it gave would else
-  depend on the computer. On a thread as Java makes it that is after about 900 calls in one another. A caller that wants all of Lua's runs it on a thread
-  with a stack of its own, 1 GB being more than enough; the entry point for a page is to do so by itself.
+  depend on the computer. On a thread as Java makes it that is after about 900 calls in one another, so `LuaModules` expands each page on a thread
+  of its own with a stack of 1 GB, of which only what is used is taken. The page source is asked on that thread. An interrupt of the caller is passed on
+  to it.
 - After a first "stack overflow" LuaSandbox lets the next one come only after about 20,000 calls; here it is 16,384 each time.
 - **A function that needs over 250 registers** is refused there ("function or expression too complex"), as with 200 variables and a call with 60 arguments.
   Here it runs.
@@ -41,8 +42,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   nothing in it is stopped in less than half the time that LuaSandbox gives it.
 - What takes Java much longer than C (an error that is caught, `string.format`, a number read from a text) counts for more, so that a program does not run
   long past the 10 s. That is no promise of a time: on one computer 51 endless programs, each written against one kind of work, ended within 20 s
-  (`HostileLua`). What reads or copies much must count by its size, which `WorkSpec` asks of each function of the libraries.
+  (`HostileLua`). What reads or copies much must count by its size, which `WorkSpec` asks of each function of Lua's own libraries. For what a module asks of
+  the host (`mw.ustring`, `mw.text`, `mw.uri`, a frame and so on) `HostLimitsSpec` runs endless programs (`HostileModules`), one or more for each function
+  that takes a long text or table. A text that the host takes apart (wikitext, an address, JSON) counts 150 ns a byte, more than it often takes.
 - **Memory is what a program still uses**, found by walking all that it can reach whenever it has taken another quarter of the limit; the walk counts as work.
+  What the host holds for it counts too: child frames and up to 100 texts that were expanded for the running module, which MediaWiki has in PHP's memory
+  and does not count, and arrays that are being made of tables.
   C counts what the garbage collector has not taken away yet as well, so a wasteful program may go on here and be stopped there.
 - Equal texts count each time they are made; C keeps one of them. So `t[i] = s .. 'y'` for a long `s`, forty times, may pass the limit here alone.
 - The texts that stand in a chunk itself do not count: machines share them, and they are no more than the page of the module.
@@ -51,6 +56,59 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - Nothing catches a passed limit, neither `pcall` nor `xpcall`, and each later module of the page is stopped at once.
 - The limits cost about a tenth of the time (ten small programs, JDK 21, December 2026: 12 % in the mean, `string.format` up to a half).
 
+## Modules in a page
+
+- **Calls in an error's text are expanded** (`error('{{#expr:1+1}}', 0)` shows 2), as MediaWiki does: the text is put into a message before the message's
+  calls are expanded. A `<nowiki>` beside such a call stays as it is written there, and is the mark of a tag here.
+- **A module's own text counts as work** each time a page has it read, also when it was kept from an earlier page, so that a page always gives the same.
+
+- **After an outermost call that is given up** (a problem, and the call stays as it is written) the next call begins with a new machine: what the stopped
+  module has left half done, and data of `mw.loadData` with marks of tags that are forgotten, must not reach it. So data may be loaded again after such a
+  call. It takes about 0.4 ms. Work and memory go on being counted for the page.
+
+- Scribunto's own Lua files run as they are (`scripts/scribunto-files.sh`); only what they ask of PHP is written here, and `mw.clone`, which is done by
+  the host as long as no metamethod has a say in the copy: each `{{#invoke}}` copies all global tables. The copy has the order that Lua's has.
+- **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
+  is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
+  either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
+  `nil`, and `pairs(mw)` does not have the libraries that are missing.
+- `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.
+- **An error of a module is MediaWiki's notice and no problem**, since the page of the wiki has it too. A passed limit of work or memory is a notice and a
+  problem. Where the computer's stack ends, the call stays as it is written, with the problem `luaDepth`.
+- The class `mw-scribunto-error-…` of a notice is MediaWiki's only for an error without a place in a module: else MediaWiki makes it of the whole trace.
+- MediaWiki numbers the marks of tags (`UNIQ…QINU`) of a page with modules from 1, here from 0. Only a module that takes a mark apart shows it.
+- A module and data on a page of JSON are known by the page's name, as MediaWiki knows them by default; a page whose content model was changed by hand is
+  read by its name here too.
+- A **text that a module gives** loses what is not UTF-8, as there: half a letter of `string.sub` becomes U+FFFD.
+
+## `mw.ustring` and `mw.text`
+
+- The patterns of `mw.ustring` are matched by a matcher of our own (`UstringMatcher`) on the bytes of the text, which follows the regular expression that
+  Scribunto makes of them, and not Lua's own rules: the errors, `$` before a last new line and a `%b()` that is tried again are PCRE's. 150,000 random
+  calls gave the same as MediaWiki.
+- **A mistake of PCRE 10.42 is kept**, since pages are written against it: after a repeat of `%A`, `%C`, `%D`, `%L`, `%P` or `%U` before another of these
+  the repeat gives nothing back, so `%D+%C` finds nothing in `їж.` (`KeptRepeats`).
+- `%z` before a digit is another character, as there: Scribunto writes it as `\0`, and PCRE reads up to two octal digits after that as one number with it.
+- PCRE's own limit of tries is not here: a pattern that tries every way ends at the limit of work, a problem, where MediaWiki gives an error of Lua's.
+- **Characters newer than Unicode 14** may be in another class than in MediaWiki: PCRE there knows 14, Java 21 knows 15, and the normal forms there are
+  those of 16. All others were compared, each code point in each class, in capitals, small letters and the four forms.
+- `mw.ustring.upper` and `lower` (and `string.uupper`, `ulower`) follow no rules of a language yet: a Turkish wiki has its own.
+- `require('ustring')` gives the functions of `mw.ustring`. In Scribunto it is a version in Lua, with some other errors; its other files
+  (`ustring/upper` and so on) are not there.
+- `mw.text.unstrip` gives a `<nowiki>` with its tags, as `action=expandtemplates` does; in a page as it is viewed only the text is left.
+- `mw.text.jsonEncode` writes a number as PHP does.
+- Scribunto's own tests of these libraries run in `ScribuntoSuiteSpec`; those that need what LuaSandbox 4.1.4 does not have are listed with the reason in
+  `src/test/resources/suites/scribunto.tsv`.
+
+## `mw.uri`, `mw.html`, `mw.hash` and `mw.svg`
+
+- `mw.uri` writes an address and a place in a page as the parser functions `fullurl` and `anchorencode` do, so on a wiki whose `$wgFragmentMode` begins
+  with `html5`. A title of another wiki leaves the call as it is written, with the problem `OtherWiki`.
+- `mw.hash` has what Java has: `md2`, `md5`, `sha1`, `sha224` to `sha512`, `sha512/224`, `sha512/256`, `sha3-…`, `adler32`, `crc32b` and `crc32c`. Another
+  algorithm of PHP's is the problem `NoLuaFunction`, and only a name that PHP does not know either is Lua's error. `listAlgorithms` gives PHP 8.3's list.
+- `mw.svg` puts an image in the page as a mark (`…-item-…`), which stands in `Expansion.marked` and for which `Expansion.tags` has nothing;
+  `Expansion.text` has the image. A `style` of over 10,000 characters is the problem `NoLuaFunction`: MediaWiki's check of it would take too long.
+
 ## Not there yet
 
-- Scribunto: `mw`, `require`, `#invoke`. Until then only `LuaLimits` is public, and `mediawiki4s-wikitext-expand` leaves `#invoke` as it is written.
+- `mw.site`, `mw.language`, `mw.message` and `mw.title`.

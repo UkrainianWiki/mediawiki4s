@@ -82,6 +82,9 @@ private[mediawiki4s] object Meter:
   /** To read a number, beside its length. */
   val StepsOfReading: Int = 15
 
+  /** For each byte of a text that the host takes apart: wikitext, an address, JSON. */
+  val StepsOfParsing: Int = 15
+
   /** To join texts, and for each of them. */
   val StepsOfJoin: Int = 2
 
