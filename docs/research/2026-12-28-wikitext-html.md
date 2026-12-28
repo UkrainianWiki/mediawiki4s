@@ -59,6 +59,22 @@ asks a module for the size of a file (`{{Multiple image}}`, `{{Wide image}}`), w
 | 3 | the capitals of `ß` and of Georgian letters, as above |
 | 1 | the name of `Special:FilePath` in the wiki's language |
 
+## Pages with all that step 5 brings, MediaWiki 1.47 in a container
+
+@@ALL@@
+
+The filter of style sheets by itself was compared on 196 sheets of the Ukrainian Wikipedia, all that the pages use and the wiki still has, once with the addresses that MediaWiki allows and once with those of
+Wikimedia's wikis: **the same CSS and the same errors for all 392.**
+
+## Real lists whole, the wiki itself
+
+100 lists from `action=parse` of the Ukrainian Wikipedia, one at a time, with nothing left out of the pages: their footnotes, pictures and 2,182 `<templatestyles>`. They were compared as trees.
+
+**92 of 100 are the same, and the styles are in all.** 6 differ by the wiki's own address for uploads, one of them by the class `mw-disambig` too, one by that class alone and one by a TIFF picture.
+
+The longest list (1,006,404 characters of HTML) and the smallest were drawn by Chrome, 1,200 pixels wide and 2,400 high from the top of the page, with the wiki's own styles around ours and around
+the wiki's HTML: **no pixel differs.**
+
 ## Real lists with their pictures, the wiki itself
 
 100 lists from `action=parse` of the Ukrainian Wikipedia once more, one at a time, with the files' sizes from its API and without footnotes. Left out of the wiki's side were the
@@ -93,6 +109,10 @@ a contents box, and a blank in a heading inside one that was not closed. 10,000 
 
 Of 40,000 random pages of pictures 2 differ, and of 12,000 of galleries 4, by gaps that the list of decisions tells.
 
+Of 9,000 random pages with styles in all places 9 differ, each by a style in the words of a link, where MediaWiki leaves its own mark. Of 2,500 more of footnotes none does.
+
+20,000 random and hostile pages of footnotes, pictures and styles together went through a check of what no page may have in its HTML (`HtmlCheck`): nothing was found, and the slowest took 1.3 s.
+
 ## Time
 
 Core i7-8700K, Java 21, one thread, a computer in use. The time is that of `render` for a text that is expanded already.
@@ -108,6 +128,8 @@ was 1 s.
 
 With their footnotes, 486 pictures and the rest of what the first figures were without, the same three lists take 273 to 292 ms warm (1.0 MB of HTML), and the articles 5.8 ms at the median
 and 65 ms for the 99th of 100. The plan of step 5 wanted 250 ms for the longest. The pictures take about 60 ms of it, most of that for the long address that each row's link for an upload has.
+
+With their styles too the three lists take 265 to 274 ms warm, and the articles 6.1 ms at the median, 56 ms for the 99th of 100 and 244 ms at most: a style sheet is read once and then kept.
 
 The plan of step 4 wanted 100 ms. The first measurement was 476 ms. Over 60% of it was one step that tried each word like `__NOTOC__` at each character. Such patterns now look at the first character
 before they try a word (`AnyOf`), and the step is left out where a page has no `__`. All saved answers were compared again after that, with the same result. What is left is about fifteen passes over the
