@@ -104,7 +104,7 @@ object HtmlCases:
     * in footnotes.
     */
   private val OfTracking =
-    "Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r

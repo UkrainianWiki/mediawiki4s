@@ -30,14 +30,12 @@ final private[html] class FileHtml(
         val picture = if isOwnSize then made.copy(doubled = None) else made
         whole("", image(file.name, picture, options), options)
 
-  /** The picture of `other`, when there is one, for the file `name`. */
-  def replaced(name: FileName, other: Option[FileFacts], options: FileOptions): String =
+  /** The picture of `other`, when there is one, for `file`. */
+  def replaced(file: FileFacts, other: Option[FileFacts], options: FileOptions): String =
     other.flatMap(own => rules.thumbnail(own, ownSize(own), FileRules.English)) match
       case None =>
-        val size =
-          AskedSize(options.size.width.orElse(Some(rules.defaultWidth.toLong)), options.size.height)
-        failed(name, size, options, notices.text(NoThumbnail, ""))
-      case Some(made) => whole("", image(name, made.copy(doubled = None), options), options)
+        failed(file.name, askedSize(file, options), options, notices.text(NoThumbnail, ""))
+      case Some(made) => whole("", image(file.name, made.copy(doubled = None), options), options)
 
   private def ownSize(file: FileFacts) = AskedSize(Some(file.width.toLong), None)
 
@@ -82,27 +80,30 @@ final private[html] class FileHtml(
   private def broken(label: String, size: AskedSize): String =
     val attributes = Vector("class" -> s"$OfFile mw-broken-media") ++
       size.width.map("data-width" -> _.toString) ++ size.height.map("data-height" -> _.toString)
-    element("span", attributes, Escaping.html(label))
+    // `Html::element`
+    element("span", attributes, label.replace("&", "&amp;").replace("<", "&lt;"))
 
   /** The size to ask for: as the page says, else by how the picture stands in the page. */
   private def askedSize(file: FileFacts, options: FileOptions): AskedSize =
     val isDrawing = file.kind == FileKind.Svg
     val height = options.size.height
     val own = file.width.toLong
-    val base =
-      if options.frame.isEmpty then if height.isDefined && isDrawing then None else Some(own)
-      else if height.isDefined then Option.unless(isDrawing)(own)
-      else
-        val usual = usualWidth(options)
-        Some(if usual < own || isDrawing then usual else own)
-    val width = options.size.width.orElse(base)
+    val widest = if height.isDefined && isDrawing then rules.largestDrawing.toLong else own
+    val usual =
+      if options.frame.isEmpty || height.isDefined then widest
+      else if isDrawing then usualWidth(options)
+      else usualWidth(options).min(own)
+    val width = options.size.width.getOrElse(usual)
     options.frame match
-      case Some(FileFrame.Framed) => AskedSize(Some(own), height.filter(_ => isDrawing))
-      case Some(frame)            =>
-        val some =
-          if frame == FileFrame.Thumb && width.contains(0L) then Some(noWidth(options)) else width
-        AskedSize(if isDrawing then some else some.map(_.min(own)), height)
-      case None => AskedSize(width, height)
+      case Some(FileFrame.Framed)    => AskedSize(Some(own), height.filter(_ => isDrawing))
+      case Some(FileFrame.Manual(_)) => AskedSize(Some(orNoWidth(width, options)), height)
+      case Some(frame)               =>
+        val some = if frame == FileFrame.Thumb then orNoWidth(width, options) else width
+        AskedSize(Some(if isDrawing then some else some.min(own)), height)
+      case None => AskedSize(Some(width), height)
+
+  private def orNoWidth(width: Long, options: FileOptions): Long =
+    if width == 0 then noWidth(options) else width
 
   /** The width of a picture that is given none: narrower when it is `upright`, by tens. */
   private def usualWidth(options: FileOptions): Long =
@@ -152,7 +153,7 @@ final private[html] class FileHtml(
     val isUpright = options.upright.isDefined && isDefaultSize(options) && options.frame.isDefined
     val attributes = Vector(
       options.alt.map("alt" -> _),
-      Option.when(isThumb && !isDescribed)("resource" -> description),
+      Option.when(isThumb && !isDescribed)("resource" -> pageFor(name, query)),
       Some("src" -> made.url),
       Some("decoding" -> "async"),
       Some("loading" -> "lazy"),
@@ -179,6 +180,11 @@ final private[html] class FileHtml(
         val told = title.map("title" -> _).toVector
         val link = Vector("href" -> description, "class" -> "mw-file-description")
         element("a", link ++ told, picture)
+
+  /** The page of the file, with `query` put after its usual address (`wfAppendQuery`). */
+  private def pageFor(name: FileName, query: String): String =
+    val page = Urls.local(titleOf(name), "", site.general)
+    if query.isEmpty then page else s"$page${if page.contains('?') then "&" else "?"}$query"
 
   private def pageOf(name: FileName): Title = Title(Namespace.File, TitleText(name.value))
   private def titleOf(name: FileName): String = titles.format(pageOf(name))

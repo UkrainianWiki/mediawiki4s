@@ -81,12 +81,15 @@ private[html] object FileSize:
 private[html] object FileOptions:
 
   /** What a page needs of a text of an option: `plain` its text without tags, `title` the page that
-    * it names, `isAddress` whether it is one of the web.
+    * it names, `protocols` tells an address of the web.
     */
   trait Reader:
     def plain(html: String): String
     def title(name: String): Option[Title]
     def protocols: Protocols
+
+    /** Counts `link` among those of the page, also when another one wins. */
+    def record(link: FileLink): Unit
 
   private val Empty = FileOptions(
     None,
@@ -170,11 +173,17 @@ private[html] object FileOptions:
 
     // `Parser::parseLinkParameter`
     private def withLink(target: String, reader: Reader): Option[Links] =
-      if target.isEmpty then Some(copy(isNowhere = true))
-      else if reader.protocols.begins(target) then
-        Option.when(target.matches(reader.protocols.pattern + WebAddress.Rest)):
-          copy(web = Some(target))
-      else reader.title(target).map(title => copy(page = Some(title)))
+      val found =
+        if target.isEmpty then Some(FileLink.Nowhere)
+        else if reader.protocols.begins(target) then
+          val whole = reader.protocols.pattern + WebAddress.Rest
+          Option.when(target.matches(whole))(FileLink.Web(target))
+        else reader.title(target).map(FileLink.Page(_))
+      found.foreach(reader.record)
+      found.map:
+        case FileLink.Web(address) => copy(web = Some(address))
+        case FileLink.Page(title)  => copy(page = Some(title))
+        case _                     => copy(isNowhere = true)
 
   /** What PHP takes for a number (`is_numeric`). */
   private val Numeric = "[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?".r

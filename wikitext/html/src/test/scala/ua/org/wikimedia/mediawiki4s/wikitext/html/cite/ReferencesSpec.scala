@@ -99,7 +99,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val made = PageCase("", "Приклад", text, Map("Шаблон:G" -> "<ref>a</ref>{{NUMBEROFARTICLES}}"))
     val page = HtmlRenderer(
       site,
-      PageRules(saved.links, ReferenceRules.Default),
+      PageRules(saved.links, ReferenceRules.Default, HtmlCases.Files),
       made.source(site.syntax)
     ).render(PageTitle("Приклад"), text, saved.at)
     page.problems.map(_.kind) should contain(Problem.Kind.MessageNotKnown(key))

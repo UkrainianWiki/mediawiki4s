@@ -45,12 +45,11 @@ final private[html] class Pictures(
         case FileAnswer.Found(facts) => Option.when(isPicture(facts))(Some(facts))
       .flatMap: facts =>
         val options = FileOptions.read(text, facts.map(_.kind), words, reader)
-        record(options.link)
         val written = options.frame match
-          case Some(FileFrame.Manual(other)) if facts.isDefined =>
-            replacement(other).map(html.replaced(facts.map(_.name).getOrElse(name), _, options))
-          case _ => Some(facts.fold(html.missing(name, options))(html.shown(_, options)))
-        written.map(_.replace('\n', ' '))
+          case Some(FileFrame.Manual(other)) =>
+            facts.map(file => replacement(other).map(html.replaced(file, _, options)))
+          case _ => facts.map(file => Some(html.shown(file, options)))
+        written.getOrElse(Some(html.missing(name, options))).map(_.replace('\n', ' '))
 
   /** The link to the file `name` itself with `inside`, HTML; `None` when nobody knows the file. */
   def linkTo(name: FileName, inside: String): Option[String] =
@@ -83,12 +82,12 @@ final private[html] class Pictures(
       .filter(_.ns == Namespace.File)
       .map(title => FileName(title.text.value))
 
-  private def record(link: FileLink): Unit = link match
-    case FileLink.Page(title)                    => holders.record(title)
-    case FileLink.Web(address)                   => web.record(address)
-    case FileLink.Description | FileLink.Nowhere => ()
-
   private final class Reader(val protocols: Protocols) extends FileOptions.Reader:
     def plain(html: String): String = AltText.of(unmarked(holders.words(html)))
     def title(name: String): Option[Title] =
       titles.read(if name.contains('%') then Escapes.percentDecoded(name) else name)
+
+    def record(link: FileLink): Unit = link match
+      case FileLink.Page(title)                    => holders.record(title)
+      case FileLink.Web(address)                   => web.record(address)
+      case FileLink.Description | FileLink.Nowhere => ()
