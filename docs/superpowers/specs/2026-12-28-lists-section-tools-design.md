@@ -1,6 +1,6 @@
 # Section tools for the monument lists editor (design, 28 December 2026)
 
-**Status:** a draft for the owner's approval. Points marked **(my call)** were decided by the writer of this document and not by the owner.
+**Status:** approved by the owner, 28 December 2026. Points marked **(my call)** were decided by the writer of this document and not by the owner.
 It adds to [the editor's design](2026-12-26-monument-lists-editor-design.md), whose rules hold here too.
 
 ## Intent
