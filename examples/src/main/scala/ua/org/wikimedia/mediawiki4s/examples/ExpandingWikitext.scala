@@ -88,6 +88,8 @@ object ExpandingWikitext:
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] = templates.ids(titles)
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         templates.filesExist(names)
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+        templates.files(names)
       override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
         val answers = for
           batch <- wiki.query.titles(titles).prop(Info()).batches.all

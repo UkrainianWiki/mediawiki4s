@@ -82,10 +82,15 @@ object HtmlCheck:
     val isKnown =
       Attributes(name) || name.startsWith("aria-") || name.startsWith("data-")
     val written = decoded(value).filter(_ > ' ').toLowerCase
-    val scheme = written.takeWhile(one => !"/?#".contains(one)).split(":", 2)
-    val isAddress = Addresses(name) && scheme.length == 2 && !Schemes(scheme.head)
+    // Each of a list, what follows an address in it included.
+    val addresses = if name == "srcset" then written.split(',').toVector else Vector(written)
+    val isAddress = Addresses(name) && addresses.exists(isForbidden)
     val isStyle = name == "style" && Bad.findFirstIn(unescaped(decoded(value))).isDefined
     Option.when(!isKnown || isAddress || isStyle)(s"$name=\"$value\"")
+
+  private def isForbidden(address: String): Boolean =
+    val scheme = address.takeWhile(one => !"/?#".contains(one)).split(":", 2)
+    scheme.length == 2 && !Schemes(scheme.head)
 
   /** The codes with which a browser would read an address or a style. */
   private def decoded(value: String): String =
