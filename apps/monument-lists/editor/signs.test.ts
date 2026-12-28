@@ -221,7 +221,7 @@ describe('around the rows', () => {
   })
 })
 
-test('a row of the other template keeps its name when changed or moved', () => {
+test('a row of the other template keeps its name when changed or moved, and gives it to a new one', () => {
   const old = (id: string, name: string): string =>
     `{{WLM-рядок\n|ID = 99-999-${id}\n|назва = ${name}\n}}`
   const page = readPage(`${header}${old('0001', 'a')}\n${old('0002', 'b')}\n`, wlm.templates)
@@ -236,6 +236,6 @@ test('a row of the other template keeps its name when changed or moved', () => {
     ],
     layoutOf(wlm)
   )
-  expect(changed.match(/\{\{[^\n|]*-рядок/g)).toEqual(['{{WLM-рядок', '{{WLM-рядок', '{{ВЛП-рядок'])
+  expect(changed.match(/\{\{[^\n|]*-рядок/g)).toEqual(['{{WLM-рядок', '{{WLM-рядок', '{{WLM-рядок'])
   expect(changed.indexOf('0002')).toBeLessThan(changed.indexOf('= z'))
 })

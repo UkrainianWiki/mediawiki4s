@@ -352,6 +352,12 @@ export function templateNames(templates: Templates): (name: string) => 'row' | '
   }
 }
 
+/** The template's name as a row is written with it, comments left out. */
+export function writtenName(text: string, { span }: Pick<Row, 'span'>): string {
+  const call = text.slice(span.start + 2, span.end).replace(comment, '')
+  return call.slice(0, call.search(/\||\}\}|$/)).trim()
+}
+
 function spaced(title: string): string {
   return title.replace(/[_ \t\u00a0]+/g, ' ').trim()
 }

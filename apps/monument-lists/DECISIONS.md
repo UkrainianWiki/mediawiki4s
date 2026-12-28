@@ -11,6 +11,8 @@ What was decided while building it, where the choice was open, and what it does 
 - **A wrong row is worse than a question.** Where it is not certain which row is meant, the person is asked. Fields whose values are common by nature (a place, a
   kind), a value that another row has too, and an id that does not match the config's pattern, such as `S/N`, never tell a row by themselves.
 - **"Not found" names the likely rows**, those that fit best, and points to none.
+- **A new row has the template's name of the row before it**, else of the first after it: Ukrainian lists use `WLM-рядок` as well as `ВЛП-рядок`. The configuration's
+  name is only for a page without rows.
 - **The guard before a save** does not compare a new field's place in its row, the template's name in a new row, nor the line ends within a new row.
 
 ## Checks
@@ -25,6 +27,9 @@ What was decided while building it, where the choice was open, and what it does 
 
 ## The table and the form
 
+- **A new row with nothing in it is not saved**, nor counted as a change, nor kept by the browser: "Add a row" is one click, and the first editor's trial left an empty row
+  on a page so. The review tells of each. It goes when the page is read again.
+- **The search finds rows by their template** only by its whole name, or after `{{` by its beginning: a part such as `ряд` would find nearly every row.
 - The form keeps the order of the wikitext and shows every field, the empty ones too: people come to fill those.
 - A coordinate pair with fewer than three decimals in both numbers is not read as a pair, since a date or a time looks the same; it is typed field by field.
 - Shift with a tick box gives the rows between the state of the first one.
