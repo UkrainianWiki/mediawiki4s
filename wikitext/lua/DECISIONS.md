@@ -51,7 +51,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   long past the 10 s. That is no promise of a time: on one computer 51 endless programs, each written against one kind of work, ended within 20 s
   (`HostileLua`). What reads or copies much must count by its size, which `WorkSpec` asks of each function of Lua's own libraries. For what a module asks of
   the host (`mw.ustring`, `mw.text`, `mw.uri`, a frame and so on) `HostLimitsSpec` runs endless programs (`HostileModules`), one or more for each function
-  that takes a long text or table. A text that the host takes apart (wikitext, an address, JSON) counts 150 ns a byte, more than it often takes.
+  that takes a long text or table, and counts calls that take long for a short text (a number, a date). A text that the host takes apart (wikitext, an address, JSON) counts 150 ns a byte, more than it often takes.
 - **Memory is what a program still uses**, found by walking all that it can reach whenever it has taken another quarter of the limit; the walk counts as work.
   What the host holds for it counts too: child frames and up to 100 texts that were expanded for the running module, which MediaWiki has in PHP's memory
   and does not count, and arrays that are being made of tables.
@@ -126,7 +126,11 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), what is known of a file that exists,
   categories and protection of a page, `mw.site.stats` and `mw.site.interwikiMap`. Whether a special page exists is the problem `SpecialPage`, and the
   address of a page of another wiki `OtherWiki`.
-- The content of a page in one of `$wgNonincludableNamespaces` is given, where MediaWiki gives `nil`: the settings of the wiki do not tell them.
+- The content of a page in one of `$wgNonincludableNamespaces` is given, where MediaWiki gives `nil`, and `isIncludable` is true of every namespace: the
+  settings of the wiki do not tell them.
+- `defaultContentModel` is `nil` for the namespaces of MediaWiki and Scribunto, as there, and the problem `NoLuaFunction` for one that the wiki or another
+  extension adds, since `NamespaceInfo` does not have it. `getmetatable` of such a one gives the table that does this, where MediaWiki has none.
+- `mw.site.currentVersion` is the version alone. On a wiki that runs from git, as Wikimedia's do, MediaWiki adds the commit: `1.47.0 (0123456)`.
 - `mw.site.stylePath` is `{scriptPath}/skins`, MediaWiki's default, since `meta=siteinfo` does not tell it. The `aliases` of a namespace stand in the
   order of `meta=siteinfo`, which sorts them.
 
@@ -139,4 +143,5 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `formatDuration` and `getDurationIntervals` are the problem `NoLuaFunction`.
 - **A message is known when the site has its text** (`ExpansionSite.messages`), in the wiki's own language. Any other is the problem `MessageNotKnown`,
   also where a module only asks whether there is one, and in another language `NoLanguage`.
+  So is every message by its key with `useDatabase(false)`, which asks for the software's own text: only the wiki's is known.
 - `gender` knows nothing of accounts: for a name that may be one it is a problem, as `{{gender:}}` is.

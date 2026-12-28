@@ -76,29 +76,39 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
       ),
       "subject" -> Num(if isTalk then id - 1 else id)
     )
+    if space.id == Namespace.Main then
+      page.site.messages.get(MainName).foreach(name => set(made, "displayName", text(name)))
     if isOfPages then
       set(made, "talk", Num(if isTalk then id else id + 1))
       set(made, "associated", Num(if isTalk then id - 1 else id + 1))
-    if space.id == Namespace.Main then nameMain(made)
-    made
-
-  /** The name for people of the main namespace, which has none: a message, which few modules ask
-    * for.
-    */
-  private def nameMain(made: LuaTable): Unit =
-    page.site.messages.get(MainName) match
-      case Some(name) => set(made, "displayName", text(name))
-      case None       =>
-        made.metatable = Some(
-          exchange.library(
-            "__index" -> (call =>
-              call(Key) match
-                case key: LuaString if key.utf8 == "displayName" =>
-                  throw Unsupported(Kind.MessageNotKnown(MainName))
-                case _ => Array(Nil)
-            )
+    val unknown = notKnown(space)
+    if unknown.nonEmpty then
+      made.metatable = Some(
+        exchange.library(
+          "__index" -> (call =>
+            call(Key) match
+              case key: LuaString => unknown.get(key.utf8).foreach(kind => throw Unsupported(kind))
+              case _              => ()
+            Array(Nil)
           )
         )
+      )
+    made
+
+  /** What a module that asks for it is told, by the field: the name for people of the main
+    * namespace, a message, and the kind of content of one that is not MediaWiki's or Scribunto's,
+    * which have none.
+    */
+  private def notKnown(space: NamespaceInfo): Map[String, Kind] =
+    val isOwn = space.id.value > Namespace.CategoryTalk.value &&
+      space.id != ModulePages.Module && space.id.value != ModulePages.Module.value + 1
+    val isNameless =
+      space.id == Namespace.Main && !page.site.messages.contains(MainName)
+    Map.empty ++
+      Option.when(isNameless)("displayName" -> Kind.MessageNotKnown(MainName)) ++
+      Option.when(isOwn)(
+        "defaultContentModel" -> Kind.NoLuaFunction("mw.site.defaultContentModel")
+      )
 
 private[lua] object SiteFunctions:
   private val MainName = "blanknamespace"

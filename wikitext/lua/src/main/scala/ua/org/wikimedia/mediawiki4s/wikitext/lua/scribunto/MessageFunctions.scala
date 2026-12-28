@@ -1,11 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
-import scala.util.matching.Regex
-
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, Buffer, LuaTable, Meter}
 
 import MessageFunctions.*
 
@@ -14,10 +12,10 @@ import MessageFunctions.*
   */
 private[lua] final class MessageFunctions(page: ScriptPage, exchange: Exchange):
 
-  import exchange.{fail, field, text}
+  import exchange.{fail, field, machine, text}
 
   def functions: Vector[(String, Arguments => Array[Value])] = Vector(
-    "plain" -> (call => Array(text(filled(call.table(1))))),
+    "plain" -> (call => Array(filled(call.table(1)))),
     "check" -> (call => Array(Bool(check(call.text(1).utf8, call.table(Second)))))
   )
 
@@ -35,6 +33,9 @@ private[lua] final class MessageFunctions(page: ScriptPage, exchange: Exchange):
       case _               =>
         if language != page.site.general.lang then throw Unsupported(Kind.NoLanguage(language))
         val keys = values(field(data, "keys")).collect { case Php.Text(key) => read(key) }
+        // The software's own text is asked for, and only the wiki's is known
+        if field(data, "useDB") eq Bool.False then
+          throw Unsupported(Kind.MessageNotKnown(keys.headOption.getOrElse("")))
         keys
           .flatMap: key =>
             Some(page.site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key))))
@@ -60,27 +61,43 @@ private[lua] final class MessageFunctions(page: ScriptPage, exchange: Exchange):
       case _            => fail("invalid what for 'messageCheck'")
 
   /** The text with its parameters in it, each `$1` once: what a parameter brings is not read. */
-  private def filled(data: LuaTable): String =
+  private def filled(data: LuaTable): LuaString =
     val message = written(data).getOrElse("")
     val language = languageOf(data)
-    val all = values(field(data, "params")).map(parameter(_, language))
-    Parameter.replaceAllIn(message, found => Regex.quoteReplacement(filledIn(found.group(1), all)))
+    val all = values(field(data, "params")).map(value => LuaString.of(parameter(value, language)))
+    val out = Buffer(machine)
+    val end = Parameter
+      .findAllMatchIn(message)
+      .foldLeft(0): (from, found) =>
+        machine.meter.steps(Meter.StepsOfReading)
+        out.write(LuaString.of(message.substring(from, found.start)))
+        chosen(found.group(1), all) match
+          case Some((value, length)) =>
+            out.write(value)
+            found.start(1) + length
+          case None => found.start
+    out.write(LuaString.of(message.substring(end)))
+    out.text
 
-  /** What `$digits` becomes: with fewer than ten parameters `$10` is the first and a 0. */
-  private def filledIn(digits: String, all: Vector[String]): String =
-    digits.inits
+  /** The parameter that `$digits` stands for, and how many of the digits are its number: with fewer
+    * than ten parameters `$10` is the first and a 0.
+    */
+  private def chosen(digits: String, all: Vector[LuaString]): Option[(LuaString, Int)] =
+    Option
+      .unless(digits.startsWith("0"))(digits.take(all.length.toString.length))
+      .iterator
+      .flatMap(_.inits)
       .takeWhile(_.nonEmpty)
-      .filterNot(_.startsWith("0"))
       .flatMap(number =>
-        number.toIntOption.flatMap(n => all.lift(n - 1)).map(_ + digits.drop(number.length))
+        number.toIntOption.flatMap(n => all.lift(n - 1)).map(value => value -> number.length)
       )
       .nextOption()
-      .getOrElse(s"$$$digits")
 
   private def parameter(value: Php, language: String): String = value match
     case Php.Entries(all) =>
       all.headOption match
         case Some((key, number)) if Exchange.keyText(key) == "num" =>
+          machine.meter.steps(Meter.StepsOfWords)
           page.language(language).number(read(Uri.written(number)), isGrouped = true)
         case Some((_, raw)) => read(Uri.written(raw))
         case None           => ""

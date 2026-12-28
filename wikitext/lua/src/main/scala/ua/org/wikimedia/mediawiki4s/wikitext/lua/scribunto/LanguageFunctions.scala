@@ -177,6 +177,7 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
             !all.exists((key, value) => Exchange.keyText(key) == "noCommafy" && !isEmpty(value))
           case _ => true
       case other => failType("formatNum", Second, "table", other)
+    machine.meter.steps(Meter.StepsOfWords)
     text(page.language(code).number(Exchange.written(number), isGrouped))
 
   /** What PHP takes for nothing. */
@@ -187,15 +188,18 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
     case Php.Entries(all)                           => all.isEmpty
     case _                                          => false
 
-  private def numberIn(code: String, call: Arguments): Value = call(1) match
-    case number: Num     => text(page.language(code).read(Exchange.written(number.value)))
-    case text: LuaString => exchange.text(page.language(code).read(read(text)))
-    case _               => Nil
+  private def numberIn(code: String, call: Arguments): Value =
+    machine.meter.steps(Meter.StepsOfWords)
+    call(1) match
+      case number: Num     => text(page.language(code).read(Exchange.written(number.value)))
+      case text: LuaString => exchange.text(page.language(code).read(read(text)))
+      case _               => Nil
 
   private def plural(code: String, call: Arguments): Value =
     val number = exchange
       .number("convertPlural", call, 1)
       .getOrElse(failType("convertPlural", 1, "number", call(1)))
+    machine.meter.steps(Meter.StepsOfWords)
     text(page.language(code).plural(Exchange.written(number), forms(call)))
 
   /** The forms of a word: the arguments from the second on, or the entries of a table there. */
@@ -223,6 +227,7 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
       case Nil         => false
       case truth: Bool => truth eq Bool.True
       case other       => failType("formatDate", Third, "boolean", other)
+    machine.meter.steps(Meter.StepsOfWords)
     page.language(code).time(format, date, isLocal) match
       case Right(written)           => text(written)
       case Left(TimeFault.TooSmall) => fail("mw.language:formatDate() only supports years from 0")

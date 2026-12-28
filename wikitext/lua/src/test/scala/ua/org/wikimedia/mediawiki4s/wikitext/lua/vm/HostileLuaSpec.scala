@@ -19,8 +19,10 @@ import SavedChunk.Answer
   */
 class HostileLuaSpec extends AnyFlatSpec, Matchers:
 
-  /** Far more than any needs, and far less than one that is not stopped. */
-  private val Most = Duration.ofSeconds(15)
+  /** Far more than any needs, which is about a second alone and was 15 beside the whole build's
+    * tests, while one that is not stopped never ends.
+    */
+  private val Most = Duration.ofMinutes(1)
 
   private def stopped(programs: Vector[String], limits: LuaLimits, by: Answer): Assertion =
     programs.map { program =>

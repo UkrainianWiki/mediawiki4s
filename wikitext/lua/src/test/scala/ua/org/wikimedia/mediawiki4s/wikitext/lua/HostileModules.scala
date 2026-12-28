@@ -79,8 +79,50 @@ object HostileModules:
     Other + "require(o)",
     Other + "mw.loadData(o)",
     "error((':1: '):rep(5e5) .. '\\n\\nx', 0)",
-    "mw.html.create('div'):attr('a', s):css('b', s)"
+    "mw.html.create('div'):attr('a', s):css('b', s)",
+    "mw.message.newRawMessage(s):plain()",
+    "mw.message.newRawMessage('$1', s):plain()",
+    "mw.message.newRawMessage(('$1'):rep(3e3), ('x'):rep(3e3)):plain()",
+    "mw.message.newRawMessage('$' .. ('1'):rep(1e6), 'x'):plain()",
+    "mw.message.newRawMessage(('$1 '):rep(5e5), 'x'):plain()",
+    "mw.message.newRawMessage(s):isBlank()",
+    "mw.message.new(s):exists()",
+    "mw.title.new(s)",
+    "mw.title.makeTitle('', s)",
+    "mw.title.makeTitle('', 'A', s)",
+    "mw.title.new('A'):fullUrl(s)",
+    "mw.title.new('A'):fullUrl(t)",
+    "mw.title.newBatch({s}):getTitles()",
+    "mw.title.newBatch(t):getTitles()",
+    "mw.title.new('A'):getContent()",
+    "return mw.title.new('A').isRedirect",
+    "mw.language.isValidCode(s)",
+    "mw.language.fetchLanguageName(s)",
+    "mw.language.fetchLanguageNames('uk', 'all')",
+    "mw.language.getFallbacksFor(s)",
+    "mw.language.new('uk'):uc(s)",
+    "mw.language.new('uk'):lcfirst(s)",
+    "mw.language.new('uk'):caseFold(s)",
+    "mw.language.new('uk'):parseFormattedNumber(s)",
+    "mw.language.new('uk'):formatDate(s)",
+    "mw.language.new('uk'):formatDate(('F'):rep(1000), '2020-01-01')",
+    "mw.language.new('uk'):formatDate('Y', s)",
+    "mw.language.new('uk'):plural(1, s)",
+    "mw.language.new('uk'):plural(1, t)",
+    "mw.language.new('uk'):grammar('genitive', s)",
+    "return mw.site.namespaces[s]"
   ).map(forever) :+ "error((':1: '):rep(5e5) .. '\\n\\nx', 0)"
+
+  /** Calls with short arguments, a hundred thousand of which take far longer than 0.2 s. */
+  val Short: Vector[String] = Vector(
+    "l:formatNum(123456789.123)",
+    "l:parseFormattedNumber('123 456,5')",
+    "l:formatDate('F', '2020-01-01')",
+    "l:plural(i, 'a', 'b')",
+    "l:grammar('genitive', 'Вікіпедія')",
+    "mw.message.numParam(5) mw.message.newRawMessage('$1', mw.message.numParam(1234567)):plain()",
+    "mw.title.new('A' .. i)"
+  )
 
   /** A table that gives a value again and again, but none when it is asked for the first time: the
     * Lua of `mw.text.jsonEncode` goes through a table before the host does.
@@ -100,6 +142,7 @@ object HostileModules:
   private val Tables = pairs("{}")
 
   val Large: Vector[String] = Vector(
+    "mw.message.newRawMessage(('$1'):rep(2e5), ('x'):rep(2e5)):plain()",
     "local i = mw.svg.new() for n = 1, 20 do i:setAttribute('a' .. n, ('&'):rep(1e6)) end i:toString()",
     "for i = 1, 1200 do frame:preprocess(('x'):rep(2e6) .. i) end",
     "for i = 1, 90 do frame:newChild{args = {('x'):rep(2e6) .. i}} end",

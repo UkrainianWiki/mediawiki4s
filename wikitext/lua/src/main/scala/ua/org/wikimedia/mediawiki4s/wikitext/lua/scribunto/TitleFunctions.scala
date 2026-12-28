@@ -140,8 +140,11 @@ private[lua] final class TitleFunctions(
       exchange.library(
         "__index" -> (call =>
           Array(call(Second) match
-            case key: LuaString => later(title, key.utf8)
-            case _              => Nil)
+            case key: LuaString =>
+              val value = later(title, key.utf8)
+              if value ne Nil then made.set(key, value)
+              value
+            case _ => Nil)
         )
       )
     )
@@ -270,7 +273,10 @@ private[lua] final class TitleFunctions(
               s"bad argument #$number to '$Batch title list' " +
                 s"(string expected, got ${other.kind})"
             )
-        title.foreach(title => made.set(Num(number), about(title)))
+        // A title that is looked up now is made anew of its name alone
+        title.foreach: title =>
+          val isNew = isOfPages(title) && !asked(titles.format(title))
+          made.set(Num(number), about(if isNew then title.copy(fragment = None) else title))
         title.filter(title => isOfPages(title) && !asked(titles.format(title)))
     looked.grouped(TitlesOfQuestion).foreach(_ => countExpensive())
     asked ++= looked.map(titles.format)

@@ -308,6 +308,8 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
     * of a walk. It is made only when this one has other keys than at the last copy.
     */
   def layout(): Layout =
+    // They are all looked at, also those without a value
+    meter.steps(array.length.toLong + keys.length)
     copied
       .filter(isLaidOut)
       .getOrElse:
