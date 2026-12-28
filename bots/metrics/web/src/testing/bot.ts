@@ -25,7 +25,24 @@ const budgetNone = {
   ours: { programmes: [], directions: [] },
   activities: [],
   files: [],
-  problems: []
+  problems: [],
+  tables: { version: '', files: [], filesProblem: null, toSaveAgain: [], chosen: [], problem: null },
+  unused: [],
+  uncounted: {
+    paid: { rows: 0, sums: [], unsummed: 0 },
+    received: { rows: 0, sums: [], unsummed: 0 }
+  },
+  ways: [],
+  repeated: [],
+  allSpent: null,
+  rates: [],
+  ratesNeeded: [],
+  proposedRates: [],
+  pairs: [],
+  payments: { version: '', noGrant: null, withoutPayment: 0, otherNumber: 0, gone: 0 },
+  joined: [],
+  categories: { version: '', all: [], unknown: [], offered: [] },
+  byCategory: []
 }
 
 /** A request as the bot got it: the method with the address, and the body. */

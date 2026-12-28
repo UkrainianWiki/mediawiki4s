@@ -1,0 +1,18 @@
+{
+  "from": {
+    "granted": "350.0",
+    "left": {
+      "amount": "0.0",
+      "atMost": true
+    },
+    "over": false
+  },
+  "to": {
+    "granted": "450.5",
+    "left": {
+      "amount": "450.5",
+      "atMost": true
+    },
+    "over": false
+  }
+}

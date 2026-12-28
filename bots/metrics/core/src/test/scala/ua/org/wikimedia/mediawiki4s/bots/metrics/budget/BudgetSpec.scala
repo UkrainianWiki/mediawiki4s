@@ -145,7 +145,12 @@ class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputF
     val texts = Map(
       BudgetFile.Funds -> Budget.writeFunds(Whole.funds),
       BudgetFile.Lines -> Budget.write(Whole.lines),
-      BudgetFile.Sources -> Budget.writeSources(Whole.sources)
+      BudgetFile.Sources -> Budget.writeSources(Whole.sources),
+      BudgetFile.LocalRates -> Rates.write(Rates.Empty),
+      BudgetFile.LinePairs -> LinePair.write(Vector.empty),
+      BudgetFile.Moves -> Move.write(Vector.empty),
+      BudgetFile.Payments -> PaymentChoice.write(Vector.empty),
+      BudgetFile.Categories -> Category.write(Vector.empty)
     )
     Budget.of(of => Right(Some(texts(of).getBytes(UTF_8))), Ours, Activities).value shouldBe Whole
     Budget.of(_ => Right(None), Ours, Activities).value shouldBe Budget.Empty

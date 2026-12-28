@@ -93,10 +93,12 @@
   "changed": [],
   "sourcesOnly": 0,
   "gone": [],
+  "staying": [],
   "reworded": [],
   "leavesGranted": false,
   "grantedDiffers": [],
   "revenues": 1,
   "notRead": [],
-  "notes": []
+  "notes": [],
+  "proposedRate": null
 }

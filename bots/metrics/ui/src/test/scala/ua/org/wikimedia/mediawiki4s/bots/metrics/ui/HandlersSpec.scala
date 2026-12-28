@@ -1539,6 +1539,7 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
     val without = files(_ => ())
     without.keySet should contain allOf ("report.json", "report.wiki", "totals.tsv")
     files(of => BudgetFixture.kept(of.dir, 2025)) shouldBe without
+    files(of => BudgetFixture.spent(of.dir, 2025)) shouldBe without
     // A table that does not read says nothing to a count either.
     files(_.file("budget/lines.tsv", "Example prizes\t123.45"): Unit) shouldBe without
   }
@@ -1567,7 +1568,14 @@ class HandlersSpec extends AnyFlatSpec with Matchers with Eventually with InputF
         Method.Post -> "api/runs",
         Method.Post -> "api/runs/current/stop",
         Method.Put -> Decisions,
-        Method.Post -> Restore
+        Method.Post -> Restore,
+        Method.Post -> "api/budget/expenses/headings",
+        Method.Put -> "api/budget/expenses",
+        Method.Put -> "api/budget/expense-lines",
+        Method.Put -> "api/budget/rates",
+        Method.Put -> "api/budget/payments",
+        Method.Post -> "api/budget/moves",
+        Method.Post -> "api/budget/moves/remove"
       )
     do
       for contentType <- Vector(Some("text/plain"), None) do

@@ -40,6 +40,12 @@ private[budget] object CellAmount:
   private val Points = """-?[0-9]{1,3}(?:(?:\.[0-9]{3})+,[0-9]+|(?:\.[0-9]{3}){2,})""".r
   private val Spaces = """-?[0-9]{1,3}(?: [0-9]{3})+(?:[.,][0-9]+)?""".r
 
+  /** The most digits that a number has before its point, and after it. */
+  private val MostDigits = 20
+
+  /** A number of so many digits, with the marks between its thousands and a sign. */
+  private val MostWritten = 64
+
   private val Sign: Regex = """^[$€£₴] ?| ?[$€£₴]$""".r
 
   /** The sum of the cell `at`, in a column of this `currency`. */
@@ -52,14 +58,22 @@ private[budget] object CellAmount:
       Unclear(Reason.NotAmount)
     else read(sheet.text(at), currency).fold(Unclear(Reason.NotAmount))(Sum(_))
 
-  /** The number that a text is, alone or beside a sign of money or the code of its `currency`. */
+  /** The number that a text is, alone or beside a sign of money or the code of its `currency`. One
+    * of more than [[MostDigits]] digits on a side of its point is none.
+    */
   def read(text: String, currency: Option[String]): Option[BigDecimal] =
     val line = PublishedText.line(text).replace('−', '-')
     val bare = currency.fold(line)(code => line.stripPrefix(code).stripSuffix(code).trim)
-    Sign.replaceAllIn(bare, "") match
-      case plain @ Plain()        => Some(BigDecimal(plain))
-      case comma @ DecimalComma() => Some(BigDecimal(comma.replace(',', '.')))
-      case commas @ Commas()      => Some(BigDecimal(commas.replace(",", "")))
-      case points @ Points()      => Some(BigDecimal(points.replace(".", "").replace(',', '.')))
-      case spaces @ Spaces()      => Some(BigDecimal(spaces.replace(" ", "").replace(',', '.')))
+    Some(Sign.replaceAllIn(bare, "")).filter(_.length <= MostWritten).flatMap {
+      case plain @ Plain()        => bounded(plain)
+      case comma @ DecimalComma() => bounded(comma.replace(',', '.'))
+      case commas @ Commas()      => bounded(commas.replace(",", ""))
+      case points @ Points()      => bounded(points.replace(".", "").replace(',', '.'))
+      case spaces @ Spaces()      => bounded(spaces.replace(" ", "").replace(',', '.'))
       case _                      => None
+    }
+
+  private def bounded(number: String): Option[BigDecimal] =
+    val whole = number.stripPrefix("-").takeWhile(_ != '.')
+    val decimals = number.dropWhile(_ != '.').drop(1)
+    Option.when(whole.length <= MostDigits && decimals.length <= MostDigits)(BigDecimal(number))
