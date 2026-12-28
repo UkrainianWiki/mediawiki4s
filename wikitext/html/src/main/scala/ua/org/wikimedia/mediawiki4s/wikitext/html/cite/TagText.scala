@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.cite
 import java.util.Arrays
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Marks, Tag}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.TextPrint
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText.Part
 
 /** Wikitext put together from the texts of tags and what stands between them. */
@@ -13,6 +14,16 @@ final private[html] case class TagText(parts: Vector[Part]):
   lazy val text: String = parts.map(_.text).mkString
 
   lazy val hasMarks: Boolean = parts.exists(_.text.contains(Marks.Prefix))
+
+  // One thread reads one page.
+  private var print = Option.empty[TextPrint] // scalafix:ok DisableSyntax.var
+
+  /** Its print, which `make` gives the first time. */
+  def printed(make: => TextPrint): TextPrint =
+    print.getOrElse:
+      val made = make
+      print = Some(made)
+      made
 
   private lazy val starts: Array[Int] = parts.scanLeft(0)(_ + _.text.length).toArray
 

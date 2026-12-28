@@ -7,14 +7,14 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Limits, Marks, No
 
 /** The HTML that was set aside behind marks, so that no step of the parser reads it (`StripState`).
   * It is put back in two times: that of `<nowiki>` last. `known` has that of the tags that were
-  * read while the page was expanded.
+  * read while the page was expanded, which may be long and is made only where it is put.
   */
 final private[html] class SetAside(
     marks: Marks,
     limits: Limits,
     notices: Notices,
     attributes: AttributeFilter,
-    known: Tag => Option[String]
+    known: Tag => Option[() => String]
 ):
 
   private val core = CoreTags(attributes, marks.replaced(_)(_ => Some("")), marks.source)
@@ -37,28 +37,29 @@ final private[html] class SetAside(
   /** Like MediaWiki it stops at what is too deep in one another, or too much together. */
   private def putBack(text: String, isLast: Boolean, depth: Int): String =
     marks.replaced(text): held =>
-      Some(htmlOf(held))
-        .filter(_.isLast == isLast)
-        .map: found =>
+      htmlOf(held, isLast)
+        .map: made =>
           if depth >= limits.unstripDepth then
             notice("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
           else if bytes > limits.unstripBytes then tooMuch
           else
-            bytes += Escaping.bytes(found.html)
+            val html = made()
+            bytes += Escaping.bytes(html)
             if bytes > limits.unstripBytes then tooMuch
-            else putBack(found.html, isLast, depth + 1)
+            else putBack(html, isLast, depth + 1)
 
   /** What is too much once stays so: nothing after that is measured. */
   private def tooMuch: String = notice("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
-  private def htmlOf(held: Held): TagHtml = held match
-    case Held.OfTag(tag)   => htmlOf(tag)
-    case Held.OfItem(html) => TagHtml(html, isLast = false)
-
-  private def htmlOf(tag: Tag): TagHtml =
-    known(tag) match
-      case Some(html) => TagHtml(html, isLast = false)
-      case None       => made.getOrElseUpdate(tag, core.html(tag))
+  /** What gives the HTML of `held`, when it is put back at this time. */
+  private def htmlOf(held: Held, isLast: Boolean): Option[() => String] = held match
+    case Held.OfItem(html) => Option.unless(isLast)(() => html)
+    case Held.OfTag(tag)   =>
+      known(tag) match
+        case Some(html) => Option.unless(isLast)(html)
+        case None       =>
+          val found = made.getOrElseUpdate(tag, core.html(tag))
+          Option.when(found.isLast == isLast)(() => found.html)
 
   private def notice(key: String, limit: Long, name: String): String =
     limitsPassed += name

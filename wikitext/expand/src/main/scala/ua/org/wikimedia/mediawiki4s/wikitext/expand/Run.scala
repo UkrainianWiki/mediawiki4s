@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
-import java.util.IdentityHashMap
 
 import scala.collection.mutable
 
@@ -58,8 +57,8 @@ private[expand] final class Run(
       begun = Some(made)
       made
 
-  /** The calls that gave the tags, by the tags themselves: two may be equal. */
-  private val places = IdentityHashMap[Tag, Span]
+  /** The calls that gave the tags. */
+  private val places = ByIdentity[Span]
 
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
@@ -83,6 +82,9 @@ private[expand] final class Run(
   private var readsTime = false
   private var isInCall = false
   private var begun: Option[Scripts] = None
+
+  /** The messages of Cite whose own text is not known, each told once. */
+  private var lacking = Set.empty[String]
   // scalafix:on DisableSyntax.var
 
   /** Expands the page; `reader` is told of its tags. */
@@ -171,7 +173,7 @@ private[expand] final class Run(
   def attempt(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
     val from = out.length
     val (made, before) = (marks.size, facts)
-    val known = problems.size
+    val (known, read, lacked) = (problems.size, places.size, lacking)
     val forget = tags.undo()
     val wasInCall = isInCall
     isInCall = true
@@ -182,7 +184,9 @@ private[expand] final class Run(
       case unsupported: Unsupported =>
         out.setLength(from)
         marks.cutTo(made)
+        places.cutTo(read)
         forget()
+        lacking = lacked
         begun.foreach(_.giveUp())
         facts = before
         told --= problems.iterator.drop(known)
@@ -194,7 +198,7 @@ private[expand] final class Run(
 
   /** Tells the reader of `tag`, and whether it must be made again at each call. */
   def reads(tag: Tag): Boolean =
-    places.put(tag, call): Unit
+    places.put(tag, call)
     tags.read(tag)
 
   /** Runs `body` for a text that is not written where the page is read now, which it is given. */
@@ -210,7 +214,7 @@ private[expand] final class Run(
     * the call that gave `tag`, whose place this gives.
     */
   def standsIn(tag: Option[Tag], outer: Span): Span =
-    call = tag.flatMap(one => Option(places.get(one))).getOrElse(outer)
+    call = tag.flatMap(places.get).getOrElse(outer)
     call
 
   /** Tells that what follows stands in `node` of the page, which is no call. */
@@ -231,10 +235,10 @@ private[expand] final class Run(
     */
   def message(key: String, values: String*): String =
     val own = site.messages.get(key)
-    if own.isEmpty && lacking.add(key) then note(Kind.MessageNotKnown(key))
+    if own.isEmpty && !lacking(key) then
+      lacking += key
+      note(Kind.MessageNotKnown(key))
     Notices.filled(own.getOrElse(CiteMessages.English(key)), values*)
-
-  private val lacking = mutable.HashSet.empty[String]
 
   /** The wiki's own word for `key`, `other` when it is not known. */
   def word(key: String, other: String): String =
