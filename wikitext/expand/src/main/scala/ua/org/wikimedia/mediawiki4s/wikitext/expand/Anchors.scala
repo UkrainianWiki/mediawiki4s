@@ -54,7 +54,7 @@ private[wikitext] object Anchors:
   /** `text` without its links, its bold and italic, and its tags (`Parser::stripSectionName`). */
   private def plain(text: String, protocols: Protocols): String =
     val withoutLinks = Link.replaceAllIn(Piped.replaceAllIn(text, "$2"), "$1")
-    withoutTags(Quotes.asTags(protocols.withoutLinks(withoutLinks)))
+    withoutTags(Quotes.html(protocols.withoutLinks(withoutLinks)))
 
   private val Piped = """\[\[:?([^\[|]+)\|([^\[]+)\]\]""".r
   private val Link = """\[\[:?([^\[]+)\|?\]\]""".r
