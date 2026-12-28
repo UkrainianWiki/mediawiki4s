@@ -69,7 +69,7 @@ describe('a fix', () => {
     list.set(first!.key, 'name', 'Chapel')
     list.apply(offers(1).slice(0, 1))
     list.set(second!.key, 'town', 'U')
-    list.add(second!.key, 0)
+    list.set(list.add(second!.key, 0)!, 'name', 'Barn')
     expect(list.diff()).toContain('Chapel')
     expect(list.diff()).toContain('| name = Mill\n| town = U')
     expect(list.count.value).toBe(4)

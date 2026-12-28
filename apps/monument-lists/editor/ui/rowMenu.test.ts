@@ -85,7 +85,8 @@ describe('the menu of a row', () => {
     expect(names(editor)).toEqual(['Mill', '', 'Barn', 'Kiln'])
     expect(focused().closest('[data-key]')).toBe(rows(editor)[1]!.element)
     expect(focused().getAttribute('data-col')).toBe('1')
-    expect(changes(editor)).toBe('1 change')
+    // Nothing to save until something is written in it.
+    expect(changes(editor)).toBe('')
   })
 
   test('adds a row at the end of the section', async () => {
