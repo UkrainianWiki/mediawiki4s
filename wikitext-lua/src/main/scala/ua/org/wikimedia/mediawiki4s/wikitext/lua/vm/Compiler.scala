@@ -2,6 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.parser.*
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{ChunkName, LuaString}
+
 /** Makes of a function as it is written one that runs. */
 private[lua] final class Compiler(chunk: ChunkName):
   import Compiler.*

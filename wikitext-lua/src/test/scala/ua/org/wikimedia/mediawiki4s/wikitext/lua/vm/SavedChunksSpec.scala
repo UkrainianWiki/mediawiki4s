@@ -3,10 +3,11 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 import java.time.Instant
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 
 import SavedChunk.Answer
 
@@ -46,7 +47,7 @@ class SavedChunksSpec extends AnyFlatSpec with Matchers:
   }
 
   "A trace" should "have the name of a chunk as it is" in {
-    val chunk = SyntaxReader.read(LuaString.of("return debug.traceback()"), "= test")
+    val chunk = Chunk.read(LuaString.of("return debug.traceback()"), "= test")
     val machine = Machine(Meter(LuaLimits.Default))
     Libraries.open(machine, () => Instant.EPOCH)
     val results = machine.call(

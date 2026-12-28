@@ -5,7 +5,9 @@ import java.util.concurrent.{Callable, ConcurrentHashMap, ExecutionException, Fu
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Scripting, Scripts}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Chunk, LuaError, LuaString, SyntaxReader}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.ScriptRun
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaError, LuaString}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
 
 import LuaModules.*
 
@@ -43,7 +45,7 @@ final class LuaModules private (limits: LuaLimits, absent: Set[String]) extends 
     Option(chunks.get(name))
       .filter(_.text == text)
       .getOrElse:
-        val written = Written(text, SyntaxReader.read(LuaString.of(text), s"=$name"))
+        val written = Written(text, Chunk.read(LuaString.of(text), s"=$name"))
         chunks.put(name, written)
         written
       .chunk

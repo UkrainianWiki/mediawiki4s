@@ -1,0 +1,275 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
+
+import scala.annotation.unused
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Value}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.*
+
+import Host.*
+
+/** Scribunto's Lua files on `machine`, and the functions that they ask of MediaWiki. A library that
+  * is not here stops the module that looks for it, but for those `absent` from the wiki too.
+  */
+private[lua] final class Host(
+    page: ScriptPage,
+    machine: Machine,
+    pages: ModulePages,
+    absent: Set[String]
+):
+
+  private val exchange = Exchange(machine)
+  import exchange.{fail, field, library, set}
+  export exchange.text
+
+  private val ustring = Ustring(exchange)
+  private val texts = TextFunctions(page, exchange)
+  private val uri = Uri(page, exchange)
+  private val hash = Hash(exchange)
+  private val svg = Svg(page, exchange)
+
+  /** The frames of the running module. */
+  val frames: Frames = Frames(page, machine.meter, fail)
+
+  machine.holder = Some: live =>
+    frames.addTo(live)
+    ustring.addTo(live)
+
+  /** `mw.executeModule`, which runs a function of a module. */
+  val execute: Value = setUp()
+
+  /** Loads the files. */
+  private def setUp(): Value =
+    runFile(LuaFiles.Init): Unit
+    copyHere()
+    offer(
+      "loadPackage" -> (call => Array(loadPackage(string(call, 1)))),
+      "loadPHPLibrary" -> (_ => none),
+      "frameExists" -> (call => Array(Bool(frames.isKnown(string(call, 1))))),
+      "newChildFrame" -> newChildFrame,
+      "getExpandedArgument" -> (call =>
+        frames
+          .argument(string(call, 1), string(call, Second))
+          .fold(none)(value => Array(text(value)))
+      ),
+      "getAllExpandedArguments" -> (call => Array(tableOf(frames.arguments(string(call, 1))))),
+      "expandTemplate" -> (call =>
+        Array(
+          text(frames.template(string(call, 1), string(call, Second), entries(call, Third)))
+        )
+      ),
+      "callParserFunction" -> (call =>
+        Array(
+          text(frames.function(string(call, 1), string(call, Second), entries(call, Third)))
+        )
+      ),
+      "preprocess" -> (call =>
+        exchange.parsing(call.text(Second))
+        Array(text(frames.preprocess(string(call, 1), call.text(Second))))
+      ),
+      "incrementExpensiveFunctionCount" -> countExpensive,
+      "isSubsting" -> (_ => Array(Bool.False)),
+      "getFrameTitle" -> (call => Array(text(frames.titleOf(string(call, 1))))),
+      "setTTL" -> (_ => none),
+      "addWarning" -> addWarning,
+      "loadJsonData" -> (call => Array(loadJsonData(string(call, 1))))
+    )
+    val mw = runFile(LuaFiles.Mw) match
+      case table: LuaTable => table
+      case other           => sys.error(other.kind)
+    val options = LuaTable(machine.meter, 0, 0)
+    machine.call(field(mw, "setupInterface"), Array(options)): Unit
+    setUpLibrary(LuaFiles.Ustring, ustring.functions, ustring.options)
+    addToString(mw)
+    setUpLibrary(LuaFiles.Text, texts.functions, texts.options)
+    setUpLibrary(LuaFiles.Uri, uri.functions, uri.options)
+    setUpLibrary(
+      LuaFiles.Html,
+      Vector.empty,
+      exchange.table(
+        "uniqPrefix" -> LuaString.of(ScriptPage.MarkStart),
+        "uniqSuffix" -> LuaString.of(ScriptPage.MarkEnd)
+      )
+    )
+    setUpLibrary(LuaFiles.Hash, hash.functions, exchange.table())
+    setUpLibrary(LuaFiles.Svg, svg.functions, svg.options)
+    val extensions = LuaTable(machine.meter, 0, 0)
+    set(extensions, "ParserFunctions", library("expr" -> expression))
+    set(mw, "ext", extensions)
+    watch(extensions, "mw.ext", _ => true)
+    watch(mw, "mw", Elsewhere)
+    field(mw, "executeModule")
+
+  /** `("ї"):uupper()`. */
+  private def addToString(mw: LuaTable): Unit =
+    (field(machine.globals, "string"), field(mw, "ustring")) match
+      case (string: LuaTable, ustring: LuaTable) =>
+        set(string, "uupper", field(ustring, "upper"))
+        set(string, "ulower", field(ustring, "lower"))
+      case _ => ()
+
+  private def runFile(name: String): Value =
+    val chunk = LuaFiles.required(name).getOrElse(sys.error(name))
+    machine.call(machine.load(chunk, machine.globals), none).headOption.getOrElse(Nil)
+
+  /** Puts [[TableCopy]] before `mw.clone`, which is left what that cannot do. */
+  private def copyHere(): Unit =
+    field(machine.globals, "mw") match
+      case mw: LuaTable =>
+        val clone = field(mw, "clone")
+        set(
+          mw,
+          "clone",
+          LuaFunction.holding(machine, Array(clone)): call =>
+            call(1) match
+              case table: LuaTable =>
+                TableCopy
+                  .of(table, machine)
+                  .fold(machine.invoke(clone, Array(table)))(Array(_))
+              case other => Array(other)
+        )
+      case _ => ()
+
+  /** Gives the next file its `mw_interface`. */
+  private def offer(functions: (String, Arguments => Array[Value])*): Unit =
+    set(machine.globals, "mw_interface", library(exchange.counted(functions)*))
+
+  /** Runs the file `name`, which makes a library of these functions. */
+  private def setUpLibrary(
+      name: String,
+      functions: Seq[(String, Arguments => Array[Value])],
+      options: LuaTable
+  ): Unit =
+    offer(functions*)
+    runFile(name) match
+      case library: LuaTable =>
+        machine.call(field(library, "setupInterface"), Array(options)): Unit
+      case other => sys.error(other.kind)
+
+  /** Stops the module that asks `table`, called `name`, for a library that is only on a wiki. */
+  private def watch(table: LuaTable, name: String, isMissing: String => Boolean): Unit =
+    table.metatable = Some(
+      library("__index" -> (call =>
+        call(Second) match
+          case key: LuaString if isMissing(key.utf8) => refuse(s"$name.${key.utf8}")
+          case _                                     => ()
+        Array(Nil)
+      ))
+    )
+
+  /** Stops at the library `name`, unless the wiki does not have it either. */
+  private def refuse(name: String): Unit =
+    val isAbsent = absent.exists(library => name == library || name.startsWith(s"$library."))
+    if !isAbsent then throw Unsupported(Kind.NoLuaLibrary(name))
+
+  // What the files ask of the host
+
+  private def loadPackage(name: String): Value =
+    LuaFiles.required(name) match
+      case Some(chunk) => machine.load(chunk, machine.globals)
+      case None        =>
+        if name.startsWith("mw.") && isElsewhere(name.stripPrefix("mw.")) then refuse(name)
+        page.titles.read(name).filter(pages.isModule).flatMap(pages.module) match
+          case None               => Nil
+          case Some(Right(chunk)) => machine.load(chunk, machine.globals)
+          case Some(Left(error))  =>
+            fail(error.getMessage match
+              case Placed(_, _, message) => message
+              case message               => message)
+
+  /** Whether `name` is one of these libraries or a part of one. */
+  private def isElsewhere(name: String): Boolean =
+    val library = name.takeWhile(_ != '.')
+    Elsewhere(library) || library == "ext" && library != name
+
+  private def newChildFrame(call: Arguments): Array[Value] =
+    val title = call(Second) match
+      case text: LuaString => Some(Utf8.repaired(text))
+      case _               => None
+    Array(text(frames.child(string(call, 1), title, entries(call, Third))))
+
+  /** A preview alone shows the warning. */
+  private def addWarning(call: Arguments): Array[Value] =
+    if call(1).kind != "string" then fail("bad argument #1 to 'addWarning' (string expected)")
+    none
+
+  private def countExpensive(@unused call: Arguments): Array[Value] =
+    askExpensive()
+    none
+
+  private def askExpensive(): Unit =
+    if !page.expensive() then fail("too many expensive function calls")
+
+  private def loadJsonData(name: String): Value =
+    askExpensive()
+    val written = pages
+      .json(name)
+      .getOrElse(fail(s"bad argument #1 to 'mw.loadJsonData' ('$name' is not a valid JSON page)"))
+    val source = LuaString.of(written)
+    exchange.parsing(source)
+    Json
+      .read(source, exchange.holding())
+      .fold(_ => Nil, value => exchange.toLua(TextFunctions.forLua(value)))
+
+  private def expression(call: Arguments): Array[Value] = call(1) match
+    case text: LuaString =>
+      exchange.parsing(text)
+      Array(page.expression(Utf8.repaired(text)).fold(fail(""))(this.text))
+    case other =>
+      fail(
+        "bad argument #1 to 'mw.ext.ParserFunctions.expr' " +
+          s"(string expected, got ${other.kind})"
+      )
+
+  // Values
+
+  private def none: Array[Value] = Array.empty
+
+  private def string(call: Arguments, number: Int): String =
+    val text = call.text(number)
+    exchange.parsing(text)
+    Utf8.repaired(text)
+
+  /** The texts of a table. When one of them is not UTF-8, all are cleaned. */
+  private def entries(call: Arguments, number: Int): Vector[(PhpArray.Key, String)] =
+    val all = exchange.toPhp(call.table(number)) match
+      case Php.Entries(all) => all
+      case _                => Vector.empty
+    machine.meter.steps(all.size.toLong * Meter.StepsOfParsing)
+    all.foreach:
+      case (_, Php.Text(value)) => exchange.parsing(value)
+      case _                    => ()
+    val areValid = all.forall:
+      case (key, Php.Text(value)) =>
+        Utf8.isValid(value) && (key match
+          case name: LuaString => Utf8.isValid(name)
+          case _               => true)
+      case _ => true
+    val read = if areValid then Utf8.repaired else Utf8.cleaned
+    all.collect:
+      case (key: Long, Php.Text(value))      => key -> read(value)
+      case (key: LuaString, Php.Text(value)) => read(key) -> read(value)
+
+  private def tableOf(entries: Vector[(PhpArray.Key, String)]): LuaTable =
+    val table = LuaTable(machine.meter, 0, 0)
+    machine.hold(table)
+    entries.foreach((key, value) => table.set(PhpArray.valueOf(key), text(value)))
+    machine.release()
+    table
+
+private object Host:
+
+  /** The numbers of arguments. */
+  private val Second = 2
+  private val Third = 3
+
+  /** Libraries of `mw` that a module may look for and that are not here. */
+  private val Elsewhere = Set(
+    "wikibase",
+    "smw",
+    "site",
+    "language",
+    "message",
+    "title"
+  )

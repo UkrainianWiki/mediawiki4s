@@ -2,6 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 import java.util.Arrays
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.parser.{Name, Relation, Term}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
+
 /** An expression, ready to run. Frequent shapes have a class each, since Java makes the best of a
   * class whose fields never change their kind.
   */
