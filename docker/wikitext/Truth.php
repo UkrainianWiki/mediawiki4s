@@ -15,6 +15,7 @@
 //            to show that it sets, null for none
 //   expand-site  {"query","messages","time","zone"}: what the wiki tells of itself, as
 //            `meta=siteinfo` does, the texts of MESSAGES, and the time at which `expand` runs
+//   tidy     {"id","html","tidied"}: HTML with its badly nested tags repaired (Tidy)
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
@@ -90,7 +91,7 @@ class Truth extends Maintenance {
             $this->write(MW_VERSION);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
-        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand'])) {
+        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy'])) {
             $this->prepare();
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
@@ -149,6 +150,13 @@ class Truth extends Maintenance {
                 continue;
             }
             $id = $case['id'] ?? (string)$n;
+            if ($mode === 'tidy') {
+                $tidied = MediaWikiServices::getInstance()->getTidy()->tidy($case['html']);
+                $this->write($this->json(
+                    ['id' => $id, 'html' => $case['html'], 'tidied' => $tidied]
+                ));
+                continue;
+            }
             if ($mode !== 'links') {
                 $text = $case['text'];
                 $isTranscluded = $mode === 'transcluded';
