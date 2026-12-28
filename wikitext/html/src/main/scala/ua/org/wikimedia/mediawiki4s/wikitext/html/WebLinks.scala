@@ -10,6 +10,9 @@ final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: Link
 
   private val found = mutable.LinkedHashSet.empty[String]
 
+  /** The addresses that were counted, as they were given: a page repeats them. */
+  private val counted = mutable.HashSet.empty[String]
+
   /** The addresses outside the wiki, each once. */
   def addresses: Vector[String] = found.toVector
 
@@ -20,8 +23,9 @@ final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: Link
 
   /** Counts `address` among those that the page leads to. */
   def record(address: String): Unit =
-    val normal = WebAddress.normal(address)
-    if !WebAddress.isOf(site.general.server, normal) then found += normal
+    if counted.add(address) then
+      val normal = WebAddress.normal(address)
+      if !WebAddress.isOf(site.general.server, normal) then found += normal
 
   /** The link of a number, as of `RFC 1`, which is not among the page's links. */
   def ofNumber(address: String, inside: String, kind: String): String =

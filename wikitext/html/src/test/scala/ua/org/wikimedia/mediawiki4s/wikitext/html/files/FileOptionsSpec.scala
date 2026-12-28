@@ -1,9 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
+import scala.concurrent.duration.*
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.record.FileKind
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Soon
 import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlCases
 
 class FileOptionsSpec extends AnyFlatSpec with Matchers:
@@ -47,6 +50,29 @@ class FileOptionsSpec extends AnyFlatSpec with Matchers:
     FileSize.read("99999999999999999999") shouldBe Some(FileSize(Some(Long.MaxValue), None))
     for none <- Vector("", "x", "0", "0x0", "-5", "1.5", "a", "20 0") do
       withClue(none)(FileSize.read(none) shouldBe None)
+  }
+
+  it should "be read soon with many blanks, and with none that it cannot have" in {
+    val blanks = " " * 1_000_000
+    Soon.within(10.seconds):
+      FileSize.read(s"1${blanks}px$blanks") shouldBe Some(FileSize(Some(1), None))
+      FileSize.read(s"1x2$blanks") shouldBe Some(FileSize(Some(1), Some(2)))
+      FileSize.read(s"1x2${blanks}y") shouldBe None
+      FileSize.widthOf(s"1${blanks}y") shouldBe None
+  }
+
+  "The code of a language" should "have the form of one" in {
+    for code <- Vector("uk", "zh-Hant-TW", "sl-rozaj-1994", "de-a-ab-abc-x-a", "x-a", "en-GB-oed")
+    do withClue(code)(Languages.isTag(code) shouldBe true)
+    for code <- Vector("", "u", "uk-", "uk-a", "uk-x", "x", "uk-abcdefghi", "укр") do
+      withClue(code)(Languages.isTag(code) shouldBe false)
+  }
+
+  it should "be read however long it is" in {
+    for (start, part) <- Vector("x" -> "-a", "uk" -> "-abcde", "uk-a" -> "-ab", "uk" -> "-a-ab") do
+      withClue(s"$start$part"):
+        Languages.isTag(start + part * 200_000) shouldBe true
+        Languages.isTag(start + part * 200_000 + "-") shouldBe false
   }
 
   "The text of HTML" should "have no tags, and its codes read" in {

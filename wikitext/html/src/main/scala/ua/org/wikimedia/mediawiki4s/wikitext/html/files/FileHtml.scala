@@ -130,7 +130,9 @@ final private[html] class FileHtml(
   /** The width of a picture that is given none: narrower when it is `upright`, by tens. */
   private def usualWidth(options: FileOptions): Long =
     options.upright.fold(rules.defaultWidth.toLong): _ =>
-      val tens = BigDecimal(rules.defaultWidth * factor(options).toDouble / Ten)
+      // A number may be without an end (`1e999`).
+      val wide = (rules.defaultWidth * factor(options).toDouble).max(-Widest).min(Widest)
+      val tens = BigDecimal(wide / Ten)
       (tens.setScale(0, BigDecimal.RoundingMode.HALF_UP) * Ten).toLong
 
   /** The number of `upright` as it is written, that of the wiki when there is none. */
@@ -222,6 +224,9 @@ private[html] object FileHtml:
   /** `$wgThumbUpright`, how much narrower an `upright` picture is. */
   private val Upright = "0.75"
   private val Ten = 10
+
+  /** No picture is asked wider: more is as good as this. */
+  private val Widest = 1e9
 
   /** How wide a file under which its caption stands is when nothing tells it. */
   private val NoWidth = 180L

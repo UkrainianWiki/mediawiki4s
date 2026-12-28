@@ -23,8 +23,9 @@ object FileRepoInfo:
 
   /** Where the wiki has its files and in which sizes it shows them, for pages without a wiki
     * (`meta=filerepoinfo|siteinfo`, `siprop=general|defaultoptions`). No wiki tells in which widths
-    * it makes pictures (`$wgThumbnailSteps`): one whose pictures lie on a server of Wikimedia has
-    * those of Wikimedia, any other MediaWiki's own rules. Nor does one tell its page for uploads.
+    * it makes pictures (`$wgThumbnailSteps`): a place on the servers of Wikimedia, Commons for a
+    * wiki elsewhere too, has those of Wikimedia, any other one MediaWiki's own rules. Nor does a
+    * wiki tell its page for uploads.
     */
   def rules(): ApiCall[FileRules] =
     val props =
@@ -33,19 +34,21 @@ object FileRepoInfo:
       ApiRequest("query", ("meta" -> Multi(Seq("filerepoinfo", "siteinfo"))) +: props.toParams)
     ): response =>
       val places = repositories(response)
-      val isWikimedia = places.exists(place => OnWikimedia.findPrefixOf(place.thumbUrl).isDefined)
+      val isWikimedia = places.exists(place => place.isLocal && isOnWikimedia(place))
       FileRules(
-        repositories = places
-          .map(place => place.name -> FileRepository(place.url, place.thumbUrl))
-          .toMap,
+        repositories = places.map(place => place.name -> repositoryOf(place)).toMap,
         defaultWidth = defaultWidth(ujson.Obj(response.body("query").obj)),
-        widths = if isWikimedia then FileRules.WikimediaWidths else Vector.empty,
         largestDrawing =
           if isWikimedia then FileRules.WikimediaLargestDrawing else FileRules.LargestDrawing,
-        longestName =
-          if isWikimedia then FileRules.WikimediaLongestName else FileRules.LongestName,
         uploadPage = None
       )
+
+  private def repositoryOf(place: FileRepositoryInfo): FileRepository =
+    if isOnWikimedia(place) then FileRepository.ofWikimedia(place.url, place.thumbUrl)
+    else FileRepository(place.url, place.thumbUrl)
+
+  private def isOnWikimedia(place: FileRepositoryInfo): Boolean =
+    OnWikimedia.findPrefixOf(place.thumbUrl).isDefined
 
   private val OnWikimedia = """(?:https?:)?//[\w.-]+\.wikimedia\.org/""".r
 

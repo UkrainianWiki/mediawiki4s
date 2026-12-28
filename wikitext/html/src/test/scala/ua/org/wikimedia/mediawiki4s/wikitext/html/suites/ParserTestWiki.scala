@@ -107,9 +107,7 @@ object ParserTestWiki:
   private val fileRules = FileRules(
     Map("local" -> FileRepository(Images, s"$Images/thumb")),
     UsualWidth,
-    Vector.empty,
     FileRules.LargestDrawing,
-    FileRules.LongestName,
     None
   )
 

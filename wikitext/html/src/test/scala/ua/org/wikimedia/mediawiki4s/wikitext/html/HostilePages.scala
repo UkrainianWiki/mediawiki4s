@@ -97,6 +97,8 @@ object HostilePages:
     "[[Файл:Example.jpg|link=javascript:a|class=\"><b>|title]]",
     "[[Файл:Example.jpg|link=http://a.b\"onclick=\"a|\"onload=\"a]]",
     "[[Файл:Flag.svg|lang=\"><b>|thumb|upright=1e9|<b onclick=a>]]",
+    "[[Файл:Flag.svg|thumb|upright=1e999|lang=x-a-a]]",
+    "[[Файл:Example.jpg|thumb|upright=-1e999|a]]",
     "[[Файл:Example.jpg|thumb=Small.jpg\"><b>|99999999999999999999px]]",
     "[[Файл:Example.jpg|thumb|",
     "[[Медіа:Example.jpg|\"<b onclick=a>]]",

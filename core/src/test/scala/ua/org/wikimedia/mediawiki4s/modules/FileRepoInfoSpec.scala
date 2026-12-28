@@ -50,35 +50,43 @@ class FileRepoInfoSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
     read
 
+  private val Commons = FileRepository(
+    "//upload.wikimedia.org/wikipedia/commons",
+    "//thumb.wikimedia.org/wikipedia/commons/thumb",
+    FileRules.WikimediaWidths,
+    FileRules.WikimediaLongestName
+  )
+
   "FileRepoInfo.rules" should "be Wikimedia's where the pictures are on its servers" in {
+    val own = "//upload.wikimedia.org/wikipedia/uk"
+    val repositories = Repositories.replace("\"/images\"", s"\"$own\"")
     rules(
-      s"""{"repos":$Repositories,"general":{"thumblimits":{"0":180,"1":250,"2":400}},
+      s"""{"repos":$repositories,"general":{"thumblimits":{"0":180,"1":250,"2":400}},
          |"defaultoptions":{"thumbsize":1}}""".stripMargin
     ) shouldBe FileRules(
-      repositories = Map(
-        "shared" -> FileRepository(
-          "//upload.wikimedia.org/wikipedia/commons",
-          "//thumb.wikimedia.org/wikipedia/commons/thumb"
-        ),
-        "local" -> FileRepository("/images", "/images/thumb")
-      ),
+      repositories =
+        Map("shared" -> Commons, "local" -> FileRepository.ofWikimedia(own, s"$own/thumb")),
       defaultWidth = 250,
-      widths = FileRules.WikimediaWidths,
       largestDrawing = FileRules.WikimediaLargestDrawing,
-      longestName = FileRules.WikimediaLongestName,
       uploadPage = None
     )
   }
 
-  it should "be MediaWiki's own elsewhere, with the width that the wiki shows" in {
+  it should "be MediaWiki's own elsewhere, but for the files of Commons" in {
     val read = rules(
-      """{"repos":[{"name":"local","displayname":"","local":true,"rootUrl":"/images"}],
-        |"general":{"thumblimits":[120,150,300]},"defaultoptions":{"thumbsize":"2"}}""".stripMargin
+      s"""{"repos":$Repositories,
+         |"general":{"thumblimits":[120,150,300]},"defaultoptions":{"thumbsize":"2"}}""".stripMargin
     )
-    read.defaultWidth shouldBe 300
-    read.widths shouldBe empty
-    read.largestDrawing shouldBe FileRules.LargestDrawing
-    read.longestName shouldBe FileRules.LongestName
+    read shouldBe FileRules(
+      repositories = Map(
+        "shared" -> Commons,
+        "local" ->
+          FileRepository("/images", "/images/thumb", Vector.empty, FileRules.LongestName)
+      ),
+      defaultWidth = 300,
+      largestDrawing = FileRules.LargestDrawing,
+      uploadPage = None
+    )
   }
 
   it should "take 250 for a wiki that does not tell its width" in {

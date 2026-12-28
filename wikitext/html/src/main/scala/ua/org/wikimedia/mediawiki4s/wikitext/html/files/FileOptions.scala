@@ -5,7 +5,6 @@ import scala.annotation.tailrec
 import ua.org.wikimedia.mediawiki4s.record.FileKind
 import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, Protocols}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.WebAddress
 
 /** What a page says of a picture, `[[File:A.jpg|thumb|100px|words]]`.
   *
@@ -63,8 +62,10 @@ private[html] object FileSize:
 
   val Unset: FileSize = FileSize(None, None)
 
-  private val Both = "([0-9]*)x([0-9]*)\\s*(?:px)?\\s*".r
-  private val Width = "([0-9]*)\\s*(?:px)?\\s*".r
+  // Blanks are read once: a page may have a million of them.
+  private val End = "\\s*+(?:px\\s*+)?+"
+  private val Both = s"([0-9]*)x([0-9]*)$End".r
+  private val Width = s"([0-9]*)$End".r
 
   /** `100`, `100x50` or `x50`; a second `px` does no harm (`Parser::parseWidthParam`). */
   def read(written: String): Option[FileSize] =
@@ -86,12 +87,15 @@ private[html] object FileSize:
 private[html] object FileOptions:
 
   /** What a page needs of a text of an option: `plain` its text without tags, `title` the page that
-    * it names, `protocols` tells an address of the web.
+    * it names, `protocols` how an address of the web begins.
     */
   trait Reader:
     def plain(html: String): String
     def title(name: String): Option[Title]
     def protocols: Protocols
+
+    /** Whether `text` is an address of the web and nothing else. */
+    def isAddress(text: String): Boolean
 
     /** Counts `link` among those of the page, also when another one wins. */
     def record(link: FileLink): Unit
@@ -202,8 +206,7 @@ private[html] object FileOptions:
       val found =
         if target.isEmpty then Some(FileLink.Nowhere)
         else if reader.protocols.begins(target) then
-          val whole = reader.protocols.pattern + WebAddress.Rest
-          Option.when(target.matches(whole))(FileLink.Web(target))
+          Option.when(reader.isAddress(target))(FileLink.Web(target))
         else reader.title(target).map(FileLink.Page(_))
       found.foreach(reader.record)
       found.map:

@@ -14,12 +14,14 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
   private val Thumbs = "//thumb.wikimedia.org/wikipedia/commons/thumb"
 
   private val wikimedia = FileRules(
-    repositories = Map("shared" -> FileRepository(Originals, Thumbs)),
+    repositories = Map("shared" -> FileRepository.ofWikimedia(Originals, Thumbs)),
     defaultWidth = 250,
-    widths = FileRules.WikimediaWidths,
     largestDrawing = FileRules.WikimediaLargestDrawing,
-    longestName = FileRules.WikimediaLongestName,
     uploadPage = None
+  )
+
+  private val anyWidth = wikimedia.copy(repositories =
+    wikimedia.repositories.map((name, place) => name -> place.copy(widths = Vector.empty))
   )
 
   private def file(name: String, width: Int, height: Int, kind: FileKind): FileFacts =
@@ -60,13 +62,12 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
     largest.width shouldBe 99_999_999L
     largest.height shouldBe 66_666_666L
     largest.doubled shouldBe None
-    val everyWidth = wikimedia.copy(widths = Vector.empty)
     // the smaller side is what is limited
-    thumbnail(flag, 9000, rules = everyWidth).get.url should endWith(
+    thumbnail(flag, 9000, rules = anyWidth).get.url should endWith(
       "/6144px-Flag_of_Ukraine.svg.png"
     )
     val tall = file("Tall.svg", 100, 200, FileKind.Svg)
-    thumbnail(tall, 9000, rules = everyWidth).get.url should endWith("/4096px-Tall.svg.png")
+    thumbnail(tall, 9000, rules = anyWidth).get.url should endWith("/4096px-Tall.svg.png")
   }
 
   it should "have its height alone asked" in {
@@ -103,7 +104,7 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "have any width on a wiki that makes every one" in {
-    thumbnail(example, 33, rules = wikimedia.copy(widths = Vector.empty)).get.url shouldBe
+    thumbnail(example, 33, rules = anyWidth).get.url shouldBe
       s"$Thumbs/a/a9/Example.jpg/33px-Example.jpg"
   }
 

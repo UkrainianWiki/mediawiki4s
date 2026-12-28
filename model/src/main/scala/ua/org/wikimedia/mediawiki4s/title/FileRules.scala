@@ -14,13 +14,8 @@ import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
   *   the places of files by their names: `local` the wiki's own
   * @param defaultWidth
   *   how wide a picture is for which a page asks no size
-  * @param widths
-  *   the only widths in which pictures are made, from the smallest; empty where any is. The browser
-  *   makes such a picture smaller.
   * @param largestDrawing
   *   how long the shorter side of the picture of a drawing (SVG) is at most
-  * @param longestName
-  *   the bytes that a name of a file may have to be in the name of its thumbnail
   * @param uploadPage
   *   the address of the page where a missing file is uploaded, when it is not the wiki's own
   *   `Special:Upload`. No wiki tells it.
@@ -28,9 +23,7 @@ import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 final case class FileRules(
     repositories: Map[String, FileRepository],
     defaultWidth: Int,
-    widths: Vector[Int],
     largestDrawing: Int,
-    longestName: Int,
     uploadPage: Option[String]
 ):
 
@@ -80,19 +73,19 @@ final case class FileRules(
   ): String =
     val name = FileRules.nameOf(file)
     val path = FileRules.path(file)
-    val made = madeWidth(file, shown)
+    val made = madeWidth(place, file, shown)
     if file.kind != FileKind.Svg && made >= file.width then s"${place.url}/$path"
     else
       val ending = if file.kind == FileKind.Svg then ".png" else ""
-      s"${place.thumbUrl}/$path/$prefix${made}px-${FileRules.encoded(nameInThumbnail(name))}$ending"
+      s"${place.thumbUrl}/$path/$prefix${made}px-${FileRules.encoded(place.nameInThumbnail(name))}$ending"
 
   // `ImageHandler::getSteppedThumbWidth`, `SvgHandler::normaliseParamsInternal`
-  private def madeWidth(file: FileFacts, shown: Long): Long =
+  private def madeWidth(place: FileRepository, file: FileFacts, shown: Long): Long =
     val isDrawing = file.kind == FileKind.Svg
-    val stepped = widths
+    val stepped = place.widths
       .find(step => step >= shown || (step > file.width && !isDrawing))
       .map(step => if step > file.width && !isDrawing then file.width.toLong else step.toLong)
-      .orElse(widths.lastOption.map(_.toLong))
+      .orElse(place.widths.lastOption.map(_.toLong))
       .getOrElse(shown)
     if !isDrawing then stepped
     else
@@ -101,17 +94,41 @@ final case class FileRules(
       else if height > largestDrawing then FileRules.scaled(file.width, largestDrawing, file.height)
       else stepped
 
+/** Where the files of a place are, and how pictures are made of them there.
+  *
+  * @param url
+  *   where the originals are, without a slash at the end
+  * @param thumbUrl
+  *   where the pictures made of them are, without one too
+  * @param widths
+  *   the only widths in which pictures are made, from the smallest; empty where any is. The browser
+  *   makes such a picture smaller.
+  * @param longestName
+  *   the bytes that a name of a file may have to be in the name of its thumbnail
+  */
+final case class FileRepository(
+    url: String,
+    thumbUrl: String,
+    widths: Vector[Int],
+    longestName: Int
+):
+
   // `FileRepo::nameForThumb`
-  private def nameInThumbnail(name: String): String =
+  private[title] def nameInThumbnail(name: String): String =
     if name.getBytes(UTF_8).length <= longestName then name
     else
       val extension = name.drop(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT)
       s"thumbnail.$extension"
 
-/** Where the files of a place are: `url` for the originals and `thumbUrl` for the pictures made of
-  * them, both without a slash at the end.
-  */
-final case class FileRepository(url: String, thumbUrl: String)
+object FileRepository:
+
+  /** One that makes pictures as MediaWiki comes: in any width. */
+  def apply(url: String, thumbUrl: String): FileRepository =
+    FileRepository(url, thumbUrl, Vector.empty, FileRules.LongestName)
+
+  /** One on the servers of Wikimedia, which make pictures in a few widths alone. */
+  def ofWikimedia(url: String, thumbUrl: String): FileRepository =
+    FileRepository(url, thumbUrl, FileRules.WikimediaWidths, FileRules.WikimediaLongestName)
 
 /** The size in pixels that a page asks for a picture (`100x50px`), which keeps its shape: it is as
   * large as fits in both.

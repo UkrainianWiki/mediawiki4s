@@ -5,6 +5,7 @@ import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind.*
@@ -123,6 +124,20 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       be > 20_000
   }
 
+  "A picture" should "be as large as it is when it is upright without an end" in {
+    def shown(upright: String) =
+      val name = FileName("Example.jpg")
+      val file = FileFacts(name, "local", 400, 300, FileKind.Jpeg, Set.empty)
+      val text = s"[[Файл:Example.jpg|thumb|upright=$upright|c]]"
+      val page = PageCase("", "Приклад", text, Map.empty, Map(name -> file))
+      HtmlCases.pictures.ours(page, hasMagicLinks = true).html
+    val sized = "width=\"[0-9]+\" height=\"[0-9]+\"".r
+    val whole = sized.findFirstIn(shown("1000"))
+    whole shouldBe Some("width=\"400\" height=\"300\"")
+    for upright <- Vector("1e18", "1e308", "1e999", "9" * 5000) do
+      withClue(upright.take(9))(sized.findFirstIn(shown(upright)) shouldBe whole)
+  }
+
   "Galleries with two others in each line" should "be made soon" in {
     val deep = (1 to 40).foldLeft("a")((inside, _) => s"{{Twice|$inside}}")
     val pages = PageSource.of(
@@ -155,6 +170,28 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       Limits.Default.copy(unstripBytes = 9)
     )
     page.problems.map(_.kind).distinct shouldBe Vector(OverLimit("unstripBytes"))
+  }
+
+  "A page with many galleries" should "be whole with the large limits" in {
+    val line = s"A.jpg|${"a" * 200}\n"
+    val text = s"<gallery>\n${line * 1000}</gallery>\n" * 25
+    render(text).problems.map(_.kind) should contain(OverLimit("unstripBytes"))
+    val page = render(text, Limits.Large)
+    page.problems.map(_.kind).distinct shouldBe Vector(NoFile(FileName("A.jpg")))
+    "<li class=\"gallerybox\"".r.findAllIn(page.html).size shouldBe 25_000
+  }
+
+  "Templates with ten others in each" should "be stopped soon with the large limits" in {
+    val pages = (1 to 12).map(n => PageTitle(s"Шаблон:T$n") -> s"{{T${n + 1}}}" * 10).toMap ++
+      Map(PageTitle("Шаблон:T13") -> "a" * 1000)
+    val renderer = HtmlRenderer(
+      wiki.site,
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+      PageSource.of(pages),
+      Limits.Large
+    )
+    val page = Soon.within(60.seconds)(renderer.render(Title, "{{T1}}", wiki.at))
+    page.problems.map(_.kind) should contain(OverLimit("includeBytes"))
   }
 
   "Formatting that begins again too often" should "be told" in {

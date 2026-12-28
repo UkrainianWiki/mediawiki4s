@@ -91,9 +91,7 @@ object HtmlCases:
         name -> FileRepository(url, s"$url/thumb")
       .toMap,
     defaultWidth = 250,
-    widths = Vector.empty,
     FileRules.LargestDrawing,
-    FileRules.LongestName,
     Some(
       "/w/index.php?title=%D0%A1%D0%BF%D0%B5%D1%86%D1%96%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0:" +
         "%D0%97%D0%B0%D0%B2%D0%B0%D0%BD%D1%82%D0%B0%D0%B6%D0%B5%D0%BD%D0%BD%D1%8F"
