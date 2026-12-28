@@ -51,22 +51,26 @@ final private[html] class InternalLinks(
   /** The files that the page shows and that are not known. */
   def problems: Vector[Met] = files.toVector
 
-  /** The files that `text` seems to show, by a look at what follows each `[[`. */
+  /** The files that `text` seems to show, by a look at what follows each `[[`: a file that is not
+    * closed there has its other options after the links in its caption.
+    */
   def filesIn(text: String): Vector[FileName] =
-    @tailrec def from(open: Int, so: Vector[FileName]): Vector[FileName] =
+    @tailrec def from(open: Int, isInFile: Boolean, so: Vector[FileName]): Vector[FileName] =
       if open < 0 || open >= text.length then so
       else
         val piece = Piece(text, open + Open.length)
-        // Only a name with a prefix is a file's.
-        val named = if !piece.text.contains(':') then Vector.empty else filesOf(piece.text)
-        from(piece.end, so ++ named)
-    from(text.indexOf(Open), Vector.empty)
+        pictureIn(piece) match
+          case Some(link) =>
+            val named = FileName(link.title.text.value) +: pictures.othersIn(piece.text)
+            from(piece.end, isInFile || link.trail.isEmpty, so ++ named)
+          case None if isInFile =>
+            from(piece.end, !piece.closesTwo, so ++ pictures.othersIn(piece.text))
+          case None => from(piece.end, isInFile, so)
+    from(text.indexOf(Open), false, Vector.empty)
 
-  private def filesOf(piece: String): Vector[FileName] =
-    linkOf(piece)
-      .filter(isPicture)
-      .fold(Vector.empty): link =>
-        FileName(link.title.text.value) +: pictures.othersIn(piece)
+  /** Only a name with a prefix is a file's, whose `:` may be written by its code. */
+  private def pictureIn(piece: Piece): Option[Link] =
+    if !piece.text.exists(Prefixing.contains) then None else linkOf(piece.text).filter(isPicture)
 
   private def isPicture(link: Link): Boolean =
     link.isPlaced && isIn(link.title, Namespace.File) || isIn(link.title, Namespace.Media)
@@ -235,6 +239,9 @@ private[html] object InternalLinks:
   private val Open = "[["
   private val Close = "]]"
 
+  /** `:`, and the characters by which a code begins that may be one. */
+  private val Prefixing = ":%&"
+
   /** How many `[[` stand in `text` between two places. */
   private def opens(text: String, from: Int, until: Int): Int =
     @tailrec def count(at: Int, so: Int): Int =
@@ -280,6 +287,9 @@ private[html] object InternalLinks:
     /** The first `]]` from `from` on. */
     def close(from: Int): Option[Int] =
       Some(source.indexOf(Close, from)).filter(at => at >= 0 && at < end)
+
+    /** Whether it closes a link and what the link stands in. */
+    def closesTwo: Boolean = close(start).flatMap(first => close(first + Close.length)).isDefined
 
   private enum FileEnd:
     /** The `]]` of the file is at `close`, in the piece that ends at `end`. */

@@ -20,6 +20,7 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
         "<a href=\"javascript:a\">b</a>",
         "<a href=\" JavaScript:a\">b</a>",
         "<a href=\"data:text/html,a\">b</a>",
+        "<img srcset=\"https://a.b/c 1x, javascript:alert(1) 2x\" />",
         "<b style=\"background:url(a)\">b</b>",
         "<b style=\"width:expression(a)\">b</b>",
         "<b style=\"background:\\75rl(a)\">b</b>",

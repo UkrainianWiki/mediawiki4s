@@ -32,6 +32,7 @@ final private[html] class Pictures(
       .parts(piece)
       .drop(1)
       .flatMap(part => words.manualOf(Php.trimmed(part.takeWhile(_ != ']'))))
+      .map(reader.plain)
       .flatMap(fileCalled)
 
   /** The file `name` with the options `text`, in which the links are read; `None` when nobody knows
