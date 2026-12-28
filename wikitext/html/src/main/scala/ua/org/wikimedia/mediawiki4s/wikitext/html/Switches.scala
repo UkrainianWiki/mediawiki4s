@@ -5,6 +5,7 @@ import java.util.regex.{Matcher, Pattern}
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.MarkupWords
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.AnyOf
 
 /** Takes the switches of a page, such as `__NOTOC__`, out of its text
   * (`Parser::handleDoubleUnderscore`). `words` are the wiki's own.
@@ -31,7 +32,17 @@ final private[html] class Switches(words: MarkupWords):
       Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
     )
 
+  /** What a text with a switch has, `__` in most languages; nothing when that cannot be told. */
+  private val openings: Vector[String] =
+    val all = Ids.flatMap(id => words.others.getOrElse(id, Set.empty)).map(_.text)
+    if all.exists(_.headOption.forall(_.isLetter)) then Vector.empty
+    else all.map(_.takeWhile(!_.isLetter)).distinct
+
   def read(text: String): Switched =
+    if openings.nonEmpty && !openings.exists(text.contains(_)) then Switched(text, Set.empty)
+    else found(text)
+
+  private def found(text: String): Switched =
     val place = contents.map(_.matcher(text)).filter(_.find())
     val marked = place.fold(text)(_.replaceFirst(Matcher.quoteReplacement(PlaceOfContents)))
     val found = mutable.Set.from(place.map(_ => Contents))
@@ -81,4 +92,8 @@ private[html] object Switches:
       .toVector
       .sortBy((id, _) => id)
       .map((id, texts) => s"(?<$id>${texts.mkString("|")})")
-    Option.when(groups.nonEmpty)(Pattern.compile(groups.mkString("|"), flags))
+    // One that begins with a letter may stand there in another case.
+    val starts =
+      if words.exists((_, word) => word.text.headOption.exists(_.isLetter)) then ""
+      else AnyOf.startOf(words.map((_, word) => word.text))
+    Option.when(groups.nonEmpty)(Pattern.compile(s"$starts(?:${groups.mkString("|")})", flags))

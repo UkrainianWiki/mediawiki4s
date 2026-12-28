@@ -15,6 +15,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **Every page of random and hostile text is checked by `HtmlCheck`**, which knows nothing of the module: only tags, attributes and addresses of its own lists, all tags
   closed in order.
 
+- **A link to a special page is a plain link and a problem**: its address needs the page's name in the language of the wiki, which no source tells.
+- **Real pages** were compared too: [the note](../../docs/research/2026-12-28-wikitext-html.md).
+
 ## The repair of badly nested tags (`html.tidy`)
 
 - **It is ours, not a library's.** MediaWiki leaves codes of characters as they are written, and wraps loose text in paragraphs while the tree is still being

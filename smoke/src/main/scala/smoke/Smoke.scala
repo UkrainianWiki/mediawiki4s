@@ -25,13 +25,14 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{LinkRules, Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
 /** A consumer's view of the published artifacts: public API only. */
@@ -210,6 +211,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   val run = Expander(site, modules, Limits.Default, LuaModules(LuaLimits.Default))
     .expand(PageTitle("Example page"), "{{#invoke:Example|greet|world}}", Instant.EPOCH)
   require(run.text == "Hello, world", s"wikitext-lua: ${run.text}, ${run.problems}")
+
+  // mediawiki4s-wikitext-html: a page made
+  val made = HtmlRenderer(site, LinkRules.English, PageSource.of(Map.empty))
+    .render(PageTitle("Example page"), "'''a''' {{SITENAME}}", Instant.EPOCH)
+  require(made.html.contains("<b>a</b> Example"), s"wikitext-html: ${made.html}")
 
   // the effect adapters compile against the published artifacts
   locally:

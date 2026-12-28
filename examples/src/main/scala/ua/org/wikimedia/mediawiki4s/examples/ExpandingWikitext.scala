@@ -1,10 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, PageSource}
 
-/** The README's snippets of expanding a page's templates and running its Lua modules. Compiled,
-  * never run.
+/** The README's snippets of expanding a page's templates, running its Lua modules and making its
+  * HTML. Compiled, never run.
   */
 object ExpandingWikitext:
 
@@ -63,3 +65,38 @@ object ExpandingWikitext:
     val withLua = Expander(site, templates, Limits.Default, LuaModules())
     val whole = withLua.expand(title, text, Instant.now())
     println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
+
+  def html(
+      wiki: Wiki[Identity],
+      site: ExpansionSite,
+      templates: PageSource,
+      title: PageTitle,
+      text: String
+  ): Unit =
+    import java.time.Instant
+    import ua.org.wikimedia.mediawiki4s.modules.Info
+    import ua.org.wikimedia.mediawiki4s.query.PageResult
+    import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+    import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
+    import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+
+    val pages = new PageSource:
+      def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = templates.pages(titles)
+      def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = templates.exist(titles)
+      override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+        wiki.query
+          .titles(titles)
+          .prop(Info())
+          .pages
+          .all
+          .collect:
+            case PageResult.Found(_, _, title, page, _) =>
+              title -> (if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page)
+            case PageResult.Missing(Some(title), _) => title -> LinkedPage.Missing
+          .toMap
+
+    val limits = Limits.Default
+    val renderer = HtmlRenderer(site, wiki.site.linkRules, pages, limits, LuaModules())
+    val shown = renderer.render(title, text, Instant.now())
+    println(shown.html)
+    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(gallery)

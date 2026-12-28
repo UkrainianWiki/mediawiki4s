@@ -92,6 +92,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "Keeping answers",
       "Reading wikitext",
       "Expanding templates",
+      "Rendering pages",
       "Page views",
       "Database dumps",
       "The wiki replicas",

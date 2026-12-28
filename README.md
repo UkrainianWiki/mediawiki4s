@@ -30,7 +30,7 @@ Twenty-six artifacts, all under the organization `ua.org.wikimedia` and all at o
 | `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | `mediawiki4s-wikitext-lua` | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
-| `mediawiki4s-wikitext-html` | in work: the HTML of a page as MediaWiki gives it, without a wiki |
+| `mediawiki4s-wikitext-html` | the HTML of a page as MediaWiki makes it, without asking the wiki; no pictures and footnotes yet |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -323,6 +323,41 @@ println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
 ```
 
 A module gets the pages of the `PageSource` and the time of the expansion, and nothing else: no files, no network, no clock. `LuaLimits` says how much work and memory the modules of one page may use, by default as much as on Wikimedia's wikis; work is counted and not timed, so a page gives the same on a slow computer. A module that asks for Wikidata, for the size of a file or for the number of pages in a category leaves its call as it is written, with a problem that names what is missing. So does one that asks for a page's number (`mw.title.new(…).id`), unless the `PageSource` tells it (`ids`), or about a file, unless the `PageSource` tells that there is none (`filesExist`). For a wiki that has no Wikidata either, `LuaModules().without(Set("mw.wikibase"))` lets the modules see that. An error in a module is the notice that MediaWiki shows in its place, and no problem. What the module does otherwise is in [its list of decisions](wikitext/lua/DECISIONS.md).
+
+## Rendering pages
+
+`mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's rules of links and, when templates call modules, a `LuaModules`:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.modules.Info
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+
+val pages = new PageSource:
+  def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = templates.pages(titles)
+  def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = templates.exist(titles)
+  override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+    wiki.query
+      .titles(titles)
+      .prop(Info())
+      .pages
+      .all
+      .collect:
+        case PageResult.Found(_, _, title, page, _) =>
+          title -> (if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page)
+        case PageResult.Missing(Some(title), _) => title -> LinkedPage.Missing
+      .toMap
+
+val limits = Limits.Default
+val renderer = HtmlRenderer(site, wiki.site.linkRules, pages, limits, LuaModules())
+val shown = renderer.render(title, text, Instant.now())
+println(shown.html)
+println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(gallery)
+```
+
+No page makes it fail. **Pictures, galleries, footnotes (`<ref>`) and the other tags of extensions are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
 
 ## Page views
 
