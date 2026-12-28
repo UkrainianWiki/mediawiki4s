@@ -57,13 +57,22 @@ private[expand] final class Run(
       begun = Some(made)
       made
 
+  /** The calls that gave the tags. */
+  private val places = ByIdentity[Span]
+
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
+
+  /** The same ones: each is told once. */
+  private val told = mutable.HashSet.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
   // One thread runs one expansion.
   // scalafix:off DisableSyntax.var
   /** What the page has set for itself so far. */
   var facts: Facts = Facts(None, None)
+
+  /** Is told of the tags of the page. */
+  private var tags: TagsOfPage = TagsOfPage.Ignored
   private var call = Span(0, 0)
   private var nodes = 0
   private var depth = 0
@@ -73,12 +82,18 @@ private[expand] final class Run(
   private var readsTime = false
   private var isInCall = false
   private var begun: Option[Scripts] = None
+
+  /** The messages of Cite whose own text is not known, each told once. */
+  private var lacking = Set.empty[String]
   // scalafix:on DisableSyntax.var
 
-  def expansion(document: Document): Expansion =
+  /** Expands the page; `reader` is told of its tags. */
+  def expansion(document: Document, reader: TagsOfPage): Expansion =
+    tags = reader
     call = Span(0, document.source.length)
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
+    tags.ended()
     val text = marks.writtenOut(marked)
     Expansion(
       site.syntax,
@@ -149,27 +164,58 @@ private[expand] final class Run(
     */
   def outermost(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
     val from = out.length
-    val (made, before) = (marks.size, facts)
-    val known = problems.size
     call = node.span
-    isInCall = true
-    val isWhole =
-      try
-        body
-        true
-      catch
-        case unsupported: Unsupported =>
-          out.setLength(from)
-          marks.cutTo(made)
-          begun.foreach(_.giveUp())
-          facts = before
-          problems.takeInPlace(known)
-          note(unsupported.kind)
-          out ++= node.span.in(source)
-          false
-      finally isInCall = false
+    val isWhole = attempt(node, source, out)(body)
     pieces += Piece(node.span, Span(from, out.length), isWhole)
     isWhole
+
+  /** The same for a call in a text that came up in the page, which is no piece of it. */
+  def attempt(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
+    val from = out.length
+    val (made, before) = (marks.size, facts)
+    val (known, read, lacked) = (problems.size, places.size, lacking)
+    val forget = tags.undo()
+    val wasInCall = isInCall
+    isInCall = true
+    try
+      body
+      true
+    catch
+      case unsupported: Unsupported =>
+        out.setLength(from)
+        marks.cutTo(made)
+        places.cutTo(read)
+        forget()
+        lacking = lacked
+        begun.foreach(_.giveUp())
+        facts = before
+        told --= problems.iterator.drop(known)
+        problems.takeInPlace(known)
+        note(unsupported.kind)
+        out ++= node.span.in(source)
+        false
+    finally isInCall = wasInCall
+
+  /** Tells the reader of `tag`, and whether it must be made again at each call. */
+  def reads(tag: Tag): Boolean =
+    places.put(tag, call)
+    tags.read(tag)
+
+  /** Runs `body` for a text that is not written where the page is read now, which it is given. */
+  def elsewhere[A](body: Span => A): A =
+    val (around, wasInCall) = (call, isInCall)
+    isInCall = false
+    try body(around)
+    finally
+      call = around
+      isInCall = wasInCall
+
+  /** Tells that what follows stands in `tag`, or without one at `outer`: its problems are those of
+    * the call that gave `tag`, whose place this gives.
+    */
+  def standsIn(tag: Option[Tag], outer: Span): Span =
+    call = tag.flatMap(places.get).getOrElse(outer)
+    call
 
   /** Tells that what follows stands in `node` of the page, which is no call. */
   def outside(node: Node): Unit = call = node.span
@@ -177,13 +223,22 @@ private[expand] final class Run(
   /** Tells `kind` of the outermost call, once. */
   def note(kind: Kind): Unit =
     val problem = Problem(kind, call)
-    if !problems.reverseIterator.takeWhile(_.call == call).contains(problem) then
-      problems += problem
+    if told.add(problem) then problems += problem
 
   /** The notice `key`, in English when the wiki's own is not known. */
   def notice(key: String, values: String*): String =
     if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
     notices.text(key, values*)
+
+  /** The message `key` of Cite as wikitext, which may have calls in it. That the wiki's own is not
+    * known is told once.
+    */
+  def message(key: String, values: String*): String =
+    val own = site.messages.get(key)
+    if own.isEmpty && !lacking(key) then
+      lacking += key
+      note(Kind.MessageNotKnown(key))
+    Notices.filled(own.getOrElse(CiteMessages.English(key)), values*)
 
   /** The wiki's own word for `key`, `other` when it is not known. */
   def word(key: String, other: String): String =

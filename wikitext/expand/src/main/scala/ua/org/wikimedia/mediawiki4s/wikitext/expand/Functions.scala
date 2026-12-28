@@ -43,6 +43,9 @@ private[expand] final class FunctionCall(
 ):
   def run: Run = frame.run
 
+  /** Keeps `tag`, which the call makes, and gives its mark. */
+  def markOf(tag: Tag): String = frame.markOf(tag)
+
   /** How many arguments there are, `first` among them. */
   def size: Int = arguments.size + 1
 

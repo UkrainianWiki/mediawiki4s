@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.util.regex.Matcher
+
 /** The texts of the errors that an expansion writes into a page, in the wiki's own language when
   * the site has them, else in the English of MediaWiki 1.47.
   */
@@ -21,10 +23,23 @@ private[wikitext] final class Notices(messages: Map[String, String]):
 
 private[wikitext] object Notices:
 
+  private val Place = "\\$([1-9][0-9]*)".r
+
+  /** `text` with `values` in place of `$1`, `$2` … A number that has no value ends before its last
+    * digits: with one value `$12` is that and a `2`.
+    */
   def filled(text: String, values: String*): String =
-    Escaping
-      .Replacements(values.zipWithIndex.map((value, n) => s"$$${n + 1}" -> value)*)
-      .in(text)
+    val most = values.size.toString.length
+    Place.replaceAllIn(
+      text,
+      place =>
+        val digits = place.group(1)
+        val value = (most to 1 by -1).iterator
+          .map(digits.take)
+          .flatMap(number => values.lift(number.toInt - 1).map(_ + digits.drop(number.length)))
+          .nextOption()
+        Matcher.quoteReplacement(value.getOrElse(place.matched))
+    )
 
   /** The messages that have a text here. */
   def Keys: Vector[String] = English.keys.toVector

@@ -95,6 +95,17 @@ object SuiteFiles:
     sha256 = "8b42fc4bfd18b4ace240b4fe5ccf92401ab0eea2b51c23787a2d474930058018"
   )
 
+  /** The tests of its extension Cite, at the last commit of the branch REL1_47: the same files as
+    * in MediaWiki 1.47.1.
+    */
+  val Cite: Suite = Suite.gitHub(
+    name = "cite",
+    repository = "wikimedia/mediawiki-extensions-Cite",
+    commit = "63e28d3506de494e40343654dc403e826e006089",
+    folder = "tests/parser",
+    sha256 = "b535d388f9fe93ee9fb4891f5d2b2b6afb62b2cc109014d0b9485e3994268dc6"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

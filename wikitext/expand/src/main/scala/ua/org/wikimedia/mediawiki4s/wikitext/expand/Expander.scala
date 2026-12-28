@@ -40,9 +40,21 @@ final class Expander(
 
   /** Expands `text`, the wikitext of the page `title`, as it is at the time `at`. */
   def expand(title: PageTitle, text: String, at: Instant): Expansion =
+    val (expansion, _) = expand(title, text, at, _ => TagsOfPage.Ignored)
+    expansion
+
+  /** The same; what `begin` makes for the page is told of its tags, and given back. */
+  private[wikitext] def expand[Tags <: TagsOfPage](
+      title: PageTitle,
+      text: String,
+      at: Instant,
+      begin: TagPage => Tags
+  ): (Expansion, Tags) =
     val page = titles
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
     val pages = Templates(source, templates, site, titles)
     val run = Run(site, page, titles, pages, limits, at, scripting)
-    scripting.expanding(run.expansion(Wikitext.parse(Siblings.readFrom(text), site.syntax)))
+    val tags = begin(TagPage(run))
+    val document = Wikitext.parse(Siblings.readFrom(text), site.syntax)
+    (scripting.expanding(run.expansion(document, tags)), tags)

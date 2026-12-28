@@ -59,12 +59,14 @@ private[wikitext] final class Marks private[expand] (
       tag.attributes.iterator.map((name, value) => name.length.toLong + value.length).sum
 
   /** Keeps `tag`, with those in its attributes written out, and gives its mark. */
-  def add(tag: Tag): String =
+  def add(tag: Tag): String = added(tag).mark
+
+  def added(tag: Tag): Added =
     val whole =
       tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
     held += lengthOf(whole)
     made += whole
-    markOf(whole, made.size - 1)
+    Added(whole, markOf(whole, made.size - 1))
 
   /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. */
   def omitted(): String = item(OmittedNotice)
@@ -125,6 +127,19 @@ private[wikitext] final class Marks private[expand] (
         mark => Matcher.quoteReplacement(heldBy(mark).flatMap(put).getOrElse(mark.matched))
       )
 
+  /** `text` cut at its marks; one that stands for nothing is text. */
+  private[wikitext] def partsOf(text: String): Vector[Either[String, (String, Held)]] =
+    if !text.contains(Prefix) then Vector(Left(text))
+    else
+      val found =
+        Mark.findAllMatchIn(text).flatMap(mark => heldBy(mark).map(mark -> _)).toVector
+      val starts = found.map((mark, _) => mark.start) :+ text.length
+      val ends = 0 +: found.map((mark, _) => mark.end)
+      val between = ends.zip(starts).map((from, until) => Left(text.substring(from, until)))
+      between.head +: found
+        .zip(between.tail)
+        .flatMap { case ((mark, held), after) => Vector(Right(mark.matched -> held), after) }
+
   /** What stands behind the marks in `text`, with the place of each. */
   private[wikitext] def heldIn(text: String): Vector[(Int, Held)] =
     if !text.contains(Prefix) then Vector.empty
@@ -184,6 +199,9 @@ private[wikitext] object Marks:
     case OfItem(html: String)
 
   final case class Size(tags: Int, items: Int)
+
+  /** A tag as it is kept, and its mark. */
+  final case class Added(tag: Tag, mark: String)
 
   val Prefix: String = "\u007f'\"`UNIQ-"
   val Suffix: String = "-QINU`\"'\u007f"

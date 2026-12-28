@@ -6,7 +6,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<gallery>`, `<ref>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<gallery>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -77,11 +77,28 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **`{{PAGENAME}}` of a page called `RFC 1234`** is a link here where the wiki links such numbers. MediaWiki writes the blank as a code there, by a setting of the
   links that the expansion does not have.
 
+## Footnotes (`<ref>`, `<references>`)
+
+- **They are read while the page is expanded** (`PageTags`), since their numbers go by the order in which MediaWiki comes to them: a `<ref>` in a condition that is not taken may
+  count. Each text goes through the first steps of a page by itself, and what stands for the tag is put into the page as other tags are.
+- **Three things are a wiki's own.** Whether a long list stands in columns is `ReferenceRules.responsive` (`citeresponsivereferences` in `siteinfo`). The labels of a
+  group are the message `cite_link_label_group-{group}`: those of six usual groups are asked for (`MessageKeys`), and any other group is numbered plainly, without a
+  problem. All other texts are messages too. A footnote without `dir` gets none: a wiki that turns `$wgCiteDefaultRefDirAuto` on is not known by its `siteinfo`.
+- **The letters of links back** (`↑ а б в`) are the older ones, from the message `cite_references_link_many_format_backlink_labels` or as numbers (`1,0`). No Wikimedia wiki has
+  turned them off (`$wgCiteUseLegacyBacklinkLabels`); the newer ones need the alphabet of every language, which is not here.
+- **Footnotes in parts** (`details`) are off in MediaWiki 1.47 and on in Wikimedia's wikis (`ReferenceRules.inParts`). They are not read: with `inParts` such a footnote is shown without its part, with the problem `NoTag(ref)`. Without it `details` is an attribute that Cite does not know.
+- **Two texts of one name are compared by their length and a hash of 61 bits** when tags stand in them (`TextPrint`), since a template can make them far longer than the page. MediaWiki compares them whole, up to its limit of 5,000,000 bytes.
+- **U+0000 in the name of a footnote**, which only a template or a module can have, is left out.
+- **The categories of pages with errors** are not among the page's categories, as none is that only finds pages with something in them.
+- **A `<ref>` in a `<references>` that `{{#tag:references}}` gives** was read before as one of the page, and is taken back by counting, as in MediaWiki, with its mistakes: the last
+  ones that were read are taken back, whichever they are.
+- **`{{Cite web}}` stands as it is written** on wikis whose template asks for `{{REVISIONID}}` or `mw.site.interwikiMap`, which are not here yet. So most footnotes of articles do.
+
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,579 of 2,010** that show a page of an English wiki. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,735 of 2,159** that show a page of an English wiki, those of its extension Cite with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,254 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 195 show an image, 62 have a tag that only an extension reads, 61 a call that
+- **1,403 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 200 show an image, 63 have a tag that only an extension reads, 64 a call that
   needs the wiki and is told as a problem.
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

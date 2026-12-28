@@ -48,7 +48,7 @@ private[html] object CoreTags:
   /** The class of what stands for a tag that is not read. */
   val NotSupported: String = "mw4s-unsupported"
 
-  /** Whether the page has the HTML of the tag `name`. */
+  /** Whether this gives the HTML of the tag `name`. */
   def isRead(name: String): Boolean = name == "nowiki" || name == "pre"
 
   /** What stands for `source`, wikitext that is not read. */

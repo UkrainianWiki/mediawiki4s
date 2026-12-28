@@ -1,5 +1,12 @@
 file	test	reason
 catAndLangLinks	PAGESINCATEGORY invalid title fatal (r33546 fix)	calls
+citeParserTests	<ref> in an ignored caption (T235656)	images
+citeParserTests	<references> after <gallery> (bug 6164)	images
+citeParserTests	T93580: 1. Templated <ref> inside block images	images
+citeParserTests	T93580: 2. <ref> inside inline images	images
+citeParserTests	T93580: 3. Templated <ref> inside inline images	images
+citeParserTests	{{REVISIONID}} on page with <ref> (bug 6299)	calls
+citeParserTests	{{REVISIONID}} on page without <ref> (bug 6299 sanity check)	calls
 definitionLists	Parser function inside dl-dt list should be tokenized correctly	calls
 definitionLists	Void elements without self-closing slash in definition lists	images
 extLinks	Extlink with templated url terminating chars	tags
@@ -266,6 +273,7 @@ parserTests	Language parser function (autonym)	calls
 parserTests	Language parser function (bcp-47 codes)	calls
 parserTests	Language parser function (case-insensitive)	calls
 parserTests	Language parser function (non-autonym)	calls
+parserTests	Nested extension tag using the #tag parser function	tags
 parserTests	Nested lists 9 (extension interaction)	tags
 parserTests	Nested special page transclusion	calls
 parserTests	Parser hook: argument containing a forward slash (T7344)	tags
@@ -291,7 +299,6 @@ parserTests	Special page transclusion	calls
 parserTests	Special page transclusion twice (T7021)	calls
 parserTests	Special parser function	calls
 parserTests	Special:Search page linking.	calls
-parserTests	T33098 Template which includes system messages which includes the template	calls
 parserTests	T34057: Title needed when expanding <h> nodes.	calls
 parserTests	Transclusion of MediaWiki message with space	calls
 parserTests	Transclusion of MediaWiki message with underscore	calls

@@ -130,12 +130,65 @@ object RandomPages:
       ++ Vector("RFC 12", "PMID&nbsp;3", "RFC ", "[https://www.mediawiki.org/a#b c]", "mailto:a@b")
       ++ Vector("{{#tag:nowiki|a<b>}}", "{{#tag:pre|<nowiki>a</nowiki>b|class=c}}"))
 
+  private val OfFootnotes =
+    Vector("<ref>a</ref>", "<ref>b c</ref>", "<ref>", "</ref>", "</ref>", "<ref name=a>", "<ref/>")
+      ++ Vector(
+        "<ref name=a/>",
+        "<ref name=\"b c\"/>",
+        "<ref name=a>a</ref>",
+        "<ref name=a>b</ref>"
+      )
+      ++ Vector("<ref group=g>a</ref>", "<ref group=g name=a/>", "<ref group=lower-alpha>b</ref>")
+      ++ Vector(
+        "<ref follow=a>c</ref>",
+        "<ref follow=\"b c\">",
+        "<ref dir=rtl name=a>",
+        "<ref nam=a>"
+      )
+      ++ Vector(
+        "<ref name=1>a</ref>",
+        "<ref dir=x>a</ref>",
+        "<ref name=b>''a</ref>",
+        "<ref> </ref>"
+      )
+      ++ Vector("<references/>", "<references/>", "<references>", "</references>", "</references>")
+      ++ Vector("<references group=g/>", "<references group=lower-alpha />", "<references group=g>")
+      ++ Vector("<references responsive=0/>", "<references responsive>", "{{Ref|a}}", "{{Ref|b|a}}")
+      ++ Vector(
+        "{{#tag:ref|a|name=a}}",
+        "{{#tag:ref|a<ref>b</ref>|group=g}}",
+        "{{#tag:ref|{{{1}}}}}"
+      )
+      ++ Vector(
+        "{{#tag:references|<ref name=a>b</ref>}}",
+        "{{Refs|<ref name=a>c</ref>}}",
+        "{{Refs}}"
+      )
+      ++ Vector("{{#tag:ref|", "{{#tag:references|", "}}", "}}", "{{#if:<ref>a</ref>||b}}")
+
+  private val WithFootnotes = Templates
+    ++ Vector(
+      "Шаблон:Ref" -> "<ref name=\"{{{2|}}}\">{{{1}}}</ref>{{#tag:ref|{{{1}}}|name={{{2|}}}}}",
+      "Шаблон:Refs" -> "<div>\n{{#tag:references|{{{1|}}}|group={{{g|}}}}}</div>"
+    )
+
   /** `count` pages; one in four is long. */
-  def pages(seed: Long, count: Int): Vector[PageCase] =
+  def pages(seed: Long, count: Int): Vector[PageCase] = pages(seed, count, Templates, Pieces)
+
+  /** Pages of which about half the pieces are footnotes and their lists. */
+  def footnotes(seed: Long, count: Int): Vector[PageCase] =
+    pages(seed, count, WithFootnotes, Pieces ++ Vector.fill(6)(OfFootnotes).flatten)
+
+  private def pages(
+      seed: Long,
+      count: Int,
+      templates: Map[String, String],
+      pieces: Vector[String]
+  ): Vector[PageCase] =
     val random = Random(seed)
     Vector.tabulate(count): n =>
       val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 40 else 10)
-      val text = Vector.fill(length)(one(random, if random.nextInt(3) == 0 then Texts else Pieces))
-      PageCase(s"random-${n + 1}", "Приклад", text.mkString, Templates)
+      val text = Vector.fill(length)(one(random, if random.nextInt(3) == 0 then Texts else pieces))
+      PageCase(s"random-${n + 1}", "Приклад", text.mkString, templates)
 
   private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))

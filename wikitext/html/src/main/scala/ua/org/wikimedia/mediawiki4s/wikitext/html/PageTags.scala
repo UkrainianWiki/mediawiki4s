@@ -1,0 +1,243 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import java.util.regex.Pattern
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
+
+/** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
+  * extension Cite does. What it makes is wikitext again, which [[PageRun]] turns into HTML.
+  */
+final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: ReferenceRules)
+    extends TagsOfPage:
+
+  private val core = CoreTags(
+    AttributeFilter(site.syntax.words.protocols),
+    page.unmarked(_)(_ => Some("")),
+    page.source
+  )
+  private val texts = ReferenceTexts(page, site)
+  private val arguments = CiteArguments(texts.encoded, rules.inParts)
+
+  /** What stands for each tag in the page. */
+  private val results = ByIdentity[Vector[Part]]
+
+  /** The prints of what tags and items show. */
+  private val prints = ByIdentity[TextPrint]
+
+  // One thread expands one page.
+  // scalafix:off DisableSyntax.var
+  private var state = State(References.empty, Vector.empty, isInRef = false, None, Vector.empty)
+  private var ofPage = 0
+  private var last = Vector.empty[Part]
+  // scalafix:on DisableSyntax.var
+
+  /** The texts that were made while the page was expanded, in the order of the steps after that. */
+  def before: Vector[Passage] = state.passages.take(ofPage)
+
+  /** Those of the lists that the page does not have itself, which come after the page's own text.
+    */
+  def after: Vector[Passage] = state.passages.drop(ofPage)
+
+  /** What is put after the page's text. */
+  def atEnd: Vector[Part] = last
+
+  /** What stands for `tag`, if it was read here. */
+  def partsOf(tag: Tag): Option[Vector[Part]] = results.get(tag)
+
+  def undo(): () => Unit =
+    val (known, read, printed) = (state, results.size, prints.size)
+    () =>
+      state = known
+      results.cutTo(read)
+      prints.cutTo(printed)
+
+  def read(tag: Tag): Boolean = Attributes.lowered(tag.name) match
+    case Ref =>
+      if state.isInRef then asText(tag, s"<$Ref>${tag.content.getOrElse("")}</$Ref>")
+      else
+        state = state.copy(isInRef = true)
+        results.put(tag, ref(tag))
+        state = state.copy(isInRef = false)
+        true
+    case List =>
+      if state.isInRef || state.list.isDefined then
+        asText(tag, tag.content.fold(s"<$List/>")(text => s"<$List>$text</$List>"))
+      else
+        results.put(tag, list(tag))
+        true
+    case _ => false
+
+  /** Shows a tag that stands in another one of Cite, where it means nothing. */
+  private def asText(tag: Tag, written: String): Boolean =
+    results.put(tag, Vector(Part.Html(Escaping.htmlWithApostrophe(written))))
+    false
+
+  private def ref(tag: Tag): Vector[Part] =
+    val used = arguments.ofRef(tag, tag.content, state.list)
+    if used.isPart then page.tell(Problem.Kind.NoTag(Ref))
+    val text = tag.content.filterNot(CiteArguments.isBlank).map(TagText.of(tag, _))
+    if state.list.isDefined then
+      defined(used, text)
+      Vector.empty
+    else if used.errors.exists(_.isFatal) then
+      state = state.copy(references = state.references.withInvalid)
+      errorOf(used.errors, Some(tag))
+    else
+      val (references, one) = state.references.used(tag, used, text)(isSame)
+      state = state.copy(references = references)
+      one.toVector.map(known => passage(TagText.of(tag, texts.mark(known))))
+
+  /** Takes in a `<ref>` of a list. What is wrong with it is told after the list. */
+  private def defined(used: RefArguments, text: Option[TagText]): Unit =
+    val isUnused = used.usedName.exists(!state.references.isKnown(used.group, _))
+    val missing =
+      Option.when(isUnused)(CiteError.warning("references_missing_key", used.encodedName))
+    val errors = CiteError.joined(used.errors, missing.toVector)
+    if errors.exists(_.isFatal) then
+      state = state.copy(errors = CiteError.joined(state.errors, errors.take(1)))
+    else
+      val references = state.references.defined(used.copy(errors = errors), text)
+      state = state.copy(references = references)
+
+  private def list(tag: Tag): Vector[Part] =
+    val used = arguments.ofList(tag)
+    state = state.copy(list = Some(used.group))
+    tag.content.filterNot(CiteArguments.isBlank).foreach(inList(tag, _))
+    val parts =
+      if used.errors.nonEmpty then errorOf(used.errors, Some(tag))
+      else
+        val made = listOf(used.group, used.responsive)
+        val errors = state.errors
+        state = state.copy(errors = Vector.empty)
+        val told = errors.zipWithIndex.flatMap: (error, n) =>
+          Part.Html(if n == 0 then "\n" else "<br />\n") +: errorOf(Vector(error), Some(tag))
+        made ++ told
+    state = state.copy(list = None)
+    parts
+
+  /** Reads what stands in the list `tag`. The `<ref>`s that `#tag` has put there were read before,
+    * as if they stood in the page: the last ones that were read are taken for them.
+    */
+  private def inList(tag: Tag, text: String): Unit =
+    val marks = RefMark.matcher(text)
+    val (references, again) =
+      state.references.rolledBack(Iterator.continually(marks.find()).takeWhile(identity).size)
+    state = state.copy(references = references)
+    again.foreach(ref)
+    passage(TagText.of(tag, text), isShown = false): Unit
+
+  private def listOf(group: String, responsive: Option[Boolean]): Vector[Part] =
+    val (references, all) = state.references.taken(group)
+    state = state.copy(references = references)
+    if all.isEmpty then Vector.empty
+    else
+      // The oldest one decides, which may have no group of its own.
+      val named = Some(all.minBy(_.id).group).filter(_.nonEmpty)
+      val attributes =
+        Attribute("class", "references") +: named.map(Attribute("data-mw-group", _)).toVector
+      val (opening, closing) =
+        if responsive.getOrElse(rules.responsive) then
+          val columns = if all.size > MostInColumn then " mw-references-columns" else ""
+          (s"<div class=\"mw-references-wrap$columns\">", "</div>")
+        else ("", "")
+      val inside = passage(texts.list(all))
+      Vector(
+        Part.Html(s"$opening<ol${HtmlAttributes.written(attributes)}>"),
+        inside,
+        Part.Html(s"</ol>$closing")
+      )
+
+  /** What the page shows for `errors`: the first of them. */
+  private def errorOf(errors: Vector[CiteError], tag: Option[Tag]): Vector[Part] =
+    val (opening, closing) = texts.around
+    errors
+      .take(1)
+      .flatMap: error =>
+        val text = texts.wikitext(error)
+        val inside = passage(tag.fold(TagText(text))(TagText.of(_, text)))
+        Vector(Part.Html(opening), inside, Part.Html(closing))
+
+  /** Expands `text`, whose HTML is made later. */
+  private def passage(text: TagText, isShown: Boolean = true): Part =
+    val made = Passage(page.expanded(text.text, text.tagAt), isShown)
+    state = state.copy(passages = state.passages :+ made)
+    Part.Text(made)
+
+  /** Whether two texts show the same, though the marks of their tags differ. */
+  private def isSame(one: TagText, other: TagText): Boolean =
+    one.text == other.text ||
+      (one.hasMarks || other.hasMarks) && printOf(one) == printOf(other)
+
+  /** That of `text` with what its tags show. They may show far more than the page has: a template
+    * may put one tag in many places.
+    */
+  private def printOf(text: TagText): TextPrint =
+    // Kept in the text itself: one that stays may be compared in many calls that are given up.
+    text.printed:
+      page
+        .partsOf(text.text)
+        .foldLeft(TextPrint.Empty): (before, part) =>
+          before ++ part.fold(TextPrint.of, printOf(_, _))
+
+  private def printOf(mark: String, held: Marks.Held): TextPrint = held match
+    case Marks.Held.OfItem(html) => kept(html)(TextPrint.of(html))
+    case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)
+    case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
+
+  private def kept(what: AnyRef)(print: => TextPrint): TextPrint =
+    prints
+      .get(what)
+      .getOrElse:
+        val made = print
+        prints.put(what, made)
+        made
+
+  /** Makes the lists of the groups that have none. */
+  def ended(): Unit =
+    ofPage = state.passages.size
+    val parts = state.references.names.flatMap: group =>
+      if group.isEmpty then listOf(group, None)
+      else
+        val error = CiteError.fatal("group_refs_without_references", texts.encoded(group))
+        Part.Html("<br />") +: errorOf(Vector(error), None)
+    last = if parts.isEmpty then parts else Part.Html("\n") +: parts
+
+private[html] object PageTags:
+
+  private val Ref = "ref"
+  private val List = "references"
+
+  /** Whether the tag `name` is read here. */
+  def isRead(name: String): Boolean = name == Ref || name == List
+
+  /** A text that a tag has made. One that is not shown still counts for its links. */
+  final class Passage(val expanded: TagPage.Expanded, val isShown: Boolean)
+
+  /** A part of what stands for a tag. */
+  enum Part:
+    case Html(html: String)
+    case Text(passage: Passage)
+
+  /** What was read so far.
+    *
+    * @param isInRef
+    *   whether what is read now stands in the text that a `<ref>` has made
+    * @param list
+    *   the group of the `<references>` that is read now
+    * @param errors
+    *   what is wrong with the `<ref>`s in it
+    */
+  final private case class State(
+      references: References,
+      passages: Vector[Passage],
+      isInRef: Boolean,
+      list: Option[String],
+      errors: Vector[CiteError]
+  )
+
+  /** A longer list stands in columns. */
+  private val MostInColumn = 10
+
+  private val RefMark = Pattern.compile(s"${Pattern.quote(Marks.Prefix)}-(?:ext-)?(?i:ref\\b)")

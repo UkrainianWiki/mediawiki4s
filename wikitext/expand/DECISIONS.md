@@ -24,6 +24,10 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - A template that is called again **without arguments** gives the same text, so its tags have the same marks, as in MediaWiki: `tags` has a tag once though
   `marked` has its mark twice.
 - `text` has each tag written out as the page has it, with the calls in it as they are written: what they mean is for the extension of the tag.
+- A reader of tags (`TagsOfPage`, which the module of the HTML has for footnotes) hears of each tag when its mark is made, as MediaWiki runs extensions then. A template that holds a tag which must be made again at each call
+  (a reference) is not kept for its next call. A call that is given up is forgotten by the reader too.
+- The text of such a tag is expanded without the arguments of the template around it. A call in it that needs what is not here stays as it is written, with a
+  problem at the call that gave the tag; the rest of the text is expanded.
 
 ## The state of a page
 

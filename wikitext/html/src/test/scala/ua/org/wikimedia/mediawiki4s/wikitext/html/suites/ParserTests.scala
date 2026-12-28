@@ -15,7 +15,7 @@ final case class ParserTestCase(
     title: String,
     text: String,
     options: Set[String],
-    settings: Set[String],
+    settings: Map[String, String],
     html: String,
     articles: Map[String, String]
 )
@@ -25,11 +25,24 @@ final case class ParserTestCase(
   */
 object ParserTests:
 
+  /** Those of Cite that show a page. The others are of what is not used, or turn HTML into
+    * wikitext.
+    */
+  private val OfCite = Set(
+    "citeParserTests.txt",
+    "citeSmokeTests.txt",
+    "responsiveReferencesTests.txt",
+    "urlFragmentModeTests.txt"
+  )
+
   lazy val cases: Vector[ParserTestCase] =
+    of(SuiteFiles.MediaWiki, _.endsWith(".txt")) ++ of(SuiteFiles.Cite, OfCite)
+
+  private def of(suite: SuiteFiles.Suite, isRead: String => Boolean): Vector[ParserTestCase] =
     SuiteFiles
-      .load(SuiteFiles.MediaWiki)
+      .load(suite)
       .toVector
-      .filter((path, _) => path.endsWith(".txt"))
+      .filter((path, _) => isRead(path))
       .sortBy((path, _) => path)
       .flatMap((path, bytes) => read(path.stripSuffix(".txt"), String(bytes, UTF_8)))
 
@@ -64,14 +77,20 @@ object ParserTests:
           .map(one => one.group(1) -> Option(one.group(2)).getOrElse(""))
           .toMap
         val title = options.get("title").fold(DefaultTitle)(_.stripPrefix("[[").stripSuffix("]]"))
-        val settings = own.getOrElse("config", "").linesIterator.map(_.takeWhile(_ != '=').trim)
+        val settings = own
+          .getOrElse("config", "")
+          .linesIterator
+          .filter(_.trim.nonEmpty)
+          .map: line =>
+            val (name, value) = line.span(_ != '=')
+            name.trim -> value.drop(1).filterNot(_.isWhitespace)
         ParserTestCase(
           file,
           own("test").trim,
           title,
           wikitext,
           options.keySet ++ options.get("language").map(code => s"language=$code"),
-          settings.filter(_.nonEmpty).toSet,
+          settings.toMap,
           html,
           articles
         )

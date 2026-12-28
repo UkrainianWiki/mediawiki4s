@@ -41,10 +41,8 @@ final private[html] class InternalLinks(
   /** The files that the page shows. */
   def problems: Vector[Met] = files.toVector
 
-  def read(text: String): String = read(text, 0)
-
   /** Reads `text`, whose first `[[` is the page's one of number `number`. */
-  private def read(text: String, number: Int): String =
+  def read(text: String, number: Int): String =
     val first = text.indexOf(Open)
     if first < 0 then text
     else

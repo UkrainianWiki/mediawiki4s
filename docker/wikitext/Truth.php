@@ -83,6 +83,21 @@ class Truth extends Maintenance {
         'pubmedurl',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
+        'cite_error', 'cite_error_ref_invalid_dir', 'cite_error_ref_conflicting_dir',
+        'cite_error_ref_numeric_key', 'cite_error_ref_no_key', 'cite_error_ref_too_many_keys',
+        'cite_error_ref_parameter_suggestion', 'cite_error_ref_follow_conflicts',
+        'cite_error_ref_no_input', 'cite_error_references_duplicate_key',
+        'cite_error_references_invalid_parameters', 'cite_error_references_no_text',
+        'cite_error_included_ref', 'cite_error_included_references',
+        'cite_error_group_refs_without_references', 'cite_error_references_group_mismatch',
+        'cite_error_references_missing_key', 'cite_error_references_no_key',
+        'cite_error_empty_references_define', 'cite_reference_backlink_symbol',
+        'cite_reference_link', 'cite_references_link_one', 'cite_references_link_many',
+        'cite_references_link_many_format', 'cite_references_link_many_format_backlink_labels',
+        'cite_references_link_many_sep', 'cite_references_link_many_and',
+        'cite_link_label_group-lower-alpha', 'cite_link_label_group-upper-alpha',
+        'cite_link_label_group-decimal', 'cite_link_label_group-lower-roman',
+        'cite_link_label_group-upper-roman', 'cite_link_label_group-lower-greek',
     ];
     // The steps of the parser that `passes` runs, with `blocks` and `rules`.
     private const PASSES = [
@@ -356,6 +371,7 @@ class Truth extends Maintenance {
         foreach (['magicISBNLinks', 'magicPMIDLinks', 'magicRFCLinks'] as $kind) {
             $options->setOption($kind, $case['magicLinks'] ?? false);
         }
+        $GLOBALS['wgCiteResponsiveReferences'] = !($case['wikimedia'] ?? false);
         $output = $this->parser->parse($case['text'], $title, $options);
         $headings = [];
         foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
