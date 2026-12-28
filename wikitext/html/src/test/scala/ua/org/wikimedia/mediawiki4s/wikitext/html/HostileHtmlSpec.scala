@@ -38,6 +38,30 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
       withClue(s"$text\n")(HtmlCheck.faults(html(text)) shouldBe empty)
   }
 
+  "The name of an attribute of #tag" should "be a name, whatever stands in it" in {
+    def pre(name: String) = html(s"{{#tag:pre|x|$name=1}}")
+    pre("data-<nowiki> onmouseover=alert(1) x</nowiki>") shouldBe "<pre>x</pre>"
+    pre("xmlns:<nowiki> onclick=a </nowiki>") shouldBe "<pre>x</pre>"
+    pre("data-a\"b") shouldBe "<pre>x</pre>"
+    pre("data-A") shouldBe "<pre data-a=\"1\">x</pre>"
+  }
+
+  private val manyFormats = (1 to 40_000).map(at => s"<b id=$at>").mkString
+
+  for (name, text) <- Vector(
+      "tags that begin again after each block" ->
+        ("<b>" * 66_667 + "<div></div>a" * 150_000),
+      "tags that would begin again in each paragraph" -> (manyFormats + "\n\na" * 400_000),
+      "tags cut off in the text of a file" ->
+        ("<p>" + manyFormats + "</p><figure typeof=\"mw:File\">" + "a<br>" * 250_000),
+      "a figure with a long type" ->
+        (s"<p><b></p><figure typeof=\"${"mw:Filea " * 100_000}\">" + "a<br>" * 200_000)
+    )
+  do
+    s"A page of 2 MB of $name" should "end within a minute" in {
+      Soon.within(60.seconds)(html(text).length) should be >= 0
+    }
+
   for part <- Vector(
       "<b>",
       "[[",

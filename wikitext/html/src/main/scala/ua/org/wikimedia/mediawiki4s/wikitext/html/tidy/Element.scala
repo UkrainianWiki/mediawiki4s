@@ -29,6 +29,13 @@ final private[html] class Element(val tag: Tag, val attributes: Vector[Attribute
   private[tidy] var formatting: Option[FormattingElements.Entry] = None
   // scalafix:on DisableSyntax.var
 
+  /** Whether it holds a file. The text there is not formatted by what stands around it
+    * (`RemexCompatBuilder`).
+    */
+  private[tidy] lazy val isFile: Boolean =
+    tag.name == "figure" &&
+      attributes.exists(one => one.name == "typeof" && OfFile.matches(one.value))
+
   /** What the wrapping of loose text knows of it. */
   private[tidy] val wrapping = Wrapping()
 
@@ -104,3 +111,16 @@ private[tidy] object Wrapping:
   @tailrec def current(element: Element): Element = element.wrapping.goesOnAs match
     case Some(next) => current(next)
     case None       => element
+
+/** Whether a type has the word `mw:File` with no letter of its own around it. */
+private object OfFile:
+  private val Word = "mw:File"
+
+  def matches(value: String): Boolean =
+    Iterator
+      .iterate(value.indexOf(Word))(at => value.indexOf(Word, at + 1))
+      .takeWhile(_ >= 0)
+      .exists(at => !isWord(value, at - 1) && !isWord(value, at + Word.length))
+
+  private def isWord(value: String, at: Int) =
+    value.lift(at).exists(one => one == '_' || (one <= 'z' && one.isLetterOrDigit))

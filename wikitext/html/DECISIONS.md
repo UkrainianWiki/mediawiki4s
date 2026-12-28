@@ -13,8 +13,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **Characters of number 0 are taken out of the page first**, as MediaWiki does. A template's stay.
 - **`cite="javascript:…"`** on a quotation is let through, as in MediaWiki. No browser follows it.
 - **Every page of random and hostile text is checked by `HtmlCheck`**, which knows nothing of the module: only tags, attributes and addresses of its own lists, all tags
-  closed in order.
-
+  closed in order. One page it does not try would fail: a heading inside another that was not closed on its line keeps the mark `data-mw-wikitext`.
+- **The name of an attribute of `{{#tag:pre}}`** must be a name. MediaWiki lets marks and quotes through there, which breaks the tag.
+- **After the limit of 200,000 repaired tags** no more are made, not even a few.
 - **Real pages** were compared too: [the note](../../docs/research/2026-12-28-wikitext-html.md).
 
 ## The repair of badly nested tags (`html.tidy`)

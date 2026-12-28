@@ -28,13 +28,16 @@ final private[html] class CoreTags(attributes: AttributeFilter, withoutMarks: St
 
   private def preformatted(tag: Tag, content: String): String =
     val written = Attributes.read(tag.attributeText)
+    // A name that `#tag` gives was not read from the text of a tag: it may hold anything, a mark too.
     val added = tag.attributes
       .map(Attribute(_, _))
-      .filterNot(one => written.exists(_.name == one.name))
+      .filter(one => Attributes.isName(one.name) && !written.exists(_.name == one.name))
     val clean = (written ++ added).map(one => one.copy(value = withoutMarks(one.value)))
-    val allowed = HtmlAttributes.written(attributes.allowed(clean, "pre"))
+    val allowed = attributes
+      .allowed(clean, "pre")
+      .map(one => one.copy(name = Attributes.lowered(one.name)))
     val inside = escaped(withoutNowiki(content)).replace("\u0338", "&#x338;")
-    s"<pre$allowed>$inside</pre>"
+    s"<pre${HtmlAttributes.written(allowed)}>$inside</pre>"
 
 private[html] object CoreTags:
 

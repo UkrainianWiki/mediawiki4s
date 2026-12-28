@@ -43,6 +43,9 @@ final private[tidy] class FormattingElements:
   def insertAfter(element: Element, other: Element): Unit =
     lists.last.insertAfter(entry(element), other)
 
+  /** Whether any was cut off. */
+  def hasClosed: Boolean = lists.last.last.exists(_.element.open.isEmpty)
+
   /** Those that were cut off, the first of them first. */
   def closed: List[Element] =
     @tailrec def back(at: Option[Entry], found: List[Element]): List[Element] = at match
