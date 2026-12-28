@@ -116,7 +116,7 @@ final private[html] class Pictures(
     private val address = (protocols.pattern + WebAddress.Rest).r
 
     def isAddress(text: String): Boolean = address.matches(text)
-    def plain(html: String): String = AltText.of(unmarked(holders.words(html)))
+    def plain(html: String): String = AltText.of(holders.wordsWith(html)(unmarked))
     def title(name: String): Option[Title] =
       titles.read(if name.contains('%') then Escapes.percentDecoded(name) else name)
 

@@ -144,7 +144,7 @@ final private[html] class FirstSteps(
     val linked = Quotes.inLines(internal.read(withHeadings, first))
     val whole = free.read(Protocols.bare(external.read(linked)))
     val anchored =
-      HeadingAnchors(ofHeadings(switched.ids), inside => aside.all(holders.words(inside)))
+      HeadingAnchors(ofHeadings(switched.ids), holders.wordsWith(_)(aside.all))
         .read(whole)
     HalfParsed(places, switched.ids, withHeadings, anchored, first, isShown)
 

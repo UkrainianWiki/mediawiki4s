@@ -179,6 +179,7 @@ object WritePages:
         case Some("footnotes") => RandomPages.footnotes(seed, count)
         case Some("pictures")  => RandomPages.pictures(seed, count)
         case Some("galleries") => RandomPages.galleries(seed, count)
+        case Some("styles")    => RandomPages.styles(seed, count)
         case _                 => RandomPages.pages(seed, count)
     val lines = pages.map(page => ujson.write(page.toJson))
     Files.write(Path.of(args(2)), lines.asJava): Unit

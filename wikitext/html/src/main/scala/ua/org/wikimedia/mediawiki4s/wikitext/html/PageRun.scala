@@ -34,12 +34,13 @@ final private[html] class PageRun(
 
   private lazy val (linked: String, unknown: Vector[Met]) =
     val whole = body.anchored.text + steps.htmlOf(tags.atEnd)
-    steps.holders.filled(Blocks.read(steps.aside.general(whole)))
+    val aside = steps.aside
+    // The words of links come last, so what a <pre> in them holds is put back once more.
+    steps.holders.filled(Blocks.read(aside.general(whole))): text =>
+      aside.nowiki(aside.general(aside.nowiki(text)))
 
   private lazy val repaired: Repaired =
-    // The words of links came last, so what a <pre> in them holds is put back once more.
-    val aside = steps.aside
-    Tidy.repaired(aside.nowiki(aside.general(aside.nowiki(linked))), FrenchSpaces.armoured)
+    Tidy.repaired(linked, FrenchSpaces.armoured)
 
   /** The page without a contents box. */
   lazy val html: String =

@@ -191,6 +191,30 @@ object RandomPages:
     pages(seed, count, Templates, Pieces ++ OfPictures ++ Vector.fill(8)(OfGalleries).flatten)
       .map(_.copy(files = Files))
 
+  /** Pages of which about half the pieces are styles, footnotes and pictures. */
+  def styles(seed: Long, count: Int): Vector[PageCase] =
+    val ofStyles = Vector.fill(4)(OfStyles).flatten
+    pages(seed, count, WithStyles, Pieces ++ ofStyles ++ OfFootnotes ++ OfPictures)
+      .map(_.copy(files = Files))
+
+  private val WithStyles = WithFootnotes
+    ++ Vector(
+      "Шаблон:S/a.css" -> ".a{color:red}\n.b>.c{margin:0 1px}",
+      "Шаблон:S/b.css" -> "@media print{.a{display:none}}.d{bogus:1;color:<}",
+      "Шаблон:S/c" -> "a",
+      "Шаблон:Styled" -> "<templatestyles src=\"S/a.css\" /><div class=\"a\">{{{1|}}}</div>",
+      "Шаблон:Boxed" ->
+        "{{#tag:templatestyles||src=S/{{{1|b}}}.css|wrapper={{{2|}}}}}\n* {{{1}}}"
+    )
+
+  private val OfStyles =
+    Vector("S/a.css", "S/b.css", "s/a.css", "Шаблон:S/a.css", "S/c", "S/none.css", "", "[")
+      .flatMap(name => Vector(s"<templatestyles src=\"$name\"/>", s"<templatestyles src='$name'>"))
+    ++ Vector(".x", "div.x", "a b", ".x{}", "[a=\"b\"]", "").map: wrapper =>
+      s"<templatestyles src=S/a.css wrapper='$wrapper' />"
+    ++ Vector.fill(8)("</templatestyles>")
+      ++ Vector.fill(2)(Vector("{{Styled|a}}", "{{Styled}}", "{{Boxed}}", "{{Boxed|a|.x}}")).flatten
+
   private val Files: Map[FileName, FileFacts] = Vector(
     ("Example.jpg", "shared", 4000, 3000, FileKind.Jpeg),
     ("Small.jpg", "local", 100, 80, FileKind.Jpeg),
