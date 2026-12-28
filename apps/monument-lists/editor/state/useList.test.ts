@@ -343,7 +343,7 @@ describe('the summary', () => {
     list.set(keys[0]!, 'town', 'y')
     list.set(keys[1]!, 'ID', '9')
     list.remove(keys[2]!)
-    list.add(null, 0)
+    list.set(list.add(null, 0)!, 'name', 'z')
     expect(list.summary()).toBe('name: 1, town: 1, ID: 1; new row; removed 3')
   })
 })
@@ -352,7 +352,7 @@ describe('the stored changes', () => {
   test('are kept under the title and the revision, and come back', async () => {
     const { list, keys, storage } = await opened()
     list.set(keys[0]!, 'name', 'x')
-    list.add(keys[0]!, 0)
+    list.set(list.add(keys[0]!, 0)!, 'name', 'z')
     expect(JSON.parse(storage.getItem(key)!)).toMatchObject({ revision: 1 })
     const again = start(scripted(first(1, text)), storage)
     await again.ready
@@ -936,7 +936,9 @@ describe('conflicts', () => {
   })
 
   test('a row to add after one in doubt is given that row', async () => {
-    const list = await conflicting(twins, ({ list, keys }) => list.add(keys[0]!, 0))
+    const list = await conflicting(twins, ({ list, keys }) =>
+      list.set(list.add(keys[0]!, 0)!, 'name', 'New')
+    )
     const [conflict] = list.conflicts.value
     const at = conflict!.candidates![0]!
     expect(list.resolve(conflict!, 'mine', { row: at })).toEqual({ kind: 'done' })
@@ -944,7 +946,9 @@ describe('conflicts', () => {
   })
 
   test('a row whose section is not sure is given a place', async () => {
-    const list = await conflicting(split, ({ list }) => list.add(null, 0))
+    const list = await conflicting(split, ({ list }) =>
+      list.set(list.add(null, 0)!, 'name', 'New')
+    )
     const [conflict] = list.conflicts.value
     expect(conflict).toMatchObject({ reason: 'which-section', tables: [0, 1] })
     expect(list.resolve(conflict!, 'mine')).toEqual({ kind: 'needs-place', tables: [0, 1] })
@@ -956,7 +960,9 @@ describe('conflicts', () => {
   test('a choice that the page refuses leaves the conflict open', async () => {
     // A row in a heading takes no row beside it, which shows only when the page is read back.
     const newer = `${split}== {{Row|ID=4|name=Sign}} ==\n`
-    const list = await conflicting(newer, ({ list }) => list.add(null, 0))
+    const list = await conflicting(newer, ({ list }) =>
+      list.set(list.add(null, 0)!, 'name', 'New')
+    )
     const [conflict] = list.conflicts.value
     expect(conflict!.tables).toEqual([0, 1, 2])
     expect(list.resolve(conflict!, 'mine', { after: null, table: 2 })).toEqual({
@@ -971,7 +977,9 @@ describe('conflicts', () => {
 
   test('a change taken without a question that the page refuses is a finding', async () => {
     const newer = `{{Head}}\n== {{Row|ID=1|name=Mill|town=Sometown}} ==\n${church}${school}`
-    const list = await conflicting(newer, ({ list, keys }) => list.add(keys[0]!, 0))
+    const list = await conflicting(newer, ({ list, keys }) =>
+      list.set(list.add(keys[0]!, 0)!, 'name', 'New')
+    )
     expect(list.conflicts.value).toEqual([])
     // The refusal names no change here, so it is of the whole page.
     expect(list.findings.value).toContainEqual({
@@ -1001,7 +1009,9 @@ describe('conflicts', () => {
   })
 
   test('a row added after one in doubt may be given a table instead of a row', async () => {
-    const list = await conflicting(twins, ({ list, keys }) => list.add(keys[0]!, 0))
+    const list = await conflicting(twins, ({ list, keys }) =>
+      list.set(list.add(keys[0]!, 0)!, 'name', 'New')
+    )
     const [conflict] = list.conflicts.value
     const { candidates, tables } = conflict!
     expect(list.resolve(conflict!, 'mine')).toEqual({ kind: 'needs-place', tables, candidates })
@@ -1317,5 +1327,71 @@ describe('a save of what was shown', () => {
     const { list, wiki } = await changed()
     expect(await list.save('s', shown)).toEqual({ kind: 'changed' })
     wiki.done()
+  })
+})
+
+describe('a new row with nothing in it', () => {
+  test('stays on the screen and is no change', async () => {
+    const { list, keys } = await opened()
+    const made = list.add(keys[0]!, 0)!
+    expect(list.rows.value.map(r => r.key)).toEqual([keys[0], made, keys[1], keys[2]])
+    expect([...list.blank.value]).toEqual([made])
+    expect(list.changes.value).toEqual([])
+    expect(list.count.value).toBe(0)
+    expect(list.diff()).toBe(text)
+    expect(list.summary()).toBe('')
+    expect(list.canUndo.value).toBe(true)
+  })
+
+  test('counts once something is written, and no more once that is emptied', async () => {
+    const { list, keys } = await opened()
+    const made = list.add(keys[0]!, 0)!
+    list.set(made, 'name', 'Barn')
+    expect(list.count.value).toBe(1)
+    expect(list.blank.value.size).toBe(0)
+    expect(list.diff()).toContain('| name = Barn')
+    list.set(made, 'name', ' ')
+    expect(list.count.value).toBe(0)
+    expect(list.diff()).toBe(text)
+  })
+
+  test('is left out of a save of other changes', async () => {
+    const sent = text.replace('Mill', 'Old mill')
+    const { list, keys, wiki } = await opened(
+      text,
+      latest(1),
+      saved(1, sent),
+      newest(11, sent)
+    )
+    list.add(keys[0]!, 0)
+    list.set(keys[0]!, 'name', 'Old mill')
+    expect(list.count.value).toBe(1)
+    expect(await list.save('s')).toMatchObject({ kind: 'saved' })
+    expect(names(list.rows.value)).toEqual(['Old mill', 'Church', 'School'])
+    wiki.done()
+  })
+
+  test('is not kept by the browser, nor taken from what an older version kept', async () => {
+    const { list, keys, storage } = await opened()
+    list.add(keys[0]!, 0)
+    list.set(keys[0]!, 'name', 'Old mill')
+    const kept = JSON.parse(storage.getItem(key)!) as { changes: { kind: string }[] }
+    expect(kept.changes.map(change => change.kind)).toEqual(['set'])
+    const old = { kind: 'add', after: 0, table: 0, values: [], source: { kind: 'person' } }
+    storage.setItem(key, JSON.stringify({ ...kept, changes: [...kept.changes, old] }))
+    const again = start(scripted(first(1, text)), storage)
+    await again.ready
+    expect(names(again.rows.value)).toEqual(['Old mill', 'Church', 'School'])
+  })
+
+  test('that another row was moved past makes no move', async () => {
+    const { list, keys } = await opened()
+    list.add(keys[0]!, 0)
+    list.moveBy(keys[0]!, 'down')
+    expect(list.count.value).toBe(0)
+    expect(list.diff()).toBe(text)
+    list.moveBy(keys[0]!, 'down')
+    expect(list.count.value).toBe(1)
+    expect(namesIn(list.diff())).toEqual(['Church', 'Mill', 'School'])
   })
 })

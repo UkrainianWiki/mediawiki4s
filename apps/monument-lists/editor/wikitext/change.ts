@@ -5,6 +5,7 @@ import {
   readPage,
   templateNames,
   valueOf,
+  writtenName,
   type Page,
   type Param,
   type Row,
@@ -24,7 +25,7 @@ export type Change =
   | { kind: 'delete'; row: number; source: Source }
   | { kind: 'move'; row: number; after: Place; table: number; source: Source }
 
-/** The name new rows are written with, and the order of fields. */
+/** The name new rows are written with on a page without rows, and the order of fields. */
 export interface Layout {
   rowTemplate: string
   order: string[]
@@ -216,7 +217,7 @@ export function applyChanges(page: Page, changes: Change[], layout: Layout): str
     const { spot, anchor } = spotOf(page, change)
     const written =
       change.kind === 'add'
-        ? newRow(page, change, anchor, layout, eol)
+        ? newRow(page, change, anchor, spot.at, layout, eol)
         : { ...rewritten[change.row]!, index: change.row }
     // At the very end of a text whose last line goes, no line end is left to add.
     const onGoneLine =
@@ -549,6 +550,7 @@ function newRow(
   page: Page,
   change: Add,
   anchor: Row | undefined,
+  at: number,
   layout: Layout,
   eol: string
 ): Rewritten {
@@ -564,9 +566,21 @@ function newRow(
   const form = formNear(page, anchor, eol)
   const written = values.map(([name, value]) => parameter(form.spacing(name), name, value))
   return {
-    text: `{{${layout.rowTemplate}${written.join('')}${form.close}}}`,
+    text: `{{${nameNear(page, at) ?? layout.rowTemplate}${written.join('')}${form.close}}}`,
     params: values
   }
+}
+
+/**
+ * The name that the row before the place is written with, else the first one after it: a list may
+ * use any of its templates' names, and a new row is to look like its neighbours.
+ */
+function nameNear(page: Page, at: number): string | undefined {
+  const templateOf = templateNames(page.templates)
+  const names = (rows: Row[]): string[] =>
+    rows.map(row => writtenName(page.text, row)).filter(name => templateOf(name) === 'row')
+  const before = page.rows.filter(row => row.span.start < at)
+  return names(before).at(-1) ?? names(page.rows.slice(before.length))[0]
 }
 
 /** The text of the row with the replacements in it, which are told by their place in the page. */

@@ -188,6 +188,19 @@ export function moveRow(
   return orderOf(sheet, next) === orderOf(sheet, entries) ? entries : settled(sheet, next)
 }
 
+/** Whether a new row has nothing in it, so that there is nothing to save of it. */
+export const isBlank = (change: Change): boolean =>
+  change.kind === 'add' && change.values.every(([, value]) => trimmed(value) === '')
+
+/**
+ * The entries that a save writes: a new row with nothing in it stays on the screen alone, and so
+ * does a move that only took a row past such a one.
+ */
+export function worthSaving(sheet: Sheet, entries: Entry[]): Entry[] {
+  if (!entries.some(({ change }) => isBlank(change))) return entries
+  return settled(sheet, entries.filter(({ change }) => !isBlank(change)))
+}
+
 export function removeRow(sheet: Sheet, entries: Entry[], key: number): Entry[] {
   if (addOf(entries, key)) return settled(sheet, entries.filter(entry => entry.key !== key))
   const row = indexOf(sheet, key)

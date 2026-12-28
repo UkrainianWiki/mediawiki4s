@@ -192,8 +192,9 @@ test.each<[string, Build, string, RegExp]>([
 })
 
 test('the read-back check names the row that differs and its change', () => {
-  const found = refusal(three, [set(0, 'a', '5'), add(0, [['a', '4']]), set(2, 'a', '6')], 'Other')
-  expect(found).toMatchObject({ reason: 'wikitext', at: 1 })
+  // Only a page without rows takes the name that is given.
+  const found = refusal('{{Head}}\n|}\n', [add(null, [['a', '4']])], 'Other')
+  expect(found).toMatchObject({ reason: 'wikitext', at: 0 })
   expect(found.message).toMatch(/new row .*wikitext/)
 })
 
@@ -602,4 +603,32 @@ describe('rows held inside a row', () => {
 
   test('whole conversion markup stands in a value', () =>
     expect(valueProblem('-{a|b}-')).toBeNull())
+})
+
+describe('the name of a new row', () => {
+  const both = { row: ['Row', 'Old row'], header: ['Head'], prefixes: ['Template'] }
+  const added = (text: string, after: Place, table = 0): string => {
+    const p = readPage(text, both)
+    const change: Change = { kind: 'add', after, table, values: [['ID', '9']], source }
+    return applyChanges(p, [change], { rowTemplate: 'Row', order: [] })
+  }
+
+  test('is that of the row before it, as it is written there', () => {
+    expect(added('{{Old row\n| ID = 1\n}}\n{{Row\n| ID = 2\n}}\n', 0)).toBe(
+      '{{Old row\n| ID = 1\n}}\n{{Old row\n| ID = 9\n}}\n{{Row\n| ID = 2\n}}\n'
+    )
+    expect(added('{{Old row\n| ID = 1\n}}\n{{Row\n| ID = 2\n}}\n', 1)).toContain('{{Row\n| ID = 9')
+    expect(added('{{Template:old_row <!-- a|b -->|ID=1}}\n', 0)).toContain('{{Template:old_row|ID=9')
+  })
+
+  test('is that of the next row where none is before it', () =>
+    expect(added('== A ==\n{{Head}}\n{{Old row|ID=1}}\n', 'start')).toContain('{{Old row|ID=9'))
+
+  test('in a section without rows is that of the section before', () =>
+    expect(added('{{Head}}\n{{Old row|ID=1}}\n|}\n{{Head}}\n|}\n', null, 1)).toMatch(
+      /\{\{Head\}\}\n\{\{Old row\s*\| ID = 9/
+    ))
+
+  test('on a page without rows is that of the configuration', () =>
+    expect(added('{{Head}}\n|}\n', null)).toMatch(/\{\{Row\s*\| ID = 9/))
 })

@@ -65,7 +65,10 @@ async function opened(text = page) {
 
 type List = Awaited<ReturnType<typeof opened>>['list']
 
-const seen = (list: List): string[] => list.rows.value.map(one => one.values.get('name') ?? '')
+const seen = (list: List): string[] => 
+  list.rows.value
+    .filter(one => !list.blank.value.has(one.key))
+    .map(one => one.values.get('name') ?? '')
 const writtenIn = (text: string): string[] =>
   readPage(text, config.templates).rows.map(one => valueOf(one, 'name'))
 const stops = (list: List) => list.findings.value.filter(one => one.stops)
@@ -337,7 +340,8 @@ describe('random actions on rows', () => {
       expect(stops(list), context).toEqual([])
       const read = readPage(text, config.templates).rows
       expect(read.map(one => valueOf(one, 'name')), context).toEqual(seen(list))
-      list.rows.value.forEach((one, at) => {
+      const blank = list.blank.value
+      list.rows.value.filter(one => !blank.has(one.key)).forEach((one, at) => {
         const was = original.get(one.key)
         if (was === undefined || touched.has(one.key)) return
         const is = text.slice(read[at]!.span.start, read[at]!.span.end)

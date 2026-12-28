@@ -70,6 +70,26 @@ describe('the window of the changes', () => {
     expect(hidden()).toBe(true)
   })
 
+  test('tells of a new row with nothing in it, and leads to it', async () => {
+    const { list, change, review, editor } = await opened()
+    await change()
+    const made = list.add(list.rows.value[0]!.key, 0)!
+    await review()
+    expect(shownText()).toContain('1 new row is empty and will not be saved.')
+    expect(shownText()).toContain('row 2')
+    expect(shownText()).not.toContain('a row without id and name')
+    expect(shownText()).not.toContain('warning')
+    expect(button('Save').disabled).toBe(false)
+    list.set(made, 'name', 'Barn')
+    await settle()
+    expect(shownText()).not.toContain('will not be saved')
+    list.set(made, 'name', '')
+    await settle()
+    await press('Go to the row')
+    expect(dialog()).toBeNull()
+    expect(editor.find(`[data-key="${made}"]`).exists()).toBe(true)
+  })
+
   test('works while the difference is awaited, and when it fails', async () => {
     const wiki = memoryWiki({ [title]: text })
     let fail!: () => void
