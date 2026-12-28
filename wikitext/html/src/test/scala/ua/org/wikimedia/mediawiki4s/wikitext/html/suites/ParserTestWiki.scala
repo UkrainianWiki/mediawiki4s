@@ -48,6 +48,7 @@ object ParserTestWiki:
 
   /** Those of MediaWiki itself and of the runner. */
   private val Tags = Vector("pre", "nowiki", "gallery", "indicator", "langconvert") ++
+    Vector("ref", "references") ++
     Vector("tag", "tåg", "statictag", "asidetag", "divtag", "spantag", "spantaglegacy", "pwraptest")
 
   private val subpages = wiki(hasSubpages = true)
@@ -83,6 +84,9 @@ object ParserTestWiki:
     query("extensiontags") = ujson.Arr.from(Tags.map(tag => s"<$tag>"))
     Answers.read(Iterator(ujson.write(json)))
 
+  /** The setting by which lists of footnotes stand in columns. */
+  val Responsive = "wgCiteResponsiveReferences"
+
   /** The runner's own time. */
   private val Now = Instant.ofEpochSecond(123)
 
@@ -92,7 +96,12 @@ object ParserTestWiki:
     val articles = one.articles.map((name, text) => whole(wiki, name) -> text)
     val title = PageTitle(whole(wiki, one.title))
     val source = PageCase("", title.value, one.text, articles).source(wiki.site.syntax)
-    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), source)
+    val messages = articles.collect:
+      case (s"MediaWiki:$key", text) => s"${key.head.toLower}${key.tail.replace(' ', '_')}" -> text
+    val site = wiki.site.copy(messages = wiki.site.messages ++ messages)
+    // The runner has them in columns, as Cite's own setting is.
+    val references = ReferenceRules(one.settings.get(Responsive).forall(_ == "true"))
+    HtmlRenderer(site, PageRules(wiki.links, references), source)
       .render(title, one.text, Now)
 
   /** A title as the wiki writes it. */

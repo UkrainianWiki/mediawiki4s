@@ -9,8 +9,9 @@ import scala.util.matching.Regex
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Runs MediaWiki's own tests of its parser, all that show a page of an English wiki with the usual
-  * settings. Those that do not pass are in `suites/parser-tests.tsv` with the reason.
+/** Runs MediaWiki's own tests of its parser and of its extension Cite, all that show a page of an
+  * English wiki with the usual settings. Those that do not pass are in `suites/parser-tests.tsv`
+  * with the reason.
   */
 class ParserTestsSpec extends AnyFlatSpec with Matchers:
   import ParserTestsSpec.*
@@ -39,8 +40,8 @@ class ParserTestsSpec extends AnyFlatSpec with Matchers:
 
 object ParserTestsSpec:
 
-  private val Cases = 2010
-  private val Viewed = 1579
+  private val Cases = 2159
+  private val Viewed = 1735
 
   /** `images`: a file or a gallery is shown. `tags`: a tag whose text only its extension reads, or
     * `<pre format="wikitext">`. `calls`: a call that needs the wiki. `special pages`: which there
@@ -77,9 +78,24 @@ object ParserTestsSpec:
     "disabled"
   )
 
+  private val Anchors = "wgFragmentMode"
+
+  /** Those that a caller can say here, those that are as usual, and those of MediaWiki's other
+    * parser alone.
+    */
+  private def isKept(name: String, value: String): Boolean = name match
+    case ParserTestWiki.Responsive | "wgCiteResponsiveReferencesThreshold" |
+        "wgReturnExperimentalPFragmentTypes" =>
+      true
+    case "wgCiteSubReferencing" => value == "false"
+    case Anchors                => value == "[\"html5\",\"legacy\"]"
+    case _                      => false
+
   def isOfViewedPage(one: ParserTestCase): Boolean =
     val isEnglish = !one.options.exists(_.startsWith("language=")) || one.options("language=en")
-    isEnglish && one.settings.isEmpty && (one.options & (OtherEntryPoints ++ OtherSettings)).isEmpty
+    isEnglish && one.settings.forall(
+      isKept
+    ) && (one.options & (OtherEntryPoints ++ OtherSettings)).isEmpty
 
   /** Links for editing and the contents box, which the skin of a page adds. */
   private val EditLink = "<span class=\"mw-editsection\">.*?\\]</span></span>".r
@@ -100,7 +116,8 @@ object ParserTestsSpec:
   /** What MediaWiki has and what is had here, when they differ. */
   def difference(one: ParserTestCase): Option[(String, String)] =
     val expected = withoutSkin(one.html).stripTrailing
-    val ours = withOldAnchors(ParserTestWiki.made(one).html).stripTrailing
+    val html = ParserTestWiki.made(one).html
+    val ours = (if one.settings.contains(Anchors) then html else withOldAnchors(html)).stripTrailing
     Option.when(ours != expected)(expected -> ours)
 
   val Known: Map[Key, String] =

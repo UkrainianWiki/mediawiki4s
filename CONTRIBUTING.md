@@ -797,17 +797,17 @@ scripts/wikitext-truth.sh passes target/steps.jsonl target/passed.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePasses $PWD/target/passed.jsonl $PWD/target/differences.txt"         # expects 0 differ
 sbt "wikitextHtml/Test/runMain $H.WritePages {seed} 50000 $PWD/target/pages.jsonl"           # take a new seed
 scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
-sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md
+sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes` after WritePages' file gives pages of footnotes
 ```
 
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl` or `html/pages.jsonl` in the test resources, as
-`{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`; give
+A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl`, `html/pages.jsonl` or `html/references.jsonl` (footnotes) in the test resources, as
+`{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis; give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
-`ParserTestsSpec` runs MediaWiki's own tests of its parser, those that show a page of an English wiki, downloaded once from Wikimedia's Gerrit at the commit of 1.47.1 and
+`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extension Cite, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
 kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
 that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 
