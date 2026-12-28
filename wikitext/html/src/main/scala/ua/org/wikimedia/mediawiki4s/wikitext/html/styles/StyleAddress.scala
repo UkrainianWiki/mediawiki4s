@@ -7,11 +7,13 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.StyleRules
 /** Tells which addresses a style sheet may ask for. */
 private[styles] object StyleAddress:
 
-  /** `TemplateStylesMatcherFactory::checkUrl` */
+  /** `TemplateStylesMatcherFactory::checkUrl`, but for signs like a tab: a browser takes them out,
+    * so that `.`, a tab and `.` lead out of a folder.
+    */
   def isAllowed(rules: StyleRules)(kind: String, address: String): Boolean =
     val plain = decoded(address)
     val path = withoutQuery(plain)
-    !path.contains('\\') && Dots.findFirstIn(path).isEmpty &&
+    !address.exists(_ < ' ') && !path.contains('\\') && Dots.findFirstIn(path).isEmpty &&
     rules.addresses.getOrElse(kind, Vector.empty).exists(_.findFirstIn(plain).isDefined)
 
   private val Code = "%([2-7][0-9A-Fa-f])".r

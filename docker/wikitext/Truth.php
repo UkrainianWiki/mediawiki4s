@@ -234,7 +234,7 @@ class Truth extends Maintenance {
             }
             $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
             if ($mode === 'css') {
-                $this->write($this->json($case + $this->styles($case)));
+                $this->write($this->json(array_replace($case, $this->styles($case))));
                 continue;
             }
             if ($mode === 'passes') {

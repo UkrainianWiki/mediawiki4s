@@ -17,13 +17,18 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, Attributes, HtmlAt
 final private[html] class TemplateStyles(page: TagPage, titles: Titles, sheets: StyleSheets):
 
   /** The styles of the page as they stand in it, by their keys. */
-  private val written = mutable.HashMap.empty[String, String]
+  private var written = Map.empty[String, String] // scalafix:ok DisableSyntax.var
 
   /** The names of the texts whose revisions are not known. */
   private val hashes = mutable.HashMap.empty[String, String]
 
   /** How much was read and written for the styles of the page. */
   private var done = 0L // scalafix:ok DisableSyntax.var
+
+  /** Gives back the state of now: what was told of a style that is forgotten is told again. */
+  def undo(): () => Unit =
+    val known = written
+    () => written = known
 
   def read(tag: Tag): Shown =
     val attributes = Attributes.of(tag).map(one => one.name -> one.value).toMap
@@ -51,17 +56,19 @@ final private[html] class TemplateStyles(page: TagPage, titles: Titles, sheets: 
       case Some(PageAnswer.Found(css, revision)) =>
         val ofText = revision.fold(hashes.getOrElseUpdate(name, sha1(css)))(id => s"r${id.value}")
         val key = ofText + wrapper.fold("")((text, _) => s"/mw-parser-output/$text")
-        val inside = written.getOrElseUpdate(
-          key,
-          if done > page.mostBytes then page.tooMuch()
-          else
-            val style = sheets.filtered(key, css, wrapper.map((_, selector) => selector))
-            val text =
-              if style == FilteredStyle.TooLong then page.tooMuch()
-              else commentOf(name, revision, style.errors) + style.css.getOrElse(Refused)
-            done += css.length.max(text.length)
-            text
+        val inside = written.getOrElse(
+          key, {
+            if done > page.mostBytes then page.tooMuch()
+            else
+              val style = sheets.filtered(key, css, wrapper.map((_, selector) => selector))
+              val text =
+                if style == FilteredStyle.TooLong then page.tooMuch()
+                else commentOf(name, revision, style.errors) + style.css.getOrElse(Refused)
+              done += css.length.max(text.length)
+              text
+          }
         )
+        written = written.updated(key, inside)
         val attribute = Attribute(ByKey, s"TemplateStyles:$key")
         Shown.Style(s"<style${HtmlAttributes.written(Vector(attribute))}>", inside)
 

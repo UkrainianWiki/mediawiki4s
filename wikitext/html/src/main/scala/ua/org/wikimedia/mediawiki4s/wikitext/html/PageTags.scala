@@ -57,10 +57,12 @@ final private[html] class PageTags(
 
   def undo(): () => Unit =
     val (known, read, printed) = (state, results.size, prints.size)
+    val forgetStyles = styles.undo()
     () =>
       state = known
       results.cutTo(read)
       prints.cutTo(printed)
+      forgetStyles()
 
   def read(tag: Tag): Boolean = Attributes.lowered(tag.name) match
     case Ref =>

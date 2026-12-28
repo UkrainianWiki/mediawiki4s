@@ -134,8 +134,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **A renderer keeps the last 1,000 sheets**, or fewer when they are over 20 million characters together, by their revisions, or by their text when the source tells no revision.
 - **The styles of one page** have a bound that MediaWiki has only when it puts them in: once those read or written are over `Limits.unstripBytes` (5 MB), each one more is MediaWiki's notice of too
   much text, with the problem `OverLimit("unstripBytes")`. So is a sheet that its `wrapper` would make longer than 5 MB. The most that one of 21,000 real pages has is 18,000 characters.
-- **An error message that the wiki has changed** may hold more than links to pages. What it then has of web addresses, categories, footnotes or switches counts for the page, which it does not in
-  MediaWiki.
+- **An error message that the wiki has changed** may hold more than links to pages. What it then has of web addresses, categories, footnotes, galleries or switches counts for the page, which it does not in
+  MediaWiki. A `<nowiki>` in the words of its links is not put back when the error itself stands in the words of a link.
+- **An address with a tab or the end of a line in it** (`.\9 ./x.png`) is not let through. MediaWiki lets it, and a browser then reads `../x.png`.
 - **The library `mw.ext.TemplateStyles`** of modules is not here: a module that asks for it stands as it is written, with the problem `NoLuaLibrary`.
 
 ## MediaWiki's own tests of its parser
