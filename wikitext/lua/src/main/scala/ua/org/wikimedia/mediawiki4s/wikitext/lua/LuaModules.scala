@@ -75,7 +75,7 @@ final class LuaModules private (limits: LuaLimits, absent: Set[String]) extends 
         value
       case None => result(task, thread, wasInterrupted = true)
 
-private object LuaModules:
+object LuaModules:
 
   /** Room for as many calls in one another as Lua allows; the computer gives only what is used. */
   private val StackBytes = 1L << 30

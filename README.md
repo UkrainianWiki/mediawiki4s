@@ -29,7 +29,7 @@ Twenty-five artifacts, all under the organization `ua.org.wikimedia` and all at 
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
 | `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
-| `mediawiki4s-wikitext-lua` | in work: the Lua modules of a page run without a wiki; so far without most of the libraries of `mw` |
+| `mediawiki4s-wikitext-lua` | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -306,7 +306,22 @@ println(page.categories.map(_.name)) // those that templates add too
 println(page.problems.map(_.kind)) // what could not be expanded, as NoFunction(invoke)
 ```
 
-No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`; `mediawiki4s-wikitext-lua` is to run them and is in work), Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, as here, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
+No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), which [another module](#running-lua-modules) runs, Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, as here, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
+
+### Running Lua modules
+
+`mediawiki4s-wikitext-lua` runs the Lua modules that templates call by `{{#invoke:…}}`, as MediaWiki 1.47 does with Scribunto: Lua 5.1, written in Scala, and Scribunto's own libraries (`mw.title`, `mw.ustring`, `mw.html` and so on). Give a `LuaModules` to the `Expander`; the modules come from the same `PageSource`, as templates do:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Limits}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+
+val withLua = Expander(site, templates, Limits.Default, LuaModules())
+val whole = withLua.expand(title, text, Instant.now())
+println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
+```
+
+A module gets the pages of the `PageSource` and the time of the expansion, and nothing else: no files, no network, no clock. `LuaLimits` says how much work and memory the modules of one page may use, by default as much as on Wikimedia's wikis; work is counted and not timed, so a page gives the same on a slow computer. A module that asks for Wikidata, for the size of a file or for the number of pages in a category leaves its call as it is written, with a problem that names what is missing. For a wiki that has no Wikidata either, `LuaModules().without(Set("mw.wikibase"))` lets the modules see that. An error in a module is the notice that MediaWiki shows in its place, and no problem. What the module does otherwise is in [its list of decisions](wikitext/lua/DECISIONS.md).
 
 ## Page views
 
