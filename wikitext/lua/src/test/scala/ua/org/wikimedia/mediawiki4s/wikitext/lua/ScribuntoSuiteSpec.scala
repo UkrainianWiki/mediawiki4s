@@ -167,6 +167,9 @@ object ScribuntoSuiteSpec:
       .flatMap: number =>
         val told = expanded(s"{{#invoke:Driver|run|${suite}Tests|$number|$Tags}}")
         val name = expanded(s"{{#invoke:Driver|name|${suite}Tests|$number}}")
-        Option.when(told.contains('\t') || told.contains("class=\"error\"") || told.contains("{{#invoke:Driver"))(
+        Option.when(
+          told.contains('\t') || told.contains("class=\"error\"") || told
+            .contains("{{#invoke:Driver")
+        )(
           name -> told
         )

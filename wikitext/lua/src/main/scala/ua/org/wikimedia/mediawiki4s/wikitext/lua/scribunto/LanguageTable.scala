@@ -86,17 +86,19 @@ private[lua] object LanguageTable:
   /** `code` by the standard BCP 47 (`LanguageCode::bcp47`). */
   def standard(code: String): String =
     val small = code.toLowerCase(Locale.ROOT)
-    of(small).flatMap(_.bcp47).getOrElse:
-      val parts = small.split("-", -1).toVector
-      parts.zipWithIndex
-        .map: (part, n) =>
-          if n == 0 || parts(n - 1) == "x" then part
-          else
-            part.length match
-              case CountryLength => part.toUpperCase(Locale.ROOT)
-              case ScriptLength  => part.capitalize
-              case _             => part
-        .mkString("-")
+    of(small)
+      .flatMap(_.bcp47)
+      .getOrElse:
+        val parts = small.split("-", -1).toVector
+        parts.zipWithIndex
+          .map: (part, n) =>
+            if n == 0 || parts(n - 1) == "x" then part
+            else
+              part.length match
+                case CountryLength => part.toUpperCase(Locale.ROOT)
+                case ScriptLength  => part.capitalize
+                case _             => part
+          .mkString("-")
 
   /** `UA` in `uk-UA`, `Latn` in `uk-Latn`. */
   private val CountryLength = 2
@@ -117,8 +119,7 @@ private[lua] object LanguageTable:
   private val Refused = ":/\\&<>'\"#[]{}|\ufffd"
   private val Escape = "%[0-9A-Fa-f]{2}".r
 
-  /** The languages whose texts stand in for those of `code`; English is the last unless
-    * `isStrict`.
+  /** The languages whose texts stand in for those of `code`; English is the last unless `isStrict`.
     */
   def fallbacks(code: String, isStrict: Boolean): Vector[String] =
     if code == English || !isBuiltIn(code) then Vector.empty

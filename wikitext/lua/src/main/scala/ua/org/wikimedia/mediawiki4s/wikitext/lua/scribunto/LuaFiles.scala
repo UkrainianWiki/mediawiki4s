@@ -36,7 +36,8 @@ private[lua] object LuaFiles:
   )
 
   /** Those that are named in errors as they are, and not as a path. */
-  private val Libraries = Vector(Init, Mw, Ustring, Text, Uri, Html, Hash, Svg, Site, Title, Language, Message)
+  private val Libraries =
+    Vector(Init, Mw, Ustring, Text, Uri, Html, Hash, Svg, Site, Title, Language, Message)
 
   private val OurUstring = "ustring"
 

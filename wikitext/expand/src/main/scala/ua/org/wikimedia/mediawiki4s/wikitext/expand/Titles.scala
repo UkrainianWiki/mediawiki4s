@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.text.Normalizer
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, PageTitle, Title, TitleCodec, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
 /** Reads the titles that a text of a page names (`Title::newFromText`). */

@@ -38,11 +38,12 @@ private[lua] final class TitleFunctions(
       Array(titleOf("getContent", call).flatMap(contentOf).fold[Value](Nil)(text(_)))
     ),
     "redirectTarget" -> (call =>
-      Array(
-        titleOf("redirectTarget", call)
-          .flatMap(title => contentOf(title).flatMap(targetOf(title, _)))
-          .fold[Value](Nil)(about)
-      )
+      val target = for
+        title <- titleOf("redirectTarget", call)
+        content <- contentOf(title)
+        target <- targetOf(title, content)
+      yield about(target)
+      Array(target.getOrElse(Nil))
     ),
     "getFileInfo" -> fileInfo,
     "getFileMetadata" -> notHere("mw.title.file"),
@@ -136,11 +137,13 @@ private[lua] final class TitleFunctions(
     if title.interwiki.isEmpty then set(made, "isLocal", Bool.True)
     if space != Namespace.File && space != Namespace.Media then set(made, "file", Bool.False)
     made.metatable = Some(
-      exchange.library("__index" -> (call =>
-        Array(call(Second) match
-          case key: LuaString => later(title, key.utf8)
-          case _              => Nil)
-      ))
+      exchange.library(
+        "__index" -> (call =>
+          Array(call(Second) match
+            case key: LuaString => later(title, key.utf8)
+            case _              => Nil)
+        )
+      )
     )
     made
 
@@ -190,8 +193,8 @@ private[lua] final class TitleFunctions(
       found
 
   private def targetOf(title: Title, content: String): Option[Title] = modelOf(title) match
-    case Wikitext                                               => page.redirect(content)
-    case Module                                                 => pages.target(content)
+    case Wikitext                                              => page.redirect(content)
+    case Module                                                => pages.target(content)
     case Css | Script if content.startsWith("/* #REDIRECT */") =>
       throw Unsupported(Kind.NoLuaFunction("mw.title.redirectTarget"))
     case _ => None
@@ -225,22 +228,24 @@ private[lua] final class TitleFunctions(
     val name = read(exchange.string("getUrl", call, 1))
     val which = read(exchange.string("getUrl", call, Second))
     val query = call(Third) match
-      case Nil                          => ""
+      case Nil                                    => ""
       case written @ (_: LuaString | _: LuaTable) => read(uri.query(written))
-      case other                        => failType(which, 1, "table or string", other)
+      case other                                  => failType(which, 1, "table or string", other)
     val protocol = call(Fourth) match
       case Nil             => "relative"
       case text: LuaString => text.utf8
       case other           => failType(which, Second, "string", other)
     if which == "fullUrl" && !Protocols(protocol) then
       failType(which, Second, "'http', 'https', 'relative', or 'canonical'", call(Fourth))
-    val written = titles.read(name).map: title =>
-      val isCanonical = which == "fullUrl" && protocol == "canonical"
-      val function = if isCanonical then "canonicalurl" else which.toLowerCase
-      val address = page.address(function, title, query)
-      if which == "fullUrl" && protocol.startsWith("http") && address.startsWith("//") then
-        s"$protocol:$address"
-      else address
+    val written = titles
+      .read(name)
+      .map: title =>
+        val isCanonical = which == "fullUrl" && protocol == "canonical"
+        val function = if isCanonical then "canonicalurl" else which.toLowerCase
+        val address = page.address(function, title, query)
+        if which == "fullUrl" && protocol.startsWith("http") && address.startsWith("//") then
+          s"$protocol:$address"
+        else address
     Array(written.fold[Value](Nil)(text(_)))
 
   private def newBatch(call: Arguments): Array[Value] =
@@ -257,8 +262,8 @@ private[lua] final class TitleFunctions(
       .range(1, byNumber.size + 1)
       .flatMap: number =>
         val title = byNumber.get(number.toLong) match
-          case Some(Php.Text(name))     => titles.read(read(name), space)
-          case None | Some(Php.Null)    =>
+          case Some(Php.Text(name))  => titles.read(read(name), space)
+          case None | Some(Php.Null) =>
             fail("First argument to mw.title.newBatch must be contiguous table")
           case Some(other) =>
             fail(

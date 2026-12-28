@@ -51,7 +51,7 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
 
   private def about(space: NamespaceInfo): LuaTable =
     val id = space.id.value
-    val isTalk = id > 0 && id % 2 == 1
+    val isTalk = id > 0 && (id & 1) == 1
     val isOfPages = id >= Namespace.Main.value
     val made = table(
       "id" -> Num(id),
@@ -90,13 +90,18 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
       case Some(name) => set(made, "displayName", text(name))
       case None       =>
         made.metatable = Some(
-          exchange.library("__index" -> (call =>
-            call(2) match
-              case key: LuaString if key.utf8 == "displayName" =>
-                throw Unsupported(Kind.MessageNotKnown(MainName))
-              case _ => Array(Nil)
-          ))
+          exchange.library(
+            "__index" -> (call =>
+              call(Key) match
+                case key: LuaString if key.utf8 == "displayName" =>
+                  throw Unsupported(Kind.MessageNotKnown(MainName))
+                case _ => Array(Nil)
+            )
+          )
         )
 
 private[lua] object SiteFunctions:
   private val MainName = "blanknamespace"
+
+  /** The second argument of `__index`. */
+  private val Key = 2

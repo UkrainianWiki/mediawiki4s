@@ -11,8 +11,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable, Meter}
 
 import LanguageFunctions.*
 
-/** What `mw.language` asks of the host (`LanguageLibrary.php`). Numbers, words and dates are written
-  * in the languages of the expansion only; names and codes are known of all.
+/** What `mw.language` asks of the host (`LanguageLibrary.php`). Numbers, words and dates are
+  * written in the languages of the expansion only; names and codes are known of all.
   */
 private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange):
 
@@ -49,7 +49,8 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
     "convertGrammar" -> method("convertGrammar"): (code, call) =>
       val word = string("convertGrammar", call, 1)
       val name = string("convertGrammar", call, Second)
-      text(page.language(code).inCase(word, name)),
+      text(page.language(code).inCase(word, name))
+    ,
     "gender" -> method("gender")((_, call) => text(gender(call)))
   )
 
@@ -118,10 +119,10 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
   private def fallbacks(call: Arguments): Array[Value] =
     val code = string("getFallbacksFor", call, 1)
     val isStrict = call(Second) match
-      case Nil                                       => false
+      case Nil                                        => false
       case number: Num if number.value == ForMessages => false
       case number: Num if number.value == Strict      => true
-      case other                                     =>
+      case other                                      =>
         failType(
           "getFallbacksFor",
           Second,
@@ -143,7 +144,7 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
   )(call: Arguments): Array[Value] =
     val code = call(1) match
       case code: LuaString => read(code)
-      case _ => fail(s"invalid code property of language object when calling $name")
+      case _               => fail(s"invalid code property of language object when calling $name")
     if !asked(code) then
       if asked.size > MostLanguages then fail("too many language codes requested")
       if !LanguageTable.isValid(code) then fail(s"language code '$code' is invalid")
@@ -173,9 +174,7 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
       case table: LuaTable =>
         exchange.toPhp(table) match
           case Php.Entries(all) =>
-            !all.exists((key, value) =>
-              Exchange.keyText(key) == "noCommafy" && !isEmpty(value)
-            )
+            !all.exists((key, value) => Exchange.keyText(key) == "noCommafy" && !isEmpty(value))
           case _ => true
       case other => failType("formatNum", Second, "table", other)
     text(page.language(code).number(Exchange.written(number), isGrouped))
@@ -225,10 +224,10 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
       case truth: Bool => truth eq Bool.True
       case other       => failType("formatDate", Third, "boolean", other)
     page.language(code).time(format, date, isLocal) match
-      case Right(written)       => text(written)
+      case Right(written)           => text(written)
       case Left(TimeFault.TooSmall) => fail("mw.language:formatDate() only supports years from 0")
-      case Left(TimeFault.TooBig)   => fail("mw.language:formatDate() only supports years up to 9999")
-      case Left(TimeFault.NoTime)   =>
+      case Left(TimeFault.TooBig) => fail("mw.language:formatDate() only supports years up to 9999")
+      case Left(TimeFault.NoTime) =>
         val asked = if Year.matches(date) then s"00:00 $date" else date
         fail(s"bad argument #2 to 'formatDate': invalid timestamp '$asked'")
 
