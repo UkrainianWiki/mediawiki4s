@@ -7,6 +7,8 @@ import scala.annotation.tailrec
 import scala.collection.concurrent.TrieMap
 import scala.collection.mutable
 
+import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
+
 /** Compares parts of a style sheet with a grammar and finds the way to read them that css-sanitizer
   * finds first.
   *
@@ -186,7 +188,7 @@ final private[styles] class ValueMatcher(types: String => Option[ValueGrammar]):
         if kind == "url" then url(of.drop(1), parts, at)
         else token(parts, at)(CssTypes.isOf(kind, of.drop(1), _, how.isAllowed))
 
-    private def lower(token: CssToken): String = token.value.toLowerCase
+    private def lower(token: CssToken): String = lowered(token.value)
 
     private def token(parts: Vector[CssPart], at: Int)(isIt: CssToken => Boolean): Option[Taken] =
       parts.lift(at) match

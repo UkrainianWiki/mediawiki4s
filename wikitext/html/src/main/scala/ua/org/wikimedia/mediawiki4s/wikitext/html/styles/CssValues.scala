@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.styles
 
+import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.CssGrammar.{Part, Properties}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.ValueMatcher.How
 
@@ -17,7 +18,7 @@ final private[styles] class CssValues(isAllowed: (String, String) => Boolean):
       properties: Properties = Properties.OfRule
   ): Option[Vector[CssPart]] =
     CssGrammar
-      .property(property.toLowerCase, properties)
+      .property(lowered(property), properties)
       .flatMap: program =>
         CssGrammar.matcher
           .matched(program, value, How(skipsSpace = true, isAllowed))

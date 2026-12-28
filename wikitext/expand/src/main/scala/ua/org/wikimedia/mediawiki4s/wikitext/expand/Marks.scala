@@ -54,7 +54,9 @@ private[wikitext] final class Marks private[expand] (
   /** Whether `length` characters more may be held in tags. */
   def mayHold(length: Long): Boolean = held + length <= limits.mostText
 
-  /** What comes last may be one text in many places. */
+  /** What comes last may be one text in many places: who makes such texts bounds them, and they
+    * count where they are put in.
+    */
   private def lengthOf(item: Held.OfItem): Long =
     if item.isLast then 0L else item.html.length.toLong
 
@@ -114,7 +116,8 @@ private[wikitext] final class Marks private[expand] (
           Matcher.quoteReplacement(written)
       )
 
-  private def tooLong: String =
+  /** The notice for tags that are too much text together, which is told as a problem too. */
+  private[expand] def tooLong: String =
     passed("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
   /** The tag that `mark` stands for. A module can write a mark that stands for none. */

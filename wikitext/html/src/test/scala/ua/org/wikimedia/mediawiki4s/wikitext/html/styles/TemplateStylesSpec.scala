@@ -102,6 +102,28 @@ class TemplateStylesSpec extends AnyFlatSpec with Matchers:
     sheets.filtered("r1", ".a{color:red}", None) should not be theSameInstanceAs(one)
   }
 
+  it should "be forgotten when those that are kept are long together" in {
+    val sheets = StyleSheets(StyleRules.Default, 1000)
+    // Each of the 25,000 errors counts for what it takes.
+    val css = s"a{${"b:c;" * 25000}}"
+    val first = sheets.filtered("r0", css, None)
+    sheets.filtered("r0", css, None) should be theSameInstanceAs first
+    (1 to 10).foreach(n => sheets.filtered(s"r$n", css, None): Unit)
+    sheets.filtered("r0", css, None) should not be theSameInstanceAs(first)
+  }
+
+  it should "stop where a page has too much of them, with a problem" in {
+    val css = ".a{color:red;b:c}" * 6000
+    val calls = (1 to 200).map(n => s"<templatestyles src='A/styles.css' wrapper='.a$n'/>")
+    val page = render(calls.mkString("x"), css)
+    page.problems.map(_.kind).distinct shouldBe Vector(Problem.Kind.OverLimit("unstripBytes"))
+    page.html should include(".mw-parser-output .a1 .a{color:red}")
+    page.html should not include ".mw-parser-output .a200 .a"
+    // The notice stands inside the style, as MediaWiki's does.
+    val notice = "<span class=\"error\">[^<]*</span>".r
+    HtmlCheck.faults(notice.replaceAllIn(page.html, "")) shouldBe empty
+  }
+
   it should "be read soon when a page has one of them in each of many rows" in {
     val css = ".a{color:red}" * 100
     val page = render(s"$Call<b>x</b>\n" * 3000, css)

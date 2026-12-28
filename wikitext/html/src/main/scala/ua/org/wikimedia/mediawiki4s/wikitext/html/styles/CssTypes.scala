@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.styles
 
+import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.CssKind.*
 
 /** The types of the table of grammars that only code can tell, each a condition of css-sanitizer's
@@ -24,8 +25,9 @@ private[styles] object CssTypes:
       token: CssToken,
       isAllowed: (String, String) => Boolean
   ): Boolean = name match
-    case "custom-ident" => token.kind == Ident && !of.split(' ').contains(token.value.toLowerCase)
-    case "unit" => token.kind == Dimension && of.split(' ').exists(token.value.equalsIgnoreCase)
+    case "custom-ident" => token.kind == Ident && !of.split(' ').contains(lowered(token.value))
+    case "unit"         =>
+      token.kind == Dimension && of.split(' ').exists(lowered(_) == lowered(token.value))
     case "url-string" => token.kind == Text && isAllowed(of, token.value)
     case _            => Conditions.get(name).exists(_(token))
 
@@ -62,7 +64,7 @@ private[styles] object CssTypes:
     "hundreds" -> isInteger("[1-9]00"),
     "zero-token" -> (token => token.kind == Number && token.number.toDouble == 0),
     "flex" -> (token =>
-      token.kind == Dimension && token.value.equalsIgnoreCase("fr") && token.number.toDouble >= 0
+      token.kind == Dimension && lowered(token.value) == "fr" && token.number.toDouble >= 0
     ),
     "hex-colour" -> (token => token.kind == Hash && Colour.matches(token.value)),
     "id" -> (token => token.kind == Hash && token.isId),

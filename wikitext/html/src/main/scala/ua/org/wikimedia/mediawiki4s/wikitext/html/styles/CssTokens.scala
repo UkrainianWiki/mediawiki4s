@@ -6,6 +6,7 @@ import java.util.Arrays
 import scala.annotation.tailrec
 import scala.collection.mutable
 
+import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.CssKind.*
 
 /** The tokens of a style sheet, the last one its end, and what could not be read, each with the
@@ -223,7 +224,7 @@ private[styles] object CssTokens:
       if char(end) != '(' then
         add(Ident, at, name)
         end
-      else if !name.equalsIgnoreCase("url") then
+      else if lowered(name) != "url" then
         add(Function, at, name)
         end + 1
       else

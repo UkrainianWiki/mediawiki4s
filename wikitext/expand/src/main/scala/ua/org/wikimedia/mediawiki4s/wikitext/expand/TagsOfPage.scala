@@ -70,6 +70,12 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   /** A mark that stands for `html`, which no step of the page reads. */
   def aside(html: String): String = run.marks.lastItem(html)
 
+  /** How many bytes all tags of the page together may have. */
+  def mostBytes: Long = run.limits.unstripBytes
+
+  /** What stands for a tag that is too much with those before it, told as a problem too. */
+  def tooMuch(): String = run.marks.tooLong
+
   /** Tells `kind` of the call or the tag that is read now. */
   def tell(kind: Problem.Kind): Unit = run.note(kind)
 

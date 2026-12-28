@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.styles
 import scala.annotation.tailrec
 import scala.collection.mutable
 
+import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
+
 /** A token, or what stands in brackets or in a function, with its own parts. */
 private[styles] enum CssPart:
   case One(token: CssToken)
@@ -177,7 +179,7 @@ final private[styles] class CssTree(errors: mutable.Buffer[StyleError]):
     case _          => false
 
   private def isWord(part: CssPart): Boolean = part match
-    case One(token) => token.kind == Ident && token.value.equalsIgnoreCase("important")
+    case One(token) => token.kind == Ident && lowered(token.value) == "important"
     case _          => false
 
 private[styles] object CssTree:

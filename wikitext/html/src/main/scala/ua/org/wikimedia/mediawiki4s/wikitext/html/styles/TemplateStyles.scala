@@ -19,6 +19,12 @@ final private[html] class TemplateStyles(page: TagPage, titles: Titles, sheets: 
   /** The styles of the page as they stand in it, by their keys. */
   private val written = mutable.HashMap.empty[String, String]
 
+  /** The names of the texts whose revisions are not known. */
+  private val hashes = mutable.HashMap.empty[String, String]
+
+  /** How much was read and written for the styles of the page. */
+  private var done = 0L // scalafix:ok DisableSyntax.var
+
   def read(tag: Tag): Shown =
     val attributes = Attributes.of(tag).map(one => one.name -> one.value).toMap
     def valueOf(name: String) = attributes.get(name).map(Php.trimmed).filter(_.nonEmpty)
@@ -43,13 +49,18 @@ final private[html] class TemplateStyles(page: TagPage, titles: Titles, sheets: 
       case Some(PageAnswer.Found(_, _)) if !name.endsWith(Ending) =>
         error("bad-src", name, page.escaped(name), page.message("content-model-wikitext"))
       case Some(PageAnswer.Found(css, revision)) =>
-        val ofText = revision.fold(sha1(css))(id => s"r${id.value}")
+        val ofText = revision.fold(hashes.getOrElseUpdate(name, sha1(css)))(id => s"r${id.value}")
         val key = ofText + wrapper.fold("")((text, _) => s"/mw-parser-output/$text")
         val inside = written.getOrElseUpdate(
-          key, {
+          key,
+          if done > page.mostBytes then page.tooMuch()
+          else
             val style = sheets.filtered(key, css, wrapper.map((_, selector) => selector))
-            commentOf(name, revision, style.errors) + style.css.getOrElse(Refused)
-          }
+            val text =
+              if style == FilteredStyle.TooLong then page.tooMuch()
+              else commentOf(name, revision, style.errors) + style.css.getOrElse(Refused)
+            done += css.length.max(text.length)
+            text
         )
         val attribute = Attribute(ByKey, s"TemplateStyles:$key")
         Shown.Style(s"<style${HtmlAttributes.written(Vector(attribute))}>", inside)

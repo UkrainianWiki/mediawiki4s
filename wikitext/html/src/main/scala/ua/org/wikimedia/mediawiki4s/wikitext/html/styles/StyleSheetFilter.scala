@@ -5,13 +5,29 @@ import java.nio.charset.StandardCharsets
 import scala.annotation.tailrec
 import scala.collection.mutable
 
+import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
 import ua.org.wikimedia.mediawiki4s.wikitext.html.StyleRules
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.CssGrammar.{Part, Properties}
 
 /** A style sheet as a page may have it, `None` for one that it may not have at all, and what is
   * wrong with it.
   */
-final private[html] case class FilteredStyle(css: Option[String], errors: Vector[StyleError])
+final private[html] case class FilteredStyle(css: Option[String], errors: Vector[StyleError]):
+
+  import FilteredStyle.OfError
+
+  /** About how many characters it holds. */
+  def length: Long =
+    css.fold(0)(_.length).toLong +
+      errors.iterator.map(one => OfError + one.values.iterator.map(_.length).sum).sum
+
+private[html] object FilteredStyle:
+
+  /** For a style sheet that would grow past what a page can show: nothing of it is written. */
+  val TooLong: FilteredStyle = FilteredStyle(None, Vector.empty)
+
+  /** What an error takes beside its values. */
+  private val OfError = 100L
 
 /** Lets through what TemplateStyles does, and written as it writes it
   * (`TemplateStylesContentHandler::sanitize`): its rules are only about what stands in the text of
@@ -35,9 +51,11 @@ final private[html] class StyleSheetFilter(rules: StyleRules):
     else
       val errors = mutable.ArrayBuffer.empty[StyleError]
       val inside = wrapper.fold(Vector.empty)(one => space(true) +: one.parts)
-      val tokens = Sheet(errors, PageText ++ inside).of(css)
+      val sheet = Sheet(errors, PageText ++ inside)
+      val tokens = sheet.of(css)
       val written = CssToken.minified(tokens)
-      if Element.findFirstIn(written).isEmpty then
+      if sheet.isTooLong then FilteredStyle.TooLong
+      else if Element.findFirstIn(written).isEmpty then
         FilteredStyle(Some(written.replace('\u007f', '\ufffd')), errors.toVector.distinct)
       else
         errors += StyleError("templatestyles-tag-injection", Vector.empty)
@@ -47,6 +65,13 @@ final private[html] class StyleSheetFilter(rules: StyleRules):
   final private class Sheet(errors: mutable.Buffer[StyleError], before: Vector[CssPart]):
 
     private val tree = CssTree(errors)
+    private val lengthBefore = CssToken.minified(CssPart.tokens(before)).length.toLong
+
+    /** How long all that stands before the selectors is. */
+    private var added = 0L // scalafix:ok DisableSyntax.var
+
+    /** Whether the selectors were left without what must stand before them, as it was too much. */
+    def isTooLong: Boolean = added > MostAdded
 
     def of(css: String): Vector[CssToken] =
       val all = tree.sheet(css)
@@ -58,7 +83,7 @@ final private[html] class StyleSheetFilter(rules: StyleRules):
         case (rule, _) => inMedia(rule)
 
     private def isOther(rule: CssRule): Boolean = rule match
-      case CssRule.At(name, _, _, _) => Known(name.value.toLowerCase)
+      case CssRule.At(name, _, _, _) => Known(lowered(name.value))
       case CssRule.Style(_, _, _)    => true
 
     private def wrong(key: String, place: CssPlace, name: String*): Vector[CssToken] =
@@ -70,7 +95,7 @@ final private[html] class StyleSheetFilter(rules: StyleRules):
       case CssRule.Style(place, prelude, block) =>
         styled(place, prelude, block, Part.Selectors)(selectors)
       case at @ CssRule.At(name, prelude, _, _) =>
-        name.value.toLowerCase match
+        lowered(name.value) match
           case known @ ("media" | "supports") =>
             withBlock(at, known): inside =>
               val part = if known == "media" then Part.Media else Part.Supports
@@ -146,25 +171,27 @@ final private[html] class StyleSheetFilter(rules: StyleRules):
 
     /** Each selector with what makes it about the text of a page alone. */
     private def selectors(prelude: Vector[CssPart]): Vector[CssPart] =
-      val pieces = split(prelude).map: piece =>
+      val all = split(prelude)
+      added += all.length * lengthBefore
+      if isTooLong then Vector.empty else withBefore(all)
+
+    private def withBefore(all: Vector[Vector[CssPart]]): Vector[CssPart] =
+      val pieces = all.map: piece =>
         val selector = piece.dropWhile(_.isSpace)
         val (root, rest) = selector.splitAt(endOfRoot(selector))
         if root.isEmpty then before ++ (space(true) +: rest)
         else (root :+ space(true)) ++ before ++ (space(true) +: rest.dropWhile(_.isSpace))
-      pieces.reduce((all, one) => (all :+ CssPart.One(Comma)) ++ one)
+      pieces.head ++ pieces.tail.flatMap(CssPart.One(Comma) +: _)
 
     /** The declarations of a block that `properties` may have. */
     private def declared(block: Vector[CssPart], properties: Properties): Vector[CssToken] =
       joined(tree.declarations(block).map(declaration(_, properties)))
 
     private def joined(declarations: Vector[Vector[CssToken]]): Vector[CssToken] =
-      declarations
-        .filter(_.nonEmpty)
-        .reduceOption((all, one) => (all :+ Semicolon) ++ one)
-        .getOrElse(Vector.empty)
+      declarations.filter(_.nonEmpty).flatMap(Semicolon +: _).drop(1)
 
     private def declaration(one: Declaration, properties: Properties): Vector[CssToken] =
-      val name = one.name.value.toLowerCase
+      val name = lowered(one.name.value)
       val place = one.name.place
       if CssGrammar.property(name, properties).isEmpty then wrong("unrecognized-property", place)
       else
@@ -191,7 +218,7 @@ final private[html] class StyleSheetFilter(rules: StyleRules):
 
     private def margin(rule: CssRule.At): Vector[CssToken] =
       val name = rule.name.value
-      if !Margins(name.toLowerCase) then wrong("invalid-page-rule-content", rule.name.place)
+      if !Margins(lowered(name)) then wrong("invalid-page-rule-content", rule.name.place)
       else
         withBlock(rule, name): inside =>
           if rule.prelude.exists(!_.isSpace) then
@@ -205,6 +232,11 @@ private[html] object StyleSheetFilter:
 
   /** `$wgTemplateStylesMaxStylesheetSize` */
   private val MostBytes = 102400
+
+  /** How much may stand before the selectors of one sheet, a wrapper before each: as much as
+    * MediaWiki shows of all tags of a page together.
+    */
+  private val MostAdded = 5_000_000L
 
   /** What looks like the beginning or the end of an element of HTML. */
   private val Element = "(?i)</?[a-z!]".r
@@ -251,7 +283,7 @@ private[html] object StyleSheetFilter:
     (corners ++ sides).toSet
 
   private def isCalled(name: CssToken, called: String): Boolean =
-    name.value.equalsIgnoreCase(called)
+    lowered(name.value) == called
 
   /** The parts of `prelude` between its commas. */
   private def split(prelude: Vector[CssPart]): Vector[Vector[CssPart]] =

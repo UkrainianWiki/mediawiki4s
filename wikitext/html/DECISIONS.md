@@ -130,7 +130,11 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **What is wrong in a sheet** stands in a comment before it, as in MediaWiki. A `{{…}}` in a value of an error is not expanded there.
 - **A style in the words of a link to a page** stands there whole. MediaWiki leaves a mark of its own (`UNIQ…`) in its place.
 - **A sheet named by the wiki's own prefix** (`src="w:Template:A.css"` on that wiki) is refused as another wiki's. MediaWiki takes it.
-- **A renderer keeps the last 1,000 sheets** by their revisions, or by their text when the source tells no revision.
+- **A renderer keeps the last 1,000 sheets**, or fewer when they are over 20 million characters together, by their revisions, or by their text when the source tells no revision.
+- **The styles of one page** have a bound that MediaWiki has only when it puts them in: once those read or written are over `Limits.unstripBytes` (5 MB), each one more is MediaWiki's notice of too
+  much text, with the problem `OverLimit("unstripBytes")`. So is a sheet that its `wrapper` would make longer than 5 MB. The most that one of 21,000 real pages has is 18,000 characters.
+- **An error message that the wiki has changed** may hold more than links to pages. What it then has of web addresses, categories, footnotes or switches counts for the page, which it does not in
+  MediaWiki.
 - **The library `mw.ext.TemplateStyles`** of modules is not here: a module that asks for it stands as it is written, with the problem `NoLuaLibrary`.
 
 ## MediaWiki's own tests of its parser

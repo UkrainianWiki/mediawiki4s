@@ -66,6 +66,24 @@ class HostileStylesSpec extends AnyFlatSpec with Matchers:
     slow shouldBe empty
   }
 
+  "A long wrapper before many selectors" should "make no sheet, rather than one that fills the memory" in {
+    val css = filled("", "a,", "a{color:red}")
+    val start = threads.getCurrentThreadCpuTime
+    filter.filtered(css, filter.wrapper(".a" * 4000)) shouldBe FilteredStyle(None, Vector.empty)
+    (threads.getCurrentThreadCpuTime - start).nanos should be < Patience
+  }
+
+  "Letters that are only like Latin ones" should "stand for none of them" in {
+    val alike = Vector(
+      "a{bacKground:red}",
+      "a{color:blacK}",
+      "a{transition:color 1ſ}",
+      "@Keyframes a{}",
+      "a{color:red !important}".replace("s", "ſ")
+    )
+    alike.map(filter.filtered(_, None).css.filter(_.exists(_ > ''))).flatten shouldBe empty
+  }
+
   "A sheet" should "not end the element that holds it" in {
     val sheets = Vector(
       "a{content:'</style>'}",
