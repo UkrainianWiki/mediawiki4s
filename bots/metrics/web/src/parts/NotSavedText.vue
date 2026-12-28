@@ -5,9 +5,9 @@ import WithReason from './WithReason.vue'
 
 /**
  * Why what a person said was not saved: an explanation, what a name is matched with, or what is said
- * of a line of the budget.
+ * of a line of the budget or of payments.
  */
-defineProps<{ of: 'explain' | 'match' | 'line'; problem: BudgetNotSaved }>()
+defineProps<{ of: 'explain' | 'match' | 'line' | 'payment'; problem: BudgetNotSaved }>()
 </script>
 
 <template>

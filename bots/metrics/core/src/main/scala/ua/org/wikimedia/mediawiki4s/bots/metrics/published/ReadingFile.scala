@@ -147,7 +147,9 @@ object ReadingFile:
   private def sum(of: BigDecimal): ujson.Value = ujson.Str(of.bigDecimal.toPlainString)
 
   private def sumOf(json: ujson.Value): Option[BigDecimal] =
-    unlessNull(json)(of => BigDecimal(of.str))
+    unlessNull(json)(of =>
+      PlainNumber.read(of.str).getOrElse(throw IllegalArgumentException("no sum"))
+    )
 
   private def moneyOf(json: ujson.Value): Option[PublishedMoney] =
     try

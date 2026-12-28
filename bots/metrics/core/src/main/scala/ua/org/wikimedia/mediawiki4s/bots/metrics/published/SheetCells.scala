@@ -13,10 +13,13 @@ private[published] final class SheetCells private (
     xml: PartXml,
     parts: WorkbookParts,
     strings: Vector[String],
-    dates: SheetDates
+    styles: SheetStyles,
+    isFrom1904: Boolean
 ):
 
   import SheetCells.*
+
+  private val dates = SheetDates(styles.dates, isFrom1904)
 
   private val cells = mutable.HashMap.empty[CellRef, SheetCell]
 
@@ -77,8 +80,9 @@ private[published] final class SheetCells private (
       case Number => dates.ofNumber(text, style)
       case "d"    => SheetDates.ofText(text)
       case _      => None
+    val units = if kind == Number && text.nonEmpty then styles.unitsOf(style) else Vector.empty
     val isAsText = Texts(kind) && Decimal.matches(text.trim)
-    val cell = SheetCell(text, found.formula, None, date, isAsText)
+    val cell = SheetCell(text, found.formula, None, date, isAsText, units)
     if cell != Empty || sharing.contains(place) then
       parts.things.take(1)
       if cells.put(place, cell).isDefined then throw damaged
@@ -114,9 +118,12 @@ private[published] object SheetCells:
       parts: WorkbookParts,
       part: String,
       strings: Vector[String],
-      dates: SheetDates
+      styles: SheetStyles,
+      isFrom1904: Boolean
   ): SheetContent =
-    PartXml.read(parts.take(part), "worksheet")(SheetCells(_, parts, strings, dates).read())
+    PartXml.read(parts.take(part), "worksheet")(
+      SheetCells(_, parts, strings, styles, isFrom1904).read()
+    )
 
   private final case class Found(value: Option[String], formula: Option[String])
 

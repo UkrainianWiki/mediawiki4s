@@ -53,7 +53,7 @@ private[published] final case class PartLink(
 private[published] final class WorkbookParts private (parts: mutable.Map[String, Array[Byte]]):
 
   /** For whatever is kept: cells, texts, comments and links, of all sheets together. */
-  val things: Allowance = Allowance(WorkbookParts.MostThings)
+  val things: Allowance = Allowance(Workbook.MostThings)
 
   /** For the letters of the formulas that are made from shared ones. */
   val movedLetters: Allowance = Allowance(WorkbookParts.MostMovedLetters)
@@ -93,7 +93,6 @@ private[published] object WorkbookParts:
   private val MaxParts = 100 * Megabyte
 
   private val MostEntries = 10_000L
-  private val MostThings = 500_000L
   private val MostMovedLetters = 20_000_000L
 
   private def key(name: String): String = name.toLowerCase(Locale.ROOT)

@@ -3,12 +3,22 @@ import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 import type { BudgetAnswer } from '../api/types'
+import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
 import {
+  allWaysId,
+  ratesId,
+  shownWays,
+  wayId,
+  waysId
+} from '../state/spending'
+import {
+  allLines,
   type BudgetNotSaved,
   type Change,
   detailsId,
   explainedId,
+  isOverBudget,
   isReasonTyped,
   isSame,
   lineId,
@@ -18,7 +28,8 @@ import {
   useBudget
 } from '../state/useBudget'
 import type { Tree } from '../state/useTree'
-import { fundSaidText, lineSaidText } from './budgetTexts'
+import { fundSaidText, lineSaidText, lineText } from './budgetTexts'
+import { moveSaidText, rateIsText } from './expenseTexts'
 import NotSavedText from './NotSavedText.vue'
 
 /**
@@ -28,7 +39,7 @@ import NotSavedText from './NotSavedText.vue'
 const props = defineProps<{ view: BudgetAnswer; tree: Tree }>()
 const emit = defineEmits<{ dismissed: [] }>()
 
-const { lines, reasons, funds } = useBudget()
+const { lines, reasons, funds, spending } = useBudget()
 const root = useTemplateRef('root')
 
 interface Lost {
@@ -40,6 +51,28 @@ interface Lost {
   typed: string
   drop: () => void
 }
+
+/** Those for what tables write in place of lines, of which the first are shown. */
+const wayForms = computed(() => {
+  const { ways, year } = props.view
+  const isOpen = props.tree.isOpen(waysId(year))
+  const shown = props.tree.isOpen(allWaysId(year)) ? ways.length : shownWays
+  const keys = ways.map(({ fund, written }) => wayId(year, fund, written))
+  return {
+    open: new Set(isOpen ? keys.slice(0, shown) : []),
+    closed: new Set(isOpen ? keys.slice(shown) : keys)
+  }
+})
+
+/** Those for rates, which a person closes only with what is typed. */
+const rateForms = computed(() => {
+  const { rates, ratesNeeded, year } = props.view
+  const known = rates.filter(({ period }) => period.startsWith(String(year)))
+  return {
+    open: new Set([...known, ...ratesNeeded].map((one) => ratesId(year, one))),
+    closed: new Set<string>()
+  }
+})
 
 /** The forms that are drawn, and those of what is there but closed. */
 const forms = computed(() => {
@@ -61,10 +94,16 @@ const forms = computed(() => {
     // Without a line nothing but the fund's own form is drawn.
     const hasLines = lines.length > 0
     put(idOf(totalKey), hasLines && props.tree.isOpen(detailsId(idOf(totalKey))))
-    for (const { key } of findings) put(reasonId(year, undefined, key), hasLines)
+    const isAtLine = (line: string | null): boolean => open.has(idOf(line ?? totalKey))
+    // What a person began to explain is drawn also in a list that is closed.
+    for (const finding of findings) {
+      const isDrawn = isOverBudget(finding) ? isAtLine(finding.line) : hasLines
+      put(reasonId(year, undefined, finding.key), isDrawn)
+    }
     const isExplainedOpen = hasLines && props.tree.isOpen(explainedId(year, fund))
     for (const { finding, reason } of explained) {
-      put(reasonId(year, reason, finding.key), isExplainedOpen)
+      const isDrawn = isOverBudget(finding) ? isAtLine(finding.line) : isExplainedOpen
+      put(reasonId(year, reason, finding.key), isDrawn)
     }
     put(fund, true)
   }
@@ -75,17 +114,40 @@ const forms = computed(() => {
 const lost = computed(() => [
   ...lostOf(lines, 'line', (said) => lineSaidText(said, props.view)),
   ...lostOf(reasons, 'explain', (said) => (said === takenBack ? '' : said)),
-  ...lostOf(funds, 'line', fundSaidText)
+  ...lostOf(funds, 'line', fundSaidText),
+  ...lostOf(
+    spending.moves,
+    'line',
+    (said) => moveSaidText(said, nameOf(said.to ?? ''))
+  ),
+  ...lostOf(spending.ways, 'line', (key) => nameOf(key ?? ''), wayForms.value),
+  ...lostOf(spending.rates, 'line', () => '', rateForms.value).map((one) => ({
+    ...one,
+    typed: ratesText(one.key)
+  }))
 ])
+
+/** A line by what it is called, or by its key when it is gone. */
+function nameOf(key: string): string {
+  const line = props.view.shown.flatMap(({ lines }) => allLines(lines)).find((one) => one.key === key)
+  return line ? lineText(line) : key
+}
+
+function ratesText(key: string): string {
+  const [, , currency, local] = JSON.parse(key) as [number, string, string, string]
+  const said = Object.entries(spending.rates.get(key)?.said ?? {}).filter(([, rate]) => rate.trim())
+  return listText(said.map(([period, rate]) => rateIsText({ currency, local, period, rate })))
+}
 
 function lostOf<Said>(
   changes: Map<string, Change<Said>>,
   of: Lost['of'],
-  textOf: (said: Said) => string
+  textOf: (said: Said) => string,
+  { open, closed } = forms.value
 ): Lost[] {
   return [...changes].flatMap(([key, { said, title, isSaving, problem, basis }]) => {
-    if (isSaving || forms.value.open.has(key) || !isOfYear(key)) return []
-    const isClosed = forms.value.closed.has(key)
+    if (isSaving || open.has(key) || !isOfYear(key)) return []
+    const isClosed = closed.has(key)
     // One that is only closed is there when it is opened again, and needs no word before.
     if (problem === undefined && (isClosed || isUntouched(said, basis))) return []
     // Of what is not there any more nothing new is to be seen.
@@ -95,7 +157,9 @@ function lostOf<Said>(
 }
 
 function isUntouched<Said>(said: Said, basis: Said): boolean {
-  return typeof said === 'string' ? !isReasonTyped(said, String(basis)) : isSame(said, basis)
+  // Of a line that was chosen for what a table writes there was nothing before.
+  const isReason = typeof said === 'string' && basis !== null
+  return isReason ? !isReasonTyped(said, String(basis)) : isSame(said, basis)
 }
 
 /** A fund is of all years; the keys of the others begin with theirs. */

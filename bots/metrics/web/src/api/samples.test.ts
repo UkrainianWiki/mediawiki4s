@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
+import budgetHeadingsProblem from './samples/budget-headings-problem.json'
+import budgetHeadings from './samples/budget-headings.json'
+import budgetMoveTried from './samples/budget-move-tried.json'
 import budgetOffered from './samples/budget-offered.json'
+import budgetPaymentSums from './samples/budget-payment-sums.json'
+import budgetPayments from './samples/budget-payments.json'
 import budgetProblems from './samples/budget-problems.json'
 import budgetReadNew from './samples/budget-read-new.json'
 import budgetReadRefused from './samples/budget-read-refused.json'
 import budgetRead from './samples/budget-read.json'
+import budgetMissing from './samples/budget-missing.json'
+import budgetSpent from './samples/budget-spent.json'
+import budgetStatement from './samples/budget-statement.json'
 import budget from './samples/budget.json'
 import checkNone from './samples/check-none.json'
 import checkNotUsed from './samples/check-not-used.json'
@@ -76,16 +84,33 @@ import {
   pageNotCompared,
   linkedFrom,
   budgetProblemReasons,
+  spentNotCompared,
+  unusedReasons,
+  expenseColumns,
+  expenseQuestions,
+  expenseProblems,
+  expenseNotes,
+  expenseFilesProblems,
+  separators,
+  paymentKinds,
+  dateOrders,
+  trueDateKinds,
+  decimals,
+  changedNumberKinds,
   type BudgetAnswer,
   type BudgetLineView,
   type BudgetOfferedAnswer,
   type BudgetPreviewAnswer,
+  type ExpenseHeadingsAnswer,
+  type MoveTriedView,
   type CheckView,
   type DecisionsView,
   type DocumentView,
   type HeldReportView,
   type LiveReportView,
   type NamesView,
+  type PaidSumsView,
+  type PaymentsAnswer,
   type PeopleView,
   type ProjectView,
   type PublishedView,
@@ -149,10 +174,15 @@ const nothingUnknown: true[] = [
   true satisfies NoneOf<Unknown<typeof publishedReadFailed, ReadAnswer>>,
   true satisfies NoneOf<Unknown<typeof budget, BudgetAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetProblems, BudgetAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetSpent, BudgetAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetHeadings, ExpenseHeadingsAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetHeadingsProblem, ExpenseHeadingsAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetRead, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetReadNew, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetReadRefused, BudgetPreviewAnswer>>,
   true satisfies NoneOf<Unknown<typeof budgetOffered, BudgetOfferedAnswer>>,
+  true satisfies NoneOf<Unknown<typeof budgetMoveTried, MoveTriedView>>,
+  true satisfies NoneOf<Unknown<typeof budgetPaymentSums, PaidSumsView>>,
   true satisfies NoneOf<Unknown<typeof refusal, Refusal>>
 ]
 
@@ -345,6 +375,97 @@ describe('The samples of the API', () => {
     expect(sample.problems[0]).toMatchObject({ role: 'budget', file: 'lines.tsv' })
   })
 
+  it('of what was spent tell what is counted, what is not and what is to be paired', () => {
+    const sample = budgetSpent satisfies Json<BudgetAnswer>
+    const lines = sample.shown[0]!.lines satisfies Json<BudgetLineView>[]
+    const [contests, lessons] = lines
+    expect(contests!.under[1]).toMatchObject({ over: true, spent: { atLeast: true } })
+    expect(contests!.under[1]!.left!.amount).toMatch(/^-/)
+    expect(lessons!.moves).toEqual(contests!.under[0]!.moves)
+    expect(sample.shown[0]!.findings.map((of) => of.check)).toContain('over-budget')
+    for (const one of sample.unused) expect(unusedReasons).toContain(one.reason)
+    const known = lines.flatMap((line) => [line, ...line.under]).map((line) => line.key)
+    for (const way of sample.ways) {
+      for (const key of way.likely ?? []) expect(known).toContain(key)
+    }
+    expect(sample.repeated).toHaveLength(1)
+    expect(sample.uncounted.paid.rows).toBe(3)
+    const [read, undated] = sample.tables.chosen
+    expect(read!.problem).toBeNull()
+    expect(undated!.problem!.problem).toBe('unanswered')
+    for (const one of undated!.problem!.questions) expect(expenseQuestions).toContain(one.question)
+  })
+
+  it('of a move that is tried tell what both lines have after it', () => {
+    const { from, to } = budgetMoveTried satisfies Json<MoveTriedView>
+    expect(from).toMatchObject({ granted: '350.0', over: false })
+    expect(to.left).toEqual({ amount: '450.5', atMost: true })
+  })
+
+  it('of what payments come to keep received money and currencies apart', () => {
+    const { paid, received } = budgetPaymentSums satisfies Json<PaidSumsView>
+    expect(paid.sums.map(({ currency }) => currency)).toEqual(['EUR', 'USD'])
+    expect(received).toMatchObject({ rows: 1, sums: [{ currency: 'USD', amount: '20' }] })
+  })
+
+  it('of the payments of a statement tell where each stands, and the budget their sums', () => {
+    const sample = budgetPayments satisfies Json<PaymentsAnswer>
+    const budget = budgetStatement satisfies Json<BudgetAnswer>
+    expect(sample.version).toBe(budget.payments.version)
+    expect(sample.payments.map((of) => of.document)).toEqual(['14', '13', '12', '11'])
+    const [fee, open, , divided] = sample.payments
+    expect(fee!.parts[0]).toMatchObject({ noGrant: true, line: null, reason: null })
+    expect(open).toMatchObject({ choice: null, parts: [{ reason: 'no-line' }] })
+    expect(open!.suggested).toMatchObject([{ key: 'example-postage' }])
+    expect(divided!.choice!.map((of) => of.part)).toEqual(['350', '50'])
+    expect(budget.payments.noGrant!.paid.sums).toEqual([{ currency: 'USD', amount: '5' }])
+    expect(JSON.stringify(budget)).not.toContain(open!.payee)
+    // One of them is in two statements, and no account is told.
+    expect(budget.joined).toEqual([{ table: 'statement.csv', other: 'later.csv', payments: 1 }])
+    expect(open!.others).toEqual([{ table: 'later.csv', row: 2, written: '' }])
+    expect(JSON.stringify([sample, budget])).not.toContain('XX00')
+  })
+
+  it('of categories make what was spent, and the budget has their names', () => {
+    const budget = budgetStatement satisfies Json<BudgetAnswer>
+    const [all] = budget.byCategory
+    expect(all!.sums).toEqual([
+      { category: 'postage', amount: '90' },
+      { category: 'prizes', amount: '350' },
+      { category: null, amount: '50' }
+    ])
+    expect(budget.shown[0]!.total.categories).toEqual(all!.sums)
+    expect(budget.categories.all[0]).toEqual({ key: 'prizes', name: 'Prizes', payments: 1 })
+    expect(budget.categories.offered).toEqual([])
+    expect(budgetSpent.categories.offered.map((of) => of.language)).toEqual(['en', 'uk'])
+    const divided = budgetPayments.payments[3]!
+    expect(divided.parts.map((of) => of.category)).toEqual(['prizes', null])
+  })
+
+  it('of all that was spent name the funds of which no table tells', () => {
+    const sample = budgetMissing satisfies Json<BudgetAnswer>
+    expect(sample.allSpent).toMatchObject({ missingFunds: ['camp'], atLeast: true })
+    // The page can name it, and shows nothing as spent of it.
+    expect(sample.funds.find((of) => of.id === 'camp')).toMatchObject({ name: 'Camp' })
+    const camp = sample.shown.find((of) => of.fund === 'camp')
+    expect(camp).toMatchObject({ until: null, total: { spent: null } })
+    expect(sample.byCategory[0]).toMatchObject({ funds: ['main'], atLeast: true })
+    for (const other of [budgetSpent, budgetStatement]) {
+      expect(other.allSpent.missingFunds).toEqual([])
+    }
+  })
+
+  it('of the columns of a table have proposals, or say why there are none', () => {
+    const sample = budgetHeadings satisfies Json<ExpenseHeadingsAnswer>
+    expect(sample.columns.map((column) => column.proposal)).toEqual(['date', 'amount', null])
+    for (const column of sample.columns.slice(0, 2)) {
+      expect(expenseColumns).toContain(column.proposal)
+    }
+    const problem = budgetHeadingsProblem satisfies Json<ExpenseHeadingsAnswer>
+    expect(problem.columns).toEqual([])
+    expect(expenseProblems).toContain(problem.problem.problem)
+  })
+
   it('of a workbook have the id to keep it by, or say why there is none', () => {
     const report = budgetRead satisfies Json<BudgetPreviewAnswer>
     expect(report).toMatchObject({ newFund: false, leavesGranted: true, problem: null })
@@ -404,7 +525,20 @@ describe('The samples of the API', () => {
       budgetChecks,
       pageNotCompared,
       linkedFrom,
-      budgetProblemReasons
+      budgetProblemReasons,
+      spentNotCompared,
+      unusedReasons,
+      expenseColumns,
+      expenseQuestions,
+      expenseProblems,
+      expenseNotes,
+      expenseFilesProblems,
+      separators,
+      paymentKinds,
+      dateOrders,
+      trueDateKinds,
+      decimals,
+      changedNumberKinds
     })
   })
 

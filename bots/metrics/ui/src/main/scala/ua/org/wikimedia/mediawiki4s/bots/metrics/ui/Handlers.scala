@@ -6,6 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.PaymentId
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{Engine, InputFile, Labels, Options, Report}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
@@ -229,6 +230,64 @@ final class Handlers(
       case Vector("explained") =>
         saving(Method.Put, BudgetRequests.explain)(asked =>
           budget.explain(asked).map(_ => asked.year)
+        )
+      case Vector("expenses", "headings") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.headings)(
+              budget.headings(_).fold(notDone, answered(Ok, _))
+            )
+          )
+        )
+      case Vector("expenses") =>
+        saving(Method.Put, BudgetRequests.tables)(asked =>
+          budget.setTables(asked).map(_ => asked.year)
+        )
+      case Vector("expense-lines") =>
+        saving(Method.Put, BudgetRequests.pairs)(asked =>
+          budget.setPairs(asked).map(_ => asked.year)
+        )
+      case Vector("rates") =>
+        saving(Method.Put, BudgetRequests.rates)(asked =>
+          budget.setRates(asked).map(_ => asked.year)
+        )
+      case Vector("payments", InputFile.FourDigits(year)) =>
+        Some(
+          Route(
+            Method.Get,
+            _ => answered(Ok, budget.payments(year.toInt, problem(_, project.out(year.toInt))))
+          )
+        )
+      case Vector("payments") =>
+        saving(Method.Put, BudgetRequests.payments)(asked =>
+          budget.setPayments(asked).map(_ => asked.year)
+        )
+      case Vector("categories") =>
+        saving(Method.Put, BudgetRequests.categories)(asked =>
+          budget.setCategories(asked).map(_ => asked.year)
+        )
+      case Vector("payments", "sums") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.paymentsToSum)(asked => answered(Ok, PaidSumsView.of(asked)))
+          )
+        )
+      case Vector("moves") =>
+        saving(Method.Post, BudgetRequests.move)(asked =>
+          budget.addMove(asked).map(_ => asked.year)
+        )
+      case Vector("moves", "tried") =>
+        Some(
+          Route(
+            Method.Post,
+            changing(_)(BudgetRequests.move)(budget.tryMove(_).fold(notDone, answered(Ok, _)))
+          )
+        )
+      case Vector("moves", "remove") =>
+        saving(Method.Post, BudgetRequests.removal)(asked =>
+          budget.removeMove(asked).map(_ => asked.year)
         )
       case _ => None
 
@@ -470,6 +529,9 @@ object Handlers:
   private val Busy = "a count is running, or something is being saved"
   private val ServerEnds = "the page's server ends"
 
+  /** So many payments are named at most where some are refused. */
+  private val NamedPayments = 5
+
   /** A route of the API: the one method it takes, and its answer. */
   private final case class Route(method: Method, answer: Request => Response)
 
@@ -549,21 +611,45 @@ object Handlers:
 
   private def statusOf(why: BudgetRefusal): Int = why match
     case BudgetRefusal.Busy | BudgetRefusal.Ending | BudgetRefusal.NoReading |
-        BudgetRefusal.NoFund | BudgetRefusal.NoLine | BudgetRefusal.NoFinding =>
+        BudgetRefusal.NoFund | BudgetRefusal.NoLine | BudgetRefusal.NoFinding |
+        BudgetRefusal.NoMove | BudgetRefusal.NoPayment | BudgetRefusal.NoCategory |
+        BudgetRefusal.CategoryInUse(_) =>
       Conflict
-    case BudgetRefusal.OtherVersion => PreconditionFailed
-    case BudgetRefusal.NoWorkbook   => NotFound
-    case _                          => Unprocessable
+    case BudgetRefusal.OfPayments(of, _)                        => statusOf(of)
+    case BudgetRefusal.OtherVersion | BudgetRefusal.OtherTables => PreconditionFailed
+    case BudgetRefusal.NoWorkbook | BudgetRefusal.NoTable       => NotFound
+    case _                                                      => Unprocessable
+
+  /** Payments by day and sum alone, a few of them. */
+  private def named(payments: Vector[PaymentId]): String =
+    val first = payments
+      .take(NamedPayments)
+      .map(of => s"${of.day.toString}, ${of.amount.bigDecimal.toPlainString} ${of.currency}")
+      .mkString("; ")
+    val more = payments.size - NamedPayments
+    if more > 0 then s"$first and $more more" else first
 
   private def told(why: BudgetRefusal): String = why match
-    case BudgetRefusal.Busy         => "a workbook is being read already"
-    case BudgetRefusal.Ending       => ServerEnds
+    case BudgetRefusal.OfPayments(of, payments) => s"${named(payments)}: ${told(of)}"
+    case BudgetRefusal.Busy                     => "a workbook is being read already"
+    case BudgetRefusal.Ending                   => ServerEnds
     case BudgetRefusal.NoReading    => "no such reading waits to be kept: read the workbook again"
     case BudgetRefusal.NoFund       => "the budget has no such fund any more"
     case BudgetRefusal.NoLine       => "the budget has no such line any more in this year"
     case BudgetRefusal.NoFinding    => "nothing is found any more of this with these sums"
     case BudgetRefusal.OtherVersion =>
       "the budget's files were changed since they were read: nothing was saved"
+    case BudgetRefusal.NoMove    => "the file has no such move any more at this place"
+    case BudgetRefusal.NoPayment =>
+      "a payment is in no table of expenses any more, or there are more or fewer like it: " +
+        "nothing was saved"
+    case BudgetRefusal.NoCategory              => "the project has no such category any more"
+    case BudgetRefusal.CategoryInUse(payments) =>
+      s"a category that is to go has payments ($payments), which was not said: nothing was saved"
+    case BudgetRefusal.OtherTables =>
+      "the tables of expenses were chosen otherwise since they were read: nothing was saved"
+    case BudgetRefusal.NoTable =>
+      "the project's folder has no such .tsv, .csv or .xlsx file that can be a table of expenses"
     case BudgetRefusal.Unread(file)   => unread(file)
     case BudgetRefusal.NotThere(file) =>
       s"$file is not there, and the budget's lines need it: put it back first"

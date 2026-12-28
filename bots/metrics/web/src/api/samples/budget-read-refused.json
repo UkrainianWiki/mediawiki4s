@@ -22,10 +22,12 @@
   "changed": [],
   "sourcesOnly": 0,
   "gone": [],
+  "staying": [],
   "reworded": [],
   "leavesGranted": false,
   "grantedDiffers": [],
   "revenues": 0,
   "notRead": [],
-  "notes": []
+  "notes": [],
+  "proposedRate": null
 }
