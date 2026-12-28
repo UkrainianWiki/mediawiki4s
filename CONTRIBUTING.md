@@ -797,13 +797,13 @@ scripts/wikitext-truth.sh passes target/steps.jsonl target/passed.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePasses $PWD/target/passed.jsonl $PWD/target/differences.txt"         # expects 0 differ
 sbt "wikitextHtml/Test/runMain $H.WritePages {seed} 50000 $PWD/target/pages.jsonl"           # take a new seed
 scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
-sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes` or `pictures` after WritePages' file gives pages of those
+sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes`, `pictures` or `galleries` after WritePages' file gives pages of those
 ```
 
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes) or `html/files.jsonl` (pictures) in the test resources, as
+A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes) or `html/files.jsonl` (pictures and galleries) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files; give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 

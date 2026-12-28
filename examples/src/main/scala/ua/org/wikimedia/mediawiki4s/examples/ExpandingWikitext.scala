@@ -106,4 +106,4 @@ object ExpandingWikitext:
     val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
     val shown = renderer.render(title, text, Instant.now())
     println(shown.html)
-    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(gallery)
+    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
