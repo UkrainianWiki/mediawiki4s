@@ -2,8 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.time.{LocalDate, YearMonth}
 
-import scala.annotation.tailrec
-
 /** Does the work of [[Expenses.placed]] and [[Expenses.payments]]. */
 private[budget] final class ExpensePlacing(
     tables: Vector[TableOfExpenses],
@@ -38,6 +36,7 @@ private[budget] final class ExpensePlacing(
       ratesLacking = ratesLacking(parts),
       ofTables = ofTables,
       repeated = repeated,
+      maybeTwice = maybeTwice,
       joined = joined,
       gone = pairs.filterNot(pair => lineKeys(LineAt(pair.fund, pair.year, pair.key))),
       replaced = replaced.map(_.name),
@@ -84,8 +83,16 @@ private[budget] final class ExpensePlacing(
         row.words,
         row.row.written,
         row.rows.drop(1).map(of => PaymentRow(of.table.name, of.row.at, of.row.written)),
+        maybeIn.getOrElse(row.rows.head.at, Vector.empty),
         row.parts.map(part =>
-          PlacedPart(part.place, part.category, part.money, part.fund.map(_.id), part.year)
+          PlacedPart(
+            part.place,
+            part.named,
+            part.category,
+            part.money,
+            part.fund.map(_.id),
+            part.year
+          )
         ),
         row.choice,
         if isOpen then suggested.lines(row.words).flatMap(inYearOf(row.row, _)).distinct
@@ -114,23 +121,9 @@ private[budget] final class ExpensePlacing(
         .filter(of => lineKeys(of) && row.date.exists(dayOf(_, fund).isRight))
     }
 
-  /** Whether another table stands in the place of this one, also by way of a third, and is not
-    * itself said to be replaced by it.
-    */
-  private def isReplaced(table: TableOfExpenses): Boolean =
-    val replacedByIt = replacedBy(table.name)
-    tables.exists(other =>
-      other.name != table.name && replacedBy(other.name)(table.name) && !replacedByIt(other.name)
-    )
+  private val replacing = Replacing.of(tables)
 
-  private lazy val replacedBy: Map[String, Set[String]] =
-    val direct = tables.map(table => table.name -> table.replaces).toMap
-    @tailrec def all(found: Set[String]): Set[String] =
-      val more = found ++ found.flatMap(direct.getOrElse(_, Set.empty))
-      if more == found then found else all(more)
-    direct.map((name, of) => name -> all(of))
-
-  private lazy val (replaced, read) = tables.partition(isReplaced)
+  private lazy val (replaced, read) = tables.partition(table => replacing.isReplaced(table.name))
 
   private val lineKeys: Set[LineAt] = budget.linesAt
 
@@ -224,7 +217,7 @@ private[budget] final class ExpensePlacing(
           case PutOn.Line(line) => onLine(of.rows, line, money, part.category)
           case PutOn.AsWritten  => asWritten(of.rows, money, part.category)
           case PutOn.NoGrant    =>
-            Part(None, None, money, part.category, Outcome.OfNoGrant, isAsWritten = false)
+            Part(None, None, None, money, part.category, Outcome.OfNoGrant, isAsWritten = false)
       }
     )
     Looked(of.rows, of.paid, choice, parts)
@@ -249,11 +242,22 @@ private[budget] final class ExpensePlacing(
     Part(
       row.fund.filter(_ => isOfAll(_.fund)),
       row.year.filter(_ => isOfAll(row => row.fund -> row.year)),
+      if lines.sizeIs > 1 then None else namedBy(row),
       money,
       category,
       spent.fold(Outcome.Not(_), Outcome.On(_)),
       isAsWritten = true
     )
+
+  /** The line that a row names, whatever else it lacks to be on it. */
+  private def namedBy(row: ReadRow): Option[LineAt] =
+    row.line.toOption.map((line, _) => line).orElse {
+      for
+        fund <- row.fund
+        place <- placeOf(fund, row.year).toOption
+        key <- keyOf(place, row.way).toOption
+      yield LineAt(fund.id, place.year, key)
+    }
 
   /** The rows that tell where a payment is: those that name a line, or all where none does. */
   private def naming(rows: Vector[ReadRow]): Vector[ReadRow] =
@@ -288,6 +292,7 @@ private[budget] final class ExpensePlacing(
     Part(
       fund,
       line.year,
+      Some(line).filter(lineKeys),
       money,
       category,
       spent.fold(Outcome.Not(_), Outcome.On(_)),
@@ -547,27 +552,65 @@ private[budget] final class ExpensePlacing(
       )
     yield Compared(fund.id, day, money, line)
 
+  /** The payments by what equal ones have in common. */
+  private lazy val equal: Vector[(Compared, Vector[Looked])] = rows
+    .flatMap(row => comparable(row).map(_ -> row))
+    .groupMap((of, _) => of)((_, row) => row)
+    .toVector
+
+  private def tablesOf(same: Vector[Looked]): Vector[Int] =
+    same.flatMap(_.rows.map(_.tableAt)).distinct.sorted
+
+  /** How many payments may be counted again, by the funds and years of their lines: of each table
+    * those that one before it may have.
+    */
+  private def maybeTwice: Map[FundAt, Int] =
+    val found = for
+      (of, same) <- equal
+      lines <- of.line.toOption.toVector
+      tables = tablesOf(same)
+      again = tables
+        .map(table =>
+          tables.takeWhile(_ < table).map(maybeOne(same, _, table)).maxOption.getOrElse(0)
+        )
+        .sum
+      if again > 0
+      fund <- lines.map(line => FundAt(line.fund, line.year)).distinct
+    yield fund -> again
+    found.groupMapReduce((fund, _) => fund)((_, again) => again)(_ + _)
+
+  /** The names of the other tables that may have a payment too, by the place of its first row. */
+  private lazy val maybeIn: Map[Int, Vector[String]] =
+    val found = for
+      (_, same) <- equal
+      tables = tablesOf(same)
+      payment <- same
+      others = tables.filter(other =>
+        !payment.isIn(other) &&
+          payment.rows.exists(row => maybeOne(same, row.tableAt, other) > 0)
+      )
+      if others.nonEmpty
+    yield payment.rows.head.at -> others.map(read(_).name)
+    found.toMap
+
   /** The payments that are equal in two of the tables, or stand again in one. Those that are known
     * to be one are none of them, and nor are two that have all by which they would be known so.
     */
   private def repeated: Vector[Repeated] =
     val found = for
-      (of, same) <- rows
-        .flatMap(row => comparable(row).map(_ -> row))
-        .groupMap((of, _) => of)((_, row) => row)
-        .toVector
-      tables = same.flatMap(_.rows.map(_.tableAt)).distinct
+      (of, same) <- equal
+      tables = tablesOf(same)
       table <- tables
       other <- tables
       if table <= other
-      equal = if table == other then same.count(_.isIn(table)) - 1 else maybeOne(same, table, other)
-      if equal > 0
+      rows = if table == other then same.count(_.isIn(table)) - 1 else maybeOne(same, table, other)
+      if rows > 0
     yield (table, other) -> Repeated(
       of.fund,
       read(table).name,
       read(other).name,
       of.line.isRight,
-      equal
+      rows
     )
     found
       .groupBy((places, of) => (places, of.copy(rows = 0)))
@@ -719,12 +762,13 @@ private[budget] object ExpensePlacing:
     /** A person said that it was not paid from a grant. */
     case OfNoGrant
 
-  /** A payment, or a part of one that a person divided, with its fund and budget year. It
-    * `isAsWritten` where nobody chose its line.
+  /** A payment, or a part of one that a person divided, with its fund and budget year, and the line
+    * that is `named` for it. It `isAsWritten` where nobody chose its line.
     */
   private final case class Part(
       fund: Option[Fund],
       year: Option[Int],
+      named: Option[LineAt],
       money: Option[Money],
       category: Option[CategoryKey],
       outcome: Outcome,

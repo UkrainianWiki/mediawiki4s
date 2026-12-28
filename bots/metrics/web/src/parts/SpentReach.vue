@@ -4,7 +4,6 @@ import { computed, useId } from 'vue'
 import type { BudgetAnswer, FundInYearView } from '../api/types'
 import { dayText, daysText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { lineless } from '../state/payments'
 
 /**
  * Up to which day it is known what was spent of a fund, and once for all sums why it is at least
@@ -45,11 +44,20 @@ const isUncounted = computed(() => uncounted.value + uncountedOfAny.value > 0)
 /** Whether some of them only wait for a line. */
 const isWaiting = computed(() =>
   props.view.unused.some(
-    ({ fund, reason, paid }) =>
-      (fund === null || fund === props.shown.fund) && lineless.includes(reason) && paid.rows > 0
+    ({ fund, needsLine, paid }) =>
+      (fund === null || fund === props.shown.fund) && needsLine && paid.rows > 0
   )
 )
 const isOther = computed(() => !isUncounted.value && !unread.value.length && late.value === undefined)
+
+/** Money received that is on no line, and may be a refund of what was spent. */
+const received = computed(() =>
+  props.shown.until === null
+    ? 0
+    : props.view.unused
+        .filter(({ fund, needsLine }) => fund === props.shown.fund && needsLine)
+        .reduce((rows, one) => rows + one.received.rows, 0)
+)
 
 /** How many payments of a `fund` are not counted, `null` for those of which it is not known. */
 function rowsOf(fund: string | null): number {
@@ -83,6 +91,8 @@ function rowsOf(fund: string | null): number {
         <li v-if="isOther">{{ msg('spent-least-other') }}</li>
       </ul>
     </template>
+    <p v-if="shown.maybeTwice">{{ msg('spent-maybe-twice', shown.maybeTwice) }}</p>
+    <p v-if="received">{{ msg('spent-maybe-refund', received) }}</p>
   </div>
 </template>
 

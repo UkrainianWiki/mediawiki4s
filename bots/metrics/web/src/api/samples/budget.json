@@ -240,6 +240,7 @@
       "since": null,
       "until": null,
       "beginLate": false,
+      "maybeTwice": 0,
       "spentNotCompared": null
     }
   ],

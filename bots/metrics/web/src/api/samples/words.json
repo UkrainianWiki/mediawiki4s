@@ -407,6 +407,7 @@
     "aside",
     "maybe-lost-zero",
     "no-payments",
+    "only-received",
     "several-funds"
   ],
   "expenseFilesProblems": [

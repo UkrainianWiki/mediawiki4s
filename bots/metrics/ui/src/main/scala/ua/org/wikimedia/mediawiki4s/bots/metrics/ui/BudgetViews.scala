@@ -244,7 +244,8 @@ final case class BudgetExplainedView(finding: BudgetFindingView, reason: String)
   * before that day though there is an `until`, and it may be after the year too. They `beginLate`
   * where it is after the fund's first month there: then what was spent is at least what is known.
   * `notCompared` is the id of a [[PageNotCompared]], and `spentNotCompared` that of a
-  * [[SpentNotCompared]].
+  * [[SpentNotCompared]]. `maybeTwice` payments on its lines may stand in two tables, and then what
+  * was spent is less.
   */
 final case class FundInYearView(
     fund: String,
@@ -257,6 +258,7 @@ final case class FundInYearView(
     since: Option[LocalDate],
     until: Option[LocalDate],
     beginLate: Boolean,
+    maybeTwice: Int,
     spentNotCompared: Option[String]
 ) derives ReadWriter
 
@@ -265,7 +267,8 @@ object FundInYearView:
       budget: Budget,
       view: FundView,
       moves: Vector[Move],
-      said: Vector[BudgetExplained]
+      said: Vector[BudgetExplained],
+      maybeTwice: Int
   ): FundInYearView =
     val placed = moves.zipWithIndex
     def sum(of: Fills) =
@@ -296,6 +299,7 @@ object FundInYearView:
       view.since,
       view.until,
       view.beginLate,
+      maybeTwice,
       view.spentNotCompared.map(_.id)
     )
 

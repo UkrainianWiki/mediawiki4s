@@ -99,8 +99,16 @@ private[budget] object ExpenseRows:
         .read(file, above.filterNot(line => head.row.contains(line.at)) ++ aside)
     yield read.copy(notes =
       grid.notes ++ read.notes ++ amountsAbove(below, places) ++
-        Option.when(read.rows.isEmpty)(ExpenseNote.NoPayments)
+        Option.when(read.rows.isEmpty)(ExpenseNote.NoPayments) ++
+        Option.when(isOnlyReceived(read.rows))(ExpenseNote.OnlyReceived)
     )
+
+  private def isOnlyReceived(rows: Vector[ExpenseRow]): Boolean =
+    val signs = rows
+      .flatMap(row => row.amount.filter(_.signum != 0).orElse(row.inFund.known))
+      .map(_.signum)
+      .filter(_ != 0)
+    signs.nonEmpty && signs.forall(_ < 0)
 
   private def amountsAbove(
       lines: Vector[ExpenseLine],

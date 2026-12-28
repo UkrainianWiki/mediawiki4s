@@ -561,6 +561,21 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     found.notes shouldBe empty
   }
 
+  it should "be told by its number too" in {
+    val found = currencies("5/980", "$5/840", "5/978", "5/36", "5/036", "5/000", "5/532", "5/123")
+    found.rows.map(_.currency) shouldBe Vector(
+      Is("UAH"),
+      Is("USD"),
+      Is("EUR"),
+      Unknown("36"),
+      Is("AUD"),
+      // None has it, two have it, and none knows it.
+      Unknown("000"),
+      Unknown("532"),
+      Unknown("123")
+    )
+  }
+
   it should "not be known where two are told, or none for certain" in {
     val found = currencies("$12.00/UAH", "5/$", "5/Euro", "$5€/USD")
     found.rows.map(_.currency) shouldBe
@@ -650,6 +665,16 @@ class ExpenseTableSpec extends AnyFlatSpec with Matchers with InputFiles:
     refused(tsv("Date|Sum|Line" +: few*)) shouldBe
       Unanswered("expenses.tsv", Vector(ExpenseQuestion.Negative("Sum", "-5")))
     read(tsv("Date|Sum|Line" +: few.dropRight(1)*)).rows should have size 3
+  }
+
+  it should "be told where none is one, as by a wrong answer on the minus" in {
+    def notes(payments: Payments, amounts: String*) =
+      val rows = amounts.map(sum => s"2026-03-31|$sum|a")
+      read(tsv("Date|Sum|Line" +: rows*), Chosen.copy(payments = Some(payments))).notes
+    notes(Payments.Positive, "-5", "-6", "0") shouldBe Vector(ExpenseNote.OnlyReceived)
+    notes(Payments.Negative, "5", "6") shouldBe Vector(ExpenseNote.OnlyReceived)
+    notes(Payments.Negative, "5", "-6") shouldBe empty
+    notes(Payments.Positive, "0") shouldBe empty
   }
 
   it should "be asked about once, and for the fund's currency where only that tells it" in {

@@ -1,6 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
 import java.util.concurrent.{CountDownLatch, TimeUnit}
+
+import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import ua.org.wikimedia.mediawiki4s.bots.metrics.Outcome
@@ -35,13 +39,16 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
       "purpose" -> s"$Purpose 1",
       "written" -> "",
       "others" -> ujson.Arr(),
+      "maybeIn" -> ujson.Arr(),
       "parts" -> ujson.Arr(
         ujson.Obj(
           "amount" -> "100.50",
           "category" -> Null,
           "line" -> Null,
+          "named" -> Null,
           "noGrant" -> false,
-          "reason" -> "no-line"
+          "reason" -> "no-line",
+          "needsLine" -> true
         )
       ),
       "choice" -> Null,
@@ -90,8 +97,10 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
       "amount" -> "100",
       "category" -> Null,
       "line" -> ujson.Obj("fund" -> "main", "year" -> 2026, "key" -> "example-prizes"),
+      "named" -> ujson.Obj("fund" -> "main", "year" -> 2026, "key" -> "example-prizes"),
       "noGrant" -> false,
-      "reason" -> Null
+      "reason" -> Null,
+      "needsLine" -> false
     )
     seven("choice") shouldBe ujson.Arr(on("example-prizes"))
     paid(of, "9")("parts")(0)("noGrant").bool shouldBe true
@@ -353,29 +362,6 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
       val less = ujson.Obj.from(one.value.toVector.filterNot((name, _) => name == key))
       bad(asked(of, put(paid(of, "7"), less)))
     bad(having(asked(of, whole), "offered" -> Purpose))
-  }
-
-  it should "be refused while a count runs, and write nothing" in {
-    val of = stated("2026-01-10;100;7")
-    val body = asked(of, put(paid(of, "7"), on("example-prizes")))
-    val (began, ends) = (CountDownLatch(1), CountDownLatch(1))
-    val busy = Workspace(
-      (_, _, _) =>
-        began.countDown()
-        ends.await()
-        Outcome.Done
-      ,
-      () => Now
-    )
-    val options = of.project.options(2026, false, false, None).fold(fail(_), identity)
-    busy.start(options) shouldBe true
-    began.await(30, TimeUnit.SECONDS) shouldBe true
-    try
-      val handlers = of.handlersOn(busy)
-      why(of.requestOn(handlers, Method.Put, "api/budget/payments", body), 409): Unit
-      of.has(Choices) shouldBe false
-    finally ends.countDown()
-    ok(of.put("payments", body)): Unit
   }
 
   it should "take 1,500 payments at once" in {
@@ -693,6 +679,211 @@ class BudgetPaymentsSpec extends AnyFlatSpec with StatementRequests:
     val other = having(ujson.Obj.from(fund), "byYear" -> false)
     val funds = ujson.Obj("version" -> gone("version"), "year" -> 2026, "funds" -> ujson.Arr(other))
     why(of.put("funds", funds), 422) should include("stays by year")
+  }
+
+  it should "be refused for a year with which it is not shown, and for a part too fine" in {
+    val of = stated("2026-01-10;100;7", "2027-01-10;100;8")
+    val body = asked(of, put(paid(of, "7"), on("example-prizes")))
+    why(of.put("payments", having(body, "year" -> 2027)), 422) should startWith("year")
+    why(of.put("payments", having(body, "year" -> 1999)), 422) should startWith("year")
+    val fine = Vector(on("example-prizes", "33.333"), ofNoGrant("66.667"))
+    why(save(of, put(paid(of, "7"), fine*)), 422) should include("digits")
+    of.has(Choices) shouldBe false
+    ok(of.put("payments", body)): Unit
+    // What was once said may be taken back or changed from wherever it is told.
+    val again = asked(of, put(paid(of, "7"), on("example-postage")))
+    ok(of.put("payments", having(again, "year" -> 2027))): Unit
+  }
+
+  "A payment that two statements may have" should "be told by each, at the fund and its table" in {
+    val of = stated("2026-01-10;100;", "2026-01-11;7;")
+    of.write("second.csv", "Day;Sum;Document;To whom;What for;Tax;Account\n2026-01-10;100;;;;;\n")
+    val second = having(Chosen, "file" -> "second.csv")
+    ok(choose(of, Chosen, second)): Unit
+    payments(of).map(one => (one("table").str, one("row").num, one("maybeIn"))) shouldBe Vector(
+      (Statement, 3, ujson.Arr()),
+      (Statement, 2, ujson.Arr("second.csv")),
+      ("second.csv", 2, ujson.Arr(Statement))
+    )
+    view(of)("shown")(0)("maybeTwice") shouldBe ujson.Num(0)
+    val twice = ok(save(of, put(payments(of)(1), on("example-prizes"))))
+    (spent(twice, "example-prizes"), twice("shown")(0)("maybeTwice").num) shouldBe ("200", 1)
+    val instead = having(second, "replaces" -> ujson.Arr(Statement))
+    val once = ok(choose(of, Chosen, instead))
+    (spent(once, "example-prizes"), once("shown")(0)("maybeTwice").num) shouldBe ("100", 0)
+    once("tables")("chosen").arr.map(_("countAgain")) shouldBe
+      Vector(ujson.Arr(), ujson.Arr(Statement))
+  }
+
+  it should "tell the line that is meant for it while a rate is wanting" in {
+    val of = planned()
+    of.write(Statement, "Day;Sum;Document;To whom;What for;Tax;Line\n2026-01-10;5;7;;;;1.1\n")
+    val columns = having(Columns, "line" -> "Line")
+    ok(choose(of, having(Chosen, "currency" -> "XXX", "columns" -> columns))): Unit
+    val named = view(of)("shown")(0)("lines")
+    named.arr should not be empty
+    val part = paid(of, "7")("parts")(0)
+    (part("line"), part("reason").str, part("needsLine").bool) shouldBe (Null, "no-rate", false)
+    part("named")("fund").str shouldBe "main"
+  }
+
+  /** A project with a table of expenses that has all that is private, and names lines too. */
+  private def described(): BudgetFixture =
+    val of = planned()
+    of.write(
+      Statement,
+      s"""Day;Sum;Document;To whom;What for;Tax;Account;Line
+         |2026-01-10;100.50;7;$Payee 1;$Purpose 1;${Tax}1;$Account;Example way
+         |2026-01-11;7.75;8;$Payee 2;$Purpose 2;${Tax}2;$Account;Example prizes
+         |""".stripMargin
+    )
+    val columns = having(Columns, "line" -> "Line", "ownAccount" -> "Account")
+    ok(choose(of, having(Chosen, "columns" -> columns))): Unit
+    ok(save(of, put(paid(of, "8"), on("example-postage")))): Unit
+    of
+
+  private def busy(of: BudgetFixture)(use: Handlers => Unit): Unit =
+    val (began, ends) = (CountDownLatch(1), CountDownLatch(1))
+    val busy = Workspace(
+      (_, _, _) =>
+        began.countDown()
+        ends.await()
+        Outcome.Done
+      ,
+      () => Now
+    )
+    val options = of.project.options(2026, false, false, None).fold(fail(_), identity)
+    busy.start(options) shouldBe true
+    began.await(30, TimeUnit.SECONDS) shouldBe true
+    try use(of.handlersOn(busy))
+    finally ends.countDown()
+
+  /** Each request by which the budget changes, as the page sends it. */
+  private def changes(of: BudgetFixture): Vector[(Method, String, ujson.Value)] =
+    val now = view(of)
+    def body(version: ujson.Value, more: (String, ujson.Value)*) =
+      ujson.Obj.from(Vector("version" -> version, "year" -> ujson.Num(2026)) ++ more)
+    val read = ok(
+      of.post(
+        "read",
+        ujson.Obj("file" -> "plan.xlsx", "year" -> 2026, "fund" -> "main", "fills" -> "granted")
+      )
+    )("read")
+    val move = Vector[(String, ujson.Value)](
+      "date" -> "2026-02-01",
+      "fund" -> "main",
+      "from" -> "example-prizes",
+      "to" -> "example-lessons",
+      "amount" -> "5",
+      "reason" -> "Example reason"
+    )
+    ok(of.post("moves", body(now("version"), move*))): Unit
+    val after = view(of)
+    val version = after("version")
+    val finding = ujson.Obj("key" -> "example", "sum" -> "1", "other" -> "2")
+    val pair = ujson.Obj("written" -> "Example way", "key" -> "example-prizes")
+    val rate = ujson.Obj("currency" -> "USD", "local" -> "XXX", "period" -> "2026", "rate" -> "4")
+    Vector(
+      (Method.Post, "keep", ujson.Obj("read" -> read, "fund" -> Null)),
+      (
+        Method.Put,
+        "lines/main/example-prizes",
+        body(after("version"), "programmes" -> ujson.Arr(), "activity" -> Null, "note" -> Null)
+      ),
+      (Method.Put, "funds", body(after("version"), "funds" -> after("funds"))),
+      (
+        Method.Put,
+        "explained",
+        body(
+          after("explainedVersion"),
+          "findings" -> ujson.Arr(finding),
+          "reason" -> "Example reason"
+        )
+      ),
+      (
+        Method.Put,
+        "expenses",
+        body(
+          after("tables")("version"),
+          "tables" -> ujson.Arr(after("tables")("chosen")(0)("asked"))
+        )
+      ),
+      (
+        Method.Put,
+        "expense-lines",
+        body(version, "fund" -> "main", "pairs" -> ujson.Arr(pair))
+      ),
+      (Method.Put, "rates", body(version, "rates" -> ujson.Arr(rate))),
+      (Method.Post, "moves", body(version, move*)),
+      (Method.Post, "moves/remove", body(version, ("at" -> ujson.Num(0)) +: move*)),
+      (Method.Put, "payments", asked(of, put(paid(of, "7"), on("example-prizes")))),
+      (
+        Method.Put,
+        "categories",
+        body(after("categories")("version"), "categories" -> ujson.Arr(), "removed" -> ujson.Arr())
+      )
+    )
+
+  "Every way to change the budget" should "be refused while a count runs, and write nothing" in {
+    val of = described()
+    val all = changes(of)
+    def files() = Files
+      .list(of.path("budget"))
+      .iterator
+      .asScala
+      .toVector
+      .sorted
+      .map(file => file -> Files.readString(file))
+    val before = files() -> of.text(Settings)
+    busy(of) { handlers =>
+      for (method, path, body) <- all do
+        withClue(path)(why(of.requestOn(handlers, method, s"api/budget/$path", body), 409)) should
+          include("count")
+      ok(of.requestOn(handlers, Method.Get, "api/budget/2026", Null)): Unit
+    }
+    (files() -> of.text(Settings)) shouldBe before
+  }
+
+  "Whom somebody paid, and for what" should "be in no answer but the one list" in {
+    val of = described()
+    def told(method: Method, path: String, body: ujson.Value): String =
+      val text = String(of.request(method, path, body).body, UTF_8)
+      for word <- OfPeople do withClue(path)(text should not include word)
+      text
+    view(of)("ways").toString should include("Example way")
+    // Outside the budget's own answers not even a line, a way to write one, or a sum.
+    val outside = Vector(
+      "api/project",
+      "api/runs/current",
+      "api/runs/current/live",
+      "api/reports/2026",
+      "api/reports/2026/published",
+      "api/reports/2026/decisions",
+      "api/reports/2026/undecided",
+      "api/documents/register",
+      "api/documents/budget",
+      s"api/names/$Statement",
+      "api/names/budget%2Fpayments.tsv",
+      "api/names/project.json",
+      "budget/payments.tsv",
+      Statement
+    ).map(told(Method.Get, _, Null)) :+
+      told(Method.Post, "api/check", ujson.Obj("year" -> 2026))
+    for
+      text <- outside
+      secret <- Vector("Example way", "Example prizes", "example-postage", "100.5", "7.75")
+    do text should not include secret
+    val headings =
+      ujson.Obj("file" -> Statement, "sheet" -> Null, "head" -> Null, "separator" -> Null)
+    told(Method.Post, "api/budget/expenses/headings", headings): Unit
+    told(Method.Post, "api/budget/offered", ujson.Obj("year" -> 2026)): Unit
+    val seven = ujson.Obj("payments" -> ujson.Arr(put(paid(of, "7"))))
+    told(Method.Post, "api/budget/payments/sums", seven): Unit
+    for (method, path, body) <- changes(of) do
+      told(method, s"api/budget/$path", body): Unit
+      // And once more, when most are of an older version.
+      told(method, s"api/budget/$path", body): Unit
+    nothingOfPeople(of)
   }
 
   "Choices that do not read" should "be told, and nothing be saved over them" in {

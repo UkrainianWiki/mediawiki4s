@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CdxButton } from '@wikimedia/codex'
+import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import { computed } from 'vue'
 
 import type { BudgetAnswer, ExpenseTableView } from '../api/types'
@@ -34,7 +34,12 @@ const isRead = computed(() => props.table.problem === null && !props.table.repla
     <template v-if="isRead">
       <p v-if="table.totals">{{ msg('expense-totals', table.totals) }}</p>
       <p v-if="table.zeroInFund">{{ msg('expense-zero', table.zeroInFund) }}</p>
-      <p v-for="(note, at) in table.notes" :key="at">{{ noteText(note) }}</p>
+      <template v-for="(note, at) in table.notes" :key="at">
+        <cdx-message v-if="note.note === 'only-received'" type="warning">
+          {{ noteText(note) }}
+        </cdx-message>
+        <p v-else>{{ noteText(note) }}</p>
+      </template>
     </template>
     <repeated-payments
       :view="view"

@@ -63,6 +63,7 @@ export function noteText({ note, heading, rows, first, marks }: ExpenseNoteView)
     case 'windows-1251':
     case 'marks-as-written':
     case 'no-payments':
+    case 'only-received':
       return msg(`expense-note-${note}`)
     case 'other-forms':
     case 'several-funds':

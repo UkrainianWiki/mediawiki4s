@@ -13,10 +13,12 @@ enum PaymentPlace:
   case OfNoGrant
 
 /** A part of a payment, or all of it, with its `money` where that is known. The `fund` and the
-  * budget `year` are as those of an [[Unused]].
+  * budget `year` are as those of an [[Unused]]. `named` is the line that a person or its table
+  * names for it, also where it is not counted there for want of something else, as a rate.
   */
 final case class PlacedPart(
     place: PaymentPlace,
+    named: Option[LineAt],
     category: Option[CategoryKey],
     money: Option[Money],
     fund: Option[String],
@@ -42,7 +44,8 @@ enum PaymentLack(val id: String):
   * names its line, and `others` are the rows of other tables that are the same payment. On a
   * `suggested` line nothing counts until a person takes it, and there is one only for a payment
   * that is on none; so it is with the `suggestedCategories` of one that has none. It `lacks`
-  * something exactly where it has no `paid`.
+  * something exactly where it has no `paid`. `maybeIn` are the other tables that may have it too,
+  * which is not known, so that it is counted in each.
   */
 final case class Payment(
     table: String,
@@ -54,6 +57,7 @@ final case class Payment(
     words: PaymentWords,
     written: String,
     others: Vector[PaymentRow],
+    maybeIn: Vector[String],
     parts: Vector[PlacedPart],
     choice: Option[PaymentChoice],
     suggested: Vector[LineAt],

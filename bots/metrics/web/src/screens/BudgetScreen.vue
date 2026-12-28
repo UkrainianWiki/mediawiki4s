@@ -18,7 +18,7 @@ import WithReason from '../parts/WithReason.vue'
 import YearCategories from '../parts/YearCategories.vue'
 import YearSelect from '../parts/YearSelect.vue'
 import { useAddress } from '../state/address'
-import { isTypedIn, lineless } from '../state/payments'
+import { isTypedIn } from '../state/payments'
 import { newDraft, useBudget, type WantedLine } from '../state/useBudget'
 import { usePageSeen } from '../state/usePageSeen'
 import { useProject } from '../state/useProject'
@@ -106,17 +106,24 @@ function openList(): void {
   const now = document.activeElement
   cameFrom = now instanceof HTMLElement ? now : undefined
   const isWaiting = view.value?.unused.some(
-    ({ reason, paid }) => lineless.includes(reason) && paid.rows > 0
+    ({ needsLine, paid }) => needsLine && paid.rows > 0
   )
   payments.open(year.value!, isWaiting ? 'no-line' : 'all')
 }
 
-async function closeList(): Promise<void> {
+/** Closes it, and goes on to the line that waited, or to the `columns` of a table. */
+async function closeList(columns?: string): Promise<void> {
   payments.close(year.value!)
-  const line = held.value
-  held.value = undefined
+  const line = held.value?.year === year.value ? held.value : undefined
+  if (line) held.value = undefined
+  if (columns !== undefined) {
+    cameFrom = undefined
+    await nextTick()
+    await spending.value?.changeColumns(columns)
+    return
+  }
   if (line) {
-    wanted.value = line
+    wanted.value = line.line
     return
   }
   await nextTick()
@@ -224,11 +231,11 @@ watch(
   { immediate: true, flush: 'post' }
 )
 
-/** The line whose link was followed while the list had something that is not saved. */
-const held = shallowRef<WantedLine>()
+/** The line whose link was followed while the list of a `year` had something that is not saved. */
+const held = shallowRef<{ year: number; line: WantedLine }>()
 const heldText = computed(() => {
-  if (!held.value || !view.value) return undefined
-  const { fund, key } = held.value
+  if (!view.value || held.value?.year !== view.value.year) return undefined
+  const { fund, key } = held.value.line
   return msg(
     'payments-link-waits',
     lineAtText({ fund, year: view.value.year, key }, view.value),
@@ -244,7 +251,8 @@ watch(
     if (!line || !isHere() || !view.value) return
     // What is not saved in the list of payments is not dropped for it.
     if (list.value && isTypedIn(list.value)) {
-      ;[held.value, wanted.value] = [line, undefined]
+      held.value = { year: view.value.year, line }
+      wanted.value = undefined
       return
     }
     if (list.value) payments.close(view.value.year)

@@ -71,6 +71,7 @@ private[budget] object ExpenseMoney:
       val text = cell.text.toUpperCase(Locale.ROOT)
       code(cell.text)
         .orElse(Some(text).filter(BudgetMoney.isKnown))
+        .orElse(BudgetMoney.ofNumber(text))
         // Three capitals are meant as a code, also of a currency that is not known.
         .orElse(Some(cell.text).filter(Code.matches))
         .fold(Told.Unknown(cell.shown))(Told.Is(_))

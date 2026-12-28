@@ -27,13 +27,16 @@
       "purpose": "Fee",
       "written": "",
       "others": [],
+      "maybeIn": [],
       "parts": [
         {
           "amount": "5",
           "category": null,
           "line": null,
+          "named": null,
           "noGrant": true,
-          "reason": null
+          "reason": null,
+          "needsLine": false
         }
       ],
       "choice": [
@@ -69,13 +72,16 @@
           "written": ""
         }
       ],
+      "maybeIn": [],
       "parts": [
         {
           "amount": "60",
           "category": null,
           "line": null,
+          "named": null,
           "noGrant": false,
-          "reason": "no-line"
+          "reason": "no-line",
+          "needsLine": true
         }
       ],
       "choice": null,
@@ -104,6 +110,7 @@
       "purpose": "Parcels",
       "written": "",
       "others": [],
+      "maybeIn": [],
       "parts": [
         {
           "amount": "90",
@@ -113,8 +120,14 @@
             "year": 2026,
             "key": "example-postage"
           },
+          "named": {
+            "fund": "main",
+            "year": 2026,
+            "key": "example-postage"
+          },
           "noGrant": false,
-          "reason": null
+          "reason": null,
+          "needsLine": false
         }
       ],
       "choice": [
@@ -144,6 +157,7 @@
       "purpose": "Prizes",
       "written": "",
       "others": [],
+      "maybeIn": [],
       "parts": [
         {
           "amount": "350",
@@ -153,8 +167,14 @@
             "year": 2026,
             "key": "example-prizes"
           },
+          "named": {
+            "fund": "main",
+            "year": 2026,
+            "key": "example-prizes"
+          },
           "noGrant": false,
-          "reason": null
+          "reason": null,
+          "needsLine": false
         },
         {
           "amount": "50",
@@ -164,8 +184,14 @@
             "year": 2026,
             "key": "example-postage"
           },
+          "named": {
+            "fund": "main",
+            "year": 2026,
+            "key": "example-postage"
+          },
           "noGrant": false,
-          "reason": null
+          "reason": null,
+          "needsLine": false
         }
       ],
       "choice": [

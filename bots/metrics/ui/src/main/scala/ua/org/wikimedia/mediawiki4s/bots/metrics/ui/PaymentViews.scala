@@ -41,14 +41,18 @@ object ChosenPartView:
     )
 
 /** Where a payment, or a part of one, with its `category`, stands now: on a `line`, or not from a
-  * grant, or not counted for a `reason`, the id of an [[UnusedReason]].
+  * grant, or not counted for a `reason`, the id of an [[UnusedReason]], of which `needsLine` tells
+  * whether a line is what is wanting. `named` is the line that a person or the table names, also
+  * where the payment is not counted there.
   */
 final case class PlacedPartView(
     amount: Option[BigDecimal],
     category: Option[String],
     line: Option[LineAtView],
+    named: Option[LineAtView],
     noGrant: Boolean,
-    reason: Option[String]
+    reason: Option[String],
+    needsLine: Boolean
 ) derives ReadWriter
 
 object PlacedPartView:
@@ -57,13 +61,16 @@ object PlacedPartView:
       part.money.map(_.amount),
       part.category.map(_.value),
       None,
+      part.named.map(LineAtView.of),
       noGrant = false,
-      None
+      None,
+      needsLine = false
     )
     part.place match
       case PaymentPlace.On(line)        => none.copy(line = Some(LineAtView.of(line)))
       case PaymentPlace.OfNoGrant       => none.copy(noGrant = true)
-      case PaymentPlace.NotCounted(why) => none.copy(reason = Some(why.id))
+      case PaymentPlace.NotCounted(why) =>
+        none.copy(reason = Some(why.id), needsLine = why.needsLine)
 
 /** A row of another table that is the same payment. */
 final case class PaymentRowView(table: String, row: Int, written: String) derives ReadWriter
@@ -72,9 +79,10 @@ final case class PaymentRowView(table: String, row: Int, written: String) derive
   * `amount`, the `currency`, the `document` and which it is, the `nth` `of` the equal ones, name it
   * in a [[PaymentsRequest]]; `nth` and `of` are `None` where its day or its money is not known, so
   * that nobody can choose. `written` is how the table names its line, and `others` are the rows of
-  * other tables that are the same payment, which is counted once. `choice` is what a person chose.
-  * `suggested` lines and `suggestedCategories` count nothing until a person takes one. Where nobody
-  * can choose, it `lacks` what has to be told first, by the ids of [[PaymentLack]].
+  * other tables that are the same payment, which is counted once; `maybeIn` are tables that may
+  * have it too, where it is counted again. `choice` is what a person chose. `suggested` lines and
+  * `suggestedCategories` count nothing until a person takes one. Where nobody can choose, it
+  * `lacks` what has to be told first, by the ids of [[PaymentLack]].
   */
 final case class PaymentView(
     table: String,
@@ -89,6 +97,7 @@ final case class PaymentView(
     purpose: String,
     written: String,
     others: Vector[PaymentRowView],
+    maybeIn: Vector[String],
     parts: Vector[PlacedPartView],
     choice: Option[Vector[ChosenPartView]],
     suggested: Vector[LineAtView],
@@ -110,6 +119,7 @@ object PaymentView:
     payment.words.purpose,
     payment.written,
     payment.others.map(of => PaymentRowView(of.table, of.at, of.written)),
+    payment.maybeIn,
     payment.parts.map(PlacedPartView.of),
     payment.choice.map(ChosenPartView.of),
     payment.suggested.map(LineAtView.of),

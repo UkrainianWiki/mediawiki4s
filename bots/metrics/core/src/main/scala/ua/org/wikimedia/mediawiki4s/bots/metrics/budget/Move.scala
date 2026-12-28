@@ -31,6 +31,10 @@ enum MoveProblem(val text: String):
           "after its point, as in 1234.50"
       )
   case NotAbove extends MoveProblem("amount: the amount that is moved is a sum above 0")
+
+  /** Its day is before the fund's first, or after its last. */
+  case OutsideFund extends MoveProblem("date: the day is outside the time of the fund")
+  case InFuture extends MoveProblem("date: the day is after today")
   case NoReason extends MoveProblem("reason: a move needs its reason")
   case SameLine extends MoveProblem("to: the money is moved to the line that it is from")
 
@@ -65,21 +69,25 @@ object Move:
   /** The columns of the file. */
   val Header: Vector[String] = Written.headers
 
-  /** Why a `move` that a person gives cannot be made in the `budget`. One that leaves a line less
-    * than nothing can be: [[BudgetCheck.OverBudget]] tells it.
+  /** Why a `move` that a person gives `today` cannot be made in the `budget`. One that leaves a
+    * line less than nothing can be: [[BudgetCheck.OverBudget]] tells it.
     */
-  def problem(move: Move, budget: Budget): Option[MoveProblem] =
+  def problem(move: Move, budget: Budget, today: LocalDate): Option[MoveProblem] =
     val above = budget.lines
       .filter(line => line.fund == move.fund && line.year == move.year && !line.isTotal)
       .map(line => line.key -> line.under)
       .toMap
     def isUnder(line: LineKey, other: LineKey): Boolean =
       above.get(line).flatten.exists(of => of == other || isUnder(of, other))
+    val fund = budget.funds.find(_.id == move.fund)
     if !above.contains(move.from) || !above.contains(move.to) then Some(MoveProblem.NoLine)
     else if move.from == move.to then Some(MoveProblem.SameLine)
     else if isUnder(move.from, move.to) || isUnder(move.to, move.from) then
       Some(MoveProblem.OnePart)
     else if move.amount.signum <= 0 then Some(MoveProblem.NotAbove)
+    else if fund.exists(of => move.date.isBefore(of.first) || move.date.isAfter(of.last)) then
+      Some(MoveProblem.OutsideFund)
+    else if move.date.isAfter(today) then Some(MoveProblem.InFuture)
     else Option.when(move.reason.isBlank)(MoveProblem.NoReason)
 
   private val Cents = 2

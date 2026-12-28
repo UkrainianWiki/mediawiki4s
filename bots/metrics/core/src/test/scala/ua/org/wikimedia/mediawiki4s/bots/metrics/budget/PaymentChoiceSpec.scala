@@ -203,7 +203,43 @@ class PaymentChoiceSpec extends AnyFlatSpec with Matchers with PaymentTables:
     twice(whole(paid("400"), None), zero).zeroInFund shouldBe empty
   }
 
-  it should "be refused where its parts do not make it" in {
+  it should "tell the line that is meant for it, also where it is not counted there" in {
+    val unknown = Told.Is("QQQ")
+    def named(choices: PaymentChoice*)(row: ExpenseRow, namesLines: Boolean = true) =
+      listed(choices*)(table(row).copy(namesLines = namesLines)).flatMap(_.parts).map(_.named)
+    val strange = NumberedPayment(PaymentId.of(Day, Money(BigDecimal(400), "QQQ"), ""), Nth.Only)
+    val written = row(2, "400").copy(written = "1")
+    named()(written) shouldBe Vector(Some(Rent))
+    named()(written.copy(currency = unknown)) shouldBe Vector(Some(Rent))
+    named(whole(strange, Some(Post)))(written.copy(currency = unknown)) shouldBe
+      Vector(Some(Post))
+    named(whole(strange, None))(written.copy(currency = unknown)) shouldBe Vector(None)
+    named()(row(2, "400")) shouldBe Vector(None)
+    named()(written.copy(written = "nowhere")) shouldBe Vector(None)
+    named(put("400", Gone))(row(2, "400")) shouldBe Vector(None)
+  }
+
+  "A payment on no line" should "be told where a line is all that is wanting" in {
+    UnusedReason.values.filter(_.needsLine).toSet shouldBe
+      Set(NoFund, NoYear, NoLine, LostZero, UnknownLine, LineGone, LinesDiffer)
+  }
+
+  "A part of a payment" should "have no more digits than it, or than cents have" in {
+    def problem(choice: PaymentChoice) =
+      PaymentChoice.problem(choice, Ours, Vector.empty, Vector.empty)
+    problem(divided("400", Some(Rent) -> "133.33", None -> "266.67")) shouldBe None
+    problem(divided("400", Some(Rent) -> "133.330", None -> "266.670")) shouldBe None
+    problem(divided("400", Some(Rent) -> "133.333", None -> "266.667")) shouldBe
+      Some(ChoiceProblem.TooFine)
+    problem(divided("400.125", Some(Rent) -> "100.125", None -> "300")) shouldBe None
+    problem(divided("400.125", Some(Rent) -> "100.1255", None -> "299.9995")) shouldBe
+      Some(ChoiceProblem.TooFine)
+    // What the file has already stays.
+    val fine = divided("400", Some(Rent) -> "133.333", None -> "266.667")
+    PaymentChoice.problem(fine, Ours, Vector.empty, Vector(fine)) shouldBe None
+  }
+
+  "A payment" should "be refused where its parts do not make it" in {
     def problem(choice: PaymentChoice) =
       PaymentChoice.problem(choice, Ours, Vector.empty, Vector.empty)
     problem(divided("400", Some(Rent) -> "100", None -> "300")) shouldBe None

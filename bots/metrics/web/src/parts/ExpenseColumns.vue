@@ -291,7 +291,7 @@ onMounted(async () => {
         {{ msg(`expense-separator-${one}`) }}
       </cdx-radio>
     </cdx-field>
-    <div v-if="isRowAsked && seen" class="columns__row">
+    <div v-if="isRowAsked && (seen || form.isLooking)" class="columns__row">
       <cdx-field :disabled="isBusy">
         <template #label>{{ msg('expense-head') }}</template>
         <cdx-text-input v-model="row" inputmode="numeric" autocomplete="off" :aria-label="msg('expense-head')" />

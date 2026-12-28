@@ -18,8 +18,7 @@ import type {
   PaymentName,
   PaymentsAnswer,
   PaymentsRequest,
-  PaymentView,
-  UnusedReason
+  PaymentView
 } from '../api/types'
 import { language } from '../i18n/messages'
 import { inTurn, type Bot } from './bot'
@@ -172,22 +171,17 @@ export function lineOfPart({ fund, year, key }: ChosenPart): LineAt | undefined 
   return fund === null || key === null ? undefined : { fund, year, key }
 }
 
-/** The reasons that go once a person puts the payment on a line. */
-export const lineless: readonly UnusedReason[] = [
-  'no-line',
-  'no-fund',
-  'unknown-line',
-  'lost-zero',
-  'lines-differ',
-  'line-gone'
-]
+/** Where it stands. Two rows may be the same payment for all that the bot can tell. */
+export function rowId({ table, row }: PaymentView): string {
+  return `${table}\n${row}`
+}
 
 export function isReceived({ amount }: PaymentView): boolean {
   return amount?.startsWith('-') ?? false
 }
 
 function isLineless({ parts }: PaymentView): boolean {
-  return parts.some(({ reason }) => reason !== null && lineless.includes(reason))
+  return parts.some(({ needsLine }) => needsLine)
 }
 
 /** Whether `payment` is one of those that a person wants to see. */

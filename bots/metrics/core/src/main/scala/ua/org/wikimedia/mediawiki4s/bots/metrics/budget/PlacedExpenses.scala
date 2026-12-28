@@ -39,6 +39,13 @@ final case class Spent(
 /** Why a row is not counted, the first of these that holds; `id` is its name in the data. */
 enum UnusedReason(val id: String):
 
+  /** Whether it goes once a person puts the payment on a line, by which the fund and the year are
+    * told too.
+    */
+  def needsLine: Boolean = this match
+    case NoFund | NoYear | NoLine | LostZero | UnknownLine | LineGone | LinesDiffer    => true
+    case NoDate | InFuture | OutsideFund | SumsDiffer | NoAmount | NoCurrency | NoRate => false
+
   /** Neither the row nor its table tells a fund that is there. */
   case NoFund extends UnusedReason("no-fund")
   case NoDate extends UnusedReason("no-date")
@@ -269,6 +276,8 @@ final case class RateLacking(
   * in one table; where two tables have another number of them, both. `ofNoGrant` are in no other
   * sum here, and `choices` tells of those that count nowhere, `missed` being the funds and years of
   * their lines where no table has the payment. The parts of a divided payment count each as a row.
+  * `maybeTwice` is by the fund and year of a line how many payments on lines may be counted twice,
+  * since another table may have them too: those of [[repeated]] in two tables, each once.
   */
 final case class PlacedExpenses(
     spent: Map[LineAt, Vector[Spent]],
@@ -281,6 +290,7 @@ final case class PlacedExpenses(
     ratesLacking: Vector[RateLacking],
     ofTables: Map[String, RowsPlaced],
     repeated: Vector[Repeated],
+    maybeTwice: Map[FundAt, Int],
     joined: Vector[Joined],
     gone: Vector[LinePair],
     replaced: Vector[String],

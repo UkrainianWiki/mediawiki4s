@@ -173,6 +173,11 @@ enum ExpenseNote:
     */
   case NoPayments
 
+  /** No row of the table is a payment: all that has a sum is read as money received, as it is when
+    * a person told the wrong meaning of a minus.
+    */
+  case OnlyReceived
+
   /** A column that by its heading has the fund names this many different ones in the rows with
     * money, where rows without any are one more. While no column is chosen as the fund, they all
     * count on the one fund of the table.

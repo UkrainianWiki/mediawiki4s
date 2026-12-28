@@ -250,6 +250,7 @@
       "since": "2026-01-10",
       "until": "2026-01-23",
       "beginLate": false,
+      "maybeTwice": 0,
       "spentNotCompared": null
     }
   ],
@@ -350,6 +351,7 @@
         "zeroInFund": 0,
         "again": 1,
         "overlaps": [],
+        "countAgain": [],
         "notes": []
       },
       {
@@ -405,6 +407,7 @@
         "zeroInFund": 0,
         "again": 0,
         "overlaps": [],
+        "countAgain": [],
         "notes": []
       }
     ],
@@ -415,6 +418,7 @@
       "fund": "main",
       "year": 2026,
       "reason": "unknown-line",
+      "needsLine": true,
       "paid": {
         "rows": 2,
         "sums": [
@@ -435,6 +439,7 @@
       "fund": "main",
       "year": null,
       "reason": "no-date",
+      "needsLine": false,
       "paid": {
         "rows": 1,
         "sums": [

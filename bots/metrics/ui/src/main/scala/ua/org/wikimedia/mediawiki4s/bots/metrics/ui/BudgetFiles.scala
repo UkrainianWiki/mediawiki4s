@@ -417,6 +417,21 @@ final class BudgetFiles private[ui] (
       isThere = (of: NumberedPayment) => there.get(of.id).exists(_(of.nth.of))
       nowhere = chosen.map(_.payment).filterNot(isThere)
       _ <- Either.cond(nowhere.isEmpty, (), OfPayments(NoPayment, nowhere.map(_.id)))
+      shown = Expenses
+        .payments(
+          spent.tables.map(_.chosen.table),
+          whole.budget,
+          whole.files,
+          project.today(now())
+        )
+        .filter(_.isIn(asked.year, whole.budget))
+        .flatMap(_.paid)
+        .toSet
+      _ <- Either.cond(
+        chosen.map(_.payment).forall(of => shown(of) || had.contains(of)),
+        (),
+        Unfit("year: a payment is not one of those that this year has")
+      )
       // Nobody needs what was said of two equal payments once it is said of the three there are,
       // but a table that did not read may have the two.
       areAllRead = spent.tables.forall(_.gave.isRight)
@@ -546,7 +561,7 @@ final class BudgetFiles private[ui] (
 
   private def unfit(move: Move, budget: Budget): Option[BudgetRefusal] =
     Move
-      .problem(move, budget)
+      .problem(move, budget, project.today(now()))
       .map(why => if why == MoveProblem.NoLine then NoLine else Unfit(why.text))
 
   /** Takes a move back, when it is still at its place as the page had it. */
@@ -879,7 +894,10 @@ final class BudgetFiles private[ui] (
       state.version,
       state.canSave,
       budget.funds.map(BudgetFundView.of),
-      views.map(FundInYearView.of(budget, _, files.moves, said)),
+      views.map { view =>
+        val maybeTwice = placed.flatMap(_.maybeTwice.get(FundAt(view.fund.id, view.year)))
+        FundInYearView.of(budget, view, files.moves, said, maybeTwice.getOrElse(0))
+      },
       budget.sources.map(BudgetSourceView.of),
       versionOf(state.explained),
       money.map(PageMoneyView.of),
@@ -892,7 +910,9 @@ final class BudgetFiles private[ui] (
         offered.getOrElse(Vector.empty),
         Option.when(offered.isEmpty)(ExpenseTablesView.RegisterNotRead),
         project.tablesToSaveAgain,
-        spent.tables.map(ExpenseTableView.of(_, placed)),
+        spent.tables.map(
+          ExpenseTableView.of(_, placed, Replacing.of(spent.tables.map(_.chosen.table)))
+        ),
         state.expenses.tables.left.toOption
       ),
       unused.map(UnusedView.of),
@@ -1016,9 +1036,10 @@ private[ui] object BudgetFiles:
       yield choice
 
     private def refusalOf(why: ChoiceProblem): BudgetRefusal = why match
-      case ChoiceProblem.NoLine                           => BudgetRefusal.NoLine
-      case ChoiceProblem.NoCategory                       => BudgetRefusal.NoCategory
-      case ChoiceProblem.NotWhole | ChoiceProblem.Nothing => BudgetRefusal.Unfit(why.text)
+      case ChoiceProblem.NoLine     => BudgetRefusal.NoLine
+      case ChoiceProblem.NoCategory => BudgetRefusal.NoCategory
+      case ChoiceProblem.NotWhole | ChoiceProblem.TooFine | ChoiceProblem.Nothing =>
+        BudgetRefusal.Unfit(why.text)
 
     private def putOn(
         asked: PaymentPartAsked,

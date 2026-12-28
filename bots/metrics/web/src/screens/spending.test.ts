@@ -29,7 +29,7 @@ import type {
 } from '../api/types'
 import { setLanguage } from '../i18n/messages'
 import { noColumns } from '../state/spending'
-import { FakeBot } from '../testing/bot'
+import { FakeBot, held } from '../testing/bot'
 import { allByRole, byRole, describedBy, text } from '../testing/find'
 
 const get = 'GET api/budget/2026'
@@ -271,6 +271,15 @@ describe('Tables of expenses', () => {
     expect(shown()).not.toMatch(/is empty|has no payments/)
   })
 
+  it('in which nothing is a payment say so as a warning, with the question of the minus', async () => {
+    hasTable({ notes: [note({ note: 'only-received' })] })
+    await opened()
+    const warning = [...document.querySelectorAll<HTMLElement>('.cdx-message--warning')].map(text).join()
+    expect(warning).toContain('No row of this table was read as a payment')
+    expect(warning).toContain('Change the columns')
+    expect(warning).toContain('How does the table tell payments from money received?')
+  })
+
   it('are taken away after a question, the others staying', async () => {
     bot.replies[choose] = () => [200, { ...spent, tables: { ...spent.tables, chosen: [table] } }]
     await opened()
@@ -305,7 +314,7 @@ describe('Tables of expenses', () => {
     })
     bot.replies[choose] = () => [200, spent]
     await opened()
-    expect(shown()).toContain('5 of the 40 payments of “older.tsv” are here too. 5 payments are counted twice.')
+    expect(shown()).toContain('5 of the 40 payments of “older.tsv” are here too.')
     expect(shown()).toContain('35 other payments of “older.tsv” will not be counted any more then')
     const offers = allByRole('button', /takes the place of/).map(text)
     expect(offers).toEqual([
@@ -359,7 +368,8 @@ describe('Tables that have the same payments', () => {
     await opened()
     expect(shown()).toContain('3 payments are in both statements')
     expect(shown()).toContain('5 more payments look the same in both')
-    expect(shown()).toContain('5 payments are counted twice.')
+    const warning = [...document.querySelectorAll<HTMLElement>('.cdx-message--warning')].map(text)
+    expect(warning).toContain('5 payments may be counted twice.')
     expect(shown()).toContain('If both tables have the document’s number and both accounts')
     expect(shown()).toContain('2 other payments of “older.tsv” will not be counted any more then')
     expect(allByRole('button', /takes the place of/)).toHaveLength(1)
@@ -385,7 +395,7 @@ describe('Tables that have the same payments', () => {
     has({
       tables: { ...spent.tables, chosen: chosen.map((one) => ({ ...one, overlaps: [] })) },
       joined: [{ table: 'older.tsv', other: table.name, payments: 3 }],
-      unused: [{ fund: 'main', year: 2026, reason, paid, received: nothing }]
+      unused: [{ fund: 'main', year: 2026, reason, needsLine: reason === 'lines-differ', paid, received: nothing }]
     })
     await opened()
     expect(shown()).toContain(words)
@@ -407,7 +417,7 @@ describe('Tables that have the same payments', () => {
           }))
         },
         joined: [{ table: 'older.tsv', other: table.name, payments: 3 }],
-        unused: [{ fund: 'main', year: 2026, reason: 'sums-differ', paid, received: nothing }]
+        unused: [{ fund: 'main', year: 2026, reason: 'sums-differ', needsLine: false, paid, received: nothing }]
       })
     }
     const place = (name: string) => `This statement takes the place of “${name}”`
@@ -445,7 +455,9 @@ describe('Tables that have the same payments', () => {
   })
 
   it('name, before one is taken away, those that count again then', async () => {
-    const replacing = { ...table, asked: { ...table.asked, replaces: ['older.tsv'] } }
+    // The bot tells them, by the chain of all that take the place of others.
+    const asked = { ...table.asked, replaces: ['newer.tsv'] }
+    const replacing = { ...table, asked, countAgain: ['older.tsv'] }
     has({ tables: { ...spent.tables, chosen: [{ ...older, replaced: true }, replacing] } })
     await opened()
     await press('expenses.tsv: Take away')
@@ -852,6 +864,20 @@ describe('The columns of a table', () => {
     expect(bot.bodies(headings).at(-1)).toMatchObject({ sheet: 'Two', head: 4 })
   })
 
+  it('keep the focus where it was asked to look at a row', async () => {
+    hasColumns([column('Date')])
+    bot.replies[headings] = () => [200, { ...asked, head: null }]
+    await opened()
+    await addTable('plan.xlsx')
+    await type('Which row has the headings?', '4')
+    const { reply, answer } = held()
+    bot.replies[headings] = () => reply
+    await press('Look at this row')
+    expect(focused()).toBe('Look at this row')
+    await answer({ ...asked, head: 4 })
+    expect(focused()).toBe('Look at this row')
+  })
+
   it('are never a payment that is said to be the headings, and are asked for again', async () => {
     const problem = (of: ExpenseProblemView['problem'], values: string[] = []) => ({
       problem: of,
@@ -1210,6 +1236,31 @@ describe('The budget of a running year', () => {
     expect(reach).toContain('“undated.csv” could not be read.')
     expect(reach).toContain('“both.csv” could not be read. It may have payments of any fund.')
     expect(reach).not.toContain('theirs.csv')
+  })
+
+  it('says that it may be too high where payments may be counted twice, or a refund has no line', async () => {
+    const [ofMain] = spent.unused
+    const received: TallyView = { rows: 2, sums: [{ currency: 'USD', amount: '30' }], unsummed: 0 }
+    const refund = { ...ofMain!, reason: 'no-line' as const, needsLine: true, paid: nothing, received }
+    // Nothing is lacking, so that the sums would be told as they are.
+    const sure = (line: BudgetLineView): BudgetLineView => ({
+      ...line,
+      spent: line.spent && { ...line.spent, atLeast: false },
+      left: line.left && { ...line.left, atMost: false },
+      under: line.under.map(sure)
+    })
+    const total = {
+      ...main.total,
+      spent: main.total.spent && { ...main.total.spent, atLeast: false },
+      left: main.total.left && { ...main.total.left, atMost: false }
+    }
+    const exact = { ...main, maybeTwice: 3, lines: main.lines.map(sure), total }
+    has({ shown: [exact], unused: [refund, { ...refund, fund: 'other', received: { ...received, rows: 9 } }] })
+    await opened()
+    expect(shown()).not.toContain('What was spent is at least this')
+    expect(shown()).toContain('3 payments may be counted twice: the sum may be too high.')
+    expect(shown()).toContain('2 sums of money received are on no line: if one is a refund, less was spent.')
+    expect(shown()).not.toContain('9 sums')
   })
 
   it('says a day after the year with its year, and none that is not known', async () => {
@@ -1592,6 +1643,20 @@ describe('An open line', () => {
     await fillMove('450')
     expect(shown()).toContain('“2 Example lessons” will be over its budget. You can save this all the same.')
     expect(isReady('Move')).toBe(true)
+  })
+
+  it('says beside the day when it cannot be that one', async () => {
+    bot.replies[tried] = () => [422, { why: 'date: the day is after today' }]
+    await opened()
+    await openMove()
+    await fillMove()
+    const words = 'Choose a day of the fund that is not after today.'
+    expect(shown()).toContain(words)
+    expect(isReady('Move')).toBe(false)
+    // While no day is chosen, the page asks by one of its own.
+    await new DOMWrapper(document.querySelector<HTMLInputElement>('form input[type=date]')!).setValue('')
+    await settled()
+    expect(shown()).not.toContain(words)
   })
 
   it('says beside the sum when it is none', async () => {

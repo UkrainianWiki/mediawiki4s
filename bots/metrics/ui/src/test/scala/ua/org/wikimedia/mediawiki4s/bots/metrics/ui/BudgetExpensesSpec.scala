@@ -753,14 +753,24 @@ class BudgetExpensesSpec extends AnyFlatSpec with Matchers with InputFiles:
     of.has(Moves) shouldBe false
   }
 
-  it should "keep one of a day that is not of the fund, and tell it" in {
+  it should "refuse a day that is not of the fund, or after today, and tell an older one" in {
     val of = planned()
-    ok(of.post("moves", move(of, "date" -> "1999-01-01"))): Unit
-    ok(of.post("moves", move(of, "date" -> "2028-01-01"))): Unit
+    // Today is 3 February 2026.
+    for day <- Vector("1999-01-01", "2028-01-01", "2026-02-04") do
+      withClue(day) {
+        why(of.post("moves", move(of, "date" -> day)), 422) should startWith("date")
+        why(of.post("moves/tried", move(of, "date" -> day)), 422) should startWith("date")
+      }
+    of.has(Moves) shouldBe false
+    ok(of.post("moves", move(of, "date" -> "2026-02-03"))): Unit
+    // A file that was written before, or by hand.
+    of.write(Moves, of.text(Moves).replace("2026-02-03", "1999-01-01"))
     val seen = ok(of.post("moves", move(of)))
     line(seen, "example-prizes")("moves").arr
       .map(one => (one("date").str, one("outsideFund").bool)) shouldBe
-      Vector(("1999-01-01", true), ("2028-01-01", true), ("2026-02-01", false))
+      Vector(("1999-01-01", true), ("2026-02-01", false))
+    val old = move(of, "date" -> "1999-01-01", "at" -> 0)
+    line(ok(of.post("moves/remove", old)), "example-prizes")("moves").arr should have size 1
   }
 
   "POST api/budget/moves/tried" should "tell what both lines would have, and keep nothing" in {

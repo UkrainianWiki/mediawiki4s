@@ -5,7 +5,6 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import type { BudgetAnswer } from '../api/types'
 import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { lineless } from '../state/payments'
 import { nameOf } from '../state/spending'
 import { afterRefusal, type BudgetNotSaved, useBudget } from '../state/useBudget'
 import type { Tree } from '../state/useTree'
@@ -38,19 +37,13 @@ const tables = computed(() => props.view.tables)
 /** The table that a person is asked about before it is taken away. */
 const removed = ref<string>()
 /** Those in whose place that table alone stands. */
-const countedAgain = computed(() => {
-  const { chosen } = tables.value
-  const own = chosen.find(({ name }) => name === removed.value)?.asked.replaces ?? []
-  return own.filter(
-    (other) =>
-      chosen.some(({ name }) => name === other) &&
-      !chosen.some(({ name, asked }) => name !== removed.value && asked.replaces.includes(other))
-  )
-})
+const countedAgain = computed(
+  () => tables.value.chosen.find(({ name }) => name === removed.value)?.countAgain ?? []
+)
 /** How many payments wait for nothing but a line. */
 const waiting = computed(() =>
   props.view.unused
-    .filter(({ reason }) => lineless.includes(reason))
+    .filter(({ needsLine }) => needsLine)
     .reduce((rows, { paid }) => rows + paid.rows, 0)
 )
 const isSaving = ref(false)
@@ -82,6 +75,12 @@ async function addTable(fund: string): Promise<void> {
     const there = root.value?.querySelector<HTMLElement>('form h4')
     ;(there ?? heading.value)?.focus()
   }
+}
+
+/** Opens the form for the columns of the table `name`, unless another is open. */
+async function changeColumns(name: string): Promise<void> {
+  if (!form.value && !isSaving.value) await open(name)
+  else root.value?.querySelector<HTMLElement>('form h4')?.focus()
 }
 
 async function close(): Promise<void> {
@@ -139,6 +138,7 @@ function isFree(): boolean {
 
 defineExpose({
   addTable,
+  changeColumns,
   /** Shows why payments are not counted. */
   showWhy: () => (unused.value?.isThere ? unused.value.focus() : heading.value?.focus())
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CdxButton } from '@wikimedia/codex'
+import { CdxButton, CdxMessage } from '@wikimedia/codex'
 import { computed } from 'vue'
 
 import type { BudgetAnswer, ExpenseTableView } from '../api/types'
@@ -102,13 +102,13 @@ function restOf(other: string, rows: number): number {
       </template>
       <template v-else>{{ msg('expense-overlaps-all', rows, other) }}</template>
       {{ ' ' }}
-      <template v-if="rowsIn(other, true)">
-        {{ msg('expense-overlaps-twice', rowsIn(other, true)) }}
-      </template>
       <template v-if="rowsIn(other, false)">
         {{ msg('expense-overlaps-told-twice', rowsIn(other, false)) }}
       </template>
     </p>
+    <cdx-message v-if="isNewer && rows && rowsIn(other, true)" type="warning">
+      {{ msg('expense-overlaps-twice', rowsIn(other, true)) }}
+    </cdx-message>
     <p v-if="isNewer && rows && !canJoin(other)">{{ msg('expense-joins-by') }}</p>
     <template v-if="isOffered">
       <p>

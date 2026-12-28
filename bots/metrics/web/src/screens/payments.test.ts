@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import paymentsSample from '../api/samples/budget-payments.json'
 import statementSample from '../api/samples/budget-statement.json'
+import headings from '../api/samples/budget-headings.json'
 import project from '../api/samples/project.json'
 import ready from '../api/samples/report-ready.json'
 import counting from '../api/samples/run-counting.json'
@@ -14,6 +15,7 @@ import type {
   PaymentsAnswer,
   PaymentsRequest,
   PaymentView,
+  PlacedPartView,
   ReportView
 } from '../api/types'
 import { setLanguage } from '../i18n/messages'
@@ -100,6 +102,12 @@ function saves(): void {
   }
 }
 
+/** Its one part, on no line. */
+function bare({ amount }: PaymentView): PlacedPartView {
+  const nowhere = { line: null, named: null, noGrant: false }
+  return { amount, category: null, ...nowhere, reason: 'no-line', needsLine: true }
+}
+
 function chosen(of: PaymentView, parts: ChosenPart[]): PaymentView {
   const [first] = parts
   return {
@@ -110,10 +118,12 @@ function chosen(of: PaymentView, parts: ChosenPart[]): PaymentView {
           amount: part ?? of.amount,
           category,
           line: fund === null ? null : { fund, year, key: key! },
+          named: fund === null ? null : { fund, year, key: key! },
           noGrant,
-          reason: fund === null && !noGrant ? 'no-line' : null
+          reason: fund === null && !noGrant ? 'no-line' : null,
+          needsLine: fund === null && !noGrant
         }))
-      : [{ amount: of.amount, category: null, line: null, noGrant: false, reason: 'no-line' }],
+      : [bare(of)],
     suggested: first ? [] : of.suggested
   }
 }
@@ -274,7 +284,7 @@ describe('The way to the list', () => {
   it('tells what has a line and waits for a rate', async () => {
     const nothing = { rows: 0, sums: [], unsummed: 0 }
     const paid = { rows: 2, sums: [{ currency: 'XTS', amount: '80.00' }], unsummed: 0 }
-    has({}, { unused: [{ fund: null, year: null, reason: 'no-rate', paid, received: nothing }] })
+    has({}, { unused: [{ fund: null, year: null, reason: 'no-rate', needsLine: false, paid, received: nothing }] })
     await opened()
     await press('Look at the payments')
     expect(screen()).toContain(
@@ -302,7 +312,7 @@ describe('The way to the list', () => {
   it('leads to all payments where only money received waits for a line', async () => {
     const paid = tallied(0)
     const unused = [
-      { fund: null, year: null, reason: 'no-line' as const, paid, received: tallied(1, '20.00') }
+      { fund: null, year: null, reason: 'no-line' as const, needsLine: true, paid, received: tallied(1, '20.00') }
     ]
     has({}, { unused })
     await opened()
@@ -463,13 +473,92 @@ describe('A payment', () => {
 
   it('that has a line and is not counted for another reason tells both', async () => {
     const choice = [{ ...postage }]
-    const parts = [{ ...parcel.parts[0]!, reason: 'no-rate' }]
+    const named = { fund: 'main', year: 2026, key: 'example-postage' }
+    const parts = [{ ...parcel.parts[0]!, named, reason: 'no-rate', needsLine: false }]
     has({ payments: [{ ...parcel, choice, parts } as PaymentView] })
     await openedList()
     expect(names()).toEqual([])
     await show('Everything')
     expect(row(parcelName)).toContain('1.2 Example postage')
     expect(row(parcelName)).toContain('Not counted: there is no rate for its currency yet')
+  })
+})
+
+describe('A payment that stands in two tables', () => {
+  const twin: PaymentView = { ...parcel, table: 'second.csv', row: 9, others: [], maybeIn: ['statement.csv'] }
+  const own: PaymentView = { ...parcel, others: [], maybeIn: ['second.csv'] }
+
+  function hasTwins(): void {
+    has({ payments: [own, twin, ...many(3)] })
+  }
+
+  it('is a row of each, however the list is filtered', async () => {
+    has({ payments: [fee, parcel, twin, before, prizes] })
+    await openedList()
+    for (const which of ['Everything', 'Without a line', 'Everything', 'Without a line', 'Everything']) {
+      await show(which)
+    }
+    expect(names()).toHaveLength(sample.payments.length + 1)
+  })
+
+  it('tells that it may be counted twice, and what helps', async () => {
+    hasTwins()
+    await openedList()
+    const [first, second] = allByRole('listitem', parcelName).map(text)
+    expect(first).toContain('may stand in “second.csv” too, and is then counted twice')
+    expect(second).toContain('may stand in “statement.csv” too, and is then counted twice')
+    expect(first).toContain('let the newer table take the place of the older one')
+  })
+
+  it('has its form at one of its rows, and one tick', async () => {
+    hasTwins()
+    saves()
+    await openedList()
+    const [, second] = allByRole('listitem', parcelName)
+    await click(second!.querySelector<HTMLElement>('[data-choose]')!)
+    expect(allByRole('combobox', 'Budget line')).toHaveLength(1)
+    expect(second!.contains(byRole('combobox', 'Budget line'))).toBe(true)
+    await press('Cancel')
+    expect(second!.contains(document.activeElement)).toBe(true)
+    await press('Tick all 4')
+    expect(status()).toContain('4 ticked.')
+  })
+})
+
+describe('Whom a table was paid to', () => {
+  function hasColumns(payee: string | null, purpose: string | null): void {
+    const tables = structuredClone(statement.tables)
+    const [first] = tables.chosen
+    Object.assign(first!.asked.columns, { payee, purpose })
+    has({}, { tables })
+  }
+
+  it('is asked for where no column tells it, with the way to the columns', async () => {
+    hasColumns(null, null)
+    bot.replies['POST api/budget/expenses/headings'] = () => [200, headings]
+    await openedList()
+    const name = statement.tables.chosen[0]!.name
+    expect(screen()).toContain(`It is not known of “${name}” whom you paid and what for`)
+    await press(`Change the columns of “${name}”`)
+    expect(lists()).toHaveLength(0)
+    expect(allByRole('combobox', 'Day of the payment')).toHaveLength(1)
+  })
+
+  it('is asked for only after what is ticked is let go', async () => {
+    hasColumns(null, null)
+    bot.replies['POST api/budget/expenses/headings'] = () => [200, headings]
+    await openedList()
+    await tick(parcelName)
+    await press(/^Change the columns of/)
+    await press('Close without saving')
+    expect(lists()).toHaveLength(0)
+    expect(allByRole('combobox', 'Day of the payment')).toHaveLength(1)
+  })
+
+  it('is not asked for where one of the two is there', async () => {
+    hasColumns(null, 'Purpose')
+    await openedList()
+    expect(screen()).not.toContain('It is not known of')
   })
 })
 
@@ -811,11 +900,26 @@ describe('The form for the ticked', () => {
 
   it('tells of a payment that its table puts on another line', async () => {
     const line = { fund: 'main', year: 2026, key: 'example-postage' }
-    const parts = [{ ...parcel.parts[0]!, line, reason: null }]
+    const parts = [{ ...parcel.parts[0]!, line, named: line, reason: null, needsLine: false }]
     has({ payments: [{ ...parcel, parts, suggested: [], suggestedCategories: [] }] })
     await opened()
     await press('Put 1 payment on budget lines')
     await show('Everything')
+    await tick(parcelName)
+    await press('Choose for the ticked one')
+    await chooseLine('Budget line', '1.1')
+    expect(screen()).toContain('One of them has another line now: it is put on this one.')
+  })
+})
+
+describe('A payment that waits for a rate alone', () => {
+  it('is on another line now too, when many are put on one', async () => {
+    const named = { fund: 'main', year: 2026, key: 'example-postage' }
+    const parts: PlacedPartView[] = [{ ...parcel.parts[0]!, named, reason: 'no-rate', needsLine: false }]
+    has({ payments: [{ ...parcel, parts, suggested: [], suggestedCategories: [] }] })
+    await openedList()
+    await show('Everything')
+    expect(row(parcelName)).toContain('1.2 Example postage')
     await tick(parcelName)
     await press('Choose for the ticked one')
     await chooseLine('Budget line', '1.1')
@@ -1042,6 +1146,18 @@ describe('A link to a line of the budget', () => {
     await changed
     await flushPromises()
     expect(lists()).toHaveLength(1)
+    expect(alerts()).toContain('You followed a link to “1.1 Example prizes”')
+    // The link is of this year: neither another year's list tells it, nor does its closing follow it.
+    const other = { ...statement, year: 2025, shown: [], unused: [] }
+    bot.replies['GET api/budget/2025'] = () => [200, other]
+    bot.replies['GET api/budget/payments/2025'] = () => [200, { ...sample, year: 2025, payments: [] }]
+    bot.replies['GET api/reports/2025'] = () => [404, { why: 'none' }]
+    await select('Year', '2025')
+    await press('Look at the payments')
+    expect(alerts()).toBe('')
+    await press('Back to the budget')
+    expect(focused()).toBe('Look at the payments')
+    await select('Year', '2026')
     expect(alerts()).toContain('You followed a link to “1.1 Example prizes”')
     await press('Back to the budget')
     await press('Close without saving')

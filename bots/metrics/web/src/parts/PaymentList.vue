@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect } from '@wikimedia/codex'
-import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, useId, useTemplateRef, watch } from 'vue'
 
 import type { BudgetAnswer, PaymentName, PaymentView, UnusedView } from '../api/types'
 import { msg, type MessageKey } from '../i18n/messages'
@@ -14,7 +14,6 @@ import {
   isSameChoice,
   isTypedIn,
   lineAtId,
-  lineless,
   nothingSaidOfMany,
   type PartSaid,
   partsSaid,
@@ -24,6 +23,7 @@ import {
   putOf,
   putOfSuggestion,
   putsOfMany,
+  rowId,
   suggestionOf,
   type Which
 } from '../state/payments'
@@ -52,7 +52,8 @@ import WithReason from './WithReason.vue'
  * category. Whom somebody paid is told here alone.
  */
 const props = defineProps<{ view: BudgetAnswer; list: PaymentsList }>()
-const emit = defineEmits<{ close: [] }>()
+/** `columns` is the table whose columns a person wants to change instead. */
+const emit = defineEmits<{ close: [columns?: string] }>()
 
 const { payments: state } = useBudget()
 const { filter, ticked, forms } = props.list
@@ -67,6 +68,8 @@ const heading = useTemplateRef('heading')
 const rows = useTemplateRef('rows')
 const most = ref(atOnce)
 const isLeaving = ref(false)
+/** The table whose columns a person wants to change, for which the list is left. */
+const toColumns = ref<string>()
 /** Whether what the suggestions of the ticked come to is looked at. */
 const isTaking = ref(false)
 /** Why something without a form of its own was not saved, and at what it was asked for. */
@@ -75,6 +78,9 @@ const notUndone = ref<BudgetNotSaved>()
 /** The choice without a payment that a person is asked about before it is taken back. */
 const askedBack = ref<(typeof unusedChoices.value)[number]>()
 
+/** At which of its rows each form stands, for a payment that two tables have. */
+const openedAt = reactive(new Map<string, string>())
+
 const all = computed(() => answer.value?.payments ?? [])
 const payable = computed(
   () => new Map(all.value.filter(isPayable).map((payment) => [paymentId(payment), payment]))
@@ -82,12 +88,20 @@ const payable = computed(
 
 /** What waits for a line, by fund and reason: sums of the bot, which are not added up here. */
 const waiting = computed(() =>
-  props.view.unused.filter(({ reason, paid }) => lineless.includes(reason) && paid.rows > 0)
+  props.view.unused.filter(({ needsLine, paid }) => needsLine && paid.rows > 0)
 )
 
 /** What has a line, and counts nowhere until there is a rate, which the budget's page asks for. */
 const withoutRate = computed(() =>
   props.view.unused.filter(({ reason, paid }) => reason === 'no-rate' && paid.rows > 0)
+)
+
+/** The tables of which no column tells whom somebody paid, or what for. */
+const nameless = computed(() =>
+  props.view.tables.chosen
+    .filter(({ problem, replaced }) => problem === null && !replaced)
+    .filter(({ asked: { columns } }) => columns.payee === null && columns.purpose === null)
+    .map(({ name }) => name)
 )
 
 function waitingText({ fund, reason, paid }: UnusedView): string {
@@ -134,7 +148,7 @@ const found = computed(() => {
   const typed = filter.words.toLocaleLowerCase().split(/\s+/).filter(Boolean)
   return all.value.filter((payment) => {
     // One that is being changed stays in sight.
-    if (isPayable(payment) && forms.has(paymentId(payment))) return true
+    if (formOf(payment)) return true
     return (
       isOfWhich(payment, filter.which) &&
       (payment.day ?? '').startsWith(filter.month) &&
@@ -147,7 +161,9 @@ const shown = computed(() =>
   found.value.filter((payment, at) => at < most.value || formOf(payment) !== undefined)
 )
 const more = computed(() => Math.min(found.value.length - shown.value.length, atOnce))
-const toTick = computed(() => found.value.filter(isPayable))
+const toTick = computed(() => [
+  ...new Map(found.value.filter(isPayable).map((one) => [paymentId(one), one])).values()
+])
 const gone = computed(() => all.value.filter((payment) => isOfWhich(payment, 'line-gone')).length)
 
 const tickedOnes = computed(() =>
@@ -172,7 +188,8 @@ const replaced = computed(() => {
     const [now] = partsSaid(payment.choice) as [PartSaid]
     if (now.noGrant) return !noGrant
     // Where nobody chose, its table may have put it on a line.
-    const own = payment.parts[0]?.line
+    const [part] = payment.parts
+    const own = part?.line ?? (part?.needsLine ? null : part?.named)
     const on = now.line ?? (own ? lineAtId(own) : null)
     return on !== null && on !== line
   }).length
@@ -215,8 +232,12 @@ async function untick(which: string[]): Promise<void> {
 }
 
 function openForm(payment: Payable): void {
+  const key = paymentId(payment)
+  openedAt.set(key, rowId(payment))
+  // It may stand at the row of another table, with something typed.
+  if (forms.has(key)) return
   const said = partsSaid(payment.choice)
-  forms.set(paymentId(payment), { said, basis: said, title: numberedName(payment), isSaving: false })
+  forms.set(key, { said, basis: said, title: numberedName(payment), isSaving: false })
 }
 
 async function closeForm(payment: Payable): Promise<void> {
@@ -224,8 +245,18 @@ async function closeForm(payment: Payable): Promise<void> {
   await focusRow(payment)
 }
 
+/** The form that stands at the row of `payment`. */
 function formOf(payment: PaymentView) {
-  return isPayable(payment) ? forms.get(paymentId(payment)) : undefined
+  if (!isPayable(payment)) return undefined
+  const key = paymentId(payment)
+  const form = forms.get(key)
+  return form && rowOfForm(key) === rowId(payment) ? form : undefined
+}
+
+function rowOfForm(key: string): string | undefined {
+  const own = all.value.filter((one) => isPayable(one) && paymentId(one) === key).map(rowId)
+  const at = openedAt.get(key)
+  return at !== undefined && own.includes(at) ? at : own[0]
 }
 
 function canSave(payment: Payable, said: PartSaid[]): boolean {
@@ -267,7 +298,7 @@ async function take(payment: Payable): Promise<void> {
   const at = shown.value.indexOf(payment)
   const problem = await state.put(props.list, [put])
   if (problem === undefined) ticked.delete(paymentId(payment))
-  else refusal.value = { at: paymentId(payment), problem }
+  else refusal.value = { at: rowId(payment), problem }
   await focusRow(payment, at)
 }
 
@@ -405,7 +436,17 @@ function showGone(): void {
 
 function leave(): void {
   if (isTypedIn(props.list)) isLeaving.value = true
-  else emit('close')
+  else emit('close', toColumns.value)
+}
+
+function changeColumns(name: string): void {
+  toColumns.value = name
+  leave()
+}
+
+function stay(): void {
+  isLeaving.value = false
+  toColumns.value = undefined
 }
 
 async function dismiss(): Promise<void> {
@@ -439,8 +480,7 @@ function focusIn(row: Element | undefined): boolean {
 async function focusRow(payment: Payable, at = -1): Promise<void> {
   await nextTick()
   if (!isFree()) return
-  const key = paymentId(payment)
-  const now = shown.value.findIndex((one) => isPayable(one) && paymentId(one) === key)
+  const now = shown.value.findIndex((one) => rowId(one) === rowId(payment))
   const place = now < 0 ? Math.min(at, shown.value.length - 1) : now
   if (!focusIn(rows.value?.children[place])) heading.value?.focus()
 }
@@ -489,6 +529,12 @@ onMounted(() => heading.value?.focus())
       <p class="payments__aside">{{ msg('payments-private') }}</p>
       <p v-for="{ name } in answer.tables.filter(({ problem }) => problem)" :key="name">
         {{ msg('payments-table-problem', name) }}
+      </p>
+      <p v-for="name in nameless" :key="name">
+        {{ msg('payments-nameless', name) }}{{ ' ' }}
+        <cdx-button class="payments__columns" :disabled="isSaving" @click="changeColumns(name)">
+          {{ msg('payments-change-columns', name) }}
+        </cdx-button>
       </p>
 
       <categories-form
@@ -648,7 +694,7 @@ onMounted(() => heading.value?.focus())
       <ul ref="rows" class="payments__rows" :aria-label="msg('payments-list')">
         <payment-row
           v-for="payment in shown"
-          :key="isPayable(payment) ? paymentId(payment) : `${payment.table} ${payment.row}`"
+          :key="rowId(payment)"
           :data-id="isPayable(payment) ? paymentId(payment) : undefined"
           :view="view"
           :payment="payment"
@@ -680,7 +726,7 @@ onMounted(() => heading.value?.focus())
             </p>
           </payment-form>
           <p
-            v-if="isPayable(payment) && refusal?.at === paymentId(payment)"
+            v-if="isPayable(payment) && refusal?.at === rowId(payment)"
             class="payments__problem"
             role="alert"
           >
@@ -734,8 +780,8 @@ onMounted(() => heading.value?.focus())
       :action="msg('payments-close')"
       :cancel="msg('payments-stay')"
       destructive
-      @confirm="emit('close')"
-      @close="isLeaving = false"
+      @confirm="emit('close', toColumns)"
+      @close="stay"
     >
       {{ msg('payments-close-means') }}
     </confirm-dialog>
@@ -841,5 +887,12 @@ onMounted(() => heading.value?.focus())
 
 .payments .payments__problem {
   color: var(--color-error);
+}
+
+.payments__columns {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

@@ -118,12 +118,14 @@ object ExpenseNoteView:
     "aside",
     "maybe-lost-zero",
     "no-payments",
+    "only-received",
     "several-funds"
   )
 
   private[ui] def of(note: ExpenseNote): ExpenseNoteView =
     val (heading, rows, marks) = note match
-      case ExpenseNote.Windows1251 | ExpenseNote.MarksAsWritten | ExpenseNote.NoPayments =>
+      case ExpenseNote.Windows1251 | ExpenseNote.MarksAsWritten | ExpenseNote.NoPayments |
+          ExpenseNote.OnlyReceived =>
         (None, Vector.empty, Vector.empty)
       case ExpenseNote.OtherForms(heading)          => (Some(heading), Vector.empty, Vector.empty)
       case ExpenseNote.NotRead(heading, rows)       => (Some(heading), rows, Vector.empty)
@@ -236,7 +238,8 @@ object OverlapView:
   * others were received, or are not from a grant. `first` and `last` are the days that it reaches,
   * `None` for one that is replaced or gave no day until today. `again` are its rows that are equal
   * to another of it, and `overlaps` tells of those that other tables have too: a newer statement
-  * may take the place of an older one.
+  * may take the place of an older one. Where this one is taken away, those of `countAgain` are
+  * counted again, in whose place it stands.
   */
 final case class ExpenseTableView(
     name: String,
@@ -252,11 +255,16 @@ final case class ExpenseTableView(
     zeroInFund: Int,
     again: Int,
     overlaps: Vector[OverlapView],
+    countAgain: Vector[String],
     notes: Vector[ExpenseNoteView]
 ) derives ReadWriter
 
 object ExpenseTableView:
-  private[ui] def of(table: TableGave, placed: Option[PlacedExpenses]): ExpenseTableView =
+  private[ui] def of(
+      table: TableGave,
+      placed: Option[PlacedExpenses],
+      replacing: Replacing
+  ): ExpenseTableView =
     val name = table.asked.name
     val read = table.gave.toOption
     val rows = placed.flatMap(_.ofTables.get(name))
@@ -279,6 +287,7 @@ object ExpenseTableView:
       placed.flatMap(_.zeroInFund.get(name)).getOrElse(0),
       repeated.filter(of => of.table == name && of.other == name).map(_.rows).sum,
       OverlapView.of(name, repeated),
+      replacing.countAgain(name),
       (read.toVector.flatMap(_.notes) ++ placed
         .flatMap(_.maybeLostZero.get(name))
         .zip(table.asked.columns.line)
@@ -320,13 +329,15 @@ object TallyView:
   )
 
 /** Rows that are not counted for one `reason`, the id of an [[UnusedReason]]; the money `received`
-  * is apart from what was `paid`. The `fund` and the `year` are `None` where they are not known,
-  * and the year for a fund that is not looked at by year.
+  * is apart from what was `paid`. They are counted once a person puts them on a line where that is
+  * what each `needsLine` for. The `fund` and the `year` are `None` where they are not known, and
+  * the year for a fund that is not looked at by year.
   */
 final case class UnusedView(
     fund: Option[String],
     year: Option[Int],
     reason: String,
+    needsLine: Boolean,
     paid: TallyView,
     received: TallyView
 ) derives ReadWriter
@@ -336,6 +347,7 @@ object UnusedView:
     unused.fund,
     unused.year,
     unused.reason.id,
+    unused.reason.needsLine,
     TallyView.of(unused.paid),
     TallyView.of(unused.received)
   )

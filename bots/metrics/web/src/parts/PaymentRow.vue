@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import type { BudgetAnswer, PaymentView, PlacedPartView } from '../api/types'
 import { listText } from '../i18n/formats'
 import { msg } from '../i18n/messages'
-import { isPayable, lineOfPart, lineless, suggestionOf } from '../state/payments'
+import { isPayable, suggestionOf } from '../state/payments'
 import { moneyOf } from './expenseTexts'
 import { categoryText, lineAtText, paymentText, suggestedText } from './paymentTexts'
 
@@ -37,24 +37,23 @@ const written = computed(() => {
   if (parts.every(({ line }) => line !== null)) return []
   return [...new Set([written, ...others.map((one) => one.written)])].filter(Boolean)
 })
-const places = computed(() => props.payment.parts.map(placeOf))
+const places = computed(() => props.payment.parts.map((part) => placeOf(part)))
 const isSuggested = computed(
   () => props.payment.suggested.length + props.payment.suggestedCategories.length > 0
 )
 const canTake = computed(() => isPayable(props.payment) && suggestionOf(props.payment) !== undefined)
 
-function placeOf(part: PlacedPartView, at: number): string {
+function placeOf(part: PlacedPartView): string {
   const { parts, currency } = props.payment
-  const text = whereOf(part, at)
+  const text = whereOf(part)
   if (parts.length < 2 || part.amount === null || currency === null) return text
   return msg('payment-part-of', moneyOf(part.amount, currency), text)
 }
 
-function whereOf({ line, noGrant, category, reason }: PlacedPartView, at: number): string {
-  const { choice, parts } = props.payment
-  // One that lacks something else, such as a rate, is on the line that was chosen all the same.
-  const own = choice && choice.length === parts.length ? lineOfPart(choice[at]!) : undefined
-  const isOn = line ?? (reason !== null && !lineless.includes(reason) ? own : undefined)
+function whereOf({ line, named, noGrant, category, reason, needsLine }: PlacedPartView): string {
+  const { parts } = props.payment
+  // One that lacks something else, such as a rate, is on the line that it is said to be on all the same.
+  const isOn = line ?? (needsLine ? null : named)
   const withCategory = (where: string): string =>
     msg('payment-with-category', where, categoryText(category, props.view))
   if (noGrant) return category === null ? msg('payment-no-grant') : withCategory(msg('payment-no-grant'))
@@ -86,6 +85,7 @@ function whereOf({ line, noGrant, category, reason }: PlacedPartView, at: number
       <p class="payment__name">{{ name }}</p>
       <p v-if="about.length" class="payment__about">{{ about.join(' · ') }}</p>
       <p v-if="files !== undefined" class="payment__about">{{ msg('payment-in-files', files) }}</p>
+      <p v-for="one in payment.maybeIn" :key="one">{{ msg('payment-maybe-in', one) }}</p>
       <p v-for="one in written" :key="one" class="payment__about">{{ msg('payment-written', one) }}</p>
       <ul v-if="places.length > 1" class="payment__places">
         <li v-for="(place, at) in places" :key="at">{{ place }}</li>

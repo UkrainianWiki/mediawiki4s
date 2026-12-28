@@ -82,6 +82,12 @@ enum ChoiceProblem(val text: String):
         "the parts of a payment, each above 0 and all with its sign, have to make its amount"
       )
 
+  /** A part has more digits after the point than its payment, or than cents have. */
+  case TooFine
+      extends ChoiceProblem(
+        "a part of a payment has no more digits after its point than the payment, or two"
+      )
+
   /** The list has no such category. */
   case NoCategory extends ChoiceProblem("the list has no such category")
 
@@ -171,7 +177,8 @@ object PaymentChoice:
     )
 
   /** Why a `choice` that a person gives cannot be made in the `budget`, with these `categories`.
-    * The lines and categories of the choices that the payment `had` may stay, though they are gone.
+    * The lines and categories of the choices that the payment `had` may stay, though they are gone,
+    * and so may their amounts.
     */
   def problem(
       choice: PaymentChoice,
@@ -183,7 +190,10 @@ object PaymentChoice:
     val keys = categories.map(_.key) ++ had.flatMap(_.categories)
     if !choice.lines.forall(lines) then Some(ChoiceProblem.NoLine)
     else if !choice.categories.forall(keys.contains) then Some(ChoiceProblem.NoCategory)
-    else unfit(choice)
+    else
+      unfit(choice).orElse(
+        Option.when(isTooFine(choice, had.flatMap(_.parts).map(_.amount)))(ChoiceProblem.TooFine)
+      )
 
   /** Why the parts of a `choice` are none. */
   private def unfit(choice: PaymentChoice): Option[ChoiceProblem] =
@@ -192,6 +202,14 @@ object PaymentChoice:
       Option.when(choice.parts.forall(part => part.on == PutOn.AsWritten && part.category.isEmpty))(
         ChoiceProblem.Nothing
       )
+
+  private val Cents = 2
+
+  private def isTooFine(choice: PaymentChoice, had: Vector[BigDecimal]): Boolean =
+    def digits(amount: BigDecimal) = amount.bigDecimal.stripTrailingZeros.scale
+    val most = digits(choice.payment.id.amount).max(Cents)
+    choice.parts.sizeIs > 1 &&
+    choice.parts.map(_.amount).exists(amount => digits(amount) > most && !had.contains(amount))
 
   /** Whether the `parts` are the whole `amount`, none of them more than it. */
   private def isWhole(amount: BigDecimal, parts: Vector[PaymentPart]): Boolean =

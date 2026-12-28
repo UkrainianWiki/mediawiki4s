@@ -94,6 +94,41 @@ class EqualPaymentsSpec extends AnyFlatSpec with Matchers with PaymentTables:
     unusedRows(without) shouldBe 3
   }
 
+  it should "be told as one that may count twice, where nobody knows it" in {
+    val bare = full(2, "400").copy(document = "")
+    val (a, b) = (named("a.csv", bare, row(3, "80")), named("b.csv", bare.copy(at = 9)))
+    val c = named("c.csv", bare)
+    def twice(choices: PaymentChoice*)(tables: TableOfExpenses*) =
+      placed(choices*)(tables*).maybeTwice
+    val chosen = put("400", Rent)
+    val main = FundAt("main", Some(2026))
+    twice(chosen)(a, b) shouldBe Map(main -> 1)
+    twice(chosen)(a, b, c) shouldBe Map(main -> 2)
+    // By each fund that has a part of it.
+    twice(divided("400", Some(Rent) -> "100", Some(Post) -> "100", Some(Food) -> "200"))(a, b)
+      .shouldBe(Map(main -> 1, FundAt("camp", None) -> 1))
+    // Not where it is on no line, stands in one table alone, or in both for certain.
+    twice()(a, b) shouldBe empty
+    twice(chosen)(a) shouldBe empty
+    twice(chosen)(a, b.copy(replaces = Set("a.csv"))) shouldBe empty
+    twice(onRent(Nth.Only))(named("a.csv", full(2, "400")), named("b.csv", full(3, "400")))
+      .shouldBe(empty)
+    twice(put("400", Rent, Nth(1, 2)), put("400", Rent, Nth(2, 2)))(
+      named("a.csv", bare, bare.copy(at = 3))
+    ) shouldBe empty
+    def tables(all: TableOfExpenses*) =
+      listed()(all*).map(of => (of.table, of.at, of.maybeIn))
+    tables(a, b, c) shouldBe Vector(
+      ("a.csv", 2, Vector("b.csv", "c.csv")),
+      ("a.csv", 3, Vector.empty),
+      ("b.csv", 9, Vector("a.csv", "c.csv")),
+      ("c.csv", 2, Vector("a.csv", "b.csv"))
+    )
+    // One that is known to be in both is a row, and tells the third alone.
+    tables(named("a.csv", full(2, "400")), named("b.csv", full(3, "400")), c) shouldBe
+      Vector(("a.csv", 2, Vector("c.csv")), ("c.csv", 2, Vector("a.csv", "b.csv")))
+  }
+
   it should "not be known where a part is missing or another, and be told as before" in {
     val a = named("a.csv", full(2, "400"))
     for other <- Vector(

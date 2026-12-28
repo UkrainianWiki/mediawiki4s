@@ -235,7 +235,7 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       granted("post", "1").copy(year = Some(2026)),
       granted("tents", "1").copy(fund = "camp", year = None)
     )
-    def why(from: String, to: String) = Move.problem(move(from, to, "5"), of)
+    def why(from: String, to: String) = Move.problem(move(from, to, "5"), of, Today)
     why("first", "room") shouldBe None
     for (from, to) <- Vector("first" -> "contests", "contests" -> "first") do
       why(from, to) shouldBe Some(MoveProblem.OnePart)
@@ -245,9 +245,20 @@ class BudgetSpendingSpec extends AnyFlatSpec with Matchers:
       why("room", other) shouldBe Some(MoveProblem.NoLine)
       why(other, "room") shouldBe Some(MoveProblem.NoLine)
     for amount <- Vector("0", "-5") do
-      Move.problem(move("first", "room", amount), of) shouldBe Some(MoveProblem.NotAbove)
-    Move.problem(move("first", "room", "5").copy(reason = " "), of) shouldBe
+      Move.problem(move("first", "room", amount), of, Today) shouldBe Some(MoveProblem.NotAbove)
+    Move.problem(move("first", "room", "5").copy(reason = " "), of, Today) shouldBe
       Some(MoveProblem.NoReason)
+  }
+
+  it should "be of a day of the fund, until today" in {
+    val of = budget(granted("contests", "1000"), granted("room", "1"))
+    def why(day: LocalDate) =
+      Move.problem(move("contests", "room", "5").copy(date = day, reason = ""), of, Today)
+    why(Today) shouldBe Some(MoveProblem.NoReason)
+    why(LocalDate.of(2025, 1, 1)) shouldBe Some(MoveProblem.NoReason)
+    why(LocalDate.of(2024, 12, 31)) shouldBe Some(MoveProblem.OutsideFund)
+    why(Today.plusDays(1)) shouldBe Some(MoveProblem.InFuture)
+    why(LocalDate.of(2027, 1, 1)) shouldBe Some(MoveProblem.OutsideFund)
   }
 
   "A line over its budget" should "be told, also when only moves make it so" in {

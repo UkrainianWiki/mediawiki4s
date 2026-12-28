@@ -34,6 +34,8 @@ const root = useTemplateRef('root')
 const pause = 250
 const after = shallowRef<MoveTriedView>()
 const isUnfit = shallowRef(false)
+/** Whether the day that is typed cannot be one of a move. */
+const isDayUnfit = shallowRef(false)
 /** What is typed for the line and is none. */
 const loose = shallowRef('')
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -75,6 +77,7 @@ async function look(): Promise<void> {
     if (mine !== latest) return
     after.value = answer
     isUnfit.value = why?.startsWith('amount:') ?? false
+    isDayUnfit.value = Boolean(said.value.date) && (why?.startsWith('date:') ?? false)
   })
 }
 
@@ -85,6 +88,7 @@ watch(
     latest += 1
     after.value = undefined
     isUnfit.value = false
+    isDayUnfit.value = false
     if (target.value && said.value.amount.trim()) timer = setTimeout(() => void look(), pause)
   },
   { immediate: true }
@@ -97,7 +101,7 @@ onUnmounted(() => {
 async function submit(): Promise<void> {
   // A number typed in full is taken for its line as the field is left, a moment before.
   await nextTick()
-  if (props.isSaving || !isGiven.value || isUnfit.value) return
+  if (props.isSaving || !isGiven.value || isUnfit.value || isDayUnfit.value) return
   if (target.value) emit('save')
   else focus()
 }
@@ -138,7 +142,11 @@ onMounted(focus)
         @update:model-value="put({ amount: String($event) })"
       />
     </cdx-field>
-    <cdx-field :disabled="isSaving">
+    <cdx-field
+      :disabled="isSaving"
+      :status="isDayUnfit ? 'error' : 'default'"
+      :messages="{ error: msg('move-date-unfit') }"
+    >
       <template #label>{{ msg('move-date') }}</template>
       <cdx-text-input
         input-type="date"
@@ -165,7 +173,7 @@ onMounted(focus)
         type="submit"
         action="progressive"
         weight="primary"
-        :disabled="isSaving || !isGiven || isUnfit"
+        :disabled="isSaving || !isGiven || isUnfit || isDayUnfit"
       >
         {{ msg('move-save') }}
       </cdx-button>

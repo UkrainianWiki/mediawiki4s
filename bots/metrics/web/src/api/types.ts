@@ -1293,6 +1293,8 @@ export const expenseNotes = [
   'maybe-lost-zero',
   /** Nothing of a payment stands in the chosen columns: headings alone, or others are to be chosen. */
   'no-payments',
+  /** All that has a sum was read as received, as by a wrong answer on the minus. */
+  'only-received',
   /**
    * The column that tells the fund by its heading has several, or one beside rows without any, and
    * while no column is chosen as the fund all rows count on the table's one fund.
@@ -1494,6 +1496,8 @@ export interface FundInYearView {
   since: Day | null
   /** They begin after the fund's first month in the year, so what was spent is at least that. */
   beginLate: boolean
+  /** Payments on its lines that another table may have too, so that less may have been spent. */
+  maybeTwice: number
   spentNotCompared: SpentNotCompared | null
 }
 
@@ -1612,6 +1616,8 @@ export interface ExpenseTableView {
   again: number
   /** The other tables that have rows of it, by their names, the one with the most first. */
   overlaps: { table: string; rows: number }[]
+  /** The tables that are left out, and are counted again once this one is taken away. */
+  countAgain: string[]
   notes: ExpenseNoteView[]
 }
 
@@ -1641,6 +1647,8 @@ export interface UnusedView {
   fund: string | null
   year: number | null
   reason: UnusedReason
+  /** Whether a line, chosen by a person, is what they lack. */
+  needsLine: boolean
   paid: TallyView
   received: TallyView
 }
@@ -1884,9 +1892,13 @@ export interface PlacedPartView {
   /** The key of its category, which the project's list may lack. */
   category: string | null
   line: LineAt | null
+  /** The line that a person or its table names for it, also where it is not counted there. */
+  named: LineAt | null
   noGrant: boolean
   /** Why it is not counted. */
   reason: UnusedReason | null
+  /** Whether a line, chosen by a person, is what it lacks. */
+  needsLine: boolean
 }
 
 /** A row of a table, paid positive and received negative. */
@@ -1906,6 +1918,8 @@ export interface PaymentView {
   written: string
   /** The rows of other tables that are the same payment. A choice is for all of them. */
   others: { table: string; row: number; written: string }[]
+  /** Other tables that may have the same payment, which is then counted again there. */
+  maybeIn: string[]
   parts: PlacedPartView[]
   /** `null` where nobody chose. */
   choice: ChosenPart[] | null
