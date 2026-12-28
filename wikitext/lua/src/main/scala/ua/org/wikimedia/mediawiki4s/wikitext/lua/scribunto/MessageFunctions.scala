@@ -36,10 +36,9 @@ private[lua] final class MessageFunctions(page: ScriptPage, exchange: Exchange):
         // The software's own text is asked for, and only the wiki's is known
         if field(data, "useDB") eq Bool.False then
           throw Unsupported(Kind.MessageNotKnown(keys.headOption.getOrElse("")))
-        keys
-          .flatMap: key =>
-            Some(page.site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key))))
-          .headOption
+        // Whether there is a message is not known without its text, so the next key is never asked
+        keys.headOption.map: key =>
+          page.site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
 
   private def languageOf(data: LuaTable): String = field(data, "lang") match
     case text: LuaString =>

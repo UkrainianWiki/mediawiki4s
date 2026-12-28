@@ -153,7 +153,7 @@ private[mediawiki4s] enum TimeFault:
 private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules: LanguageRules):
 
   private lazy val numbers =
-    if rules.code == run.site.general.lang then run.numbers
+    if rules.code == run.site.general.lang then run.numbersOf(rules)
     else Numbers(rules, None, Notices.English("formatnum-nan"))
 
   /** The number `text` in groups, or without them. */

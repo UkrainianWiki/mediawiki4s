@@ -41,8 +41,11 @@ private[expand] final class Run(
     LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code)))
 
   /** The numbers of that language. */
-  lazy val numbers: Numbers =
-    Numbers(language, notices.own("formatnum-nan"), notice("formatnum-nan"))
+  lazy val numbers: Numbers = numbersOf(language)
+
+  /** The numbers of `rules`, with the wiki's own word for what is none. */
+  def numbersOf(rules: LanguageRules): Numbers =
+    Numbers(rules, notices.own("formatnum-nan"), notice("formatnum-nan"))
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)

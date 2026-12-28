@@ -37,7 +37,8 @@ class Languages extends Maintenance {
         $own = $names->getLanguageNames(LanguageNameUtils::AUTONYMS, LanguageNameUtils::DEFINED);
         $texts = $names->getLanguageNames(LanguageNameUtils::AUTONYMS, LanguageNameUtils::SUPPORTED);
         $replaced = LanguageCode::getDeprecatedCodeMapping();
-        $codes = array_keys($in['self'] + $in['uk'] + $in['en'] + $replaced);
+        $codes = array_keys($in['self'] + $in['uk'] + $in['en'] + $replaced
+            + LanguageCode::getNonstandardLanguageCodeMapping());
         sort($codes, SORT_STRING);
         echo "code\tis\tnow\tbcp47\tfallbacks\tself\tuk\ten\n";
         foreach ($codes as $code) {

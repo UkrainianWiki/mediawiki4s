@@ -89,6 +89,15 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     told("mw.message.newRawMessage('$1', 'a'):useDatabase(false):plain()") shouldBe Vector.empty
   }
 
+  "Numbers of a language" should "not be written as the page's language has them" in {
+    val module = f("return mw.language.new('uk'):formatNum(1234567.5)")
+    def on(page: String) =
+      Expander(saved.site, source(Map("M" -> module)), Limits.Default, LuaModules())
+        .expand(PageTitle(page), "{{#invoke:M|f}}", saved.at)
+        .text
+    on("MediaWiki:Example/en") shouldBe on("Example")
+  }
+
   "An image that a module makes" should "stay itself after a call that was given up" in {
     val module = f("""
       local function image(title)
