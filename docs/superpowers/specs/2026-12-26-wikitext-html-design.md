@@ -1,6 +1,6 @@
 # From wikitext to HTML without MediaWiki
 
-Status: approved by the owner, 2026-12-26, with the classic HTML first. The trial (step 0) is done, [its findings](#what-the-trial-found) are below, and the owner decided to go on. Step 1 is [done](../plans/2026-12-26-wikitext-transclusion.md), and step 2 has [a plan](../plans/2026-12-27-wikitext-expansion.md).
+Status: approved by the owner, 2026-12-26, with the classic HTML first. The trial (step 0) is done, [its findings](#what-the-trial-found) are below, and the owner decided to go on. Step 1 is [done](../plans/2026-12-26-wikitext-transclusion.md), and so are [step 2](../plans/2026-12-27-wikitext-expansion.md) and [step 3](../plans/2026-12-27-wikitext-lua.md). Step 4 has [a plan](../plans/2026-12-28-wikitext-html.md).
 It builds on stage 1 of [the parser](2026-12-26-wikitext-parser-design.md). What it says of MediaWiki was read in the source of 1.47.
 
 ## Why
