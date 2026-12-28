@@ -129,6 +129,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   templates. Any other page is told as one of wikitext.
 - **What is wrong in a sheet** stands in a comment before it, as in MediaWiki. A `{{…}}` in a value of an error is not expanded there.
 - **A style in the words of a link to a page** stands there whole. MediaWiki leaves a mark of its own (`UNIQ…`) in its place.
+- **A style in the name of a footnote** stands there as the tag is written. MediaWiki has its own mark in the name.
 - **A sheet named by the wiki's own prefix** (`src="w:Template:A.css"` on that wiki) is refused as another wiki's. MediaWiki takes it.
 - **A renderer keeps the last 1,000 sheets**, or fewer when they are over 20 million characters together, by their revisions, or by their text when the source tells no revision.
 - **The styles of one page** have a bound that MediaWiki has only when it puts them in: once those read or written are over `Limits.unstripBytes` (5 MB), each one more is MediaWiki's notice of too

@@ -61,7 +61,12 @@ asks a module for the size of a file (`{{Multiple image}}`, `{{Wide image}}`), w
 
 ## Pages with all that step 5 brings, MediaWiki 1.47 in a container
 
-@@ALL@@
+The same 23,563 pages a last time, with their footnotes, pictures, galleries and styles. 20,926 of them have a `<templatestyles>`. A source gave both sides the style sheets under the same
+revisions. Only the tags of other extensions (`<math>`, `<section>` and the like) were cut out.
+
+**190 of 23,563 pages differ, as many as without styles and by the same causes**, which the table for pictures below tells: 111 for want of Wikidata, 33 by what MediaWiki counts beside the same HTML, 27 by a
+language without rules, 6 by a random number, 5 by a mark's number, 4 by a template of pictures alone, 3 by capitals and one by `Special:FilePath`. Some have two of these. No page differs in what a style sheet became. On one
+of the 190 a `<templatestyles>` stands in the name of a footnote, where MediaWiki writes its own mark and this module the tag.
 
 The filter of style sheets by itself was compared on 196 sheets of the Ukrainian Wikipedia, all that the pages use and the wiki still has, once with the addresses that MediaWiki allows and once with those of
 Wikimedia's wikis: **the same CSS and the same errors for all 392.**
