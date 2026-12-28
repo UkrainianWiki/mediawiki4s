@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.parser.{Name, SyntaxReader, Variable}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
+
 /** A place in a program where a call or an error can happen. */
 private[lua] trait Site:
   def line: Int
@@ -56,7 +59,20 @@ private[lua] final class Cell(first: Value) extends Sized:
   def kind: String = "cell"
 
 /** A chunk that was read; any number of machines may [[Machine.load]] it. */
-private[mediawiki4s] final class Chunk private[vm] (private[vm] val code: Code)
+private[mediawiki4s] final class Chunk private (private[vm] val code: Code)
+
+private[mediawiki4s] object Chunk:
+
+  /** The chunk that `source` holds, or how Lua refuses it. `chunk` is its name as Lua wants it,
+    * `=Module:Name`. A chunk may be loaded by any number of machines.
+    */
+  def read(source: LuaString, chunk: String): Either[LuaError, Chunk] =
+    val name = ChunkName(chunk)
+    try Right(Chunk(Compiler(name).compiled(SyntaxReader(source, name).read())))
+    catch
+      case refused: LuaError => Left(refused)
+      // An endless row of `+`: Lua itself has no such limit
+      case _: StackOverflowError => throw Meter.Stopped(Meter.Limit.Depth)
 
 /** A function, ready to run.
   *

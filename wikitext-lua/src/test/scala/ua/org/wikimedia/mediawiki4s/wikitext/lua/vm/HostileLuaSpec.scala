@@ -4,11 +4,13 @@ import java.time.{Duration, Instant}
 
 import scala.util.{Success, Try}
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
+
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaString, Num, Value}
 import org.scalatest.Assertion
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 
 import RunLua.{MemoryStopped, WorkStopped}
 import SavedChunk.Answer
@@ -54,7 +56,7 @@ class HostileLuaSpec extends AnyFlatSpec, Matchers:
 
   "The arguments of a call" should "count with what they hold" in {
     val machine = Machine(Meter(LuaLimits.Default.copy(bytes = 10_000)))
-    val chunk = SyntaxReader.read(LuaString.of("return 1"), "=case").fold(throw _, identity)
+    val chunk = Chunk.read(LuaString.of("return 1"), "=case").fold(throw _, identity)
     // Neither the text nor the list of the arguments is over the limit alone
     val text: Value = LuaString.of("x" * 8000)
     intercept[Meter.Stopped](
@@ -63,7 +65,7 @@ class HostileLuaSpec extends AnyFlatSpec, Matchers:
   }
 
   "A text of a chunk" should "count once also where two machines measure at once" in {
-    val chunk = SyntaxReader
+    val chunk = Chunk
       .read(LuaString.of("return 'a text'"), "=case")
       .fold(throw _, identity)
     def made() =
@@ -82,7 +84,7 @@ class HostileLuaSpec extends AnyFlatSpec, Matchers:
     val machine = Machine(Meter(1_000_000, 1 << 20))
     Libraries.open(machine, () => Instant.EPOCH)
     def limit(lua: String) =
-      val chunk = SyntaxReader.read(LuaString.of(lua), "=case").fold(throw _, identity)
+      val chunk = Chunk.read(LuaString.of(lua), "=case").fold(throw _, identity)
       intercept[Meter.Stopped](
         machine.call(machine.load(chunk, machine.globals), Array.empty)
       ).limit

@@ -4,13 +4,13 @@ import java.time.Duration
 
 import scala.util.Try
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.RunLua
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.RunLua
 
 /** What modules ask of the host counts as their own work and memory. */
 class HostLimitsSpec extends AnyFlatSpec with Matchers:

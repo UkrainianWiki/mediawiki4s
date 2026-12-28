@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.parser.{Name, Term}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaString, Nil, Num, Value}
+
 /** A statement, ready to run. */
 private[lua] abstract class Statement extends Site:
   def line: Int = 0

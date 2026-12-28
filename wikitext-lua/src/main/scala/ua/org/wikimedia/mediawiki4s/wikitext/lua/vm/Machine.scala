@@ -4,6 +4,9 @@ import java.util.Arrays
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.parser.{Name, Term}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
+
 import Machine.*
 
 /** Runs Lua for one page: its calls, the metamethods and the errors, as `lvm.c`, `ldo.c` and
@@ -16,10 +19,10 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   var globals: LuaTable = LuaTable(meter, 0, 0)
 
   /** The metatable that all texts share. */
-  private[vm] var texts: Option[LuaTable] = None
+  private[lua] var texts: Option[LuaTable] = None
 
   /** What `next` is, which a loop then need not call. */
-  private[vm] var walker: Option[LuaFunction] = None
+  private[lua] var walker: Option[LuaFunction] = None
 
   /** Whether a loop with `function` can do without the call, for which there must be room. */
   private[vm] def walks(function: LuaFunction): Boolean =
@@ -138,7 +141,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       else if hostCalls >= MostHostCalls + ForHandlers then throw LuaError.InHandler(InHandler)
 
   /** Fails where a function of LuaSandbox would when it calls the one of Lua. */
-  private[vm] def needRoom(): Unit =
+  private[lua] def needRoom(): Unit =
     descend()
     hostCalls -= 1
 
@@ -161,7 +164,8 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         function.call(value +: arguments)
       case _ => failOf("call", value, site.called)
 
-  private[vm] def first(values: Array[Value]): Value = if values.length == 0 then Nil else values(0)
+  private[lua] def first(values: Array[Value]): Value =
+    if values.length == 0 then Nil else values(0)
 
   /** Runs `run`; after an error the calls that were inside of it are gone. */
   private def restoring[A](run: => A): A =
@@ -177,7 +181,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   /** Runs `run`, and `caught` at each error in it before the calls inside are gone, for the value
     * that it then ends with.
     */
-  private[vm] def guarded(caught: Option[Value])(
+  private[lua] def guarded(caught: Option[Value])(
       run: => Array[Value]
   ): Either[Value, Array[Value]] =
     restoring:
@@ -199,7 +203,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   /** Throws what no program can catch, unless there is no room for one more call: that is an error
     * of its own, which the program can catch.
     */
-  private[vm] def stop(message: String): Nothing =
+  private[lua] def stop(message: String): Nothing =
     if handler.isDefined then
       hostCalls += 1
       if hostCalls == MostHostCalls then fail("C stack overflow")
@@ -220,7 +224,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     fail(s"attempt to $what $shown")
 
   /** The call `level` calls up from the running one, 0. */
-  private[vm] def frame(level: Int): Machine.Level =
+  private[lua] def frame(level: Int): Machine.Level =
     meter.steps(level.max(0).min(depth) / Meter.BytesEach)
     @tailrec def up(index: Int, left: Int): Machine.Level =
       if index < 0 then Level.None
@@ -232,12 +236,12 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     up(depth - 1, level)
 
   /** How many calls there are, those that others have replaced too. */
-  private[vm] def levels: Int =
+  private[lua] def levels: Int =
     meter.steps(depth / Meter.BytesEach)
     frames.iterator.take(depth).map(_.replaced + 1).sum
 
   /** The place of the call at `level`, or nothing. */
-  private[vm] def place(level: Int): String = frame(level) match
+  private[lua] def place(level: Int): String = frame(level) match
     case Level.Running(running, _) => running.place
     case _                         => ""
 
@@ -270,7 +274,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     if from == until then LuaString.Empty else LuaString(Arrays.copyOfRange(bytes, from, until))
 
   // scalafix:off DisableSyntax.var
-  private[vm] def joined(texts: Array[LuaString]): LuaString =
+  private[lua] def joined(texts: Array[LuaString]): LuaString =
     var length = 0L
     var index = 0
     while index < texts.length do
@@ -290,7 +294,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
   // scalafix:on DisableSyntax.var
 
   /** The place after `key` in a walk over `table`, or -1. */
-  private[vm] def placeAfter(table: LuaTable, key: Value): Int =
+  private[lua] def placeAfter(table: LuaTable, key: Value): Int =
     val place = table.place(key)
     // Only a function of the host asks in C, so no place of the program is told
     if place == LuaTable.Nowhere then raise(LuaString.of("invalid key to 'next'"))
@@ -298,12 +302,12 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   // Metamethods
 
-  private[vm] def metatable(value: Value): Option[LuaTable] = value match
+  private[lua] def metatable(value: Value): Option[LuaTable] = value match
     case table: LuaTable => table.metatable
     case _: LuaString    => texts
     case _               => None
 
-  private[vm] def metafield(value: Value, event: LuaString): Value = metatable(value) match
+  private[lua] def metafield(value: Value, event: LuaString): Value = metatable(value) match
     case Some(table) => table.get(event)
     case None        => Nil
 
@@ -313,7 +317,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
       case found => found
 
   /** `base[key]` for a library, whose `base` has no name in the program. */
-  private[vm] def index(base: Value, key: Value): Value = index(base, key, Nameless)
+  private[lua] def index(base: Value, key: Value): Value = index(base, key, Nameless)
 
   /** `base[key]`; `term` is what `base` is in the program. */
   private[vm] def index(base: Value, key: Value, term: Term): Value =
@@ -360,7 +364,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
           setIndex(next, key, value, Nameless, left - 1)
 
   /** Without metamethods. */
-  private[vm] def put(table: LuaTable, key: Value, value: Value): Unit =
+  private[lua] def put(table: LuaTable, key: Value, value: Value): Unit =
     key match
       case Nil                               => fail("table index is nil")
       case number: Num if number.value.isNaN => fail("table index is NaN")
@@ -396,7 +400,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 
   // scalafix:off DisableSyntax.var
   /** `values` joined where the program has no name for them. */
-  private[vm] def concat(values: Array[Value]): Value =
+  private[lua] def concat(values: Array[Value]): Value =
     concat(values, Array.fill(values.length)(Term.Constant(Nil)))
 
   /** `values` joined from the last on, as many at once as are texts or numbers. `values` is
@@ -437,21 +441,21 @@ private[mediawiki4s] final class Machine(val meter: Meter):
     case other           => text(other).getOrElse(LuaString.Empty)
 
   /** `value` as `..` and the libraries take it. To write a number is much work. */
-  private[vm] def text(value: Value): Option[LuaString] =
+  private[lua] def text(value: Value): Option[LuaString] =
     if value.isInstanceOf[Num] then
       meter.steps(Meter.StepsOfNumber)
       meter.take(Live.TextBytes)
     Arithmetic.text(value)
 
   /** `value` as a calculation takes it. */
-  private[vm] def number(value: Value): Option[Double] =
+  private[lua] def number(value: Value): Option[Double] =
     value match
       case text: LuaString => meter.steps(Meter.StepsOfReading + text.length / Meter.BytesEach)
       case _               => ()
     Arithmetic.number(value)
 
   /** Whether they are equal without a metamethod. */
-  private[vm] def isSame(one: Value, other: Value): Boolean =
+  private[lua] def isSame(one: Value, other: Value): Boolean =
     one match
       case text: LuaString => meter.steps(text.length / Meter.BytesOfStep)
       case _               => ()
@@ -469,7 +473,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
         first(invoke(handler, Array(left, right))).isTrue
       case _ => false)
 
-  private[vm] def isLess(one: Value, other: Value): Boolean = (one, other) match
+  private[lua] def isLess(one: Value, other: Value): Boolean = (one, other) match
     case (left: Num, right: Num)             => left.value < right.value
     case (left: LuaString, right: LuaString) => compared(left, right) < 0
     case _ => ordered(one, other, Events.Less).getOrElse(failOrder(one, other))
@@ -497,7 +501,7 @@ private[mediawiki4s] final class Machine(val meter: Meter):
 private[mediawiki4s] object Machine:
 
   /** What a level of the calls is. */
-  private[vm] enum Level:
+  private[lua] enum Level:
     /** `called` is what the function was called as. */
     case Running(frame: Frame, called: Option[Name])
 
@@ -511,7 +515,7 @@ private[mediawiki4s] object Machine:
   private val MostFrames = 1 << 14
 
   /** The stack of C has room for so many values. */
-  private[vm] val MostValues = 8000
+  private[lua] val MostValues = 8000
   private val MostHostCalls = 200
 
   /** So many more are there for what runs at the error. */

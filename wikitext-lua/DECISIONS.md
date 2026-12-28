@@ -3,6 +3,12 @@
 What the module does where MediaWiki leaves a choice, where it does otherwise than MediaWiki 1.47, and what it does not have. A new decision or gap goes
 here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser).
 
+## The packages
+
+- Each uses only those before it: `lua.value` (plain values, texts, numbers, errors), `lua.parser` (a tree of a chunk), `lua.vm` (tables, functions, the
+  machine and its limits), `lua.lib` (Lua's libraries as LuaSandbox leaves them) and `lua.scribunto` (what Scribunto has in PHP). `lua` itself has only
+  what others use: `LuaModules` and `LuaLimits`.
+
 ## Values
 
 - `pairs` and `#` go by the layout of a table in Lua 5.1's C source, so a list in a page has the order that MediaWiki gives it. A **table or a function as

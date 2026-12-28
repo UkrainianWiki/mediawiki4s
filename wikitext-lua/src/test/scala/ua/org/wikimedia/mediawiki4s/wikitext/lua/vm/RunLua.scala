@@ -7,6 +7,8 @@ import java.util.HexFormat
 import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaError, LuaString, Value}
 
 /** Runs a chunk as `docker/wikitext/lua.php` does, with the same `show.lua` around it. */
 private[lua] object RunLua:
@@ -45,14 +47,14 @@ private[lua] object RunLua:
   def apply(lua: LuaString): Answer = apply(lua, LuaLimits.Default)
 
   def apply(lua: LuaString, limits: LuaLimits): Answer =
-    SyntaxReader.read(lua, "=case") match
+    Chunk.read(lua, "=case") match
       case Left(error) => Answer.Error(text(shown(error.value)))
       case Right(read) => run(read, limits)
 
   private def run(chunk: Chunk, limits: LuaLimits): Answer =
     val machine = Machine(Meter(limits))
     Libraries.open(machine, () => Instant.now())
-    val show = SyntaxReader.read(LuaString.of(Show), "=show").fold(throw _, identity)
+    val show = Chunk.read(LuaString.of(Show), "=show").fold(throw _, identity)
     try
       val shown = machine.call(
         machine.load(show, machine.globals),

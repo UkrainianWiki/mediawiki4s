@@ -5,10 +5,12 @@ import java.time.Instant
 
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaString, Nil, Num, Value}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 import ua.org.wikimedia.mediawiki4s.wikitext.suites.SuiteFiles
 
 /** Runs the tests of Lua 5.1 itself. The lines that need what LuaSandbox does not have are left
@@ -80,7 +82,7 @@ object LuaSuiteSpec:
     addMissing(machine)
     try
       RunLua.onDeepStack:
-        SyntaxReader.read(LuaString.ofRaw(lines.mkString("\n")), "=file") match
+        Chunk.read(LuaString.ofRaw(lines.mkString("\n")), "=file") match
           case Left(error)  => Some(error.getMessage)
           case Right(chunk) =>
             machine.call(machine.load(chunk, machine.globals), Array.empty)
@@ -95,7 +97,7 @@ object LuaSuiteSpec:
     add("collectgarbage")(_ => Array(Num(0)))
     add("loadstring"): arguments =>
       val text = arguments.text(1)
-      SyntaxReader.read(
+      Chunk.read(
         text,
         if arguments.isGiven(2) then arguments.text(2).raw else text.raw
       ) match
