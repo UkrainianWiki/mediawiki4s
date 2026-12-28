@@ -34,12 +34,12 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
   }
 
   "A tag in a footnote" should "have its problem told at the place of the footnote" in {
-    val text = "a<ref>b<gallery>c</gallery></ref>"
+    val text = "a<ref>b<poem>c</poem></ref>"
     val problems = page(text).problems
-    problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("gallery"))
+    problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("poem"))
     problems
       .map(_.call.in(text))
-      .foreach(at => "<ref>b<gallery>c</gallery></ref>".should(include(at)))
+      .foreach(at => "<ref>b<poem>c</poem></ref>".should(include(at)))
   }
 
   "A name" should "not leave its attribute" in {
@@ -99,7 +99,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val made = PageCase("", "Приклад", text, Map("Шаблон:G" -> "<ref>a</ref>{{NUMBEROFARTICLES}}"))
     val page = HtmlRenderer(
       site,
-      PageRules(saved.links, ReferenceRules.Default),
+      PageRules(saved.links, ReferenceRules.Default, HtmlCases.Files),
       made.source(site.syntax)
     ).render(PageTitle("Приклад"), text, saved.at)
     page.problems.map(_.kind) should contain(Problem.Kind.MessageNotKnown(key))

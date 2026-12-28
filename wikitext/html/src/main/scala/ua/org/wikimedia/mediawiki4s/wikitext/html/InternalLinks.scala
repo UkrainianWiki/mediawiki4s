@@ -12,9 +12,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   Quotes,
   Titles
 }
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Pictures
 
 /** The links of the page `page` in double brackets (`Parser::handleInternalLinks2`). `setAside`
-  * keeps HTML from the steps that follow and gives the mark that stands for it.
+  * keeps HTML from the steps that follow and gives the mark that stands for it, `external` writes
+  * the links to the web of a text.
   */
 final private[html] class InternalLinks(
     page: Title,
@@ -23,6 +25,8 @@ final private[html] class InternalLinks(
     protocols: Protocols,
     titles: Titles,
     holders: LinkHolders,
+    pictures: Pictures,
+    external: String => String,
     setAside: String => String
 ):
 
@@ -36,10 +40,40 @@ final private[html] class InternalLinks(
 
   /** Where the page leads to, `web` the addresses outside the wiki. */
   def linksWith(web: Vector[String]): PageLinks =
-    PageLinks(holders.pages, languages.values.toVector, categories.values.toVector, web)
+    PageLinks(
+      holders.pages,
+      languages.values.toVector,
+      categories.values.toVector,
+      web,
+      pictures.shown
+    )
 
-  /** The files that the page shows. */
+  /** The files that the page shows and that are not known. */
   def problems: Vector[Met] = files.toVector
+
+  /** The files that `text` seems to show, by a look at what follows each `[[`: a file that is not
+    * closed there has its other options after the links in its caption.
+    */
+  def filesIn(text: String): Vector[FileName] =
+    @tailrec def from(open: Int, isInFile: Boolean, so: Vector[FileName]): Vector[FileName] =
+      if open < 0 || open >= text.length then so
+      else
+        val piece = Piece(text, open + Open.length)
+        pictureIn(piece) match
+          case Some(link) =>
+            val named = FileName(link.title.text.value) +: pictures.othersIn(piece.text)
+            from(piece.end, isInFile || link.trail.isEmpty, so ++ named)
+          case None if isInFile =>
+            from(piece.end, !piece.closesTwo, so ++ pictures.othersIn(piece.text))
+          case None => from(piece.end, isInFile, so)
+    from(text.indexOf(Open), false, Vector.empty)
+
+  /** Only a name with a prefix is a file's, whose `:` may be written by its code. */
+  private def pictureIn(piece: Piece): Option[Link] =
+    if !piece.text.exists(Prefixing.contains) then None else linkOf(piece.text).filter(isPicture)
+
+  private def isPicture(link: Link): Boolean =
+    link.isPlaced && isIn(link.title, Namespace.File) || isIn(link.title, Namespace.Media)
 
   /** Reads `text`, whose first `[[` is the page's one of number `number`. */
   def read(text: String, number: Int): String =
@@ -158,23 +192,33 @@ final private[html] class InternalLinks(
       categories(name) = PageCategory(name, key)
       out.dropLines()
       out += trail
-    else if link.isPlaced && isIn(title, Namespace.File) || isIn(title, Namespace.Media) then
-      files += Met(Kind.NoFile(FileName(title.text.value)), number)
-      // What its caption leads to counts for the page.
-      if link.words.contains(Open) then read(link.words, number + 1): Unit
-      out += setAside(CoreTags.unsupported(s"$Open$written"))
+    else if isPicture(link) then
+      out += fileOf(link, number).fold {
+        files += Met(Kind.NoFile(FileName(title.text.value)), number)
+        setAside(CoreTags.unsupported(s"$Open$written"))
+      }(protocols.shielded)
       out += trail
     else placed(link, trail, number, out)
+
+  /** The picture of a file, or the link to it; `None` when it cannot be shown. */
+  private def fileOf(link: Link, number: Int): Option[String] =
+    val name = FileName(link.title.text.value)
+    if link.title.ns == Namespace.Media then pictures.linkTo(name, wordsOf(link))
+    else
+      // Its caption and all else that it is given is read first, as the links there are the page's.
+      val inside = external(Quotes.html(link.words))
+      pictures.html(name, if inside.contains(Open) then read(inside, number + 1) else inside)
+
+  private def wordsOf(link: Link): String =
+    if link.words.nonEmpty then Quotes.html(link.words)
+    else if link.isForced then link.name.substring(1)
+    else link.name
 
   /** The letters right after a link belong to its words. */
   private def placed(link: Link, trail: String, number: Int, out: LinkBuffer): Unit =
     val title = link.title
     val (letters, rest) = trail.splitAt(rules.trailOf(trail))
-    val own =
-      if link.words.nonEmpty then Quotes.html(link.words)
-      else if link.isForced then link.name.substring(1)
-      else link.name
-    val words = own + letters
+    val words = wordsOf(link) + letters
     if title.copy(fragment = None) == page.copy(fragment = None) then
       out += html.toItself(title, words)
     else
@@ -194,6 +238,9 @@ private[html] object InternalLinks:
 
   private val Open = "[["
   private val Close = "]]"
+
+  /** `:`, and the characters by which a code begins that may be one. */
+  private val Prefixing = ":%&"
 
   /** How many `[[` stand in `text` between two places. */
   private def opens(text: String, from: Int, until: Int): Int =
@@ -240,6 +287,9 @@ private[html] object InternalLinks:
     /** The first `]]` from `from` on. */
     def close(from: Int): Option[Int] =
       Some(source.indexOf(Close, from)).filter(at => at >= 0 && at < end)
+
+    /** Whether it closes a link and what the link stands in. */
+    def closesTwo: Boolean = close(start).flatMap(first => close(first + Close.length)).isDefined
 
   private enum FileEnd:
     /** The `]]` of the file is at `close`, in the piece that ends at `end`. */

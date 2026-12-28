@@ -7,6 +7,7 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.PageFiles
 
 /** The links of a page that wait until all of them are asked about at once (`LinkHolderArray`). A
   * comment stands for each in the text: a page cannot write one.
@@ -22,6 +23,7 @@ final private[html] class LinkHolders(
 
   val notices: Notices = Notices(site.messages)
   private val html = LinkHtml(site, rules, titles, notices)
+  private val named = mutable.LinkedHashSet.empty[PageTitle]
   private val held = mutable.ArrayBuffer.empty[Held]
   private val problems = mutable.LinkedHashSet.empty[Met]
   private val asked = mutable.Set.empty[PageTitle]
@@ -29,12 +31,19 @@ final private[html] class LinkHolders(
 
   /** What stands for a link to `title` with `inside` in it, the page's one of number `number`. */
   def add(title: Title, inside: String, number: Int): String =
+    record(title)
     held += Held(title, inside, number)
     s"<!--LINK'\" ${held.size - 1}-->"
 
+  /** Counts `title` among the pages that the page leads to, when it is one of this wiki. */
+  def record(title: Title): Unit =
+    if isHere(title) && title.text.value.nonEmpty then
+      // `[[Media:A.jpg]]` leads to a file.
+      val page = if title.ns == Namespace.Media then title.copy(ns = Namespace.File) else title
+      named += titles.pageTitle(page): Unit
+
   /** The pages of this wiki that the links lead to. */
-  def pages: Vector[PageTitle] =
-    held.iterator.map(_.title).filter(isHere).map(titles.pageTitle).toVector.distinct
+  def pages: Vector[PageTitle] = named.toVector
 
   /** `text` with the words of each link in its place. */
   def words(text: String): String = replaced(text)(_.inside)
@@ -62,9 +71,7 @@ final private[html] class LinkHolders(
         .replaceAll: found =>
           Matcher.quoteReplacement(write(held(found.group(1).toInt)))
 
-  /** By what a file is asked for, which is not its page: that may be on another wiki. */
-  private def ofFile(file: FileName): PageTitle =
-    titles.pageTitle(Title(Namespace.Media, TitleText(file.value)))
+  private def ofFile(file: FileName): PageTitle = PageFiles.titleOf(file, titles)
 
   private def isHere(title: Title): Boolean =
     title.interwiki.isEmpty && !LinkHtml.isSpecial(title)
@@ -116,7 +123,8 @@ final private[html] class LinkHolders(
 
   private object Known:
     def ask(): Known =
-      val linked = pages
+      val linked =
+        held.iterator.map(_.title).filter(isHere).map(titles.pageTitle).toVector.distinct
       val files = held.iterator
         .map(_.title)
         .filter(title => title.interwiki.isEmpty && title.ns == Namespace.File)

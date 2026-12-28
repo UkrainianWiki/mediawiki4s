@@ -19,8 +19,10 @@
 #                                 headings or blocks
 #   html {in.jsonl} {out.jsonl} [en]  from lines {"id","title","text","pages"} to the same with "html",
 #                                 the page as it is viewed, without contents box and edit links, its
-#                                 headings, and the links, languages, categories and addresses that
-#                                 it has; "magicLinks":true in a line has RFC, PMID and ISBN link,
+#                                 headings, the links, languages, categories and addresses that
+#                                 it has, and the files that it shows ("shown"); "files" of a line
+#                                 has the wiki's files (Truth.php);
+#                                 "magicLinks":true in a line has RFC, PMID and ISBN link,
 #                                 and "wikimedia":true Wikimedia's settings of Cite
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
@@ -197,6 +199,11 @@ $wgScriptPath = '/w';
 $wgArticlePath = '/wiki/$1';
 $wgLocaltimezone = 'Europe/Kyiv';
 $wgNamespacesWithSubpages = array_fill(0, 16, true);
+// Files, which no program scales here: a thumbnail has an address before it is made.
+$wgEnableUploads = true;
+$wgUploadPath = 'https://upload.example.org/local';
+$wgGenerateThumbnailOnParse = false;
+$wgSVGNativeRendering = false;
 // Labels of footnotes, as wikis write them for groups.
 $wgHooks['MessagesPreLoad'][] = static function ( $title, &$message ) {
 	$labels = [ 'lower-alpha' => 'a b c', 'upper-alpha' => 'A B C', 'decimal' => '1 2 3',

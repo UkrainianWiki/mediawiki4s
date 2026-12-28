@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataItem}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
 import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, PropModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.record.{Contributor, FileVersionRecord, Sha1, Visibility}
+import ua.org.wikimedia.mediawiki4s.record.*
 import ua.org.wikimedia.mediawiki4s.title.{FileForm, FileTitle, Title}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
@@ -291,6 +291,35 @@ object ImageInfo:
         * chunked. `iicontinue`, between the files of a request, is followed.
         */
       override def declinedContinuation: Set[String] = Set("iistart")
+
+  /** What a picture needs of each file of a query (`record.FileFacts`), of the latest version:
+    * `None` for a page that is no file here, nor in a repository that the wiki shares. A file asked
+    * for by a redirect has the name of the one it leads to. The answer does not tell in which
+    * languages a drawing has texts, so `languages` is empty.
+    */
+  def facts(): PropModule["imageinfo", Option[FileFacts], Option[FileFacts]] =
+    new PropModule["imageinfo", Option[FileFacts], Option[FileFacts]]:
+      private val rows = apply(FactsFields)
+      def name: "imageinfo" = "imageinfo"
+      def params: Vector[(String, ParamValue)] = rows.params
+      override def declinedContinuation: Set[String] = rows.declinedContinuation
+      def decode(page: ujson.Obj): Option[FileFacts] =
+        rows.decode(page).headOption.map(factsOf(page, _))
+      def decodeSlice(page: ujson.Obj): Option[FileFacts] = decode(page)
+
+  private val FactsFields = canonicaltitle ++ size ++ mime
+
+  private def factsOf(page: ujson.Obj, row: FactsFields.Row): FileFacts =
+    def told[A](key: String, value: Option[A]): A =
+      value.getOrElse(throw IllegalArgumentException(s"imageinfo: $key is missing"))
+    FileFacts(
+      name = told("canonicaltitle", row.canonicaltitle).name,
+      repository = told("imagerepository", page.value.get("imagerepository")).str,
+      width = told("width", row.width),
+      height = told("height", row.height),
+      kind = FileKind.ofMime(told("mime", row.mime)),
+      languages = Set.empty
+    )
 
   /** The versions of one file, given by its name or its title and sent as its title, latest first;
     * a missing file, or a page without `imageinfo`, gives no items.

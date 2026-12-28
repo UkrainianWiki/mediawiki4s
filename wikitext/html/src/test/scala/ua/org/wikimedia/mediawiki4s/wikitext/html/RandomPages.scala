@@ -3,9 +3,11 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import scala.collection.immutable.VectorMap
 import scala.util.Random
 
+import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.PageCase
 
-/** Pages made at random of all that the renderer reads, but for files. */
+/** Pages made at random of all that the renderer reads. */
 object RandomPages:
 
   private val Templates = VectorMap(
@@ -178,6 +180,66 @@ object RandomPages:
   /** Pages of which about half the pieces are footnotes and their lists. */
   def footnotes(seed: Long, count: Int): Vector[PageCase] =
     pages(seed, count, WithFootnotes, Pieces ++ Vector.fill(6)(OfFootnotes).flatten)
+
+  /** Pages of which about half the pieces are pictures and what stands in them. */
+  def pictures(seed: Long, count: Int): Vector[PageCase] =
+    pages(seed, count, Templates, Pieces ++ Vector.fill(4)(OfPictures).flatten)
+      .map(_.copy(files = Files))
+
+  /** Pages of which most pieces are galleries and what stands in them. */
+  def galleries(seed: Long, count: Int): Vector[PageCase] =
+    pages(seed, count, Templates, Pieces ++ OfPictures ++ Vector.fill(8)(OfGalleries).flatten)
+      .map(_.copy(files = Files))
+
+  private val Files: Map[FileName, FileFacts] = Vector(
+    ("Example.jpg", "shared", 4000, 3000, FileKind.Jpeg),
+    ("Small.jpg", "local", 100, 80, FileKind.Jpeg),
+    ("Tall.png", "local", 600, 2400, FileKind.Png),
+    ("Flag.svg", "shared", 900, 600, FileKind.Svg),
+    ("Map.svg", "shared", 1000, 500, FileKind.Svg)
+  ).map: (name, repository, width, height, kind) =>
+    val languages = if name == "Map.svg" then Set("uk", "de") else Set.empty[String]
+    FileName(name) -> FileFacts(FileName(name), repository, width, height, kind, languages)
+  .toMap
+
+  private val OfPictures =
+    Vector("Example.jpg", "Small.jpg", "Tall.png", "Flag.svg", "Map.svg", "Missing.jpg")
+      .flatMap(name => Vector(s"[[Файл:$name", s"[[File:$name|", s"[[Файл:$name|b]]"))
+      ++ Vector("|міні", "|thumb", "|рамка", "|безрамки", "|мини", "|frameless", "|thumb=Small.jpg")
+      ++ Vector("|міні=Flag.svg", "|праворуч", "|left", "|центр", "|без", "|none", "|top", "|під")
+      ++ Vector("|100px", "|50пкс", "|x40px", "|200x50px", "|0px", "|5000px", "|px", "|межа")
+      ++ Vector("|upright", "|зверхуправоруч=1.5", "|upright=0", "|upright=a", "|class=a b")
+      ++ Vector("|alt=a", "|альт=''b'' <b>c</b>", "|alt=", "|link=", "|link=Є", "|посилання=a#b")
+      ++ Vector("|link=https://a.example/b?c=1", "|link=http://", "|link=de:A", "|link=[[A]]")
+      ++ Vector("|a [[Є]] b", "|[https://a.example c]", "|''a", "|'''b'''", "|<div>a</div>")
+      ++ Vector("|a<ref>b</ref>", "|a\n\nb", "|\n* a", "|&quot;&lt;b", "|lang=de", "|border")
+      ++ Vector.fill(24)("]]")
+      ++ Vector("[[Медіа:Example.jpg]]", "[[Media:Missing.jpg|a]]", "[[Медіа:Flag.svg|''b'']]")
+      ++ Vector("[[:Файл:Example.jpg]]")
+
+  private val OfGalleries =
+    Vector("Example.jpg", "Файл:Small.jpg", "Tall.png", "File:Flag.svg", "Map.svg", "Missing.jpg")
+      .flatMap(name => Vector(s"\n$name", s"\n$name|", s"\n$name|a [[Є]]"))
+      ++ Vector(
+        "<gallery>",
+        "<gallery>\n",
+        "<gallery mode=packed>",
+        "<gallery mode=\"packed-hover\">"
+      )
+      ++ Vector(
+        "<gallery mode=nolines perrow=3>",
+        "<gallery widths=200 heights=90px caption=\"a [[b]]\">"
+      )
+      ++ Vector("<gallery mode=slideshow showthumbnails class=\"a b\" style=\"color:red\">")
+      ++ Vector("<gallery showfilename mode=packed-overlay heights=33>", "{{#tag:gallery|")
+      ++ Vector(
+        "|mode=packed}}",
+        "|widths=50|caption=''c''}}",
+        "\nde:A|b",
+        "\nКатегорія:C|c",
+        "\n%41%"
+      )
+      ++ Vector.fill(12)("\n</gallery>")
 
   private def pages(
       seed: Long,

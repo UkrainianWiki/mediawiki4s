@@ -5,6 +5,7 @@ import java.util.LinkedHashMap
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Tag
 import ua.org.wikimedia.mediawiki4s.wikitext.{Blanks, CharacterReferences}
 
 /** An attribute of a tag, its value without codes. */
@@ -12,6 +13,12 @@ final private[html] case class Attribute(name: String, value: String)
 
 /** Reads the attributes of a tag (`Sanitizer::decodeTagAttributes`). */
 private[html] object Attributes:
+
+  /** Those of `tag`: what is written in it counts before what `#tag` gives. */
+  def of(tag: Tag): Vector[Attribute] =
+    val written = read(tag.attributeText)
+    val names = written.map(_.name).toSet
+    written ++ tag.attributes.map(Attribute(_, _)).filterNot(one => names(one.name))
 
   /** The attributes that `text` writes, their names in small letters. The last value of a name
     * counts, in the place of the first; what is no name of an attribute is left out.

@@ -3,13 +3,20 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import scala.collection.immutable.VectorMap
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
-/** A page to expand and the texts of the other pages of its wiki in their order, a line of what
-  * `scripts/wikitext-truth.sh expand` reads.
+/** A page to expand, the texts of the other pages of its wiki in their order, and the wiki's files:
+  * a line of what `scripts/wikitext-truth.sh` reads. Any other file is missing.
   */
-final case class PageCase(id: String, title: String, text: String, pages: Map[String, String]):
+final case class PageCase(
+    id: String,
+    title: String,
+    text: String,
+    pages: Map[String, String],
+    files: Map[FileName, FileFacts] = Map.empty
+):
 
   /** Its pages, which have their numbers in their order, as `Truth.php` gives them. */
   def source: PageSource = sourceOf(PageSource.of(_))
@@ -28,15 +35,35 @@ final case class PageCase(id: String, title: String, text: String, pages: Map[St
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
         numbers.view.filterKeys(titles.contains).toMap
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
-        names.map(_ -> false).toMap
+        names.map(name => name -> PageCase.this.files.contains(name)).toMap
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+        names
+          .map(name => name -> PageCase.this.files.get(name))
+          .map((name, facts) => name -> facts.fold(FileAnswer.Missing)(FileAnswer.Found(_)))
+          .toMap
 
-  def toJson: ujson.Obj = ujson.Obj(
-    "id" -> id,
-    "title" -> title,
-    "text" -> text,
-    "pages" -> ujson.Obj.from(
-      pages.toVector.sortBy((name, _) => name).map((name, text) => name -> ujson.Str(text))
+  /** Without `files` when there are none: PHP would write them back as an empty list. */
+  def toJson: ujson.Obj =
+    val page = ujson.Obj(
+      "id" -> id,
+      "title" -> title,
+      "text" -> text,
+      "pages" -> ujson.Obj.from(
+        pages.toVector.sortBy((name, _) => name).map((name, text) => name -> ujson.Str(text))
+      )
     )
+    if files.nonEmpty then
+      val sorted = files.toVector.sortBy((name, _) => name.value)
+      page("files") = ujson.Obj.from(sorted.map((name, facts) => name.value -> json(facts)))
+    page
+
+  private def json(facts: FileFacts): ujson.Obj = ujson.Obj(
+    "name" -> facts.name.value,
+    "width" -> facts.width,
+    "height" -> facts.height,
+    "mime" -> PageCase.mimeOf(facts.kind),
+    "repository" -> facts.repository,
+    "languages" -> facts.languages.toVector.sorted
   )
 
 object PageCase:
@@ -46,5 +73,23 @@ object PageCase:
     json("id").str,
     json("title").str,
     json("text").str,
-    VectorMap.from(json("pages").obj.view.mapValues(_.str))
+    VectorMap.from(json("pages").obj.view.mapValues(_.str)),
+    json.obj
+      .get("files")
+      .fold(Map.empty): files =>
+        files.obj.map((name, one) => FileName(name) -> facts(name, one)).toMap
   )
+
+  private def facts(asked: String, json: ujson.Value): FileFacts = FileFacts(
+    FileName(json.obj.get("name").fold(asked)(_.str)),
+    json("repository").str,
+    json("width").num.toInt,
+    json("height").num.toInt,
+    FileKind.ofMime(json("mime").str),
+    json.obj.get("languages").fold(Set.empty)(_.arr.map(_.str).toSet)
+  )
+
+  private def mimeOf(kind: FileKind): String =
+    Vector("image/svg+xml", "image/png", "image/jpeg", "image/gif", "image/webp")
+      .find(FileKind.ofMime(_) == kind)
+      .getOrElse("audio/ogg")

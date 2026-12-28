@@ -31,12 +31,11 @@ final private[html] class CoreTags(
       case _     => TagHtml(unsupported(source(tag)), true)
 
   private def preformatted(tag: Tag, content: String): String =
-    val written = Attributes.read(tag.attributeText)
     // A name that `#tag` gives was not read from the text of a tag: it may hold anything, a mark too.
-    val added = tag.attributes
-      .map(Attribute(_, _))
-      .filter(one => Attributes.isName(one.name) && !written.exists(_.name == one.name))
-    val clean = (written ++ added).map(one => one.copy(value = withoutMarks(one.value)))
+    val clean = Attributes
+      .of(tag)
+      .filter(one => Attributes.isName(one.name))
+      .map(one => one.copy(value = withoutMarks(one.value)))
     val allowed = attributes
       .allowed(clean, "pre")
       .map(one => one.copy(name = Attributes.lowered(one.name)))

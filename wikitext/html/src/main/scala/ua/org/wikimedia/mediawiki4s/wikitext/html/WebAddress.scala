@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Locale
 import java.util.regex.Matcher
 
+import scala.annotation.tailrec
 import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
@@ -76,15 +77,25 @@ private[html] object WebAddress:
 
   /** `part` with the codes of characters that may stand there by themselves read. */
   private def withPlain(part: String, unsafe: String): String =
-    Code.replaceAllIn(
-      part,
-      found =>
-        val char = Integer.parseInt(found.matched.substring(1), Hexadecimal).toChar
-        val isPlain = char > ' ' && char < Delete && unsafe.indexOf(char) < 0
-        Matcher.quoteReplacement(
-          if isPlain then char.toString else found.matched.toUpperCase(Locale.ROOT)
-        )
-    )
+    val out = StringBuilder()
+    // An address of an upload has a thousand codes, so no pattern is tried at each.
+    @tailrec def from(at: Int): String =
+      val next = part.indexOf('%', at)
+      out ++= part.substring(at, if next < 0 then part.length else next)
+      if next < 0 then out.toString
+      else
+        val end = next + CodeLength
+        if end > part.length || !isHex(part.charAt(next + 1)) || !isHex(part.charAt(end - 1)) then
+          out += '%'
+          from(next + 1)
+        else
+          val char = Integer.parseInt(part, next + 1, end, Hexadecimal).toChar
+          if char > ' ' && char < Delete && unsafe.indexOf(char) < 0 then out += char
+          else out ++= part.substring(next, end).toUpperCase(Locale.ROOT)
+          from(end)
+    from(0)
+
+  private def isHex(char: Char): Boolean = char < Delete && Character.digit(char, Hexadecimal) >= 0
 
   /** An address of the sixth version keeps its brackets. */
   private def withSix(address: String, host: String): String = address match
@@ -106,6 +117,9 @@ private[html] object WebAddress:
     )
 
   private val Hexadecimal = 16
+
+  /** That of `%41`. */
+  private val CodeLength = 3
   private val Delete = '\u007f'
 
   /** `path` without its `.` and `..`. */

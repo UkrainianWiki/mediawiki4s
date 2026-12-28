@@ -10,14 +10,22 @@ final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: Link
 
   private val found = mutable.LinkedHashSet.empty[String]
 
+  /** The addresses that were counted, as they were given: a page repeats them. */
+  private val counted = mutable.HashSet.empty[String]
+
   /** The addresses outside the wiki, each once. */
   def addresses: Vector[String] = found.toVector
 
   /** The link of the class `kind` with `inside`, HTML, to `address`, a clean one. */
   def recorded(address: String, inside: String, kind: String): String =
-    val normal = WebAddress.normal(address)
-    if !WebAddress.isOf(site.general.server, normal) then found += normal
+    record(address)
     link(relOf(address) ++ classOf(kind) :+ Attribute("href", address), inside)
+
+  /** Counts `address` among those that the page leads to. */
+  def record(address: String): Unit =
+    if counted.add(address) then
+      val normal = WebAddress.normal(address)
+      if !WebAddress.isOf(site.general.server, normal) then found += normal
 
   /** The link of a number, as of `RFC 1`, which is not among the page's links. */
   def ofNumber(address: String, inside: String, kind: String): String =
@@ -25,7 +33,8 @@ final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: Link
 
   private def classOf(kind: String) = Vector(Attribute("class", s"external $kind"))
 
-  private def relOf(address: String): Vector[Attribute] =
+  /** What a link to `address` tells programs that follow links. */
+  def relOf(address: String): Vector[Attribute] =
     val isFollowed = !rules.noFollow || rules.noFollowNamespaces(page.ns) ||
       WebAddress.isIn(address, rules.noFollowDomains)
     if isFollowed then Vector.empty else Vector(Attribute("rel", "nofollow"))

@@ -40,7 +40,42 @@ the citations of `Cite web` would have stopped most pages. The container has no 
 
 Of 63,000 random pages of footnotes one differs, by the blank in a heading inside an unclosed one, as below.
 
-## Real lists, the wiki itself
+## Pages with their pictures and galleries, MediaWiki 1.47 in a container
+
+The same 23,563 pages again, with their files and galleries (step 5). Each name of a file got a made-up size on both sides, from a hash of the name, and one in 50 was missing, as was
+everything that is no picture. Links to special pages and the other tags of extensions were cut out as before.
+
+**190 of 23,563 pages differ. Pictures and galleries are as MediaWiki makes them**, but for the address of two files with Georgian names and for ten pages with a template that
+asks a module for the size of a file (`{{Multiple image}}`, `{{Wide image}}`), which stands as it is written.
+
+| pages | cause |
+| ---: | --- |
+| 111 | a module fails for want of Wikidata, as above; six of them have a template of pictures too |
+| 33 | the HTML is the same, but MediaWiki counts files that a template only asks about (`{{#ifexist:Media:…}}`), or a category of its own maintenance |
+| 27 | told as problems: a date in a language without rules here |
+| 6 | a random number, as above |
+| 5 | MediaWiki's running number of a tag's mark, as above |
+| 4 | a template of pictures alone |
+| 3 | the capitals of `ß` and of Georgian letters, as above |
+| 1 | the name of `Special:FilePath` in the wiki's language |
+
+## Real lists with their pictures, the wiki itself
+
+100 lists from `action=parse` of the Ukrainian Wikipedia once more, one at a time, with the files' sizes from its API and without footnotes. Left out of the wiki's side were the
+`utm_…` that it adds to the addresses of pictures, and the attributes `data-file-width` and `data-file-height` of its viewer of pictures.
+
+**92 of 100 are the same.** 6 differ by the wiki's own address for uploads, which `FileRules.uploadPage` can give, one by the class `mw-disambig` and one by a TIFF picture, which is
+not shown yet.
+
+## Long pages of galleries on Commons
+
+60 of the 1,852 pages that a bot writes on Commons for a photo contest: the 12 longest and 48 chosen by a seed, up to 5,046 pictures each, with the files' sizes from Commons.
+
+**50 of 60 are the same.** 5 differ by `{{#target:}}` of the extension MassMessage, and one has a video. The other 4 are too long for MediaWiki: what tags give may have 5,000,000 bytes, and
+each further gallery is replaced by "Unstrip size limit exceeded". Commons shows only 7 to 30 of their 88 to 126 galleries. A picture there takes about 1,150 bytes, some 15% more than
+here, for the `utm_…` and the attributes told above, so with the same limit ours is cut a little later. With `Limits.Large` ours shows them whole, 5.6 to 6.7 MB of HTML in 1.0 to 1.3 s.
+
+## Real lists without pictures, the wiki itself
 
 100 of the lists, chosen by a seed, went to `action=parse` of the Ukrainian Wikipedia as text, cut in the same way, one at a time. Our side had the wiki's own site info, words,
 rules of links and pages (`linked`). The wiki writes its HTML out again for the extension DiscussionTools, so this was compared as trees, without that
@@ -56,6 +91,8 @@ of a box (`<templatestyles>`), which step 5 brings.
 Of 80,000 random pages 18 differ: MediaWiki leaves a mark of its own in a page (`<nowiki>` in a `<pre>` in the words of a link), a `<b>` split in the line of
 a contents box, and a blank in a heading inside one that was not closed. 10,000 of them are of an English wiki.
 
+Of 40,000 random pages of pictures 2 differ, and of 12,000 of galleries 4, by gaps that the list of decisions tells.
+
 ## Time
 
 Core i7-8700K, Java 21, one thread, a computer in use. The time is that of `render` for a text that is expanded already.
@@ -69,6 +106,9 @@ Core i7-8700K, Java 21, one thread, a computer in use. The time is that of `rend
 957 articles, every 23rd: 4.4 ms at the median, 46 ms for the 99th of 100, 234 ms at most. With its expansion (296 ms, step 3) the longest list takes about 0.45 s; the aim
 was 1 s.
 
-The plan wanted 100 ms. The first measurement was 476 ms. Over 60% of it was one step that tried each word like `__NOTOC__` at each character. Such patterns now look at the first character
+With their footnotes, 486 pictures and the rest of what the first figures were without, the same three lists take 273 to 292 ms warm (1.0 MB of HTML), and the articles 5.8 ms at the median
+and 65 ms for the 99th of 100. The plan of step 5 wanted 250 ms for the longest. The pictures take about 60 ms of it, most of that for the long address that each row's link for an upload has.
+
+The plan of step 4 wanted 100 ms. The first measurement was 476 ms. Over 60% of it was one step that tried each word like `__NOTOC__` at each character. Such patterns now look at the first character
 before they try a word (`AnyOf`), and the step is left out where a page has no `__`. All saved answers were compared again after that, with the same result. What is left is about fifteen passes over the
 text, none with more than a few percent of the time. To be faster they would have to be joined, which would cost the likeness to MediaWiki's order that makes them easy to check.

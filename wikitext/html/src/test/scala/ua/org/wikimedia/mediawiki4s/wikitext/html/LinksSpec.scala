@@ -16,26 +16,30 @@ class LinksSpec extends AnyFlatSpec with Matchers:
 
   private val wiki = HtmlCases.saved.wiki
 
-  /** A source that knows about `pages` and `files` alone, and keeps what it was asked. */
+  /** A source that knows about `pages` and the files `known` alone, and keeps what it was asked. */
   private class Knowing(
       pages: Map[String, LinkedPage] = Map.empty,
-      files: Map[String, Boolean] = Map.empty
+      known: Map[String, Boolean] = Map.empty
   ) extends PageSource:
     val asked: mutable.ArrayBuffer[Vector[String]] = mutable.ArrayBuffer.empty
+    val askedFiles: mutable.ArrayBuffer[Vector[String]] = mutable.ArrayBuffer.empty
+    override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+      askedFiles += names.map(_.value)
+      Map.empty
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = Map.empty
     def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       asked += titles.map(_.value)
       titles.flatMap(title => pages.get(title.value).map(title -> _)).toMap
     override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
-      names.flatMap(name => files.get(name.value).map(name -> _)).toMap
+      names.flatMap(name => known.get(name.value).map(name -> _)).toMap
 
   private def rendered(
       text: String,
       source: PageSource = Knowing(),
       site: ExpansionSite = wiki.site
   ): Rendered =
-    HtmlRenderer(site, PageRules(wiki.links, ReferenceRules.Default), source)
+    HtmlRenderer(site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), source)
       .render(PageTitle("Приклад"), text, wiki.at)
 
   private def kinds(page: Rendered): Vector[Problem.Kind] = page.problems.map(_.kind)
@@ -53,6 +57,17 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     page.html should include("redlink=1")
     kinds(page) shouldBe empty
     source.asked.toVector shouldBe Vector(Vector("A", "B"))
+  }
+
+  "The files of a page" should "be asked for together however they are written" in {
+    val source = Knowing()
+    rendered(
+      "[[File:A.jpg]] [[Файл%3AB.jpg|thumb=C&#46;jpg]] [[File&#58;D.jpg]] " +
+        "[[File:E.jpg|a [[b]] c|thumb=F.jpg]] [[g|thumb=H.jpg]]",
+      source
+    )
+    source.askedFiles.toVector shouldBe
+      Vector(Vector("A.jpg", "B.jpg", "C.jpg", "D.jpg", "E.jpg", "F.jpg"))
   }
 
   "A page without links" should "ask for none" in {
@@ -134,15 +149,16 @@ class LinksSpec extends AnyFlatSpec with Matchers:
 
   "An ISBN" should "lead to the wiki's page of sources of books, by its English name" in {
     val rules = wiki.links.copy(magicLinks = Set("ISBN"))
-    val page = HtmlRenderer(wiki.site, PageRules(rules, ReferenceRules.Default), Knowing())
-      .render(PageTitle("Приклад"), "ISBN 0-306&nbsp;40615x a", wiki.at)
+    val page =
+      HtmlRenderer(wiki.site, PageRules(rules, ReferenceRules.Default, HtmlCases.Files), Knowing())
+        .render(PageTitle("Приклад"), "ISBN 0-306&nbsp;40615x a", wiki.at)
     page.html should include("BookSources/030640615X\" class=\"internal mw-magiclink-isbn\">")
     page.html should include(">ISBN 0-306 40615x</a> a")
   }
 
   "A wiki that lets search engines follow its links" should "write no rel" in {
     def html(rules: LinkRules) =
-      HtmlRenderer(wiki.site, PageRules(rules, ReferenceRules.Default), Knowing())
+      HtmlRenderer(wiki.site, PageRules(rules, ReferenceRules.Default, HtmlCases.Files), Knowing())
         .render(PageTitle("Приклад"), "[http://example.org a]", wiki.at)
         .html
     html(wiki.links.copy(noFollow = false)) should not include "rel="

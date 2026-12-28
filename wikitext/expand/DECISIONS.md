@@ -91,6 +91,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may
   be twenty times as long; past that its outermost call stays as it is written, where MediaWiki goes on until its memory ends.
+- `Limits.Default` is MediaWiki's. `Limits.Large` is for pages that MediaWiki cuts: a text of 10 MB from templates and 50 MB in tags; the depths are the same, since they
+  take stack.
 - The tags that calls make may have so many characters together too, and past that a call that makes one more stays as it is written.
 - The notices of `unstripDepth` and `unstripBytes` have the number without the language's blanks or commas (`5000000`).
 - `{{#ifexist:Media:a.jpg}}` asks `PageSource.filesExist`, since a file of a shared repository has no page on the wiki. A source that does not tell leaves

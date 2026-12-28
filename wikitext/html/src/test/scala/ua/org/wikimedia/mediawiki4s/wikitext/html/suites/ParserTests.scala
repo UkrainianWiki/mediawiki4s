@@ -89,7 +89,9 @@ object ParserTests:
           own("test").trim,
           title,
           wikitext,
-          options.keySet ++ options.get("language").map(code => s"language=$code"),
+          options.keySet ++ Vector("language", "thumbsize").flatMap(name =>
+            options.get(name).map(value => s"$name=$value")
+          ),
           settings.toMap,
           html,
           articles

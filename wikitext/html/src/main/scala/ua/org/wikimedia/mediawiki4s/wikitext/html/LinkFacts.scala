@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
-import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, PageTitle, TitleText}
 
 /** Where a page leads to.
   *
@@ -12,12 +12,15 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle, TitleText}
   *   those that it is in
   * @param web
   *   the addresses outside the wiki, each once, as MediaWiki records them
+  * @param files
+  *   those that it shows or leads to, each once, a redirect before its target
   */
 final private[html] case class PageLinks(
     pages: Vector[PageTitle],
     languages: Vector[LanguageLink],
     categories: Vector[PageCategory],
-    web: Vector[String]
+    web: Vector[String],
+    files: Vector[FileName]
 )
 
 /** The page `title` of the wiki that `prefix` leads to, maybe a `section` of it. */

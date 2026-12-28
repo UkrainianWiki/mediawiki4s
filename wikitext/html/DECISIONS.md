@@ -6,7 +6,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<gallery>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<poem>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -46,7 +46,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   `<h2>` that was never closed keeps a blank before its text that MediaWiki leaves out when a template or an open `-{` hid the heading from it. Of 100,000
   random pages 18 differ, all by this.
 - **The place of the contents box is left out of the HTML**, as is the box; the headings are given as data, with their names.
-- **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there.
+- **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there. So whole
+  galleries are missing at the end of a page of some 4,500 pictures. `Limits.Large` shows them, and longer lists of rows, where a page need not be cut as the wiki cuts it.
 
 ## Links to pages, categories and other wikis
 
@@ -56,8 +57,6 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   site's messages. When neither tells, the link is plain, with a problem.
 - **A special page** gets a plain link under the name that the page writes, and the problem `SpecialPage`. MediaWiki writes its name in the wiki's language, and
   a link to one that does not exist in red.
-- **A file** (`[[File:…]]`, `[[Media:…]]`) stands as it is written, in `<span class="mw4s-unsupported">`, with the problem `NoFile`. What its caption links to
-  and its categories still count for the page. Links to the web in a caption are not read.
 - **The class `mw-disambig`** of links to pages of disambiguation is not there: an extension adds it.
 - **A sort key has none of MediaWiki's marks.** MediaWiki leaves its own in the key of a category whose text holds a `<nowiki>`, a `<pre>` or a heading.
 - **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
@@ -76,6 +75,32 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **A `<nowiki>` in an attribute that `{{#tag:pre}}` gives** is written out in the attribute. MediaWiki leaves it out there.
 - **`{{PAGENAME}}` of a page called `RFC 1234`** is a link here where the wiki links such numbers. MediaWiki writes the blank as a code there, by a setting of the
   links that the expansion does not have.
+
+## Pictures and other files
+
+- **The files of a page are asked for in one question** (`PageSource.files`), before its links are read: the text is looked through for links to files first, so a few may be asked for
+  that the page then does not show. A file that the source does not know about stands as it is written, with the problem `NoFile`; one that it says is missing is red.
+- **Drawings and photos are shown** (SVG, PNG, JPEG, GIF, WebP). Sound, video, books (`page=`) and every other kind stand as they are written, with `NoFile`.
+- **A red link leads to** `FileRules.uploadPage`, else to `Special:Upload` with the wiki's name of the namespace. MediaWiki writes the name of the page in the wiki's language too. A
+  wiki where nobody may upload has another link there, which `siteinfo` does not tell.
+- **A missing file whose page leads to another missing one** gets the red link here. MediaWiki links the page, with the class `mw-redirect`.
+- **The list of pictures that are not shown** (`MediaWiki:Bad image list`) is not read: such a picture is shown.
+- **`Rendered.files` has the files that the page shows or leads to by `[[Media:…]]`.** MediaWiki also counts those that a template or a module only asks about (`{{#ifexist:Media:…}}`).
+- **A drawing is always a PNG** made of it, as in Wikimedia's wikis (`$wgSVGNativeRendering` off).
+- **The words of options** (`thumb`, `праворуч`) are the wiki's own (`MarkupWords`, from `siteinfo`), and the English ones where it has told none (`WikiSyntax.wikimedia`).
+- **The categories of pages with missing files or with odd sizes** are not among the page's categories, as none is that only finds pages with something in them.
+- **A bare address after a link to a file's page, both in the words of a link to the web** (`[http://a.b [[:File:C.jpg]] http://d.e]`), is no link here. MediaWiki makes it one, since
+  it knows of files before it comes to the web. Of 40,000 random pages of pictures one differs by this, and one by the `<nowiki>` in a `<pre>` told above.
+- **Galleries** (`<gallery>`) are made of the same pictures. The line of a file that is not known stands in its box as its name is written, with `NoFile`. A gallery is as
+  large as MediaWiki makes it without settings (120 pixels, `$wgGalleryOptions`), which no `siteinfo` tells; Wikimedia's wikis have the same.
+- **A picture that cannot be made** (`upright=-1`) has `thumbnail_invalid_params` alone as its words. MediaWiki puts them into `thumbnail_error`.
+- **A file whose width or height is 0** gets the words of a picture that cannot be made, or a picture of no height. MediaWiki links its page.
+- **The place of a file that is not known** is the whole page when the file stands in a footnote or in a caption of a gallery, and `NoFile` names the picture, not the other one that
+  `thumb=…` would show in its place.
+- **A heading in the caption of a gallery** (`Example.jpg|== a ==`) is told once in the title of its picture. MediaWiki tells it twice there, by the words of its link to edit the
+  section. Of 12,000 random pages of galleries four differ, all by this.
+- **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
+- **A gallery whose `widths` no whole number of 64 bits holds** has the address for finer screens, which MediaWiki leaves out.
 
 ## Footnotes (`<ref>`, `<references>`)
 
@@ -98,7 +123,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - **`ParserTestsSpec` runs the 1,735 of 2,159** that show a page of an English wiki, those of its extension Cite with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,403 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 200 show an image, 63 have a tag that only an extension reads, 64 a call that
-  needs the wiki and is told as a problem.
+- **1,589 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 14 show a page of a book or a picture by one of the gaps above, 63 have a tag that only an extension reads, 64 a call that
+  needs the wiki and is told as a problem, and 5 have a reason of their own.
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

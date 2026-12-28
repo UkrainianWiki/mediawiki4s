@@ -4,7 +4,6 @@ import java.lang.management.ManagementFactory
 
 import scala.concurrent.{Await, Promise}
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import org.scalatest.Assertions.fail
 
@@ -21,9 +20,13 @@ object Soon:
   def within[A](most: FiniteDuration)(body: => A): A =
     val done = Promise[(A, FiniteDuration)]()
     val run: Runnable = () =>
-      done.complete(
-        Try((body, ManagementFactory.getThreadMXBean.getCurrentThreadCpuTime.nanos))
-      ): Unit
+      try
+        val result = body
+        done.success(
+          (result, ManagementFactory.getThreadMXBean.getCurrentThreadCpuTime.nanos)
+        ): Unit
+      // Any error, also one that `Try` lets through: nobody would wait for the end else.
+      catch case error: Throwable => done.failure(error): Unit
     val thread = Thread(Thread.currentThread.getThreadGroup, run, "expansion", Stack)
     thread.setDaemon(true)
     thread.start()

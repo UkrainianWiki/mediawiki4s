@@ -30,7 +30,7 @@ Twenty-six artifacts, all under the organization `ua.org.wikimedia` and all at o
 | `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | `mediawiki4s-wikitext-lua` | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
-| `mediawiki4s-wikitext-html` | the HTML of a page as MediaWiki makes it, without asking the wiki; no pictures yet |
+| `mediawiki4s-wikitext-html` | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -343,6 +343,8 @@ val pages = new PageSource:
   override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] = templates.ids(titles)
   override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
     templates.filesExist(names)
+  override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+    templates.files(names)
   override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
     val answers = for
       batch <- wiki.query.titles(titles).prop(Info()).batches.all
@@ -357,14 +359,14 @@ val pages = new PageSource:
     answers.toMap
 
 val limits = Limits.Default
-val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia)
+val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia, wiki.site.fileRules)
 val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
 val shown = renderer.render(title, text, Instant.now())
 println(shown.html)
-println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(gallery)
+println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
 ```
 
-No page makes it fail. **Pictures, galleries and the tags of extensions but `<ref>` and `<references>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
+No page makes it fail. **Sound, video, books and TIFF pictures, and the tags of extensions but `<ref>`, `<references>` and `<gallery>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. It is asked for the files that the page shows in the same way (`files`: their sizes and kinds), and `FileRules` (`wiki.site.fileRules`) has the wiki's sizes and addresses of pictures. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. A page that is too long is cut where MediaWiki cuts it, with its words in the place; `Limits.Large` instead of `Limits.Default` shows long lists and pages of thousands of pictures whole. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
 
 ## Page views
 

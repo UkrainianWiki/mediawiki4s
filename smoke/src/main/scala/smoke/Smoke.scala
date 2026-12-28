@@ -25,7 +25,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{LinkRules, Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules, Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
@@ -213,7 +213,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   require(run.text == "Hello, world", s"wikitext-lua: ${run.text}, ${run.problems}")
 
   // mediawiki4s-wikitext-html: a page made
-  val made = HtmlRenderer(site, PageRules(LinkRules.English, ReferenceRules.Default), PageSource.of(Map.empty))
+  val files = FileRules(Map.empty, 250, FileRules.LargestDrawing, None)
+  val made = HtmlRenderer(site, PageRules(LinkRules.English, ReferenceRules.Default, files), PageSource.of(Map.empty))
     .render(PageTitle("Example page"), "'''a''' {{SITENAME}}", Instant.EPOCH)
   require(made.html.contains("<b>a</b> Example"), s"wikitext-html: ${made.html}")
 

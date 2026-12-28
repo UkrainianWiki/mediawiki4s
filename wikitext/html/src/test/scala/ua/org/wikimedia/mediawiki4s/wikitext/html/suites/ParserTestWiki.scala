@@ -6,7 +6,8 @@ import java.time.Instant
 import scala.io.Source
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{
   HtmlRenderer,
@@ -84,6 +85,32 @@ object ParserTestWiki:
     query("extensiontags") = ujson.Arr.from(Tags.map(tag => s"<$tag>"))
     Answers.read(Iterator(ujson.write(json)))
 
+  /** Its files, by `ParserTestRunner::setupUploads`. */
+  private val Files = Vector(
+    file("Foobar.jpg", 1941, 220, FileKind.Jpeg),
+    file("File & file.jpg", 1941, 220, FileKind.Jpeg),
+    file("Thumb.png", 135, 135, FileKind.Png),
+    file("Foobar.svg", 240, 180, FileKind.Svg, "en", "ru"),
+    file("Bad.jpg", 320, 240, FileKind.Jpeg),
+    file("Hi-ho.jpg", 1941, 220, FileKind.Jpeg),
+    file("Tall.jpg", 400, 600, FileKind.Jpeg),
+    file("Video.ogv", 320, 240, FileKind.Other),
+    file("Audio.oga", 0, 0, FileKind.Other),
+    file("LoremIpsum.djvu", 2480, 3508, FileKind.Other)
+  ).toMap
+
+  private def file(name: String, width: Int, height: Int, kind: FileKind, languages: String*) =
+    FileName(name) -> FileFacts(FileName(name), "local", width, height, kind, languages.toSet)
+
+  private val Images = "http://example.com/images"
+  private val UsualWidth = 180
+  private val fileRules = FileRules(
+    Map("local" -> FileRepository(Images, s"$Images/thumb")),
+    UsualWidth,
+    FileRules.LargestDrawing,
+    None
+  )
+
   /** The setting by which lists of footnotes stand in columns. */
   val Responsive = "wgCiteResponsiveReferences"
 
@@ -95,15 +122,29 @@ object ParserTestWiki:
     val wiki = if one.options("subpage") then subpages else flat
     val articles = one.articles.map((name, text) => whole(wiki, name) -> text)
     val title = PageTitle(whole(wiki, one.title))
-    val source = PageCase("", title.value, one.text, articles).source(wiki.site.syntax)
+    val source = PageCase("", title.value, one.text, articles, Files ++ redirects(articles))
+      .source(wiki.site.syntax)
     val messages = articles.collect:
       case (s"MediaWiki:$key", text) => s"${key.head.toLower}${key.tail.replace(' ', '_')}" -> text
     val site = wiki.site.copy(messages = wiki.site.messages ++ messages)
     // The runner has them in columns, as Cite's own setting is.
     val references =
       ReferenceRules(one.settings.get(Responsive).forall(_ == "true"), inParts = false)
-    HtmlRenderer(site, PageRules(wiki.links, references), source)
+    HtmlRenderer(site, PageRules(wiki.links, references, filesOf(one)), source)
       .render(title, one.text, Now)
+
+  private val Redirect = "#REDIRECT ?\\[\\[File:(.*)\\]\\]".r
+
+  /** The pages of files that lead to another one. */
+  private def redirects(pages: Map[String, String]): Map[FileName, FileFacts] =
+    pages.collect:
+      case (s"File:$name", Redirect(target)) if Files.contains(FileName(target)) =>
+        FileName(name) -> Files(FileName(target))
+
+  private def filesOf(one: ParserTestCase): FileRules =
+    one.options
+      .collectFirst { case s"thumbsize=$width" => fileRules.copy(defaultWidth = width.toInt) }
+      .getOrElse(fileRules)
 
   /** A title as the wiki writes it. */
   private def whole(wiki: Answers, name: String): String =

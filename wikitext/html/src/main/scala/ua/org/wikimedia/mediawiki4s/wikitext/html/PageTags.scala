@@ -5,9 +5,11 @@ import java.util.regex.Pattern
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
-  * extension Cite does. What it makes is wikitext again, which [[PageRun]] turns into HTML.
+  * extension Cite does, and its galleries. What it makes is wikitext again, which [[PageRun]] turns
+  * into HTML.
   */
 final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: ReferenceRules)
     extends TagsOfPage:
@@ -18,6 +20,7 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
     page.source
   )
   private val texts = ReferenceTexts(page, site)
+  private val titles = Titles(site.syntax.titles)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
 
   /** What stands for each tag in the page. */
@@ -33,12 +36,12 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
   private var last = Vector.empty[Part]
   // scalafix:on DisableSyntax.var
 
-  /** The texts that were made while the page was expanded, in the order of the steps after that. */
-  def before: Vector[Passage] = state.passages.take(ofPage)
+  /** What was made while the page was expanded, in the order of the steps after that. */
+  def before: Vector[Made] = state.made.take(ofPage)
 
   /** Those of the lists that the page does not have itself, which come after the page's own text.
     */
-  def after: Vector[Passage] = state.passages.drop(ofPage)
+  def after: Vector[Made] = state.made.drop(ofPage)
 
   /** What is put after the page's text. */
   def atEnd: Vector[Part] = last
@@ -67,6 +70,11 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
       else
         results.put(tag, list(tag))
         true
+    case Shown =>
+      val gallery = Gallery.of(tag, titles)(text => made(TagText.of(tag, text)))
+      state = state.copy(made = state.made :+ gallery)
+      results.put(tag, Vector(Part.Of(gallery)))
+      false
     case _ => false
 
   /** Shows a tag that stands in another one of Cite, where it means nothing. */
@@ -160,10 +168,12 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
         Vector(Part.Html(opening), inside, Part.Html(closing))
 
   /** Expands `text`, whose HTML is made later. */
-  private def passage(text: TagText, isShown: Boolean = true): Part =
-    val made = Passage(page.expanded(text.text, text.tagAt), isShown)
-    state = state.copy(passages = state.passages :+ made)
-    Part.Text(made)
+  private def passage(text: TagText, isShown: Boolean = true): Part = Part.Of(made(text, isShown))
+
+  private def made(text: TagText, isShown: Boolean = true): Passage =
+    val one = Passage(page.expanded(text.text, text.tagAt), isShown)
+    state = state.copy(made = state.made :+ one)
+    one
 
   /** Whether two texts show the same, though the marks of their tags differ. */
   private def isSame(one: TagText, other: TagText): Boolean =
@@ -183,6 +193,8 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
 
   private def printOf(mark: String, held: Marks.Held): TextPrint = held match
     case Marks.Held.OfItem(html) => kept(html)(TextPrint.of(html))
+    case Marks.Held.OfTag(tag) if Attributes.lowered(tag.name) == Shown =>
+      kept(tag)(TextPrint.of(page.source(tag)))
     case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)
     case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
 
@@ -196,7 +208,7 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
 
   /** Makes the lists of the groups that have none. */
   def ended(): Unit =
-    ofPage = state.passages.size
+    ofPage = state.made.size
     val parts = state.references.names.flatMap: group =>
       if group.isEmpty then listOf(group, None)
       else
@@ -208,17 +220,21 @@ private[html] object PageTags:
 
   private val Ref = "ref"
   private val List = "references"
+  private val Shown = "gallery"
 
   /** Whether the tag `name` is read here. */
-  def isRead(name: String): Boolean = name == Ref || name == List
+  def isRead(name: String): Boolean = name == Ref || name == List || name == Shown
 
-  /** A text that a tag has made. One that is not shown still counts for its links. */
+  /** What a tag has made, read after what was made before it. */
+  type Made = Passage | Gallery
+
+  /** A text. One that is not shown still counts for its links. */
   final class Passage(val expanded: TagPage.Expanded, val isShown: Boolean)
 
   /** A part of what stands for a tag. */
   enum Part:
     case Html(html: String)
-    case Text(passage: Passage)
+    case Of(made: Made)
 
   /** What was read so far.
     *
@@ -231,7 +247,7 @@ private[html] object PageTags:
     */
   final private case class State(
       references: References,
-      passages: Vector[Passage],
+      made: Vector[Made],
       isInRef: Boolean,
       list: Option[String],
       errors: Vector[CiteError]

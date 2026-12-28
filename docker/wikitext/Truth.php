@@ -22,12 +22,19 @@
 //            in PASSES
 //   html     {"id","title","text","pages","html","headings"}: a page as it is viewed, without its
 //            contents box, the links that edit a section and the element around it; of each heading
-//            [level, line, anchor], the line as the contents box has it
+//            [level, line, anchor], the line as the contents box has it; "files" of a line has the
+//            wiki's files by their names, any other is missing: {"width","height","mime",
+//            "repository":"local"|"shared"}, "languages" those of a drawing, "name" that of the
+//            file to which a redirect of this name leads; "shown" of the answer has the files that
+//            the page uses
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\FileRepo\File\LocalFile;
+use MediaWiki\FileRepo\LocalRepo;
+use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\BlockLevelPass;
@@ -79,8 +86,8 @@ class Truth extends Maintenance {
         'scribunto-common-timeout', 'scribunto-common-no-details', 'scribunto-lua-error',
         'comma-separator', 'and', 'word-separator', 'ellipsis', 'json-error-depth',
         'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
-        'json-error-utf8', 'json-error-utf16', 'red-link-title', 'rfcurl',
-        'pubmedurl',
+        'json-error-utf8', 'json-error-utf16', 'red-link-title', 'rfcurl', 'thumbnail_error',
+        'thumbnail_invalid_params', 'pubmedurl',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
         'cite_error', 'cite_error_ref_invalid_dir', 'cite_error_ref_conflicting_dir',
@@ -115,6 +122,7 @@ class Truth extends Maintenance {
     private $parser;
     private $preprocessor;
     private $build;
+    private $shared;
 
     public function execute() {
         $mode = getenv('MODE');
@@ -384,7 +392,8 @@ class Truth extends Maintenance {
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
     }
 
-    // The pages, languages, categories and addresses that a page leads to, with their names as they are shown.
+    // The pages, languages, categories and addresses that a page leads to, and the files that it
+    // shows ("shown"), with their names as they are shown.
     private function recorded($output) {
         $format = MediaWikiServices::getInstance()->getTitleFormatter();
         $links = [];
@@ -400,9 +409,14 @@ class Truth extends Maintenance {
         foreach ($output->getLinkList(ParserOutputLinkTypes::CATEGORY) as $item) {
             $categories[] = [str_replace('_', ' ', $item['link']->getDBkey()), $item['sort']];
         }
+        $files = [];
+        foreach ($output->getLinkList(ParserOutputLinkTypes::MEDIA) as $item) {
+            $files[] = str_replace('_', ' ', $item['link']->getDBkey());
+        }
         $web = array_map('strval', array_keys($output->getExternalLinks()));
         return [
             'links' => $links, 'languages' => $languages, 'categories' => $categories, 'web' => $web,
+            'shown' => $files,
         ];
     }
 
@@ -439,6 +453,7 @@ class Truth extends Maintenance {
             $title->resetArticleID(count($pages));
             $links->addGoodLinkObjFromRow($title, $this->row($content, count($pages)));
         }
+        $this->makeFiles($case['files'] ?? []);
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
         $options->setTimestamp(self::TIME);
@@ -451,6 +466,50 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Makes the files of the case those of the wiki, which looks for a file in this store first.
+    private function makeFiles($files) {
+        $group = MediaWikiServices::getInstance()->getRepoGroup();
+        $store = (new ReflectionProperty(RepoGroup::class, 'cache'))->getValue($group);
+        $store->clear();
+        foreach ($files as $name => $one) {
+            $target = Title::makeTitle(NS_FILE, $one['name'] ?? $name);
+            $file = LocalFile::newFromRow($this->fileRow($target, $one), $this->repository($one));
+            $key = Title::makeTitle(NS_FILE, $name)->getDBkey();
+            if ($key !== $target->getDBkey()) {
+                $file->redirectedFrom($key);
+            }
+            $store->setField($key, '', $file);
+        }
+    }
+
+    private function repository($file) {
+        $local = MediaWikiServices::getInstance()->getRepoGroup()->getLocalRepo();
+        if ($file['repository'] === 'local') {
+            return $local;
+        }
+        return $this->shared ??= new LocalRepo([
+            'name' => 'shared', 'backend' => $local->getBackend(), 'transformVia404' => true,
+            'hashLevels' => 2, 'url' => 'https://upload.example.org/shared',
+        ]);
+    }
+
+    // What the wiki would read of a file that is there.
+    private function fileRow($title, $file) {
+        [$major, $minor] = explode('/', $file['mime']);
+        $languages = array_fill_keys($file['languages'] ?? [], 2);
+        $isDrawing = $minor === 'svg+xml';
+        $data = $isDrawing ? ['version' => 2, 'translations' => $languages] : [];
+        return (object)['img_name' => $title->getDBkey(), 'img_size' => 1000,
+            'img_width' => $file['width'], 'img_height' => $file['height'], 'img_bits' => 8,
+            'img_media_type' => $isDrawing ? 'DRAWING' : 'BITMAP',
+            'img_major_mime' => $major, 'img_minor_mime' => $minor,
+            'img_metadata' => json_encode(['data' => (object)$data]), 'img_sha1' => 'a',
+            'img_timestamp' => self::TIME, 'img_actor' => 0, 'img_user' => 0,
+            'img_user_text' => '192.0.2.1',
+            'img_description_text' => '', 'img_description_data' => null,
+            'img_description_cid' => 0];
     }
 
     // What the wiki would read of a page that is there.

@@ -1,14 +1,8 @@
 file	test	reason
 catAndLangLinks	PAGESINCATEGORY invalid title fatal (r33546 fix)	calls
-citeParserTests	<ref> in an ignored caption (T235656)	images
-citeParserTests	<references> after <gallery> (bug 6164)	images
-citeParserTests	T93580: 1. Templated <ref> inside block images	images
-citeParserTests	T93580: 2. <ref> inside inline images	images
-citeParserTests	T93580: 3. Templated <ref> inside inline images	images
 citeParserTests	{{REVISIONID}} on page with <ref> (bug 6299)	calls
 citeParserTests	{{REVISIONID}} on page without <ref> (bug 6299 sanity check)	calls
 definitionLists	Parser function inside dl-dt list should be tokenized correctly	calls
-definitionLists	Void elements without self-closing slash in definition lists	images
 extLinks	Extlink with templated url terminating chars	tags
 extTags	Extension tags in extension attributes: <indicator>	tags
 extTags	Extension tags in extension attributes: <pre>	tags
@@ -17,7 +11,6 @@ headings	1. Ensure sections in extensions are ignored + TOC is inserted outside 
 headings	2. Ensure sections in extensions are ignored + TOC is inserted outside extensions	tags
 headings	3. Ensure sections in extensions are ignored + TOC is inserted outside extensions	tags
 headings	Header with space, plus and underscore as entity	anchors
-headings	T35845: Headings become cursive in TOC when they contain an image	images
 indentPre	4. Indent-Pre and extension tags	tags
 indicators	Decoding of HTML entities in indicator names for IDs (T104196)	tags
 indicators	Decoding of HTML entities in indicator names for IDs (unambiguous) (T104196)	tags
@@ -73,193 +66,18 @@ magicWords	Parser Function: {{REVISIONMONTH:{{PAGENAME}}}} on latest revision	ca
 magicWords	Parser Function: {{REVISIONMONTH}} on latest revision	calls
 magicWords	Parser Function: {{REVISIONYEAR:{{PAGENAME}}}} on latest revision	calls
 magicWords	Parser functions with interwiki titles (T355706)	calls
-media	"border", "frameless" and "class" attributes on an image.	images
-media	1. Block image with individual attributes from templates	images
-media	1. Treebuilder fixup of formatting elt	images
-media	2. Block Image with individual attributes from templates	images
-media	2. Treebuilder fixup of formatting elt	images
-media	3. Inline image with individual attributes from templates	images
-media	3. Treebuilder fixup of formatting elt	images
-media	4. Treebuilder fixup of formatting elt: formatting tags around captionless images	images
-media	Allow empty links in image captions (T62753)	images
-media	Alt image option should handle most kinds of wikitext without barfing	images
-media	Ampersand in alt attribute (T206940)	images
-media	Ampersand in link attribute (edited html, no data-parsoid) (T206940)	images
 media	Bad images - T18039: text after bad image disappears	images
 media	Bad images - basic functionality	images
 media	Bad images - in gallery	images
 media	Bad images - manualthumb	images
-media	Broken block media with a caption	images
-media	Broken block media with a caption and an alt	images
-media	Broken image links with HTML captions (T41700)	images
-media	Broken image links with empty alt	images
-media	Broken inline media with a caption	images
-media	Broken inline media with a caption and an alt	images
-media	Broken media gets category	images
 media	Broken media with frame and frameless formats	images
-media	Centre-aligned image	images
-media	Collect media metadata	images
-media	Collect media metadata for missing files and media links	images
-media	Custom class	images
-media	Custom class in gallery	images
-media	Entities in file name and attributes	images
-media	Entities in media filenames	images
-media	Escape HTML special chars in image alt text	images
-media	File containing double quotes and spaces	images
-media	File containing single quotes	images
-media	File in formatting element violating content model	images
-media	File in formatting element violating content model, figcaption content	images
-media	File in formatting element violating content model, multiple open	images
-media	File in link scenarios	images
-media	File in table pipe precedence	images
-media	File with caption with pipe in extension tag attribute	images
-media	File with link to page section	images
-media	File with table in caption with extra table attribute spaces	images
-media	Filename with amp symbol in gallery	images
-media	Files with case sensitive media options	images
-media	Format option in gallery - T214601	images
-media	Fragment in media filename	images
-media	Frameless image caption with a free URL	images
-media	Free external link invading image caption	images
-media	Fuzz testing: image with bogus manual thumbnail	images
-media	Gallery	images
-media	Gallery (with invalid units)	images
-media	Gallery (with namespace-less filenames)	images
-media	Gallery (with options, html)	images
-media	Gallery (with showfilename option)	images
-media	Gallery (without px units)	images
-media	Gallery in nolines mode	images
-media	Gallery in packed mode	images
-media	Gallery in packed mode with heights	images
-media	Gallery in packed-hover mode	images
-media	Gallery in packed-overlay mode	images
-media	Gallery in slideshow mode	images
-media	Gallery line with trailing closing square brackets	images
-media	Gallery line without file namespace	images
-media	Gallery override link with absolute external link (T36852)	images
-media	Gallery override link with malicious javascript (T36852)	images
-media	Gallery override link with wikilink (T36852)	images
-media	Gallery with class and style attributes	images
-media	Gallery with invalid title as link (T45964)	images
-media	Gallery with line not in the file namespace	images
-media	Gallery with link that has fragment	images
-media	Gallery with template inside caption	images
-media	Gallery with valid attributes	images
-media	Gallery with wikitext incl bogus HTML tag (T237318)	images
-media	Gallery with wikitext inside caption	images
-media	Gallery with wikitext inside gallery caption	images
-media	HTML entity prefix in link markup (T209236)	images
-media	Height-only media option	images
-media	Image caption containing another image	images
-media	Image caption with pipe entity	images
-media	Image link to nonexistent file (T3850 - good)	images
-media	Image with 'frame' first.	images
-media	Image with 'frameless' first.	images
-media	Image with 'thumb' first.	images
-media	Image with 'thumbnail=' first.	images
-media	Image with caption	images
-media	Image with caption, T55312 #1	images
-media	Image with caption, T55312 #2	images
-media	Image with caption, T55312 #3	images
-media	Image with empty attribute	images
-media	Image with empty link parameter	images
-media	Image with frame and link	images
-media	Image with frame and link and explicit alt	images
-media	Image with heading and horizontal rule in caption	images
-media	Image with link parameter (URL target) and unnamed parameter	images
-media	Image with link parameter (wiki target) and unnamed parameter	images
-media	Image with link parameter, URL target	images
-media	Image with link parameter, protocol-less URL target	images
-media	Image with link parameter, wiki target	images
-media	Image with link tails	images
-media	Image with link trail	images
-media	Image with multiple alignments -- use first (T50664)	images
-media	Image with multiple attributes from the same template	images
-media	Image with multiple captions -- only last one is accepted	images
-media	Image with multiple widths -- use last	images
 media	Image with page parameter	images
 media	Image with page parameter and invalid link	images
 media	Image with page parameter and link	images
 media	Image with page parameter and manualthumb	images
 media	Image with page parameter generated by a template	images
-media	Image with size specified with pxpx (T15500, T53628)	images
-media	Image with width attribute at different positions	images
-media	Image with wiki markup in implicit alt	images
-media	Image: "unspecified format" and border reduce	images
-media	Image: Invalid title as link	images
-media	Image: caption containing a newline	images
-media	Image: caption containing a table	images
-media	Image: caption containing leading space	images
-media	Image: empty alt attribute (T50924)	images
-media	Image: framed images are always unscaled.	images
-media	Image: frameless can reduce in size	images
-media	Image: manualthumb images are always unscaled.	images
-media	Image: thumbs reduce	images
-media	Image: unspecified format and border enlarge	images
-media	Images with the "|" character in the comment	images
-media	Inline gallery attributes are appended to the defaults	images
-media	Invalid image attributes (T64500)	images
-media	Italics markup in alt attribute (T206940)	images
-media	Italics markup in link attribute (T206940)	images
-media	Link media option with template with arguments	images
-media	Link with encoded pipe in alt option	images
-media	Magic links inside image captions (autolinked)	images
-media	Manually-specified thumbnail image	images
-media	Manually-specified thumbnail image (backwards compat)	images
-media	Manually-specified thumbnail image with explicit link and alt text	images
-media	Manually-specified thumbnail image with explicit link to url	images
-media	Manually-specified thumbnail image with explicit link to wiki page	images
-media	Manually-specified thumbnail image with explicit no link	images
-media	Media in wikilink	images
-media	Media with broken manualthumb	images
-media	Media with caption that would stringify to a valid media option	images
 media	Must render with default width larger than file width	images
-media	None-aligned image	images
-media	Nowiki markup in alt attribute (edited html, no data-parsoid) (T206940)	images
-media	Nowiki markup in link attribute (edited html, no data-parsoid) (T206940)	images
-media	Percent decode titles in the link option (T216003#7836261)	images
 media	Redirected image	images
-media	Right-aligned image	images
-media	Should not double decode the link option	images
-media	Simple image	images
-media	Simple image (using File: namespace, now canonical)	images
-media	Simple image redirect	images
-media	Special characters in embedded file links (T29679)	images
-media	T2499: Alt text should have &#1234;, not &amp;1234;	images
-media	T2648: Frameless image caption with a link	images
-media	T2648: Frameless image caption with a link (suffix)	images
-media	T2648: Frameless image caption with a piped interwiki link	images
-media	T2648: Frameless image caption with an interwiki link	images
-media	T3219 URL next to image (broken)	images
-media	T3219 URL next to image (good)	images
-media	T374311: Gallery with trailing px should not trigger double-px	images
-media	T374445: Non extlink in media caption	images
-media	T3887: A ISBN with a thumbnail	images
-media	T3887: A RFC with a thumbnail	images
-media	T3887: A mailto link with a thumbnail	images
-media	T5090: External links other than http: in image captions	images
-media	Table in figcaption nested in table	images
-media	Template with thumb image (with link in description)	images
-media	Thumbnail image caption with a free URL	images
-media	Thumbnail image caption with a free URL and explicit alt	images
-media	Thumbnail image with link parameter	images
-media	Thumbnail output	images
-media	Titles in unlinked images (T23454)	images
-media	Unlinked media in gallery	images
-media	Upright on different formats	images
-media	Various link types in alt and link options	images
-media	Vertical alignment classes	images
-media	Width + Height sized image (using px) (height is ignored)	images
-media	Width-sized image (using px, no following whitespace)	images
-media	Width-sized image (using px, with following whitespace - test regression from r39467)	images
-media	Width-sized image (using px, with preceding whitespace - test regression from r39467)	images
-mediaLinks	Media link	images
-mediaLinks	Media link redirect	images
-mediaLinks	Media link to nonexistent file (T3702)	images
-mediaLinks	Media link with multiple options	images
-mediaLinks	Media link with nasty text	images
-mediaLinks	Media link with nested wikilinks	images
-mediaLinks	Media link with text	images
 pWrapping	T386233: suppress <nowiki/> tags between extension tags	tags
 parserTests	Bcp47 parser function (examples from Template:BCP47)	calls
 parserTests	Bcp47 parser function (valid codes)	calls
@@ -324,10 +142,6 @@ preTags	Template pre: Table	tags
 preprocessor	Preprocessor precedence 12: broken language converter closed by brace.	tags
 sanitizer	Non-word characters are valid in extension tags (T19663)	tags
 tables	Multi-line extension tags should not interrupt table-cell parsing in the same row	tags
-tables	Multiline inline table line in file caption	images
-tables	Table lines with multiple newlines, spaces, comments embedded in file caption	images
 wikiLinks	Link syntax containing HTML entitles	anchors
 wikiLinks	Link syntax containing numeric character entities	anchors
-wikiLinks	Link with double quotes in title part (literal) and alternate part (interpreted)	images
 wikiLinks	Nonexistent special page link with fragment	special pages
-wikiLinks	percent-encoding and + signs in internal links (T28410)	images

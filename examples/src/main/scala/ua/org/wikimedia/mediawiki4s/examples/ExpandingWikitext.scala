@@ -88,6 +88,8 @@ object ExpandingWikitext:
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] = templates.ids(titles)
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         templates.filesExist(names)
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+        templates.files(names)
       override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
         val answers = for
           batch <- wiki.query.titles(titles).prop(Info()).batches.all
@@ -102,8 +104,8 @@ object ExpandingWikitext:
         answers.toMap
 
     val limits = Limits.Default
-    val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia)
+    val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia, wiki.site.fileRules)
     val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
     val shown = renderer.render(title, text, Instant.now())
     println(shown.html)
-    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(gallery)
+    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)

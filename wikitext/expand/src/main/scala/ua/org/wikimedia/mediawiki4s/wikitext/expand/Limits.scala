@@ -48,3 +48,14 @@ object Limits:
     unstripDepth = 20,
     unstripBytes = 5_000_000L
   )
+
+  /** For pages that MediaWiki cuts because they are long, as lists of many rows and pages of many
+    * galleries: some five to fifty times as much of everything but depth. A page made to do harm is
+    * still stopped, after more time and memory than with [[Default]].
+    */
+  val Large: Limits = Default.copy(
+    nodes = 5_000_000,
+    includeBytes = 10_485_760L,
+    expensive = 5_000,
+    unstripBytes = 50_000_000L
+  )

@@ -43,10 +43,10 @@ object ParserTestsSpec:
   private val Cases = 2159
   private val Viewed = 1735
 
-  /** `images`: a file or a gallery is shown. `tags`: a tag whose text only its extension reads, or
-    * `<pre format="wikitext">`. `calls`: a call that needs the wiki. `special pages`: which there
-    * are. `anchors`: only the older form of an anchor is written. `magic links`: the name of a page
-    * holds one.
+  /** `images`: a gallery is shown, or a file as `DECISIONS.md` tells. `tags`: a tag whose text only
+    * its extension reads, or `<pre format="wikitext">`. `calls`: a call that needs the wiki.
+    * `special pages`: which there are. `anchors`: only the older form of an anchor is written.
+    * `magic links`: the name of a page holds one.
     */
   private val Reasons =
     Set("images", "tags", "calls", "special pages", "anchors", "magic links")

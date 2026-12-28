@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, Used}
 
 /** The HTML of a page and what the page tells beside it; an [[HtmlRenderer]] makes it. */
@@ -24,6 +24,10 @@ final class Rendered private[html] (
     val languageLinks: Vector[LanguageLink],
     /** The addresses outside the wiki, each once, as MediaWiki records them. */
     val webLinks: Vector[String],
+    /** The files that the page shows or leads to by `[[Media:…]]`, each once; of a redirect both
+      * its name and that of its target.
+      */
+    val files: Vector[FileName],
     /** MediaWiki's ids of the switches in the page: `notoc` for `__NOTOC__`. */
     val switches: Set[String],
     /** The title that the page shows for its own, `{{DISPLAYTITLE:…}}`. */

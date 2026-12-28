@@ -102,6 +102,8 @@ private[wikitext] object Notices:
     "rfcurl" -> "https://datatracker.ietf.org/doc/html/rfc$1",
     "pubmedurl" -> "//www.ncbi.nlm.nih.gov/pubmed/$1?dopt=Abstract",
     "red-link-title" -> "$1 (page does not exist)",
+    "thumbnail_error" -> "Error creating thumbnail: $1",
+    "thumbnail_invalid_params" -> "Invalid thumbnail parameters",
     "unstrip-depth-warning" -> "Unstrip depth limit exceeded ($1)",
     "unstrip-size-warning" -> "Unstrip size limit exceeded ($1)"
   )
