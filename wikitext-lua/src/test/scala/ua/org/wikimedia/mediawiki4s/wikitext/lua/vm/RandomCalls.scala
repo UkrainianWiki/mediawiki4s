@@ -4,6 +4,8 @@ import java.lang.Double as JDouble
 
 import scala.util.Random
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.NumberText
+
 /** Programs of random calls of Lua's libraries, which return what each gave. */
 final class RandomCalls(random: Random):
   import RandomCalls.*

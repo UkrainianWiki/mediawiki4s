@@ -3,12 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicInteger
 
-/** A value that takes memory. */
-private[mediawiki4s] abstract class Sized extends Value:
-  // scalafix:off DisableSyntax.var
-  /** The last [[Live]] that has found it. */
-  private[vm] var found = 0
-  // scalafix:on DisableSyntax.var
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaString, Sized, Value}
 
 /** Something of the host that holds what counts as the memory of the program. */
 private[lua] trait Holder:
@@ -26,7 +21,7 @@ private[lua] final class Live:
   private var values = 0L
 
   def add(value: Value): Unit = value match
-    case sized: Sized if sized.found != mark && sized.found != OfChunk =>
+    case sized: Sized if sized.found != mark && sized.found != Sized.OfChunk =>
       sized.found = mark
       waiting.add(sized): Unit
     case _ => ()
@@ -63,10 +58,5 @@ private[lua] object Live:
 
   /** What a value takes where it is held. */
   val ValueBytes: Long = 16
-
-  /** The mark of a text that stands in a chunk. Several machines may use it at once, and it is no
-    * more than the chunk's own text, so nobody counts it.
-    */
-  val OfChunk: Int = -1
 
   private val marks = AtomicInteger()

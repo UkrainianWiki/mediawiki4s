@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Arithmetic, LuaString, Nil, Value}
+
 /** The arguments of a function of the host, numbered from 1, with the messages of `lauxlib.c` for
   * those that it cannot take.
   */

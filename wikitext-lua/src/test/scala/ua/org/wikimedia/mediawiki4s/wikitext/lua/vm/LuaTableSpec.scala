@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 import scala.util.Random
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Num, Value}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

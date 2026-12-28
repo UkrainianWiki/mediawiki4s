@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 
 import java.util.Arrays
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaString, Raw}
+
 import Buffer.*
 
 /** A text that a function of the host is making, whose bytes count while it grows. */
