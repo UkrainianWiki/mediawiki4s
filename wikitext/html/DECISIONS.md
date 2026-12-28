@@ -46,7 +46,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   `<h2>` that was never closed keeps a blank before its text that MediaWiki leaves out when a template or an open `-{` hid the heading from it. Of 100,000
   random pages 18 differ, all by this.
 - **The place of the contents box is left out of the HTML**, as is the box; the headings are given as data, with their names.
-- **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there.
+- **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there. So whole
+  galleries are missing at the end of a page of some 4,500 pictures. `Limits.Large` shows them, and longer lists of rows, where a page need not be cut as the wiki cuts it.
 
 ## Links to pages, categories and other wikis
 
@@ -92,6 +93,10 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   it knows of files before it comes to the web. Of 40,000 random pages of pictures one differs by this, and one by the `<nowiki>` in a `<pre>` told above.
 - **Galleries** (`<gallery>`) are made of the same pictures. The line of a file that is not known stands in its box as its name is written, with `NoFile`. A gallery is as
   large as MediaWiki makes it without settings (120 pixels, `$wgGalleryOptions`), which no `siteinfo` tells; Wikimedia's wikis have the same.
+- **A picture that cannot be made** (`upright=-1`) has `thumbnail_invalid_params` alone as its words. MediaWiki puts them into `thumbnail_error`.
+- **A file whose width or height is 0** gets the words of a picture that cannot be made, or a picture of no height. MediaWiki links its page.
+- **The place of a file that is not known** is the whole page when the file stands in a footnote or in a caption of a gallery, and `NoFile` names the picture, not the other one that
+  `thumb=…` would show in its place.
 - **A heading in the caption of a gallery** (`Example.jpg|== a ==`) is told once in the title of its picture. MediaWiki tells it twice there, by the words of its link to edit the
   section. Of 12,000 random pages of galleries four differ, all by this.
 - **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
@@ -119,6 +124,6 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **`ParserTestsSpec` runs the 1,735 of 2,159** that show a page of an English wiki, those of its extension Cite with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
 - **1,589 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 14 show a page of a book or a picture by one of the gaps above, 63 have a tag that only an extension reads, 64 a call that
-  needs the wiki and is told as a problem.
+  needs the wiki and is told as a problem, and 5 have a reason of their own.
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.
