@@ -135,6 +135,8 @@ object BudgetView:
 
 ## Pull request B: spending during the year
 
+Tasks 10 to 13 were added while it was built, and what they decided is in [the design](../specs/2026-12-26-metrics-budget-design.md); signatures below that differ from the code are those of the first plan.
+
 ### Task 6: A table of expenses
 
 **Files:** Create `ExpenseTable.scala`, `Expenses.scala`; tests beside.
@@ -158,7 +160,7 @@ object ExpenseTable:
 
 **Files:** Create `Money.scala`; modify `Expenses.scala`, `Budget.scala` (`rates.tsv`, `expense-lines.tsv`, `moves.tsv`); tests.
 
-**Interfaces — Produces:** `Rates.convert(amount, currency, fund, day): Option[BigDecimal]`; `Move(date, fund, year, from, to, amount, reason)`; `Expenses.placed(rows, budget, pairs, rates): Placed`, a `Placed(spent: Map[LineKey, Vector[Spent]], unused: Vector[Unused], ways: Vector[WrittenWay], until: Option[LocalDate], repeated: Vector[Repeated])`, `Unused` with a reason of `NoLine`, `NoDate`, `NoAmount`, `OutsideFund`, `NoRate`.
+**Interfaces — Produces:** `Rates.convert(amount, currency, fund, day): Option[BigDecimal]`; `Move(date, fund, year, from, to, amount, reason)`; `Expenses.placed(tables, budget, pairs, choices, rates, today): PlacedExpenses`, with `Unused` for a reason of `NoLine`, `NoDate`, `NoAmount`, `OutsideFund`, `NoRate`.
 
 - [ ] **Step 1: failing tests:** 1250 XYZ at 12.5 → 100 USD; the row's own amount wins, then the month, then the year, else `NoRate`; a number that two lines have → asked, not placed; a pair of one year not used in another; the year of the date, and of the budget year's column; outside the fund's days → unused with its sum; two tables with equal rows → counted, told; one said to take the other's place → not.
 - [ ] **Steps 2 to 4.** **Step 5:** commit `Metrics bot: expenses by budget line`.
@@ -178,3 +180,27 @@ object ExpenseTable:
 
 - [ ] **Step 1: failing tests:** choosing a table and its columns with the proposals and examples; ways to write a line paired one by one, the likeliest first, none chosen by itself; the day that spent reaches beside the column always; unused rows by reason with number and sum; months and moves of an open line; a move entered and taken back, the focus kept; over budget in words and an icon; a year over with reported, and spent by a switch.
 - [ ] **Steps 2 to 4,** by eye as in Task 5. **Step 5:** commit `Metrics page: a year's spending`. **Step 6:** the documents; the whole suite; final review.
+
+### Task 10: Single payments, core and server
+
+A statement names no budget line, so a person puts each payment on one, once. `payments.tsv` keeps the choices by day, sum, currency, number of the document and order, never by the payee, the purpose or an account; a choice comes before what the table says; `GET api/budget/payments/{year}` is the one answer with single payments; a suggestion is that of the last payments to the same payee and never counts by itself.
+
+- [x] Tests first for newer and overlapping exports, equal payments, parts that do not add up, refunds, a payment without a rate, an older version of the file and a count that runs.
+
+### Task 11: Single payments, the screen
+
+`PaymentList.vue` in the place of the budget: lines and categories for one payment or many, divided payments, suggestions looked at before they are taken, undo of the last save, choices that count nowhere; by keyboard, at 400 px, with 1,500 payments.
+
+- [x] Tests first; then by eye, and with a mouse that is pressed and held.
+
+### Task 12: Categories, and a payment of two statements
+
+`categories.tsv`, the project's own list, and a category for each part, with totals that make exactly what was spent. A payment that is equal in both statements in day, sum, currency, number of the document and both accounts is counted once; where one of them is missing it is told and counted until one table takes the other's place.
+
+- [x] Tests first for categories in use, unknown keys, sums in cents, and equal rows within one table and over two.
+
+### Task 13: Both together
+
+Tasks 9 and 12 joined: the page asks for the two accounts, tells joined payments apart from those that may be the same, and names the funds of whose spending nothing is known.
+
+- [x] The whole suites, and the walk with two overlapping statements.

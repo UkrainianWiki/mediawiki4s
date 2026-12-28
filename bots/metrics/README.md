@@ -1190,7 +1190,7 @@ program will do: a bank's statement, or a report of the accounting program.
 |---|---|
 | the day of the payment | yes |
 | the sum | yes |
-| the currency | yes, or say that all are in one |
+| the currency | yes, or say that all are in one; its letters, such as `USD`, or its number, such as `840` |
 | the budget line: its number, such as `1.3.2`, or its name | no; without it you choose the lines on the page |
 | money received, the sum in the fund's currency, the fund, the year of the budget | when the table has them |
 | who was paid and for what, the tax number, the number of the document | no; these are for you, to know a payment again |
@@ -1201,13 +1201,16 @@ the page](#a-banks-statement-from-the-file-to-what-is-left). A table that you ke
 text**: as a number, `2.10` loses its zero and becomes `2.1`, and `1.3.2` may become a day.
 Where that may have happened, the page says so. Payments that no grant pays for stay empty.
 
+**A table without headings** has its columns named by letters, `A`, `B`. When the page asks which row has the headings, write `0`.
+
 Then the page may ask, and nothing is counted by a guess:
 
 - **Line names that the budget does not have.** Say once which line each is, and the bot knows it in every table.
 - **Rates**, when payments are in another currency than the fund: one for the year, or one for each month.
 - **Two tables with the same payments.** A payment that has the same day, sum, currency, number of the document and
   both accounts in two tables is counted once, and the page says how many there are. Of other payments that only look the
-  same nobody knows: both count until you say that the newer table takes the place of the other.
+  same nobody knows: both count until you say that the newer table takes the place of the other. The page warns of them at the
+  table, at the fund and beside each payment in the list.
 - **What a sum or a day means** when it can be read in two ways, such as `1.234`. Where the bot does not show what is
   in the column, since it may name people, it asks with an example that is made up, and says so.
 
@@ -1230,7 +1233,7 @@ file and the headings of its columns. The table itself stays in your folder, as 
 ### A bank's statement, from the file to what is left
 
 1. **Save the statement** from your bank as `.xlsx` or `.csv` into your project's folder, and add it as [above](#what-was-spent-during-the-year).
-   Choose the columns: the day, the sum, who was paid, for what, and the number of the document. With both accounts too,
+   Choose the columns: the day, the sum, and under *More columns* who was paid, for what, and the number of the document. With both accounts too,
    a payment that stands in two statements is counted once.
 2. The page says how many payments are on no line yet. Press **Put … payments on budget lines**. The list opens with
    those payments, the newest first, with whom you paid and for what.
