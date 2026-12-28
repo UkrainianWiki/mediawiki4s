@@ -18,16 +18,18 @@ The default `sbt test` runs the container scripts in their trace mode (`Containe
 
 ## CI
 
-Five jobs run on every pull request and on every push to `main`:
+Six jobs run on every pull request and on every push to `main`:
 
 - `private-strings` refuses personal data and local paths; see [Private strings](#private-strings).
 - `build` runs the commands a contributor runs locally, one step each, so the failing stage is
   visible: `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build files), `sbt Test/compile`,
-  `sbt test`; also the checks, tests and build of [the metrics bot's page](bots/metrics/web/README.md)
-  (`npm ci --ignore-scripts`, `npm run check`, `npm test`), the checks and tests of the monument
-  lists editor (`apps/monument-lists`, the same commands), and the bots' jars, which it starts. It
+  `sbt test`; also the bots' jars, which it starts. It
   uses no secrets, so it also runs for a pull request from a fork. A newer push to a pull request
   replaces its run; every push to `main` is verified.
+- `web` runs the checks and tests of [the metrics bot's page](bots/metrics/web/README.md)
+  (`npm ci --ignore-scripts`, `npm run check`, `npm test`) and of the monument lists editor
+  (`apps/monument-lists`, the same commands, and the build of its files for a wiki's page). It needs
+  no Scala, so it runs beside `build`.
 - `generated` regenerates the request classes with `sbt generateModules` and fails on any modified,
   added or deleted file; see [Generated code](#generated-code). It needs no container and no secret.
 - `smoke` publishes the artifacts locally and builds and runs `smoke/`, a consumer, on the build's
