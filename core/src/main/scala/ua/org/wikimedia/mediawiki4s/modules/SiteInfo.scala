@@ -220,7 +220,8 @@ object SiteInfo:
       maxuploadsize = long(g, "maxuploadsize"),
       minuploadchunksize = long(g, "minuploadchunksize").getOrElse(
         throw IllegalArgumentException("siteinfo general: 'minuploadchunksize' is missing")
-      )
+      ),
+      miserMode = bool(g, "misermode")
     )
 
   private def readNamespace(n: ujson.Obj): NamespaceInfo =

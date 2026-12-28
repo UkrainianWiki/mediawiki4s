@@ -41,12 +41,33 @@ final class HtmlRenderer(
 
   private val sheets = StyleSheets(rules.styles, StyleSheets.Most)
 
-  /** The HTML of `text`, the wikitext of the page `title`, as it is at the time `at`. */
+  /** The HTML of `text`, the wikitext of the page `title`, as it is at the time `at`. A page that
+    * asks for its `{{REVISIONID}}`, as most citations do, gets a [[Problem]]: the other form tells
+    * it.
+    */
   def render(title: PageTitle, text: String, at: Instant): Rendered =
+    rendered(title, text, at, None)
+
+  /** The same, of a text that is saved or not. */
+  def render(title: PageTitle, text: String, at: Instant, state: PageState): Rendered =
+    rendered(title, text, at, Some(state))
+
+  private def rendered(
+      title: PageTitle,
+      text: String,
+      at: Instant,
+      state: Option[PageState]
+  ): Rendered =
     val written = text.replace("\u0000", "")
     val name = PageTitle(Siblings.readFrom(title.value))
     val (expansion, tags) =
-      expander.expand(name, written, at, PageTags(_, expander.site, rules.references, sheets))
+      expander.expand(
+        name,
+        written,
+        at,
+        state,
+        PageTags(_, expander.site, rules.references, sheets)
+      )
     val page = PageRun(expander.site, rules, source, limits, name, expansion, tags, written.length)
     val led = page.links
     Rendered(

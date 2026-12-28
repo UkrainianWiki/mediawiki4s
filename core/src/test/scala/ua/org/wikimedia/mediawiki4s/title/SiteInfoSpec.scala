@@ -21,6 +21,10 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     site.general.mediaWikiVersion.get should be >= ((1, 43))
     site.general.maxuploadsize shouldBe Some(5368709120L)
     site.general.minuploadchunksize shouldBe 1024L
+    site.general.miserMode shouldBe false
+    val q = query()
+    q("general").obj("misermode") = true
+    modules.SiteInfo.read(q).general.miserMode shouldBe true
   }
 
   it should "need the general keys every MediaWiki from 1.35 sends, and name the missing one" in {

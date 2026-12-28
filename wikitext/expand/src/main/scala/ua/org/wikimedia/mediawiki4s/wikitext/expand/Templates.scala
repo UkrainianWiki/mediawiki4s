@@ -83,6 +83,17 @@ private[expand] final class Templates(
     notKnown += name
     throw Unsupported(Kind.PageNotKnown(name))
 
+  /** Whether nothing is asked any more for the newest revision of `title`. */
+  def isRead(title: Title): Boolean = answers.contains(titles.pageTitle(title))
+
+  /** The number of the newest revision of `title`, `None` when there is no such page. */
+  def revision(title: Title): Option[RevisionId] =
+    val name = titles.pageTitle(title)
+    answer(title) match
+      case Some(PageAnswer.Found(_, Some(id))) => Some(id)
+      case Some(PageAnswer.Missing)            => None
+      case _                                   => notKnownTo(name)
+
   /** What `{{title}}` puts in, a page called `name` (`Parser::getTemplateDom`). */
   def template(title: Title, name: PageTitle): Reached =
     reached.getOrElse(
