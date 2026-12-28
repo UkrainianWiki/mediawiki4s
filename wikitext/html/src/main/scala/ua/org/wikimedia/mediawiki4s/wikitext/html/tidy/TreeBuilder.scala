@@ -76,25 +76,12 @@ final private[tidy] class TreeBuilder(copies: Copies):
 
   /** Begins the formatted text again that was cut off. */
   def reconstruct(): Unit =
-    val closed = formatting.closed
-    if closed.nonEmpty && !isInFile && copies.make(closed.size) then
-      for element <- closed do formatting.replace(element, insert(element.tag, element.attributes))
-
-  /** The text of a file is not formatted by what stands around it (`RemexCompatBuilder`). */
-  private def isInFile: Boolean =
-    open.figure.exists: element =>
-      element.tag.name == "figure" &&
-        element.attributes.exists(one => one.name == "typeof" && OfFile.matches(one.value))
-
-  private object OfFile:
-    private val Word = "mw:File"
-    def matches(value: String): Boolean =
-      Iterator
-        .iterate(value.indexOf(Word))(at => value.indexOf(Word, at + 1))
-        .takeWhile(_ >= 0)
-        .exists(at => !isWord(value, at - 1) && !isWord(value, at + Word.length))
-    private def isWord(value: String, at: Int) =
-      value.lift(at).exists(one => one == '_' || (one <= 'z' && one.isLetterOrDigit))
+    // The list of what was cut off may be long, so it is made only for what is done with it.
+    if !copies.isExhausted && formatting.hasClosed && !open.figure.exists(_.isFile) then
+      val closed = formatting.closed
+      if copies.make(closed.size) then
+        for element <- closed do
+          formatting.replace(element, insert(element.tag, element.attributes))
 
   /** The end tag of an element that formats text: closes it, also when others that were opened in
     * it are open still (the adoption agency algorithm).

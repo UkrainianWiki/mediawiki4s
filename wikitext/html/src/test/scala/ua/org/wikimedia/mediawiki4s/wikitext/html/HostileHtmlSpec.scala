@@ -1,0 +1,93 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import scala.concurrent.duration.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
+
+/** Pages that want to get into a reader's browser what no page may have, or to take for ever. */
+class HostileHtmlSpec extends AnyFlatSpec with Matchers:
+
+  private def html(text: String): String =
+    HtmlCases.saved.ours(PageCase("", "Приклад", text, Map.empty), hasMagicLinks = true).html
+
+  "The check" should "find what must not be there" in {
+    for bad <- Vector(
+        "<script>a</script>",
+        "<b onclick=\"a\">b</b>",
+        "<a href=\"javascript:a\">b</a>",
+        "<a href=\" JavaScript:a\">b</a>",
+        "<a href=\"data:text/html,a\">b</a>",
+        "<b style=\"background:url(a)\">b</b>",
+        "<b style=\"width:expression(a)\">b</b>",
+        "<b style=\"background:\\75rl(a)\">b</b>",
+        "<b style=\"background:\\000075 rl(a)\">b</b>",
+        "<b style=\"background:u\\rl(a)\">b</b>",
+        "<b a=b>c</b>",
+        "a < b",
+        "<b title=\"a\"b\">c</b>",
+        "<b>a",
+        "<b><i>a</b></i>",
+        "\u007fa"
+      )
+    do withClue(bad)(HtmlCheck.faults(bad) should not be empty)
+    HtmlCheck.faults("<p class=\"a\">b<br /><a href=\"//a.b/c?d\">&lt;</a></p>") shouldBe empty
+  }
+
+  "No page" should "have a tag, an attribute or an address that the filter does not allow" in {
+    for text <- HostilePages.texts(seed = 9L, count = 10_000) do
+      withClue(s"$text\n")(HtmlCheck.faults(html(text)) shouldBe empty)
+  }
+
+  "The name of an attribute of #tag" should "be a name, whatever stands in it" in {
+    def pre(name: String) = html(s"{{#tag:pre|x|$name=1}}")
+    pre("data-<nowiki> onmouseover=alert(1) x</nowiki>") shouldBe "<pre>x</pre>"
+    pre("xmlns:<nowiki> onclick=a </nowiki>") shouldBe "<pre>x</pre>"
+    pre("data-a\"b") shouldBe "<pre>x</pre>"
+    pre("data-A") shouldBe "<pre data-a=\"1\">x</pre>"
+  }
+
+  private val manyFormats = (1 to 40_000).map(at => s"<b id=$at>").mkString
+
+  for (name, text) <- Vector(
+      "tags that begin again after each block" ->
+        ("<b>" * 66_667 + "<div></div>a" * 150_000),
+      "tags that would begin again in each paragraph" -> (manyFormats + "\n\na" * 400_000),
+      "tags cut off in the text of a file" ->
+        ("<p>" + manyFormats + "</p><figure typeof=\"mw:File\">" + "a<br>" * 250_000),
+      "a figure with a long type" ->
+        (s"<p><b></p><figure typeof=\"${"mw:Filea " * 100_000}\">" + "a<br>" * 200_000)
+    )
+  do
+    s"A page of 2 MB of $name" should "end within a minute" in {
+      Soon.within(60.seconds)(html(text).length) should be >= 0
+    }
+
+  for part <- Vector(
+      "<b>",
+      "[[",
+      "'",
+      "*",
+      "{|\n|",
+      "[http://",
+      "<div style=\"",
+      "__",
+      ";a:",
+      "&",
+      "{{",
+      "<ref>",
+      "== a ==\n",
+      "<li>",
+      "<table><b>",
+      "[[a|'''",
+      "\n:*#;",
+      "<!--",
+      "]]",
+      "-{"
+    )
+  do
+    s"A page of 2 MB of $part".replace("\n", "\\n") should "end within a minute" in {
+      Soon.within(60.seconds)(html(part * (2_000_000 / part.length)).length) should be >= 0
+    }

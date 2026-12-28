@@ -9,12 +9,19 @@ private[html] object Tidy:
   def tidied(html: String): String = tidied(html, identity)
 
   /** `html` repaired, with `ofText` made on each of its texts. */
-  def tidied(html: String, ofText: String => String): String =
-    HtmlWriter(tree(html), ofText).written
+  def tidied(html: String, ofText: String => String): String = repaired(html, ofText).html
+
+  /** The same, and whether the page is formatted to its end. */
+  def repaired(html: String, ofText: String => String): Repaired =
+    val copies = Copies(MostCopies)
+    val written = HtmlWriter(tree(html, copies), ofText).written
+    Repaired(written, !copies.isExhausted)
 
   /** The tree of `html`, in an element of its own. */
-  def tree(html: String): Element =
-    val builder = TreeBuilder(Copies(MostCopies))
+  def tree(html: String): Element = tree(html, Copies(MostCopies))
+
+  private def tree(html: String, copies: Copies): Element =
+    val builder = TreeBuilder(copies)
     val reader = Tables(builder, BodyTags(builder))
     HtmlTokens(html, reader).read()
     reader.finished()
@@ -22,3 +29,6 @@ private[html] object Tidy:
 
   /** More than any page needs that is not made to need them. */
   private val MostCopies = 200_000
+
+/** `isWhole` is `false` when formatted text began again so often that the rest was left without. */
+final private[html] case class Repaired(html: String, isWhole: Boolean)

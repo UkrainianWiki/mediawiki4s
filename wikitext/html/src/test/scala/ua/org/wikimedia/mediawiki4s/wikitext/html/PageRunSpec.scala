@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
 /** Pages that nobody writes but to make a reader of them slow, and what is not MediaWiki's. */
 class PageRunSpec extends AnyFlatSpec with Matchers:
 
-  private def run(text: String, pages: Map[String, String] = Map.empty): PageRun =
+  private def run(text: String, pages: Map[String, String] = Map.empty): Rendered =
     HtmlCases.saved.ours(PageCase("", "Приклад", text, pages), hasMagicLinks = false)
 
   private val Many = 100_000
@@ -44,9 +44,13 @@ class PageRunSpec extends AnyFlatSpec with Matchers:
     run("== a ==\n" * 200).headings.map(_.anchor).distinct.size shouldBe 200
   }
 
-  "The tag of an extension" should "show what the page has in it, as text" in {
+  "The tag of an extension" should "be shown as the page has it, as text" in {
     run("<gallery a=\"b\">'''a''' <b>c</b></gallery>").html shouldBe
-      "<p><span class=\"mw4s-unsupported\">'''a''' &lt;b&gt;c&lt;/b&gt;</span>\n</p>"
+      "<p><span class=\"mw4s-unsupported\">&lt;gallery a=\"b\"&gt;'''a''' " +
+      "&lt;b&gt;c&lt;/b&gt;&lt;/gallery&gt;</span>\n</p>"
+    run("a<ref name=\"b\" />").html shouldBe
+      "<p>a<span class=\"mw4s-unsupported\">&lt;ref name=\"b\" /&gt;</span>\n</p>"
+    run("{{#tag:ref|a<pre>b</pre><nowiki>c</nowiki>|name=d}}").html should not include "\u007f"
   }
 
   "Tags in one another" should "be put back only so deep" in {

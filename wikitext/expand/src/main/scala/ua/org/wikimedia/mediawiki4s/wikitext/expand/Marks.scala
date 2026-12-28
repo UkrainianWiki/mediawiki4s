@@ -122,10 +122,20 @@ private[wikitext] final class Marks private[expand] (
     else
       Mark.replaceAllIn(
         text,
-        mark =>
-          val held = tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark).map(Held.OfItem(_)))
-          Matcher.quoteReplacement(held.flatMap(put).getOrElse(mark.matched))
+        mark => Matcher.quoteReplacement(heldBy(mark).flatMap(put).getOrElse(mark.matched))
       )
+
+  /** What stands behind the marks in `text`, with the place of each. */
+  private[wikitext] def heldIn(text: String): Vector[(Int, Held)] =
+    if !text.contains(Prefix) then Vector.empty
+    else
+      Mark
+        .findAllMatchIn(text)
+        .flatMap(mark => heldBy(mark).map(mark.start -> _))
+        .toVector
+
+  private def heldBy(mark: Regex.Match): Option[Held] =
+    tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark).map(Held.OfItem(_)))
 
   private def itemOf(mark: Regex.Match): Option[String] =
     Option(mark.group("item")).flatMap(items.get)
@@ -160,7 +170,8 @@ private[wikitext] final class Marks private[expand] (
   private def nowiki(mark: Regex.Match): Option[String] =
     tagOf(mark).filter(_.name.equalsIgnoreCase("nowiki")).map(_.content.getOrElse(""))
 
-  private def source(tag: Tag): String =
+  /** `tag` as a page writes it; it may hold marks of other tags. */
+  def source(tag: Tag): String =
     val attributes = tag.attributes.map(attribute(_, _))
     val opening = s"<${tag.name}${tag.attributeText}${attributes.mkString}"
     tag.content.fold(s"$opening/>")(content => s"$opening>$content${tag.close}")

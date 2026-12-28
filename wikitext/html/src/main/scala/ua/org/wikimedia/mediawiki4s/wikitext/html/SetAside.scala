@@ -15,11 +15,15 @@ final private[html] class SetAside(
     attributes: AttributeFilter
 ):
 
-  private val core = CoreTags(attributes, marks.replaced(_)(_ => Some("")))
+  private val core = CoreTags(attributes, marks.replaced(_)(_ => Some("")), marks.source)
+  private val limitsPassed = mutable.LinkedHashSet.empty[String]
   private val made = mutable.HashMap.empty[Tag, TagHtml]
 
   /** How much has been put back. */
   private var bytes = 0L // scalafix:ok DisableSyntax.var
+
+  /** The limits that were passed, by their names in [[Limits]]. */
+  def passed: Vector[String] = limitsPassed.toVector
 
   /** `text` with all but the insides of `<nowiki>` put back. */
   def general(text: String): String = putBack(text, isLast = false, 0)
@@ -35,7 +39,7 @@ final private[html] class SetAside(
         .filter(_.isLast == isLast)
         .map: found =>
           if depth >= limits.unstripDepth then
-            notice("unstrip-depth-warning", limits.unstripDepth.toLong)
+            notice("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
           else if bytes > limits.unstripBytes then tooMuch
           else
             bytes += Escaping.bytes(found.html)
@@ -43,11 +47,12 @@ final private[html] class SetAside(
             else putBack(found.html, isLast, depth + 1)
 
   /** What is too much once stays so: nothing after that is measured. */
-  private def tooMuch: String = notice("unstrip-size-warning", limits.unstripBytes)
+  private def tooMuch: String = notice("unstrip-size-warning", limits.unstripBytes, "unstripBytes")
 
   private def htmlOf(held: Held): TagHtml = held match
     case Held.OfTag(tag)   => made.getOrElseUpdate(tag, core.html(tag))
     case Held.OfItem(html) => TagHtml(html, isLast = false)
 
-  private def notice(key: String, limit: Long): String =
+  private def notice(key: String, limit: Long, name: String): String =
+    limitsPassed += name
     s"<span class=\"error\">${notices.text(key, limit.toString)}</span>"

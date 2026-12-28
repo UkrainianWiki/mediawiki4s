@@ -32,10 +32,14 @@ private[html] object Headings:
     if text.indexOf('=') < 0 then text
     else
       Lines.foldLeft(text):
-        case (read, (level, line)) =>
+        case (read, (level, line)) if hasLine(read, "=" * level) =>
           line
             .matcher(read)
             .replaceAll: found =>
               Matcher.quoteReplacement(
                 s"<h$level $Mark>${trimmed(found.group(1))}</h$level>"
               )
+        case (read, _) => read
+
+  private def hasLine(text: String, opening: String): Boolean =
+    text.startsWith(opening) || text.contains(s"\n$opening")

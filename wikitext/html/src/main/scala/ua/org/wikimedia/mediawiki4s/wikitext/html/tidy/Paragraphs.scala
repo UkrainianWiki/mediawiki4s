@@ -94,6 +94,9 @@ final private[tidy] class Paragraphs(copies: Copies):
     * gives the copy of `node`: in a new paragraph, or outside of any.
     */
   private def split(node: Element, isInline: Boolean): Element =
+    if copies.isExhausted then node else cutAt(node, isInline)
+
+  private def cutAt(node: Element, isInline: Boolean): Element =
     val known = node.wrapping
     val outer = known.inParagraph.orElse(known.base)
     val cut = Iterator
@@ -176,11 +179,11 @@ final private[tidy] class Copies(most: Int):
 
   var left: Int = most // scalafix:ok DisableSyntax.var
 
-  /** Some were asked for that were not made. */
+  /** Some were asked for that were not made: from then on none are, and nobody looks how many. */
   var isExhausted: Boolean = false // scalafix:ok DisableSyntax.var
 
-  /** Whether `count` more may be made. */
+  /** Whether `count` more may be made, which only the first refusal tells. */
   def make(count: Int): Boolean =
-    val may = count <= left
+    val may = !isExhausted && count <= left
     if may then left -= count else isExhausted = true
     may

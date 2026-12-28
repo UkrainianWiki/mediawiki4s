@@ -27,7 +27,7 @@ final private[html] class FreeLinks(
 
   private val notices = Notices(site.messages)
   private val any = Pattern.compile(
-    s"<|(?<!$Letter)(?:(?<protocol>${protocols.absolute})(?<rest>${WebAddress.Rest})|" +
+    s"<|${protocols.startOf("RFC", "PMID", "ISBN")}(?<!$Letter)(?:(?<protocol>${protocols.absolute})(?<rest>${WebAddress.Rest})|" +
       s"(?<kind>RFC|PMID)$Blank++(?<number>[0-9]++)(?!$Letter)|" +
       s"ISBN$Blank++(?<isbn>(?:97[89]$Dash?)?(?:[0-9]$Dash?){9}[0-9Xx])(?!$Letter))"
   )

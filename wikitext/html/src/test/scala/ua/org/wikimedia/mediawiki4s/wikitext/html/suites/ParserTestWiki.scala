@@ -8,7 +8,7 @@ import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.PageRun
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, Rendered}
 
 /** The wiki of MediaWiki's tests of its parser, an English one with the settings of
   * `ParserTestRunner`.
@@ -81,16 +81,13 @@ object ParserTestWiki:
   /** The runner's own time. */
   private val Now = Instant.ofEpochSecond(123)
 
-  /** The page of `one` as this module makes it, and its text with the templates expanded. */
-  final case class Made(page: PageRun, expansion: Expansion)
-
-  def made(one: ParserTestCase): Made =
+  /** The page of `one` as this module makes it. */
+  def made(one: ParserTestCase): Rendered =
     val wiki = if one.options("subpage") then subpages else flat
     val articles = one.articles.map((name, text) => whole(wiki, name) -> text)
     val title = PageTitle(whole(wiki, one.title))
     val source = PageCase("", title.value, one.text, articles).source(wiki.site.syntax)
-    val expansion = Expander(wiki.site, source).expand(title, one.text, Now)
-    Made(PageRun(wiki.site, wiki.links, source, Limits.Default, title, expansion), expansion)
+    HtmlRenderer(wiki.site, wiki.links, source).render(title, one.text, Now)
 
   /** A title as the wiki writes it. */
   private def whole(wiki: Answers, name: String): String =

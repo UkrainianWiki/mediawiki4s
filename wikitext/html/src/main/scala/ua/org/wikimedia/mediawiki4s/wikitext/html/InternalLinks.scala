@@ -32,16 +32,19 @@ final private[html] class InternalLinks(
   private val isTalk = page.subject.ns != page.ns
   private val languages = mutable.LinkedHashMap.empty[String, LanguageLink]
   private val categories = mutable.LinkedHashMap.empty[CategoryName, PageCategory]
-  private val files = mutable.LinkedHashSet.empty[Kind]
+  private val files = mutable.LinkedHashSet.empty[Met]
 
   /** Where the page leads to, `web` the addresses outside the wiki. */
   def linksWith(web: Vector[String]): PageLinks =
     PageLinks(holders.pages, languages.values.toVector, categories.values.toVector, web)
 
   /** The files that the page shows. */
-  def problems: Vector[Kind] = files.toVector
+  def problems: Vector[Met] = files.toVector
 
-  def read(text: String): String =
+  def read(text: String): String = read(text, 0)
+
+  /** Reads `text`, whose first `[[` is the page's one of number `number`. */
+  private def read(text: String, number: Int): String =
     val first = text.indexOf(Open)
     if first < 0 then text
     else
@@ -50,16 +53,17 @@ final private[html] class InternalLinks(
       /** Reads the pieces from the one after the `[[` at `open` on. No file that begins before
         * `unclosed` ends before it.
         */
-      @tailrec def from(open: Int, unclosed: Int): Unit =
+      @tailrec def from(open: Int, unclosed: Int, number: Int): Unit =
         if open < text.length then
           val piece = Piece(text, open + Open.length)
-          val next = one(piece, unclosed, out)
-          from(next.at, next.unclosed)
-      from(first, 0)
+          val next = one(piece, unclosed, number, out)
+          val passed = opens(text, piece.end, next.at)
+          from(next.at, next.unclosed, number + 1 + passed)
+      from(first, 0, number)
       out.result
 
   /** Writes the link of `piece` to `out`, and tells where the next `[[` is to be read. */
-  private def one(piece: Piece, unclosed: Int, out: LinkBuffer): Next =
+  private def one(piece: Piece, unclosed: Int, number: Int, out: LinkBuffer): Next =
     val after = Next(piece.end, unclosed)
     linkOf(piece.text) match
       case None =>
@@ -69,7 +73,7 @@ final private[html] class InternalLinks(
       case Some(link) =>
         link.trail match
           case Some(trail) =>
-            closed(link, piece.text.dropRight(trail.length), trail, out)
+            closed(link, piece.text.dropRight(trail.length), trail, number, out)
             after
           case None if !link.isFile =>
             out += s"$Open${link.name}|${link.words}"
@@ -80,7 +84,7 @@ final private[html] class InternalLinks(
                 val whole = piece.source.substring(piece.start, end)
                 val words = link.words + piece.source.substring(piece.end, end)
                 val trail = piece.source.substring(end + Close.length, pieceEnd)
-                closed(link.copy(words = words), s"$whole$Close", trail, out)
+                closed(link.copy(words = words), s"$whole$Close", trail, number, out)
                 Next(pieceEnd, unclosed)
               case FileEnd.Never(before) =>
                 out += s"$Open${link.name}|${link.words}"
@@ -136,7 +140,13 @@ final private[html] class InternalLinks(
     if piece.start < unclosed then FileEnd.Never(unclosed) else from(piece.end)
 
   /** Writes a whole link, which the page has as `[[` and `written`, and the `trail` after it. */
-  private def closed(link: Link, written: String, trail: String, out: LinkBuffer): Unit =
+  private def closed(
+      link: Link,
+      written: String,
+      trail: String,
+      number: Int,
+      out: LinkBuffer
+  ): Unit =
     val title = link.title
     if link.isPlaced && isLanguage(title) then
       title.interwiki.foreach: prefix =>
@@ -151,15 +161,15 @@ final private[html] class InternalLinks(
       out.dropLines()
       out += trail
     else if link.isPlaced && isIn(title, Namespace.File) || isIn(title, Namespace.Media) then
-      files += Kind.NoFile(FileName(title.text.value))
+      files += Met(Kind.NoFile(FileName(title.text.value)), number)
       // What its caption leads to counts for the page.
-      if link.words.contains(Open) then read(link.words): Unit
+      if link.words.contains(Open) then read(link.words, number + 1): Unit
       out += setAside(CoreTags.unsupported(s"$Open$written"))
       out += trail
-    else placed(link, trail, out)
+    else placed(link, trail, number, out)
 
   /** The letters right after a link belong to its words. */
-  private def placed(link: Link, trail: String, out: LinkBuffer): Unit =
+  private def placed(link: Link, trail: String, number: Int, out: LinkBuffer): Unit =
     val title = link.title
     val (letters, rest) = trail.splitAt(rules.trailOf(trail))
     val own =
@@ -173,7 +183,7 @@ final private[html] class InternalLinks(
       val inside = out.takePrefix() + words
       val isSection = title.interwiki.isEmpty && title.text.value.isEmpty
       out += (if isSection then protocols.shielded(html.toPage(title, inside, Look.Plain))
-              else holders.add(title, inside))
+              else holders.add(title, inside, number))
     out += rest
 
   private def isIn(title: Title, namespace: Namespace): Boolean =
@@ -186,6 +196,13 @@ private[html] object InternalLinks:
 
   private val Open = "[["
   private val Close = "]]"
+
+  /** How many `[[` stand in `text` between two places. */
+  private def opens(text: String, from: Int, until: Int): Int =
+    @tailrec def count(at: Int, so: Int): Int =
+      val next = if at < until then text.indexOf(Open, at) else -1
+      if next < 0 || next >= until then so else count(next + Open.length, so + 1)
+    count(from, 0)
 
   /** A link as it is read.
     *

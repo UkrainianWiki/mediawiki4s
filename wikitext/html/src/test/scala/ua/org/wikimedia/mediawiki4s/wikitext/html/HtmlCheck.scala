@@ -1,0 +1,121 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import scala.annotation.tailrec
+import scala.util.matching.Regex
+
+/** Looks for what a page's HTML must not hold. It knows nothing of the module that wrote it: its
+  * lists are its own, and it takes nothing but what is written most strictly.
+  */
+object HtmlCheck:
+
+  private val Elements =
+    ("a abbr b bdi bdo big blockquote br caption center cite code data dd del dfn div dl dt em " +
+      "font h1 h2 h3 h4 h5 h6 hr i ins kbd li link mark meta ol p pre q rb rp rt rtc ruby s samp " +
+      "small span strike strong sub sup table tbody td th time tr tt u ul var wbr").split(' ').toSet
+
+  private val Void = Set("br", "hr", "wbr", "link", "meta")
+
+  private val Attributes =
+    ("abbr about align axis bgcolor border cellpadding cellspacing char charoff cite class clear " +
+      "color colspan compact content datatype datetime dir face frame headers height href id " +
+      "itemid itemprop itemref itemscope itemtype lang noshade nowrap property rel resource rev " +
+      "role rowspan rules scope size span start style summary title type typeof valign value " +
+      "width").split(' ').toSet
+
+  /** Those that a browser follows; `cite`, which none does, MediaWiki lets through as it is. */
+  private val Addresses = Set("href", "src", "resource", "itemid", "itemtype")
+
+  // format: off
+  private val Schemes = Set(
+    "http",
+    "https",
+    "ftp",
+    "ftps",
+    "ssh",
+    "sftp",
+    "irc",
+    "ircs",
+    "xmpp",
+    "sip",
+    "sips",
+    "gopher",
+    "telnet",
+    "nntp",
+    "worldwind",
+    "mailto",
+    "tel",
+    "sms",
+    "news",
+    "svn",
+    "git",
+    "mms",
+    "bitcoin",
+    "magnet",
+    "urn",
+    "geo",
+    "matrix",
+    "redis"
+  )
+  // format: on
+
+  private val Tag = "<(/?)([a-z][a-z0-9]*)((?: [a-zA-Z_][\\w:.\\-]*=\"[^\"<>]*\")*)( /)?>".r
+  private val Attribute = " ([a-zA-Z_][\\w:.\\-]*)=\"([^\"]*)\"".r
+  private val Bad = "(?i)expression|url\\s*\\(|javascript|-o-link|@import|image\\s*\\(".r
+
+  def faults(html: String): Vector[String] =
+    val tags = Tag.findAllMatchIn(html).toVector
+    val outside = Tag.replaceAllIn(html, "")
+    val loose =
+      Vector("<", ">", "\u007f", "\u0000").filter(outside.contains).map(one => s"loose $one")
+    val inTags = tags.flatMap: tag =>
+      val name = tag.group(2)
+      Option.unless(Elements(name))(s"<$name>").toVector ++
+        Attribute.findAllMatchIn(tag.group(3)).flatMap(one => attribute(one.group(1), one.group(2)))
+    loose ++ inTags ++ nesting(
+      tags.toList.map(tag =>
+        (tag.group(1) == "/", tag.group(2), tag.group(4) != null)
+      ), // scalafix:ok DisableSyntax.null
+      Nil
+    )
+
+  private def attribute(name: String, value: String): Option[String] =
+    val isKnown =
+      Attributes(name) || name.startsWith("aria-") || name.startsWith("data-")
+    val written = decoded(value).filter(_ > ' ').toLowerCase
+    val scheme = written.takeWhile(one => !"/?#".contains(one)).split(":", 2)
+    val isAddress = Addresses(name) && scheme.length == 2 && !Schemes(scheme.head)
+    val isStyle = name == "style" && Bad.findFirstIn(unescaped(decoded(value))).isDefined
+    Option.when(!isKnown || isAddress || isStyle)(s"$name=\"$value\"")
+
+  /** The codes with which a browser would read an address or a style. */
+  private def decoded(value: String): String =
+    val numbers = "&#(x?)([0-9a-fA-F]+);".r.replaceAllIn(
+      value,
+      code =>
+        val number = Integer.parseInt(code.group(2), if code.group(1).isEmpty then 10 else 16)
+        Regex.quoteReplacement(Character.toString(number))
+    )
+    numbers.replace("&colon;", ":").replace("&Tab;", "").replace("&NewLine;", "")
+
+  /** The characters that a style writes by a `\\`, as a browser reads them: `\\75 rl` is `url`. */
+  private def unescaped(style: String): String =
+    "\\\\(?:([0-9a-fA-F]{1,6})\\s?|(.))".r.replaceAllIn(
+      style,
+      code =>
+        val written = Option(code.group(1)).map(Integer.parseInt(_, 16)) match
+          case Some(number) if Character.isValidCodePoint(number) => Character.toString(number)
+          case Some(_)                                            => "?"
+          case None                                               => code.group(2)
+        Regex.quoteReplacement(written)
+    )
+
+  @tailrec private def nesting(
+      tags: List[(Boolean, String, Boolean)],
+      open: List[String]
+  ): Vector[String] = tags match
+    case Nil                                => open.toVector.map(one => s"open <$one>")
+    case (_, name, _) :: rest if Void(name) => nesting(rest, open)
+    case (_, name, true) :: _               => Vector(s"<$name />")
+    case (false, name, _) :: rest           => nesting(rest, name :: open)
+    case (true, name, _) :: rest if open.headOption.contains(name) => nesting(rest, open.tail)
+    case (true, name, _) :: _                                      => Vector(s"</$name>")

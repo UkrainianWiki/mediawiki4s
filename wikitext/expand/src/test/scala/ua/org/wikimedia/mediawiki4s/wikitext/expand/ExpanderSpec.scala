@@ -43,10 +43,14 @@ class ExpanderSpec extends AnyFlatSpec with Matchers:
     val expansion = expand("a{{A|{{A}}}}b{{{x|y}}}{{#nosuch}}", templates("A" -> "[{{{1|}}}]"))
     expansion.marked shouldBe "a[[]]by{{#nosuch}}"
     expansion.pieces shouldBe Vector(
-      Piece(Span(1, 12), Span(1, 5)),
-      Piece(Span(13, 22), Span(6, 7)),
-      Piece(Span(22, 33), Span(7, 18))
+      Piece(Span(1, 12), Span(1, 5), isExpanded = true),
+      Piece(Span(13, 22), Span(6, 7), isExpanded = true),
+      Piece(Span(22, 33), Span(7, 18), isExpanded = true)
     )
+  }
+
+  it should "tell which of them are not expanded" in {
+    expand("{{#invoke:A|b}}{{#if:a|b}}").pieces.map(_.isExpanded) shouldBe Vector(false, true)
   }
 
   it should "keep tags apart and write them out" in {

@@ -34,9 +34,11 @@ final case class Tag(
   * @param missing
   *   the pages that were called and are not there
   * @param askedFor
-  *   the pages of `#ifexist`, a file by its name with `Media:`
+  *   the pages of `#ifexist` and, for the HTML of a page, those that it has links to; a file by its
+  *   name with `Media:`
   * @param notKnown
-  *   the pages that the source did not know about, so that a call stayed as it is written
+  *   the pages that the source did not know about, so that a call stayed as it is written or a link
+  *   looks as one to a page that is there
   * @param readsTime
   *   whether the time was read
   */
@@ -49,9 +51,10 @@ final case class Used(
 )
 
 /** An outermost call or parameter of a page: `call` where it stands in the page, `result` where the
-  * text that it gave stands in [[Expansion.marked]].
+  * text that it gave stands in [[Expansion.marked]]. One that is not `isExpanded` stands there as
+  * it is written, for the reason that a [[Problem]] of the same place tells.
   */
-final case class Piece(call: Span, result: Span)
+final case class Piece(call: Span, result: Span, isExpanded: Boolean)
 
 /** A page with its templates expanded; an [[Expander]] makes it. */
 final class Expansion private[expand] (

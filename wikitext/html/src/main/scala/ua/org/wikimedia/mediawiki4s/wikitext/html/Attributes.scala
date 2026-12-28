@@ -26,7 +26,7 @@ private[html] object Attributes:
           val nameEnd = until(text, at + 1, char => isBetween(char) || char == '=')
           val (value, end) = valueAfter(text, nameEnd)
           val name = lowered(text.substring(at, nameEnd))
-          if Name.matches(name) then
+          if isName(name) then
             found.put(
               name,
               CharacterReferences.decoded(Blanks.trimmed(Spaces.replaceAllIn(value, " ")))
@@ -57,6 +57,9 @@ private[html] object Attributes:
 
   /** What stands between attributes and is in no name. */
   private def isBetween(char: Char): Boolean = isSpace(char) || char == '/' || char == '>'
+
+  /** Whether `text` may be the name of an attribute. */
+  def isName(text: String): Boolean = Name.matches(text)
 
   private val Name = """[:_\p{L}\p{N}][:_.\-\p{L}\p{N}]*+""".r
   private val Spaces = "[\t\r\n ]++".r

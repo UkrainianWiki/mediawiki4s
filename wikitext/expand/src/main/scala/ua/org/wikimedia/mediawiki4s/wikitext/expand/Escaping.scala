@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.util.regex.{Matcher, Pattern}
+import java.util.regex.Matcher
 
 /** Texts with the characters that mean something written as codes. */
 private[wikitext] object Escaping:
@@ -9,7 +9,7 @@ private[wikitext] object Escaping:
   /** Many texts put in place of others in one pass, the longest first, as PHP's `strtr` does. */
   final class Replacements(pairs: (String, String)*):
     private val byText = pairs.toMap
-    private val any = byText.keys.toVector.sortBy(-_.length).map(Pattern.quote).mkString("|").r
+    private val any = AnyOf(byText.keys.toVector.sortBy(-_.length)).r
 
     def in(text: String): String =
       if pairs.isEmpty then text

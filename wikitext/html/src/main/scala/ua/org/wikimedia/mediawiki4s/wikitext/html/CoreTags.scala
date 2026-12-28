@@ -12,9 +12,13 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Tag}
 final private[html] case class TagHtml(html: String, isLast: Boolean)
 
 /** The tags of MediaWiki itself, `<nowiki>` and `<pre>` (`ParserCoreTagHooks`). `withoutMarks`
-  * takes the marks out of an attribute.
+  * takes the marks out of an attribute, `source` gives a tag as it is written.
   */
-final private[html] class CoreTags(attributes: AttributeFilter, withoutMarks: String => String):
+final private[html] class CoreTags(
+    attributes: AttributeFilter,
+    withoutMarks: String => String,
+    source: Tag => String
+):
 
   import CoreTags.*
 
@@ -24,22 +28,28 @@ final private[html] class CoreTags(attributes: AttributeFilter, withoutMarks: St
       case "nowiki" =>
         TagHtml(InNowiki.in(content), true)
       case "pre" => TagHtml(preformatted(tag, content), false)
-      case _     => TagHtml(unsupported(content), false)
+      case _     => TagHtml(unsupported(source(tag)), true)
 
   private def preformatted(tag: Tag, content: String): String =
     val written = Attributes.read(tag.attributeText)
+    // A name that `#tag` gives was not read from the text of a tag: it may hold anything, a mark too.
     val added = tag.attributes
       .map(Attribute(_, _))
-      .filterNot(one => written.exists(_.name == one.name))
+      .filter(one => Attributes.isName(one.name) && !written.exists(_.name == one.name))
     val clean = (written ++ added).map(one => one.copy(value = withoutMarks(one.value)))
-    val allowed = HtmlAttributes.written(attributes.allowed(clean, "pre"))
+    val allowed = attributes
+      .allowed(clean, "pre")
+      .map(one => one.copy(name = Attributes.lowered(one.name)))
     val inside = escaped(withoutNowiki(content)).replace("\u0338", "&#x338;")
-    s"<pre$allowed>$inside</pre>"
+    s"<pre${HtmlAttributes.written(allowed)}>$inside</pre>"
 
 private[html] object CoreTags:
 
   /** The class of what stands for a tag that is not read. */
   val NotSupported: String = "mw4s-unsupported"
+
+  /** Whether the page has the HTML of the tag `name`. */
+  def isRead(name: String): Boolean = name == "nowiki" || name == "pre"
 
   /** What stands for `source`, wikitext that is not read. */
   def unsupported(source: String): String =

@@ -12,10 +12,15 @@ private[wikitext] final class Protocols(names: Vector[String]):
   val pattern: String = anyOf(names)
 
   /** The same but for `//`, by which an address goes on with the protocol of the page. */
-  def absolute: String = anyOf(names.filterNot(_ == "//"))
+  def absolute: String = anyOf(withScheme)
+
+  /** Looks ahead for a character by which one of [[absolute]] or of `others` begins. */
+  def startOf(others: String*): String = s"(?i:${AnyOf.startOf(withScheme ++ others)})"
+
+  private def withScheme: Vector[String] = names.filterNot(_ == "//")
 
   private def anyOf(some: Vector[String]): String =
-    if some.isEmpty then "(?!)" else s"(?i:${some.map(Pattern.quote).mkString("|")})"
+    s"(?i:${AnyOf(some)})"
 
   private val any: Regex = pattern.r
 

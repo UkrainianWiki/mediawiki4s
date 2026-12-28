@@ -34,23 +34,23 @@ class LinksSpec extends AnyFlatSpec with Matchers:
       text: String,
       source: PageSource = Knowing(),
       site: ExpansionSite = wiki.site
-  ): PageRun =
-    val title = PageTitle("Приклад")
-    val expansion = Expander(site, source).expand(title, text, wiki.at)
-    PageRun(site, wiki.links, source, Limits.Default, title, expansion)
+  ): Rendered =
+    HtmlRenderer(site, wiki.links, source).render(PageTitle("Приклад"), text, wiki.at)
+
+  private def kinds(page: Rendered): Vector[Problem.Kind] = page.problems.map(_.kind)
 
   "A page that the source does not know" should "be no red link" in {
     val page = rendered("[[Example page]]")
     page.html shouldBe
       "<p><a href=\"/wiki/Example_page\" title=\"Example page\">Example page</a>\n</p>"
-    page.problems shouldBe Vector(PageNotKnown(PageTitle("Example page")))
+    kinds(page) shouldBe Vector(PageNotKnown(PageTitle("Example page")))
   }
 
   "The links of a page" should "be asked for together, each page once" in {
     val source = Knowing(Map("A" -> LinkedPage.Page, "B" -> LinkedPage.Missing))
     val page = rendered("[[a]] [[A|b]] [[b#c]] [[#d]] [[Приклад]] [[de:E]] [[:de:F]]", source)
     page.html should include("redlink=1")
-    page.problems shouldBe empty
+    kinds(page) shouldBe empty
     source.asked.toVector shouldBe Vector(Vector("A", "B"))
   }
 
@@ -64,53 +64,53 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     val page = rendered("[[Special:Version|a]]")
     page.html should include(">a</a>")
     page.html should not include "class="
-    page.problems shouldBe Vector(SpecialPage("Version"))
+    kinds(page) shouldBe Vector(SpecialPage("Version"))
   }
 
   "A link to the page of a file" should "be blue for a file that has no page here" in {
     val source = Knowing(Map("Файл:A.jpg" -> LinkedPage.Missing), Map("A.jpg" -> true))
     val page = rendered("[[:Файл:a.jpg]]", source)
     page.html should (include("href=\"/wiki/") and not include "redlink")
-    page.problems shouldBe empty
+    kinds(page) shouldBe empty
   }
 
   it should "be a plain one and a problem when nobody knows about the file" in {
     val page = rendered("[[:Файл:a.jpg]]", Knowing(Map("Файл:A.jpg" -> LinkedPage.Missing)))
     page.html should not include "redlink"
-    page.problems shouldBe Vector(PageNotKnown(PageTitle("Файл:A.jpg")))
+    kinds(page) shouldBe Vector(PageNotKnown(PageTitle("Файл:A.jpg")))
   }
 
   "A link to a message that no page changes" should "be a plain one and a problem" in {
     val source = Knowing(Map("MediaWiki:Abc" -> LinkedPage.Missing))
     val page = rendered("[[MediaWiki:abc]]", source)
     page.html should not include "redlink"
-    page.problems shouldBe Vector(MessageNotKnown("abc"))
+    kinds(page) shouldBe Vector(MessageNotKnown("abc"))
     val known = wiki.site.copy(messages = wiki.site.messages + ("abc" -> "a"))
-    rendered("[[MediaWiki:abc]]", source, known).problems shouldBe empty
+    kinds(rendered("[[MediaWiki:abc]]", source, known)) shouldBe empty
   }
 
   "A file" should "be shown as it is written, be read no further, and be a problem" in {
     val page = rendered("a [[Файл:b.jpg|thumb|''c'' <b>d</b> [[E]] <nowiki>''f''</nowiki>]]ґ")
     page.html shouldBe "<p>a <span class=\"mw4s-unsupported\">[[Файл:b.jpg|thumb|''c'' " +
       "&lt;b&gt;d&lt;/b&gt; [[E]] ''f'']]</span>ґ\n</p>"
-    page.problems should contain(NoFile(FileName("B.jpg")))
+    kinds(page) should contain(NoFile(FileName("B.jpg")))
   }
 
   it should "still put its page in the categories of its caption" in {
     val page = rendered("[[Файл:a.jpg|b [[Категорія:C]] [[D]]]]", Knowing())
-    page.links.categories.map(_.name.value) shouldBe Vector("C")
-    page.links.pages.map(_.value) shouldBe Vector("D")
+    page.categories.map(_.name.value) shouldBe Vector("C")
+    page.links.map(_.value) shouldBe Vector("D")
   }
 
   it should "be a problem by its address too" in {
-    rendered("[[Медіа:a.jpg]]").problems shouldBe Vector(NoFile(FileName("A.jpg")))
+    kinds(rendered("[[Медіа:a.jpg]]")) shouldBe Vector(NoFile(FileName("A.jpg")))
   }
 
   "A wiki whose text for a page that is not there is not known" should "have the English one" in {
     val site = wiki.site.copy(messages = wiki.site.messages - "red-link-title")
     val page = rendered("[[A]]", Knowing(Map("A" -> LinkedPage.Missing)), site)
     page.html should include("title=\"A (page does not exist)\"")
-    page.problems shouldBe Vector(MessageNotKnown("red-link-title"))
+    kinds(page) shouldBe Vector(MessageNotKnown("red-link-title"))
   }
 
   "A page of a map" should "know the redirects of its wiki" in {
@@ -133,19 +133,17 @@ class LinksSpec extends AnyFlatSpec with Matchers:
 
   "An ISBN" should "lead to the wiki's page of sources of books, by its English name" in {
     val rules = wiki.links.copy(magicLinks = Set("ISBN"))
-    val title = PageTitle("Приклад")
-    val expansion =
-      Expander(wiki.site, Knowing()).expand(title, "ISBN 0-306&nbsp;40615x a", wiki.at)
-    val page = PageRun(wiki.site, rules, Knowing(), Limits.Default, title, expansion)
+    val page = HtmlRenderer(wiki.site, rules, Knowing())
+      .render(PageTitle("Приклад"), "ISBN 0-306&nbsp;40615x a", wiki.at)
     page.html should include("BookSources/030640615X\" class=\"internal mw-magiclink-isbn\">")
     page.html should include(">ISBN 0-306 40615x</a> a")
   }
 
   "A wiki that lets search engines follow its links" should "write no rel" in {
-    val title = PageTitle("Приклад")
-    val expansion = Expander(wiki.site, Knowing()).expand(title, "[http://example.org a]", wiki.at)
     def html(rules: LinkRules) =
-      PageRun(wiki.site, rules, Knowing(), Limits.Default, title, expansion).html
+      HtmlRenderer(wiki.site, rules, Knowing())
+        .render(PageTitle("Приклад"), "[http://example.org a]", wiki.at)
+        .html
     html(wiki.links.copy(noFollow = false)) should not include "rel="
     html(wiki.links.copy(noFollowNamespaces = Set(Namespace.Main))) should not include "rel="
     html(wiki.links) should include("rel=\"nofollow\"")
