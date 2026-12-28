@@ -1384,6 +1384,22 @@ describe('a new row with nothing in it', () => {
     expect(names(again.rows.value)).toEqual(['Old mill', 'Church', 'School'])
   })
 
+  test('that an older version kept with a move past it makes no move', async () => {
+    const { list, keys, storage } = await opened()
+    list.set(keys[0]!, 'name', 'Old mill')
+    const kept = JSON.parse(storage.getItem(key)!) as { changes: unknown[] }
+    const source = { kind: 'person' }
+    const old = [
+      { kind: 'add', after: 0, table: 0, values: [], source },
+      { kind: 'move', row: 0, after: 0, table: 0, source }
+    ]
+    storage.setItem(key, JSON.stringify({ ...kept, changes: old }))
+    const again = start(scripted(first(1, text)), storage)
+    await again.ready
+    expect(again.count.value).toBe(0)
+    expect(again.diff()).toBe(text)
+  })
+
   test('that another row was moved past makes no move', async () => {
     const { list, keys } = await opened()
     list.add(keys[0]!, 0)

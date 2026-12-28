@@ -70,6 +70,17 @@ describe('the window of the changes', () => {
     expect(hidden()).toBe(true)
   })
 
+  test('opens for an empty new row alone, with nothing to save', async () => {
+    const { list, review } = await opened()
+    list.add(list.rows.value[0]!.key, 0)
+    await settle()
+    await review()
+    expect(shownText()).toContain('1 new row is empty and will not be saved.')
+    expect(button('Save').disabled).toBe(true)
+    await press('Go to the row')
+    expect(dialog()).toBeNull()
+  })
+
   test('tells of a new row with nothing in it, and leads to it', async () => {
     const { list, change, review, editor } = await opened()
     await change()

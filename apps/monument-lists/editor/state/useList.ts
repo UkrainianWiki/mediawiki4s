@@ -66,6 +66,7 @@ import {
   restoreRow,
   setValue,
   withField,
+  settled,
   worthSaving,
   type Entry,
   type Sheet
@@ -772,7 +773,13 @@ export function useList(
     nextKey += page.rows.length
     const carried = reapplyGroups(sheet, read, config, written, newKey, saved)
     const { entries, pending, mends } = carried
-    put({ base: { ...carried.sheet, revision, read: page }, entries, pending, mends })
+    put({
+      base: { ...carried.sheet, revision, read: page },
+      // A kept move may have been past a row that is not there now.
+      entries: settled(carried.sheet, entries),
+      pending,
+      mends
+    })
     lost.value = [...before, ...carried.lost]
     origins = carried.origins
     versionsUnused.value = carried.versionsUnused

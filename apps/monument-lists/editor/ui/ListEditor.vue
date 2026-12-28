@@ -128,7 +128,8 @@ const {
   unapplied,
   storageFailed,
   versionsUnused,
-  canUndo
+  canUndo,
+  blank
 } = list
 
 const {
@@ -897,7 +898,7 @@ const found = computed(() => {
         ref="reviewButton"
         action="progressive"
         weight="primary"
-        :disabled="(readonly && !moved) || !reviewable"
+        :disabled="(readonly && !moved) || !(reviewable || blank.size > 0)"
         @click="reviewing = true"
       >
         {{ msg('review') }}

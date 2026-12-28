@@ -103,7 +103,7 @@ const orderOf = (sheet: Sheet, entries: Entry[]): string =>
  * it was taken past has moved or gone: written, it would put the row after itself. The removed rows
  * count where they stand, so that a row seen beyond one stays moved.
  */
-function settled(sheet: Sheet, entries: Entry[]): Entry[] {
+export function settled(sheet: Sheet, entries: Entry[]): Entry[] {
   const seen = (list: Entry[]): string =>
     JSON.stringify(layout(sheet, list, true).map(table => table.map(s => s.row ?? `+${s.entry.key}`)))
   const idle = entries.find(

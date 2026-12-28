@@ -629,6 +629,29 @@ describe('the name of a new row', () => {
       /\{\{Head\}\}\n\{\{Old row\s*\| ID = 9/
     ))
 
+  test('goes by the order that moved and removed rows leave', () => {
+    const p = readPage('{{Old row\n| ID = 1\n}}\n{{Row\n| ID = 2\n}}\n', both)
+    const by = (...changes: Change[]): string =>
+      applyChanges(p, changes, { rowTemplate: 'Other', order: [] })
+    const made = (after: Place): Change => ({
+      kind: 'add', after, table: 0, values: [['ID', '9']], source
+    })
+    const moved = (row: number, after: Place): Change => ({
+      kind: 'move', row, after, table: 0, source
+    })
+    // Below the second row, which was moved to the start, and above it there.
+    expect(by(moved(1, 'start'), made('start'))).toBe(
+      '{{Row\n| ID = 2\n}}\n{{Row\n| ID = 9\n}}\n{{Old row\n| ID = 1\n}}\n'
+    )
+    expect(by(made('start'), moved(1, 'start'))).toContain('{{Row\n| ID = 9')
+    // At the end, after the first row, which was moved there.
+    expect(by(moved(0, 1), made(1))).toContain('{{Old row\n| ID = 9')
+    expect(by({ kind: 'delete', row: 0, source }, made(0))).toContain('{{Row\n| ID = 9')
+    expect(
+      by({ kind: 'delete', row: 0, source }, { kind: 'delete', row: 1, source }, made(1))
+    ).toContain('{{Row\n| ID = 9')
+  })
+
   test('on a page without rows is that of the configuration', () =>
     expect(added('{{Head}}\n|}\n', null)).toMatch(/\{\{Row\s*\| ID = 9/))
 })
