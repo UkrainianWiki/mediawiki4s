@@ -72,7 +72,19 @@ does for each of a page's `{{#invoke}}`s (3,500 in this list, with 80 tables eac
 
 ## Work and memory
 
-LIMITS
+The 23,563 pages were expanded with a part of the limits (1,000,000,000 steps and 50 MiB a page) to see which pass it:
+
+| with this part of both limits | pages over the work | pages over the memory |
+| --- | ---: | ---: |
+| a third | 0 | 0 |
+| a fifth | 0 | 13,517 |
+| a tenth | 1 | 13,516 |
+| a thirtieth | 41 | 13,516 |
+| a hundredth | 6,040 | 18,520 |
+
+The plan expected under a tenth. The work is, but for one page; the memory is not. Most articles load one large module of data and hold 11 to 14 MB. That is
+no fault of the counting: on 43 of the pages MediaWiki's own peak was 14 to 24 MB where the module needs a limit of 11 to 14 MB, and 0.5 to 4.4 MB where it
+needs 0.4 to 1.2 MB. C counts also what its garbage collector has not taken away yet (a decision). So a page near the limit passes here sooner than there.
 
 ## Doing it again
 
