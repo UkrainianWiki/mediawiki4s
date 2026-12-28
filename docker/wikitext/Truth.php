@@ -264,7 +264,12 @@ class Truth extends Maintenance {
         }
         $handler = MediaWikiServices::getInstance()->getContentHandlerFactory()
             ->getContentHandler('sanitized-css');
-        $status = $handler->sanitize(new TemplateStylesContent($case['css']));
+        try {
+            $status = $handler->sanitize(new TemplateStylesContent($case['css']));
+        } catch (InvalidArgumentException | UnexpectedValueException $thrown) {
+            // The page cannot be viewed then.
+            return ['filtered' => null, 'errors' => [['thrown', $thrown->getMessage()]]];
+        }
         $errors = array_map(static fn($found) => [$found->getKey(), ...array_map(
             static fn($value) => $value instanceof MessageParam ? $value->getValue() : $value,
             $found->getParams()
