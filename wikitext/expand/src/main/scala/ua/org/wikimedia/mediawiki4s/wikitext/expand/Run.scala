@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
+import java.util.IdentityHashMap
 
 import scala.collection.mutable
 
@@ -22,7 +23,8 @@ private[expand] final class Run(
     val pages: Templates,
     val limits: Limits,
     at: Instant,
-    scripting: Scripting
+    scripting: Scripting,
+    reader: TagReader
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -57,6 +59,12 @@ private[expand] final class Run(
       begun = Some(made)
       made
 
+  /** The tags of the page, as their reader has them. */
+  private lazy val tags = reader.begin(TagPage(this))
+
+  /** The calls that gave the tags, by the tags themselves: two may be equal. */
+  private val places = IdentityHashMap[Tag, Span]
+
   private val names = mutable.HashMap.empty[(String, Boolean), Called]
   private val problems = mutable.ArrayBuffer.empty[Problem]
   private val pieces = mutable.ArrayBuffer.empty[Piece]
@@ -79,6 +87,7 @@ private[expand] final class Run(
     call = Span(0, document.source.length)
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
+    tags.ended()
     val text = marks.writtenOut(marked)
     Expansion(
       site.syntax,
@@ -149,27 +158,49 @@ private[expand] final class Run(
     */
   def outermost(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
     val from = out.length
-    val (made, before) = (marks.size, facts)
-    val known = problems.size
     call = node.span
     isInCall = true
     val isWhole =
-      try
-        body
-        true
-      catch
-        case unsupported: Unsupported =>
-          out.setLength(from)
-          marks.cutTo(made)
-          begun.foreach(_.giveUp())
-          facts = before
-          problems.takeInPlace(known)
-          note(unsupported.kind)
-          out ++= node.span.in(source)
-          false
+      try attempt(node, source, out)(body)
       finally isInCall = false
     pieces += Piece(node.span, Span(from, out.length), isWhole)
     isWhole
+
+  /** The same for a call in a text that came up in the page, which is no piece of it. */
+  def attempt(node: Node, source: String, out: StringBuilder)(body: => Unit): Boolean =
+    val from = out.length
+    val (made, before) = (marks.size, facts)
+    val known = problems.size
+    val forget = tags.undo()
+    try
+      body
+      true
+    catch
+      case unsupported: Unsupported =>
+        out.setLength(from)
+        marks.cutTo(made)
+        forget()
+        begun.foreach(_.giveUp())
+        facts = before
+        problems.takeInPlace(known)
+        note(unsupported.kind)
+        out ++= node.span.in(source)
+        false
+
+  /** Tells the reader of `tag`, and whether it must be made again at each call. */
+  def reads(tag: Tag): Boolean =
+    places.put(tag, call): Unit
+    tags.read(tag)
+
+  /** Runs `body` for what stands in `tag`: its problems are those of the call that gave `tag`. */
+  def within[A](tag: Tag)(body: => A): A =
+    val (around, wasInCall) = (call, isInCall)
+    call = Option(places.get(tag)).getOrElse(call)
+    isInCall = true
+    try body
+    finally
+      call = around
+      isInCall = wasInCall
 
   /** Tells that what follows stands in `node` of the page, which is no call. */
   def outside(node: Node): Unit = call = node.span

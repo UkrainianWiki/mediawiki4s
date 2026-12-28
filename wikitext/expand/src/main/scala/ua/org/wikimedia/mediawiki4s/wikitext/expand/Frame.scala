@@ -46,6 +46,17 @@ private[expand] final class Frame private (
           walk(Iterator(node), out)
       out.toString
 
+  /** Expands a text that came up in the page, each of its outermost calls apart from the others. */
+  def apart(nodes: Vector[Node]): String =
+    run.counted:
+      val out = StringBuilder()
+      outsideHeadings(nodes).foreach:
+        case call: (Node.Template | Node.Parameter) =>
+          val before = kept.bare
+          if !run.attempt(call, source, out)(walk(Iterator(call), out)) then kept.bare = before
+        case node => walk(Iterator(node), out)
+      out.toString
+
   def expand(nodes: Iterator[Item]): String =
     expand(
       nodes,
@@ -119,7 +130,17 @@ private[expand] final class Frame private (
     // MediaWiki gives the notice of a limit that was passed at one of them in place of the tag.
     Vector(piece(name), attributes, close)
       .find(_.startsWith(ErrorStart))
-      .getOrElse(run.marks.add(Tag(name, attributes, Vector.empty, content, close)))
+      .getOrElse(markOf(Tag(name, attributes, Vector.empty, content, close)))
+
+  /** Keeps `tag`, tells its reader and gives its mark. */
+  def markOf(tag: Tag): String =
+    val added = run.marks.added(tag)
+    if run.reads(added.tag) then setVolatile()
+    added.mark
+
+  private def setVolatile(): Unit =
+    kept.isVolatile = true
+    caller.foreach(_.setVolatile())
 
   private def piece(text: String): String = run.counted(text)
 
@@ -197,14 +218,14 @@ private[expand] final class Frame private (
     caller.filter(_ => arguments.isEmpty) match
       case None        => text
       case Some(frame) =>
-        frame.keptBare(name)(text)
+        frame.keptBare(name)(text)(isOnce = kept.isVolatile)
 
   /** The text that `name` gives here without arguments. */
-  private def keptBare(name: PageTitle)(text: => String): String =
+  private def keptBare(name: PageTitle)(text: => String)(isOnce: => Boolean): String =
     kept.bare.getOrElse(
       name, {
         val expanded = text
-        kept.bare += name -> expanded
+        if !isOnce then kept.bare += name -> expanded
         expanded
       }
     )
@@ -242,6 +263,9 @@ private[expand] object Frame:
     /** The texts of templates called from here without arguments, by the names they are called by.
       */
     var bare: Map[PageTitle, String] = Map.empty // scalafix:ok DisableSyntax.var
+
+    /** Whether a tag was read that must be made again at each call of this frame's text. */
+    var isVolatile: Boolean = false // scalafix:ok DisableSyntax.var
 
   private val ErrorStart = "<span class=\"error\">"
 

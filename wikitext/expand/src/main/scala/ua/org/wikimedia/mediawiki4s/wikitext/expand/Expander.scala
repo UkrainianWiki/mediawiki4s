@@ -15,13 +15,20 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{Siblings, Wikitext}
   * @param scripting
   *   runs the modules that `{{#invoke:…}}` calls; with it `source` may be asked on another thread
   *   than the caller's, which waits meanwhile
+  * @param tags
+  *   is told of each tag while the page is expanded
   */
 final class Expander(
     wiki: ExpansionSite,
     source: PageSource,
     limits: Limits,
-    scripting: Scripting
+    scripting: Scripting,
+    tags: TagReader
 ):
+
+  /** One that tells nobody of the tags. */
+  def this(site: ExpansionSite, source: PageSource, limits: Limits, scripting: Scripting) =
+    this(site, source, limits, scripting, TagReader.None)
 
   /** One without modules. */
   def this(site: ExpansionSite, source: PageSource, limits: Limits) =
@@ -44,5 +51,5 @@ final class Expander(
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
     val pages = Templates(source, templates, site, titles)
-    val run = Run(site, page, titles, pages, limits, at, scripting)
+    val run = Run(site, page, titles, pages, limits, at, scripting, tags)
     scripting.expanding(run.expansion(Wikitext.parse(Siblings.readFrom(text), site.syntax)))

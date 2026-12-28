@@ -59,12 +59,14 @@ private[wikitext] final class Marks private[expand] (
       tag.attributes.iterator.map((name, value) => name.length.toLong + value.length).sum
 
   /** Keeps `tag`, with those in its attributes written out, and gives its mark. */
-  def add(tag: Tag): String =
+  def add(tag: Tag): String = added(tag).mark
+
+  def added(tag: Tag): Added =
     val whole =
       tag.copy(attributes = tag.attributes.map((name, value) => name -> writtenOut(value)))
     held += lengthOf(whole)
     made += whole
-    markOf(whole, made.size - 1)
+    Added(whole, markOf(whole, made.size - 1))
 
   /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. */
   def omitted(): String = item(OmittedNotice)
@@ -184,6 +186,9 @@ private[wikitext] object Marks:
     case OfItem(html: String)
 
   final case class Size(tags: Int, items: Int)
+
+  /** A tag as it is kept, and its mark. */
+  final case class Added(tag: Tag, mark: String)
 
   val Prefix: String = "\u007f'\"`UNIQ-"
   val Suffix: String = "-QINU`\"'\u007f"
