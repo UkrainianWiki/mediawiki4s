@@ -83,7 +83,7 @@ private[expand] final class Run(
   private var isInCall = false
   private var begun: Option[Scripts] = None
 
-  /** The messages of Cite whose own text is not known, each told once. */
+  /** The messages of extensions whose own text is not known, each told once. */
   private var lacking = Set.empty[String]
   // scalafix:on DisableSyntax.var
 
@@ -230,15 +230,15 @@ private[expand] final class Run(
     if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
     notices.text(key, values*)
 
-  /** The message `key` of Cite as wikitext, which may have calls in it. That the wiki's own is not
-    * known is told once.
+  /** The message `key` of an extension as wikitext, which may have calls in it. That the wiki's own
+    * is not known is told once.
     */
   def message(key: String, values: String*): String =
     val own = site.messages.get(key)
     if own.isEmpty && !lacking(key) then
       lacking += key
       note(Kind.MessageNotKnown(key))
-    Notices.filled(own.getOrElse(CiteMessages.English(key)), values*)
+    Notices.filled(own.getOrElse(Run.OfTags(key)), values*)
 
   /** The wiki's own word for `key`, `other` when it is not known. */
   def word(key: String, other: String): String =
@@ -313,6 +313,9 @@ private[expand] object Run:
   /** Texts from this length are worth keeping the number of their bytes, for so many of them. */
   private val LongText = 10_000
   private val LongKept = 8
+
+  /** The English messages of the extensions whose tags are read. */
+  private val OfTags = CiteMessages.English ++ StyleMessages.English
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255

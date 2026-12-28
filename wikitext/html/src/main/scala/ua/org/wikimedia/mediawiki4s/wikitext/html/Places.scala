@@ -94,8 +94,8 @@ final private[html] class Places(marks: Marks, marked: String, parts: Vector[Pie
       known: mutable.Map[Tag, Vector[Problem.Kind]]
   ): Vector[Problem.Kind] =
     held match
-      case Held.OfItem(_)  => Vector.empty
-      case Held.OfTag(tag) =>
+      case Held.OfItem(_, _) => Vector.empty
+      case Held.OfTag(tag)   =>
         val name = Attributes.lowered(tag.name)
         val own =
           if PageTags.isRead(name) then ofRead(tag)

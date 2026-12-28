@@ -18,7 +18,8 @@ final case class HtmlCase(
     headings: Vector[Heading],
     links: Recorded,
     hasMagicLinks: Boolean,
-    references: ReferenceRules
+    references: ReferenceRules,
+    styles: StyleRules
 )
 
 /** Where a page leads to: other pages, by their names in the order of the alphabet, pages in other
@@ -39,22 +40,27 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
   /** One for each set of templates and the wiki's settings. */
   private val renderers =
     mutable.HashMap.empty[
-      (Map[String, String], Map[FileName, FileFacts], Boolean, ReferenceRules),
+      (Map[String, String], Map[FileName, FileFacts], Boolean, ReferenceRules, StyleRules),
       HtmlRenderer
     ]
 
   /** With Cite's own settings. */
   def ours(page: PageCase, hasMagicLinks: Boolean): Rendered =
-    ours(page, hasMagicLinks, ReferenceRules.Default)
+    ours(page, hasMagicLinks, ReferenceRules.Default, StyleRules.Default)
 
-  def ours(page: PageCase, hasMagicLinks: Boolean, references: ReferenceRules): Rendered =
+  def ours(
+      page: PageCase,
+      hasMagicLinks: Boolean,
+      references: ReferenceRules,
+      styles: StyleRules
+  ): Rendered =
     val renderer = renderers.getOrElseUpdate(
-      (page.pages, page.files, hasMagicLinks, references), {
+      (page.pages, page.files, hasMagicLinks, references, styles), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
           wiki.site,
-          PageRules(rules, references, HtmlCases.Files),
+          PageRules(rules, references, HtmlCases.Files, styles),
           page.source(wiki.site.syntax)
         )
       }
@@ -62,7 +68,7 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
     renderer.render(PageTitle(page.title), page.text, wiki.at)
 
   def difference(one: HtmlCase): Option[String] =
-    val run = ours(one.page, one.hasMagicLinks, one.references)
+    val run = ours(one.page, one.hasMagicLinks, one.references, one.styles)
     if run.html != one.html then
       Some(s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n${one.html}\n--- ours\n${run.html}")
     else
@@ -102,7 +108,7 @@ object HtmlCases:
     * in footnotes.
     */
   private val OfTracking =
-    "Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -115,6 +121,9 @@ object HtmlCases:
 
   /** Pages of pictures. */
   lazy val pictures: HtmlCases = savedIn("html/files.jsonl")
+
+  /** Pages with styles of templates. */
+  lazy val styles: HtmlCases = savedIn("html/styles.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
@@ -133,6 +142,7 @@ object HtmlCases:
     // The wiki that gave the answers has no footnotes in parts, as Wikimedia's wikis have.
     val references =
       if isWikimedia then ReferenceRules.Wikimedia.copy(inParts = false) else ReferenceRules.Default
+    val styles = if isWikimedia then StyleRules.Wikimedia else StyleRules.Default
     val hasMagicLinks = json.obj.get("magicLinks").exists(_.bool)
     val written = json("categories").arr.filterNot(one => OfTracking.matches(one(0).str))
     // MediaWiki leaves its own marks in the keys.
@@ -147,7 +157,15 @@ object HtmlCases:
       json("web").arr.toVector.map(_.str).sorted,
       json("shown").arr.toVector.map(_.str).sorted
     )
-    HtmlCase(PageCase.of(json), json("html").str, headings, links, hasMagicLinks, references)
+    HtmlCase(
+      PageCase.of(json),
+      json("html").str,
+      headings,
+      links,
+      hasMagicLinks,
+      references,
+      styles
+    )
 
 /** `WritePages {seed} {count} {file} [footnotes|pictures|galleries]`: writes random pages for
   * `scripts/wikitext-truth.sh html`.

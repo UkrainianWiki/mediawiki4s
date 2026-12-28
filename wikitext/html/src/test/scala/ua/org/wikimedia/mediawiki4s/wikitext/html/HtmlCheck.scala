@@ -62,7 +62,24 @@ object HtmlCheck:
   private val Attribute = " ([a-zA-Z_][\\w:.\\-]*)=\"([^\"]*)\"".r
   private val Bad = "(?i)expression|url\\s*\\(|javascript|-o-link|@import|image\\s*\\(".r
 
+  /** A style as it may stand in a page, in exactly this form: what is in it may have no `</`. */
+  private val Style =
+    "<style data-mw-deduplicate=\"TemplateStyles:[^\"<>]*\">((?:[^<]|<(?![/!a-zA-Z]))*+)</style>".r
+  private val StyleLink =
+    "<link rel=\"mw-deduplicated-inline-style\" href=\"mw-data:TemplateStyles:[\\w%.~;@$!*(),/:+-]*\" />".r
+
+  /** What a style must not hold: other hosts, and what older browsers ran. */
+  private val BadStyle =
+    "(?i)expression\\s*\\(|javascript:|-o-link|behaviou?r\\s*:|@import|url\\((?!\"(?:https:)?//(?:upload|thumb)\\.wikimedia\\.org/)".r
+
   def faults(html: String): Vector[String] =
+    val styles = Style.findAllMatchIn(html).map(_.group(1)).toVector
+    val inStyles = styles
+      .flatMap(css => BadStyle.findFirstIn(css.replaceAll("\"(?:[^\"\\\\]|\\\\.)*+\"(?!\\))", "")))
+      .map(one => s"style $one")
+    inStyles ++ faultsBeside(StyleLink.replaceAllIn(Style.replaceAllIn(html, ""), ""))
+
+  private def faultsBeside(html: String): Vector[String] =
     val tags = Tag.findAllMatchIn(html).toVector
     val outside = Tag.replaceAllIn(html, "")
     val loose =

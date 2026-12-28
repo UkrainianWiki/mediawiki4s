@@ -21,7 +21,7 @@ private[wikitext] final class Marks private[expand] (
   private val made = mutable.ArrayBuffer.empty[Tag]
 
   /** What stands for no tag, by the number in its mark, in the order in which it was made. */
-  private val items = mutable.LinkedHashMap.empty[String, String]
+  private val items = mutable.LinkedHashMap.empty[String, Held.OfItem]
 
   // scalafix:off DisableSyntax.var
   /** How much has been written out. */
@@ -49,10 +49,14 @@ private[wikitext] final class Marks private[expand] (
   def cutTo(size: Size): Unit =
     held -= made.iterator.drop(size.tags).map(lengthOf).sum
     made.takeInPlace(size.tags)
-    items.keys.drop(size.items).toVector.flatMap(items.remove).foreach(held -= _.length)
+    items.keys.drop(size.items).toVector.flatMap(items.remove).foreach(held -= lengthOf(_))
 
   /** Whether `length` characters more may be held in tags. */
   def mayHold(length: Long): Boolean = held + length <= limits.mostText
+
+  /** What comes last may be one text in many places. */
+  private def lengthOf(item: Held.OfItem): Long =
+    if item.isLast then 0L else item.html.length.toLong
 
   private def lengthOf(tag: Tag): Long =
     tag.attributeText.length.toLong + tag.content.fold(0)(_.length) +
@@ -74,10 +78,15 @@ private[wikitext] final class Marks private[expand] (
   /** A mark that stands for `html`. Its number goes on from those of the tags, as MediaWiki's: its
     * length counts where the text is put in.
     */
-  def item(html: String): String =
+  def item(html: String): String = item(new Held.OfItem(html, isLast = false))
+
+  /** One for `html` that is put in only when all else is, so that no step reads it as wikitext. */
+  def lastItem(html: String): String = item(new Held.OfItem(html, isLast = true))
+
+  private def item(one: Held.OfItem): String =
     val number = (made.size + items.size).toString
-    items += number -> html
-    held += html.length
+    items += number -> one
+    held += lengthOf(one)
     s"$Prefix-item-$number-$Suffix"
 
   /** `text` with the tags written out in place of their marks. Like MediaWiki it stops at tags that
@@ -93,7 +102,7 @@ private[wikitext] final class Marks private[expand] (
         text,
         mark =>
           val written = tagOf(mark) match
-            case None                                    => itemOf(mark).getOrElse(mark.matched)
+            case None                                    => itemOf(mark).fold(mark.matched)(_.html)
             case Some(_) if depth >= limits.unstripDepth =>
               passed("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
             // What is over the limit once stays so: no tag after that is put together.
@@ -150,9 +159,9 @@ private[wikitext] final class Marks private[expand] (
         .toVector
 
   private def heldBy(mark: Regex.Match): Option[Held] =
-    tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark).map(Held.OfItem(_)))
+    tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark))
 
-  private def itemOf(mark: Regex.Match): Option[String] =
+  private def itemOf(mark: Regex.Match): Option[Held.OfItem] =
     Option(mark.group("item")).flatMap(items.get)
 
   private def markOf(tag: Tag, index: Int): String = f"$Prefix-${tag.name}-$index%08X$Suffix"
@@ -196,7 +205,7 @@ private[wikitext] object Marks:
   /** What a mark stands for: a tag, or HTML that MediaWiki or a module made. */
   enum Held:
     case OfTag(tag: Tag)
-    case OfItem(html: String)
+    case OfItem(html: String, isLast: Boolean)
 
   final case class Size(tags: Int, items: Int)
 

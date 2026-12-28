@@ -119,6 +119,20 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   ones that were read are taken back, whichever they are.
 - **`{{Cite web}}` stands as it is written** on wikis whose template asks for `{{REVISIONID}}` or `mw.site.interwikiMap`, which are not here yet. So most footnotes of articles do.
 
+## Styles of templates (`<templatestyles>`)
+
+- **The filter of style sheets** (`styles.StyleSheetFilter`) is written after css-sanitizer 6.2.1 and TemplateStyles of MediaWiki 1.47, and lets through nothing that they stop. It has its
+  own reader of CSS, since a library would neither give the places of the errors nor write the same text. In nested rules the errors may stand in another order, and a number that
+  PHP cannot hold may be written otherwise.
+- **Which addresses a style may ask for** is `StyleRules`: `Default` as the extension comes, `Wikimedia` as on its wikis. No `siteinfo` tells them.
+- **A page is a style sheet when its name ends in `.css`**, in any namespace, since a source does not tell the kind of a page. MediaWiki takes only pages whose kind is so set, by itself those in the namespace of
+  templates. Any other page is told as one of wikitext.
+- **What is wrong in a sheet** stands in a comment before it, as in MediaWiki. A `{{…}}` in a value of an error is not expanded there.
+- **A style in the words of a link to a page** stands there whole. MediaWiki leaves a mark of its own (`UNIQ…`) in its place.
+- **A sheet named by the wiki's own prefix** (`src="w:Template:A.css"` on that wiki) is refused as another wiki's. MediaWiki takes it.
+- **A renderer keeps the last 1,000 sheets** by their revisions, or by their text when the source tells no revision.
+- **The library `mw.ext.TemplateStyles`** of modules is not here: a module that asks for it stands as it is written, with the problem `NoLuaLibrary`.
+
 ## MediaWiki's own tests of its parser
 
 - **`ParserTestsSpec` runs the 1,735 of 2,159** that show a page of an English wiki, those of its extension Cite with them. The others are of another language, of something else than a page (a section, a

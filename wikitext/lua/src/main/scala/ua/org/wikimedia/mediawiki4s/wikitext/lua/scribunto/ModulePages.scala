@@ -28,9 +28,15 @@ private[lua] final class ModulePages(
   def called(name: String): Option[Title] =
     titles.nameOf(Module).flatMap(prefix => titles.readPlain(s"$prefix:$name"))
 
-  /** Whether `title` is of Lua: neither data nor what tells about a module. */
+  /** Whether `title` is a style sheet of templates, as the extension TemplateStyles tells it. */
+  def isStyles(title: Title): Boolean =
+    title.interwiki.isEmpty && (title.ns == Module || title.ns == Namespace.Template) &&
+      title.text.value.contains('/') && title.text.value.endsWith(".css")
+
+  /** Whether `title` is of Lua: neither data, styles nor what tells about a module. */
   def isModule(title: Title): Boolean =
     title.interwiki.isEmpty && title.ns == Module && !title.text.value.endsWith(JsonEnd) &&
+      !isStyles(title) &&
       !documentation.exists(_.matches(titles.format(title)))
 
   /** Whether `title` is of JSON. */

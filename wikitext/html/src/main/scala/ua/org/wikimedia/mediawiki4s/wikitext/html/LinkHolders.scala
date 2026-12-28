@@ -42,6 +42,13 @@ final private[html] class LinkHolders(
       val page = if title.ns == Namespace.Media then title.copy(ns = Namespace.File) else title
       named += titles.pageTitle(page): Unit
 
+  /** What `read` gives, whose links do not count among those of the page. */
+  def apart[A](read: => A): A =
+    val before = named.size
+    val made = read
+    named.drop(before).foreach(named.remove)
+    made
+
   /** The pages of this wiki that the links lead to. */
   def pages: Vector[PageTitle] = named.toVector
 

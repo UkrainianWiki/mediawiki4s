@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{
   HtmlRenderer,
   PageRules,
   ReferenceRules,
+  StyleRules,
   Rendered
 }
 
@@ -130,7 +131,7 @@ object ParserTestWiki:
     // The runner has them in columns, as Cite's own setting is.
     val references =
       ReferenceRules(one.settings.get(Responsive).forall(_ == "true"), inParts = false)
-    HtmlRenderer(site, PageRules(wiki.links, references, filesOf(one)), source)
+    HtmlRenderer(site, PageRules(wiki.links, references, filesOf(one), StyleRules.Default), source)
       .render(title, one.text, Now)
 
   private val Redirect = "#REDIRECT ?\\[\\[File:(.*)\\]\\]".r

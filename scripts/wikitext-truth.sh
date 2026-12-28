@@ -24,6 +24,7 @@
 #                                 has the wiki's files (Truth.php);
 #                                 "magicLinks":true in a line has RFC, PMID and ISBN link,
 #                                 and "wikimedia":true Wikimedia's settings of Cite
+#                                 and of TemplateStyles
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
@@ -198,6 +199,7 @@ start() {
 with_functions() {
   docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
 wfLoadExtension('ParserFunctions');
+wfLoadExtension('TemplateStyles');
 wfLoadExtension('SyntaxHighlight_GeSHi');
 wfLoadExtension('Scribunto');
 wfLoadExtension('cldr');

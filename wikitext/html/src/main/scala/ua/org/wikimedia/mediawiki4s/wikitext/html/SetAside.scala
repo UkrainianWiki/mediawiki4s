@@ -53,8 +53,8 @@ final private[html] class SetAside(
 
   /** What gives the HTML of `held`, when it is put back at this time. */
   private def htmlOf(held: Held, isLast: Boolean): Option[() => String] = held match
-    case Held.OfItem(html) => Option.unless(isLast)(() => html)
-    case Held.OfTag(tag)   =>
+    case Held.OfItem(html, comesLast) => Option.when(comesLast == isLast)(() => html)
+    case Held.OfTag(tag)              =>
       known(tag) match
         case Some(html) => Option.unless(isLast)(html)
         case None       =>

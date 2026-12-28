@@ -104,6 +104,16 @@ private[expand] final class Templates(
           case Some(target)                               => follow(target, name, redirects - 1)
           case None => Reached(name, Some(cache.read(name, text)))
 
+  /** What the source knows of the page `title`, `None` when it does not know about it. */
+  def answer(title: Title): Option[PageAnswer] =
+    val name = titles.pageTitle(title)
+    val known = answers.getOrElseUpdate(name, source.pages(Vector(name)).get(name))
+    known match
+      case Some(PageAnswer.Found(_, revision)) => pages(name) = revision
+      case Some(PageAnswer.Missing)            => missing += name
+      case None                                => notKnown += name
+    known
+
   /** The text of the page `title`, called `name`, a redirect's own too. */
   def source(title: Title, name: PageTitle): Option[String] = textOf(title, name)
 

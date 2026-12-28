@@ -111,6 +111,41 @@ class Truth extends Maintenance {
         'cite_link_label_group-lower-alpha', 'cite_link_label_group-upper-alpha',
         'cite_link_label_group-decimal', 'cite_link_label_group-lower-roman',
         'cite_link_label_group-upper-roman', 'cite_link_label_group-lower-greek',
+        'templatestyles-missing-src', 'templatestyles-invalid-src',
+        'templatestyles-invalid-wrapper', 'templatestyles-bad-src-missing',
+        'templatestyles-bad-src', 'templatestyles-errorcomment', 'templatestyles-size-exceeded',
+        'templatestyles-tag-injection', 'templatestyles-error-at-rule-block-not-allowed',
+        'templatestyles-error-at-rule-block-required', 'templatestyles-error-bad-character-in-url',
+        'templatestyles-error-bad-escape', 'templatestyles-error-bad-value-for-property',
+        'templatestyles-error-expected-at-rule', 'templatestyles-error-expected-colon',
+        'templatestyles-error-expected-declaration',
+        'templatestyles-error-expected-declaration-list', 'templatestyles-error-expected-eof',
+        'templatestyles-error-expected-ident', 'templatestyles-error-expected-page-margin-at-rule',
+        'templatestyles-error-expected-qualified-rule', 'templatestyles-error-expected-stylesheet',
+        'templatestyles-error-invalid-font-face-at-rule',
+        'templatestyles-error-invalid-font-feature-value',
+        'templatestyles-error-invalid-font-feature-value-declaration',
+        'templatestyles-error-invalid-font-feature-values-font-list',
+        'templatestyles-error-invalid-import-value', 'templatestyles-error-invalid-keyframe-name',
+        'templatestyles-error-invalid-media-query', 'templatestyles-error-invalid-namespace-value',
+        'templatestyles-error-invalid-page-margin-at-rule',
+        'templatestyles-error-invalid-page-rule-content',
+        'templatestyles-error-invalid-page-selector', 'templatestyles-error-invalid-selector-list',
+        'templatestyles-error-invalid-supports-condition', 'templatestyles-error-misordered-rule',
+        'templatestyles-error-missing-font-feature-values-font-list',
+        'templatestyles-error-missing-import-source', 'templatestyles-error-missing-keyframe-name',
+        'templatestyles-error-missing-namespace-value',
+        'templatestyles-error-missing-selector-list',
+        'templatestyles-error-missing-supports-condition',
+        'templatestyles-error-missing-value-for-property', 'templatestyles-error-newline-in-string',
+        'templatestyles-error-recursion-depth-exceeded', 'templatestyles-error-unclosed-comment',
+        'templatestyles-error-unclosed-string', 'templatestyles-error-unclosed-url',
+        'templatestyles-error-unexpected-eof', 'templatestyles-error-unexpected-eof-in-block',
+        'templatestyles-error-unexpected-eof-in-function',
+        'templatestyles-error-unexpected-eof-in-rule',
+        'templatestyles-error-unexpected-token-in-declaration-list',
+        'templatestyles-error-unrecognized-property', 'templatestyles-error-unrecognized-rule',
+        'content-model-sanitized-css', 'content-model-wikitext', 'size-kilobytes',
     ];
     // The steps of the parser that `passes` runs, with `blocks` and `rules`.
     private const PASSES = [
@@ -251,17 +286,21 @@ class Truth extends Maintenance {
     }
 
     // The addresses are chosen once in a process, so a line of the other kind has a new matcher.
-    private function styles($case) {
+    private function useStyleUrls($isWikimedia) {
         global $wgTemplateStylesAllowedUrls;
         static $standard = null;
         $standard ??= $wgTemplateStylesAllowedUrls;
-        $urls = empty($case['wikimedia']) ? $standard : self::WIKIMEDIA_STYLE_URLS;
+        $urls = $isWikimedia ? self::WIKIMEDIA_STYLE_URLS : $standard;
         if ($urls !== $wgTemplateStylesAllowedUrls) {
             $wgTemplateStylesAllowedUrls = $urls;
             $hooks = new ReflectionClass(TemplateStylesHooks::class);
             $hooks->setStaticPropertyValue('matcherFactory', null);
             $hooks->setStaticPropertyValue('sanitizers', []);
         }
+    }
+
+    private function styles($case) {
+        $this->useStyleUrls(!empty($case['wikimedia']));
         $handler = MediaWikiServices::getInstance()->getContentHandlerFactory()
             ->getContentHandler('sanitized-css');
         try {
@@ -426,6 +465,10 @@ class Truth extends Maintenance {
             $options->setOption($kind, $case['magicLinks'] ?? false);
         }
         $GLOBALS['wgCiteResponsiveReferences'] = !($case['wikimedia'] ?? false);
+        $this->useStyleUrls($case['wikimedia'] ?? false);
+        // Each page has a wiki of its own, whose revisions have the same numbers.
+        $styles = MediaWikiServices::getInstance()->get('TemplateStyles.ContentProvider');
+        (new ReflectionProperty($styles, 'cache'))->getValue($styles)->clear();
         $output = $this->parser->parse($case['text'], $title, $options);
         $headings = [];
         foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
