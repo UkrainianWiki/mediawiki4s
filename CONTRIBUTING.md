@@ -808,7 +808,7 @@ A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/pass
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
 `ParserTestsSpec` runs MediaWiki's own tests of its parser, those that show a page of an English wiki, downloaded once from Wikimedia's Gerrit at the commit of 1.47.1 and
-kept as the suites below are (`ParserTests`). A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
+kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
 that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 
 The tests of two other parsers, mwparserfromhell and Sweble, are run too (`TokenSuiteSpec`, `SwebleSuiteSpec`). Their

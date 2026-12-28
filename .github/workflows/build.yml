@@ -67,7 +67,7 @@ jobs:
         with:
           path: ~/.cache/mediawiki4s/pageviews/fonts
           key: popular-fonts-${{ hashFiles('bots/popular/core/src/main/scala/**/cards/Fonts.scala') }}
-      # The wikitext parser's specs run the tests of two other parsers, downloaded once into the
+      # The wikitext parser's specs run MediaWiki's tests and those of other parsers, downloaded once into the
       # cache folder; the pins live in SuiteFiles.scala
       - name: Wikitext suites
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

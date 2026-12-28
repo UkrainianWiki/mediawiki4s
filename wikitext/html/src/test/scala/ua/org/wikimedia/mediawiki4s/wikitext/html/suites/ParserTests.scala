@@ -1,12 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.suites
 
-import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
 
 import scala.collection.immutable.VectorMap
 
 import ua.org.wikimedia.mediawiki4s.wikitext.suites.SuiteFiles
-import ua.org.wikimedia.mediawiki4s.wikitext.suites.SuiteFiles.Suite
 
 /** A case of MediaWiki's own tests of its parser: the page `title` with `text` and the HTML that it
   * has. `articles` are the other pages of its wiki.
@@ -27,21 +25,9 @@ final case class ParserTestCase(
   */
 object ParserTests:
 
-  /** The folder at the tag 1.47.1. */
-  val Files: Suite = Suite(
-    name = "mediawiki-parser-tests",
-    version = "1.47.1",
-    archive = URI(
-      "https://gerrit.wikimedia.org/g/mediawiki/core/+archive/" +
-        "5ed4906769d591101b6a19812102b8bfdee50528/tests/parser.tar.gz"
-    ),
-    root = "",
-    sha256 = "8b42fc4bfd18b4ace240b4fe5ccf92401ab0eea2b51c23787a2d474930058018"
-  )
-
   lazy val cases: Vector[ParserTestCase] =
     SuiteFiles
-      .load(Files)
+      .load(SuiteFiles.MediaWiki)
       .toVector
       .filter((path, _) => path.endsWith(".txt"))
       .sortBy((path, _) => path)
