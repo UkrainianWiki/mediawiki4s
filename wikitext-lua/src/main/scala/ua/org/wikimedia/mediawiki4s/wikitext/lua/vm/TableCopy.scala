@@ -5,6 +5,8 @@ import java.util.IdentityHashMap
 import scala.annotation.tailrec
 import scala.util.control.NoStackTrace
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.Nil
+
 import TableCopy.*
 
 /** Copies a table with all that is in it as Scribunto's `mw.clone` does, step by step, so that the

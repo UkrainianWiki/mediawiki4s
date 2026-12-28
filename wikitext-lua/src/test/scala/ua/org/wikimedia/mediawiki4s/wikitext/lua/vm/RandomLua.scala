@@ -4,6 +4,15 @@ import java.lang.Double as JDouble
 
 import scala.util.Random
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{
+  Bool,
+  LuaString,
+  Nil,
+  Num,
+  NumberText,
+  Value
+}
+
 /** A random chunk of Lua, and the same done by the classes alone, without running Lua. */
 private[vm] final case class RandomChunk(lua: String, ours: () => Vector[String])
 

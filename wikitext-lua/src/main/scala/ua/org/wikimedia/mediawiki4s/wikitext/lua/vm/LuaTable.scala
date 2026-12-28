@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.vm
 import java.lang.Double as JDouble
 import java.util.Arrays
 
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
+
 import LuaTable.*
 
 /** A table with the layout of Lua 5.1's `ltable.c`, step by step, so that `pairs` and `#` give what
