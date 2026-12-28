@@ -21,6 +21,9 @@ private[mediawiki4s] final class LuaTable(meter: Meter, inArray: Int, inHash: In
   // scalafix:off DisableSyntax.var
   var metatable: Option[LuaTable] = None
 
+  /** Whether Lua's `getmetatable` tells of none: one that MediaWiki's table does not have. */
+  var hidesMetatable: Boolean = false
+
   private var array = NoValues
   private var keys = NoValues
   private var values = NoValues

@@ -55,7 +55,9 @@ trait PageSource:
   /** The JSON of tables of Commons, the pages `Data:…` there, for modules that read them
     * (`mw.ext.data.get`): `titles` are their names without that prefix, such as
     * `Example/Numbers.tab`. One the source does not know about is left out, and so is every one
-    * unless a source says otherwise.
+    * unless a source says otherwise. What a table's licence is called and where it is are messages
+    * of the wiki, `jsonconfig-license-name-CC0-1.0` and `jsonconfig-license-url-CC0-1.0` for one of
+    * them, which few modules read: [[ExpansionSite.messages]] may have them.
     */
   def data(@unused titles: Vector[TitleText]): Map[TitleText, PageAnswer] = Map.empty
 

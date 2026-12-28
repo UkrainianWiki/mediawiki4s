@@ -26,6 +26,7 @@ private[lua] final class TableCopy private (meter: Meter) extends Holder:
     table.metatable.foreach: metatable =>
       if Watched.exists(event => metatable.get(event) ne Nil) then throw NotPlain
       copy.metatable = Some(ofTable(metatable, depth))
+      copy.hidesMetatable = table.hidesMetatable
     val layout = table.layout()
     copy.begin(layout)
     @tailrec def walk(place: Int): Unit =

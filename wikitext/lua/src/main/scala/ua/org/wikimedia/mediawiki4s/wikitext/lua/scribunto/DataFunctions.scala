@@ -32,7 +32,8 @@ private[lua] final class DataFunctions(page: ScriptPage, exchange: Exchange):
       case _   =>
         val code = Utf8.repaired(exchange.string("get", call, Second))
         if code == AsItIs then None
-        else if LanguageTable.isValid(code) then Some(code)
+        else if LanguageTable.isValid(code) then
+          Some(LanguageTable.of(code).flatMap(_.now).getOrElse(code))
         else fail("bad argument #2 to \"get\" (not a valid language code)")
     exchange.parsing(name)
     val title = titleOf(Utf8.repaired(name))
@@ -67,6 +68,8 @@ private[lua] final class DataFunctions(page: ScriptPage, exchange: Exchange):
             written.foreach(word => set(licence, name, text(word)))
             Option.when(written.isEmpty)(name -> key)
           if unknown.nonEmpty then
+            // mw.loadData takes no table that has one
+            licence.hidesMetatable = true
             licence.metatable = Some(
               exchange.library(
                 "__index" -> (call =>

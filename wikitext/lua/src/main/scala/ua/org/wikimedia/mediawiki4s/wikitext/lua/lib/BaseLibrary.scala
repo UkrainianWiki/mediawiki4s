@@ -131,7 +131,11 @@ private[lua] object BaseLibrary:
     Array(table)
 
   private def getMetatable(arguments: Arguments): Array[Value] =
-    arguments.machine.metatable(arguments.any(1)) match
+    val value = arguments.any(1)
+    val isHidden = value match
+      case table: LuaTable => table.hidesMetatable
+      case _               => false
+    arguments.machine.metatable(value).filterNot(_ => isHidden) match
       case None        => Array(Nil)
       case Some(table) =>
         val shown = table.get(Events.Metatable)
@@ -146,6 +150,7 @@ private[lua] object BaseLibrary:
     if arguments.machine.metafield(table, Events.Metatable) ne Nil then
       arguments.fail("cannot change a protected metatable")
     table.metatable = metatable
+    table.hidesMetatable = false
     Array(table)
 
   private def unpack(arguments: Arguments): Array[Value] =

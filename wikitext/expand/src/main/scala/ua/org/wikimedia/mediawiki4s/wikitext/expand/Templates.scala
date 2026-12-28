@@ -44,8 +44,18 @@ private[expand] final class Templates(
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
 
+  /** The tables of Commons, by their names there: a page of the wiki may be called the same. */
+  private val tables = mutable.Map.empty[PageTitle, Option[RevisionId]]
+  private val missingTables = mutable.Set.empty[PageTitle]
+
   def used(readsTime: Boolean): Used =
-    Used(pages.toMap, missing.toSet, asked.keySet.toSet, notKnown.toSet, readsTime)
+    Used(
+      (tables ++ pages).toMap,
+      (missing ++ missingTables).toSet,
+      asked.keySet.toSet,
+      notKnown.toSet,
+      readsTime
+    )
 
   /** Whether `title` is there, when that is known already: also of one that was put in. */
   def known(title: Title): Option[Boolean] =
@@ -84,10 +94,10 @@ private[expand] final class Templates(
     val name = PageTitle(s"${Templates.Data}:${title.value}")
     source.data(Vector(title)).get(title) match
       case Some(PageAnswer.Found(text, revision)) =>
-        pages(name) = revision
+        tables(name) = revision
         Some(text)
       case Some(PageAnswer.Missing) =>
-        missing += name
+        missingTables += name
         None
       case None => notKnownTo(name)
 

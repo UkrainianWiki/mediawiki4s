@@ -336,10 +336,11 @@ A module gets the pages of the `PageSource` and the time of the expansion, and n
 `mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's rules of links and, when templates call modules, a `LuaModules`:
 
 ```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.Info
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{
   HtmlRenderer,
@@ -349,6 +350,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
+val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
 val pages = new PageSource:
   def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = templates.pages(titles)
   def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = templates.exist(titles)
@@ -357,6 +359,14 @@ val pages = new PageSource:
     templates.filesExist(names)
   override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
     templates.files(names)
+  override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
+    titles
+      .map: title =>
+        val table = commons.pages.text(PageTitle(s"Data:$title"))
+        title -> table.fold(PageAnswer.Missing)(page =>
+          PageAnswer.Found(page.content, Some(page.revId))
+        )
+      .toMap
   override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
     val answers = for
       batch <- wiki.query.titles(titles).prop(Info()).batches.all
@@ -378,12 +388,14 @@ val rules = PageRules(
   StyleRules.Wikimedia
 )
 val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
-val shown = renderer.render(title, text, Instant.now())
+// whether the text is that of a saved page, which most citations ask
+val state = wiki.pages.text(title).fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
+val shown = renderer.render(title, text, Instant.now(), state)
 println(shown.html)
 println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
 ```
 
-No page makes it fail. **Sound, video, books and TIFF pictures, and the tags of extensions but `<ref>`, `<references>`, `<gallery>` and `<templatestyles>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. It is asked for the files that the page shows in the same way (`files`: their sizes and kinds), and `FileRules` (`wiki.site.fileRules`) has the wiki's sizes and addresses of pictures. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. The style sheets of templates (`<templatestyles>`) are asked of the source as pages, and stand in the page with only what MediaWiki lets through; `StyleRules` has the addresses that they may ask for, `Wikimedia` those of its wikis. A page that is too long is cut where MediaWiki cuts it, with its words in the place; `Limits.Large` instead of `Limits.Default` shows long lists and pages of thousands of pictures whole. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
+No page makes it fail. Templates of citations, as `{{Cite web}}`, ask whether the page is saved (`{{REVISIONID}}`): without a `PageState` each of them is shown as it is written, with a problem. They also read a table of Commons, so they need `data`. **Sound, video, books and TIFF pictures, and the tags of extensions but `<ref>`, `<references>`, `<gallery>` and `<templatestyles>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. It is asked for the files that the page shows in the same way (`files`: their sizes and kinds), and `FileRules` (`wiki.site.fileRules`) has the wiki's sizes and addresses of pictures. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. The style sheets of templates (`<templatestyles>`) are asked of the source as pages, and stand in the page with only what MediaWiki lets through; `StyleRules` has the addresses that they may ask for, `Wikimedia` those of its wikis. A page that is too long is cut where MediaWiki cuts it, with its words in the place; `Limits.Large` instead of `Limits.Default` shows long lists and pages of thousands of pictures whole. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
 
 ## Page views
 

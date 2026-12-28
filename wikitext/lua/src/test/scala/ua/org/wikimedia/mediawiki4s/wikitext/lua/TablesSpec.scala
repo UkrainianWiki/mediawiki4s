@@ -20,9 +20,18 @@ class TablesSpec extends AnyFlatSpec with Matchers:
     "schema": {"fields": [{"name": "n", "type": "number"}]}, "data": [[1], [2]]}"""
 
   /** Knows `tables` and that there is no `Missing.tab`. */
-  private final class Tables(module: String, tables: Map[String, String]) extends PageSource:
+  private final class Tables(
+      module: String,
+      tables: Map[String, String],
+      data: String = "nil",
+      more: Map[String, String] = Map.empty
+  ) extends PageSource:
     val asked: AtomicInteger = AtomicInteger()
-    private val pages = PageSource.of(Map(PageTitle("Модуль:M") -> module))
+    private val pages = PageSource.of(
+      (more + ("Модуль:M" -> module) + ("Модуль:D" -> s"return $data")).map((name, text) =>
+        PageTitle(name) -> text
+      )
+    )
     export pages.{exist, pages}
     override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
       asked.addAndGet(titles.size): Unit
@@ -80,6 +89,34 @@ class TablesSpec extends AnyFlatSpec with Matchers:
     kinds(s"return $inEnglish.code") shouldBe empty
     kinds(s"return $inEnglish.url") shouldBe
       Vector(Kind.MessageNotKnown("jsonconfig-license-url-CC0-1.0"))
+  }
+
+  it should "be data for mw.loadData, though its licence is not known whole" in {
+    def read(of: String) =
+      val module = f(s"return mw.loadData('Модуль:D').$of")
+      val pages =
+        Tables(module, Map("Numbers.tab" -> Numbers), "mw.ext.data.get('Numbers.tab', 'en')")
+      expand(pages)
+    read("data[2][1]").text shouldBe "2"
+    read("license.url").problems.map(_.kind) shouldBe
+      Vector(Kind.MessageNotKnown("jsonconfig-license-url-CC0-1.0"))
+  }
+
+  it should "say nothing of a page of the wiki by the same name" in {
+    val asks = "tostring(mw.title.new('Data:Numbers.tab').exists)"
+    val module = f(s"local t = mw.ext.data.get('Numbers.tab') return $asks")
+    val done = expand(
+      Tables(module, Map("Numbers.tab" -> Numbers)),
+      "{{#invoke:M|f}}{{#ifexist:Data:Numbers.tab|yes|no}}"
+    )
+    done.text shouldBe "falseno"
+    done.used.pages.keySet should contain(PageTitle("Data:Numbers.tab"))
+    val here = Tables(
+      f("return tostring(mw.ext.data.get('Missing.tab'))"),
+      Map.empty,
+      more = Map("Data:Missing.tab" -> "a")
+    )
+    expand(here, "{{#invoke:M|f}}{{#ifexist:Data:Missing.tab|yes|no}}").text shouldBe "falseyes"
   }
 
   it should "not be there for a wiki without them" in {

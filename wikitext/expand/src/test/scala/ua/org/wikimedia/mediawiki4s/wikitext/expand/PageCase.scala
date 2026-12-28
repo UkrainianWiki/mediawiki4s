@@ -27,7 +27,9 @@ final case class PageCase(
   def source(syntax: WikiSyntax): PageSource = sourceOf(PageSource.of(_, syntax))
 
   private def sourceOf(make: Map[PageTitle, String] => PageSource): PageSource =
-    val texts = pages.map((name, text) => PageTitle(name) -> text)
+    // The tables of Commons are not pages of this wiki
+    val texts = pages.collect:
+      case (name, text) if !name.startsWith("Data:") => PageTitle(name) -> text
     val numbers = texts.keys.zipWithIndex.map((title, n) => title -> PageId(n + 1L)).toMap
     val source = make(texts)
     new PageSource:

@@ -81,10 +81,11 @@ object ExpandingWikitext:
       text: String
   ): Unit =
     import java.time.Instant
+    import ua.org.wikimedia.mediawiki4s.Wiki
     import ua.org.wikimedia.mediawiki4s.id.PageId
     import ua.org.wikimedia.mediawiki4s.modules.Info
     import ua.org.wikimedia.mediawiki4s.query.PageResult
-    import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+    import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
     import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
     import ua.org.wikimedia.mediawiki4s.wikitext.html.{
       HtmlRenderer,
@@ -94,6 +95,7 @@ object ExpandingWikitext:
     }
     import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
+    val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
     val pages = new PageSource:
       def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = templates.pages(titles)
       def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = templates.exist(titles)
@@ -102,6 +104,14 @@ object ExpandingWikitext:
         templates.filesExist(names)
       override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
         templates.files(names)
+      override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
+        titles
+          .map: title =>
+            val table = commons.pages.text(PageTitle(s"Data:$title"))
+            title -> table.fold(PageAnswer.Missing)(page =>
+              PageAnswer.Found(page.content, Some(page.revId))
+            )
+          .toMap
       override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
         val answers = for
           batch <- wiki.query.titles(titles).prop(Info()).batches.all
@@ -123,6 +133,8 @@ object ExpandingWikitext:
       StyleRules.Wikimedia
     )
     val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
-    val shown = renderer.render(title, text, Instant.now())
+    // whether the text is that of a saved page, which most citations ask
+    val state = wiki.pages.text(title).fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
+    val shown = renderer.render(title, text, Instant.now(), state)
     println(shown.html)
     println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
