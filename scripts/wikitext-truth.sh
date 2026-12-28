@@ -43,6 +43,8 @@
 #                                 modules of the cases.jsonl beside it
 #   save-languages {out.tsv}      writes the table of languages of mediawiki4s-wikitext-lua: what
 #                                 MediaWiki, with the extension cldr, knows of each (Languages.php)
+#   save-link-rules {out.jsonl}   writes the file of LinkRulesSpec: what each of MediaWiki's own languages takes
+#                                 into a link of the text beside it (LinkRules.php)
 # The texts are shared among 4 processes of the one container.
 # Exit status: 0 done; 2 a usage error; 3 refused before anything was started (an input that cannot
 # be read, no folder for the output, no docker); 1 any other failure. The output is written only
@@ -63,6 +65,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save-languages {out.tsv}" >&2
+  echo "       scripts/wikitext-truth.sh save-link-rules {out.jsonl}" >&2
   exit 2
 }
 
@@ -125,7 +128,7 @@ case "$COMMAND" in
     MORE="$PWD/wikitext/lua/src/test/resources/modules/cases.jsonl"
     readable "$MORE"
     ;;
-  save-languages)
+  save-languages | save-link-rules)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
     ;;
@@ -312,7 +315,18 @@ save_languages() {
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT" >&2
 }
 
+save_link_rules() {
+  start
+  docker cp -q docker/wikitext/LinkRules.php "$NAME:/tmp/LinkRules.php" ||
+    fail "LinkRules.php could not be copied into the container"
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php /tmp/LinkRules.php > "$WORK/out" ||
+    fail "MediaWiki did not tell of its rules of links"
+  publish
+  echo "wikitext-truth: saved $(texts "$OUT") rules of links to $OUT" >&2
+}
+
 case "$COMMAND" in
+  save-link-rules) save_link_rules ;;
   save-expansions | save-modules) save_expansions ;;
   save-languages) save_languages ;;
   save) save trees 3000 2000000 ;;

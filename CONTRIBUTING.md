@@ -800,6 +800,9 @@ scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md
 ```
 
+`LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
+`scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
+
 A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl` or `html/pages.jsonl` in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`; give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
