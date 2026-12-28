@@ -741,7 +741,8 @@ scripts/php-dates.sh zones                                     # writes the shor
 Pages that call modules are compared as the pages with templates are. A new case goes into
 `wikitext/lua/src/test/resources/modules/cases.jsonl` (made-up modules only). Scribunto is taken at one pinned commit, by
 `scripts/extension-source.sh`, both for the wiki that answers and for its Lua files in the module's resources, which are
-never edited by hand. The names of languages come from the extension `cldr`, pinned in the same script:
+never edited by hand. The names of languages come from the extension `cldr`, and the tables of Commons in the cases are read by the extension
+`JsonConfig`, both pinned in the same script:
 
 ```bash
 scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
