@@ -65,6 +65,29 @@ class TemplateStylesSpec extends AnyFlatSpec with Matchers:
     do render(Call, s"a{background:url($url)}").html should not include "example.org"
   }
 
+  it should "ask for no file by a path that leads out of the folder it may ask" in {
+    // A browser takes a tab and the end of a line out of an address before it reads the path
+    val folder = "https://upload.wikimedia.org/wikipedia/commons"
+    def html(path: String) = render(Call, s"a{background:url(\"$folder/$path\")}").html
+    html("a/x.png") should include(folder)
+    for path <- Vector("../x.png", ".\\9 ./x.png", ".\\a ./x.png", ".\\d ./x.png") do
+      withClue(path)(html(path) should not include folder)
+  }
+
+  it should "tell again what is not known of it when the first call with it is given up" in {
+    val unsaid = wiki.site.copy(messages = wiki.site.messages - "templatestyles-errorcomment")
+    val renderer = HtmlRenderer(
+      unsaid,
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+      OneSheet("a{b:c}", Some(RevisionId(7)))
+    )
+    def problems(text: String) =
+      renderer.render(PageTitle("Приклад"), text, wiki.at).problems.map(_.kind)
+    val notKnown = Problem.Kind.MessageNotKnown("templatestyles-errorcomment")
+    problems(Call) should contain(notKnown)
+    problems(s"{{#if:$Call{{NUMBEROFARTICLES}}|a}}$Call") should contain(notKnown)
+  }
+
   it should "be named by its text when nobody knows its revision" in {
     render(Call, ".a{color:red}", None).html should
       startWith("<style data-mw-deduplicate=\"TemplateStyles:b4fd9e9e6a6a3dc2b719685c76eb8372")
