@@ -9,6 +9,7 @@ import scala.util.Using
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{
+  HtmlCases,
   HtmlRenderer,
   PageRules,
   ReferenceRules,
@@ -102,7 +103,7 @@ object ParserTestWiki:
     // The runner has them in columns, as Cite's own setting is.
     val references =
       ReferenceRules(one.settings.get(Responsive).forall(_ == "true"), inParts = false)
-    HtmlRenderer(site, PageRules(wiki.links, references), source)
+    HtmlRenderer(site, PageRules(wiki.links, references, HtmlCases.Files), source)
       .render(title, one.text, Now)
 
   /** A title as the wiki writes it. */

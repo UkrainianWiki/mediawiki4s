@@ -5,8 +5,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.util.{HexFormat, Locale}
 
-import scala.annotation.unused
-
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 
 /** Where a wiki has its files and in which sizes it shows them. `wiki.site.fileRules` asks a wiki
@@ -40,13 +38,16 @@ final case class FileRules(
     * height are those of the picture in the page, and the address may be that of a larger one.
     * `None` for a file that is not shown as a picture or has no size, for one of a place that is
     * not in `repositories`, and for a width under 1. The original is given, stretched, for a photo
-    * that is asked wider than it is. A drawing with texts in several languages gets the address of
-    * its English one: `language` is not used yet.
+    * that is asked wider than it is.
+    *
+    * @param language
+    *   the language of the texts of a drawing, whether it has texts in it or not
+    *   (`FileFacts.hasTextsIn`); `en` when none is asked for
     */
   def thumbnail(
       file: FileFacts,
       asked: AskedSize,
-      @unused language: String
+      language: String
   ): Option[Thumbnail] =
     val width = asked.width.getOrElse:
       if asked.height.isDefined && file.kind == FileKind.Svg then largestDrawing.toLong
@@ -56,19 +57,34 @@ final case class FileRules(
       place <- repositories.get(file.repository)
       if file.kind != FileKind.Other && file.width > 0 && file.height >= 0 && box.width > 0
       shown = box.fitted(file)
-      url = address(place, file, shown.width)
-      twice = address(place, file, box.doubled.fitted(file).width)
+      prefix = prefixOf(file, language)
+      url = address(place, file, shown.width, prefix)
+      twice = address(place, file, box.doubled.fitted(file).width, prefix)
     yield Thumbnail(url, shown.width, shown.height, Option.when(twice != url)(twice))
 
+  /** The address of `file` itself, `None` for one of a place that is not in `repositories`. */
+  def original(file: FileFacts): Option[String] =
+    repositories.get(file.repository).map(place => s"${place.url}/${FileRules.path(file)}")
+
+  /** English is what every drawing has, so nothing tells it. */
+  private def prefixOf(file: FileFacts, language: String): String =
+    if file.kind != FileKind.Svg || language == FileRules.English then ""
+    else s"lang${language.toLowerCase(Locale.ROOT)}-"
+
   /** The address of the picture that is made for one `shown` pixels wide. */
-  private def address(place: FileRepository, file: FileFacts, shown: Long): String =
-    val name = file.name.value.replace(' ', '_')
-    val path = s"${FileRules.folders(name)}/${FileRules.encoded(name)}"
+  private def address(
+      place: FileRepository,
+      file: FileFacts,
+      shown: Long,
+      prefix: String
+  ): String =
+    val name = FileRules.nameOf(file)
+    val path = FileRules.path(file)
     val made = madeWidth(file, shown)
     if file.kind != FileKind.Svg && made >= file.width then s"${place.url}/$path"
     else
       val ending = if file.kind == FileKind.Svg then ".png" else ""
-      s"${place.thumbUrl}/$path/${made}px-${FileRules.encoded(nameInThumbnail(name))}$ending"
+      s"${place.thumbUrl}/$path/$prefix${made}px-${FileRules.encoded(nameInThumbnail(name))}$ending"
 
   // `ImageHandler::getSteppedThumbWidth`, `SvgHandler::normaliseParamsInternal`
   private def madeWidth(file: FileFacts, shown: Long): Long =
@@ -125,6 +141,9 @@ object FileRules:
   /** `abbrvThreshold` as MediaWiki comes. */
   val LongestName: Int = 255
 
+  /** The language of a drawing's texts when none is asked for. */
+  val English: String = "en"
+
   /** More is taken as so many: the numbers with which it is multiplied then stay whole ones. */
   private[title] val MostAsked = 1_000_000_000L
 
@@ -133,6 +152,13 @@ object FileRules:
     val whole = other * asked
     // Halves go up.
     if side == 0 then 0 else (whole + whole + side) / (side + side)
+
+  private def nameOf(file: FileFacts): String = file.name.value.replace(' ', '_')
+
+  /** Where `file` lies in its place. */
+  private def path(file: FileFacts): String =
+    val name = nameOf(file)
+    s"${folders(name)}/${encoded(name)}"
 
   /** The folders of a file by its name, as `a/a9`. */
   private def folders(name: String): String =

@@ -5,6 +5,7 @@ import java.util.IdentityHashMap
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.{PageFiles, Pictures}
 
 /** The steps that each text of a page goes through by itself, the page's own and those that its
   * tags have made (`Parser::internalParse`). What they find is the page's: the links of all texts
@@ -38,14 +39,34 @@ final private[html] class FirstSteps(
   val holders: LinkHolders = LinkHolders(site, rules.links, titles, source)
   private val protocols = Protocols(site.syntax.words.protocols)
   private val page = titles.parsed(title).getOrElse(Title(Namespace.Main, TitleText(title.value)))
-  private val internal =
-    InternalLinks(page, site, rules.links, protocols, titles, holders, marks.item)
   private val web = WebLinks(page, site, rules.links)
   private val external =
     ExternalLinks(protocols, web, Numbers.onPage(page, site.general.lang, _))
+  private val files = PageFiles(source, titles)
+  private val pictures =
+    val links = LinkHtml(site, rules.links, titles, holders.notices)
+    Pictures(rules.files, site, files, protocols, titles, holders, links, web, aside.all)
+  private val internal =
+    InternalLinks(
+      page,
+      site,
+      rules.links,
+      protocols,
+      titles,
+      holders,
+      pictures,
+      external.read,
+      marks.item
+    )
   private val free = FreeLinks(protocols, web, site, rules.links.magicLinks)
 
   private val htmlOfPassage = IdentityHashMap[Passage, String]
+
+  /** Asks at once about the files that `texts` seem to show. */
+  def askForFiles(texts: Vector[String]): Unit = files.ask(texts.flatMap(internal.filesIn))
+
+  /** `used` and what the links and the files of the texts read so far were asked for. */
+  def withUsed(used: Used): Used = files.withUsed(holders.withUsed(used))
 
   /** Where the texts read so far lead to. */
   def links: PageLinks = internal.linksWith(web.addresses)

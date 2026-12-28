@@ -7,7 +7,8 @@ import scala.io.Source
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
+import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Marks, PageCase}
 
 /** A page, and its HTML and its headings as MediaWiki gives them. */
@@ -21,13 +22,15 @@ final case class HtmlCase(
 )
 
 /** Where a page leads to: other pages, by their names in the order of the alphabet, pages in other
-  * languages, categories with their sort keys, and addresses in the order of the alphabet.
+  * languages, categories with their sort keys, addresses and the files that it shows in the order
+  * of the alphabet.
   */
 final case class Recorded(
     pages: Vector[String],
     languages: Vector[(String, String, String)],
     categories: Map[String, String],
-    web: Vector[String]
+    web: Vector[String],
+    files: Vector[String]
 )
 
 /** What `scripts/wikitext-truth.sh html` wrote: a wiki and its pages. */
@@ -35,7 +38,10 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
 
   /** One for each set of templates and the wiki's settings. */
   private val renderers =
-    mutable.HashMap.empty[(Map[String, String], Boolean, ReferenceRules), HtmlRenderer]
+    mutable.HashMap.empty[
+      (Map[String, String], Map[FileName, FileFacts], Boolean, ReferenceRules),
+      HtmlRenderer
+    ]
 
   /** With Cite's own settings. */
   def ours(page: PageCase, hasMagicLinks: Boolean): Rendered =
@@ -43,10 +49,14 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
 
   def ours(page: PageCase, hasMagicLinks: Boolean, references: ReferenceRules): Rendered =
     val renderer = renderers.getOrElseUpdate(
-      (page.pages, hasMagicLinks, references), {
+      (page.pages, page.files, hasMagicLinks, references), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
-        HtmlRenderer(wiki.site, PageRules(rules, references), page.source(wiki.site.syntax))
+        HtmlRenderer(
+          wiki.site,
+          PageRules(rules, references, HtmlCases.Files),
+          page.source(wiki.site.syntax)
+        )
       }
     )
     renderer.render(PageTitle(page.title), page.text, wiki.at)
@@ -65,10 +75,30 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
     page.links.map(_.value).sorted,
     page.languageLinks.map(one => (one.prefix, one.title.value, one.section.getOrElse(""))),
     page.categories.map(one => one.name.value -> one.sortKey.getOrElse("")).toMap,
-    page.webLinks.sorted
+    page.webLinks.sorted,
+    page.files.map(_.value).sorted
   )
 
 object HtmlCases:
+
+  /** The settings of the wiki of `scripts/wikitext-truth.sh`. Its page for uploads has a name in
+    * the wiki's language.
+    */
+  val Files: FileRules = FileRules(
+    Vector("local", "shared")
+      .map: name =>
+        val url = s"https://upload.example.org/$name"
+        name -> FileRepository(url, s"$url/thumb")
+      .toMap,
+    defaultWidth = 250,
+    widths = Vector.empty,
+    FileRules.LargestDrawing,
+    FileRules.LongestName,
+    Some(
+      "/w/index.php?title=%D0%A1%D0%BF%D0%B5%D1%86%D1%96%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0:" +
+        "%D0%97%D0%B0%D0%B2%D0%B0%D0%BD%D1%82%D0%B0%D0%B6%D0%B5%D0%BD%D0%BD%D1%8F"
+    )
+  )
 
   /** The categories by which MediaWiki finds the pages with `RFC 1` and its like, and with errors
     * in footnotes.
@@ -84,6 +114,9 @@ object HtmlCases:
 
   /** Pages of footnotes in the same wiki. */
   lazy val footnotes: HtmlCases = savedIn("html/references.jsonl")
+
+  /** Pages of pictures. */
+  lazy val pictures: HtmlCases = savedIn("html/files.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
@@ -113,11 +146,12 @@ object HtmlCases:
       json("links").arr.toVector.map(_.str).sorted,
       languages,
       categories,
-      json("web").arr.toVector.map(_.str).sorted
+      json("web").arr.toVector.map(_.str).sorted,
+      json("shown").arr.toVector.map(_.str).sorted
     )
     HtmlCase(PageCase.of(json), json("html").str, headings, links, hasMagicLinks, references)
 
-/** `WritePages {seed} {count} {file} [footnotes]`: writes random pages for
+/** `WritePages {seed} {count} {file} [footnotes|pictures]`: writes random pages for
   * `scripts/wikitext-truth.sh html`.
   */
 object WritePages:
@@ -125,8 +159,10 @@ object WritePages:
   def main(args: Array[String]): Unit =
     val (seed, count) = (args(0).toLong, args(1).toInt)
     val pages =
-      if args.lift(3).contains("footnotes") then RandomPages.footnotes(seed, count)
-      else RandomPages.pages(seed, count)
+      args.lift(3) match
+        case Some("footnotes") => RandomPages.footnotes(seed, count)
+        case Some("pictures")  => RandomPages.pictures(seed, count)
+        case _                 => RandomPages.pages(seed, count)
     val lines = pages.map(page => ujson.write(page.toJson))
     Files.write(Path.of(args(2)), lines.asJava): Unit
 

@@ -1,13 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
-import ua.org.wikimedia.mediawiki4s.title.LinkRules
+import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules}
 
 /** What a wiki decides about its pages.
   *
   * @param links
   *   its rules of links (`wiki.site.linkRules`)
+  * @param files
+  *   where its files are and in which sizes it shows them (`wiki.site.fileRules`)
   */
-final case class PageRules(links: LinkRules, references: ReferenceRules)
+final case class PageRules(links: LinkRules, references: ReferenceRules, files: FileRules)
 
 /** How a wiki shows footnotes, the settings of its extension Cite.
   *

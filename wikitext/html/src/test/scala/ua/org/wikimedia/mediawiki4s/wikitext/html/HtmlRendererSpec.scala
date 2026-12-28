@@ -35,7 +35,12 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       all.linked(here(titles))
 
   private def render(text: String, limits: Limits = Limits.Default): Rendered =
-    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), Source, limits)
+    HtmlRenderer(
+      wiki.site,
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+      Source,
+      limits
+    )
       .render(Title, text, wiki.at)
 
   /** The kinds of a page's problems, each with the text that stands at its place. */
@@ -103,7 +108,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     val pages = PageSource.of(
       Map(PageTitle("Шаблон:Twice") -> "{{#tag:pre|{{{1}}}{{{1}}}}}")
     )
-    val renderer = HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), pages)
+    val renderer =
+      HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), pages)
     Soon.within(20.seconds)(renderer.render(Title, deep, wiki.at).problems.size) should be > 0
   }
 
@@ -137,7 +143,11 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
 
   it should "tell a file that is not known, and not its page, which is missing" in {
     val source = PageSource.of(Map.empty)
-    val used = HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), source)
+    val used = HtmlRenderer(
+      wiki.site,
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+      source
+    )
       .render(Title, "[[:Файл:D.jpg]]", wiki.at)
       .used
     used.notKnown.map(_.value.dropWhile(_ != ':')) shouldBe Set(":D.jpg")
@@ -171,13 +181,17 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     render(s"$mark<nowiki>a</nowiki>").html should not include "\u007f"
     val message = wiki.site.copy(messages = wiki.site.messages + ("red-link-title" -> mark))
     val page =
-      HtmlRenderer(message, PageRules(wiki.links, ReferenceRules.Default), PageSource.of(Map.empty))
+      HtmlRenderer(
+        message,
+        PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+        PageSource.of(Map.empty)
+      )
         .render(Title, "[[a]]<nowiki><b></nowiki>", wiki.at)
     page.html should not include "\u007f"
   }
 
   "A title that no page can have" should "still give a page" in {
-    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default), Source)
+    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), Source)
       .render(PageTitle("[<b>"), "{{PAGENAME}} [[/a]]", wiki.at)
       .html should startWith("<p>")
   }

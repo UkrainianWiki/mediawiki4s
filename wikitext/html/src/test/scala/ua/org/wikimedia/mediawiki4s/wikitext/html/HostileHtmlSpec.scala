@@ -91,3 +91,33 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
     s"A page of 2 MB of $part".replace("\n", "\\n") should "end within a minute" in {
       Soon.within(60.seconds)(html(part * (2_000_000 / part.length)).length) should be >= 0
     }
+
+  private def picture(options: String): String =
+    val files = RandomPages.pictures(seed = 1L, count = 1).head.files
+    val page = PageCase("", "Приклад", s"[[Файл:Example.jpg|$options]]", Map.empty, files)
+    HtmlCases.pictures.ours(page, hasMagicLinks = true).html
+
+  "No option of a picture" should "leave its attribute" in {
+    val values = Vector(
+      "\" onerror=\"alert(1)",
+      "' onerror='alert(1)",
+      "<nowiki>\" onerror=\"alert(1)</nowiki>",
+      "<nowiki><script>alert(1)</script></nowiki>",
+      "&quot; onerror=alert(1)",
+      "&lt;script&gt;alert(1)&lt;/script&gt;",
+      "javascript:alert(1)",
+      "JavaScript&#58;alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "https://a.example/\"onclick=\"b",
+      "<pre>\" a=\"</pre>",
+      "a<ref>\" b=\"</ref>",
+      "\u007f'\"`UNIQ-a-1-QINU`\"'\u007f",
+      "[[a|\" b=\"]]",
+      "[https://a.example \" b=\"]",
+      "<!--LINK'\" 0-->"
+    )
+    val names =
+      Vector("", "alt=", "link=", "class=", "upright=", "lang=", "thumb=", "thumb|", "frame|alt=")
+    for (name, value) <- names.flatMap(name => values.map(name -> _)) do
+      withClue(s"$name$value\n")(HtmlCheck.faults(picture(s"$name$value")) shouldBe empty)
+  }

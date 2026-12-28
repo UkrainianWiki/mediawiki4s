@@ -10,20 +10,20 @@ object HtmlCheck:
 
   private val Elements =
     ("a abbr b bdi bdo big blockquote br caption center cite code data dd del dfn div dl dt em " +
-      "font h1 h2 h3 h4 h5 h6 hr i ins kbd li link mark meta ol p pre q rb rp rt rtc ruby s samp " +
+      "figcaption figure font h1 h2 h3 h4 h5 h6 hr i img ins kbd li link mark meta ol p pre q rb rp rt rtc ruby s samp " +
       "small span strike strong sub sup table tbody td th time tr tt u ul var wbr").split(' ').toSet
 
-  private val Void = Set("br", "hr", "wbr", "link", "meta")
+  private val Void = Set("br", "hr", "img", "wbr", "link", "meta")
 
   private val Attributes =
-    ("abbr about align axis bgcolor border cellpadding cellspacing char charoff cite class clear " +
-      "color colspan compact content datatype datetime dir face frame headers height href id " +
-      "itemid itemprop itemref itemscope itemtype lang noshade nowrap property rel resource rev " +
-      "role rowspan rules scope size span start style summary title type typeof valign value " +
+    ("abbr about align alt axis bgcolor border cellpadding cellspacing char charoff cite class clear " +
+      "color colspan compact content datatype datetime decoding dir face frame headers height href id " +
+      "itemid itemprop itemref itemscope itemtype lang loading noshade nowrap property rel resource rev " +
+      "role rowspan rules scope size span src srcset start style summary title type typeof valign value " +
       "width").split(' ').toSet
 
   /** Those that a browser follows; `cite`, which none does, MediaWiki lets through as it is. */
-  private val Addresses = Set("href", "src", "resource", "itemid", "itemtype")
+  private val Addresses = Set("href", "src", "srcset", "resource", "itemid", "itemtype")
 
   // format: off
   private val Schemes = Set(

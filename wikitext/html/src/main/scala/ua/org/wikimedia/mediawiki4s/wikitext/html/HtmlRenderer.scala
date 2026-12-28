@@ -55,6 +55,7 @@ final class HtmlRenderer(
       led.pages,
       led.languages,
       led.web,
+      led.files,
       page.switches,
       expansion.displayTitle,
       expansion.defaultSort.map(Marks.removed)

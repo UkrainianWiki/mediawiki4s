@@ -1,0 +1,208 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html.files
+
+import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, ExpansionSite, Notices, Titles, Urls}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, HtmlAttributes, LinkHtml, WebLinks}
+
+/** Writes the files of a page (`Linker::makeImageLink` and `makeThumbLink2`). */
+final private[html] class FileHtml(
+    rules: FileRules,
+    site: ExpansionSite,
+    titles: Titles,
+    links: LinkHtml,
+    web: WebLinks,
+    notices: Notices
+):
+
+  import FileHtml.*
+
+  /** The picture of `file`. */
+  def shown(file: FileFacts, options: FileOptions): String =
+    val asked = askedSize(file, options)
+    val language = options.lang.getOrElse:
+      if file.hasTextsIn(site.general.lang) then site.general.lang else FileRules.English
+    rules.thumbnail(file, asked, language) match
+      case None       => failed(file.name, asked, options, notices.text(BadSize))
+      case Some(made) =>
+        // The picture of a photo in its own size is the photo.
+        val isOwnSize = options.frame.contains(FileFrame.Framed) && file.kind != FileKind.Svg
+        val picture = if isOwnSize then made.copy(doubled = None) else made
+        whole("", image(file.name, picture, options), options)
+
+  /** The picture of `other`, when there is one, for the file `name`. */
+  def replaced(name: FileName, other: Option[FileFacts], options: FileOptions): String =
+    other.flatMap(own => rules.thumbnail(own, ownSize(own), FileRules.English)) match
+      case None =>
+        val size =
+          AskedSize(options.size.width.orElse(Some(rules.defaultWidth.toLong)), options.size.height)
+        failed(name, size, options, notices.text(NoThumbnail, ""))
+      case Some(made) => whole("", image(name, made.copy(doubled = None), options), options)
+
+  private def ownSize(file: FileFacts) = AskedSize(Some(file.width.toLong), None)
+
+  /** What stands for the file `name`, which is not there. */
+  def missing(name: FileName, options: FileOptions): String =
+    val width =
+      if options.hasVisibleCaption then options.size.width.orElse(Some(noWidth(options)))
+      else options.size.width
+    val label = options.alt.filter(_.nonEmpty).getOrElse(titleOf(name))
+    val size = AskedSize(width, options.size.height)
+    whole(Failed, uploadLink(name, titleOf(name), broken(label, size)), options)
+
+  /** A link with `inside` to the original of the file `name` at `address`. */
+  def linkTo(name: FileName, address: String, inside: String): String =
+    element(
+      "a",
+      Vector("href" -> address, "class" -> "internal", "title" -> name.value),
+      orName(name, inside)
+    )
+
+  def linkToMissing(name: FileName, inside: String): String =
+    uploadLink(name, name.value, orName(name, inside))
+
+  private def orName(name: FileName, inside: String): String =
+    if inside.isEmpty then Escaping.html(name.value) else inside
+
+  // `Linker::getUploadUrl`
+  private def uploadLink(name: FileName, title: String, inside: String): String =
+    val file = s"wpDestFile=${Urls.ofPage(name.value)}"
+    val address = rules.uploadPage match
+      case Some(page) => s"$page${if page.contains('?') then "&" else "?"}$file"
+      case None       =>
+        val special = Title(Namespace.Special, TitleText("Upload"))
+        Urls.local(titles.format(special), file, site.general)
+    element("a", Vector("href" -> address, "class" -> "new", "title" -> title), inside)
+
+  private def failed(name: FileName, size: AskedSize, options: FileOptions, label: String): String =
+    val (address, title) = links.target(pageOf(name))
+    val attributes = Vector("href" -> address, "title" -> title)
+    whole(Failed, element("a", attributes, broken(label, size)), options)
+
+  private def broken(label: String, size: AskedSize): String =
+    val attributes = Vector("class" -> s"$OfFile mw-broken-media") ++
+      size.width.map("data-width" -> _.toString) ++ size.height.map("data-height" -> _.toString)
+    element("span", attributes, Escaping.html(label))
+
+  /** The size to ask for: as the page says, else by how the picture stands in the page. */
+  private def askedSize(file: FileFacts, options: FileOptions): AskedSize =
+    val isDrawing = file.kind == FileKind.Svg
+    val height = options.size.height
+    val own = file.width.toLong
+    val base =
+      if options.frame.isEmpty then if height.isDefined && isDrawing then None else Some(own)
+      else if height.isDefined then Option.unless(isDrawing)(own)
+      else
+        val usual = usualWidth(options)
+        Some(if usual < own || isDrawing then usual else own)
+    val width = options.size.width.orElse(base)
+    options.frame match
+      case Some(FileFrame.Framed) => AskedSize(Some(own), height.filter(_ => isDrawing))
+      case Some(frame)            =>
+        val some =
+          if frame == FileFrame.Thumb && width.contains(0L) then Some(noWidth(options)) else width
+        AskedSize(if isDrawing then some else some.map(_.min(own)), height)
+      case None => AskedSize(width, height)
+
+  /** The width of a picture that is given none: narrower when it is `upright`, by tens. */
+  private def usualWidth(options: FileOptions): Long =
+    options.upright.fold(rules.defaultWidth.toLong): _ =>
+      val tens = BigDecimal(rules.defaultWidth * factor(options).toDouble / Ten)
+      (tens.setScale(0, BigDecimal.RoundingMode.HALF_UP) * Ten).toLong
+
+  /** The number of `upright` as it is written, that of the wiki when there is none. */
+  private def factor(options: FileOptions): String =
+    options.upright.flatten.filter(_.trim.toDouble != 0).getOrElse(Upright)
+
+  private def noWidth(options: FileOptions): Long =
+    if options.upright.isDefined then NoWidthUpright else NoWidth
+
+  private def isDefaultSize(options: FileOptions): Boolean =
+    options.size.isEmpty && !options.frame.exists:
+      case FileFrame.Framed | FileFrame.Manual(_) => true
+      case FileFrame.Thumb | FileFrame.Frameless  => false
+
+  /** The `inside` in what stands around a file. */
+  private def whole(error: String, inside: String, options: FileOptions): String =
+    val place = options.side
+      .map(side => s"mw-halign-$side")
+      .orElse:
+        val line = options.line.filterNot(_ => options.hasVisibleCaption)
+        line.map(one => s"mw-valign-${one.replace('_', '-')}")
+    val border = Option.when(options.hasBorder && !options.hasVisibleCaption)("mw-image-border")
+    val size = Option.when(isDefaultSize(options))("mw-default-size")
+    val classes = Vector(size, place, border, options.kind).flatten.mkString(" ")
+    val kind = options.frame.fold(""):
+      case FileFrame.Framed    => "/Frame"
+      case FileFrame.Frameless => "/Frameless"
+      case _                   => "/Thumb"
+    val attributes = Vector("class" -> classes, "typeof" -> s"${error}mw:File$kind")
+    if options.side.isEmpty && !options.hasVisibleCaption then element("span", attributes, inside)
+    else element("figure", attributes, s"$inside<figcaption>${options.caption}</figcaption>")
+
+  /** The picture `made` of the file `name` in its link. */
+  private def image(name: FileName, made: Thumbnail, options: FileOptions): String =
+    val query = options.lang.fold("")(language => s"lang=${Urls.percent(language, "-_.")}")
+    val description = Urls.local(titleOf(name), query, site.general)
+    val isManual = options.frame.exists:
+      case FileFrame.Manual(_) => true
+      case _                   => false
+    val isThumb = options.hasVisibleCaption && !options.frame.contains(FileFrame.Framed)
+    val isDescribed = options.link == FileLink.Description && !isManual
+    val isUpright = options.upright.isDefined && isDefaultSize(options) && options.frame.isDefined
+    val attributes = Vector(
+      options.alt.map("alt" -> _),
+      Option.when(isThumb && !isDescribed)("resource" -> description),
+      Some("src" -> made.url),
+      Some("decoding" -> "async"),
+      Some("loading" -> "lazy"),
+      Some("width" -> made.width.toString),
+      Some("height" -> made.height.toString),
+      Option.when(isUpright)("style" -> s"--mw-file-upright: ${factor(options)}".trim),
+      Some("class" -> (if isUpright then s"$OfFile mw-file-upright" else OfFile)),
+      made.doubled.map(url => "srcset" -> s"$url 2x")
+    ).flatten
+    val picture = s"<img${written(attributes)} />"
+    val title = Option.unless(isNothing(options.title))(options.title)
+    options.link match
+      case FileLink.Web(address) =>
+        val told = title.map("title" -> _).toVector
+        val rel = web.relOf(address).map(one => one.name -> one.value)
+        element("a", ("href" -> address) +: (told ++ rel), picture)
+      case FileLink.Page(page) =>
+        val (address, name) = links.target(page)
+        element("a", Vector("href" -> address, "title" -> title.getOrElse(name)), picture)
+      case FileLink.Nowhere => element("span", title.map("title" -> _).toVector, picture)
+      case FileLink.Description if isManual =>
+        element("a", Vector("href" -> description, "title" -> titleOf(name)), picture)
+      case FileLink.Description =>
+        val told = title.map("title" -> _).toVector
+        val link = Vector("href" -> description, "class" -> "mw-file-description")
+        element("a", link ++ told, picture)
+
+  private def pageOf(name: FileName): Title = Title(Namespace.File, TitleText(name.value))
+  private def titleOf(name: FileName): String = titles.format(pageOf(name))
+
+private[html] object FileHtml:
+
+  private val OfFile = "mw-file-element"
+  private val Failed = "mw:Error "
+  private val BadSize = "thumbnail_invalid_params"
+  private val NoThumbnail = "thumbnail_error"
+
+  /** `$wgThumbUpright`, how much narrower an `upright` picture is. */
+  private val Upright = "0.75"
+  private val Ten = 10
+
+  /** How wide a file under which its caption stands is when nothing tells it. */
+  private val NoWidth = 180L
+  private val NoWidthUpright = 130L
+
+  /** PHP takes a `0` for nothing. */
+  private def isNothing(text: String): Boolean = text.isEmpty || text == "0"
+
+  private def element(name: String, attributes: Vector[(String, String)], inside: String): String =
+    s"<$name${written(attributes)}>$inside</$name>"
+
+  private def written(attributes: Vector[(String, String)]): String =
+    HtmlAttributes.written(attributes.map(Attribute(_, _)))

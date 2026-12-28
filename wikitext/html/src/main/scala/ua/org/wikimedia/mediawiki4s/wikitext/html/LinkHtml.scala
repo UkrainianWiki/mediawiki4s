@@ -22,6 +22,15 @@ final private[html] class LinkHtml(
       case Look.Redirect => written(addressOf(title, name), "mw-redirect", name, inside)
       case Look.Plain    => written(addressOf(title, name), "", name, inside)
 
+  /** Where a link to `title` leads, a page of another wiki too, and the name that it shows for it.
+    */
+  def target(title: Title): (String, String) =
+    title.interwiki match
+      case Some(prefix) => (addressIn(prefix, title), s"$prefix:${title.text.value}")
+      case None         =>
+        val name = titles.format(title)
+        (addressOf(title, name), name)
+
   private def addressOf(title: Title, name: String): String =
     val section = title.fragment.filter(_.nonEmpty).fold("")(part => s"#${Anchors.id(part)}")
     // A link to a part of the page itself has nothing else in its address.
@@ -30,13 +39,16 @@ final private[html] class LinkHtml(
 
   /** The same to `title` of the wiki that `prefix` leads to. */
   def toWiki(prefix: String, title: Title, inside: String): String =
+    written(addressIn(prefix, title), "extiw", s"$prefix:${title.text.value}", inside)
+
+  private def addressIn(prefix: String, title: Title): String =
     val wiki = rules.otherWikis.get(prefix)
     val section = title.fragment.fold(""): part =>
       if wiki.exists(_.isLocal) then s"#${Anchors.id(part)}"
       else s"#${Anchors.legacyAttribute(part)}"
     val page = wiki.fold("")(_.url).replace("$1", Urls.ofPage(title.text.value))
     // MediaWiki leaves out a query with nothing in it.
-    written(page.stripSuffix("?") + section, "extiw", s"$prefix:${title.text.value}", inside)
+    page.stripSuffix("?") + section
 
   /** What a link to the page itself becomes. */
   def toItself(title: Title, words: String): String =

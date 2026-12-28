@@ -19,7 +19,15 @@ final case class FileFacts(
     height: Int,
     kind: FileKind,
     languages: Set[String]
-)
+):
+
+  /** Whether the drawing has texts in `language`: `sr` is there when `sr-Latn` is
+    * (`SvgHandler::getMatchedLanguage`).
+    */
+  def hasTextsIn(language: String): Boolean =
+    languages.exists: own =>
+      own.equalsIgnoreCase(language) ||
+        own.regionMatches(true, 0, s"$language-", 0, language.length + 1)
 
 /** The kinds of files that a page shows as pictures. */
 enum FileKind:

@@ -19,6 +19,7 @@ final private[html] class PageRun(
 ):
 
   private val steps = FirstSteps(site, rules, source, limits, title, expansion.marks, tags, length)
+  steps.askForFiles(expansion.marked +: (tags.before ++ tags.after).map(_.expanded.text))
   private val before = steps.passages(tags.before, 0)
   private val body = steps.page(expansion, before)
   private val after = steps.passages(tags.after, body.end)
@@ -60,4 +61,4 @@ final private[html] class PageRun(
   /** What the page was made of, `expansion.used` and what its links asked for. */
   lazy val used: Used =
     problems: Unit
-    steps.holders.withUsed(expansion.used)
+    steps.withUsed(expansion.used)

@@ -15,9 +15,13 @@ final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: Link
 
   /** The link of the class `kind` with `inside`, HTML, to `address`, a clean one. */
   def recorded(address: String, inside: String, kind: String): String =
+    record(address)
+    link(relOf(address) ++ classOf(kind) :+ Attribute("href", address), inside)
+
+  /** Counts `address` among those that the page leads to. */
+  def record(address: String): Unit =
     val normal = WebAddress.normal(address)
     if !WebAddress.isOf(site.general.server, normal) then found += normal
-    link(relOf(address) ++ classOf(kind) :+ Attribute("href", address), inside)
 
   /** The link of a number, as of `RFC 1`, which is not among the page's links. */
   def ofNumber(address: String, inside: String, kind: String): String =
@@ -25,7 +29,8 @@ final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: Link
 
   private def classOf(kind: String) = Vector(Attribute("class", s"external $kind"))
 
-  private def relOf(address: String): Vector[Attribute] =
+  /** What a link to `address` tells programs that follow links. */
+  def relOf(address: String): Vector[Attribute] =
     val isFollowed = !rules.noFollow || rules.noFollowNamespaces(page.ns) ||
       WebAddress.isIn(address, rules.noFollowDomains)
     if isFollowed then Vector.empty else Vector(Attribute("rel", "nofollow"))

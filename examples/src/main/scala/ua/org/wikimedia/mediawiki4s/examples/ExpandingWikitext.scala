@@ -102,7 +102,7 @@ object ExpandingWikitext:
         answers.toMap
 
     val limits = Limits.Default
-    val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia)
+    val rules = PageRules(wiki.site.linkRules, ReferenceRules.Wikimedia, wiki.site.fileRules)
     val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
     val shown = renderer.render(title, text, Instant.now())
     println(shown.html)
