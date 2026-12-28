@@ -35,6 +35,13 @@ private[expand] object Urls:
     "articlepath" -> (_.site.general.articlepath)
   )
 
+  /** The address that `{{function:text|query}}` gives, `None` when `text` is no title. */
+  def of(function: String, text: String, query: String, run: Run): Option[String] =
+    titleOf(text, run.titles).map(addressOf(_, query, OfPage(function), run))
+
+  /** The full address of the page itself. */
+  def ofPage(run: Run): String = full(run.page, "", run)
+
   private val HostOf = "^(?:[A-Za-z][A-Za-z0-9+.-]*+:)?+//([^/:]++)".r
 
   /** `name`, a page's, as it stands in an address (`wfUrlencode`). */
@@ -65,10 +72,12 @@ private[expand] object Urls:
   private def written(call: PlainCall, address: Address)(write: String => String): Result =
     titleOf(call.first, call.run.titles) match
       case None        => Result.NotFound
-      case Some(title) =>
-        title.interwiki.foreach(name => throw Unsupported(Problem.Kind.OtherWiki(name)))
-        val page = if title.ns == Namespace.Media then Title(Namespace.File, title.text) else title
-        Result.Text(write(address(page, call(1), call.run)))
+      case Some(title) => Result.Text(write(addressOf(title, call(1), address, call.run)))
+
+  private def addressOf(title: Title, query: String, address: Address, run: Run): String =
+    title.interwiki.foreach(name => throw Unsupported(Problem.Kind.OtherWiki(name)))
+    val page = if title.ns == Namespace.Media then Title(Namespace.File, title.text) else title
+    address(page, query, run)
 
   /** The title that `text` names, or that it names once it is read as a part of an address. */
   private def titleOf(text: String, titles: Titles): Option[Title] =

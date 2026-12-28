@@ -24,8 +24,8 @@ object Expanding:
   def expand(text: String, source: PageSource, limits: Limits): Expansion =
     Expander(site, source, limits).expand(Page, text, Answers.saved.at)
 
-/** MediaWiki's expansion of a page beside ours. */
-final case class Compared(answer: Answer, ours: Expansion):
+/** MediaWiki's expansion of a page beside ours, but for what `alike` makes the same in both. */
+final case class Compared(answer: Answer, ours: Expansion, alike: String => String):
 
   /** Whether the page needs a function or a variable that is not here. */
   def waits: Boolean = ours.problems
@@ -73,7 +73,7 @@ final case class Compared(answer: Answer, ours: Expansion):
   /** What is not the same, `None` when all is. */
   def difference: Option[String] =
     def seen(text: String, sort: Option[String], title: Option[String]) =
-      (readable(text), sort.map(key => readable(Marks.removed(key))), title)
+      (alike(readable(text)), sort.map(key => readable(Marks.removed(key))), title)
     val here = seen(ours.text, ours.defaultSort, ours.displayTitle)
     val theirs = seen(expanded, answer.defaultSort, answer.displayTitle)
     Option.unless(here == theirs):
@@ -88,7 +88,9 @@ object Compared:
   /** How often a text of the random pages is written as codes at most. */
   private val MostEscaped = 5
 
-  def of(answer: Answer, wiki: Answers): Compared =
+  def of(answer: Answer, wiki: Answers): Compared = of(answer, wiki, Scripting.None)
+
+  def of(answer: Answer, wiki: Answers, scripting: Scripting): Compared =
     val page = answer.page
-    val expander = Expander(wiki.site, page.source)
-    Compared(answer, expander.expand(PageTitle(page.title), page.text, wiki.at))
+    val expander = Expander(wiki.site, page.source, Limits.Default, scripting)
+    Compared(answer, expander.expand(PageTitle(page.title), page.text, wiki.at), identity)

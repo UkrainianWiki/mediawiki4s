@@ -22,14 +22,16 @@
 #                                 from lines {"id","title","text","pages"}, a page and the texts of
 #                                 the wiki's other pages by their titles, to the same lines with
 #                                 "expanded", "defaultSort" and "displayTitle": the page with its
-#                                 templates expanded, in an Ukrainian wiki with ParserFunctions, or
-#                                 with `en` in an English one; the first line tells what the wiki
+#                                 templates expanded, in an Ukrainian wiki with ParserFunctions and
+#                                 Scribunto, or with `en` in an English one; the first line tells what the wiki
 #                                 tells of itself
 #   save-expansions {seed} {out.jsonl} [en]
 #                                 writes the file of SavedExpansionsSpec: the wiki's line, the cases
 #                                 of cases.jsonl beside it and as many of 1,000 random pages of
 #                                 Pages (through sbt) as fit in 1 MB; with `en` the cases of
 #                                 cases-en.jsonl alone, in an English wiki
+#   save-modules {out.jsonl}      writes the file of SavedModulesSpec: the same for the pages with Lua
+#                                 modules of the cases.jsonl beside it
 # The texts are shared among 4 processes of the one container.
 # Exit status: 0 done; 2 a usage error; 3 refused before anything was started (an input that cannot
 # be read, no folder for the output, no docker); 1 any other failure. The output is written only
@@ -48,6 +50,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh expand {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
   exit 2
 }
 
@@ -104,6 +107,12 @@ case "$COMMAND" in
     MORE="$PWD/wikitext-expand/src/test/resources/expansions/cases$SUFFIX.jsonl"
     readable "$MORE"
     ;;
+  save-modules)
+    if [ "$#" -ne 2 ]; then usage; fi
+    OUT="$(absolute "$2")"
+    MORE="$PWD/wikitext-lua/src/test/resources/modules/cases.jsonl"
+    readable "$MORE"
+    ;;
   *) usage ;;
 esac
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
@@ -123,8 +132,16 @@ trap 'exit 1' INT TERM HUP
 # Starts the container and installs the wiki. Its administrator's password is made in the container
 # and is never printed or kept.
 start() {
+  local mounts=()
+  case "$COMMAND" in
+    expand | save-expansions | save-modules)
+      # The image has a Scribunto of its own, which is older than the files of wikitext-lua.
+      SCRIBUNTO="$(scripts/scribunto-source.sh)" || fail "Scribunto could not be had"
+      mounts=(-v "$SCRIBUNTO:/var/www/html/extensions/Scribunto:ro")
+      ;;
+  esac
   STARTED=1
-  docker run -d --rm --name "$NAME" --network none "$IMAGE" sleep infinity > /dev/null ||
+  docker run -d --rm --name "$NAME" --network none "${mounts[@]}" "$IMAGE" sleep infinity > /dev/null ||
     fail "the container could not be started"
   docker exec "$NAME" bash -c 'mkdir -p /tmp/db && cd /var/www/html &&
     php maintenance/run.php install --dbtype sqlite --dbpath /tmp/db --lang '"$WIKI"' \
@@ -132,7 +149,7 @@ start() {
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
   case "$COMMAND" in
-    expand | save-expansions) with_functions ;;
+    expand | save-expansions | save-modules) with_functions ;;
   esac
   docker cp -q docker/wikitext/Truth.php "$NAME:/tmp/Truth.php" ||
     fail "Truth.php could not be copied into the container"
@@ -143,6 +160,8 @@ with_functions() {
   docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
 wfLoadExtension('ParserFunctions');
 wfLoadExtension('SyntaxHighlight_GeSHi');
+wfLoadExtension('Scribunto');
+$wgScribuntoDefaultEngine = 'luasandbox';
 $wgSitename = 'ExampleWiki';
 $wgMetaNamespace = 'ExampleWiki';
 $wgServer = $wgCanonicalServer = 'https://wiki.example.org';
@@ -243,7 +262,7 @@ save() {
 save_expansions() {
   local main=ua.org.wikimedia.mediawiki4s.wikitext.expand.WritePages
   : > "$WORK/random"
-  if [ "$WIKI" = uk ]; then
+  if [ "$WIKI" = uk ] && [ "$COMMAND" = save-expansions ]; then
     sbt -batch "wikitextExpand/Test/runMain $main $SEED 1000 $WORK/random" > "$WORK/sbt.log" 2>&1 || {
       cat "$WORK/sbt.log" >&2
       fail "the pages could not be made"
@@ -263,7 +282,7 @@ save_expansions() {
 }
 
 case "$COMMAND" in
-  save-expansions) save_expansions ;;
+  save-expansions | save-modules) save_expansions ;;
   save) save trees 3000 2000000 ;;
   save-transcluded) save transcluded 1000 1000000 marked ;;
   *) trees_or_links ;;
