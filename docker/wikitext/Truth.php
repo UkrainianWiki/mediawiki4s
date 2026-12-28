@@ -79,7 +79,7 @@ class Truth extends Maintenance {
         'scribunto-common-timeout', 'scribunto-common-no-details', 'scribunto-lua-error',
         'comma-separator', 'and', 'word-separator', 'ellipsis', 'json-error-depth',
         'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
-        'json-error-utf8', 'json-error-utf16',
+        'json-error-utf8', 'json-error-utf16', 'red-link-title',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
     ];
@@ -361,7 +361,26 @@ class Truth extends Maintenance {
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
-        return ['html' => $html, 'headings' => $headings];
+        return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
+    }
+
+    // The pages, languages and categories that a page leads to, with their names as they are shown.
+    private function recorded($output) {
+        $format = MediaWikiServices::getInstance()->getTitleFormatter();
+        $links = [];
+        foreach ($output->getLinkList(ParserOutputLinkTypes::LOCAL) as $item) {
+            $links[] = $format->getPrefixedText($item['link']);
+        }
+        $languages = [];
+        foreach ($output->getLinkList(ParserOutputLinkTypes::LANGUAGE) as $item) {
+            $link = $item['link'];
+            $languages[] = [$link->getInterwiki(), $link->getText(), $link->getFragment()];
+        }
+        $categories = [];
+        foreach ($output->getLinkList(ParserOutputLinkTypes::CATEGORY) as $item) {
+            $categories[] = [str_replace('_', ' ', $item['link']->getDBkey()), $item['sort']];
+        }
+        return ['links' => $links, 'languages' => $languages, 'categories' => $categories];
     }
 
     private function pass($name, $text) {

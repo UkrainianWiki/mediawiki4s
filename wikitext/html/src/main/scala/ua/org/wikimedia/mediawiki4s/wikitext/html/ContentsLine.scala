@@ -37,7 +37,9 @@ private[html] object ContentsLine:
         else write(inside ::: after)
       case Step.Of(_: Comment) :: after => write(after)
 
-    write(Tidy.tree(inside).children.map(Step.Of(_)).toList)
+    // MediaWiki reads the heading once more after its repair.
+    val repaired = Tidy.tidied(inside, FrenchSpaces.armoured)
+    write(Tidy.tree(repaired).children.map(Step.Of(_)).toList)
     ContentsLine(Blanks.trimmed(html.toString), Blanks.trimmed(text.toString))
 
   private enum Step:

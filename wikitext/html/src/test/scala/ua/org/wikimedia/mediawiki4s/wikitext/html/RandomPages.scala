@@ -5,7 +5,7 @@ import scala.util.Random
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.PageCase
 
-/** Pages made at random of all that the renderer reads, but for links. */
+/** Pages made at random of all that the renderer reads, but for links to the web and files. */
 object RandomPages:
 
   private val Templates = VectorMap(
@@ -14,7 +14,13 @@ object RandomPages:
     "Шаблон:Head" -> "== {{{1|a}}} ==\nb",
     "Шаблон:List" -> "* a\n* {{{1}}}",
     "Шаблон:Bold" -> "<div class=\"a\">'''{{{1|}}}'''</div>",
-    "Шаблон:Pre" -> "<pre class=\"b\">{{{1}}} a</pre>"
+    "Шаблон:Pre" -> "<pre class=\"b\">{{{1}}} a</pre>",
+    "Шаблон:Link" -> "[[{{{1}}}|b]]",
+    "Шаблон:Cat" -> "\n[[Категорія:Є|{{{1|}}}]]",
+    "Є" -> "a",
+    "A" -> "#ПЕРЕНАПРАВЛЕННЯ [[Є]]",
+    "Категорія:Є" -> "a",
+    "Приклад/a" -> "a"
   )
 
   private val Texts = Vector("a", "b c", " ", "\n", "\n", "\n\n", "ї", "&nbsp;", "&amp;", "1", "0")
@@ -103,6 +109,11 @@ object RandomPages:
         "{{Bold|a}}",
         "{{Pre|<b>}}"
       )
+      ++ Vector("[[", "]]", "[[", "]]", "[[Є]]", "[[a|", "[[Є|b c]]", "[[Немає|", "]]ми", "«[[Є]]»")
+      ++ Vector("[[#a|b]]", "[[/a/]]", "[[Приклад]]", "[[:Є#b c]]", "[[a%20b]]", "[[Є", "|b]]")
+      ++ Vector("[[Категорія:Є]]", "\n[[Категорія:Є|b]]\n", "[[:Категорія:a]]", "[[Категорія:b|")
+      ++ Vector("[[de:a]]", "\n[[fr:b]]", "[[:de:a|b]]", "[[far:b#ї]]", "[[here:Є]]", "[[:")
+      ++ Vector("{{Link|Є}}", "{{Link|b}}", "{{Cat}}", "{{Cat|b}}", "[[mailto", "[[Обговорення:Є]]")
       ++ Vector("{{#tag:nowiki|a<b>}}", "{{#tag:pre|<nowiki>a</nowiki>b|class=c}}"))
 
   /** `count` pages; one in four is long. */

@@ -32,3 +32,19 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **The place of the contents box is left out of the HTML**, as is the box; the headings are given as data, with their names.
 - **A tag of an extension that is not here** (`<gallery>`, `<ref>`) shows what the page has in it, as text, in `<span class="mw4s-unsupported">`.
 - **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there.
+
+## Links to pages, categories and other wikis
+
+- **All links of a page are asked about in one question** (`PageSource.linked`), each page once, after the page is read. A page that the source does not know
+  about gets a plain link and the problem `PageNotKnown`, never a red one.
+- **What the wiki shows without a page** is asked about where it can be: a file of a shared repository by `filesExist`, a message of the software by the
+  site's messages. When neither tells, the link is plain, with a problem.
+- **A special page** gets a plain link under the name that the page writes, and the problem `SpecialPage`. MediaWiki writes its name in the wiki's language, and
+  a link to one that does not exist in red.
+- **A file** (`[[File:…]]`, `[[Media:…]]`) stands as it is written, in `<span class="mw4s-unsupported">`, with the problem `NoFile`. What its caption links to
+  and its categories still count for the page. Links to the web in a caption are not read.
+- **The class `mw-disambig`** of links to pages of disambiguation is not there: an extension adds it.
+- **A sort key has none of MediaWiki's marks.** MediaWiki leaves its own in the key of a category whose text holds a `<nowiki>`, a `<pre>` or a heading.
+- **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
+- **The line of a heading in the contents box** may close and open a `<b>` or `<i>` once more than MediaWiki's when a tag in the heading was never closed: 4 of
+  60,000 random pages. The heading in the page is the same.

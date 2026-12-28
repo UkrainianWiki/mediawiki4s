@@ -12,7 +12,7 @@ import scala.util.matching.Regex
   * pattern between `[` and `]`; empty where nothing does. A pattern of another form than those of
   * MediaWiki's own languages is refused with an `IllegalArgumentException`.
   *
-  * `localPrefixes` are the interwiki prefixes that lead to this wiki itself, `magicLinks` those of
+  * `otherWikis` are the wikis that a link may lead to, by their prefixes, `magicLinks` those of
   * `ISBN`, `PMID` and `RFC` that make a link of a number after them. With `noFollow` a link to the
   * web tells search engines not to follow it, but on pages of `noFollowNamespaces` and to addresses
   * of `noFollowDomains`.
@@ -20,7 +20,7 @@ import scala.util.matching.Regex
 final case class LinkRules(
     trail: String,
     prefixCharset: String,
-    localPrefixes: Set[String],
+    otherWikis: Map[String, LinkRules.OtherWiki],
     magicLinks: Set[String],
     noFollow: Boolean,
     noFollowNamespaces: Set[Namespace],
@@ -31,21 +31,39 @@ final case class LinkRules(
   private val beforeLink: Option[Pattern] = LinkRules.prefixPattern(prefixCharset)
 
   /** How many characters at the start of `text`, which follows a link, belong to the link. */
-  def trailOf(text: String): Int =
+  def trailOf(text: CharSequence): Int =
     afterLink.map(_.matcher(text)).filter(_.lookingAt()).fold(0)(_.end)
 
   /** How many characters at the end of `text`, which stands before a link, belong to the link. */
-  def prefixOf(text: String): Int =
+  def prefixOf(text: CharSequence): Int =
     beforeLink.fold(0): one =>
       val found = one.matcher(text)
       @tailrec def from(end: Int): Int =
         if end == 0 then text.length
         else
-          val start = end - Character.charCount(text.codePointBefore(end))
+          val start = end - Character.charCount(Character.codePointBefore(text, end))
           if found.region(start, end).matches() then from(start) else text.length - end
       from(text.length)
 
 object LinkRules:
+
+  /** A wiki that links lead to by a prefix.
+    *
+    * @param url
+    *   the address of its pages, with `$1` for the name of one
+    * @param isLocal
+    *   whether it is of the same group of wikis, which name the parts of their pages alike
+    * @param isThisWiki
+    *   whether the prefix leads to this wiki itself
+    * @param isLanguage
+    *   whether the prefix is a language, so that a link stands among the page's other languages
+    */
+  final case class OtherWiki(
+      url: String,
+      isLocal: Boolean,
+      isThisWiki: Boolean,
+      isLanguage: Boolean
+  )
 
   // The forms of PHP's patterns that are read. Each means the same in Java but for the names of
   // scripts and for `&&`.
@@ -68,7 +86,7 @@ object LinkRules:
   val English: LinkRules = LinkRules(
     trail = "/^([a-z]+)(.*)$/sD",
     prefixCharset = "",
-    localPrefixes = Set.empty,
+    otherWikis = Map.empty,
     magicLinks = Set.empty,
     noFollow = true,
     noFollowNamespaces = Set.empty,

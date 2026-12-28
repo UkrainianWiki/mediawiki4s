@@ -111,9 +111,14 @@ object SiteInfo:
     LinkRules(
       trail = requiredStr(general, "linktrail"),
       prefixCharset = str(general, "linkprefixcharset").getOrElse(""),
-      localPrefixes = arraySection(query, "interwikimap") { (_, w) =>
-        Option.when(bool(w.obj, "localinterwiki"))(w("prefix").str)
-      }.flatten.toSet,
+      otherWikis = arraySection(query, "interwikimap") { (_, w) =>
+        w("prefix").str -> LinkRules.OtherWiki(
+          url = w("url").str,
+          isLocal = bool(w.obj, "local"),
+          isThisWiki = bool(w.obj, "localinterwiki"),
+          isLanguage = w.obj.contains("language") || bool(w.obj, "extralanglink")
+        )
+      }.toMap,
       magicLinks = present(general, "magiclinks").fold(MagicLinks)(
         _.obj.collect { case (name, on) if on.bool => name }.toSet
       ),

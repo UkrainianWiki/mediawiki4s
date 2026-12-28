@@ -18,7 +18,8 @@
 #                                 of the parser makes of the text: tables, rules, switches, quotes,
 #                                 headings or blocks
 #   html {in.jsonl} {out.jsonl} [en]  from lines {"id","title","text","pages"} to the same with "html",
-#                                 the page as it is viewed, without contents box and edit links
+#                                 the page as it is viewed, without contents box and edit links, its
+#                                 headings, and the links, languages and categories that it has
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
@@ -195,6 +196,16 @@ $wgLocaltimezone = 'Europe/Kyiv';
 $wgNamespacesWithSubpages = array_fill(0, 16, true);
 END
     fail "the wiki could not be set up"
+  # Wikis that links lead to: this one by another name, some languages, and one more of its group.
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+$wgLocalInterwikis = [ 'here' ];
+$wgExtraInterlanguageLinkPrefixes = [ 'mul' ];
+END
+    fail "the wiki could not be set up"
+  docker exec -i -w /var/www/html "$NAME" php maintenance/run.php eval > /dev/null << 'END' ||
+foreach ( [ 'here' => 1, 'de' => 1, 'fr' => 0, 'pl' => 1, 'mul' => 1, 'near' => 1, 'far' => 0 ] as $prefix => $local ) { MediaWiki\MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()->newInsertQueryBuilder()->insertInto( 'interwiki' )->row( [ 'iw_prefix' => $prefix, 'iw_url' => "https://$prefix.example.org/wiki/\$1", 'iw_api' => '', 'iw_wikiid' => '', 'iw_local' => $local, 'iw_trans' => 0 ] )->execute(); }
+END
+    fail "the other wikis could not be made"
   # What asks PHP for the time gets that at which Truth.php expands, 20260102030405.
   docker cp -q docker/wikitext/clock.c "$NAME:/tmp/clock.c" &&
     docker exec "$NAME" gcc -shared -fPIC -o /tmp/clock.so /tmp/clock.c ||

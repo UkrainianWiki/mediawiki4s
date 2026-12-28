@@ -10,6 +10,9 @@ private[wikitext] final class Protocols(names: Vector[String]):
 
   private val any: Regex = s"(?i:${names.map(Pattern.quote).mkString("|")})".r
 
+  /** Whether `text` begins with one. */
+  def begins(text: String): Boolean = any.pattern.matcher(text).lookingAt()
+
   /** Those that end with a `:`, without it. */
   private val withColon: Vector[Regex] =
     names

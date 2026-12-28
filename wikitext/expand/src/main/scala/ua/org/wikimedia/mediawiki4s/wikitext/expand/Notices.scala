@@ -84,6 +84,7 @@ private[wikitext] object Notices:
     "scribunto-line" -> "at line $1",
     "scribunto-module-line" -> "in $1 at line $2",
     "scribunto-doc-page-name" -> "Module:$1/doc",
+    "red-link-title" -> "$1 (page does not exist)",
     "unstrip-depth-warning" -> "Unstrip depth limit exceeded ($1)",
     "unstrip-size-warning" -> "Unstrip size limit exceeded ($1)"
   )

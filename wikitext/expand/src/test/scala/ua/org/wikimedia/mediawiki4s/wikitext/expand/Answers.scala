@@ -8,7 +8,7 @@ import scala.io.Source
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.modules
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{LinkRules, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** A page and what MediaWiki 1.47 made of it. */
@@ -20,7 +20,12 @@ final case class Answer(
 )
 
 /** What `scripts/wikitext-truth.sh` wrote: the wiki, the time of its expansions, and the pages. */
-final case class Answers(site: ExpansionSite, at: Instant, pages: Vector[Answer])
+final case class Answers(
+    site: ExpansionSite,
+    links: LinkRules,
+    at: Instant,
+    pages: Vector[Answer]
+)
 
 object Answers:
 
@@ -39,7 +44,8 @@ object Answers:
     val at = LocalDateTime
       .parse(wiki("time").str, DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
       .toInstant(ZoneOffset.UTC)
-    Answers(siteOf(wiki), at, lines.map(answer).toVector)
+    val links = modules.SiteInfo.readLinkRules(ujson.Obj.from(wiki("query").obj))
+    Answers(siteOf(wiki), links, at, lines.map(answer).toVector)
 
   private def siteOf(wiki: collection.Map[String, ujson.Value]): ExpansionSite =
     val query = ujson.Obj.from(wiki("query").obj)

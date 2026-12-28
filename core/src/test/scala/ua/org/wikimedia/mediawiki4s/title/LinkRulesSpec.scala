@@ -7,6 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki, modules}
+import ua.org.wikimedia.mediawiki4s.title.LinkRules.OtherWiki
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
 
 class LinkRulesSpec extends AnyFlatSpec with Matchers:
@@ -92,11 +93,18 @@ class LinkRulesSpec extends AnyFlatSpec with Matchers:
       |"magiclinks":{"ISBN":true,"PMID":false,"RFC":true},"nofollowlinks":true,
       |"nofollownsexceptions":[4],"nofollowdomainexceptions":["example.org"]},
       |"interwikimap":[{"prefix":"w","local":true,"localinterwiki":true,"url":"https://example.org/$1"},
-      |{"prefix":"de","local":true,"url":"https://de.example.org/$1"}]}}""".stripMargin) shouldBe
+      |{"prefix":"de","local":true,"language":"Deutsch","url":"https://de.example.org/$1"},
+      |{"prefix":"mul","extralanglink":true,"url":"https://mul.example.org/$1"},
+      |{"prefix":"c","url":"https://c.example.org/$1"}]}}""".stripMargin) shouldBe
       LinkRules(
         trail = "/^([a-z»]+)(.*)$/sDu",
         prefixCharset = "„«",
-        localPrefixes = Set("w"),
+        otherWikis = Map(
+          "w" -> OtherWiki("https://example.org/$1", true, isThisWiki = true, isLanguage = false),
+          "de" -> OtherWiki("https://de.example.org/$1", true, isThisWiki = false, true),
+          "mul" -> OtherWiki("https://mul.example.org/$1", false, isThisWiki = false, true),
+          "c" -> OtherWiki("https://c.example.org/$1", false, isThisWiki = false, false)
+        ),
         magicLinks = Set("ISBN", "RFC"),
         noFollow = true,
         noFollowNamespaces = Set(Namespace.Project),
@@ -108,7 +116,7 @@ class LinkRulesSpec extends AnyFlatSpec with Matchers:
     asked("""{"query":{"general":{"linktrail":""}}}""") shouldBe LinkRules(
       trail = "",
       prefixCharset = "",
-      localPrefixes = Set.empty,
+      otherWikis = Map.empty,
       magicLinks = Set("ISBN", "PMID", "RFC"),
       noFollow = true,
       noFollowNamespaces = Set.empty,

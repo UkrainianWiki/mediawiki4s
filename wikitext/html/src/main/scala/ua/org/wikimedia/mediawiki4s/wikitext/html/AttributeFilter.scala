@@ -68,7 +68,8 @@ private[html] object AttributeFilter:
     "PMID" -> "&#80;MID",
     "|" -> "&#124;",
     "_" -> "&#95;",
-    "\uff3f" -> "&#xFF3F;"
+    "\uff3f" -> "&#xFF3F;",
+    "\u0338" -> "&#x338;"
   )
 
   private val Script = """(?i)(?:^|\s|\*/)(?:javascript|vbscript)(?:\W|$)""".r

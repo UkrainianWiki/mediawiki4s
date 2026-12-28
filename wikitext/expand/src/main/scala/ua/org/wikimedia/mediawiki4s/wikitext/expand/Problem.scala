@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.Span
 
 /** Why a piece of a page is not as MediaWiki would have it. `call` is the outermost call or
@@ -39,11 +39,16 @@ object Problem:
       */
     case NoLuaLibrary(name: String)
 
-    /** The [[PageSource]] does not know about this page, which `{{…}}` or `#ifexist` needs. */
+    /** The [[PageSource]] does not know about this page, which `{{…}}`, `#ifexist` or a link needs.
+      * The link looks as one to a page that is there.
+      */
     case PageNotKnown(title: PageTitle)
 
     /** A page of another wiki, which has the prefix `name`. */
     case OtherWiki(name: String)
+
+    /** A file that the page shows, or whose address it gives (`[[Media:…]]`). */
+    case NoFile(name: FileName)
 
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)

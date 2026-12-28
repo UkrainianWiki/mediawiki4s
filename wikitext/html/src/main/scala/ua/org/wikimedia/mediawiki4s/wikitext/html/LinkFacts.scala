@@ -1,0 +1,32 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html
+
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle, TitleText}
+
+/** Where a page leads to.
+  *
+  * @param pages
+  *   the pages of its own wiki, in the order in which it names them first
+  * @param languages
+  *   the pages that say the same in other languages, one for each prefix
+  * @param categories
+  *   those that it is in
+  */
+final private[mediawiki4s] case class PageLinks(
+    pages: Vector[PageTitle],
+    languages: Vector[LanguageLink],
+    categories: Vector[PageCategory]
+)
+
+/** The page `title` of the wiki that `prefix` leads to, maybe a `section` of it. */
+final private[mediawiki4s] case class LanguageLink(
+    prefix: String,
+    title: TitleText,
+    section: Option[String]
+)
+
+/** A category of a page and the key by which the page is sorted in it, when it gives one there. */
+final private[mediawiki4s] case class PageCategory(name: CategoryName, sortKey: Option[String])
+
+/** How a link looks by what is known of its page. */
+private[html] enum Look:
+  case Plain, Redirect, Missing
