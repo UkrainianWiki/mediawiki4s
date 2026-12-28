@@ -1,9 +1,9 @@
 # How the parser reads and edits: decisions and known gaps
 
 MediaWiki 1.47 decides how a text reads. This list has the places where that left a choice, where the parser reads otherwise, and what `set` and
-`remove` do. The reasons at length are in [the design](../docs/superpowers/specs/2026-12-26-wikitext-parser-design.md), the measurements in
-[the research note](../docs/research/2026-12-26-wikitext-parsers.md#9-the-parser-of-stage-1), and the rules for pages that are broken already in
-[the note on editing them](../docs/research/2026-12-26-editing-broken-wikitext.md). A new decision or gap goes here.
+`remove` do. The reasons at length are in [the design](../../docs/superpowers/specs/2026-12-26-wikitext-parser-design.md), the measurements in
+[the research note](../../docs/research/2026-12-26-wikitext-parsers.md#9-the-parser-of-stage-1), and the rules for pages that are broken already in
+[the note on editing them](../../docs/research/2026-12-26-editing-broken-wikitext.md). A new decision or gap goes here.
 
 ## Reading
 

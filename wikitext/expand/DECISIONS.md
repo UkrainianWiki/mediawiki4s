@@ -1,8 +1,8 @@
 # Decisions and known gaps of `mediawiki4s-wikitext-expand`
 
 What the module does where MediaWiki leaves a choice, where it does otherwise than MediaWiki 1.47, and what it does not have. A new decision or gap goes
-here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser); how pages are read is in
-[the parser's list](../wikitext/DECISIONS.md).
+here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-wikitext-parser); how pages are read is in
+[the parser's list](../core/DECISIONS.md).
 
 ## A call that cannot be expanded
 

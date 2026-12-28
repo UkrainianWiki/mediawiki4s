@@ -13,8 +13,8 @@ cd "$(dirname "$0")/.."
 
 IMAGE=mediawiki:1.47
 STOPPED_AT=1767323045
-DATES=wikitext-expand/src/test/resources/dates
-ZONES=wikitext-expand/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/expand/zones.tsv
+DATES=wikitext/expand/src/test/resources/dates
+ZONES=wikitext/expand/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/expand/zones.tsv
 
 usage() {
   echo "usage: scripts/php-dates.sh read {in.jsonl} {out.jsonl} | save {seed} | zones" >&2
