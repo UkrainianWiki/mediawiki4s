@@ -8,8 +8,10 @@ Run it with python3 -I. It needs no package and no network.
 """
 
 import collections
+import csv
 import json
 import pathlib
+import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -19,6 +21,9 @@ MEDIAWIKI = "mediawiki-1.47.jsonl"
 
 # With fewer cases nothing is said of a name.
 FEWEST_CASES = 3
+
+# The languages of our rules: their cases count for the state of a name.
+COUNTED = ("uk", "en")
 
 YES, PARTLY, NO = "yes", "partly", "no"
 SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
@@ -35,13 +40,89 @@ def lines(path):
         return [json.loads(line) for line in file]
 
 
+def table_of(path):
+    """The rows of a TSV below its heading."""
+    with open(path, encoding="utf-8", newline="") as file:
+        return list(csv.reader(file, delimiter="\t", quoting=csv.QUOTE_NONE))[1:]
+
+
 def problems_in(answers):
     return sorted({problem for answer in answers for problem in answer.get("problems", [])})
 
 
-def is_silent(answer):
-    """Whether an answer is not MediaWiki's and does not say so."""
-    return "failed" in answer or not (answer["same"] or answer["problems"])
+# The problems that name what we lack; the others tell of a language, a message, another wiki.
+LACKS = ("NoFunction", "NoVariable", "NoTag")
+
+
+def is_lacked(answer, name):
+    """Whether we tell with `answer` that we lack `name` itself."""
+    return any(f"{kind}:{name}" in answer.get("problems", []) for kind in LACKS)
+
+
+def is_right(answer, name):
+    """Whether `answer` is MediaWiki's. One of a name that we lack is so by chance."""
+    return answer.get("same", False) and not is_lacked(answer, name)
+
+
+def is_silent(answer, name):
+    """Whether an answer is not MediaWiki's and does not say so. That we lack another name does not
+    tell that this one is wrong."""
+    if "failed" in answer:
+        return True
+    told = [problem for problem in answer["problems"] if problem.split(":")[0] not in LACKS]
+    return not (answer["same"] or told or is_lacked(answer, name))
+
+
+def counted(judged):
+    """Of the cases that MediaWiki answered, with our answers, those that count: a control, in which
+    it does not run the name, does so only when we differ."""
+    return [answer for case, answer in judged
+            if case["judged"] and not (case.get("control") and answer.get("same"))]
+
+
+def is_left(case):
+    """Whether MediaWiki left every call of the case: as it was written, or as a link to a template
+    that is not there."""
+    calls = case["text"].count("{{")
+    given, links = re.subn(r"\[\[:[^\[\]:]+:[^\[\]]*\]\]", "", case["given"]["text"])
+    return calls > 0 and links + given.count("{{") == calls and (
+        given == "" or (given.startswith("{{") and given in case["text"]))
+
+
+def check(file, cases, answers, names):
+    """Refuses `answers`, those of MediaWiki in `file`, that are not those to `cases`, a case of a
+    name that no wiki has and one that is wrongly a control or none."""
+    known = {(row["kind"], row["name"]) for row in names}
+    by_id = {}
+    for case in cases:
+        if case["id"] in by_id:
+            raise Refused(f"{case['id']} is there twice")
+        if (case["kind"], case["name"]) not in known:
+            raise Refused(f"{case['id']}: no wiki has the {case['kind']} {case['name']}")
+        by_id[case["id"]] = case
+    asked = {answer["id"]: {key: value for key, value in answer.items()
+                            if key not in ("judged", "given")} for answer in answers}
+    for one in [*by_id, *asked]:
+        if by_id.get(one) != asked.get(one):
+            raise Refused(f"{file} does not answer the case {one} as it is now: ask MediaWiki")
+    for answer in answers:
+        if answer["judged"] and answer["kind"] == "call" and answer["as"] == "text":
+            if is_left(answer) != answer.get("control", False):
+                raise Refused(f"{answer['id']} is a control when MediaWiki leaves the call, and "
+                              "only then")
+
+
+def notes_of(rows, names, others=()):
+    """What a person has to say of a name, by its kind and name, or of a `page` of our tests that
+    differs silently."""
+    known = {(row["kind"], row["name"]) for row in names}
+    known |= {("page", page) for one in others for page in one["silent"]}
+    notes = {(kind, name): note for kind, name, note in rows}
+    unknown = [name for kind, name in notes if (kind, name) not in known]
+    if unknown:
+        raise Refused(f"a note of a name that no wiki has, or of a page that is right: "
+                      f"{unknown[0]}")
+    return notes
 
 
 def compared(same, cases):
@@ -70,22 +151,35 @@ def states(names, cases, ours, saved):
 
 
 def state(row, mine, counts):
-    judged = [answer for case, answer in mine if case["judged"]]
-    same = sum(answer.get("same", False) for answer in judged)
+    name = row["name"]
+    is_judged = any(case["judged"] for case, _ in mine) or bool(counts)
+    judged = counted(mine)
+    same = sum(is_right(answer, name) for answer in judged)
     same += sum(count["same"] for count in counts)
-    silent = [answer["id"] for answer in judged if is_silent(answer)]
+    silent = [answer["id"] for answer in judged if is_silent(answer, name)]
     silent += [case for count in counts for case in count["silent"]]
     number = len(judged) + sum(count["same"] + count["told"] + len(count["silent"])
                                for count in counts)
     problems = problems_in([*(answer for _, answer in mine), *counts])
     if number >= FEWEST_CASES:
         found = compared(same, number)
-    elif number == 0 and problems:
+    elif not is_judged and problems:
         found = SAYS_SO
     else:
         found = NOT_MEASURED
-    return {"kind": row["kind"], "name": row["name"], "group": row["group"], "wikis": row["wikis"],
-            "state": found, "same": same, "cases": number, "silent": silent, "problems": problems}
+    stays = not is_judged and not problems and any(answer.get("stays") for _, answer in mine)
+    return {"kind": row["kind"], "name": name, "group": row["group"], "wikis": row["wikis"],
+            "state": found, "same": same, "cases": number, "silent": silent, "problems": problems,
+            "stays": stays}
+
+
+def with_languages(cases, ours, cases_by_language, ours_by_language):
+    """The cases and our answers with those of the languages that count, `uk/{id}`."""
+    cases = [*cases, *({**case, "id": f"{language}/{case['id']}"}
+                       for language in COUNTED for case in cases_by_language.get(language, []))]
+    ours = [*ours, *({**answer, "id": f"{answer['language']}/{answer['id']}"}
+                     for answer in ours_by_language if answer["language"] in COUNTED)]
+    return cases, ours
 
 
 def languages(cases, ours):
@@ -95,13 +189,15 @@ def languages(cases, ours):
         mine = [answer for answer in ours if answer["language"] == language]
         by_name = collections.defaultdict(list)
         for case, answer in answered(asked, mine):
-            if case["judged"]:
-                by_name[case["name"]].append(answer)
-        for name, answers in by_name.items():
-            same = sum(answer.get("same", False) for answer in answers)
+            by_name[case["name"]].append((case, answer))
+        for name, some in by_name.items():
+            answers = counted(some)
+            if not answers:
+                continue
+            same = sum(is_right(answer, name) for answer in answers)
             found[name][language] = {
                 "state": compared(same, len(answers)), "same": same, "cases": len(answers),
-                "silent": [answer["id"] for answer in answers if is_silent(answer)],
+                "silent": [answer["id"] for answer in answers if is_silent(answer, name)],
             }
     return dict(found)
 
@@ -132,9 +228,60 @@ def reasons(row):
     return ", ".join(map(code, row["problems"])) or "–"
 
 
-def page(rows, by_language, mediawiki, wikis):
+def measured(about):
+    """How the page was measured: whom we asked, and with what settings."""
+    def named(one):
+        return " ".join([one["name"], *([one["version"]] if "version" in one else [])])
+    extensions = ", ".join(map(named, about["extensions"]))
+    commits = ", ".join(f"{one['name']} `{one['commit'][:9]}`"
+                        for one in about["extensions"] if "commit" in one)
+    return [
+        f"- **The names** are those that {about['wikis']} wikis told of themselves on "
+        f"{about['asked']}, with {' and '.join(about['wikis_have'])}.",
+        f"- **The judge** is {about['mediawiki']} in a container without network, set up by "
+        "[wikitext-truth.sh](../scripts/wikitext-truth.sh). It is older than the wikis' own, so a "
+        "name may do something newer there.",
+        "- **It is MediaWiki's classic parser**, not Parsoid, whose HTML is another.",
+        f"- **Its extensions:** {extensions}. They are those of MediaWiki's image but for three, "
+        f"each at a commit of its branch REL1_47: {commits}. The image has an older Scribunto, and "
+        "no cldr and no JsonConfig.",
+        "- **Its settings** are MediaWiki's defaults for a Ukrainian wiki, and for footnotes those "
+        "of Cite itself: a list may stand in columns, and no note gives only a part of another. "
+        "Most Wikipedias have both the other way round. Six groups of notes (`lower-alpha` and its "
+        "like) have labels of their own. Some of the saved pages have a list as Wikipedias show "
+        "it; none of the made-up cases has.",
+    ]
+
+
+def how_saved(others):
+    """Which pages of our modules' tests count, and what became of the others."""
+    pages, same, told = (sum(one[key] for one in others) for key in ("pages", "same", "told"))
+    silent = sum(len(one["silent"]) for one in others)
+    left = same + told + silent
+    return [
+        f"The tests of our modules have {pages} pages with MediaWiki's answers. One counts for a "
+        "name when it and the templates that it calls use this name and no other: "
+        f"{pages - left} do. The {left} others use several names or none. How many of these differ "
+        f"from MediaWiki's: {told + silent}, of which {silent} silently "
+        "([listed](#silent-differences)).",
+        "A made-up case is right when every character of the answer is MediaWiki's. The saved "
+        "pages are compared as our tests do it, where some things may differ:",
+        "\n".join([
+            "- in an expanded text, what `#tag` makes, where MediaWiki leaves a mark: only that it "
+            "is the same tag at the same place;",
+            "- such marks that a page shows as text, or has in a sort key: they are left out;",
+            "- the number in the id of a Lua error's notice;",
+            "- the tracking categories for errors of footnotes and styles, for missing files, for "
+            "sizes of pictures with letters too many and for links of RFC, PMID and ISBN: we do "
+            "not tell them.",
+        ]),
+    ]
+
+
+def page(rows, by_language, about, others, notes):
     number = collections.Counter(row["state"] for row in rows)
     silent = [row for row in rows if row["silent"]]
+    staying = [row for row in rows if row["stays"]]
     gaps = sorted((row for row in rows if row["state"] != YES),
                   key=lambda row: (-len(row["wikis"]), row["kind"], row["name"]))
     codes = list(dict.fromkeys(code for of in by_language.values() for code in of))
@@ -142,24 +289,31 @@ def page(rows, by_language, mediawiki, wikis):
         [code(name), ", ".join(language for language in codes
                                if of.get(language, {}).get("silent"))]
         for name, of in by_language.items() if any(one["silent"] for one in of.values())]
+    silent_others = [[code(id_), one["from"], cell(notes.get(("page", id_), "–"))]
+                     for one in others for id_ in one["silent"]]
     groups = {}
     for row in rows:
         groups.setdefault(row["group"], []).append(row)
+
+    def note(row):
+        return cell(notes.get((row["kind"], row["name"]), "–"))
     parts = [
         "# What our wikitext modules support",
         "Written by `parser-features/make.py`: change what it reads, not this page "
         "([how](../parser-features/README.md)). Every figure is in "
         "[parser-features.json](parser-features.json).",
-        f"Every tag, parser function, variable and behaviour switch that {wikis} of Wikimedia's "
-        "wikis have, and whether `mediawiki4s-wikitext` and the modules on it give what MediaWiki "
-        f"gives. The judge is {mediawiki} in a container, with its answers to made-up cases and to "
-        "the pages that the tests of our modules have.",
+        f"Every tag, parser function, variable and behaviour switch that {about['wikis']} of "
+        "Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give "
+        "what MediaWiki gives, for made-up cases and for the pages that the tests of our modules "
+        "have.",
         table(["State", "Names", "Meaning"], [
-            ["yes", str(number[YES]), "every answer is MediaWiki's, to the character"],
+            ["yes", str(number[YES]),
+             "every answer is MediaWiki's, to the character for the made-up cases "
+             "([how the others are compared](#the-pages-of-our-tests))"],
             ["partly n/m", str(number[PARTLY]), "n of m answers are"],
             ["no", str(number[NO]), "none is"],
             ["no, says so", str(number[SAYS_SO]),
-             "MediaWiki's image lacks the name, so nothing was compared; we tell that we lack it"],
+             "the judge lacks the name, so nothing was compared; we tell that we lack it"],
             ["not measured", str(number[NOT_MEASURED]),
              f"no judge and we tell nothing, or fewer than {FEWEST_CASES} cases"],
         ]),
@@ -167,23 +321,44 @@ def page(rows, by_language, mediawiki, wikis):
         "differ are told (`Problem`), so a caller knows of them.",
         "What the page does not say: how much each name is used (to come), and that a name is "
         f"right in every case. A \"yes\" stands for its cases, at least {FEWEST_CASES}, asked on a "
-        "Ukrainian and partly on an English wiki. The numbers of a wiki (`numberofedits`) were asked of an empty one.",
+        "Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name "
+        "and leaves its call in the text is a control: it counts only when we differ. The numbers "
+        "of a wiki (`numberofedits`) were asked of an empty one.",
+        "Of a switch, \"yes\" means that it is taken out of the text, that the page looks the "
+        "same, and that `Rendered.switches` tells of it. Some change nothing in the page itself "
+        "(`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is "
+        "left to the caller.",
+        "## How it was measured",
+        "\n".join(measured(about)),
+        "### The pages of our tests",
+        *how_saved(others),
         "## Silent differences",
-        table(["Name", "State", "Cases"], [
-            [code(row["name"]), short(row), ", ".join(map(code, row["silent"]))]
+        table(["Name", "State", "Cases", "Why"], [
+            [code(row["name"]), short(row), ", ".join(map(code, row["silent"])), note(row)]
             for row in silent]) if silent else "None among the names.",
+        *(["Switches that stay in the text of a page, and we tell no problem. A wiki that has the "
+           "extension takes them out. No case could be compared:",
+           table(["Switch", "Wikis", "Why there is no judge"], [
+               [code(row["name"]), str(len(row["wikis"])), note(row)] for row in staying])]
+          if staying else []),
         "By language:\n\n" + table(["Name", "Languages"], silent_languages)
         if silent_languages else "None by language.",
+        "Pages of our tests that use several names or none:\n\n"
+        + table(["Page", "Of", "Why"], silent_others)
+        if silent_others else "None among the pages of our tests that use several names or none.",
         "## Gaps",
-        "Every name that is not a \"yes\", those that most wikis have first. A wiki may have a name "
-        "and never use it.",
+        "Every name that is not a \"yes\", those that most wikis have first. A wiki may have a "
+        "name and never use it.",
         table(["Name", "Kind", "Wikis", "State", "What we tell"], [
             [code(row["name"]), KINDS[row["kind"]], str(len(row["wikis"])), short(row),
              reasons(row)] for row in gaps]),
         "## By language",
         "The same cases on wikis of several content languages, with MediaWiki's defaults, which a "
-        "wiki may have changed. They do not count for the states above. Rules for a language "
-        "(`LanguageRules`) are there for `uk` and `en` alone; for another we tell `NoLanguage`.",
+        "wiki may have changed. In Serbian, Chinese and Crimean Tatar MediaWiki converts pages "
+        "between scripts (`-{…}-`), which we do not, and tell no problem. Rules for a "
+        "language (`LanguageRules`) are there for `uk` and `en` alone, whose cases "
+        "count for the states above (`uk/…`, `en/…`); for another we tell "
+        "`NoLanguage`, and it does not count.",
         table(["Name", *codes], [
             [code(name), *(short(of[language]).replace("partly ", "") if language in of else "–"
                            for language in codes)] for name, of in by_language.items()]),
@@ -215,17 +390,32 @@ def one_a_line(value):
 def documents():
     names = json.loads((HERE / "names.json").read_text(encoding="utf-8"))["names"]
     site, *cases = lines(ANSWERS / MEDIAWIKI)
-    rows = states(names, cases, lines(ANSWERS / "ours.jsonl"), lines(ANSWERS / "saved.jsonl"))
+    check(MEDIAWIKI, lines(HERE / "cases" / "names.jsonl"), cases, names)
     # Our two languages first, then the others by their codes.
     files = sorted((ANSWERS / "languages").glob("*.jsonl"),
-                   key=lambda file: (file.stem not in ("uk", "en"), file.stem))
-    by_language = languages({file.stem: lines(file)[1:] for file in files},
-                            lines(ANSWERS / "ours-languages.jsonl"))
-    mediawiki = site["query"]["general"]["generator"]
-    wikis = len(list((HERE / "siteinfo").glob("*.json")))
-    told = {"mediawiki": mediawiki, "wikis": wikis, "names": rows, "languages": by_language}
+                   key=lambda file: (file.stem not in COUNTED, file.stem))
+    asked = lines(HERE / "cases" / "languages.jsonl")
+    in_languages = {file.stem: lines(file)[1:] for file in files}
+    for language, answers in in_languages.items():
+        check(f"languages/{language}.jsonl", asked, answers, names)
+    ours_in_languages = lines(ANSWERS / "ours-languages.jsonl")
+    rows = states(names, *with_languages(cases, lines(ANSWERS / "ours.jsonl"), in_languages,
+                                         ours_in_languages), lines(ANSWERS / "saved.jsonl"))
+    by_language = languages(in_languages, ours_in_languages)
+    others = lines(ANSWERS / "saved-others.jsonl")
+    wikis = [json.loads(file.read_text(encoding="utf-8"))["query"]["general"]["generator"]
+             for file in sorted((HERE / "siteinfo").glob("*.json"))]
+    about = {
+        "mediawiki": site["query"]["general"]["generator"],
+        "extensions": site["extensions"],
+        "asked": (HERE / "asked.txt").read_text(encoding="utf-8").strip(),
+        "wikis": len(wikis),
+        "wikis_have": sorted(set(wikis)),
+    }
+    notes = notes_of(table_of(HERE / "notes.tsv"), names, others)
+    told = {**about, "names": rows, "languages": by_language, "other_pages": others}
     return {
-        "parser-features.md": page(rows, by_language, mediawiki, wikis),
+        "parser-features.md": page(rows, by_language, about, others, notes),
         "parser-features.json": one_a_line(told),
     }
 

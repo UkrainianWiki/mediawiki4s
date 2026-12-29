@@ -53,6 +53,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   views, all by these three.
 - **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there. So whole
   galleries are missing at the end of a page of some 4,500 pictures. `Limits.Large` shows them, and longer lists of rows, where a page need not be cut as the wiki cuts it.
+- **Conversion between scripts** (`-{…}-`, and whole pages in Serbian, Chinese, Crimean Tatar and other languages with variants) is not done: `-{abc}-` stays in the text, where MediaWiki
+  gives `abc`, and a title given by `-{T|…}-` is not told. No problem tells it ([the cases](../../docs/parser-features.md#silent-differences)).
 
 ## Links to pages, categories and other wikis
 

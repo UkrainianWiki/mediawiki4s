@@ -2,7 +2,7 @@
 """The names of wikitext that Wikimedia's wikis have: tags, functions, variables and switches.
 
 names.py           asks every wiki of wikis.tsv about itself, one at a time, and writes
-                   siteinfo/{wiki}.json for each and names.json, all or nothing
+                   siteinfo/{wiki}.json for each, names.json and the day (asked.txt), all or nothing
 names.py --join    makes names.json of siteinfo/ again, without network
 names.py --check   says whether names.json is that of siteinfo/, and fails if not
 
@@ -12,6 +12,7 @@ MEDIAWIKI4S_USER_AGENT is set.
 
 import csv
 import dataclasses
+import datetime
 import json
 import os
 import pathlib
@@ -184,8 +185,9 @@ def lines(value):
     return f'{{"{name}": {entries(held)}}}\n'
 
 
-def update(root, wikis, asking=ask, pause=lambda: time.sleep(PAUSE_SECONDS)):
+def update(root, wikis, asking=ask, pause=lambda: time.sleep(PAUSE_SECONDS), today=None):
     """Asks the wikis and writes what they told, when all have answered."""
+    day = today or datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     answers = {}
     for wiki in wikis:
         if answers:
@@ -196,6 +198,7 @@ def update(root, wikis, asking=ask, pause=lambda: time.sleep(PAUSE_SECONDS)):
     for name, query in answers.items():
         (folder / f"{name}.json").write_text(lines({"query": query}), encoding="utf-8")
     (root / "names.json").write_text(lines({"names": joined(answers)}), encoding="utf-8")
+    (root / "asked.txt").write_text(f"{day}\n", encoding="utf-8")
 
 
 def kept_answers(root, wikis):

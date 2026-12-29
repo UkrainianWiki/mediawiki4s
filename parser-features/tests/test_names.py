@@ -82,7 +82,7 @@ class Update(unittest.TestCase):
         return ask
 
     def update(self, given, wikis):
-        names.update(self.root, wikis, self.answers(given), pause=lambda: None)
+        names.update(self.root, wikis, self.answers(given), pause=lambda: None, today="2026-01-02")
 
     def test_keeps_the_answers_and_joins_them(self):
         self.update(
@@ -94,6 +94,7 @@ class Update(unittest.TestCase):
         self.assertNotIn("git-hash", kept["query"]["general"])
         rows = json.loads((self.root / "names.json").read_text())["names"]
         self.assertEqual(rows, names.joined({"firstwiki": FIRST, "secondwiki": SECOND}))
+        self.assertEqual((self.root / "asked.txt").read_text(), "2026-01-02\n")
 
     def test_a_wiki_that_answers_with_an_error_stops_it_and_nothing_is_written(self):
         with self.assertRaisesRegex(names.Refused, "secondwiki"):

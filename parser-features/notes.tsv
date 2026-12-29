@@ -1,0 +1,32 @@
+kind	name	note
+call	invoke	Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page.
+call	basepagename	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	basepagenamee	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	canonicalurl	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	canonicalurle	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	fullpagename	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	fullpagenamee	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	fullurl	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	fullurle	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	ifexist	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	localurl	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	localurle	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	pagename	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	pagenamee	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	rootpagename	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	rootpagenamee	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	subjectpagename	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	subjectpagenamee	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	subpagename	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	subpagenamee	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	talkpagename	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	talkpagenamee	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+call	titleparts	A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter.
+switch	nomediaviewercarousel	MediaWiki's image has its extension, MultimediaViewer, but it was not loaded: it puts attributes on every picture of a page.
+switch	archivedtalk	MediaWiki's image has its extension, DiscussionTools, but it was not loaded: it needs VisualEditor, Linter and tables of its own.
+switch	notalk	As `archivedtalk`.
+switch	disambiguation	Of the extension Disambiguator, which MediaWiki's image lacks.
+switch	expectedUnconnectedPage	Of the extension WikibaseClient, which MediaWiki's image lacks.
+switch	noglobal	Of the extension GlobalUserPage, which MediaWiki's image lacks.
+switch	expectwithoutscans	Of the extension ProofreadPage, which MediaWiki's image lacks.
+page	mark-4	MediaWiki numbers the marks of a page with modules from 1, which only a page that cuts a mark shows.

@@ -3,18 +3,21 @@
 This folder makes [docs/parser-features.md](../docs/parser-features.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether our modules have it. It is outside the sbt build.
 The [design](../docs/superpowers/specs/2026-12-29-parser-features-design.md) says why, and the [plan](../docs/superpowers/plans/2026-12-29-parser-features-gaps.md) what comes next.
 
-MediaWiki decides. Nothing here is written by hand but the list of wikis, the made-up cases and the scripts.
+MediaWiki decides. Nothing here is written by hand but the list of wikis, the made-up cases, the notes and the scripts.
 
 | | What it is | Made by |
 | --- | --- | --- |
 | `wikis.tsv` | the wikis, and why each is there | hand |
 | `siteinfo/{wiki}.json` | what a wiki tells of itself: its names, their words, its namespaces | `names.py` |
 | `names.json` | the names of all of them, and which wikis have each | `names.py` |
-| `cases/names.jsonl` | made-up pages, three or more for a name that MediaWiki's image has, one for each other | hand |
+| `asked.txt` | the day on which the wikis were asked | `names.py` |
+| `notes.tsv` | what a person has to say of a name: why it differs, why it has no judge | hand |
+| `cases/names.jsonl` | made-up pages: for a name that MediaWiki's image has as many as it needs to have three cases with the pages of our tests (`saved.jsonl`), and one for each other name | hand |
 | `cases/languages.jsonl` | pages whose answer goes by the language of the wiki | hand |
 | `answers/mediawiki-1.47.jsonl`, `answers/languages/{language}.jsonl` | MediaWiki's answers to them; the first line has the names that it has itself (`judged`) | `scripts/wikitext-truth.sh names` |
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
+| `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
 
 ## Making it again
 
@@ -37,6 +40,10 @@ scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languag
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/make.py
 ```
+
+`make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has.
+
+A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
 
 A change of our modules that changes an answer fails `OurAnswersSpec` until the last two are run.
 
