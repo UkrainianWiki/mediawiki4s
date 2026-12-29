@@ -1,0 +1,6 @@
+{"batchcomplete":true,"query":{
+"general":{"sitename":"ExampleWiki","lang":"uk"},
+"specialpagealiases":[
+{"realname":"Whatlinkshere","aliases":["Посилання_сюди","Ссылки_сюда","WhatLinksHere"]},
+{"realname":"Import","aliases":["Імпорт","Import"]},
+{"realname":"Export","aliases":["Import","Експорт"]}]}}
