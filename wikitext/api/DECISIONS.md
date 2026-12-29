@@ -58,7 +58,8 @@ in `src/test/resources/api/differs.tsv`.
 ## A live wiki as the source (`LiveWiki`)
 
 - **The renderer asks for templates one by one**, so a wiki is told before what a text calls (`ServedWiki.expect`). `LiveWiki` then asks for all templates that the wiki knows the page to have, and for the calls that are not among them with their own. What a new parameter of a template brings in is still asked for by itself.
+- **The links of a page are asked for together**: when more than 100 of them are not known (1,000 with a login that may ask for more), the wiki is asked for all that the saved page has, 500 at a time (or 5,000), and then by name for those left. Whether a page is there whose text is known is not asked.
 - **Templates, links and files are kept for 5 minutes**, also that one is missing. A page that a request names is asked for anew each time, and its text then serves the modules that read it. When it is edited while two requests render it, a module of the one may read the text of the other.
-- **The settings are those of most Wikipedias** (`ReferenceRules.Wikimedia`, `StyleRules.Wikimedia`): a wiki does not tell its own.
+- **The settings are those of most Wikipedias** (`ReferenceRules.ofWikimedia`, `StyleRules.Wikimedia`): a wiki does not tell its own. The 19 wikis of Wikimedia that number in the digits of English, not in those of their language, are known by their ids.
 - **Not known**: in which languages a drawing has texts, messages that a page asks for by `{{int:…}}` beyond `WikitextApi.MessageKeys`, and a template whose text the reader may not see. Each of the last two is told as a problem.
 - **Links to pages of disambiguation** have no class `mw-disambig`, which the extension Disambiguator adds.

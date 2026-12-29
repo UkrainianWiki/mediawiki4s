@@ -27,15 +27,49 @@ final case class PageRules(
   * @param inParts
   *   whether a footnote may give only a part of another one, `<ref name="…" details="p. 5"/>`
   *   (`$wgCiteSubReferencing`). It is shown here without its part, and a problem tells so
+  * @param ownDigits
+  *   whether they are numbered in the digits of the wiki's language where it has its own
+  *   (`$wgTranslateNumerals`). A wiki does not tell it in its `siteinfo`; `{{formatnum:1}}` shows
+  *   it
   */
-final case class ReferenceRules(responsive: Boolean, inParts: Boolean)
+final case class ReferenceRules(responsive: Boolean, inParts: Boolean, ownDigits: Boolean)
 
 object ReferenceRules:
 
   /** Cite's own settings. */
-  val Default: ReferenceRules = ReferenceRules(responsive = true, inParts = false)
+  val Default: ReferenceRules = ReferenceRules(responsive = true, inParts = false, ownDigits = true)
 
   /** Those of most Wikipedias. On some of them, and on all Wiktionaries, Wikiquotes and
     * Wikivoyages, lists are `responsive`.
     */
-  val Wikimedia: ReferenceRules = ReferenceRules(responsive = false, inParts = true)
+  val Wikimedia: ReferenceRules =
+    ReferenceRules(responsive = false, inParts = true, ownDigits = true)
+
+  /** [[Wikimedia]] for the wiki `wikiId` (`wikiid` among the general facts of `meta=siteinfo`,
+    * `arwiki`), without `ownDigits` where Wikimedia has turned them off.
+    */
+  def ofWikimedia(wikiId: String): ReferenceRules =
+    Wikimedia.copy(ownDigits = !PlainDigits(wikiId))
+
+  /** `wgTranslateNumerals` in Wikimedia's `InitialiseSettings.php` on 2026-12-29. */
+  private val PlainDigits = Set(
+    "arwiki",
+    "arwikibooks",
+    "arwikinews",
+    "arwikiquote",
+    "arwikisource",
+    "arwikiversity",
+    "arwiktionary",
+    "aswiki",
+    "bhwiki",
+    "hiwiki",
+    "hiwikiversity",
+    "kswiki",
+    "lowiki",
+    "mlwiki",
+    "sdwiki",
+    "tewiki",
+    "tewikibooks",
+    "tewikiquote",
+    "tewiktionary"
+  )

@@ -157,7 +157,7 @@ object ParserTestWiki:
     val site = wiki.site.copy(messages = wiki.site.messages ++ messages)
     // The runner has them in columns, as Cite's own setting is.
     val references =
-      ReferenceRules(one.settings.get(Responsive).forall(_ == "true"), inParts = false)
+      ReferenceRules.Default.copy(responsive = one.settings.get(Responsive).forall(_ == "true"))
     HtmlRenderer(site, PageRules(wiki.links, references, filesOf(one), StyleRules.Default), known)
       .render(title, one.text, Now, PageState.Saved(Revision))
 

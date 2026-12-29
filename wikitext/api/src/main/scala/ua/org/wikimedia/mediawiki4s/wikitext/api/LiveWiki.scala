@@ -6,8 +6,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
-import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Revisions, Templates}
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBuilder}
+import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Links, Revisions, Templates}
+import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
@@ -45,7 +45,7 @@ final class LiveWiki private (
   lazy val rules: PageRules =
     PageRules(
       wiki.site.linkRules,
-      ReferenceRules.Wikimedia,
+      ReferenceRules.ofWikimedia(wiki.site.info.general.wikiid),
       wiki.site.fileRules,
       StyleRules.Wikimedia
     )
@@ -71,11 +71,18 @@ final class LiveWiki private (
   val source: PageSource = new PageSource:
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = texts(titles)
     def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
-      states(titles).view.mapValues(_.id.isDefined).toMap
+      val told = texts.here(titles).view.mapValues(_ != PageAnswer.Missing).toMap
+      told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
       states(titles).collect { case (title, State(_, Some(id))) => title -> id }
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
+    override def linkedFrom(
+        page: PageTitle,
+        titles: Vector[PageTitle]
+    ): Map[PageTitle, LinkedPage] =
+      if states.lacks(titles).size > FewRequests * wiki.multiValueLimit then keepLinksOf(page)
+      linked(titles)
     override def files(names: Vector[FileName]): Map[FileName, FileAnswer] = pictures(names)
     override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
       pictures(names).view.mapValues(_ != FileAnswer.Missing).toMap
@@ -109,18 +116,27 @@ final class LiveWiki private (
   private def keepTemplatesOf(pages: Vector[PageTitle]): Unit =
     pages
       .grouped(wiki.multiValueLimit)
-      .foreach(some => texts.keep(answers(savedPages(wiki.query.generator(TemplatesOf(some))))))
+      .foreach(some =>
+        texts.keep(answers(savedPages(wiki.query.generator(OfPages(Templates.generator(), some)))))
+      )
+
+  /** What the pages are that the saved `page` has links to: the wiki gives ten times as many of
+    * them in an answer as it takes names. Without them each link is asked for by its name.
+    */
+  private def keepLinksOf(page: PageTitle): Unit =
+    try
+      wiki.query
+        .generator(OfPages(Links.generator(), Vector(page)))
+        .prop(Info())
+        .batches
+        .all
+        .foreach(batch => states.keep(statesIn(batch)))
+    catch case _: WikiError => ()
 
   private def statesOf(titles: Vector[PageTitle]): Map[PageTitle, State] =
     val found = for
       batch <- wiki.query.titles(titles).prop(Info()).batches.all
-      known = batch.pages.collect {
-        case PageResult.Found(id, _, title, page, _) =>
-          val shown = if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page
-          title -> State(shown, Some(id))
-        case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None)
-        case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None)
-      }.toMap
+      known = statesIn(batch)
       title <- titles
       state <- known.get(batch.titles.resolve(title))
     yield title -> state
@@ -164,10 +180,25 @@ object LiveWiki:
   /** What a page is to a link, and its number when it is there. */
   final private case class State(shown: LinkedPage, id: Option[PageId])
 
-  /** The templates that the wiki knows `pages` to have. */
-  final private class TemplatesOf(pages: Vector[PageTitle]) extends GeneratorModule:
+  /** The most requests by names for which the links of a page are not asked for together. */
+  private val FewRequests = 2
+
+  private type Informed = (info: Info.default.Row)
+
+  private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
+    batch.pages.collect {
+      case PageResult.Found(id, _, title, page, _) =>
+        val shown = if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page
+        title -> State(shown, Some(id))
+      case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None)
+      case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None)
+    }.toMap
+
+  /** What `generator` gives of `pages`. */
+  final private class OfPages(generator: GeneratorModule, pages: Vector[PageTitle])
+      extends GeneratorModule:
     def generatorParams: Vector[(String, ParamValue)] =
-      Templates.generator().generatorParams :+ "titles" -> ParamValue.Multi(pages.map(_.value))
+      generator.generatorParams :+ "titles" -> ParamValue.Multi(pages.map(_.value))
 
   /** Each page of `asked` with its text, `None` for one that is not there. One whose text may not
     * be read is left out.

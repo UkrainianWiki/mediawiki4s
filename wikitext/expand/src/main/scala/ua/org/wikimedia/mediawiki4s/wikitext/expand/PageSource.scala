@@ -53,6 +53,12 @@ trait PageSource:
     */
   def linked(@unused titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] = Map.empty
 
+  /** The same for the page `page`, which has the links: a source that is far away may ask for all
+    * links of a page together.
+    */
+  def linkedFrom(@unused page: PageTitle, titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+    linked(titles)
+
   /** The JSON of tables of Commons, the pages `Data:…` there, for modules that read them
     * (`mw.ext.data.get`): `titles` are their names without that prefix, such as
     * `Example/Numbers.tab`. One the source does not know about is left out, and so is every one

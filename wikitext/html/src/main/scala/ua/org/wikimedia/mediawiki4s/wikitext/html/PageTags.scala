@@ -24,7 +24,7 @@ final private[html] class PageTags(
     page.unmarked(_)(_ => Some("")),
     page.source
   )
-  private val texts = ReferenceTexts(page, site)
+  private val texts = ReferenceTexts(page, site, rules.ownDigits)
   private val titles = Titles(site.syntax.titles)
   private val styles = TemplateStyles(page, titles, sheets)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)

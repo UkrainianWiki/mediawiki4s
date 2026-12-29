@@ -1,0 +1,22 @@
+package ua.org.wikimedia.mediawiki4s.model
+
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import upickle.default.*
+
+/** A link of a parsed text to a page of another wiki (`action=parse`, `prop=iwlinks`), as
+  * `ApiParse::formatIWLinks` builds it.
+  *
+  * @param prefix
+  *   the other wiki's interwiki prefix
+  * @param title
+  *   the page with that prefix; `None`, as the address, for a title that is not valid
+  */
+final case class ParsedWikiLink(prefix: String, title: Option[PageTitle], url: Option[String])
+
+object ParsedWikiLink:
+  given Reader[ParsedWikiLink] = reader[ujson.Obj].map: obj =>
+    ParsedWikiLink(
+      obj("prefix").str,
+      obj.value.get("title").map(title => PageTitle(title.str)),
+      obj.value.get("url").map(_.str)
+    )
