@@ -277,7 +277,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expander
 
 val wiki = Wiki("en.wikipedia.org")
 val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-val live = LiveWiki(wiki, commons)
+val wikidata = Wiki("www.wikidata.org") // has the items that pages take something from
+val live = LiveWiki(wiki, commons, wikidata)
 val expander = Expander(live.site, live.source)
 
 val title = PageTitle("Example")
@@ -347,9 +348,8 @@ No page makes it fail. Templates of citations, as `{{Cite web}}`, ask whether th
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.wikitext.api.WikitextApi
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
-val api = WikitextApi(live, LuaModules(), Limits.Default, () => Instant.now())
+val api = WikitextApi(live, live.scripting, Limits.Default, () => Instant.now())
 val answer = api.answer(
   Vector(
     "action" -> "parse",
