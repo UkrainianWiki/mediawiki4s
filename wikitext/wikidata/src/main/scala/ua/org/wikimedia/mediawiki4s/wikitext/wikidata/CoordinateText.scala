@@ -15,9 +15,10 @@ private[wikidata] object CoordinateText:
 
   private def directed(degrees: Double, precision: Double, above: String, below: String): String =
     val rounded = PhpNumber.rounded(math.abs(degrees) / precision, 0) * precision
-    val text = magnitude(rounded, nearUnit(precision))
+    val text =
+      if rounded.isInfinite then "0°0'INF\"" else magnitude(rounded, nearUnit(precision))
     // What is zero as it is written has no other side
-    val isZero = !text.exists(char => char >= '1' && char <= '9')
+    val isZero = !rounded.isInfinite && !text.exists(char => char >= '1' && char <= '9')
     text + (if degrees < 0 && !isZero then below else above)
 
   /** A precision that is a little less than a degree or a minute is taken for one. */
@@ -46,7 +47,14 @@ private[wikidata] object CoordinateText:
     math.ceil(-math.log10(partsOfDegree * precision)).toInt.max(0)
 
   private def decimal(value: Double, digits: Int): String =
-    BigDecimal.exact(value).setScale(digits, RoundingMode.HALF_EVEN).bigDecimal.toPlainString
+    BigDecimal
+      .exact(value)
+      .setScale(digits.min(MostDigits), RoundingMode.HALF_EVEN)
+      .bigDecimal
+      .toPlainString
+
+  /** So many digits after the point PHP writes at most. */
+  private val MostDigits = 53
 
   private val Minutes = 60.0
   private val Seconds = 3600.0

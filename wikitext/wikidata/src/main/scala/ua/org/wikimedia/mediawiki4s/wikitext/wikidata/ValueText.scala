@@ -107,7 +107,7 @@ private[wikidata] final class ValueText(
   /** The page of an item here by its label. */
   private def linkTo(id: EntityId): String =
     val label = reads.term(id, Labels).map((label, _) => escaped(label)).filter(_.nonEmpty)
-    if !reads.kept.isMergedTwice(id) then page.uses(id, "T")
+    reads.uses(id, "T")
     val name = if id.isProperty then None else reads.pageOf(id)
     name match
       case Some(name) => s"[[$name${label.fold("")("|" + _)}]]"
