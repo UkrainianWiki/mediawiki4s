@@ -6,18 +6,19 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.Tag
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPage, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.MapRules
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.MapError.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
 /** What MediaWiki does is saved in `maps.jsonl`; here is what each attribute gives. */
 class MapArgumentsSpec extends AnyFlatSpec with Matchers:
+  import MapArgumentsSpec.*
 
   private val rules = MapRules.ofWikimedia("uk.wikipedia.org", "Спеціальна:Map")
 
   private def read(name: String, attributes: String, language: String = "uk") =
-    MapArguments.of(Tag(name, attributes, Vector.empty, None, ""), rules, language)
+    MapArguments.of(Tag(name, attributes, Vector.empty, None, ""), InPage, rules, language)
 
   private def frame(attributes: String) = read("mapframe", s"width=200 height=100 $attributes")
   private def link(attributes: String) = read("maplink", attributes)
@@ -118,3 +119,11 @@ class MapArgumentsSpec extends AnyFlatSpec with Matchers:
     link("class=''").map(_.className) shouldBe Right("")
     link("class='a b'") shouldBe Left(Vector(BadAttribute("class")))
     frame("class='<'") shouldBe Left(Vector(BadAttribute("class")))
+
+object MapArgumentsSpec:
+
+  /** The place of a tag that a page writes itself. */
+  private object InPage extends TagPlace:
+    def attributes: Vector[(String, String)] = Vector.empty
+    def expanded(text: String, tagAt: Int => Option[Tag]): TagPage.Expanded =
+      TagPage.Expanded(text, Vector.empty)

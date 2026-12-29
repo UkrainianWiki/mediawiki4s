@@ -200,10 +200,12 @@ private[expand] final class Run(
         false
     finally isInCall = wasInCall
 
-  /** Tells the reader of `tag`, and whether it must be made again at each call. */
-  def reads(tag: Tag): Boolean =
+  /** Tells the reader of `tag`, which stands at `place`, and whether it must be made again at each
+    * call.
+    */
+  def reads(tag: Tag, place: TagPlace): Boolean =
     places.put(tag, call)
-    tags.read(tag)
+    tags.read(tag, place)
 
   /** Runs `body` for a text that is not written where the page is read now, which it is given. */
   def elsewhere[A](body: Span => A): A =

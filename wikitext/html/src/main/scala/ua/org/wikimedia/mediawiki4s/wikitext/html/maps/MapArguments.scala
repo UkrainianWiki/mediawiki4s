@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.maps
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, PhpNumber, Tag}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, PhpNumber, Tag, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.MapError.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attributes, Direction, MapRules}
 
@@ -49,12 +49,24 @@ private[html] object MapFrame:
 /** Reads the attributes of a map (`MapTagArgumentValidator`). */
 private[html] object MapArguments:
 
-  /** Those of `tag` on a page in `language`, or all that is wrong with them. */
-  def of(tag: Tag, rules: MapRules, language: String): Either[Vector[MapError], MapArguments] =
-    val reader = ArgumentReader(tag, rules, language)
+  /** Those of `tag`, which stands at `place` of a page in `language`, or all that is wrong with
+    * them.
+    */
+  def of(
+      tag: Tag,
+      place: TagPlace,
+      rules: MapRules,
+      language: String
+  ): Either[Vector[MapError], MapArguments] =
+    val reader = ArgumentReader(tag, place, rules, language)
     Either.cond(reader.errors.isEmpty, reader.arguments, reader.errors)
 
-final private class ArgumentReader(tag: Tag, rules: MapRules, pageLanguage: String):
+final private class ArgumentReader(
+    tag: Tag,
+    place: TagPlace,
+    rules: MapRules,
+    pageLanguage: String
+):
   import ArgumentReader.*
 
   private val written =
@@ -84,15 +96,20 @@ final private class ArgumentReader(tag: Tag, rules: MapRules, pageLanguage: Stri
     if !isFrame then Right(None) else valueOf("width")(widthOf)
 
   private def widthOf(value: String): Option[String] = value match
-    case MapFrame.Full | "100%"             => Some(MapFrame.Full)
-    case Part()                             => Some(OfPart)
-    case Digits() if isSide(value.toDouble) => Some(value)
-    case _                                  => None
+    case MapFrame.Full | "100%" => Some(MapFrame.Full)
+    case Part()                 => Some(OfPart)
+    case Digits()               => Some(value)
+    case _                      => None
 
-  private val height: Read[Long] =
-    if !isFrame then Right(None)
-    else
-      whole("height").filterOrElse(_.forall(side => isSide(side.toDouble)), BadAttribute("height"))
+  private val height: Read[Long] = if !isFrame then Right(None) else whole("height")
+
+  /** The sides that are written right, but are too short or too long. */
+  private val wrongSides =
+    val pixels = Vector(
+      "width" -> width.toOption.flatten.filter(_ != MapFrame.Full).map(_.toDouble),
+      "height" -> height.toOption.flatten.map(_.toDouble)
+    )
+    pixels.collect { case (name, Some(side)) if !isSide(side) => BadAttribute(name) }
 
   private val latitude = degrees("latitude", MostLatitude)
   private val longitude = degrees("longitude", MostLongitude)
@@ -108,7 +125,7 @@ final private class ArgumentReader(tag: Tag, rules: MapRules, pageLanguage: Stri
     all.toVector.flatMap(_.left.toOption)
 
   val errors: Vector[MapError] =
-    val before = missing ++ first(width, height, latitude, longitude)
+    val before = missing ++ first(width, height) ++ wrongSides ++ first(latitude, longitude)
     val half = (latitude, longitude) match
       case (Right(one), Right(other)) if before.isEmpty && one.isDefined != other.isDefined =>
         Vector(HalfPlace)
@@ -119,7 +136,7 @@ final private class ArgumentReader(tag: Tag, rules: MapRules, pageLanguage: Stri
   def arguments: MapArguments =
     def of[A](read: Read[A]) = read.toOption.flatten
     val language = written.get("lang").filter(MapLanguages.isKnown)
-    val text = written.get("text")
+    val text = Attributes.wikitext(tag, place, "text").map(Php.trimmed)
     val usualSide = if Direction.of(pageLanguage) == "rtl" then "left" else "right"
     MapArguments(
       for

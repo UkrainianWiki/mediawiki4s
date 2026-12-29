@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
 import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, Titles}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPlace, Titles}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.Passage
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, Attributes}
 
@@ -42,10 +42,10 @@ private[html] object Gallery:
     if title.interwiki.isEmpty || title.ns != Namespace.Main then title
     else title.copy(text = TitleText(s"File:${title.text.value}"))
 
-  /** That of `tag`, whose texts `passage` reads, in their order. */
-  def of(tag: Tag, titles: Titles)(passage: String => Passage): Gallery =
+  /** That of `tag`, which stands at `place`, whose texts `passage` reads, in their order. */
+  def of(tag: Tag, place: TagPlace, titles: Titles)(passage: String => Passage): Gallery =
     val attributes = Attributes.of(tag)
-    val caption = attributes.find(_.name == "caption").map(one => passage(one.value))
+    val caption = Attributes.wikitext(tag, place, "caption").map(passage)
     val lines = tag.content.getOrElse("").split('\n').toVector.flatMap(lineOf(_, titles, passage))
     Gallery(attributes, caption, lines)
 

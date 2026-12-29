@@ -6,6 +6,8 @@ import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules}
   *
   * @param links
   *   its rules of links (`wiki.site.linkRules`)
+  * @param references
+  *   how it shows footnotes, the settings of its extension Cite
   * @param files
   *   where its files are and in which sizes it shows them (`wiki.site.fileRules`)
   * @param styles

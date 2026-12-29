@@ -74,7 +74,7 @@ final private[html] class PageTags(
       prints.cutTo(printed)
       forgetStyles()
 
-  def read(tag: Tag): Boolean = Attributes.lowered(tag.name) match
+  def read(tag: Tag, place: TagPlace): Boolean = Attributes.lowered(tag.name) match
     case Ref =>
       if state.isInRef then asText(tag, s"<$Ref>${tag.content.getOrElse("")}</$Ref>")
       else
@@ -89,7 +89,7 @@ final private[html] class PageTags(
         results.put(tag, list(tag))
         true
     case Shown =>
-      val gallery = Gallery.of(tag, titles)(text => made(TagText.of(tag, text)))
+      val gallery = Gallery.of(tag, place, titles)(text => made(TagText.of(tag, text)))
       state = state.copy(made = state.made :+ gallery)
       results.put(tag, Vector(Part.Of(gallery)))
       false
@@ -97,25 +97,28 @@ final private[html] class PageTags(
       results.put(tag, styled(tag))
       false
     case name if MapTags.Names(name) =>
-      maps.foreach(reader => results.put(tag, map(tag, reader)))
+      maps.foreach(reader => results.put(tag, map(tag, place, reader)))
       false
     case _ => false
 
-  private def map(tag: Tag, reader: MapTags): Vector[Part] = reader.read(tag) match
-    case Left(MapFault(errors, titles)) =>
-      titles.foreach(text => made(TagText.of(tag, text)))
-      // The wiki lists there each rule that the data do not follow.
-      if errors.contains(MapError.NotGeoJson) then page.tell(Problem.Kind.MapErrors)
-      reader.told(errors, tag)(text => passage(TagText.of(tag, text), isOfPage = false))
-    case Right((arguments, data)) =>
-      val titles = data.titles.map(text => made(TagText.of(tag, text)))
-      // The maps in the titles are counted before.
-      val (numbered, counters, marker) = data.numbered(state.counters)
-      state = state.copy(counters = counters)
-      val map =
-        reader.map(arguments, numbered, titles, marker)(text => made(TagText.of(tag, text)))
-      state = state.copy(made = state.made :+ map)
-      Vector(Part.Of(map))
+  private def map(tag: Tag, place: TagPlace, reader: MapTags): Vector[Part] =
+    // Its texts may ask for the arguments of the template in which it stands.
+    def inPlace(text: String) =
+      kept(Passage(place.expanded(text, _ => Some(tag)), isShown = true, isOfPage = true))
+    reader.read(tag, place) match
+      case Left(MapFault(errors, titles)) =>
+        titles.foreach(inPlace)
+        // The wiki lists there each rule that the data do not follow.
+        if errors.contains(MapError.NotGeoJson) then page.tell(Problem.Kind.MapErrors)
+        reader.told(errors, tag)(text => passage(TagText.of(tag, text), isOfPage = false))
+      case Right((arguments, data)) =>
+        val titles = data.titles.map(inPlace)
+        // The maps in the titles are counted before.
+        val (numbered, counters, marker) = data.numbered(state.counters)
+        state = state.copy(counters = counters)
+        val map = reader.map(arguments, numbered, titles, marker)(inPlace)
+        state = state.copy(made = state.made :+ map)
+        Vector(Part.Of(map))
 
   private def styled(tag: Tag): Vector[Part] = styles.read(tag) match
     case TemplateStyles.Shown.Style(opening, css) =>
@@ -223,7 +226,9 @@ final private[html] class PageTags(
     Part.Of(made(text, isShown, isOfPage))
 
   private def made(text: TagText, isShown: Boolean = true, isOfPage: Boolean = true): Passage =
-    val one = Passage(page.expanded(text.text, text.tagAt), isShown, isOfPage)
+    kept(Passage(page.expanded(text.text, text.tagAt), isShown, isOfPage))
+
+  private def kept(one: Passage): Passage =
     state = state.copy(made = state.made :+ one)
     one
 

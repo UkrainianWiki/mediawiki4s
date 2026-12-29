@@ -109,7 +109,7 @@ final private[html] class MapHtml(
       "srcset" -> s"$address@2x.png?$query 2x",
       "alt" -> map.alt
     )
-    s"<img${written(attributes)} />"
+    s"<img${written(attributes)}>"
 
   /** By which the server asks the wiki for the data `id`. */
   private def ofData(id: String): String =

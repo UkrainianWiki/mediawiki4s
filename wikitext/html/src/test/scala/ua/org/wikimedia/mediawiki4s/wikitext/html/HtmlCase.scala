@@ -148,10 +148,10 @@ object HtmlCases:
   private val MapErrors = "(?s)<ul class=\"mw-kartographer-error-log.*?</ul>".r
 
   /** The categories by which MediaWiki finds the pages with `RFC 1` and its like, and with errors
-    * in footnotes.
+    * in footnotes, scripts and templates.
     */
   private val OfTracking =
-    "Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з петлями шаблонів|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r

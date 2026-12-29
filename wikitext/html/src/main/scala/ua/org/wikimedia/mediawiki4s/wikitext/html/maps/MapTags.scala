@@ -24,10 +24,13 @@ final private[html] class MapTags(
   )
   private val numerals = Numerals.of(language, ownDigits)
 
-  /** What `tag` asks for and its data, or what is wrong with it. */
-  def read(tag: Tag): Either[MapFault, (MapArguments, MapData)] =
+  /** What `tag`, which stands at `place`, asks for and its data, or what is wrong with it. */
+  def read(tag: Tag, place: TagPlace): Either[MapFault, (MapArguments, MapData)] =
     for
-      arguments <- MapArguments.of(tag, rules, language).left.map(MapFault(_, Vector.empty))
+      arguments <- MapArguments
+        .of(tag, place, rules, language)
+        .left
+        .map(MapFault(_, Vector.empty))
       data <- reader.read(tag.content.getOrElse(""))
     yield (arguments, data)
 

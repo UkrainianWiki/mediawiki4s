@@ -71,6 +71,7 @@ The renderer's maps against MediaWiki 1.47 with Kartographer at the commit above
   which the renderer does not support: it is the only problem of 6 more articles. Five of these 6 are whole MediaWiki's page but for it; the sixth differs in a link of Wikidata, whose setting this wiki lacked.
   The function `{{#coordinates:}}` itself was given to both sides as one that prints nothing. **The renderer does not have it, so on a live wiki only 5 of the 58 articles
   show their map today:** in the other 53 the template that holds the map also calls `{{#coordinates:}}`, and is shown whole as it is written, with the problem `NoFunction(coordinates)`. That function is needed next for these articles.
-- **Made-up pages:** of 478 saved cases 477 are equal, and of 5,000 random pages with maps 4,999. The one case is in [the list of decisions](../../wikitext/html/DECISIONS.md), the one page has only the list of errors otherwise.
+- **Made-up pages:** of 581 saved cases 580 are equal, and of 5,000 random pages with maps 4,999. The one case is in [the list of decisions](../../wikitext/html/DECISIONS.md), the one page has only the list of errors otherwise.
 - **The schema:** for 4,000 random data the same is right and wrong as in MediaWiki.
-- **Time:** a list with 239 markers (107 kB of expanded text) becomes HTML in 71 ms, 48 ms without its maps; warm, the median of 40, on a computer with other work.
+- **Time:** a list with 239 markers (107 kB of expanded text) becomes HTML in 77 to 88 ms, 54 to 61 ms without its maps; warm, the medians of 40 in each of three runs,
+  on a computer with much other work (load average 20). So the maps of such a list take about 20 to 35 ms, and the whole figures are too high for a quiet computer.

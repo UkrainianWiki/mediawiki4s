@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.maps
 import java.util.regex.{Matcher, Pattern}
 
 import scala.collection.mutable
+import scala.util.Random
 
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.Passage
 
@@ -15,10 +16,16 @@ final private[html] class MapIds:
 
   private val maps = mutable.ArrayBuffer.empty[PageMap]
 
+  /** Marks the places of this page: a title can have any character, so also what looks like one. */
+  private val own = Vector.fill(OwnDigits)(Random.nextInt(Base)).mkString
+
+  private val places = Pattern.compile(s"${Mark}map$own([0-9]{$NumberDigits})$Mark")
+
   /** What stands for the id of `map`, as long as that. */
   def placeOf(map: PageMap): String =
     maps += map
-    s"_${Mark}map${(maps.size - 1).toString.reverse.padTo(Digits, '0').reverse}$Mark"
+    val number = (maps.size - 1).toString.reverse.padTo(NumberDigits, '0').reverse
+    s"$Beginning${Mark}map$own$number$Mark"
 
   /** What puts the ids into their places. `titleOf` gives the HTML of a title. */
   def known(titleOf: Passage => String): String => String =
@@ -30,17 +37,23 @@ final private[html] class MapIds:
       put(_, ids)
 
   private def put(html: String, ids: Vector[String]): String =
-    Place
+    places
       .matcher(html)
       .replaceAll: found =>
-        Matcher.quoteReplacement(ids.lift(found.group(1).toInt).getOrElse(found.group))
+        Matcher.quoteReplacement(
+          ids.lift(found.group(1).toInt).fold(found.group)(_.stripPrefix(Beginning))
+        )
 
 private[html] object MapIds:
 
   /** No page has it in its HTML. */
   private val Mark = '\u007f'
 
-  /** So many that the whole is as long as an id. */
-  private val Digits = 35
+  /** With what each id begins. It stays where it is: an attribute may have a code for it. */
+  private val Beginning = "_"
 
-  private val Place = Pattern.compile(s"_${Mark}map0{26}([0-9]{9})$Mark")
+  /** So many that the whole is as long as an id. */
+  private val OwnDigits = 26
+  private val NumberDigits = 9
+
+  private val Base = 10

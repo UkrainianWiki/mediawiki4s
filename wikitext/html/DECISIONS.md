@@ -166,7 +166,13 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **Groups of maps from other tags (`show=`) and coloured numbers** are not there. Wikivoyage and mediawiki.org have them on, so `LiveWiki` gives no `MapRules` for these, and their maps are told as `NoTag`.
 - **A page that is not saved** (`PageState.Unsaved`) has pictures without the number of a revision, as a preview has.
 - **Newer versions of Kartographer** make a coordinate out of range an error, where 1.47 reads it as not given, and have other names for some messages. Which of it a live wiki has is not told by it.
-- **A link in the title of a marker** that has the place of the last link of the page: MediaWiki counts such links anew for each title, and in one of the 466 saved cases (`counter-29`) puts a link of the page in the place of one of the title. Here each link stays where it is.
+- **A link in the title of a marker** that has the place of the last link of the page: MediaWiki counts such links anew for each title, and in one of the 569 saved cases (`counter-29`) puts a link of the page in the place of one of the title. Here each link stays where it is.
+- **A `<maplink>` in the title of a marker of another `<maplink>`**: MediaWiki reads both with one object, so the outer link takes the place, the words and the class of the inner one. Here each has its own.
+- **The words of a map and the titles and descriptions of its data** are read with the arguments of the template in which the tag stands, as in MediaWiki, where `<ref>`, `<gallery>` and `<templatestyles>` are read without them. A footnote in
+  an attribute that `#tag` gives (`text=`, a gallery's `caption=`) is the one that was read with the attribute. In an attribute that is no wikitext (`alt`) MediaWiki leaves its own mark of the tag; here the tag stands as it is written.
+- **Which error of JSON is told**: when the first half of a surrogate pair stands before a broken `\u` (`"\ud83d\u12"`), MediaWiki tells wrong UTF-16 and we a syntax error. Of 250 random broken strings only two of this form differed.
+- **The name of a page with data in the text of an error** (`"title":"<div>а</div>"`) is read as wikitext. MediaWiki puts paragraphs around the blocks in it, and we do not; and a category in it is one of the page here, where MediaWiki
+  leaves it out.
 - **The categories of pages with maps** (and with wrong ones) are not among the page's categories, as none is that only finds pages with something in them.
 
 ## MediaWiki's own tests of its parser

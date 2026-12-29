@@ -5,7 +5,7 @@ import java.util.LinkedHashMap
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.Tag
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Blanks, CharacterReferences}
 
 /** An attribute of a tag, its value without codes. */
@@ -19,6 +19,12 @@ private[html] object Attributes:
     val written = read(tag.attributeText)
     val names = written.map(_.name).toSet
     written ++ tag.attributes.map(Attribute(_, _)).filterNot(one => names(one.name))
+
+  /** The value that `tag`, which stands at `place`, has for `name`, to be read as wikitext: the
+    * tags in it are marks, so that none is read twice.
+    */
+  def wikitext(tag: Tag, place: TagPlace, name: String): Option[String] =
+    of(tag.copy(attributes = place.attributes)).find(_.name == name).map(_.value)
 
   /** The attributes that `text` writes, their names in small letters. The last value of a name
     * counts, in the place of the first; what is no name of an attribute is left out.
