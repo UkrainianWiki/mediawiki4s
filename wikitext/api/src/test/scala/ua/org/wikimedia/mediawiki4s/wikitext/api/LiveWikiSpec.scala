@@ -90,6 +90,66 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.source.ids(names) shouldBe Map(PageTitle("A") -> PageId(101))
     asked.isWhole()
 
+  it should "ask for no page whose text it has whether it is there" in:
+    val asked = Asked(
+      textsOf("Template:A", "Template:None")(
+        page(101, 10, "Template:A", "a"),
+        """{"ns":10,"title":"Template:None","missing":true}"""
+      )
+    )
+    val names = Vector("Template:A", "Template:None").map(PageTitle(_))
+    asked.live.source.pages(names): Unit
+    asked.live.source.exist(names) shouldBe names.zip(Vector(true, false)).toMap
+    asked.isWhole()
+
+  private val many = Vector.tabulate(101)(number => PageTitle(s"L$number"))
+
+  private def askedOne(title: String)(reply: Reply) =
+    Step.api("action" -> "query", "prop" -> "info", "titles" -> title)(reply)
+
+  private def linksOf(title: String)(reply: Reply) =
+    Step.api(
+      "action" -> "query",
+      "generator" -> "links",
+      "gpllimit" -> "max",
+      "titles" -> title,
+      "prop" -> "info"
+    )(reply)
+
+  it should "ask for the many links of a page as the wiki has them, then for those left" in:
+    val saved = many.init.zipWithIndex.map((title, at) => known(200 + at, title.value, "\"ns\":0"))
+    val asked = Asked(
+      linksOf("Example")(pages(saved*)),
+      askedOne("L100")(pages("""{"ns":0,"title":"L100","missing":true}"""))
+    )
+    def found = asked.live.source.linkedFrom(PageTitle("Example"), many)
+    found shouldBe many.map(_ -> LinkedPage.Page).toMap.updated(many.last, LinkedPage.Missing)
+    found.size shouldBe many.size
+    asked.isWhole()
+
+  it should "ask for few links by their names" in:
+    val asked = Asked(askedOne("L0")(pages(known(200, "L0", "\"ns\":0"))))
+    asked.live.source.linkedFrom(PageTitle("Example"), many.take(1)) shouldBe
+      Map(many.head -> LinkedPage.Page)
+    asked.isWhole()
+
+  it should "ask by the names when the wiki does not give the links of a page" in:
+    val failure = Reply.json("""{"errors":[{"code":"internal_api_error_Example"}]}""")
+    val asked = Asked(
+      linksOf("Example")(failure) +: many
+        .map(_.value)
+        .grouped(50)
+        .map(some =>
+          askedOne(some.mkString("|"))(
+            pages(some.map(title => s"""{"ns":0,"title":"$title","missing":true}""")*)
+          )
+        )
+        .toVector*
+    )
+    asked.live.source.linkedFrom(PageTitle("Example"), many).values.toSet shouldBe
+      Set(LinkedPage.Missing)
+    asked.isWhole()
+
   it should "tell of files by the name asked, also when it leads to another" in:
     val asked = Asked(
       Step.api(

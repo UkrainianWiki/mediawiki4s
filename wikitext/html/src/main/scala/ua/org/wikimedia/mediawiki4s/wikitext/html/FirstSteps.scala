@@ -37,7 +37,7 @@ final private[html] class FirstSteps(
   private val tables = TableMarkup(filter.attributes, aside.all)
   private val switches = Switches(site.syntax.words)
   private val titles = Titles(site.syntax.titles)
-  val holders: LinkHolders = LinkHolders(site, rules.links, titles, source)
+  val holders: LinkHolders = LinkHolders(site, rules.links, titles, source, title)
   private val protocols = Protocols(site.syntax.words.protocols)
   private val page = titles.parsed(title).getOrElse(Title(Namespace.Main, TitleText(title.value)))
   private val web = WebLinks(page, site, rules.links)
