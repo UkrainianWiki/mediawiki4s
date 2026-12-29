@@ -5,51 +5,78 @@ import collections
 import json
 import re
 
-from common import (FEWEST_CASES, NO, NOT_MEASURED, PARTLY, SAYS_SO, YES, Refused, cell, code,
-                    compared, table)
+from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, PARTLY, SAYS_SO, YES, Refused, cell,
+                    code, compared, table)
 from run import FAILED, OTHER, SAME, SLOW, digest, our_answers, state_of
 
 NOT_AIM = "not its aim"
 
-INTRODUCTION = [
+OPENING = (
     "What other parsers of wikitext make of the cases above whose answer is an expanded text: "
     "functions, variables, modules of Lua and items of Wikidata. Tags and switches are not here: "
-    "MediaWiki leaves them in an expanded text, so a parser that did nothing would be right.",
-    "**Read it with care.** The cases were written to test our own modules, which are tested with "
-    "them at every change; the others met them here for the first time. Many ask about edges that "
-    "a page seldom has. The judge is MediaWiki, and an answer is right only when every character "
-    "is the same, so a parser that is right for its own purpose may have a \"partly\" or a \"no\". "
-    "There is no sum over the names, since a sum would count a rare function as much as a common "
-    "one, and nothing is said of speed.",
-    "The wiki of the cases is small and new. It has no articles by its own count and most pages "
-    "are asked as not saved yet, so for some numbers of the wiki and facts of a revision the right "
-    "answer is 0 or nothing, and a parser that always says so has a \"yes\" there.",
-    "Each parser runs in a container without network, with the clock at the time at which "
-    "MediaWiki answered, and gets the pages, templates and modules of a case. "
-    "[How they are asked](../parser-features/parsers/README.md), with each adapter. An answer that "
-    "is wrong through our adapter is our mistake: please tell us.",
-    "\n".join([
-        "- **partly** *n/m*: n of m cases are right. A case in which MediaWiki leaves the call as "
-        "it is written counts only when the parser does something else, so m may be other for "
-        "another parser;",
-        "- **no**: none is right; **no, says so**: none is, and the parser itself tells that it "
-        "lacks the name, by an error or by its list of names. Ours are read in the same way, so a "
-        "\"no\" of [all names](#all-names) may be a \"no, says so\" here;",
-        "- **failed**: the parser gave an error or ended; **slow**: no answer in 10 seconds, "
-        "twice;",
-        f"- **not measured**: fewer than {FEWEST_CASES} cases, or no result;",
-        "- **not its aim**: its own pages say so.",
-    ]),
-    "Two things are not held against anybody: the digits in the id of a Lua error, and how a tag "
-    "made by `#tag` is written, where MediaWiki leaves a mark. The texts of Lua's errors are "
-    "compared. No parser was told the wiki's system messages but where it is said, nor the gender "
-    "of an account.",
-]
+    "MediaWiki leaves them in an expanded text, so a parser that did nothing would be right. "
+    "First the sums in percent, then the [tables by name](#how-to-read-the-tables-by-name). "
+    "Nothing is said of speed.")
 
 
-def parsers(folder, results, cases):
+def how_to_read(cases):
+    """What stands before the tables by name."""
+    ukrainian = sum(case["language"] == "uk" for case in cases)
+    return [
+        "### How to read the tables by name",
+        f"**Read it with care.** Many of the {len(cases):,} cases ask about edges that a page "
+        "seldom has. The judge is MediaWiki, and an answer is right only when every character is "
+        "the same, so a parser that is right for its own purpose may have a \"partly\" or a "
+        "\"no\".",
+        f"**Most cases, {ukrainian:,}, are on a wiki in Ukrainian**, the others on one in English. "
+        "A parser that knows only the English rules or names is wrong there, and may well serve an "
+        "English wiki. A name with enough cases on both has a row for each (`uk`, `en`).",
+        "The wiki of the cases is small and new. It has no articles by its own count and most "
+        "pages are asked as not saved yet, so for some numbers of the wiki and facts of a revision "
+        "the right answer is 0 or nothing. A parser that always says so is right there without "
+        "having the name: such a cell is marked **only 0 or nothing**.",
+        "Each parser runs in a container without network, with the clock at the time at which "
+        "MediaWiki answered, and gets the pages, templates and modules of a case. "
+        "[How they are asked](../parser-features/parsers/README.md), with each adapter. An answer "
+        "that is wrong through our adapter is our mistake: please tell us.",
+        "\n".join([
+            "- **partly** *n/m*: n of m cases are right. A case in which MediaWiki leaves the call "
+            "(a control) counts only when the parser does something else, so m may be other for "
+            "another parser;",
+            "- **only 0 or nothing**: every right answer of the cell is empty, 0 or such a word as "
+            "`nil`, `true` or `false`;",
+            "- **no**: none is right; **no, says so**: none is, and the parser itself tells that "
+            "it lacks the name. wikitextprocessor and wikiparser-node tell it by an error, "
+            "Bliki and Sweble by their lists of names, ours by a `Problem`: one that is in "
+            "a list and does nothing is a \"no\". So a \"no\" of "
+            "[all names](#all-names) may be a \"no, says so\" here;",
+            "- **failed**: the parser gave an error or ended; **slow**: no answer in 10 seconds, "
+            "twice;",
+            f"- **not measured**: fewer than {FEWEST_CASES} cases, or no result;",
+            "- **not its aim**: its own pages say so.",
+        ]),
+        "Not held against anybody, ours included:",
+        "\n".join([
+            "- the digits in the id of a Lua error (the texts of the errors are compared);",
+            "- how a tag made by `#tag` is written, where MediaWiki leaves a mark;",
+            "- in a control, how the call is left: as it was written, or as MediaWiki's link to a "
+            "template that is not there;",
+            "- the order in which a module of a case writes what it walks over with `pairs()`, "
+            "which Lua does not define. The order of a list counts.",
+        ]),
+        "What is not compared: the sort key that `DEFAULTSORT` sets and the title that "
+        "`DISPLAYTITLE` shows, since neither is in the text. What may look worse than it "
+        "is: in a case that is no control, a template that is not there has to be written as "
+        "MediaWiki's link. No parser was told the wiki's system messages but where it is said, "
+        "and none the message `edit`, for which most cases of `int` ask; nor the gender of an "
+        "account.",
+    ]
+
+
+def parsers(folder, results, cases, head_of):
     """The parsers of `folder` with the state and "lacks" of each case, by its id, or None for one
-    without a result. A result that is not one to the cases as they are now is refused."""
+    without a result. A result that is not one to the cases as they are now is refused, and one
+    whose head is not `head_of` the parser's folder."""
     files = {path.name for path in results.glob("*.tsv")}
     found = []
     for path in sorted(folder.glob("*/parser.json")):
@@ -59,7 +86,9 @@ def parsers(folder, results, cases):
             if not re.match(r"https://\S+$", aim.get("url", "")):
                 raise Refused(f"{name}: what is not its aim needs the address where it says so")
         file = f"{name}-{about['version']}.tsv"
-        cells = states_in(results / file, name, cases) if file in files else None
+        cells = None
+        if file in files:
+            cells = states_in(results / file, name, cases, head_of(path.parent))
         files.discard(file)
         found.append({**about, "cells": cells})
     if files:
@@ -67,11 +96,15 @@ def parsers(folder, results, cases):
     return found
 
 
-def states_in(path, name, cases):
-    rows = [line.split("\t") for line in path.read_text(encoding="utf-8").splitlines()[1:]]
-    if {(id_, asked) for id_, asked, *_ in rows} != {(case["id"], digest(case)) for case in cases}:
-        raise Refused(f"{path.name} is not a result to the cases as they are now: "
-                      f"python3 -I parser-features/run.py {name}")
+def states_in(path, name, cases, head):
+    first, *found = path.read_text(encoding="utf-8").splitlines()
+    rows = [line.split("\t") for line in found[1:]]
+    asked = {(case["id"], digest(case)) for case in cases}
+    if first != head or {(id_, of) for id_, of, *_ in rows} != asked:
+        raise Refused(f"{path.name} is not a result to the cases, the wiki and the adapter as they "
+                      f"are now: python3 -I parser-features/run.py {name}")
+    if len(rows) != len(cases):
+        raise Refused(f"{path.name} has a case twice")
     for id_, _, state, _ in rows:
         if state not in (SAME, OTHER, FAILED, SLOW):
             raise Refused(f"{path.name}: {id_} has the state {state}")
@@ -100,9 +133,21 @@ def row_of(case, names, groups):
     return group, row
 
 
+def languages_of(cases):
+    """The cases of a row by the language of their wiki, when each has enough that count; else all
+    together."""
+    by_language = {}
+    for case in sorted(cases, key=lambda case: COUNTED.index(case["language"])):
+        by_language.setdefault(case["language"], []).append(case)
+    if all(sum(not case["control"] for case in some) >= FEWEST_CASES
+           for some in by_language.values()):
+        return list(by_language.items())
+    return [(", ".join(by_language), cases)]
+
+
 def rows(cases, names, groups, some):
-    """A row for each name, or for each group of cases of a name, with a state for each parser of
-    `some`. `names` has the group of each name."""
+    """A row for each name, or for each group of cases of a name, and for each language with enough
+    cases, with a state for each parser of `some`. `names` has the group of each name."""
     of_row = collections.defaultdict(list)
     for case in cases:
         of_row[row_of(case, names, groups)].append(case)
@@ -111,9 +156,26 @@ def rows(cases, names, groups, some):
     idle = [line[1] for line in groups if (line[0], line[1]) not in used]
     if idle:
         raise Refused(f"groups.tsv: no case begins with {idle[0]}")
-    return [{"group": group, "name": name, "cases": len(mine),
+    return [{"group": group, "name": name, "language": language, "cases": len(mine),
              "states": [state(name, mine, parser) for parser in some]}
-            for (group, name), mine in of_row.items()]
+            for (group, name), all_ in of_row.items() for language, mine in languages_of(all_)]
+
+
+CALL = re.compile(r"\{\{(?:[^{}]|\{(?!\{)|\}(?!\}))*\}\}")
+PLAIN = r"(?:0|nil|true|false|\{\}|\(\)|)"
+# What one call may give without telling anything: such words, also several.
+SAYS_NOTHING = rf"{PLAIN}(?:[\s|;,]+{PLAIN})*"
+
+
+def is_telling(case):
+    """Whether a right answer shows that a parser has the name: not where MediaWiki leaves the call,
+    nor where the calls give nothing, 0 or one such word, which a parser may always say."""
+    if case["control"]:
+        return False
+    text, before = case["text"], None
+    while before != text:
+        before, text = text, CALL.sub("\0", text)
+    return not re.fullmatch(SAYS_NOTHING.join(map(re.escape, text.split("\0"))), case["expected"])
 
 
 def state(name, cases, parser):
@@ -121,11 +183,12 @@ def state(name, cases, parser):
     counts only when the parser does something else; a right answer of a parser that says it lacks
     the name is no right one."""
     if parser["cells"] is None:
-        return {"state": NOT_MEASURED, "same": 0, "cases": 0, "failed": 0, "slow": 0}
+        return {"state": NOT_MEASURED, "same": 0, "cases": 0, "telling": 0, "failed": 0, "slow": 0}
+    telling = sum(parser["cells"][case["id"]] == (SAME, "") and is_telling(case) for case in cases)
     judged = [found for case in cases for found in [parser["cells"][case["id"]]]
               if not (case["control"] and found[0] == SAME)]
     same = sum(found == (SAME, "") for found in judged)
-    told = {"same": same, "cases": len(judged),
+    told = {"same": same, "cases": len(judged), "telling": telling,
             "failed": sum(how == FAILED for how, _ in judged),
             "slow": sum(how == SLOW for how, _ in judged)}
     if len(judged) < FEWEST_CASES:
@@ -146,6 +209,8 @@ def short(found):
         else found["state"]
     if found["state"] in (PARTLY, NO):
         text += "".join(f", {found[how]} {how}" for how in ("failed", "slow") if found[how])
+    if found["same"] and not found["telling"]:
+        text += ", only 0 or nothing"
     return text
 
 
@@ -167,15 +232,15 @@ def about_of(parser):
 def section(found, some):
     """The table, by groups of names, and below it what each parser was told."""
     shown = [row for row in found if any(one["state"] != NOT_MEASURED for one in row["states"])]
-    left = [code(row["name"]) for row in found if row not in shown]
+    left = [name_of(row["name"]) for row in found if row not in shown]
     groups = {}
     for row in shown:
         groups.setdefault(row["group"], []).append(row)
     parts = []
     for group, mine in groups.items():
         parts += [f"### Expansion: {group}", table(
-            ["Name", "Cases", *map(headed, some)],
-            [[name_of(row["name"]), str(row["cases"]), *map(short, row["states"])]
+            ["Name", "Wiki", "Cases", *map(headed, some)],
+            [[name_of(row["name"]), row["language"], str(row["cases"]), *map(short, row["states"])]
              for row in mine])]
     if left:
         parts.append(f"Without a row, since fewer than {FEWEST_CASES} cases count: "

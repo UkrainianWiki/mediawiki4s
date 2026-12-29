@@ -13,7 +13,7 @@ python3 -I parser-features/run.py {parser} --only {id}        # one case, its an
 - An adapter tells the parser what its own interface takes: pages, names of namespaces, words of the wiki. It may translate names and forms. It never repairs an answer.
 - Where it fails itself, it says so (`failed`), never with an empty text.
 - What the parser was told, and what it could not be told, is in `parser.json` and comes out on the page.
-- The parser runs in a container without network and without any folder of the computer, on a disk that it cannot write to but for `/tmp`, with 2 GB of memory and no privileges. Its version, those of its dependencies and the base image are pinned.
+- The parser runs in a container without network and without any folder of the computer, on a disk that it cannot write to but for `/tmp`, with 2 GB of memory and no privileges. Its version, those of its dependencies, of Maven's plugin and of the packages of the system that the adapter needs, and the base image are pinned. Not pinned are the packages that `git` and `faketime` bring with them, and what Maven's plugin itself needs. A distribution keeps no old packages: when a pinned one is gone, the build fails and the version is changed here.
 - The clock stands where it stood for MediaWiki: 2026-01-02 03:04:05 UTC, by `libfaketime` or, where a parser has a setting for it, by that.
 
 ## `parser.json`
@@ -46,7 +46,7 @@ Then a case at a time, and its answer before the next:
 
 - `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it. Trees and HTML come later.
 - `lacks` beside an answer: the names (as in `names.json`) that the parser itself says it lacks. Nothing else is read from it; an adapter may add more, such as `told`, the parser's own errors, for whoever reads the answers.
-- Lines without the key that is waited for are the parser's own talk and are left out.
+- A line that is no JSON object is the parser's own talk and is left out. An object without the key that is waited for (`ready`, then `id`) ends the run: nothing is said of the parser.
 
 A case that is not answered in 10 seconds, or at which the process dies, is asked once more in a new process, alone. The others go on in a new process.
 
@@ -54,7 +54,9 @@ A case that is not answered in 10 seconds, or at which the process dies, is aske
 
 | State | |
 | --- | --- |
-| `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does |
+| `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does. In a control the call may be left as it was written or as the link to a template that is not there, and what a module writes by `pairs()` may stand in any order (`is_right` in `run.py`) |
 | `other` | something else |
 | `failed` | the parser threw an error, or its process died |
 | `slow` | no answer in 10 seconds, twice |
+
+The first line of a result has two hashes: of the wikis (their siteinfo, messages, clocks and items) and of the adapter's files with the version and `host`. `make.py` refuses a result when one of them, or a case, is another now; a change of what `parser.json` tells the reader needs no new run. A change of the rules in `run.py` itself is not noticed: after one, run each parser again.

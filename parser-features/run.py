@@ -25,7 +25,7 @@ import time
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import COUNTED, MEDIAWIKI, is_lacked, is_left, lines, once  # noqa: E402
+from common import COUNTED, MEDIAWIKI, Refused, is_lacked, is_left, lines, once  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 ANSWERS = HERE / "answers"
@@ -44,13 +44,15 @@ LIMITS = Limits(start=180.0, case=10.0)
 # A set of cases that one wiki answered: its siteinfo, the items it has, the cases.
 Cases = collections.namedtuple("Cases", ["site", "entities", "cases"])
 
-# The saved pages of our modules' tests: the set, its name in saved-pages.jsonl, its file.
+# The saved pages of our modules' tests: the set, its name in saved-pages.jsonl, its files, which
+# one wiki answered.
 SAVED_SETS = [
-    ("expansions", "expansions", "expand/src/test/resources/expansions/mediawiki-1.47.jsonl"),
+    ("expansions", "expansions", ["expand/src/test/resources/expansions/mediawiki-1.47.jsonl"]),
     ("expansions-en", "expansions in English",
-     "expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl"),
-    ("modules", "modules", "lua/src/test/resources/modules/mediawiki-1.47.jsonl"),
-    ("items", "items", "wikidata/src/test/resources/wikidata/mediawiki-1.47.jsonl"),
+     ["expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl"]),
+    ("modules", "modules", ["lua/src/test/resources/modules/mediawiki-1.47.jsonl",
+                            "lua/src/test/resources/modules/titles.jsonl"]),
+    ("items", "items", ["wikidata/src/test/resources/wikidata/mediawiki-1.47.jsonl"]),
 ]
 
 
@@ -84,8 +86,8 @@ class Program:
             pass
 
     def hear(self, key, seconds):
-        """The next line that is an object with `key`; None when there is none in time, and an
-        EOFError when the program has ended."""
+        """The next line that is an object, which must have `key`; None when there is none in time,
+        and an EOFError when the program has ended. Any other line is talk."""
         until = time.monotonic() + seconds
         while True:
             try:
@@ -98,7 +100,9 @@ class Program:
                 value = json.loads(line)
             except ValueError:
                 value = None
-            if isinstance(value, dict) and key in value:
+            if isinstance(value, dict):
+                if key not in value:
+                    raise Broken(f"it said an object without `{key}`")
                 return value
             self.beside.append(line.decode("utf-8", "replace").rstrip())
 
@@ -136,6 +140,9 @@ def begun(start, site, limits, version):
         ready = program.hear("ready", limits.start)
     except EOFError:
         ready = None
+    except Broken:
+        program.stop()
+        raise
     if ready is None or ready["ready"] != version:
         program.stop()
         raise Broken("it did not start: " + "\n".join(program.beside) if ready is None else
@@ -217,6 +224,94 @@ def is_same(expected, text):
     return re.fullmatch(pattern, text, re.DOTALL) is not None
 
 
+LEFT_LINK = re.compile(r"\[\[:[^\[\]:|]+:([^\[\]|]*)\]\]")
+LEFT_CALL = re.compile(r"\{\{([^{}|]*)(?:\|[^{}]*)?\}\}")
+
+
+def as_left(text):
+    """A text in which each call that was left has one form: written as it was, or as the link to a
+    template that is not there, whatever the namespace is called and the first letter is."""
+    def one(found):
+        name = found[1].strip().replace("_", " ")
+        return f"\0{name[:1].lower()}{name[1:]}\0"
+    before = None
+    while before != text:
+        before, text = text, LEFT_CALL.sub(one, text)
+    return LEFT_LINK.sub(one, text)
+
+
+# A loop of Lua that writes what a table holds, and any loop over the keys of one.
+DUMPS = re.compile(r"\bpairs\([^\n]*?'=' ?\.\. ?\w+\(\w+\) end")
+WALKS = re.compile(r"\bpairs\s*\(")
+
+
+def walks(pages):
+    """What the modules of a case write in the order of `pairs()`, which Lua does not define:
+    `tables`, whole tables with their keys; `list`, a list made of the keys that nothing sorts.
+    None when there is no such thing."""
+    code = "\n".join(text for title, text in pages.items()
+                     if title.startswith(("Модуль:", "Module:")))
+    dumps = len(DUMPS.findall(code))
+    is_list = len(WALKS.findall(code)) > dumps and "table.sort(" not in code
+    return " ".join(["tables"] * (dumps > 0) + ["list"] * is_list) or None
+
+
+PAIRED = {"{": "}", "(": ")"}
+ENTRY = re.compile(r"[^\s=]+=")
+
+
+def without_order(text):
+    """A text in which the entries of each table that is written out, `{a=1 b={c=2}}` or
+    `(a=1; b=(c=2))`, are sorted. A key stands in its entry, so the order of a list still counts."""
+    def table(start):
+        """The entries from `start` on, and where the table ends."""
+        close = PAIRED[text[start - 1]]
+        entries, entry, at, is_quoted = [], "", start, False
+        while at < len(text):
+            char = text[at]
+            if is_quoted:
+                is_quoted = not (char == "'" and text[at + 1:at + 2] in ("", " ", close))
+            elif char == "'" and entry.endswith("="):
+                is_quoted = True
+            elif char == close:
+                return [*entries, entry], at + 1
+            elif char in PAIRED and entry.endswith("="):
+                inner, at = written(at)
+                entry += inner
+                continue
+            elif close == "}" and char == " " and ENTRY.match(text, at + 1) \
+                    or close == ")" and text.startswith("; ", at):
+                entries.append(entry)
+                entry, at = "", at + (1 if close == "}" else 2)
+                continue
+            entry += char
+            at += 1
+        return None, at
+
+    def written(at):
+        """What stands at `at`, a bracket, in one order, and where it ends."""
+        entries, end = table(at + 1)
+        if entries is None:
+            return text[at], at + 1
+        if not all(ENTRY.match(entry) for entry in entries):
+            return text[at:end], end
+        return text[at] + "\0".join(sorted(entries)) + PAIRED[text[at]], end
+    parts, at = [], 0
+    while at < len(text):
+        part, at = written(at) if text[at] in PAIRED else (text[at], at + 1)
+        parts.append(part)
+    return "".join(parts)
+
+
+def sorted_list(text):
+    """A list that a module made of keys, sorted; `|` stands between two of them."""
+    def one(part):
+        between = next((some for some in (";", "][") if some in part), " ")
+        words = part[1:-1].split(between) if between == "][" else part.split(between)
+        return between.join(sorted(words))
+    return "|".join(map(one, text.split("|")))
+
+
 def at_our_address(answer, site, host):
     """The answer of a parser that has the addresses of Wikimedia's wikis built in (`host`, with
     `{language}`), as if it had been told the address of the wiki that MediaWiki answered."""
@@ -229,19 +324,34 @@ def at_our_address(answer, site, host):
     return {**answer, "text": text}
 
 
+def is_right(case, text):
+    """Whether a text is MediaWiki's, by the same rules for everybody."""
+    expected = case["expected"]
+    if is_same(expected, text):
+        return True
+    if case["control"] and as_left(expected) == as_left(text):
+        return True
+    walked = (case.get("walks") or "").split()
+    if "tables" in walked:
+        expected, text = without_order(expected), without_order(text)
+    if "list" in walked:
+        expected, text = sorted_list(expected), sorted_list(text)
+    return bool(walked) and is_same(expected, text)
+
+
 def state_of(case, answer):
     if answer.get("slow"):
         return SLOW
     if "failed" in answer:
         return FAILED
-    return SAME if is_same(case["expected"], answer["text"]) else OTHER
+    return SAME if is_right(case, answer["text"]) else OTHER
 
 
 def digest(case):
     """What tells that a case is no longer the one that was asked."""
     asked = [case["title"], case["text"], sorted(case["pages"].items()), case["expected"],
              case.get("items", "")]
-    return hashlib.sha256(json.dumps(asked).encode("ascii")).hexdigest()[:8]
+    return hashed(asked)
 
 
 def is_told_lacked(name, answer):
@@ -251,9 +361,25 @@ def is_told_lacked(name, answer):
     return not needed.isdisjoint(answer.get("lacks", []))
 
 
-def result(cases, answers):
-    """The lines of results/{parser}-{version}.tsv: no answers, only what became of them."""
-    return ["id\tcase\tstate\tlacks", *(
+def hashed(value):
+    return hashlib.sha256(json.dumps(value).encode("ascii")).hexdigest()[:8]
+
+
+def head(folder, sets):
+    """What a result was made with beside its cases: the wikis, with their messages, clocks and
+    items, and the adapter, without what parser.json only tells the reader."""
+    about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
+    files = [(str(path.relative_to(folder)), path.read_text(encoding="utf-8"))
+             for path in sorted(folder.rglob("*"))
+             if path.is_file() and path.name != "parser.json" and "__pycache__" not in path.parts]
+    wiki = hashed([[name, some.site, some.entities] for name, some in sets.items()])
+    return f"# wiki {wiki}, adapter {hashed([about['version'], about.get('host'), files])}"
+
+
+def result(cases, answers, first):
+    """The lines of results/{parser}-{version}.tsv: `first`, its head, and for each case no
+    answer, only what became of it."""
+    return [first, "id\tcase\tstate\tlacks", *(
         "\t".join([case["id"], digest(case), state_of(case, answer),
                    "yes" if is_told_lacked(case["name"], answer) else ""])
         for case in cases for answer in [answers[case["id"]]])]
@@ -272,13 +398,17 @@ def title_of(title, site):
     return f"{spaces[id_]['name']}:{name[:1].title()}{name[1:]}"
 
 
+def language_of(site):
+    return site["query"]["general"]["lang"]
+
+
 def made_up(file, prefix):
     """The cases for a function or a variable that MediaWiki answered with a text."""
     site, *answers = lines(file)
     return Cases(site, [], [
         {"id": f"{prefix}/{one['id']}", "kind": one["kind"], "name": one["name"],
          "title": title_of(one["title"], site), "text": one["text"], "pages": one["pages"],
-         "expected": one["given"]["text"], "control": is_left(one)}
+         "expected": one["given"]["text"], "control": is_left(one), "language": language_of(site)}
         for one in answers if one["judged"] and one["kind"] == "call" and one["as"] == "text"])
 
 
@@ -287,8 +417,13 @@ def saved_pages():
     return {(page["from"], page["id"]): page for page in lines(ANSWERS / "saved-pages.jsonl")}
 
 
-def saved(prefix, source, file, counting):
-    site, *answers = lines(SAVED / file)
+def saved(prefix, source, files, counting):
+    site, *answers = lines(SAVED / files[0])
+    for file in files[1:]:
+        other, *more = lines(SAVED / file)
+        if other != site:
+            raise Refused(f"{file} is of another wiki than {files[0]}")
+        answers += more
     entities, more, items = [], {}, ""
     if "entities" in answers[0]:
         entities, order = answers[0]["entities"], answers[0]["order"]
@@ -302,6 +437,7 @@ def saved(prefix, source, file, counting):
          "pages": {**by_id[id_]["pages"], **more}, "expected": by_id[id_]["expanded"],
          "control": is_left({"text": by_id[id_]["text"],
                              "given": {"text": by_id[id_]["expanded"]}}),
+         "language": language_of(site), "walks": walks(by_id[id_]["pages"]),
          **({"items": items} if items else {})}
         for (of, id_), page in counting.items() if of == source and page["kind"] != "tag"])
 
@@ -313,7 +449,7 @@ def case_sets():
         "names": made_up(ANSWERS / MEDIAWIKI, "names"),
         **{language: made_up(ANSWERS / "languages" / f"{language}.jsonl", language)
            for language in COUNTED},
-        **{prefix: saved(prefix, source, file, counting) for prefix, source, file in SAVED_SETS},
+        **{prefix: saved(prefix, source, files, counting) for prefix, source, files in SAVED_SETS},
     }
 
 
@@ -392,6 +528,7 @@ def main(arguments):
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
     version = about["version"]
     sets = case_sets()
+    first = head(folder, sets)
     if "--cases" in asked:
         sets = {asked["--cases"]: sets[asked["--cases"]]}
     if "--only" in asked:
@@ -429,7 +566,7 @@ def main(arguments):
     if not part:
         RESULTS.mkdir(exist_ok=True)
         (RESULTS / f"{folder.name}-{version}.tsv").write_text(
-            "\n".join(result(cases, answers)) + "\n", encoding="utf-8")
+            "\n".join(result(cases, answers, first)) + "\n", encoding="utf-8")
     return 0
 
 

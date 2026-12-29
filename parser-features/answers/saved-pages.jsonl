@@ -65,8 +65,8 @@
 {"from":"expansions","id":"int-1","kind":"call","name":"int"}
 {"from":"expansions","id":"not-yet-5","kind":"call","name":"numberofarticles","text":"{{NUMBEROFARTICLES}}","lacks":true}
 {"from":"expansions","id":"not-yet-7","kind":"call","name":"revisionid","text":"{{REVISIONID}}","lacks":true}
-{"from":"expansions","id":"not-yet-8","kind":"call","name":"displaytitle","text":"{{DISPLAYTITLE:<i>x</i>}}","lacks":true}
-{"from":"expansions","id":"not-yet-11","kind":"call","name":"ifexist","text":"{{#ifexist:Special:Version|y|n}}"}
+{"from":"expansions","id":"not-yet-8","kind":"call","name":"displaytitle"}
+{"from":"expansions","id":"not-yet-11","kind":"call","name":"ifexist"}
 {"from":"expansions","id":"lines-23","kind":"call","name":"switch"}
 {"from":"expansions","id":"paths-5","kind":"call","name":"rel2abs"}
 {"from":"expansions","id":"switch-10","kind":"call","name":"switch"}
@@ -500,6 +500,10 @@
 {"from":"expansions","id":"time-29","kind":"call","name":"time"}
 {"from":"expansions","id":"time-30","kind":"call","name":"time"}
 {"from":"expansions","id":"time-31","kind":"call","name":"time"}
+{"from":"expansions","id":"special-page-1","kind":"call","name":"ifexist"}
+{"from":"expansions","id":"special-page-2","kind":"call","name":"ifexist"}
+{"from":"expansions","id":"other-wiki-8","kind":"call","name":"fullurl"}
+{"from":"expansions","id":"other-wiki-9","kind":"call","name":"fullurl"}
 {"from":"expansions","id":"random-20261227-1","kind":"call","name":"fullurl"}
 {"from":"expansions","id":"random-20261227-14","kind":"call","name":"defaultsort"}
 {"from":"expansions","id":"random-20261227-15","kind":"call","name":"switch"}
@@ -600,11 +604,6 @@
 {"from":"expansions","id":"random-20261227-743","kind":"call","name":"switch"}
 {"from":"expansions","id":"random-20261227-759","kind":"call","name":"titleparts"}
 {"from":"expansions","id":"random-20261227-767","kind":"call","name":"formatnum"}
-{"from":"expansions","id":"random-20261227-770","kind":"call","name":"uc"}
-{"from":"expansions","id":"random-20261227-778","kind":"call","name":"rel2abs"}
-{"from":"expansions","id":"random-20261227-779","kind":"call","name":"namespace"}
-{"from":"expansions","id":"random-20261227-780","kind":"call","name":"!"}
-{"from":"expansions","id":"random-20261227-787","kind":"call","name":"switch"}
 {"from":"expansions in English","id":"formatnum-1","kind":"call","name":"formatnum"}
 {"from":"expansions in English","id":"formatnum-2","kind":"call","name":"formatnum"}
 {"from":"expansions in English","id":"formatnum-3","kind":"call","name":"formatnum"}
@@ -994,6 +993,10 @@
 {"from":"expansions in English","id":"time-29","kind":"call","name":"time"}
 {"from":"expansions in English","id":"time-30","kind":"call","name":"time"}
 {"from":"expansions in English","id":"time-31","kind":"call","name":"time"}
+{"from":"expansions in English","id":"special-page-1","kind":"call","name":"ifexist"}
+{"from":"expansions in English","id":"special-page-2","kind":"call","name":"ifexist"}
+{"from":"expansions in English","id":"other-wiki-8","kind":"call","name":"fullurl"}
+{"from":"expansions in English","id":"other-wiki-9","kind":"call","name":"fullurl"}
 {"from":"modules","id":"invoke-1","kind":"call","name":"invoke"}
 {"from":"modules","id":"invoke-2","kind":"call","name":"invoke"}
 {"from":"modules","id":"invoke-3","kind":"call","name":"invoke"}
@@ -1276,176 +1279,6 @@
 {"from":"modules","id":"image-25","kind":"call","name":"invoke"}
 {"from":"modules","id":"error text-3","kind":"call","name":"invoke","text":"<strong class=\"error\"><span class=\"scribunto-error mw-scribunto-error-7d1af66d\">Помилка Lua: {{{1}}} [[x]] $1 $2 {{.</span></strong>"}
 {"from":"modules","id":"missing data-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-3","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-4","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-5","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-6","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-7","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-8","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-9","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-10","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-11","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-12","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-13","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-14","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-15","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-16","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-17","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-18","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-19","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-20","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-21","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-22","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-23","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-24","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-25","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-26","kind":"call","name":"invoke"}
-{"from":"modules","id":"title fields-27","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-3","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-4","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-5","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-6","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-7","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-8","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-9","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-10","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-11","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-12","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-13","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-14","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-15","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-16","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-17","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-18","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-19","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-20","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-21","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-22","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-23","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-24","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-25","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-26","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-27","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-28","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-29","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-30","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-31","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-32","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-33","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-34","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-35","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-36","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-37","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-38","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-39","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-40","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-41","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-42","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-43","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-44","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-45","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-46","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
-{"from":"modules","id":"title page-47","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-48","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-49","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-50","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-51","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-52","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-53","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-54","kind":"call","name":"invoke"}
-{"from":"modules","id":"title page-55","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-3","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-4","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-5","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-6","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-7","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-8","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-9","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-10","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-11","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-12","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-13","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-14","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
-{"from":"modules","id":"title new-15","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
-{"from":"modules","id":"title new-16","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-17","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
-{"from":"modules","id":"title new-18","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-19","kind":"call","name":"invoke"}
-{"from":"modules","id":"title new-20","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-3","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-4","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-5","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-6","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-7","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-8","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-9","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-10","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-11","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-12","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-13","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-14","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-15","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-16","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-17","kind":"call","name":"invoke"}
-{"from":"modules","id":"title make-18","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-3","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-4","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-5","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-6","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-7","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-8","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-9","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-10","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-11","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-12","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-13","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-14","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-15","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-16","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-17","kind":"call","name":"invoke"}
-{"from":"modules","id":"title url-18","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-3","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-4","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-5","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-6","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-7","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-8","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-9","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-10","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-11","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-12","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-13","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-14","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-15","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-16","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-17","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-18","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-19","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-20","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-21","kind":"call","name":"invoke"}
-{"from":"modules","id":"title methods-22","kind":"call","name":"invoke"}
-{"from":"modules","id":"title batch-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title batch-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title batch-3","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
-{"from":"modules","id":"title batch-4","kind":"call","name":"invoke"}
-{"from":"modules","id":"title batch-5","kind":"call","name":"invoke"}
-{"from":"modules","id":"title batch-6","kind":"call","name":"invoke"}
-{"from":"modules","id":"title batch-7","kind":"call","name":"invoke"}
-{"from":"modules","id":"title expensive-1","kind":"call","name":"invoke"}
-{"from":"modules","id":"title expensive-2","kind":"call","name":"invoke"}
-{"from":"modules","id":"title expensive-3","kind":"call","name":"invoke"}
 {"from":"modules","id":"site-1","kind":"call","name":"invoke"}
 {"from":"modules","id":"site-2","kind":"call","name":"invoke"}
 {"from":"modules","id":"site-3","kind":"call","name":"invoke"}
@@ -1820,6 +1653,196 @@
 {"from":"modules","id":"table-of-commons-r3","kind":"call","name":"invoke"}
 {"from":"modules","id":"table-of-commons-r4","kind":"call","name":"invoke"}
 {"from":"modules","id":"table-of-commons-r5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-8","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-9","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-10","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-11","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-12","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-13","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-14","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-15","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-16","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-17","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-18","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-19","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-20","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-21","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-22","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-23","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-24","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-25","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-26","kind":"call","name":"invoke"}
+{"from":"modules","id":"title fields-27","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-8","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-9","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-10","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-11","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-12","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-13","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-14","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-15","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-16","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-17","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-18","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-19","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-20","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-21","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-22","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-23","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-24","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-25","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-26","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-27","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-28","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-29","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-30","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-31","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-32","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-33","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-34","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-35","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-36","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-37","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-38","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-39","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-40","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-41","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-42","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-43","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-44","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-45","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-46","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
+{"from":"modules","id":"title page-47","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-48","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-49","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-50","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-51","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-52","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-53","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-54","kind":"call","name":"invoke"}
+{"from":"modules","id":"title page-55","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-8","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-9","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-10","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-11","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-12","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-13","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-14","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
+{"from":"modules","id":"title new-15","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
+{"from":"modules","id":"title new-16","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-17","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
+{"from":"modules","id":"title new-18","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-19","kind":"call","name":"invoke"}
+{"from":"modules","id":"title new-20","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-8","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-9","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-10","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-11","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-12","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-13","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-14","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-15","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-16","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-17","kind":"call","name":"invoke"}
+{"from":"modules","id":"title make-18","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-8","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-9","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-10","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-11","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-12","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-13","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-14","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-15","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-16","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-17","kind":"call","name":"invoke"}
+{"from":"modules","id":"title url-18","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-8","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-9","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-10","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-11","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-12","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-13","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-14","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-15","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-16","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-17","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-18","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-19","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-20","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-21","kind":"call","name":"invoke"}
+{"from":"modules","id":"title methods-22","kind":"call","name":"invoke"}
+{"from":"modules","id":"title batch-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title batch-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title batch-3","kind":"call","name":"invoke","text":"{{#invoke:M|f}}"}
+{"from":"modules","id":"title batch-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title batch-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title batch-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title batch-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title expensive-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title expensive-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title expensive-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title special-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title special-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title special-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title special-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title special-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title special-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title special-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-4","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-5","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-6","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-7","kind":"call","name":"invoke"}
+{"from":"modules","id":"title elsewhere-8","kind":"call","name":"invoke"}
+{"from":"modules","id":"title here-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title shown-1","kind":"call","name":"invoke"}
+{"from":"modules","id":"title shown-2","kind":"call","name":"invoke"}
+{"from":"modules","id":"title shown-3","kind":"call","name":"invoke"}
+{"from":"modules","id":"title shown-5","kind":"call","name":"invoke"}
 {"from":"items","id":"entity-1","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"entity-2","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"entity-3","kind":"library","name":"mw.wikibase"}

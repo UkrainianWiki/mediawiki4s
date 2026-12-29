@@ -213,7 +213,7 @@ object SavedCases:
           SavedCount(from, kind, name, same.size, told.size, silent.map(_.id), problems)
     val pages = alone.map:
       case ((kind, name), one) =>
-        SavedPage(from, one.id, kind, name, one.ownText, one.problems.exists(isLack(_, name)))
+        SavedPage(from, one.id, kind, name, one.ownText, one.problems.exists(isLackIn(_, name)))
     val (same, told, silent) = split(others, _.isSame)
     Saved(counts, LeftOut(from, seen.size, same.size, told.size, silent.map(_.id)), pages)
 

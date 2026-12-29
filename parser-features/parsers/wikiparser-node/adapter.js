@@ -68,10 +68,17 @@ const settings = async query => {
 	}
 };
 
+/** The names that the parser works out before it comes to its table of functions, which therefore
+ * says that it does not support them. */
+const elsewhere = new Set(['int']);
+
 /** The names of functions and variables that the parser itself says it does not support. */
 const unsupported = (query, config) => {
 	const {expandMagicWord} = require('wikiparser-node/dist/render/magicWords.js');
 	return new Set([...query.functionhooks, ...query.variables].filter(name => {
+		if (elsewhere.has(name.toLowerCase())) {
+			return false;
+		}
 		try {
 			expandMagicWord(name.toLowerCase(), ['1', '1', '1'], 'Example', config);
 			return false;

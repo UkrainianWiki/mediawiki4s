@@ -13,7 +13,10 @@
   ],
   "notes": [
     "It has the addresses of Wikimedia's wikis built in: `uk.wikipedia.org` in its answers is read as the address of our wiki.",
-    "It asks Wikidata over the network for what its tables lack. Here the network says at once that Wikidata has nothing."
+    "It asks Wikidata over the network for what its tables lack. Here the network says at once that Wikidata has nothing.",
+    "Some 150 cases of the Ukrainian wiki call a function or a variable by a Ukrainian name without `#`, which it cannot be told. Nearly all of them are wrong.",
+    "A part of its `mw.wikibase` always gives the same: `isValidEntityId` true, `entityExists` false, `getBadges`, `getBestStatements` and `getPropertyOrder` an empty table, `getGlobalSiteId` `enwiktionary`, and `getEntityUrl`, `getLabelByLang`, `resolvePropertyId`, `getReferencedEntityId` and all that writes a value (`formatValue`, `renderSnak`) nil.",
+    "It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing."
   ],
   "not_aim": []
 }

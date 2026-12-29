@@ -8,7 +8,8 @@
     "the pages of the case, and the addresses of its file, through its `ExpansionCallback`"
   ],
   "notes": [
-    "It has a list of the functions and variables that it knows. One that the list lacks is taken for a template; here it counts as said to be lacking."
+    "It has a list of the functions and variables that it knows. One that the list lacks is taken for a template; here it counts as said to be lacking.",
+    "Its `formatnum`, `plural` and `grammar` follow the English rules whatever the wiki's language is, so they are right on the English wiki and often wrong on the Ukrainian one."
   ],
   "not_aim": []
 }

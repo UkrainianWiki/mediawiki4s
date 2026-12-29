@@ -319,6 +319,25 @@ class Documents(unittest.TestCase):
                      *(one["name"] for one in told["extensions"])]:
             self.assertIn(part, page)
 
+    def test_the_sums_open_the_section_of_other_parsers(self):
+        made = make.documents()
+        told = json.loads(made["parser-features.json"])
+        page = made["parser-features.md"].split("## Other parsers")[1].split("## All names")[0]
+        self.assertLess(page.index("### Cases right, by area"), page.index("### Expansion: Text"))
+        self.assertLess(page.index("written for our own modules"), page.index("| Area |"))
+        cases = {}
+        for language, areas in told["summary"]["by_area"].items():
+            for area, number, shares in areas:
+                self.assertEqual(len(shares), len(told["parsers"]))
+                cases[area, language] = number, shares
+        # A row by name that is wholly of telling cases adds to the area what it shows.
+        text = [row for row in told["expansion"] if row["group"] == "Text"]
+        for at in range(len(told["parsers"])):
+            right = sum(row["states"][at]["telling"] for row in text)
+            whole = sum(number * shares[at] for (area, _), (number, shares) in cases.items()
+                        if area == "Text")
+            self.assertAlmostEqual(right, whole)
+
     def test_the_gaps_stand_by_their_use(self):
         made = make.documents()
         told = json.loads(made["parser-features.json"])

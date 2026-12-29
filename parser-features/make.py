@@ -15,11 +15,12 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import expansion  # noqa: E402
+import summary  # noqa: E402
 import use  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, SAYS_SO, YES, Refused, cell,
     code, compared, is_lacked, is_left, lines, once, table)
-from run import PARSERS as OTHER_PARSERS, RESULTS, case_sets  # noqa: E402
+from run import PARSERS as OTHER_PARSERS, RESULTS, case_sets, head  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -176,6 +177,18 @@ def by_parsoid(cases, shown, judged):
         raise Refused(f"no page of both parsers has {min(missing)[1]}: add a case")
     for mine in found.values():
         mine["state"] = DIFFERS if mine["differs"] else SAME_TEXT if mine["same_text"] else SAME
+    return found
+
+
+def same_by_parsoid(rows):
+    """For each group of functions and variables how many pages were made by both of MediaWiki's
+    parsers, and how many of them have the same text."""
+    found = {}
+    for row in rows:
+        if row["kind"] == "call" and row["parsoid"]:
+            pages, same = found.get(row["group"], (0, 0))
+            found[row["group"]] = (pages + row["parsoid"]["cases"], same + row["parsoid"]["cases"]
+                                   - len(row["parsoid"]["differs"]))
     return found
 
 
@@ -636,12 +649,16 @@ def documents():
         "wikis_have": sorted(set(wikis)),
     }
     notes = notes_of(table_of(HERE / "notes.tsv"), [*names, *of_lua], others)
-    asked_of_all = [case for some in case_sets().values() for case in some.cases]
+    sets = case_sets()
+    asked_of_all = [case for some in sets.values() for case in some.cases]
     parsers = [expansion.ours(asked_of_all),
-               *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all)]
-    expanded = expansion.rows(
-        asked_of_all, {row["name"]: row["group"] for row in names if row["kind"] == "call"},
-        table_of(HERE / "groups.tsv"), parsers)
+               *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
+                                  lambda folder: head(folder, sets))]
+    of_names = {row["name"]: row["group"] for row in names if row["kind"] == "call"}
+    of_groups = table_of(HERE / "groups.tsv")
+    expanded = expansion.rows(asked_of_all, of_names, of_groups, parsers)
+    summed = (asked_of_all, lambda case: expansion.row_of(case, of_names, of_groups)[0], parsers,
+              counts, projects, same_by_parsoid(rows))
     told = {**about, "names": rows, "libraries": of_lua, "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [
                 {"kind": kind, "name": name, **used}
@@ -649,10 +666,11 @@ def documents():
                 for wiki, count in counts.items()},
             "parsers": [{key: value for key, value in parser.items() if key != "cells"}
                         for parser in parsers],
-            "expansion": expanded}
+            "summary": summary.made(*summed), "expansion": expanded}
     return {
         "parser-features.md": page(rows, of_lua, by_language, about, others, notes, counts,
-                                   [*expansion.INTRODUCTION,
+                                   [expansion.OPENING, *summary.section(*summed),
+                                    *expansion.how_to_read(asked_of_all),
                                     *expansion.section(expanded, parsers)]),
         "parser-features.json": one_a_line(told),
     }

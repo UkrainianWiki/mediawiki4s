@@ -114,11 +114,15 @@ class Adapters(unittest.TestCase):
     def test_one_that_writes_beside_its_answers(self):
         states, _ = self.asked("""
             print("a warning")
-            print("{}")
             print("[1]")
             say(id=case["id"], text="B")
             """, [case(1), case(2)])
         self.assertEqual(states, ["same", "same"])
+
+    def test_an_object_without_an_id_is_no_answer_and_no_silence(self):
+        for body in ('print("{}", flush=True)', 'say(text="B")'):
+            with self.assertRaisesRegex(run.Broken, "id"):
+                self.asked(body, [case(1)], seconds=0.7)
 
     def test_an_answer_without_a_text(self):
         with self.assertRaisesRegex(run.Broken, "a-1"):
@@ -156,6 +160,84 @@ class States(unittest.TestCase):
         self.assertEqual(self.state(mark, "xy"), "other")
 
 
+class Left(unittest.TestCase):
+    """A call that MediaWiki does not run is a link to a template that is not there."""
+
+    def state(self, text, expected="[[:Шаблон:CURRENTDAY]]", control=True,
+              asked="{{CURRENTDAY|x}}"):
+        return run.state_of(case(1, text=asked, expected=expected, control=control),
+                            {"id": "a-1", "text": text})
+
+    def test_each_form_of_a_call_that_is_left_is_right(self):
+        for text in ("{{CURRENTDAY|x}}", "[[:Шаблон:CURRENTDAY]]", "[[:Шаблон:cURRENTDAY]]",
+                     "[[:Template:CURRENTDAY]]"):
+            self.assertEqual(self.state(text), "same", text)
+        self.assertEqual(self.state("[[:Шаблон:Б]]", "{{Б}}", asked="{{Б}}"), "same")
+
+    def test_a_call_that_is_run_is_wrong(self):
+        for text in ("2", "", "[[:Шаблон:OTHER]]", "[[:Шаблон:CURRENTDAy]]", "{{CURRENTDAY|x}} 2"):
+            self.assertEqual(self.state(text), "other", text)
+
+    def test_what_stands_beside_the_call_counts(self):
+        self.assertEqual(self.state("а{{X|y}}б", "а[[:Шаблон:X]]б", asked="а{{X|y}}б"), "same")
+        self.assertEqual(self.state("а{{X|y}}", "а[[:Шаблон:X]]б", asked="а{{X|y}}б"), "other")
+
+    def test_only_of_a_control(self):
+        self.assertEqual(self.state("{{CURRENTDAY|x}}", control=False), "other")
+
+
+class Unordered(unittest.TestCase):
+    """Lua does not say in which order `pairs()` goes."""
+
+    DUMP = "for k, x in pairs(v) do o[#o + 1] = tostring(k) .. '=' .. show(x) end"
+
+    def state(self, expected, text, module=DUMP):
+        one = case(1, expected=expected, pages={"Модуль:M": module})
+        return run.state_of({**one, "walks": run.walks(one["pages"])}, {"id": "a-1", "text": text})
+
+    def test_the_entries_of_a_table_in_another_order(self):
+        self.assertEqual(
+            self.state("{a='1 2' b={c=1 d='x=y'}}", "{b={d='x=y' c=1} a='1 2'}"), "same")
+        self.assertEqual(self.state("(s.a=s:x y; s.b=(n.1=n:1; s.c=b:true))",
+                                    "(s.b=(s.c=b:true; n.1=n:1); s.a=s:x y)"), "same")
+
+    def test_an_empty_table_and_a_text_in_brackets_within_a_table(self):
+        self.assertEqual(self.state("{a={} b={c={} d=1}}", "{b={d=1 c={}} a={}}"), "same")
+        self.assertEqual(self.state("(s.a=(); s.b=(x y); s.c=n:1)", "(s.c=n:1; s.b=(x y); s.a=())"),
+                         "same")
+        self.assertEqual(self.state("{a='об'єкт' b=1}", "{b=1 a='об'єкт'}"), "same")
+        self.assertEqual(self.state("{a={} b=1}", "{a=1 b={}}"), "other")
+
+    def test_another_entry_or_another_place_of_it_is_wrong(self):
+        self.assertEqual(self.state("{a=1 b={c=1}}", "{a=1 b={c=2}}"), "other")
+        self.assertEqual(self.state("{a=1 b={c=1}}", "{b={a=1 c=1}}"), "other")
+        self.assertEqual(self.state("{a='x y' b=1}", "{a='y x' b=1}"), "other")
+
+    def test_an_order_that_the_keys_tell_stays_compared(self):
+        self.assertEqual(self.state("{1='P2' 2='P1'}", "{1='P1' 2='P2'}"), "other")
+
+    def test_several_values_beside_each_other_keep_their_order(self):
+        self.assertEqual(self.state("'a' 'b'", "'b' 'a'"), "other")
+
+    def test_a_list_that_a_module_makes_of_the_keys(self):
+        module = "local t = {} for k in pairs(math) do t[#t+1] = k end return table.concat(t, ' ')"
+        self.assertEqual(self.state("sin cos|sin cos", "cos sin|cos sin", module), "same")
+        self.assertEqual(self.state("sin cos", "sin tan", module), "other")
+        self.assertEqual(self.state("[1= a ][k=v]", "[k=v][1= a ]", module), "same")
+        self.assertEqual(self.state("[1= a ][k=v]", "[1= a ][ k = v ]", module), "other")
+
+    def test_a_list_that_a_module_sorts_keeps_its_order(self):
+        module = "for k in pairs(math) do t[#t+1] = k end table.sort(t)"
+        self.assertEqual(self.state("cos sin", "sin cos", module), "other")
+
+    def test_without_pairs_every_order_counts(self):
+        for module in ("for i, x in ipairs(v) do end", "return 'a b'"):
+            self.assertEqual(self.state("{a=1 b=2}", "{b=2 a=1}", module), "other")
+
+    def test_only_a_module_is_read(self):
+        self.assertIsNone(run.walks({"Шаблон:A": self.DUMP}))
+
+
 class Addresses(unittest.TestCase):
     SITE = {"query": {"general": {"lang": "uk", "server": "https://wiki.example.org",
                                   "servername": "wiki.example.org"}}}
@@ -178,17 +260,38 @@ class Addresses(unittest.TestCase):
 
 
 class Results(unittest.TestCase):
+    HEAD = "# wiki 0a1b2c3d, adapter 4e5f6a7b"
+
+    def test_the_head_tells_of_the_wiki_and_of_the_adapter(self):
+        sets = {"a": run.Cases({"query": {}, "time": "1"}, [], [])}
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            about = {"version": "1", "told": ["a"], "notes": [], "about": "x"}
+
+            def head(sets=sets, adapter="a", **more):
+                (folder / "adapter.py").write_text(adapter)
+                (folder / "parser.json").write_text(json.dumps({**about, **more}))
+                return run.head(folder, sets)
+            one = head()
+            self.assertRegex(one, r"^# wiki [0-9a-f]{8}, adapter [0-9a-f]{8}$")
+            self.assertEqual(head(told=["b"], notes=["c"], about="y"), one)
+            for other in (head(adapter="b"), head(version="2"), head(host="h"),
+                          head({"a": sets["a"]._replace(site={"query": {}, "time": "2"})}),
+                          head({"a": sets["a"]._replace(entities=[1])})):
+                self.assertNotEqual(other, one)
+
     def test_who_lacks_modules_lacks_their_items_too(self):
         some = [case(1, name="mw.wikibase"), case(2, name="lc")]
         answers = {one["id"]: {"id": one["id"], "text": "x", "lacks": ["invoke"]} for one in some}
-        lines = run.result(some, answers)[1:]
+        lines = run.result(some, answers, self.HEAD)[2:]
         self.assertEqual(["yes", ""], [line.split("\t")[3] for line in lines])
 
     def test_a_line_a_case(self):
         cases = [case(1), case(2, name="tag")]
         answers = {"a-1": {"id": "a-1", "text": "B"},
                    "a-2": {"id": "a-2", "text": "x", "lacks": ["tag", "other"]}}
-        lines = run.result(cases, answers)
+        head, *lines = run.result(cases, answers, self.HEAD)
+        self.assertEqual(head, self.HEAD)
         self.assertEqual(lines[0], "id\tcase\tstate\tlacks")
         self.assertEqual(lines[1], f"a-1\t{run.digest(cases[0])}\tsame\t")
         self.assertEqual(lines[2], f"a-2\t{run.digest(cases[1])}\tother\tyes")
@@ -258,7 +361,8 @@ class Cases(unittest.TestCase):
             one = {case["id"]: case for case in self.sets["names"].cases}.get(
                 f"names/{answer['id']}")
             if one:
-                self.assertEqual(run.state_of(one, ours[one["id"]]) == "same", answer["same"])
+                same = run.state_of(one, ours[one["id"]]) == "same"
+                self.assertTrue(same == answer["same"] or same and one["control"], one["id"])
 
 
 if __name__ == "__main__":

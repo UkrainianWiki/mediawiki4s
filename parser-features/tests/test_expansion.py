@@ -12,9 +12,12 @@ from common import Refused  # noqa: E402
 from run import digest, result  # noqa: E402
 
 
-def case(id_, name="lc", kind="call", control=False):
+def case(id_, name="lc", kind="call", control=False, expected="a", language="uk"):
     return {"id": id_, "kind": kind, "name": name, "title": "A", "text": "{{lc:A}}", "pages": {},
-            "expected": "a", "control": control}
+            "expected": expected, "control": control, "language": language}
+
+
+HEAD = "# wiki 0a1b2c3d, adapter 4e5f6a7b"
 
 
 def cases(name="lc", number=3, **more):
@@ -84,6 +87,52 @@ class Cells(unittest.TestCase):
         self.assertEqual(shown(cases(), [SAME, OTHER, OTHER], about), "partly 1/3")
 
 
+class Telling(unittest.TestCase):
+    """Whether a right answer shows that the parser has the name."""
+
+    def test_an_answer_that_any_parser_may_give_tells_nothing(self):
+        for expected in ("", "0", " ", "nil", "{}", "true ; false", "0|0"):
+            self.assertFalse(expansion.is_telling(case("a/a-1", expected=expected)), expected)
+        for expected in ("a", "10", "{a=1}", "true ; x"):
+            self.assertTrue(expansion.is_telling(case("a/a-1", expected=expected)), expected)
+
+    def test_the_text_beside_the_calls_is_not_the_answer(self):
+        one = {**case("a/a-1", expected="а0б|0"), "text": "а{{PAGEID}}б|{{PAGEID|{{x}}}}"}
+        self.assertFalse(expansion.is_telling(one))
+        self.assertTrue(expansion.is_telling({**one, "expected": "а7б|0"}))
+
+    def test_two_calls_beside_each_other_are_two_answers(self):
+        one = {**case("a/a-1", expected="0|00"), "text": "{{X}}|{{X}}{{X}}"}
+        self.assertFalse(expansion.is_telling(one))
+        self.assertTrue(expansion.is_telling({**one, "text": "{{X}}|{{X}}"}))
+
+    def test_a_control_tells_nothing(self):
+        self.assertFalse(expansion.is_telling(case("a/a-1", control=True)))
+
+    def test_a_cell_whose_right_answers_all_tell_nothing_is_marked(self):
+        some = [*cases(number=1), *(case(f"names/call-lc-{n}", expected="0") for n in (2, 3))]
+        self.assertEqual(shown(some, [OTHER, SAME, SAME]), "partly 2/3, only 0 or nothing")
+        self.assertEqual(shown(some, [SAME, SAME, SAME]), "yes")
+        self.assertEqual(shown(some[1:] * 2, [SAME] * 4), "yes, only 0 or nothing")
+        self.assertEqual(shown(some, [OTHER] * 3), "no")
+
+
+class Languages(unittest.TestCase):
+    def rows(self, some):
+        return [(row["name"], row["language"], row["cases"])
+                for row in expansion.rows(some, {"lc": "Text"}, [], [])]
+
+    def test_a_name_with_enough_cases_of_both_wikis_has_a_row_for_each(self):
+        english = [case(f"en/call-lc-{n}", language="en") for n in range(3)]
+        self.assertEqual(self.rows([*english, *cases()]), [("lc", "uk", 3), ("lc", "en", 3)])
+
+    def test_with_fewer_of_one_they_stay_together(self):
+        english = [case(f"en/call-lc-{n}", language="en") for n in range(2)]
+        self.assertEqual(self.rows([*cases(), *english]), [("lc", "uk, en", 5)])
+        controls = [case(f"en/call-lc-{n}", language="en", control=True) for n in range(3)]
+        self.assertEqual(self.rows([*cases(), *controls]), [("lc", "uk, en", 6)])
+
+
 class Rows(unittest.TestCase):
     def test_a_name_whose_cases_have_groups_has_a_row_for_each(self):
         some = [case("modules/title new-1", "invoke"), case("modules/title new-2", "invoke"),
@@ -123,12 +172,13 @@ class Read(unittest.TestCase):
             (self.root / "results" / f"p-{version}.tsv").write_text("\n".join(lines) + "\n")
 
     def read(self, some):
-        return expansion.parsers(self.root / "parsers", self.root / "results", some)
+        return expansion.parsers(self.root / "parsers", self.root / "results", some,
+                                 lambda folder: HEAD)
 
     def test_the_results_by_case(self):
         some = cases(number=2)
         answers = {some[0]["id"]: {"text": "a"}, some[1]["id"]: {"text": "b", "lacks": ["lc"]}}
-        self.write(lines=result(some, answers))
+        self.write(lines=result(some, answers, HEAD))
         parser, = self.read(some)
         self.assertEqual(parser["cells"], {some[0]["id"]: SAME, some[1]["id"]: LACKED})
 
@@ -137,27 +187,46 @@ class Read(unittest.TestCase):
         self.assertIsNone(self.read(cases())[0]["cells"])
 
     def test_a_result_of_another_version_is_refused(self):
-        self.write(lines=["id\tcase\tstate\tlacks"], version="1.1")
+        self.write(lines=[HEAD, "id\tcase\tstate\tlacks"], version="1.1")
         with self.assertRaisesRegex(Refused, "p-1.1.tsv"):
             self.read([])
 
     def test_a_result_to_a_case_that_has_changed_is_refused(self):
         some = cases(number=1)
-        self.write(lines=result(some, {some[0]["id"]: {"text": "a"}}))
+        self.write(lines=result(some, {some[0]["id"]: {"text": "a"}}, HEAD))
         with self.assertRaisesRegex(Refused, "run.py p"):
             self.read([{**some[0], "expected": "other"}])
 
     def test_a_result_without_a_case_or_with_one_too_many_is_refused(self):
         some = cases(number=2)
         answers = {one["id"]: {"text": "a"} for one in some}
-        self.write(lines=result(some, answers))
+        self.write(lines=result(some, answers, HEAD))
         for asked in (cases(number=3), cases(number=1)):
             with self.assertRaisesRegex(Refused, "run.py p"):
                 self.read(asked)
 
+    def test_a_result_for_another_wiki_or_by_another_adapter_is_refused(self):
+        some = cases(number=1)
+        lines = result(some, {some[0]["id"]: {"text": "a"}}, HEAD)
+        for head in ("# wiki 00000000, adapter 4e5f6a7b", "# wiki 0a1b2c3d, adapter 00000000"):
+            self.write(lines=[head, *lines[1:]])
+            with self.assertRaisesRegex(Refused, "run.py p"):
+                self.read(some)
+        self.write(lines=lines[1:])
+        with self.assertRaisesRegex(Refused, "run.py p"):
+            self.read(some)
+
+    def test_a_case_that_is_there_twice_is_refused(self):
+        some = cases(number=1)
+        lines = result(some, {some[0]["id"]: {"text": "a"}}, HEAD)
+        self.write(lines=[*lines, lines[-1].replace("same", "other")])
+        with self.assertRaisesRegex(Refused, "twice"):
+            self.read(some)
+
     def test_a_state_that_is_none_is_refused(self):
         some = cases(number=1)
-        self.write(lines=["id\tcase\tstate\tlacks", f"{some[0]['id']}\t{digest(some[0])}\tgood\t"])
+        self.write(lines=[HEAD, "id\tcase\tstate\tlacks",
+                          f"{some[0]['id']}\t{digest(some[0])}\tgood\t"])
         with self.assertRaisesRegex(Refused, "good"):
             self.read(some)
 
@@ -178,10 +247,10 @@ class Page(unittest.TestCase):
         return "\n\n".join(expansion.section(rows, [ours, parser]))
 
     def test_the_version_stands_in_the_heading(self):
-        self.assertIn("| Name | Cases | Ours | Parser 1.2 |", self.page())
+        self.assertIn("| Name | Wiki | Cases | Ours | Parser 1.2 |", self.page())
 
     def test_the_row(self):
-        self.assertIn("| `lc` | 3 | no | yes |", self.page())
+        self.assertIn("| `lc` | uk | 3 | no | yes |", self.page())
 
     def test_what_the_parser_was_told_and_its_notes(self):
         page = self.page()

@@ -1,7 +1,8 @@
 FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 RUN apt-get update \
- && apt-get install --yes --no-install-recommends git faketime \
+ && apt-get install --yes --no-install-recommends git=1:2.47.3-0+deb13u1 \
+      faketime=0.9.10+2024-06-05+gba9ed5b2-0.6 libfaketime=0.9.10+2024-06-05+gba9ed5b2-0.6 \
  && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt /parser/
 RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /parser/requirements.txt
