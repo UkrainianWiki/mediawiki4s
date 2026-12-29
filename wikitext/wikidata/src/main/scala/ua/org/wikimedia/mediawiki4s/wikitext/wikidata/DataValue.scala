@@ -131,14 +131,15 @@ private[wikidata] object Snak:
 
   /** `None` for what is no snak. */
   def of(value: Php): Option[Snak] =
-    textIn(value, "property")
-      .flatMap(EntityId.parse)
-      .filter(_.isProperty)
-      .flatMap: property =>
-        textIn(value, "snaktype").flatMap:
-          case "value" =>
-            field(value, "datavalue").map: data =>
-              Known(property, textIn(value, "datatype"), DataValue.of(data))
-          case "somevalue" => Some(Unknown)
-          case "novalue"   => Some(Nothing)
-          case _           => None
+    for
+      property <- textIn(value, "property").flatMap(EntityId.parse)
+      if property.isProperty
+      kind <- textIn(value, "snaktype")
+      snak <- kind match
+        case "value" =>
+          field(value, "datavalue").map: data =>
+            Known(property, textIn(value, "datatype"), DataValue.of(data))
+        case "somevalue" => Some(Unknown)
+        case "novalue"   => Some(Nothing)
+        case _           => None
+    yield snak
