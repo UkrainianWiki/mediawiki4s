@@ -453,6 +453,7 @@ lazy val examples = project
     wikitextExpand,
     wikitextLua,
     wikitextHtml,
+    wikitextApi,
     dumpsCategories,
     dumpsHistory,
     dumpsPages,
