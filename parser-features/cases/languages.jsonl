@@ -80,6 +80,16 @@
 {"id": "call-pagename-5", "kind": "call", "name": "pagename", "as": "text", "title": "Zz", "text": "{{PAGENAME:istanbul}}", "pages": {}}
 {"id": "call-pagename-6", "kind": "call", "name": "pagename", "as": "text", "title": "Zz", "text": "{{PAGENAME:ısparta}}", "pages": {}}
 {"id": "call-fullpagename-1", "kind": "call", "name": "fullpagename", "as": "text", "title": "Category:istanbul", "text": "{{FULLPAGENAME}}", "pages": {}}
+{"id": "call-fullpagename-2", "kind": "call", "name": "fullpagename", "as": "text", "title": "Zz", "text": "{{FULLPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-fullpagename-3", "kind": "call", "name": "fullpagename", "as": "text", "title": "Zz", "text": "{{FULLPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-pagenamee-1", "kind": "call", "name": "pagenamee", "as": "text", "title": "Zz", "text": "{{PAGENAMEE:ქართული}}|{{PAGENAMEE:istanbul}}", "pages": {}}
+{"id": "call-fullpagenamee-1", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Zz", "text": "{{FULLPAGENAMEE:ქართული}}|{{FULLPAGENAMEE:istanbul}}", "pages": {}}
+{"id": "call-basepagename-1", "kind": "call", "name": "basepagename", "as": "text", "title": "Zz", "text": "{{BASEPAGENAME:ქართული}}|{{BASEPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-rootpagename-1", "kind": "call", "name": "rootpagename", "as": "text", "title": "Zz", "text": "{{ROOTPAGENAME:ქართული}}|{{ROOTPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-subpagename-1", "kind": "call", "name": "subpagename", "as": "text", "title": "Zz", "text": "{{SUBPAGENAME:ქართული}}|{{SUBPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-subjectpagename-1", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Zz", "text": "{{SUBJECTPAGENAME:ქართული}}|{{SUBJECTPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-talkpagename-1", "kind": "call", "name": "talkpagename", "as": "text", "title": "Zz", "text": "{{TALKPAGENAME:ქართული}}|{{TALKPAGENAME:istanbul}}", "pages": {}}
+{"id": "call-localurl-1", "kind": "call", "name": "localurl", "as": "text", "title": "Zz", "text": "{{LOCALURL:ქართული}}|{{LOCALURL:istanbul}}", "pages": {}}
 {"id": "call-ns-1", "kind": "call", "name": "ns", "as": "text", "title": "Zz", "text": "{{ns:1}} {{ns:6}} {{ns:14}}", "pages": {}}
 {"id": "call-int-1", "kind": "call", "name": "int", "as": "text", "title": "Zz", "text": "{{int:edit}}", "pages": {}}
 {"id": "call-language-1", "kind": "call", "name": "language", "as": "text", "title": "Zz", "text": "{{#language:}}", "pages": {}}
@@ -87,7 +97,14 @@
 {"id": "call-sitename-1", "kind": "call", "name": "sitename", "as": "text", "title": "Zz", "text": "{{SITENAME}}", "pages": {}}
 {"id": "html-langconvert-1", "kind": "tag", "name": "langconvert", "as": "html", "title": "Zz", "text": "<langconvert from=\"sr-ec\" to=\"sr-el\">Абв</langconvert>", "pages": {}}
 {"id": "html-ref-1", "kind": "tag", "name": "ref", "as": "html", "title": "Zz", "text": "a<ref>b</ref><ref name=\"c\">d</ref><ref name=\"c\" />", "pages": {}}
-{"id": "html-variants-1", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "-{abc}-", "pages": {}}
-{"id": "html-variants-2", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-", "pages": {}}
-{"id": "html-variants-3", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "Абв Abc 国 Къырым", "pages": {}}
-{"id": "html-variants-4", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "__NOCONTENTCONVERT__Абв 国 -{x}-", "pages": {}}
+{"id": "switch-nocontentconvert-1", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "-{abc}-", "pages": {}}
+{"id": "switch-nocontentconvert-2", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-", "pages": {}}
+{"id": "switch-nocontentconvert-3", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "Абв Abc 国 Къырым", "pages": {}}
+{"id": "switch-nocontentconvert-4", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Zz", "text": "__NOCONTENTCONVERT__Абв 国 -{x}-", "pages": {}}
+{"id": "switch-notitleconvert-1", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "-{T|zh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-2", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{T|zh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-3", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "-{T|sr:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-4", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{T|sr:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-5", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "-{T|crh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-6", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{T|crh:x}-а", "pages": {}}
+{"id": "switch-notitleconvert-7", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Zz", "text": "__NOTITLECONVERT__-{x}-", "pages": {}}

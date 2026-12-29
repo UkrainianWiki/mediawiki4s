@@ -34,10 +34,11 @@
 #                                 from lines {"id","kind","name","as","title","text","pages"}, cases of
 #                                 parser-features/, to the same with "judged", whether this wiki has
 #                                 the name, and, when it has, "given": the page expanded ("as":"text"),
-#                                 its HTML ("html") or that with all that a skin adds ("view"). The
-#                                 wiki has the extensions of the image that bring names, and the
-#                                 content language given, `uk` without one; the first line tells of
-#                                 the wiki, with "judged", the names that it has
+#                                 its HTML ("html") or that with all that a skin adds, the title
+#                                 above it and its switches ("view"). The wiki has the extensions of
+#                                 the image that bring names, and the content language given, `uk`
+#                                 without one; the first line tells of the wiki, with its
+#                                 "extensions" and "judged", the names that it has
 #   api {in.jsonl} {out.jsonl} [en]
 #                                 from lines {"id","query"} to the same with "answer", what the
 #                                 wiki's API answers to that query string, and "error", the code in
@@ -266,8 +267,9 @@ $wgHooks['MessagesPreLoad'][] = static function ( $title, &$message ) {
 };
 END
     fail "the wiki could not be set up"
-  if [ "$COMMAND" = api ]; then
-    # The classic parser answers, as on Wikimedia's wikis, where 1.47 by itself has Parsoid.
+  if [ "$COMMAND" = api ] || [ "$COMMAND" = names ]; then
+    # The classic parser answers, where 1.47 by itself has Parsoid: Truth.php calls it in every
+    # mode, but it converts no language variants while the options say Parsoid.
     docker exec "$NAME" sh -c 'echo "\$wgUseParsoidParser = false;" >> LocalSettings.php' ||
       fail "the wiki could not be set up"
   fi
@@ -308,7 +310,8 @@ END
 
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
-  docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" -w /var/www/html "$NAME" \
+  docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" \
+    -e "COMMITS=${COMMITS:-}" -w /var/www/html "$NAME" \
     php -d memory_limit=4G -d display_errors=stderr maintenance/run.php /tmp/Truth.php
 }
 
@@ -357,6 +360,8 @@ trees_or_links() {
     truth site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
   elif [ "$COMMAND" = names ]; then
+    COMMITS="$(printf '{"Scribunto":"%s","cldr":"%s","JsonConfig":"%s"}' \
+      "$(basename "$SCRIBUNTO")" "$(basename "$CLDR")" "$(basename "$JSONCONFIG")")"
     truth names-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
   elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||

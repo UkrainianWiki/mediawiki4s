@@ -61,10 +61,12 @@ use MediaWiki\Parser\ParserOutputLinkTypes;
 use MediaWiki\Parser\Preprocessor;
 use MediaWiki\Parser\Sanitizer;
 use MediaWiki\Request\FauxRequest;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
+use Wikimedia\HtmlArmor\HtmlArmor;
 use Wikimedia\Message\MessageParam;
 use Wikimedia\ObjectCache\MapCacheLRU;
 
@@ -232,7 +234,8 @@ class Truth extends Maintenance {
             $this->write($this->json($this->expandSite()));
         } elseif ($mode === 'names-site') {
             $this->prepare($mode);
-            $this->write($this->json($this->expandSite() + ['judged' => $this->names]));
+            $this->write($this->json($this->expandSite()
+                + ['extensions' => $this->extensions(), 'judged' => $this->names]));
         } else {
             throw new Exception("no such mode: $mode");
         }
@@ -276,6 +279,23 @@ class Truth extends Maintenance {
         ];
         array_walk($names, static fn(&$list) => sort($list, SORT_STRING));
         return $names;
+    }
+
+    // The extensions of this wiki, with the commit of each that is not the image's own.
+    private function extensions() {
+        $commits = json_decode(getenv('COMMITS') ?: '{}', true, 2, JSON_THROW_ON_ERROR);
+        $all = [];
+        foreach (ExtensionRegistry::getInstance()->getAllThings() as $name => $one) {
+            if ($one['type'] !== 'skin') {
+                $all[$name] = array_filter(['name' => $name, 'version' => $one['version'] ?? null,
+                    'commit' => $commits[$name] ?? null]);
+            }
+        }
+        if ($missing = array_diff_key($commits, $all)) {
+            throw new Exception('not in the wiki: ' . implode(', ', array_keys($missing)));
+        }
+        ksort($all, SORT_STRING | SORT_FLAG_CASE);
+        return array_values($all);
     }
 
     private function page() {
@@ -566,7 +586,8 @@ class Truth extends Maintenance {
     }
 
     // What a name gives on the page of a case: "text" is the page expanded, "html" and "view" its
-    // HTML, "view" with all that a skin adds. A name that this wiki lacks has no answer.
+    // HTML, "view" with all that a skin adds, the title above it and the switches that the page has.
+    // A name that this wiki lacks has no answer.
     private function named($case) {
         if (!in_array($case['name'], $this->names[$case['kind']], true)) {
             return ['judged' => false];
@@ -591,7 +612,15 @@ class Truth extends Maintenance {
             'allowTOC' => true, 'injectTOC' => true, 'enableSectionEditLinks' => true,
             'wrapperDivClass' => '', 'skin' => RequestContext::getMain()->getSkin(),
         ])->getContentHolderText();
-        return ['judged' => true, 'given' => ['html' => $html, 'switches' => $switches]];
+        // The parser gives no title to a page that turns the conversion of titles off.
+        $parts = $output->getDisplayTitleParts();
+        $shown = htmlspecialchars($title->getPrefixedText());
+        if ($parts !== null) {
+            [$namespace, $colon, $name] = array_map([HtmlArmor::class, 'getHtml'], $parts);
+            $shown = $namespace === '' ? $name : $namespace . $colon . $name;
+        }
+        return ['judged' => true,
+            'given' => ['html' => $html, 'title' => $shown, 'switches' => $switches]];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the
