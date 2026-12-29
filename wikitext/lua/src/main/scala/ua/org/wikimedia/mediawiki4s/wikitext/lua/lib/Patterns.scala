@@ -13,9 +13,10 @@ private[lua] abstract class Characters:
   /** What is from `from` until `until`, as a value for `machine`. */
   def part(from: Int, until: Int, machine: Machine): LuaString
 
-  /** Whether `character` is in the class of `%a`, `%d` and so on; `None` for a letter without one.
+  /** Whether `%` and `letter` match `character`: a capital is the opposite of its class, and a
+    * letter without a class is itself.
     */
-  def isIn(character: Int, letter: Int): Option[Boolean]
+  def isIn(character: Int, letter: Int): Boolean
 
 private[lua] final class ByteCharacters(bytes: Array[Byte]) extends Characters:
   import ByteCharacters.*
@@ -24,14 +25,16 @@ private[lua] final class ByteCharacters(bytes: Array[Byte]) extends Characters:
   def apply(index: Int): Int = bytes(index) & ByteMask
   def part(from: Int, until: Int, machine: Machine): LuaString =
     machine.cut(bytes, from, until)
-  def isIn(character: Int, letter: Int): Option[Boolean] =
-    val mask = Masks(letter)
-    if mask == 0 then None else Some((Kinds(character) & mask) != 0)
+  def isIn(character: Int, letter: Int): Boolean =
+    val isCapital = letter >= 'A' && letter <= 'Z'
+    val mask = Masks(if isCapital then letter + Case else letter)
+    if mask == 0 then letter == character else ((Kinds(character) & mask) != 0) != isCapital
 
 private object ByteCharacters:
   private val ByteMask = 0xff
   private val Bytes = 256
   private val LastAscii = 0x7f
+  private val Case = 'a' - 'A'
 
   /** The classes of `ctype.h`, which knows only ASCII. */
   private val Classes = Vector[(Char, Int => Boolean)](
@@ -214,6 +217,18 @@ private[lua] final class Matcher(
   private val first = if isAnchored then 1 else 0
   private val meter = arguments.machine.meter
 
+  private val isBalance = letter(first) == '%' && letter(first + 1) == 'b'
+
+  /** The character that every match begins with, or [[End]] when the first item does not tell one.
+    */
+  private val opening =
+    if isBalance then if letter(first + Balance - 1) == End then End else letter(first + 1 + 1)
+    else if Special(letter(first)) || Optional(letter(first + 1)) then End
+    else letter(first)
+
+  /** The work of [[matches]] where the text does not go on with `opening`. */
+  private val stepsOfMiss = if isBalance then 1 + Balance / 2 else 1
+
   private val starts = new Array[Int](MostCaptures)
   private val lengths = new Array[Int](MostCaptures)
   // scalafix:off DisableSyntax.var
@@ -226,9 +241,20 @@ private[lua] final class Matcher(
     var end = No
     var isDone = start > text.length
     while !isDone do
+      start = nextOpening(start)
       end = matchAt(start)
       if end >= 0 || isAnchored || start == text.length then isDone = true else start += 1
     Option.when(end >= 0)((start, end))
+
+  /** The first place from `from` on where a match can begin, or the end of the text. */
+  private def nextOpening(from: Int): Int =
+    if opening == End || isAnchored then from
+    else
+      var start = from
+      while start < text.length && text(start) != opening do start += 1
+      // As much work as trying each place
+      meter.steps((start - from).toLong * stepsOfMiss)
+      start
 
   /** The end of a match that begins at `start`, or -1. */
   def matchAt(start: Int): Int =
@@ -408,15 +434,9 @@ private[lua] final class Matcher(
   private def isItem(at: Int, item: Int, after: Int): Boolean =
     at < text.length && (letter(item) match
       case '.' => true
-      case '%' => isInClass(text(at), letter(item + 1))
+      case '%' => text.isIn(text(at), letter(item + 1))
       case '[' => isInSet(text(at), item, after)
       case one => one == text(at))
-
-  private def isInClass(character: Int, letter: Int): Boolean =
-    val isCapital = letter >= 'A' && letter <= 'Z'
-    text.isIn(character, if isCapital then letter + Case else letter) match
-      case Some(isIn) => isIn != isCapital
-      case None       => letter == character
 
   /** Whether the set `[…]` from `set` until `after` has the character. */
   private def isInSet(character: Int, set: Int, after: Int): Boolean =
@@ -426,7 +446,7 @@ private[lua] final class Matcher(
     var isFound = false
     while !isFound && at < end do
       if letter(at) == '%' then
-        isFound = isInClass(character, letter(at + 1))
+        isFound = text.isIn(character, letter(at + 1))
         at += 1 + 1
       else if letter(at + 1) == '-' && at + 1 + 1 < end then
         isFound = letter(at) <= character && character <= letter(at + 1 + 1)
@@ -458,4 +478,9 @@ private object Matcher:
   /** The lengths of `%b()` and `a-z`. */
   private val Balance = 4
   private val Range = 3
-  private val Case = 'a' - 'A'
+
+  /** Those that are more than themselves where an item begins, or end the pattern. */
+  private val Special = Set[Int](End, '(', ')', '$', '%', '[', '.')
+
+  /** After these an item may match nothing. */
+  private val Optional = Set[Int]('?', '*', '-')

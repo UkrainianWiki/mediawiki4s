@@ -81,6 +81,8 @@ private[mediawiki4s] object Chunk:
   * @param captured
   *   where a function made of it takes its cells from: a slot of the function around, or, as `-1 -
   *   index`, one of its cells
+  * @param names
+  *   the name of each of them
   */
 private[lua] final class Code(
     val chunk: ChunkName,
@@ -91,8 +93,13 @@ private[lua] final class Code(
     usesMore: Boolean,
     slots: Int,
     val captured: Array[Int],
+    names: Array[LuaString],
     val body: Array[Statement]
 ):
+
+  /** Where the variable `name` of the functions around is among the cells. */
+  private[vm] def cellOf(name: LuaString): Option[Int] =
+    Some(names.indexOf(name)).filter(_ >= 0)
 
   // scalafix:off DisableSyntax.var
   /** A call with `arguments`. */
@@ -147,6 +154,9 @@ private[lua] final class Closure(
   machine.meter.take(Closure.Bytes + Closure.CellBytes * cells.length)
 
   val itself: Option[Closure] = Some(this)
+
+  /** The variable `name` of the functions around, if this one uses it. */
+  def cell(name: LuaString): Option[Cell] = code.cellOf(name).map(cells(_))
 
   private[vm] def addTo(live: Live): Unit =
     live.add(Closure.Bytes + Closure.CellBytes * cells.length)

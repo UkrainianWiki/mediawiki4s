@@ -29,7 +29,7 @@ private[lua] object BaseLibrary:
       "setmetatable" -> setMetatable,
       "tonumber" -> toNumber,
       "tostring" -> (arguments => Array(text(arguments))),
-      "type" -> (arguments => Array(LuaString.of(arguments.any(1).kind))),
+      "type" -> (arguments => Array(Kinds(arguments.any(1).kind))),
       "unpack" -> unpack,
       "xpcall" -> protectedCallWithHandler,
       "pairs" -> (walked(_, Events.Pairs, next, Nil)),
@@ -40,6 +40,16 @@ private[lua] object BaseLibrary:
     globals.set(LuaString.of("next"), next)
     globals.set(LuaString.of("_G"), globals)
     globals.set(LuaString.of("_VERSION"), LuaString.of("Lua 5.1"))
+
+  /** What `type` gives, one text for each kind as in C. Machines share them, so nobody counts them.
+    */
+  private val Kinds: Map[String, LuaString] =
+    Vector("nil", "boolean", "number", "string", "table", "function")
+      .map: kind =>
+        val text = LuaString.of(kind)
+        text.found = Sized.OfChunk
+        kind -> text
+      .toMap
 
   private def none: Array[Value] = Frame.NoValues
 
