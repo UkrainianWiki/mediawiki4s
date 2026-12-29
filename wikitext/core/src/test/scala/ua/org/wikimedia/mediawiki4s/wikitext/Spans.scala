@@ -35,10 +35,10 @@ object Spans:
     case run :: rest => runs(run.nodes.flatMap(inside).toList ::: rest, done :+ run)
 
   private def inside(node: Node): Vector[Run] = node match
-    case Template(_, name, arguments) => parts(name, arguments)
-    case Parameter(_, name, defaults) => parts(name, defaults)
-    case Heading(span, _, children)   => Vector(Run(span, children))
-    case Link(_, target, linked)      => ofParts(target +: linked)
+    case Template(_, name, arguments)  => parts(name, arguments)
+    case Parameter(_, name, defaults)  => parts(name, defaults)
+    case Heading(span, _, _, children) => Vector(Run(span, children))
+    case Link(_, target, linked)       => ofParts(target +: linked)
     case Extension(_, tag, Some(content), children) if WikiSyntax.WikitextTags(tag) =>
       Vector(Run(content, children))
     case _ => Vector.empty

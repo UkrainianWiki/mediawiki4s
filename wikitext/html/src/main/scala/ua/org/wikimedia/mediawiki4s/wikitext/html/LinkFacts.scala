@@ -10,6 +10,8 @@ import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, PageTitle, Ti
   *   the pages that say the same in other languages, one for each prefix
   * @param categories
   *   those that it is in
+  * @param wikis
+  *   the pages of other wikis, each once, but for `languages`
   * @param web
   *   the addresses outside the wiki, each once, as MediaWiki records them
   * @param files
@@ -19,6 +21,7 @@ final private[html] case class PageLinks(
     pages: Vector[PageTitle],
     languages: Vector[LanguageLink],
     categories: Vector[PageCategory],
+    wikis: Vector[WikiLink],
     web: Vector[String],
     files: Vector[FileName]
 )
@@ -29,6 +32,9 @@ final case class LanguageLink(
     title: TitleText,
     section: Option[String]
 )
+
+/** The page `title` of the wiki that `prefix` leads to, by a link in the text. */
+final case class WikiLink(prefix: String, title: TitleText)
 
 /** A category of a page and the key by which the page is sorted in it, when it gives one there. */
 final case class PageCategory(name: CategoryName, sortKey: Option[String])

@@ -20,15 +20,7 @@ private[html] object Headings:
     .reverse
     .map(level => level -> Pattern.compile(s"(?dm)^={$level}(.+)={$level}\\s*$$"))
 
-  def read(text: String): String = read(text, Blanks.trimmed)
-
-  /** The headings of a page, each with the blank before its text. In MediaWiki the number of the
-    * heading stands before that, and [[HeadingAnchors]] takes both away, but for a heading inside
-    * another that was not closed.
-    */
-  def ofPage(text: String): String = read(text, _.reverse.dropWhile(Blanks.isBlank).reverse)
-
-  private def read(text: String, trimmed: String => String): String =
+  def read(text: String): String =
     if text.indexOf('=') < 0 then text
     else
       Lines.foldLeft(text):
@@ -37,7 +29,7 @@ private[html] object Headings:
             .matcher(read)
             .replaceAll: found =>
               Matcher.quoteReplacement(
-                s"<h$level $Mark>${trimmed(found.group(1))}</h$level>"
+                s"<h$level $Mark>${Blanks.trimmed(found.group(1))}</h$level>"
               )
         case (read, _) => read
 

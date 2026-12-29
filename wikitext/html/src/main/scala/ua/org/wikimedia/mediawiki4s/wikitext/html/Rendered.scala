@@ -5,23 +5,24 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, Used}
 
 /** The HTML of a page and what the page tells beside it; an [[HtmlRenderer]] makes it. */
 final class Rendered private[html] (
-    /** What stands in the page's `<div class="mw-parser-output">`, without that. It has no contents
-      * box and no links for editing, which are the skin's; [[headings]] has what a box needs.
-      */
-    val html: String,
+    /** The HTML with the places of what a skin adds. */
+    private[html] val withPlaces: String,
     /** What is not as MediaWiki has it, in the order of the page. Its places are those of the
       * page's text without characters of number 0, which no wiki keeps.
       */
     val problems: Vector[Problem],
     /** What the source was asked for: while nothing of it changes, the HTML stays the same. */
     val used: Used,
-    val headings: Vector[Heading],
+    /** The sections of the page, one for each heading in its text; those in footnotes are none. */
+    val sections: Vector[Section],
     /** The categories that the page is in, by its own links and those of its templates. */
     val categories: Vector[PageCategory],
     /** The pages of the wiki that the page has links to, each once. */
     val links: Vector[PageTitle],
     /** The pages in other languages that the wiki shows beside the page. */
     val languageLinks: Vector[LanguageLink],
+    /** The pages of other wikis that the page has links to, each once. */
+    val wikiLinks: Vector[WikiLink],
     /** The addresses outside the wiki, each once, as MediaWiki records them. */
     val webLinks: Vector[String],
     /** The files that the page's modules asked about and found, by the names under which they lie,
@@ -35,4 +36,14 @@ final class Rendered private[html] (
     val displayTitle: Option[String],
     /** The key by which categories sort the page, `{{DEFAULTSORT:…}}`. */
     val defaultSort: Option[String]
-)
+):
+
+  /** What stands in the page's `<div class="mw-parser-output">`, without that. It has no contents
+    * box and no links for editing, which are the skin's: [[HtmlRenderer.viewed]] puts them in.
+    */
+  val html: String = ContentsBox.without(EditLinks.removed(withPlaces))
+
+  /** Whether the page has a place for a contents box. */
+  private[wikitext] def hasContents: Boolean = withPlaces.contains(Switches.PlaceOfContents)
+
+  def headings: Vector[Heading] = sections.map(one => Heading(one.level, one.line, one.anchor))

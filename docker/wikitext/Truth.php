@@ -28,6 +28,12 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
+//            anonymous reader of a GET gets it, and the code in its header `MediaWiki-API-Error`,
+//            null without one. The report of limits is left out of the HTML: it has times. A line
+//            {"saved":[{"title","text"}]} is given back as `save` wrote it
+//   save     {"saved":[{"title","text","pageid","revid"}]}: saves the pages in turn, a title twice
+//            for two versions
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
@@ -35,7 +41,10 @@
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use MediaWiki\Api\ApiMain;
+use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\JsonConfig\JCContentHandler;
 use MediaWiki\Extension\JsonConfig\JCSingleton;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
@@ -55,6 +64,7 @@ use MediaWiki\Request\FauxRequest;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
+use MediaWiki\User\User;
 use Wikimedia\Message\MessageParam;
 use Wikimedia\ObjectCache\MapCacheLRU;
 
@@ -108,6 +118,8 @@ class Truth extends Maintenance {
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
         'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
+        'autocomment-top', 'scribunto-doc-page-name',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
         'pfunc_time_too_small', 'pfunc_timef_bad_format', 'january', 'february', 'march', 'april',
         'may_long', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
@@ -122,7 +134,7 @@ class Truth extends Maintenance {
         'comma-separator', 'and', 'word-separator', 'ellipsis', 'json-error-depth',
         'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
         'json-error-utf8', 'json-error-utf16', 'red-link-title', 'rfcurl', 'thumbnail_error',
-        'thumbnail_invalid_params', 'pubmedurl',
+        'thumbnail_invalid_params', 'pubmedurl', 'toc', 'editsection', 'editsectionhint',
         'jsonconfig-license-name-CC0-1.0', 'jsonconfig-license-url-CC0-1.0',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
@@ -211,7 +223,7 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html'])) {
+            'passes', 'html', 'boxes', 'api', 'save'])) {
             $this->prepare();
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
@@ -267,6 +279,15 @@ class Truth extends Maintenance {
                 $this->write($this->json(array_replace($case, $this->styles($case))));
                 continue;
             }
+            if ($mode === 'save') {
+                $this->write($this->json(['saved' => $this->saved($case['saved'])]));
+                continue;
+            }
+            if ($mode === 'api') {
+                $this->write($this->json(isset($case['saved'])
+                    ? $case : array_replace($case, $this->answered($case['query']))));
+                continue;
+            }
             if ($mode === 'passes') {
                 $given = $this->pass($case['pass'], $case['text']);
                 $this->write($this->json(['id' => $case['id'], 'pass' => $case['pass'],
@@ -275,6 +296,12 @@ class Truth extends Maintenance {
             }
             if ($mode === 'html') {
                 $given = $this->html($case);
+                $case['pages'] = (object)$case['pages'];
+                $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'boxes') {
+                $given = $this->boxes($case);
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
                 continue;
@@ -511,6 +538,26 @@ class Truth extends Maintenance {
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
     }
 
+    // The sections of a page, and its HTML with and without what a skin adds: "box" with the
+    // contents box, "place" with its place only.
+    private function boxes($case) {
+        [$title, $options] = $this->wikiOf($case);
+        $output = $this->parser->parse($case['text'], $title, $options);
+        $sections = $output->getTOCData()?->toLegacy() ?? [];
+        $views = [];
+        foreach (['box', 'place', 'none'] as $contents) {
+            foreach ([true, false] as $links) {
+                $name = $contents . ($links ? '-links' : '');
+                $views[$name] = $output->runOutputPipeline($options, [
+                    'allowTOC' => $contents !== 'none', 'injectTOC' => $contents === 'box',
+                    'enableSectionEditLinks' => $links, 'wrapperDivClass' => $case['wrapper'] ?? '',
+                    'skin' => RequestContext::getMain()->getSkin(),
+                ])->getContentHolderText();
+            }
+        }
+        return ['sections' => $sections, 'views' => $views];
+    }
+
     // The pages, languages, categories and addresses that a page leads to, and the files that it
     // shows ("shown"), with their names as they are shown.
     private function recorded($output) {
@@ -551,6 +598,58 @@ class Truth extends Maintenance {
         }
         return (new ReflectionMethod($this->parser, self::PASSES[$name]))
             ->invoke($this->parser, $text);
+    }
+
+    private function saved($pages) {
+        $user = User::newSystemUser('Maintenance script', ['steal' => true]);
+        foreach ($pages as $n => $one) {
+            $title = Title::newFromTextThrow($one['title']);
+            $page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle($title);
+            $updater = $page->newPageUpdater($user);
+            $updater->setContent(
+                SlotRecord::MAIN, ContentHandler::makeContent($one['text'], $title)
+            );
+            $record = $updater->saveRevision(CommentStoreComment::newUnsavedComment(''));
+            if (!$updater->wasSuccessful()) {
+                throw new Exception("not saved: {$one['title']}");
+            }
+            DeferredUpdates::doUpdates();
+            $pages[$n]['pageid'] = $record->getPageId();
+            $pages[$n]['revid'] = $record->getId();
+        }
+        return $pages;
+    }
+
+    // Asks the API as over HTTP, with its form of errors.
+    private function answered($query) {
+        parse_str($query, $params);
+        $request = new FauxRequest($params);
+        $context = new RequestContext();
+        $context->setRequest($request);
+        $context->setUser(User::newFromName('192.0.2.1', false));
+        $language = $context->getLanguage();
+        RequestContext::getMain()->setLanguage($language);
+        ob_start();
+        (new ApiMain($context, false, false))->execute();
+        $body = ob_get_clean();
+        $answer = json_decode($body, false, 512, JSON_THROW_ON_ERROR);
+        // The container's own name, and what MediaWiki tells after a page of the work it had.
+        unset($answer->servedby);
+        $texts = $answer->parse->text ?? null;
+        if (is_string($texts)) {
+            $answer->parse->text = $this->withoutReport($texts);
+        } elseif ($texts !== null) {
+            $texts->{'*'} = $this->withoutReport($texts->{'*'});
+        }
+        return [
+            'answer' => $answer,
+            'error' => $request->response()->getHeader('MediaWiki-API-Error'),
+        ];
+    }
+
+    private function withoutReport($html) {
+        $kinds = 'NewPP limit|Transclusion expansion|Render ID|Saved in parser cache';
+        return preg_replace("/\\n?<!-- ?\\n?(?:$kinds).*?-->\\n?/s", '', $html);
     }
 
     // Makes the pages of the case those of the wiki, and gives its title and the options.

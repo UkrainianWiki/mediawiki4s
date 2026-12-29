@@ -41,7 +41,7 @@ private[wikitext] object HiddenCalls:
   private def unreadIn(page: Document, node: Node): Vector[Unread] = node match
     case Node.Template(_, name, arguments)                => textsOfCall(page, name, arguments)
     case Node.Parameter(_, name, defaults)                => textsOfCall(page, name, defaults)
-    case Node.Heading(_, _, children)                     => textsAmong(page, children)
+    case Node.Heading(_, _, _, children)                  => textsAmong(page, children)
     case Node.Extension(span, _, Some(content), children) =>
       // The `>` that ends an opening tag may be that of a comment after a call's name, whose `|` is
       // in the content then. So both are one text.

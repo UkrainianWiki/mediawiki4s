@@ -25,6 +25,16 @@
 #                                 "magicLinks":true in a line has RFC, PMID and ISBN link,
 #                                 and "wikimedia":true Wikimedia's settings of Cite
 #                                 and of TemplateStyles
+#   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
+#                                 tells them, and "views": the page's HTML with its contents box
+#                                 ("box"), with only the box's place ("place") and with neither
+#                                 ("none"), each also with its links for editing ("box-links");
+#                                 "wrapper" of a line is the class of a <div> around it
+#   api {in.jsonl} {out.jsonl} [en]
+#                                 from lines {"id","query"} to the same with "answer", what the
+#                                 wiki's API answers to that query string, and "error", the code in
+#                                 its header; a line {"saved":[{"title","text"}]} has the pages that
+#                                 are saved first, and gets their ids
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
@@ -71,7 +81,7 @@ NOT_STARTED=3
 
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh expand|html {in.jsonl} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh expand|html|boxes|api {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
@@ -99,7 +109,7 @@ readable() {
 
 COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk
 case "$COMMAND" in
-  expand | html | save-expansions)
+  expand | html | boxes | api | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
       WIKI=en
       set -- "$1" "$2" "$3"
@@ -107,7 +117,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | css)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | api | css)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -164,7 +174,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | save-expansions | save-modules | save-languages)
+    expand | html | boxes | api | save-expansions | save-modules | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -185,7 +195,7 @@ start() {
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
   case "$COMMAND" in
-    expand | html | save-expansions | save-modules | save-languages) with_functions ;;
+    expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   case "$COMMAND" in
     css | save-style-grammar)
@@ -239,6 +249,11 @@ $wgHooks['MessagesPreLoad'][] = static function ( $title, &$message ) {
 };
 END
     fail "the wiki could not be set up"
+  if [ "$COMMAND" = api ]; then
+    # The classic parser answers, as on Wikimedia's wikis, where 1.47 by itself has Parsoid.
+    docker exec "$NAME" sh -c 'echo "\$wgUseParsoidParser = false;" >> LocalSettings.php' ||
+      fail "the wiki could not be set up"
+  fi
   # Wikis that links lead to: this one by another name, some languages, and one more of its group.
   docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
 $wgLocalInterwikis = [ 'here' ];
@@ -299,9 +314,9 @@ publish() {
 
 trees_or_links() {
   local expected
-  if [ "$COMMAND" = html ]; then
+  if [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] || [ "$COMMAND" = api ]; then
     # The first line of a file of answers is the site, which is asked for anew.
-    { grep -v '^{"query":' "$IN" || true; } > "$WORK/pages"
+    { grep -v '^{"query":{' "$IN" || true; } > "$WORK/pages"
     IN="$WORK/pages"
   fi
   expected="$(texts "$IN")"
@@ -310,9 +325,16 @@ trees_or_links() {
   if [ "$COMMAND" = links ]; then
     truth site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
-  elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ]; then
+  elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
+    [ "$COMMAND" = api ]; then
     truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
+  fi
+  if [ "$COMMAND" = api ]; then
+    { grep '^{"saved":' "$IN" || true; } | truth save 0 1 > "$WORK/asked" ||
+      fail "the pages could not be saved"
+    { grep -v '^{"saved":' "$IN" || true; } >> "$WORK/asked"
+    IN="$WORK/asked"
   fi
   in_parts "$COMMAND" "$IN" "$WORK/out"
   check_count "$WORK/out" "$expected"

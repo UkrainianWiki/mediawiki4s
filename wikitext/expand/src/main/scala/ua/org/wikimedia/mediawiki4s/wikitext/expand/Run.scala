@@ -23,7 +23,8 @@ private[expand] final class Run(
     val limits: Limits,
     at: Instant,
     val state: Option[PageState],
-    scripting: Scripting
+    scripting: Scripting,
+    val purpose: Purpose
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -107,7 +108,8 @@ private[expand] final class Run(
       facts.displayTitle,
       pieces.toVector,
       marks.kept,
-      pages.files
+      pages.files,
+      SectionStarts.of(document)
     )
 
   /** Whether `title` is a page, for `#ifexist`. */

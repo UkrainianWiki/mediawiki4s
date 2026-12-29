@@ -4,9 +4,10 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, PageSource}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.PageRules
 
-/** The README's snippets of expanding a page's templates, running its Lua modules and making its
-  * HTML. Compiled, never run.
+/** The README's snippets of expanding a page's templates, running its Lua modules, making its HTML
+  * and answering as MediaWiki's API. Compiled, never run.
   */
 object ExpandingWikitext:
 
@@ -138,3 +139,47 @@ object ExpandingWikitext:
     val shown = renderer.render(title, saved.fold("")(_.content), Instant.now(), state)
     println(shown.html)
     println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
+
+  def api(
+      wiki: Wiki[Identity],
+      known: ExpansionSite,
+      pageRules: PageRules,
+      pages: PageSource
+  ): Unit =
+    import java.time.Instant
+    import ua.org.wikimedia.mediawiki4s.modules.Revisions
+    import ua.org.wikimedia.mediawiki4s.query.PageResult
+    import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
+    import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, Limits, PageSource}
+    import ua.org.wikimedia.mediawiki4s.wikitext.html.PageRules
+    import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+
+    val served = new ServedWiki:
+      def site: ExpansionSite = known
+      def rules: PageRules = pageRules
+      def source: PageSource = pages
+      def saved(page: PageAsked): Option[SavedPage] =
+        val asked = page match
+          case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
+          case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
+          case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
+        val withText = asked.prop(Revisions(Revisions.ids ++ Revisions.slots))
+        for
+          case PageResult.Found(id, _, title, found, _) <- withText.pages.all.headOption
+          revision <- found.revisions.headOption
+          slot <- revision.slots.get("main")
+          text <- slot.content
+        yield SavedPage(id, revision.revid, title, slot.contentmodel.getOrElse("wikitext"), text)
+
+    val api = WikitextApi(served, LuaModules(), Limits.Default, () => Instant.now())
+    val answer = api.answer(
+      Vector(
+        "action" -> "parse",
+        "format" -> "json",
+        "formatversion" -> "2",
+        "contentmodel" -> "wikitext",
+        "text" -> "== History ==\nSee [[Example]]."
+      )
+    )
+    println(answer.json("parse")("text").str)
+    println(answer.problems.map(_.kind)) // what is not as the wiki would show it

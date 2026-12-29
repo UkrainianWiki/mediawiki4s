@@ -26,8 +26,8 @@ object TreeJson:
       ujson.Arr("tplarg", part(source, name), all(source, defaults))
     case Extension(span, tag, content, _) =>
       ujson.Arr("ext", tag, span.in(source), orNull(content.map(it => ujson.Str(it.in(source)))))
-    case Heading(_, level, children) => ujson.Arr("h", level, of(source, children))
-    case Link(span, _, _)            => ujson.Arr("link", span.in(source))
+    case Heading(_, level, _, children) => ujson.Arr("h", level, of(source, children))
+    case Link(span, _, _)               => ujson.Arr("link", span.in(source))
 
   private def part(source: String, part: Part): ujson.Value = of(source, part.nodes)
 

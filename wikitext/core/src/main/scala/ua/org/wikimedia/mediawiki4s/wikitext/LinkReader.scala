@@ -192,7 +192,7 @@ private[wikitext] object LinkReader:
     * are part of the text around it for MediaWiki, but a link is only looked for among siblings.
     */
   private def isWall(source: String, node: Node): Boolean = node match
-    case Node.Heading(_, _, children) =>
+    case Node.Heading(_, _, _, children) =>
       children.exists:
         case Node.Text(span) => holds(source, span, Opening) || holds(source, span, Closing)
         case _: (Node.Link | Node.Heading) => true

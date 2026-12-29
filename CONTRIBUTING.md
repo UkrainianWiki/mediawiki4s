@@ -802,6 +802,24 @@ scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes`, `pictures` or `galleries` after WritePages' file gives pages of those
 ```
 
+What a skin adds to a page, the contents box and the links for editing, and the sections are compared by `PageViewSpec` with `html/boxes.jsonl`, which the
+script's mode `boxes` writes in the same way (`"wrapper"` beside a page is the class of the `<div>` around it), and on random pages by `CompareViews`:
+
+```bash
+scripts/wikitext-truth.sh boxes wikitext/html/src/test/resources/html/boxes.jsonl wikitext/html/src/test/resources/html/boxes.jsonl
+scripts/wikitext-truth.sh boxes target/pages.jsonl target/boxes.jsonl
+sbt "wikitextHtml/Test/runMain $H.CompareViews $PWD/target/boxes.jsonl $PWD/target/differences.txt"           # about 1 in 1,000 differs, by DECISIONS.md
+```
+
+`mediawiki4s-wikitext-api` is compared with the answers of MediaWiki's own API to the requests of `wikitext/api/src/test/resources/api/answers.jsonl`, whole. Its
+decisions and gaps are in [wikitext/api/DECISIONS.md](wikitext/api/DECISIONS.md). A new case is a line `{"id","query"}` at the end of that file, its id beginning with
+`parse-` or `expand-`; the pages of the wiki that is asked are in the file's line `{"saved"…}`. A part of an answer that differs for good has a line with its
+reason in `api/differs.tsv`, and a line that is not needed fails:
+
+```bash
+A=wikitext/api/src/test/resources/api/answers.jsonl; scripts/wikitext-truth.sh api $A $A
+```
+
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 

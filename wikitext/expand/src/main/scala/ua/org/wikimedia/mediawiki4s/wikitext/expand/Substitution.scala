@@ -20,9 +20,12 @@ private[expand] object Substitution:
       case Some(value) if frame.run.takesArgument(value) => Replacement.Text(value)
       case Some(value) => Replacement.Items(Iterator(value, ArgumentOmitted))
       case None        =>
-        parameter.defaults.headOption match
+        // What a page to be saved has outside its templates is for who reads it later.
+        val fallback = parameter.defaults.headOption.filterNot: _ =>
+          frame.run.purpose == Purpose.Saving && frame.isPage
+        fallback match
           case Some(default) => Replacement.Items(Frame.items(default))
-          case None          => asWritten("{{{", written, Vector.empty, "}}}")
+          case None          => asWritten("{{{", written, parameter.defaults, "}}}")
 
   private val ArgumentOmitted =
     "<!-- WARNING: argument omitted, expansion size too large -->"
@@ -67,9 +70,14 @@ private[expand] object Called:
   def read(whole: String, hasArguments: Boolean, run: Run): Called =
     val syntax = run.site.syntax
     def after(word: String, text: String) = syntax.afterWord(word, text).getOrElse(text)
-    if syntax.afterWord("subst", whole).isDefined then Unchanged
+    val substituted = syntax.afterWord("subst", whole)
+    val isCall =
+      if run.purpose == Purpose.Saving then
+        substituted.isDefined || syntax.afterWord("safesubst", whole).isDefined
+      else substituted.isEmpty
+    if !isCall then Unchanged
     else
-      val name = Php.trimmed(after("safesubst", whole))
+      val name = Php.trimmed(substituted.getOrElse(after("safesubst", whole)))
       Option
         .when(!hasArguments)(syntax.variableId(name))
         .flatten
@@ -105,15 +113,18 @@ private final class Substitution(call: Node.Template, frame: Frame):
   def replacement: Replacement = of(run.called(whole, call.arguments.nonEmpty))
 
   private def of(called: Called): Replacement = called match
-    case Called.Unchanged    => Substitution.asWritten("{{", written, call.arguments, "}}")
-    case Called.Variable(id) => finished(Variables.text(id, run))
+    case Called.Unchanged                          => unchanged
+    case Called.Variable(id)                       => finished(Variables.text(id, run))
     case Called.Function(id, first, text, isPlain) =>
       Functions.result(id, FunctionCall(first, call.arguments, frame)) match
         case Result.Text(result)     => finished(result, isPlain, None)
         case Result.Wikitext(result) => finished(read(result, isPlain), isPlain, None)
         case Result.NotFound         => of(Called.page(text, isPlain, run))
     case Called.Page(title, name, isPlain) =>
-      finished(textOf(title, name, isPlain), isPlain, Some(name))
+      textOf(title, name, isPlain).fold(unchanged)(finished(_, isPlain, Some(name)))
+
+  private def unchanged: Replacement =
+    Substitution.asWritten("{{", written, call.arguments, "}}")
 
   /** A text that a function gives to be read as a page's. */
   private def read(text: String, isPlain: Boolean): String =
@@ -121,23 +132,26 @@ private final class Substitution(call: Node.Template, frame: Frame):
     val opened = frame.called(document, call)
     if isPlain then run.counted(text) else opened.called(document.nodesWithoutLinks.iterator)
 
-  private def textOf(title: Title, name: PageTitle, isPlain: Boolean): String =
+  /** `None` for a page that is not there, when the text is to be saved. */
+  private def textOf(title: Title, name: PageTitle, isPlain: Boolean): Option[String] =
     if frame.depth >= run.limits.templateDepth then
       run.note(Kind.OverLimit("templateDepth"))
       val limit = run.limits.templateDepth.toString
-      Marks.errorSpan(run.notice("parser-template-recursion-depth-warning", limit))
+      Some(Marks.errorSpan(run.notice("parser-template-recursion-depth-warning", limit)))
     else
       Substitution.refuseElsewhere(title)
       val reached = run.pages.template(title, name)
       val page = reached.name
       if frame.isOpen(page) then
         reached.page.foreach(frame.called(_, page, call))
-        Marks.errorSpan(run.notice("parser-template-loop-warning", name.value))
+        Some(Marks.errorSpan(run.notice("parser-template-loop-warning", name.value)))
       else
         if reached.page.isEmpty then run.missing(name)
-        reached.page.fold(link(name.value)): document =>
-          val opened = frame.called(document, page, call)
-          if isPlain then run.counted(document.source) else opened.whole(document, name)
+        reached.page
+          .map: document =>
+            val opened = frame.called(document, page, call)
+            if isPlain then run.counted(document.source) else opened.whole(document, name)
+          .orElse(Option.unless(run.purpose == Purpose.Saving)(link(name.value)))
 
   private def link(name: String): String = s"[[:$name]]"
 

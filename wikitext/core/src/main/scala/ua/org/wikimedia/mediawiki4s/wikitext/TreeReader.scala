@@ -51,6 +51,9 @@ private final class TreeReader(
   /** The tags of which no closing one follows, so that it is not looked for again. */
   private val unclosed = mutable.Set.empty[String]
 
+  /** The numbers of the headings, by the places where they begin. */
+  private val numbers = mutable.Map.empty[Int, Int]
+
   /** Whether only what stands between `<onlyinclude>` and `</onlyinclude>` counts. MediaWiki looks
     * for just these two texts, so with a blank or a capital in it a tag is none.
     */
@@ -63,6 +66,9 @@ private final class TreeReader(
     while at < text.end do step()
     open.headOption.filter(_.kind == Kind.Line).foreach(endHeading)
     addTextUntil(text.end)
+    nodes.mapInPlace:
+      case heading: Node.Heading => heading.copy(number = numbers.get(heading.span.start))
+      case node                  => node
     siblings(0, nodes.size)
 
   private def step(): Unit = text(at) match
@@ -151,7 +157,8 @@ private final class TreeReader(
       addTextUntil(at)
       val children = siblings(line.mark, nodes.size)
       nodes.takeInPlace(line.mark)
-      nodes += Node.Heading(Span(line.from, at), level, children)
+      numbers(line.from) = numbers.size + 1
+      nodes += Node.Heading(Span(line.from, at), level, None, children)
 
   /** The level of a heading is the smaller number of `=` at the two ends of its line; blanks and
     * comments may follow the last ones. A line of nothing but `=` is parted in two around at least

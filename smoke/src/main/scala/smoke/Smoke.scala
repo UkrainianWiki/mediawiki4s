@@ -31,6 +31,7 @@ import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
@@ -218,6 +219,17 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   val made = HtmlRenderer(site, PageRules(LinkRules.English, ReferenceRules.Default, files, StyleRules.Default), PageSource.of(Map.empty))
     .render(PageTitle("Example page"), "'''a''' {{SITENAME}}", Instant.EPOCH)
   require(made.html.contains("<b>a</b> Example"), s"wikitext-html: ${made.html}")
+
+  // mediawiki4s-wikitext-api: a request answered as MediaWiki's API does
+  val known = site
+  val served = new ServedWiki:
+    def site: ExpansionSite = known
+    def rules: PageRules = PageRules(LinkRules.English, ReferenceRules.Default, files, StyleRules.Default)
+    def source: PageSource = PageSource.of(Map.empty)
+    def saved(page: PageAsked): Option[SavedPage] = None
+  val answered = WikitextApi(served, LuaModules(), Limits.Default, () => Instant.EPOCH)
+    .answer(Vector("action" -> "expandtemplates", "text" -> "{{SITENAME}}", "prop" -> "wikitext", "formatversion" -> "2"))
+  require(answered.json("expandtemplates")("wikitext").str == "Example", s"wikitext-api: ${answered.json}")
 
   // the effect adapters compile against the published artifacts
   locally:

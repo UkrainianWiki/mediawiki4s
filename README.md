@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty-six artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-seven artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -31,6 +31,7 @@ Twenty-six artifacts, all under the organization `ua.org.wikimedia` and all at o
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | `mediawiki4s-wikitext-lua` | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
 | `mediawiki4s-wikitext-html` | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
+| `mediawiki4s-wikitext-api` | answers to `action=parse` and `action=expandtemplates` in the form of MediaWiki's API, without asking a wiki |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
 | `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
@@ -397,6 +398,52 @@ println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(
 ```
 
 No page makes it fail. Templates of citations, as `{{Cite web}}`, ask whether the page is saved (`{{REVISIONID}}`): without a `PageState` each of them is shown as it is written, with a problem. They also read a table of Commons, so they need `data`. **Sound, video, books and TIFF pictures, and the tags of extensions but `<ref>`, `<references>`, `<gallery>` and `<templatestyles>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. It is asked for the files that the page shows in the same way (`files`: their sizes and kinds), and `FileRules` (`wiki.site.fileRules`) has the wiki's sizes and addresses of pictures. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. The style sheets of templates (`<templatestyles>`) are asked of the source as pages, and stand in the page with only what MediaWiki lets through; `StyleRules` has the addresses that they may ask for, `Wikimedia` those of its wikis. A page that is too long is cut where MediaWiki cuts it, with its words in the place; `Limits.Large` instead of `Limits.Default` shows long lists and pages of thousands of pictures whole. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/html/DECISIONS.md).
+
+## Answering as the API
+
+`mediawiki4s-wikitext-api` answers `action=parse` and `action=expandtemplates` as the API of MediaWiki 1.47 does, with its parameters, warnings and errors and in both versions of its JSON, so that what is written for a wiki can use the renderer above instead. It takes the parameters of a request and gives the answer; there is no HTTP server in it. Give it a `ServedWiki`: the `ExpansionSite`, `PageRules` and `PageSource` of the last section, and the saved texts of pages.
+
+```scala
+import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.modules.Revisions
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, Limits, PageSource}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.PageRules
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+
+val served = new ServedWiki:
+  def site: ExpansionSite = known
+  def rules: PageRules = pageRules
+  def source: PageSource = pages
+  def saved(page: PageAsked): Option[SavedPage] =
+    val asked = page match
+      case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
+      case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
+      case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
+    val withText = asked.prop(Revisions(Revisions.ids ++ Revisions.slots))
+    for
+      case PageResult.Found(id, _, title, found, _) <- withText.pages.all.headOption
+      revision <- found.revisions.headOption
+      slot <- revision.slots.get("main")
+      text <- slot.content
+    yield SavedPage(id, revision.revid, title, slot.contentmodel.getOrElse("wikitext"), text)
+
+val api = WikitextApi(served, LuaModules(), Limits.Default, () => Instant.now())
+val answer = api.answer(
+  Vector(
+    "action" -> "parse",
+    "format" -> "json",
+    "formatversion" -> "2",
+    "contentmodel" -> "wikitext",
+    "text" -> "== History ==\nSee [[Example]]."
+  )
+)
+println(answer.json("parse")("text").str)
+println(answer.problems.map(_.kind)) // what is not as the wiki would show it
+```
+
+Every parameter that MediaWiki knows is read by its rules. One that is not supported is refused with the code `mediawiki4s-unsupported`, and not left out in silence, but for a few that the list below names: Parsoid's HTML, skins, parse trees, reports of limits, and signatures in a text that is to be saved are refused. What of a page is not as the wiki would show it is told in the answer too, by a warning with the code `mediawiki4s-notrendered`. Load the messages of `WikitextApi.MessageKeys` instead of those of `ExpansionSite.MessageKeys`, so that the box of categories and the page of a redirect are in the wiki's language. Whoever sends a request can have any page rendered that the `ServedWiki` gives, so give it only what they may read. Where the answers differ from MediaWiki's is in [the module's list of decisions](wikitext/api/DECISIONS.md).
 
 ## Page views
 

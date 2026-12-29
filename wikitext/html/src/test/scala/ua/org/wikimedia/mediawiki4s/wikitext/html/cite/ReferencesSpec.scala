@@ -89,7 +89,14 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       Held(PageTags(_, saved.site, ReferenceRules.Default, StyleSheets(StyleRules.Default, 1)))
     val source = PageCase("", "Приклад", "", Map("Шаблон:G" -> template)).source(saved.site.syntax)
     Expander(saved.site, source, Limits.Default, Scripting.None)
-      .expand(PageTitle("Приклад"), "{{G}}" * 50 + "<ref>e</ref>", saved.at, None, held.begin): Unit
+      .expand(
+        PageTitle("Приклад"),
+        "{{G}}" * 50 + "<ref>e</ref>",
+        saved.at,
+        None,
+        Purpose.Html,
+        held.begin
+      ): Unit
     held.read should be > 100
     held.atEnd should be <= 5
   }

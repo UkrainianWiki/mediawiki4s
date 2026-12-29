@@ -77,7 +77,7 @@ private[wikitext] object TemplateNames:
   /** Whether `node` of a name is a template or a parameter, or a heading's line with one. */
   private def holdsCall(node: Node): Boolean = node match
     case _: (Node.Template | Node.Parameter) => true
-    case Node.Heading(_, _, children)        =>
+    case Node.Heading(_, _, _, children)     =>
       children.exists:
         case _: (Node.Template | Node.Parameter) => true
         case _                                   => false
@@ -85,8 +85,8 @@ private[wikitext] object TemplateNames:
 
   /** The text of `node`, of a name without templates and parameters, as far as a title needs it. */
   private def textOf(source: String, node: Node): String = node match
-    case Node.Heading(_, _, children) => children.map(textInLine(source, _)).mkString
-    case _                            => textInLine(source, node)
+    case Node.Heading(_, _, _, children) => children.map(textInLine(source, _)).mkString
+    case _                               => textInLine(source, node)
 
   /** What holds other nodes has a bracket for its text: a link begins with one, a tag with `<`, and
     * a heading in a heading follows an open one. No title can have it, but after a `#` anything may

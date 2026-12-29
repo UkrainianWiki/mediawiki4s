@@ -5,6 +5,7 @@ import java.util.regex.Matcher
 import scala.collection.mutable
 import scala.util.matching.Regex
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.*
 
 /** The tags of one expansion, which stand in its texts as marks, as MediaWiki's do. A page cannot
@@ -19,6 +20,9 @@ private[wikitext] final class Marks private[expand] (
 ):
 
   private val made = mutable.ArrayBuffer.empty[Tag]
+
+  /** The headings that have a mark. */
+  private val headings = mutable.ArrayBuffer.empty[HeadingMark]
 
   /** What stands for no tag, by the number in its mark, in the order in which it was made. */
   private val items = mutable.LinkedHashMap.empty[String, Held.OfItem]
@@ -39,16 +43,18 @@ private[wikitext] final class Marks private[expand] (
     val copy = Marks(limits, (_, _, _) => "")
     copy.made ++= made
     copy.items ++= items
+    copy.headings ++= headings
     copy.held = held
     copy
 
   /** How much there is, for [[cutTo]]. */
-  def size: Size = Size(made.size, items.size)
+  def size: Size = Size(made.size, items.size, headings.size)
 
   /** Forgets what was made after `size`. */
   def cutTo(size: Size): Unit =
     held -= made.iterator.drop(size.tags).map(lengthOf).sum
     made.takeInPlace(size.tags)
+    headings.takeInPlace(size.headings)
     items.keys.drop(size.items).toVector.flatMap(items.remove).foreach(held -= lengthOf(_))
 
   /** Whether `length` characters more may be held in tags. */
@@ -73,6 +79,23 @@ private[wikitext] final class Marks private[expand] (
     held += lengthOf(whole)
     made += whole
     Added(whole, markOf(whole, made.size - 1))
+
+  /** A mark for the heading of section `number` of `page`, which stands after its first `=`s and
+    * shows nothing.
+    */
+  def heading(page: PageTitle, number: Int): String =
+    headings += HeadingMark(page, number)
+    s"$Prefix-h-${headings.size - 1}-$Suffix"
+
+  /** The heading whose mark `text` begins with, and how long the mark is. */
+  private[wikitext] def headingAt(text: String): Option[(HeadingMark, Int)] =
+    Option
+      .when(text.startsWith(Prefix))(Mark.findPrefixMatchOf(text))
+      .flatten
+      .flatMap(mark => headingOf(mark).map(_ -> mark.end))
+
+  private def headingOf(mark: Regex.Match): Option[HeadingMark] =
+    Option(mark.group("heading")).flatMap(_.toIntOption).flatMap(headings.lift)
 
   /** A mark that stands for [[Marks.OmittedNotice]], so that no function sees it as text. */
   def omitted(): String = item(OmittedNotice)
@@ -104,7 +127,8 @@ private[wikitext] final class Marks private[expand] (
         text,
         mark =>
           val written = tagOf(mark) match
-            case None                                    => itemOf(mark).fold(mark.matched)(_.html)
+            case None =>
+              itemOf(mark).map(_.html).getOrElse(headingOf(mark).fold(mark.matched)(_ => ""))
             case Some(_) if depth >= limits.unstripDepth =>
               passed("unstrip-depth-warning", limits.unstripDepth.toLong, "unstripDepth")
             // What is over the limit once stays so: no tag after that is put together.
@@ -162,7 +186,10 @@ private[wikitext] final class Marks private[expand] (
         .toVector
 
   private def heldBy(mark: Regex.Match): Option[Held] =
-    tagOf(mark).map(Held.OfTag(_)).orElse(itemOf(mark))
+    tagOf(mark)
+      .map(Held.OfTag(_))
+      .orElse(itemOf(mark))
+      .orElse(headingOf(mark).map(Held.OfHeading(_)))
 
   private def itemOf(mark: Regex.Match): Option[Held.OfItem] =
     Option(mark.group("item")).flatMap(items.get)
@@ -205,12 +232,18 @@ private[wikitext] final class Marks private[expand] (
 
 private[wikitext] object Marks:
 
-  /** What a mark stands for: a tag, or HTML that MediaWiki or a module made. */
+  /** A heading in the text of `page`, which begins its section `number`. */
+  final case class HeadingMark(page: PageTitle, number: Int)
+
+  /** What a mark stands for: a tag, HTML that MediaWiki or a module made, or nothing but the place
+    * of a heading.
+    */
   enum Held:
     case OfTag(tag: Tag)
     case OfItem(html: String, isLast: Boolean)
+    case OfHeading(mark: HeadingMark)
 
-  final case class Size(tags: Int, items: Int)
+  final case class Size(tags: Int, items: Int, headings: Int)
 
   /** A tag as it is kept, and its mark. */
   final case class Added(tag: Tag, mark: String)
@@ -222,7 +255,7 @@ private[wikitext] object Marks:
     "<!-- WARNING: template omitted, post-expand include size too large -->"
 
   private val Mark =
-    s"$Prefix-(?:item-(?<item>[0-9]+)-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
+    s"$Prefix-(?:item-(?<item>[0-9]+)-|h-(?<heading>[0-9]+)-|[^\u007f<>&'\"]+-(?<index>[0-9A-F]{8}))$Suffix".r
 
   private val Hexadecimal = 16
 

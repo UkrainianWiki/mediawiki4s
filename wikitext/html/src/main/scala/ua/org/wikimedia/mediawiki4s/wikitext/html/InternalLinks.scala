@@ -44,6 +44,7 @@ final private[html] class InternalLinks(
       holders.pages,
       languages.values.toVector,
       categories.values.toVector,
+      holders.wikis,
       web,
       pictures.shown
     )

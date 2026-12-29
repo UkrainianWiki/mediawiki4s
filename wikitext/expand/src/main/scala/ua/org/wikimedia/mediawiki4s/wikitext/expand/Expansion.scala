@@ -92,7 +92,9 @@ final class Expansion private[expand] (
     /** What the marks in [[marked]] stand for. */
     private[wikitext] val marks: Marks,
     /** The files that modules asked about, by the names they asked by, in that order. */
-    private[wikitext] val files: Vector[(FileName, FileAnswer)]
+    private[wikitext] val files: Vector[(FileName, FileAnswer)],
+    /** Where the sections of the page begin in its own text. */
+    private[wikitext] val sections: SectionStarts
 ):
 
   /** The categories of the page, those that templates add among them. */
