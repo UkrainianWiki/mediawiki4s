@@ -16,8 +16,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapError, MapFault, MapT
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
-  * extension Cite does, its galleries, its maps and the styles of its templates. What it makes is
-  * wikitext again, which [[PageRun]] turns into HTML. The page is in `language`.
+  * extension Cite does, its galleries, its maps, its indicators and the styles of its templates.
+  * What it makes is wikitext again, which [[PageRun]] turns into HTML. The page is in `language`.
   */
 final private[html] class PageTags(
     page: TagPage,
@@ -68,6 +68,9 @@ final private[html] class PageTags(
   /** What is put after the page's text. */
   def atEnd: Vector[Part] = last
 
+  /** The indicators, each with its name, in the order in which they were read. */
+  def indicators: Vector[(String, Passage)] = state.indicators
+
   /** What stands for `tag`, if it was read here. */
   def partsOf(tag: Tag): Option[Vector[Part]] = results.get(tag)
 
@@ -102,29 +105,47 @@ final private[html] class PageTags(
     case Styles =>
       results.put(tag, styled(tag))
       false
+    case Beside =>
+      results.put(tag, beside(tag, place))
+      false
     case name if MapTags.Names(name) =>
       maps.foreach(reader => results.put(tag, map(tag, place, reader)))
       false
     case _ => false
 
   private def map(tag: Tag, place: TagPlace, reader: MapTags): Vector[Part] =
-    // Its texts may ask for the arguments of the template in which it stands.
-    def inPlace(text: String) =
-      kept(Passage(place.expanded(text, _ => Some(tag)), isShown = true, isOfPage = true))
     reader.read(tag, place) match
       case Left(MapFault(errors, titles)) =>
-        titles.foreach(inPlace)
+        titles.foreach(inPlace(tag, place, _))
         // The wiki lists there each rule that the data do not follow.
         if errors.contains(MapError.NotGeoJson) then page.tell(Problem.Kind.MapErrors)
         reader.told(errors, tag)(text => passage(TagText.of(tag, text), isOfPage = false))
       case Right((arguments, data)) =>
-        val titles = data.titles.map(inPlace)
+        val titles = data.titles.map(inPlace(tag, place, _))
         // The maps in the titles are counted before.
         val (numbered, counters, marker) = data.numbered(state.counters)
         state = state.copy(counters = counters)
-        val map = reader.map(arguments, numbered, titles, marker)(inPlace)
+        val map = reader.map(arguments, numbered, titles, marker)(inPlace(tag, place, _))
         state = state.copy(made = state.made :+ map)
         Vector(Part.Of(map))
+
+  /** Keeps what an indicator has for the skin; in the page it shows nothing but an error. */
+  private def beside(tag: Tag, place: TagPlace): Vector[Part] =
+    Attributes.wikitext(tag, place, "name").filterNot(CiteArguments.isBlank) match
+      case None =>
+        val message = page.message(IndicatorMessages.NoName)
+        // MediaWiki parses the message apart from the page, whose links have none of its.
+        val inside = passage(TagText.of(tag, message), isOfPage = false)
+        Vector(Part.Html("<span class=\"error\">"), inside, Part.Html("</span>"))
+      case Some(name) =>
+        val text = inPlace(tag, place, tag.content.getOrElse(""))
+        state =
+          state.copy(indicators = state.indicators :+ (Php.trimmed(Marks.removed(name)), text))
+        Vector.empty
+
+  /** `text` of `tag`, which may ask for the arguments of the template in which the tag stands. */
+  private def inPlace(tag: Tag, place: TagPlace, text: String): Passage =
+    kept(Passage(place.expanded(text, _ => Some(tag)), isShown = true, isOfPage = true))
 
   private def styled(tag: Tag): Vector[Part] = styles.read(tag) match
     case TemplateStyles.Shown.Style(opening, css) =>
@@ -296,9 +317,10 @@ private[html] object PageTags:
   private val List = "references"
   private val Shown = "gallery"
   private val Styles = "templatestyles"
+  private val Beside = "indicator"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Styles)
+  private val BySource = Set(Shown, Styles, Beside)
 
   /** The tags that are read whatever the wiki has. */
   private val Always = BySource ++ Set(Ref, List)
@@ -334,6 +356,7 @@ private[html] object PageTags:
   final private case class State(
       references: References,
       made: Vector[Made],
+      indicators: Vector[(String, Passage)],
       isInRef: Boolean,
       list: Option[String],
       errors: Vector[CiteError],
@@ -342,7 +365,15 @@ private[html] object PageTags:
 
   private object State:
     val Empty: State =
-      State(References.empty, Vector.empty, isInRef = false, None, Vector.empty, Map.empty)
+      State(
+        References.empty,
+        Vector.empty,
+        Vector.empty,
+        isInRef = false,
+        None,
+        Vector.empty,
+        Map.empty
+      )
 
   /** A longer list stands in columns. */
   private val MostInColumn = 10

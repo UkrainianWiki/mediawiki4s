@@ -153,7 +153,7 @@ class Truth extends Maintenance {
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
-        'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'invalid-indicator-name', 'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
         'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
         'autocomment-top', 'scribunto-doc-page-name',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
@@ -658,8 +658,18 @@ class Truth extends Maintenance {
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
             + ($hasItems ? ['usage' => $this->usage($output)] : [])
+            + ['indicators' => $this->indicators($viewed)]
             + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
             + $this->coordinates($output);
+    }
+
+    // Pairs of names and HTML: a name may be a number, which PHP would take for a place in a list.
+    private function indicators($output) {
+        $pairs = [];
+        foreach ($output->getIndicators() as $name => $html) {
+            $pairs[] = [(string)$name, $html];
+        }
+        return $pairs;
     }
 
     private function hasCoordinates() {

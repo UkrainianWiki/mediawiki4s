@@ -335,7 +335,7 @@ private[expand] object Run:
   /** The English messages of the extensions whose tags are read or whose modules are here. */
   private val OfTags =
     CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English ++ MapMessages.English ++
-      CoordinateMessages.English
+      CoordinateMessages.English ++ IndicatorMessages.English
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255

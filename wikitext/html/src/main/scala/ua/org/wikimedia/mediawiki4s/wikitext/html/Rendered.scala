@@ -41,7 +41,11 @@ final class Rendered private[html] (
     /** The places that the page tells of (`{{#coordinates:}}`), the primary one first, then the
       * others in the order of the page. Nothing in the HTML has them.
       */
-    val coordinates: Vector[Coordinates]
+    val coordinates: Vector[Coordinates],
+    /** What the page shows beside its title, which is not in its HTML: those of one name are one,
+      * the last of them in the place of the first.
+      */
+    val indicators: Vector[Indicator]
 ):
 
   /** What stands in the page's `<div class="mw-parser-output">`, without that. It has no contents

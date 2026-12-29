@@ -64,4 +64,4 @@ object ExpansionSite:
     */
   val MessageKeys: Vector[String] =
     (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
-      ++ CoordinateMessages.Keys :+ "blanknamespace").sorted
+      ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys :+ "blanknamespace").sorted

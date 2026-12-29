@@ -101,8 +101,7 @@ private[expand] object CoordinatesFunction:
       .replace('_', ' ')
       .split(' ')
       .toVector
-      .map(_.split(":", 2))
-      .collect { case Array(name, value) => name -> value }
+      .collect { case s"$name:$value" => name -> value }
       .toMap
 
   /** What PHP takes for false. */
@@ -120,7 +119,7 @@ private[expand] object CoordinatesFunction:
 
     /** The place, or the message for what is wrong. */
     def place: Either[Option[String], Coordinates] =
-      val (north, east) = written.parts.splitAt(written.parts.size / 2)
+      val (north, east) = written.parts.splitAt(written.parts.size / Axes)
       for
         _ <- known(Option.when(isWhole)(()), "geodata-bad-input")
         latitude <- known(
@@ -138,7 +137,7 @@ private[expand] object CoordinatesFunction:
 
     private def isWhole: Boolean =
       val size = written.parts.size
-      size > 0 && size <= MostParts && size % 2 == 0
+      size > 0 && size <= MostParts && size % Axes == 0
 
     private def described(latitude: Double, longitude: Double): Coordinates =
       val kind = named("type").map(text => withoutNote(text).toLowerCase(Locale.ROOT))
@@ -208,6 +207,8 @@ private[expand] object CoordinatesFunction:
   private val MostLatitude = 90.0
 
   /** How many texts make a latitude and a longitude at most, and how many of one are numbers. */
+  /** A latitude and a longitude have the same number of parts. */
+  private val Axes = 2
   private val MostParts = 8
   private val MostNumbers = 3
 

@@ -36,7 +36,7 @@ in `src/test/resources/api/differs.tsv`.
   there counts as there.
 - **`langlinks`** stand in the order of the page with `effectivelanglinks` too, which MediaWiki has deprecated.
 - **`ttl`** of `expandtemplates` is 60 for a text that tells the time, where MediaWiki takes the shortest life of the words used; `volatile` is always false.
-- **`modules`** are found by what stands in the HTML: footnotes, thumbnails, galleries. `headitems`, `indicators` and the variables of scripts are empty but for what a page always has.
+- **`modules`** are found by what stands in the HTML: footnotes, thumbnails, galleries. `headitems` and the variables of scripts are empty but for what a page always has.
 - **A report of limits, MediaWiki's comment on its cache and `servedby`** are not there.
 - **Whether a category is hidden** is known from the text of its page, which is asked of the source and expanded: a request with `categories` or `categorieshtml` reads one more page for each.
 - **With `categorieshtml` or `subtitle`** MediaWiki leaves the contents box to its skin and puts a mark in its place. Here the box is in the text.
