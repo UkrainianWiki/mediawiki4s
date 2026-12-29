@@ -91,7 +91,7 @@ repository fetches the items of the 200 articles and compares pages with all ite
 - Produces: `items.jsonl` (one entity a line, with the time it was fetched) and `in-all.jsonl`, the input of the mode `wikidata`: the entities, then the 200 articles with the pages they call.
 
 - [ ] **Step 1:** Fetch the 1,023 items used beyond their labels whole, the 535 used by their labels with `props=labels|info`, then every property and unit that they name and that was not fetched. Answers are kept; a second run asks nothing.
-- [ ] **Step 2:** Make `in-all.jsonl`, `in-none.jsonl` (`"entities": []`) and one `in-without-{type}.jsonl` for each of the nine types.
+- [ ] **Step 2:** Make `in-all.jsonl`, `in-none.jsonl` (the properties alone, since a page shows an error for one that is not there) and one `in-without-{type}.jsonl` for each of the nine types.
 - [ ] **Step 3:** Count the items named by a value but not fetched. Fetch their labels, once more only: what these name in turn is not followed.
 
 ### Task 4: What a reader sees

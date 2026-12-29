@@ -11,7 +11,7 @@
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
 set -euo pipefail
 
-if [ "$#" -gt 1 ] || [ "${1:-lock}" != lock ]; then
+if [ "$#" -gt 1 ] || [ "${1-lock}" != lock ]; then
   echo "usage: scripts/wikibase-source.sh [lock]" >&2
   exit 2
 fi
@@ -30,14 +30,15 @@ composer() { # {folder} {command and options}…
 
 if [ "$#" -eq 1 ]; then
   WORK="$(mktemp -d)"
-  trap 'rm -rf "$WORK"' EXIT
+  STAGED="$(mktemp "$LOCK.XXXXXX")"
+  trap 'rm -rf "$WORK" "$STAGED"' EXIT
   trap 'exit 1' INT TERM HUP
   cp "$SOURCE/composer.json" "$WORK/"
   composer "$WORK" update --no-install || {
     echo "wikibase-source: Composer made no lock file" >&2
     exit 1
   }
-  python3 -I - "$WORK/composer.lock" > "$WORK/kept" << 'END'
+  python3 -I - "$WORK/composer.lock" > "$STAGED" << 'END'
 import json, sys
 KEPT = {"name", "version", "source", "dist", "require", "require-dev", "replace", "provide", "suggest",
         "type", "extra", "autoload", "license", "published-time"}
@@ -46,7 +47,9 @@ lock["packages-dev"] = []
 lock["packages"] = [{k: v for k, v in one.items() if k in KEPT} for one in lock["packages"]]
 print(json.dumps(lock, indent=4, ensure_ascii=False))
 END
-  cat "$WORK/kept" > "$LOCK"
+  # Whole or not at all; mktemp makes a file that only its owner can read.
+  chmod "$(printf '%o' $((0666 & ~$(umask))))" "$STAGED"
+  mv -f "$STAGED" "$LOCK"
   printf '%s\n' "$LOCK"
   exit 0
 fi
