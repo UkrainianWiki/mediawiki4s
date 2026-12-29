@@ -60,7 +60,7 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
   private val site = ReentrantLock()
 
   /** The threads of the read of a file that streams, which has the site until the file is read. */
-  private val streaming = AtomicReference[Option[PageThreads]](None)
+  private val streaming = AtomicReference[Option[ReadThreads]](None)
 
   def runs(database: String): Option[Vector[LocalDate]] =
     listing(SiteLayout.Content :+ database).map(text =>
@@ -125,18 +125,18 @@ private[pages] final class SiteContent(http: Http, root: Uri, store: Option[Cont
 
     def name: String = file.name
 
-    def read[A](workers: PageThreads)(use: InputStream => A): A = streamed(workers) { in =>
+    def read[A](workers: ReadThreads)(use: InputStream => A): A = streamed(workers) { in =>
       val made = use(in)
       if in.sha256 != file.sha256 then throw DumpError.Mismatch(name)
       made
     }
 
-    override def top[A](workers: PageThreads)(use: InputStream => A): A = streamed(workers)(use)
+    override def top[A](workers: ReadThreads)(use: InputStream => A): A = streamed(workers)(use)
 
     /** What fails once the body has started is a value for the HTTP client, which would take it for
       * a failure of its own.
       */
-    private def streamed[A](workers: PageThreads)(use: SummedBody => A): A =
+    private def streamed[A](workers: ReadThreads)(use: SummedBody => A): A =
       val made = alone {
         streaming.set(Some(workers))
         try

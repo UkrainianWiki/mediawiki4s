@@ -30,6 +30,11 @@ class SiteLayoutSpec extends AnyFlatSpec with Matchers:
       Vector("other", "mediawiki_content_current", "ukwiki", "2026-12-01", "xml", "bzip2")
   }
 
+  it should "have the site's path of Wikidata's items" in {
+    SiteLayout.entities(Date) shouldBe
+      Vector("wikidatawiki", "entities", "20261201", "wikidata-20261201-all.json.bz2")
+  }
+
   it should "give the same path under a folder and under an address" in {
     val page = SiteLayout.table("ukwiki", Date, "page")
     SiteLayout.in(Root, page) shouldBe

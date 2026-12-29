@@ -6,7 +6,7 @@ import java.nio.file.{Files, NoSuchFileException, Path}
 import scala.annotation.tailrec
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.dumps.DumpError
+import ua.org.wikimedia.mediawiki4s.dumps.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The pages in the file at `path`: XML as MediaWiki exports it, with one revision for each page,
@@ -47,16 +47,16 @@ private[pages] trait PagesSource:
   /** What `use` makes of the whole file, which it reads to its end unless it fails; `workers` are
     * the threads of the read.
     */
-  def read[A](workers: PageThreads)(use: InputStream => A): A
+  def read[A](workers: ReadThreads)(use: InputStream => A): A
 
   /** What `use` makes of the start of the file. */
-  def top[A](workers: PageThreads)(use: InputStream => A): A = read(workers)(use)
+  def top[A](workers: ReadThreads)(use: InputStream => A): A = read(workers)(use)
 
 /** A file that `open` opens, closed when it was read. */
 private[pages] final class OpenedFile(val name: String, open: () => InputStream)
     extends PagesSource:
 
-  def read[A](workers: PageThreads)(use: InputStream => A): A =
+  def read[A](workers: ReadThreads)(use: InputStream => A): A =
     Using.resource(Interruptible(open()))(use)
 
 /** The pages that are `wanted` of `files`, in their order; no more than one is open at a time. */
@@ -68,7 +68,7 @@ private[pages] final class FilePages(files: Vector[PagesSource], wanted: PageHea
   /** What stands at the top of the first file. */
   def head: FileHead =
     val first = files.head
-    Using.resource(PageThreads(1)) { workers =>
+    Using.resource(ReadThreads(1, Pages.ThreadName)) { workers =>
       first.top(workers) { in =>
         Using.resource(PagePieces(in, first.name, workers)) { pieces =>
           PageXml.head(pieces.next(), first.name)
@@ -121,9 +121,9 @@ private[pages] final class FilePages(files: Vector[PagesSource], wanted: PageHea
     * its own. They are the same for all files, and have ended before this does.
     */
   private def reading[A](threads: Int)(start: A)(
-      read: (A, String, PagePieces, PageThreads) => A
+      read: (A, String, PagePieces, ReadThreads) => A
   ): A =
-    Using.resource(PageThreads(threads)) { workers =>
+    Using.resource(ReadThreads(threads, Pages.ThreadName)) { workers =>
       files.foldLeft(start) { (before, file) =>
         file.read(workers) { in =>
           Using.resource(PagePieces(in, file.name, workers)) { pieces =>

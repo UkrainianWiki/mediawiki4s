@@ -545,6 +545,7 @@ lazy val examples = project
     dumpsCategories,
     dumpsHistory,
     dumpsPages,
+    dumpsWikidata,
     replicas,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
@@ -723,9 +724,21 @@ lazy val dumpsPages = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+lazy val dumpsWikidata = project
+  .in(file("dumps/wikidata"))
+  // The renderer's module in the tests alone: the store must answer as its texts of entities do.
+  .dependsOn(dumpsCore % "compile->compile;test->test", wikitextWikidata % "test->compile")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps-wikidata",
+    description := "The items of Wikidata's dump, and a store of those that chosen wikis use, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val dumps = project
   .in(file("dumps"))
-  .aggregate(dumpsCore, dumpsCategories, dumpsHistory, dumpsPages)
+  .aggregate(dumpsCore, dumpsCategories, dumpsHistory, dumpsPages, dumpsWikidata)
   .settings(compatNotPublished, publish / skip := true)
 
 // Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.

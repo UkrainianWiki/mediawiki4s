@@ -1,13 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.dumps.pages
 
-import java.io.ByteArrayOutputStream
 import java.math.BigInteger
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 
-import scala.util.Using
-
-import org.apache.commons.compress.compressors.bzip2.BZip2CompressorOutputStream
+import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting
 
 /** A made-up content file in the form of Wikimedia's exports, whose pages are given as XML
   * ([[MadeExport.page]]).
@@ -20,9 +17,6 @@ final case class MadeExport(pages: Vector[String]):
   def bzip2: Array[Byte] = MadeExport.bzip2(xml.getBytes(UTF_8))
 
 object MadeExport:
-
-  /** The smallest size of a bzip2 file's blocks, in units of 100 kB. */
-  private val SmallestBlocks = 1
 
   private val Base36 = 36
 
@@ -77,10 +71,7 @@ object MadeExport:
          |""".stripMargin
 
   /** One bzip2 stream in blocks of 100 kB. */
-  def bzip2(bytes: Array[Byte]): Array[Byte] =
-    val packed = ByteArrayOutputStream()
-    Using.resource(BZip2CompressorOutputStream(packed, SmallestBlocks))(_.write(bytes))
-    packed.toByteArray
+  def bzip2(bytes: Array[Byte]): Array[Byte] = DumpTesting.bzip2(bytes)
 
   private def escaped(text: String): String =
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")

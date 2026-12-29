@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.HttpError
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.{EntityAnswer, EntitySource}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.{ApiCase, CasesWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits

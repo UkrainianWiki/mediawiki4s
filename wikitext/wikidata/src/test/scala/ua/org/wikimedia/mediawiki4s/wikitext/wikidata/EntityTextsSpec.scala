@@ -6,9 +6,10 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.{EntityAnswer, EntitySource, Summary}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
-class EntitySourceSpec extends AnyFlatSpec with Matchers:
+class EntityTextsSpec extends AnyFlatSpec with Matchers:
 
   private def id(text: String): EntityId = EntityId.parse(text).get
 
@@ -24,7 +25,7 @@ class EntitySourceSpec extends AnyFlatSpec with Matchers:
     """{"id":"P2","type":"property","labels":{"en":{"language":"en","value":"kind"}}}"""
 
   private val source =
-    EntitySource.of(Vector(example, """{"id":"Q5","redirect":"Q2"}""", bare, named), "ukwiki")
+    EntityTexts.of(Vector(example, """{"id":"Q5","redirect":"Q2"}""", bare, named), "ukwiki")
 
   "A map of entities" should "tell an item, a redirect and what is missing" in {
     source.entities(Vector(id("Q2"), id("Q5"), id("Q9"))) shouldBe Map(
