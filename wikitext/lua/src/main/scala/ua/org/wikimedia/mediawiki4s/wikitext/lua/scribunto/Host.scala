@@ -83,6 +83,7 @@ private[lua] final class Host(
     val mw = runFile(LuaFiles.Mw) match
       case table: LuaTable => table
       case other           => sys.error(other.kind)
+    checkHere(mw)
     val options = LuaTable(machine.meter, 0, 0)
     machine.call(field(mw, "setupInterface"), Array(options)): Unit
     setUpLibrary(LuaFiles.Site, site.functions, site.options)
@@ -139,6 +140,24 @@ private[lua] final class Host(
               case other => Array(other)
         )
       case _ => ()
+
+  /** Puts [[DataCheck]] in the place of the function that looks through the data of `mw.loadData`,
+    * which is left what is not in order: it tells what is wrong.
+    */
+  private def checkHere(mw: LuaTable): Unit =
+    val cell = Some(field(mw, "loadData"))
+      .collect { case load: Closure => load }
+      .flatMap(_.cell(DataCheck.Name))
+      .getOrElse(sys.error("mw.loadData does not look through its data"))
+    val own = cell.value
+    lazy val here: LuaFunction = LuaFunction.holding(machine, Array(own)): call =>
+      if DataCheck.isPlain(call(1), machine.globals, machine) then none
+      else
+        // It calls itself by the same variable
+        cell.value = own
+        try machine.invoke(own, Array(call(1)))
+        finally cell.value = here
+    cell.value = here
 
   /** Gives the next file its `mw_interface`. */
   private def offer(functions: (String, Arguments => Array[Value])*): Unit =

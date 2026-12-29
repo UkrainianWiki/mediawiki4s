@@ -38,12 +38,22 @@ Over nine tenths of both pages is their expansion, and nearly all of that is Lua
 So a7743 takes a third less, the others about 5%. a18385 allocates 162 MB in place of 186, the median article 56 in place of 63. The HTML, the problems and all else that a render gives are the same,
 byte for byte, for 200 articles.
 
+## The check of data
+
+`DataCheck` then does the work of `validateData`, as `mw.clone` is done already. What is wrong in the data is still told by Scribunto's own function. It counts the same work as Lua does, to the step,
+for 3,000 random tables (`DataCheckSpec`), and the 200 articles are again the same byte for byte.
+
+| processor time, ms | at first | with the patterns | with the check too |
+| --- | ---: | ---: | ---: |
+| a7743 | 880, 838 | 573, 595 | 536, 537 |
+| a18385 | 204, 194 | 192, 189 | 92, 90 |
+| 58 other articles, the median | 73.9 | 68.6 | 49.0 |
+
 ## What was left
 
-- **`validateData` done by the host**, as `mw.clone` is. A trial gave a18385 87 ms in place of 190, and the 58 articles 48 to 49 ms at the median in place of 67 to 68, since nearly every article
-  loads such data; the 200 articles came out the same. It is not done because Scribunto's files run as they are by decision, and the trial only guessed the work that Lua would have counted,
-  by which `os.clock()` and the limits go. It is by far the largest gain that is left.
 - The copy of the global tables for each `{{#invoke}}` is 8% of what a7743 takes now.
+- Lua in general. The host's version of one function is several times as fast as the same function in Lua, which runs here as a tree of objects. Whether functions that run often
+  could be made into Java's bytecode is not tried; a first trial would be `validateData` itself, whose two versions are here to compare it with.
 
 ## Doing it again
 
