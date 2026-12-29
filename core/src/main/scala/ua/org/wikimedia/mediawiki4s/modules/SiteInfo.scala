@@ -234,7 +234,8 @@ object SiteInfo:
       minuploadchunksize = long(g, "minuploadchunksize").getOrElse(
         throw IllegalArgumentException("siteinfo general: 'minuploadchunksize' is missing")
       ),
-      miserMode = bool(g, "misermode")
+      miserMode = bool(g, "misermode"),
+      timezone = str(g, "timezone").getOrElse("UTC")
     )
 
   private def readNamespace(n: ujson.Obj): NamespaceInfo =

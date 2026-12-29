@@ -210,6 +210,45 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     expansion.used.readsTime shouldBe false
   }
 
+  it should "not hold the page itself when a module reads its text" in {
+    val source = PageSource.of(
+      Map(
+        Expanding.Page -> "own",
+        PageTitle("Модуль:M") -> f("return mw.title.getCurrentTitle():getContent() or 'none'")
+      )
+    )
+    def expanded(text: String, source: PageSource) =
+      Expander(saved.site, source, Limits.Default, LuaModules())
+        .expand(Expanding.Page, text, saved.at)
+    val read = expanded("{{#invoke:M|f}}", source)
+    read.text shouldBe "own"
+    read.used.pages.keySet shouldBe Set(PageTitle("Модуль:M"))
+    read.used.readsItself shouldBe true
+    val called = expanded(s"{{#invoke:M|f}}{{:${Expanding.Page}}}", source)
+    called.used.pages.keySet shouldBe Set(PageTitle("Модуль:M"), Expanding.Page)
+    expanded("{{#invoke:N|f}}", source).used.readsItself shouldBe false
+  }
+
+  it should "hold a module that its own page calls" in {
+    val module = PageTitle("Модуль:M")
+    val source = PageSource.of(Map(module -> f("return 'a'")))
+    val expansion = Expander(saved.site, source, Limits.Default, LuaModules())
+      .expand(module, "{{#invoke:M|f}}", saved.at)
+    expansion.used.pages.keySet shouldBe Set(module)
+    expansion.used.readsItself shouldBe false
+  }
+
+  "A page whose text a module has read" should "be known to be there" in {
+    val code = "local t = mw.title.getCurrentTitle() return t:getContent() .. tostring(t.exists)"
+    val texts = PageSource.of(Map(Expanding.Page -> "own", PageTitle("Модуль:M") -> f(code)))
+    val source = new PageSource:
+      export texts.pages
+      def exist(titles: Vector[PageTitle]) = Map.empty[PageTitle, Boolean]
+    Expander(saved.site, source, Limits.Default, LuaModules())
+      .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      .text shouldBe "owntrue"
+  }
+
   "A module that asks for the time" should "make the page one that does" in {
     val expansion = expand("{{#invoke:M|f}}", f("return os.time()"))
     expansion.text shouldBe saved.at.getEpochSecond.toString
