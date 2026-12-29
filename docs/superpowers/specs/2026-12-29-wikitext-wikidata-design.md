@@ -16,7 +16,8 @@ Of the features that our renderer lacks, Wikidata is used the most. Wikimedia's 
 | take descriptions | 1 page | none |
 | different items for the whole wiki | 2,675,471 (all namespaces) | 57,873 |
 
-The table tells what templates **asked for**, not what a reader sees: a module may ask and show nothing. Step 1 measures what is seen.
+The table tells what templates **asked for**, not what a reader sees: a module may ask and show nothing. Step 1 measured what is seen, on 200 articles of Ukrainian Wikipedia ([the note](../../research/2026-12-29-wikitext-wikidata.md)):
+without Wikidata the words of 139 of them (70%) change, and in nearly all of these it is statements that are missing.
 
 Without Wikidata the infoboxes of these pages lack values, the monument lists' preview lacks `Commonscat-inline`, and an export for mwoffliner would not be worth making.
 
@@ -49,7 +50,8 @@ Values by type, in pages that take a statement of a property of that type (one p
 | table, map shape | 131, 92 | none seen |
 | lexeme, formula | 3, 3 | none seen |
 
-So the first nine types come together: any one or two of them would mend few pages. The last two rows can wait and are told as problems.
+So the first nine types come together: any one or two of them would mend few pages. The last two rows can wait and are told as problems. Step 1 confirmed it: each of the nine shows in at least 4% of the articles, external
+identifiers in the most (48%). A property as a value showed in none of the 200.
 
 - **Functions:** 126 modules of Ukrainian Wikipedia name `mw.wikibase`, with 28 functions between them. Most named: `getEntity` (64 modules), `getEntityIdForCurrentPage` (44), `getEntityObject` (34), `getBestStatements` (30),
   `getSitelink` (27).
@@ -114,9 +116,9 @@ For the items: only the API is too slow for 2.7 million of them, and only the du
 
 Each is a pull request of its own, after a plan that the owner reviews.
 
-1. **What is seen, and the judge.** The script for the local wiki; the 200 articles rendered there with and without Wikidata. The result orders what follows.
+1. **What is seen, and the judge.** The script for the local wiki; the 200 articles rendered there with and without Wikidata. The result orders what follows. Done: the order stays.
 2. **Reading:** the port, the Lua files, the functions that give data (`getEntity`, statements, labels, sitelinks). Modules that format by themselves then work.
-3. **Showing:** the nine types, plain and rich, `#property`, `#statements`.
+3. **Showing:** the nine types, plain and rich, `#property`, `#statements`. A property as a value comes last.
 4. **The API as a source**, and with it the lists' preview.
 5. **The local extract**, with its size and time measured on Crimean Tatar Wikipedia first (57,873 items).
 
