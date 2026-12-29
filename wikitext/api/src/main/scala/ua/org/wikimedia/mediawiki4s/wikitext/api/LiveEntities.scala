@@ -93,24 +93,22 @@ final class LiveEntities private[api] (
     val ofItems =
       for
         (id, aspects) <- used
-        one <- wholes.here(Vector(id)).get(id).toVector
-        named = aspects.flatMap(propertyOf).toSet
         // The wiki names no property when there are many
-        isAny = aspects.exists(aspect => isOfWhole(aspect) && propertyOf(aspect).isEmpty)
+        if aspects.exists(aspect => isOfWhole(aspect) && propertyOf(aspect).isEmpty)
+        one <- wholes.here(Vector(id)).get(id).toVector
         property <- one.properties
-        if isAny || named(property.id)
       yield property
-    val known = ofItems.map(_.id).toSet
-    // A module reads a property also where the item has no statements of it
-    val others =
+    val known =
+      wholes.here(used.map((id, _) => id)).valuesIterator.flatMap(_.properties).toSet
+    // Those that the wiki names come first, also where the item has no statements of them: a module
+    // reads them all the same
+    val named =
       for
         (_, aspects) <- used
         id <- aspects.flatMap(propertyOf)
-        if !known(id)
-      yield ReadProperty(id, isOfIdentifiers = false)
-    val read = ofItems ++ others
+      yield ReadProperty(id, known(ReadProperty(id, isOfIdentifiers = true)))
     // A page that shows one identifier shows most of them, and one with an infobox may show none
-    for group <- read.distinct.groupMap(_.isOfIdentifiers)(_.id).values do
+    for group <- (named ++ ofItems).distinct.groupMap(_.isOfIdentifiers)(_.id).values do
       companions.keep(group.map(_ -> group).toMap)
 
   /** The page here of an entity that was asked for. */

@@ -103,6 +103,25 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
       asked.live.entities(Vector(one)).keySet shouldBe Set(one)
     asked.isWhole()
 
+  it should "begin with those that the wiki names" in:
+    val many = (10 to 30).map: number =>
+      s""""P$number":[{"mainsnak":{"snaktype":"value","property":"P$number","datatype":"string"}}]"""
+    val country = s"""{"type":"item","id":"Q1","claims":{${many.mkString(",")}}}"""
+    val person = """{"type":"item","id":"Q2","claims":{}}"""
+    def property(id: String) = id -> s"""{"type":"property","id":"$id"}"""
+    val together = Vector("P2", "P1") ++ (10 to 17).map(number => s"P$number")
+    val asked =
+      Asked(usageOf("Приклад")("Q1" -> "C", "Q2" -> "C.P1", "Q2" -> "C.P2"), Site)(
+        wholeOf("Q1", "Q2")("Q1" -> country, "Q2" -> person),
+        namesOf("uk|mul|en", "P1", "P2")(property("P1"), property("P2")),
+        wholeOf(together*)(together.map(property)*)
+      )
+    asked.live.expect(page)
+    for id <- Vector("P2", "P1") do
+      val one = EntityId.parse(id).get
+      asked.live.entities(Vector(one)).keySet shouldBe Set(one)
+    asked.isWhole()
+
   "An item that was not expected" should "be asked for alone, and once" in:
     val asked = Asked()(
       namesOf("uk", "Q1")(item(1)),
