@@ -77,8 +77,7 @@ object ExpandingWikitext:
       wiki: Wiki[Identity],
       site: ExpansionSite,
       templates: PageSource,
-      title: PageTitle,
-      text: String
+      title: PageTitle
   ): Unit =
     import java.time.Instant
     import ua.org.wikimedia.mediawiki4s.Wiki
@@ -133,8 +132,9 @@ object ExpandingWikitext:
       StyleRules.Wikimedia
     )
     val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
-    // whether the text is that of a saved page, which most citations ask
-    val state = wiki.pages.text(title).fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
-    val shown = renderer.render(title, text, Instant.now(), state)
+    // the text and its revision by one reading: most citations ask whether a text is saved
+    val saved = wiki.pages.text(title)
+    val state = saved.fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
+    val shown = renderer.render(title, saved.fold("")(_.content), Instant.now(), state)
     println(shown.html)
     println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)

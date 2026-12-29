@@ -55,8 +55,23 @@ use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
 use Wikimedia\Message\MessageParam;
+use Wikimedia\ObjectCache\MapCacheLRU;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
+
+// The tables of a case as the wiki finds them: not there when first asked for, which is what a module
+// pays for, and then read.
+class TablesOfCase extends MapCacheLRU {
+    private $asked = [];
+
+    public function get($key, $maxAge = INF, $default = null) {
+        if (!isset($this->asked[$key])) {
+            $this->asked[$key] = true;
+            return null;
+        }
+        return parent::get($key, $maxAge, $default);
+    }
+}
 
 class Truth extends Maintenance {
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
@@ -70,6 +85,8 @@ class Truth extends Maintenance {
     ];
     // Those of them whose content is wikitext.
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
+    // How many tables JsonConfig keeps.
+    private const TABLES = 10;
     // The messages that the functions of an expansion show, and two for `int:`.
     private const MESSAGES = [
         'parser-template-loop-warning', 'parser-template-recursion-depth-warning',
@@ -534,12 +551,11 @@ class Truth extends Maintenance {
         $pages = [];
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
-        $tables->setValue(null, []);
+        $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
         foreach ($case['pages'] as $name => $text) {
             if (str_starts_with($name, 'Data:')) {
                 // A table, for which JsonConfig would ask another wiki.
                 $table = JCSingleton::parseTitle(substr($name, strlen('Data:')), NS_DATA);
-                JCSingleton::getContentFromLocalCache($table);
                 $handler = new JCContentHandler($table->getConfig()->model);
                 $tables->getValue()[NS_DATA]->set(
                     $table->getDBkey(), $handler->unserializeContent($text, null, false)

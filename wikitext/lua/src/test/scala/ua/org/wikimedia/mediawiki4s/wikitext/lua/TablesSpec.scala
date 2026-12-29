@@ -64,7 +64,7 @@ class TablesSpec extends AnyFlatSpec with Matchers:
     val done = expand(source, "{{#invoke:M|f}}{{#invoke:M|f}}")
     done.text shouldBe "22"
     source.asked.get shouldBe 1
-    done.used.pages.keySet should contain(PageTitle("Data:Numbers.tab"))
+    done.used.tables shouldBe Map(TitleText("Numbers.tab") -> None)
   }
 
   it should "be a problem when the source does not know about it" in {
@@ -110,13 +110,17 @@ class TablesSpec extends AnyFlatSpec with Matchers:
       "{{#invoke:M|f}}{{#ifexist:Data:Numbers.tab|yes|no}}"
     )
     done.text shouldBe "falseno"
-    done.used.pages.keySet should contain(PageTitle("Data:Numbers.tab"))
+    done.used.tables.keySet shouldBe Set(TitleText("Numbers.tab"))
+    done.used.pages.keySet should not contain PageTitle("Data:Numbers.tab")
     val here = Tables(
       f("return tostring(mw.ext.data.get('Missing.tab'))"),
       Map.empty,
       more = Map("Data:Missing.tab" -> "a")
     )
-    expand(here, "{{#invoke:M|f}}{{#ifexist:Data:Missing.tab|yes|no}}").text shouldBe "falseyes"
+    val without = expand(here, "{{#invoke:M|f}}{{#ifexist:Data:Missing.tab|yes|no}}")
+    without.text shouldBe "falseyes"
+    without.used.missingTables shouldBe Set(TitleText("Missing.tab"))
+    without.used.missing shouldBe empty
   }
 
   it should "not be there for a wiki without them" in {

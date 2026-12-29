@@ -85,7 +85,7 @@ return p"""
     page.html should include(s"$Shown</cite>")
     page.problems shouldBe empty
     page.webLinks shouldBe Vector("https://example.org/a")
-    page.used.pages.keySet should contain(PageTitle("Data:CS1/Identifier limits.tab"))
+    page.used.tables.keySet shouldBe Set(TitleText("CS1/Identifier limits.tab"))
   }
 
   it should "go by the table of Commons" in {
