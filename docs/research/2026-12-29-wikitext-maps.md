@@ -61,3 +61,15 @@ pages of Commons, whose title alone is read. It was not started.
 - Nothing of ours ran: no container, no code. That the image `mediawiki:1.47` has the library in its vendor folder is taken from the branch.
 - No picture was asked of the map server.
 - The counts are of Ukrainian Wikipedia; 29% of 200 articles is right to about 6 points.
+
+## What came out (2026-12-29)
+
+The renderer's maps against MediaWiki 1.47 with Kartographer at the commit above and a map server of a made-up address:
+
+- **Real articles:** in all 58 the HTML of the map is MediaWiki's, byte for byte. Five of them, asked once each of uk.wikipedia, have the ids that we make.
+- **Articles without any problem: 1 of the 58, not 7.** The 7 were counted on a wiki without the extension GeoData, where the coordinates of an article end in an error of Lua. With GeoData they are there, and with them an `<indicator>`,
+  which the renderer does not support: it is the only problem of 6 more articles. Five of these 6 are whole MediaWiki's page but for it; the sixth differs in a link of Wikidata, whose setting this wiki lacked.
+  The function `{{#coordinates:}}` itself was given to both sides as one that prints nothing. The renderer does not have it, so on a live wiki the templates that call it are shown as they are written: 53 of the 58 articles have one.
+- **Made-up pages:** of 478 saved cases 477 are equal, and of 5,000 random pages with maps 4,999. The one case is in [the list of decisions](../../wikitext/html/DECISIONS.md), the one page has only the list of errors otherwise.
+- **The schema:** for 4,000 random data the same is right and wrong as in MediaWiki.
+- **Time:** a list with 239 markers (107 kB of expanded text) becomes HTML in 71 ms, 48 ms without its maps; warm, the median of 40, on a computer with other work.

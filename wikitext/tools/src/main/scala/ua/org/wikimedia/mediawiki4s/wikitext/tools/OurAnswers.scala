@@ -17,7 +17,13 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
 
   private val rules =
-    PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
+    PageRules(
+      wiki.links,
+      ReferenceRules.Default,
+      HtmlCases.Files,
+      StyleRules.Default,
+      Some(HtmlCases.Maps)
+    )
 
   /** The wiki, were it to have every name. */
   private val withAll: ExpansionSite =

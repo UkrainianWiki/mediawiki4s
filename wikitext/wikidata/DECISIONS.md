@@ -41,8 +41,8 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   `wikibase-time-precision-CE`, whose Ukrainian text in Wikibase 1.47 says "до н. е." (before our era). That is a mistake of the translation, and it is copied.
 - **Numbers** are in the wiki's language, unless they would lose digits by it: then they are as the item has them, as there.
 - **Margins** of quantities are exact, as PHP with `bcmath` has them, which Wikimedia's wikis run.
-- **Places on Earth** are a `<maplink>` in the form with links where `WikidataSettings.hasMaps` says so, as on Wikimedia's wikis. The renderer does not know that tag
-  and tells `NoTag`. Without maps they are written as in plain text.
+- **Places on Earth** are a `<maplink>` in the form with links where `WikidataSettings.hasMaps` says so, as on Wikimedia's wikis. The renderer shows it
+  where it has `MapRules`, and else tells `NoTag`. Without maps they are written as in plain text.
 - **Formulas and musical notes** are `<math>` and `<score>` in the form with links, their text not escaped, as in the extensions Math and Score.
 - **Addresses of identifiers** come from the property's `P1630`, maps and tables from Commons, as on Wikimedia's wikis.
 - **Units** are known by the addresses of Wikidata's items (`http://www.wikidata.org/entity/`), and the item `Q199` stands for none. Another address is shown as

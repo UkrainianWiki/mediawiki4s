@@ -153,11 +153,25 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **An address with a tab or the end of a line in it** (`.\9 ./x.png`) is not let through. MediaWiki lets it, and a browser then reads `../x.png`.
 - **The library `mw.ext.TemplateStyles`** of modules is not here: a module that asks for it stands as it is written, with the problem `NoLuaLibrary`.
 
+## Maps (`<mapframe>`, `<maplink>`)
+
+- **They are as Kartographer of MediaWiki 1.47 makes them**, and only where the caller gives `MapRules` (`PageRules.maps`). Without them the tags are shown as they are written, with `NoTag`.
+- **The pictures are those of the server that `MapRules` names**, for Wikimedia's wikis `https://maps.wikimedia.org`, as in MediaWiki. The module asks for none of them. Whoever shows the HTML on a site outside
+  the Wikimedia projects needs permission: [the terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use_for_Wikimedia_Maps).
+- **The list of what is wrong with a map's data** is not there. MediaWiki lists every message of its library of JSON schemas under the error, 23 lines for one missing key. Here the error stands without the list, and the
+  problem `MapErrors` tells it. Whether the data is wrong is the same.
+- **What a script needs to make the map move** (`wgKartographerLiveData`, the modules) is not in `Rendered`: a map is its picture and its link.
+- **Groups of maps from other tags (`show=`) and coloured numbers** are not there. Wikivoyage and mediawiki.org have them on, so `LiveWiki` gives no `MapRules` for these, and their maps are told as `NoTag`.
+- **A page that is not saved** (`PageState.Unsaved`) has pictures without the number of a revision, as a preview has.
+- **Newer versions of Kartographer** make a coordinate out of range an error, where 1.47 reads it as not given, and have other names for some messages. Which of it a live wiki has is not told by it.
+- **A link in the title of a marker** that has the place of the last link of the page: MediaWiki counts such links anew for each title, and in one of the 466 saved cases (`counter-29`) puts a link of the page in the place of one of the title. Here each link stays where it is.
+- **The categories of pages with maps** (and with wrong ones) are not among the page's categories, as none is that only finds pages with something in them.
+
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,735 of 2,159** that show a page of an English wiki, those of its extension Cite with them. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,755 of 2,181** that show a page of an English wiki, those of its extensions Cite and Kartographer with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,589 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 14 show a page of a book or a picture by one of the gaps above, 63 have a tag that only an extension reads, 64 a call that
-  needs the wiki and is told as a problem, and 5 have a reason of their own.
+- **1,610 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 14 show a page of a book or a picture by one of the gaps above, 64 have a tag that only an extension reads, 58 a call that
+  needs the wiki and is told as a problem, 3 have settings of Wikivoyage's maps, one the list of a map's errors, and 5 have a reason of their own.
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

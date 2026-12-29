@@ -31,3 +31,5 @@ parsoid switch	toc	The place of the contents box ends a paragraph in the classic
 parsoid tag	imagemap	Another name of the map, `shape` written out, and an error in a `<span>`.
 parsoid tag	indicator	An error has its language and direction with it.
 parsoid tag	categorytree	An empty paragraph where the classic page has nothing.
+tag	mapframe	An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told.
+tag	maplink	An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which we do not.

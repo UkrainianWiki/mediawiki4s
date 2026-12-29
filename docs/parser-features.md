@@ -7,9 +7,9 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 | State | Names | Meaning |
 | --- | --- | --- |
 | yes | 91 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 27 | n of m answers are |
+| partly n/m | 29 | n of m answers are |
 | no | 54 | none is |
-| no, says so | 50 | the judge lacks the name, so nothing was compared; we tell that we lack it |
+| no, says so | 48 | the judge lacks the name, so nothing was compared; we tell that we lack it |
 | not measured | 7 | no judge and we tell nothing, or fewer than 3 cases |
 
 **Silent** is an answer that is not MediaWiki's while we tell no problem. All others that differ are told (`Problem`), so a caller knows of them.
@@ -28,7 +28,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 
 ### The pages of our tests
 
-The tests of our modules have 5179 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 2283 do. The 2896 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
+The tests of our modules have 5657 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 2705 do. The 2952 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -57,6 +57,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 
 | Name | State | Cases | Why |
 | --- | --- | --- | --- |
+| `maplink` | partly 71/76, **silent** | `counter-29` | An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which we do not. |
 | `basepagename` | partly 10/11, **silent** | `call-basepagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
@@ -202,8 +203,8 @@ Every name that is not a "yes", those that most wikis have first. A wiki may hav
 | `indicator` | tag | 33 | no | `NoTag:indicator` |
 | `inputbox` | tag | 33 | no | `NoTag:inputbox` |
 | `langconvert` | tag | 33 | no | `NoTag:langconvert` |
-| `mapframe` | tag | 33 | no, says so | `NoTag:mapframe` |
-| `maplink` | tag | 33 | no, says so | `NoTag:maplink` |
+| `mapframe` | tag | 33 | partly 332/343 | `MapErrors`, `MessageNotKnown:kartographer-static-mapframe-alt` |
+| `maplink` | tag | 33 | partly 71/76, **silent** | `MapErrors`, `MessageNotKnown:kartographer-coord-lat-pos-lon-pos` |
 | `math` | tag | 33 | no | `NoTag:math` |
 | `page-collection` | tag | 33 | no, says so | `NoTag:page-collection` |
 | `phonos` | tag | 33 | no, says so | `NoTag:phonos` |
@@ -305,8 +306,8 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | `inputbox` | 33 | judge | same | no |
 | `langconvert` | 33 | judge | same | no |
 | `languages` | 4 | lacks it | lacks it | no, says so |
-| `mapframe` | 33 | lacks it | lacks it | no, says so |
-| `maplink` | 33 | lacks it | lacks it | no, says so |
+| `mapframe` | 33 | lacks it | lacks it | partly 332/343 |
+| `maplink` | 33 | lacks it | lacks it | partly 71/76, **silent** |
 | `math` | 33 | judge | same | no |
 | `nowiki` | 33 | judge | same | yes |
 | `page-collection` | 33 | lacks it | lacks it | no, says so |
