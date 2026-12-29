@@ -23,6 +23,14 @@ private[wikitext] enum CalledName:
 
   case Page(title: PageTitle)
 
+/** The word of the wiki that a call has for its name, by MediaWiki's name for it. */
+private[wikitext] enum CalledWord:
+
+  case Variable(id: String)
+
+  /** `first` is what stands after the `:`, `None` when there is a call or a parameter in it. */
+  case Function(id: String, first: Option[String])
+
 /** The `text` of a name with nothing but text in it, and whether its call has `noArguments`: they
   * decide what is called.
   */
@@ -65,10 +73,68 @@ private[wikitext] object TemplateNames:
   def isVariable(source: String, call: Node.Template, syntax: WikiSyntax): Boolean =
     isText(call.name) && syntax.variableId(startOf(source, call.name, syntax)).isDefined
 
+  /** The function or the variable that `call` calls on a page that is shown, in the order in which
+    * MediaWiki looks for them. A call with `subst:` is none there: it stays as written.
+    */
+  def wordOf(source: String, call: Node.Template, syntax: WikiSyntax): Option[CalledWord] =
+    val nodes = withoutParameters(source, call.name.nodes, syntax)
+    val written = textBeforeCalls(source, nodes)
+    if syntax.afterWord("subst", written).isDefined then None
+    else
+      val isWhole = nodes.forall(isPlain)
+      val name = withoutSubst(written, syntax)
+      Option
+        .when(call.arguments.isEmpty && isWhole)(syntax.variableId(name))
+        .flatten
+        .map(CalledWord.Variable(_))
+        .orElse(functionOf(withoutModifiers(name, syntax), isWhole, syntax))
+
+  /** Whether `call` calls a function on a page that is shown. */
+  def isFunction(source: String, call: Node.Template, syntax: WikiSyntax): Boolean =
+    wordOf(source, call, syntax).exists:
+      case _: CalledWord.Function => true
+      case _                      => false
+
+  private def functionOf(
+      name: String,
+      isWhole: Boolean,
+      syntax: WikiSyntax
+  ): Option[CalledWord] =
+    val colon = colonIn(name)
+    Option
+      .when(colon >= 0)(syntax.functionId(name.substring(0, colon)))
+      .flatten
+      .map(CalledWord.Function(_, Option.when(isWhole)(trimmed(name.substring(colon + 1)))))
+
+  /** `name` without the parameters that say nothing where nobody gives them, `{{{subst|}}}`, and
+    * without the `{{{|safesubst:}}}` that it begins with, whatever that parameter is called.
+    * Templates that may be substituted have one of these before a word.
+    */
+  private def withoutParameters(
+      source: String,
+      name: Vector[Node],
+      syntax: WikiSyntax
+  ): Vector[Node] =
+    def defaultOf(node: Node) = node match
+      case Node.Parameter(_, _, Argument(None, default) +: _) if isText(default) =>
+        Some(textBeforeCalls(source, default.nodes))
+      case _ => None
+    def isBlank(node: Node) = node match
+      case Node.Text(span) => trimmed(span.in(source)).isEmpty
+      case _               => isPlain(node)
+    name.filterNot(defaultOf(_).contains("")).dropWhile(isBlank) match
+      case first +: rest
+          if defaultOf(first).flatMap(syntax.afterWord("safesubst", _)).contains("") =>
+        rest
+      case others => others
+
   /** The text before the first node that is not text: the whole name, when there is none. */
   private def startOf(source: String, name: Part, syntax: WikiSyntax): String =
-    val texts = name.nodes.takeWhile(isPlain).collect { case Node.Text(span) => span.in(source) }
-    withoutSubst(trimmed(Siblings.readFrom(texts.mkString)), syntax)
+    withoutSubst(textBeforeCalls(source, name.nodes), syntax)
+
+  private def textBeforeCalls(source: String, name: Vector[Node]): String =
+    val texts = name.takeWhile(isPlain).collect { case Node.Text(span) => span.in(source) }
+    trimmed(Siblings.readFrom(texts.mkString))
 
   private def isPlain(node: Node): Boolean = node match
     case _: (Node.Text | Node.Comment | Node.Ignored) => true
@@ -118,9 +184,13 @@ private[wikitext] object TemplateNames:
     */
   private def isFunction(name: String, syntax: WikiSyntax): Boolean =
     name.startsWith("#") || {
-      val colon = name.indexWhere(char => char == ':' || char == '\uff1a')
+      val colon = colonIn(name)
       colon >= 0 && syntax.functionId(name.substring(0, colon)).isDefined
     }
+
+  /** Where the `:` after a function's word stands, the wide one of Chinese too; -1 for none. */
+  private def colonIn(name: String): Int =
+    name.indexWhere(char => char == ':' || char == '\uff1a')
 
   private val SubpageStarts = Vector("/", "../")
 
