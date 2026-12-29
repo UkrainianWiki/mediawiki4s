@@ -107,7 +107,6 @@ By language:
 | `subjectpagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
 | `talkpagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
 | `localurl` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `ref` | ar, bn, crh, de, fa, fr, hi, pl, sr, tr |
 | `nocontentconvert` | crh, sr, zh |
 | `notitleconvert` | crh, sr, zh |
 
@@ -300,7 +299,7 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | `language` | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no |
 | `sitename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `langconvert` | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no |
-| `ref` | yes | yes | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | yes | no, **silent** | yes | yes | no, **silent** | no, **silent** | yes | no, **silent** | yes |
+| `ref` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `nocontentconvert` | yes | yes | yes | yes | 2/4, **silent** | yes | yes | yes | yes | yes | yes | yes | yes | 2/4, **silent** | yes | yes | 2/4, **silent** |
 | `notitleconvert` | yes | yes | yes | yes | no, **silent** | yes | yes | yes | yes | yes | yes | yes | yes | no, **silent** | yes | yes | no, **silent** |
 
