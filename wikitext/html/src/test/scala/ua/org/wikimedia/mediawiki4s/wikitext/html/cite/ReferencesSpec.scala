@@ -70,6 +70,46 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     html should include("<li id=\"cite")
   }
 
+  /** What a page with a footnote used twice shows on a wiki in `language`, whose labels are
+    * numbers.
+    */
+  private def numbered(language: String, rules: ReferenceRules = ReferenceRules.Default) =
+    val wiki = HtmlCases.footnotes.wiki
+    val messages = wiki.site.messages ++ Map(
+      "cite_references_link_many_format" -> "[[#$1|$2]]",
+      "cite_references_link_many_sep" -> " ",
+      "cite_references_link_many_and" -> " "
+    )
+    val site =
+      wiki.site.copy(general = wiki.site.general.copy(lang = language), messages = messages)
+    val made = PageCase("", "Приклад", "", Map.empty)
+    val text = "<ref>a</ref><ref name=b>b</ref><ref name=b/><ref group=g>c</ref>" +
+      "<references/><references group=g/>"
+    HtmlRenderer(
+      site,
+      PageRules(wiki.links, rules, HtmlCases.Files, StyleRules.Default),
+      made.source(site.syntax)
+    ).render(PageTitle("Приклад"), text, wiki.at)
+      .html
+      .replaceAll("<[^>]*>", "")
+      .replace("&#91;", "[")
+      .replace("&#93;", "]")
+
+  "The numbers of footnotes" should "be written as the language of the wiki does" in {
+    numbered("en") should (include("[1][2][2][g 1]") and include("2.0 2.1 b"))
+    Seq("uk", "de", "tr", "crh").foreach: language =>
+      withClue(language)(numbered(language) should (include("[1][2]") and include("2,0 2,1 b")))
+    numbered("fa") should (include("[۱][۲][۲][g ۱]") and include("۲٫۰ ۲٫۱ b"))
+    numbered("my") should (include("[၁][၂]") and include("၂.၀ ၂.၁ b"))
+    numbered("km") should (include("[១][២]") and include("២,០ ២,១ b"))
+  }
+
+  it should "keep the digits of English where the wiki has its own turned off" in {
+    numbered("ar", ReferenceRules.ofWikimedia("arwiki")) should
+      (include("[1][2][2][g 1]") and include("2٫0 2٫1 b"))
+    ReferenceRules.ofWikimedia("fawiki") shouldBe ReferenceRules.Wikimedia
+  }
+
   "A footnote in parts" should "be told as a problem where the wiki has them" in {
     val one = PageCase("", "Приклад", "<ref name=a>b</ref><ref name=a details='p. 5'/>", Map.empty)
     def of(rules: ReferenceRules) =

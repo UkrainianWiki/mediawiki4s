@@ -45,7 +45,7 @@ final class LiveWiki private (
   lazy val rules: PageRules =
     PageRules(
       wiki.site.linkRules,
-      ReferenceRules.Wikimedia,
+      ReferenceRules.ofWikimedia(wiki.site.info.general.wikiid),
       wiki.site.fileRules,
       StyleRules.Wikimedia
     )

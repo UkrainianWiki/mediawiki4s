@@ -64,6 +64,8 @@
 #                                 "errors", the keys of what it finds wrong, with their places
 #   save-style-grammar {out.tsv}  writes the table of what a style sheet may have, for
 #                                 mediawiki4s-wikitext-html (StyleGrammar.php)
+#   save-numbers {out.tsv}        writes the table of digits of mediawiki4s-wikitext-html: those of each
+#                                 language that does not number as English (Numbers.php)
 #   save-link-rules {out.jsonl}   writes the file of LinkRulesSpec: what each of MediaWiki's own languages takes
 #                                 into a link of the text beside it (LinkRules.php)
 # The texts are shared among 4 processes of the one container.
@@ -86,6 +88,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save-languages {out.tsv}" >&2
+  echo "       scripts/wikitext-truth.sh save-numbers {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-link-rules {out.jsonl}" >&2
   exit 2
 }
@@ -149,7 +152,7 @@ case "$COMMAND" in
     MORE="$PWD/wikitext/lua/src/test/resources/modules/cases.jsonl"
     readable "$MORE"
     ;;
-  save-languages | save-link-rules | save-style-grammar)
+  save-languages | save-numbers | save-link-rules | save-style-grammar)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
     ;;
@@ -396,6 +399,16 @@ save_languages() {
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT" >&2
 }
 
+save_numbers() {
+  start
+  docker cp -q docker/wikitext/Numbers.php "$NAME:/tmp/Numbers.php" ||
+    fail "Numbers.php could not be copied into the container"
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php /tmp/Numbers.php > "$WORK/out" ||
+    fail "MediaWiki did not tell of its digits"
+  publish
+  echo "wikitext-truth: saved the digits of $(($(texts "$OUT") - 1)) languages to $OUT" >&2
+}
+
 save_style_grammar() {
   start
   docker cp -q docker/wikitext/StyleGrammar.php "$NAME:/tmp/StyleGrammar.php" ||
@@ -423,6 +436,7 @@ case "$COMMAND" in
   save-style-grammar) save_style_grammar ;;
   save-expansions | save-modules) save_expansions ;;
   save-languages) save_languages ;;
+  save-numbers) save_numbers ;;
   save) save trees 3000 2000000 ;;
   save-transcluded) save transcluded 1000 1000000 marked ;;
   *) trees_or_links ;;
