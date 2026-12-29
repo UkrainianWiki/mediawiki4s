@@ -43,12 +43,6 @@ SiteLibrary	interwikiMap (unknown filter 1)	the addresses of other wikis are not
 SiteLibrary	interwikiMap (unknown filter 2)	the addresses of other wikis are not here: a module that asks for them is a problem
 TitleLibrary	title.new with nonexistent pageid	a page asked for by its number, which no source is asked for: a problem
 TitleLibrary	title.new with existing pageid	a page asked for by its number, which no source is asked for: a problem
-TitleLibrary	.isLocal	the address of a page of another wiki is not known here, which is a problem
-TitleLibrary	.fullUrl()	the address of a page of another wiki is not known here, which is a problem
-TitleLibrary	.fullUrl() 2	the address of a page of another wiki is not known here, which is a problem
-TitleLibrary	.fullUrl() 3	the address of a page of another wiki is not known here, which is a problem
-TitleLibrary	.localUrl()	the address of a page of another wiki is not known here, which is a problem
-TitleLibrary	.canonicalUrl()	the address of a page of another wiki is not known here, which is a problem
 TitleLibrary	.protectionLevels	only the wiki can tell it, which is a problem
 TitleLibrary	.cascadingProtection	only the wiki can tell it, which is a problem
 TitleLibrary	Title.categories	only the wiki can tell it, which is a problem

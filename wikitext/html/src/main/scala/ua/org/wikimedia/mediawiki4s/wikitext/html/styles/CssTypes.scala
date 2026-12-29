@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.styles
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes.lowered
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.CssKind.*
 
 /** The types of the table of grammars that only code can tell, each a condition of css-sanitizer's

@@ -9,11 +9,13 @@ private[wikitext] object Redirects:
   private val Opening = """\s*+:?\s*+\[\[""".r
 
   def target(source: String, syntax: WikiSyntax): Option[PageTitle] =
-    read(source, syntax).map: (title, _) =>
-      PageTitle(syntax.titles.format(title.copy(fragment = None)))
+    read(source, syntax)
+      .filter((title, _) => title.text.value.nonEmpty)
+      .map((title, _) => PageTitle(syntax.titles.format(title.copy(fragment = None))))
 
   /** The title that the redirect leads to, with its part of the page, and where the text after the
-    * redirect begins.
+    * redirect begins. The title may be a prefix with nothing after it, which leads to a page only
+    * when it is this wiki's own: the syntax does not tell which are.
     */
   def read(source: String, syntax: WikiSyntax): Option[(Title, Int)] =
     for
@@ -21,7 +23,9 @@ private[wikitext] object Redirects:
       (link, end) <- linkIn(rest)
       name = LinkTarget.decoded(percentDecoded(link))
       title <- LinkTarget.titleOf(name, syntax.titles)
-      if !title.text.value.isEmpty && !name.contains(Escapes.Unreadable)
+      if (title.interwiki.isDefined || !title.text.value.isEmpty) && !name.contains(
+        Escapes.Unreadable
+      )
     yield (title, source.length - rest.substring(end).dropWhile(Blanks.isBlank).length)
 
   /** What the link at the start of `text` names, and where the link ends, in its line. */

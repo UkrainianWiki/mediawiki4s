@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tidy.PlainText
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.PlainText
 
 /** The text of HTML for an attribute (`Parser::stripAltText`). */
 private[html] object AltText:

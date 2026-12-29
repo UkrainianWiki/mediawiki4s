@@ -6,10 +6,10 @@ import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.modules.generated.ParseParams.Prop
 import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.Span
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNames
-import ua.org.wikimedia.mediawiki4s.wikitext.{Redirects, Span}
 
 /** Renders the page `title` and tells what is asked of it, in the order and the form of MediaWiki's
   * answers.
@@ -31,7 +31,7 @@ final private[api] class ShownPage(
   private val name = titles.pageTitle(title)
 
   def of(text: String, state: PageState, asked: ParseAsked): Shown =
-    val redirect = Redirects.read(text, wiki.site.syntax)
+    val redirect = titles.redirect(text, wiki.site.syntax)
     val start = redirect.fold(0)((_, after) => after)
     if !asked.props.exists(OfRendering) then Shown(None, Vector.empty, Vector.empty, Vector.empty)
     else

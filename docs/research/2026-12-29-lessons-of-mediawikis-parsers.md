@@ -17,7 +17,7 @@ Read for it: the sources in the image `mediawiki:1.47` (the parts named below, n
 | Lesson | Where it is seen | We |
 | --- | --- | --- |
 | Expand first, then read the markup, with **a real tree of the calls** | the classic `Preprocessor`; Parsoid has none and still asks the classic one for templates. Its `TokenStreamPatcher` calls itself "a pure hack to improve compatibility with the core parser given that we dont have a preprocessor" | have it: the core module's tree and the expander |
-| **Repair broken HTML by one published rule**, that of HTML 5 | both, since Tidy went | have it (`html.tidy`) |
+| **Repair broken HTML by one published rule**, that of HTML 5 | both, since Tidy went | have it (`expand.tidy`) |
 | **Ask for everything at once.** Passes that look things up run once for the page | Parsoid's notes on the order of its passes; the classic `LinkHolderArray` | have it for links, files and pages |
 | **Small steps with names, each tested alone** | Parsoid's list of passes | have it (`PassSpec`) |
 | **What depends on the reader or on other pages comes last**, over a result that can be kept | [their notes](https://www.mediawiki.org/wiki/Parsing/Notes/Two_Systems_Problem): HTML as f1(f2(f3(text), reader), other pages) | in part: `viewed` is a step of its own, red links are not |

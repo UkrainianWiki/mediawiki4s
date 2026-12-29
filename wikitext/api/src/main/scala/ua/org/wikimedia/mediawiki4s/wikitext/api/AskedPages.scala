@@ -4,18 +4,20 @@ import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
-import ua.org.wikimedia.mediawiki4s.wikitext.Redirects
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Titles
 
 /** Finds the pages that requests name. */
 final private[api] class AskedPages(wiki: ServedWiki):
 
   private val titles = wiki.site.syntax.titles
+  private val ownTitles = Titles.of(wiki.site)
 
   /** The page called `text`, for the action `module`. */
   def titleOf(module: String, text: String): Either[ApiFailure, Title] =
     titles
       .read(text)
       .toOption
+      .flatMap(ownTitles.onThisWiki)
       .filter(_.interwiki.isEmpty)
       .toRight(ApiFailure(module, "invalidtitle", ApiText("Bad title \"$1\".", text)))
 
@@ -80,9 +82,10 @@ final private[api] class AskedPages(wiki: ServedWiki):
       page: SavedPage,
       passed: Vector[Passed]
   ): Either[ApiFailure, (SavedPage, Vector[Passed])] =
-    val target = Redirects
-      .read(page.text, wiki.site.syntax)
-      .collect { case (title, _) if title.interwiki.isEmpty => title }
+    val target = ownTitles
+      .redirect(page.text, wiki.site.syntax)
+      .map((title, _) => title)
+      .filter(_.interwiki.isEmpty)
     target match
       case None        => Right((page, passed))
       case Some(title) =>
