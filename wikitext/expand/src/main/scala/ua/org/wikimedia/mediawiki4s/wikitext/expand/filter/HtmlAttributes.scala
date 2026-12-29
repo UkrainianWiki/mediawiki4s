@@ -1,9 +1,9 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Escaping
 
 /** Writes the attributes of the tags that MediaWiki itself makes (`Html::expandAttributes`). */
-private[html] object HtmlAttributes:
+private[wikitext] object HtmlAttributes:
 
   /** Without an empty `class`. */
   def written(attributes: Vector[Attribute]): String =

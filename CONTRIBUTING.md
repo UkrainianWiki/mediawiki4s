@@ -813,7 +813,7 @@ scripts/wikitext-truth.sh tidy target/tags.jsonl target/tidied.jsonl
 sbt "wikitextHtml/Test/runMain $H.tidy.CompareTidy $PWD/target/tidied.jsonl $PWD/target/differences.txt"      # expects 0 differ
 sbt "wikitextHtml/Test/runMain $H.WriteFiltered {seed} 100000 $PWD/target/texts.jsonl"       # take a new seed
 scripts/wikitext-truth.sh filter target/texts.jsonl target/filtered.jsonl
-sbt "wikitextHtml/Test/runMain $H.CompareFiltered $PWD/target/filtered.jsonl $PWD/target/differences.txt"     # expects 0 differ
+sbt "wikitextExpand/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.CompareFiltered $PWD/target/filtered.jsonl $PWD/target/differences.txt"     # expects 0 differ
 sbt "wikitextHtml/Test/runMain $H.WritePasses {seed} 100000 $PWD/target/steps.jsonl"         # take a new seed
 scripts/wikitext-truth.sh passes target/steps.jsonl target/passed.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePasses $PWD/target/passed.jsonl $PWD/target/differences.txt"         # expects 0 differ
@@ -866,7 +866,7 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+A new case goes at the end of `html/tidy.jsonl`, `filter/filter.jsonl` (of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import java.util.LinkedHashMap
 
@@ -9,10 +9,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Tag
 import ua.org.wikimedia.mediawiki4s.wikitext.{Blanks, CharacterReferences}
 
 /** An attribute of a tag, its value without codes. */
-final private[html] case class Attribute(name: String, value: String)
+final private[wikitext] case class Attribute(name: String, value: String)
 
 /** Reads the attributes of a tag (`Sanitizer::decodeTagAttributes`). */
-private[html] object Attributes:
+private[wikitext] object Attributes:
 
   /** Those of `tag`: what is written in it counts before what `#tag` gives. */
   def of(tag: Tag): Vector[Attribute] =

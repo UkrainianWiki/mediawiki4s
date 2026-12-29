@@ -5,6 +5,7 @@ import java.util.regex.Pattern
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 
 /** The addresses that stand on a page by themselves, and `RFC 1`, `PMID 1` and `ISBN …` where the
   * wiki makes links of them (`Parser::handleMagicLinks`). What stands in a tag or in a link stays.

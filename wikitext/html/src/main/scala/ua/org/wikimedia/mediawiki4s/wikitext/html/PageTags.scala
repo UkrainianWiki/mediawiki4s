@@ -3,6 +3,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import java.util.regex.Pattern
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
+  Attribute,
+  AttributeFilter,
+  Attributes,
+  HtmlAttributes
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery

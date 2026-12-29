@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import java.lang.StringBuilder as Written
 
@@ -8,7 +8,7 @@ import scala.annotation.tailrec
   * blanks around it and one end of a line where it has a line to itself. One that is not closed
   * stays, with all that follows it. What is left on both sides of a comment may make another.
   */
-private[html] object Comments:
+private[wikitext] object Comments:
 
   private val Open = "<!--"
   private val Close = "-->"

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import java.lang.StringBuilder as Written
 
@@ -7,7 +7,7 @@ import scala.annotation.tailrec
 /** Lets through only the tags that a page may have, on a wiki whose links begin with `protocols`,
   * and writes the `<` of every other as text (`Sanitizer::internalRemoveHtmlTags`).
   */
-final private[html] class TagFilter(protocols: Vector[String]):
+final private[wikitext] class TagFilter(protocols: Vector[String]):
 
   import TagFilter.*
 
@@ -66,7 +66,7 @@ final private[html] class TagFilter(protocols: Vector[String]):
       writeText(0, first)
       from(first)
 
-private[html] object TagFilter:
+private[wikitext] object TagFilter:
 
   /** How much longer the filtered text may be before its room must grow: an eighth. */
   private val Spare = 8

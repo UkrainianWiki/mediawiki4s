@@ -4,6 +4,7 @@ import java.util.IdentityHashMap
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.TagFilter
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.*
 

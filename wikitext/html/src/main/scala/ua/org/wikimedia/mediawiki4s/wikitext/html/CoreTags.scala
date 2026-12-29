@@ -4,6 +4,11 @@ import java.util.regex.Pattern
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
+  AttributeFilter,
+  Attributes,
+  HtmlAttributes
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Tag}
 
 /** What stands for a tag in the page. HTML that `isLast` is put in after the lists and paragraphs

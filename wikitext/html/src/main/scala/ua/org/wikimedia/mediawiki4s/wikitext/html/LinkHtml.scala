@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.title.{LinkRules, Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 
 /** Writes the links of a page to other pages (`LinkRenderer`). */
 final private[html] class LinkHtml(

@@ -2,8 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, ExpansionSite, Notices, Titles, Urls}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, HtmlAttributes, LinkHtml, WebLinks}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{LinkHtml, WebLinks}
 
 /** Writes the files of a page (`Linker::makeImageLink` and `makeThumbLink2`). */
 final private[html] class FileHtml(

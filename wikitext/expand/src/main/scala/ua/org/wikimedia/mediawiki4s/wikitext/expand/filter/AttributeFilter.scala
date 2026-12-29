@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.regex.Pattern
@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Anchors, Escaping, Protocol
 /** Lets through only the attributes that a page may have, on a wiki whose links begin with
   * `protocols` (`Sanitizer::validateAttributes`).
   */
-final private[html] class AttributeFilter(protocols: Vector[String]):
+final private[wikitext] class AttributeFilter(protocols: Vector[String]):
 
   import AttributeFilter.*
 
@@ -52,7 +52,7 @@ final private[html] class AttributeFilter(protocols: Vector[String]):
   private def encoded(value: String): String =
     links.withCodes(InTag.in(Escaping.htmlWithApostrophe(value)))
 
-private[html] object AttributeFilter:
+private[wikitext] object AttributeFilter:
 
   /** What means something in wikitext, in the value of an attribute. */
   private val InTag = Escaping.Replacements(

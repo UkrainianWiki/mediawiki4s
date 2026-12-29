@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import java.lang.StringBuilder as Written
 import java.util.regex.Matcher
@@ -9,7 +9,7 @@ import scala.util.matching.Regex
 import ua.org.wikimedia.mediawiki4s.wikitext.{CharacterReferences, Escapes}
 
 /** Lets through only the styles that load nothing and run nothing. */
-private[html] object StyleFilter:
+private[wikitext] object StyleFilter:
 
   /** `css`, or a comment that says why it is not let through (`Sanitizer::checkCss`). */
   def checked(css: String): String =

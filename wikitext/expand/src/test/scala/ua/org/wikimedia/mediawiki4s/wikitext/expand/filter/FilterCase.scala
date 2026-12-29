@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import java.nio.file.{Files, Path}
 
@@ -27,21 +27,8 @@ object FilterCase:
       .toVector
 
   def saved: Vector[FilterCase] =
-    Using.resource(Source.fromResource("html/filter.jsonl")(using "UTF-8")): in =>
+    Using.resource(Source.fromResource("filter/filter.jsonl")(using "UTF-8")): in =>
       read(in.getLines())
-
-/** `WriteFiltered {seed} {count} {file}`: writes random texts for
-  * `scripts/wikitext-truth.sh filter`.
-  */
-object WriteFiltered:
-
-  def main(args: Array[String]): Unit =
-    val lines = RandomTexts
-      .tags(args(0).toLong, args(1).toInt)
-      .zipWithIndex
-      .map: (text, at) =>
-        ujson.write(ujson.Obj("id" -> s"random-${at + 1}", "text" -> text))
-    Files.write(Path.of(args(2)), lines.asJava): Unit
 
 /** `CompareFiltered {answers} {differences}`: compares ours with MediaWiki's answers. */
 object CompareFiltered:
