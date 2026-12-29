@@ -7,7 +7,7 @@ import scala.annotation.tailrec
 import scala.collection.concurrent.TrieMap
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes.lowered
 
 /** Compares parts of a style sheet with a grammar and finds the way to read them that css-sanitizer
   * finds first.

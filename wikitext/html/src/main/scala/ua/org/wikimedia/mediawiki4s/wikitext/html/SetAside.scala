@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.Held
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.AttributeFilter
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Limits, Marks, Notices, Tag}
 
 /** The HTML that was set aside behind marks, so that no step of the parser reads it (`StripState`).

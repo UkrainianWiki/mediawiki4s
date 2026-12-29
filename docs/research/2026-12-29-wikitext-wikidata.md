@@ -63,6 +63,20 @@ With 200 articles a share near 70% is right to about 6 points, one near 5% to ab
 - Of the 136, 134 took the same from each item, and in the other two a whole template waits for a page of another wiki, so what it takes from the item is missing.
 - **The time**, measured as in step 2: the median page takes 94 ms, the mean 117 ms, the slowest 0.70 s.
 
+**With links to special pages, addresses of other wikis and titles with markup (the same day):** the same 200 articles, against a local wiki made anew, which gave the same answers as the first to the byte. This time its links to special pages were kept, and
+compared by address, tooltip and class.
+
+| | Before | After |
+| --- | ---: | ---: |
+| articles without a problem | 64 | 133 |
+
+- **All 229 links to special pages**, in 124 of the 200 articles, are MediaWiki's.
+- 128 of the 133 have MediaWiki's words. The other five are gaps of the comparison: in two articles a module calls `#coordinates`, which the list of functions given to us did not have; two showed the number of an item whose names the local wiki had lost
+  while it was filled, and are the same once the names are there; the last is the article that the local wiki had not linked to its item.
+- The other 67 have maps (58), image maps (5), timelines (5), and three have a number or a message that only a wiki knows.
+- **On a wiki that tells `#coordinates` the figure is 131**: 57 articles wait for it, 53 of them with a map too. It is the next thing to do together with maps.
+- With the 281 names of special pages of Ukrainian Wikipedia itself, in place of the local wiki's 161, the figure is 133 as well.
+
 **Over the live wiki, with the items asked of Wikidata's API (step 4, the same day):** the first 30 of the 200 articles, by our server (`wikitext-server`) and by uk.wikipedia.org itself, one after another with a second between them. The server made all 30 twice, with six minutes between: at first with nothing kept, then with the items forgotten (they are kept for 5 minutes) and the properties not (a day). Each article was also asked for again at once.
 
 | | Median | Slowest or most | All 30 |

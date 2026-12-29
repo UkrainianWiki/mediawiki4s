@@ -5,19 +5,13 @@ import java.util.Locale
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{
   Extension,
   ExtraLanguage,
   General,
   Interwiki,
   NamespaceAlias
-}
-import ua.org.wikimedia.mediawiki4s.title.{
-  LinkRules,
-  MarkupWords,
-  Namespace,
-  NamespaceInfo,
-  PageTitle
 }
 import ua.org.wikimedia.mediawiki4s.user.TemporaryNames
 
@@ -132,6 +126,27 @@ object SiteInfo:
       noFollow = present(general, "nofollowlinks").forall(_.bool),
       noFollowNamespaces = listed("nofollownsexceptions").map(id => Namespace(id.num.toInt)).toSet,
       noFollowDomains = listed("nofollowdomainexceptions").map(_.str)
+    )
+
+  /** What the wiki calls its special pages (`siprop=general|specialpagealiases`), those with other
+    * names than their own.
+    */
+  def specialPages(): ApiCall[SpecialPages] =
+    val params =
+      SiteInfoParams().prop(SiteInfoParams.Prop.General, SiteInfoParams.Prop.Specialpagealiases)
+    ApiCall(ApiRequest("query", ("meta" -> Single("siteinfo")) +: params.toParams)) { response =>
+      readSpecialPages(ujson.Obj(response.body("query").obj))
+    }
+
+  private[mediawiki4s] def readSpecialPages(query: ujson.Obj): SpecialPages =
+    SpecialPages(
+      arraySection(query, "specialpagealiases") { (i, page) =>
+        entry(
+          "specialpagealiases",
+          page.objOpt.flatMap(_.get("realname")).flatMap(_.strOpt).getOrElse(s"#$i")
+        )(SpecialPages.Page(page("realname").str, page("aliases").arr.toVector.map(_.str)))
+      },
+      requiredStr(ujson.Obj(query("general").obj), "lang")
     )
 
   private val MagicLinks = Set("ISBN", "PMID", "RFC")

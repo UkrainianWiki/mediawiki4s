@@ -8,6 +8,7 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.wikitext.Blanks
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Anchors
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.HeadingMark
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, Attributes, HtmlAttributes}
 
 /** The page with an anchor at each heading, and its headings. */
 final private[html] case class Anchored(text: String, headings: Vector[AnchoredHeading])

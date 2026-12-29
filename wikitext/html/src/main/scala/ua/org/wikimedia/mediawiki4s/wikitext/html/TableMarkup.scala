@@ -6,6 +6,7 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.Blanks
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.AttributeFilter
 
 /** Reads the tables of a page, `{| … |}`, as tags (`Parser::handleTables`). `unmarked` gives the
   * text of an attribute with what stands behind its marks.

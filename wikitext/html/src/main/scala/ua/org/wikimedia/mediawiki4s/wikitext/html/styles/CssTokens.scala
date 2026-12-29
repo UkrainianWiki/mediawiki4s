@@ -6,7 +6,7 @@ import java.util.Arrays
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes.lowered
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.CssKind.*
 
 /** The tokens of a style sheet, the last one its end, and what could not be read, each with the

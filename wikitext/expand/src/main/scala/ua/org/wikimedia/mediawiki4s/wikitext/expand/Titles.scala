@@ -2,16 +2,28 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.text.Normalizer
 
+import scala.annotation.tailrec
+
 import ua.org.wikimedia.mediawiki4s.title.*
-import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget, Redirects, WikiSyntax}
 
 /** What a link names, seen from the page that it is on, and the words that it gets when it has none
   * of its own: `[[/a/]]` is `a`. `None` for the name itself.
   */
 private[wikitext] final case class LinkOnPage(name: String, words: Option[String])
 
-/** Reads the titles that a text of a page names (`Title::newFromText`). */
-private[wikitext] final class Titles(codec: TitleCodec):
+/** Reads the titles that a text of a page names (`Title::newFromText`). `ofThisWiki` are the
+  * prefixes that lead to this wiki itself, which are no part of a title, and `mainPage` what one of
+  * them alone names.
+  */
+private[wikitext] final class Titles private (
+    codec: TitleCodec,
+    ofThisWiki: Set[String],
+    mainPage: PageTitle
+):
+
+  /** One that gives the titles with the prefixes of this wiki as they are written. */
+  def this(codec: TitleCodec) = this(codec, Set.empty, PageTitle(""))
 
   /** The title that `text` names, in the main namespace unless it says otherwise. */
   def read(text: String): Option[Title] = read(text, Namespace.Main)
@@ -24,14 +36,16 @@ private[wikitext] final class Titles(codec: TitleCodec):
 
   private def named(name: String, namespace: Namespace): Option[Title] =
     if name.contains(Escapes.Unreadable) then None
-    else if namespace == Namespace.Main && isSection(name) then
-      val section = Blank.replaceAllIn(name.substring(name.indexOf('#') + 1), " ").stripTrailing
-      Some(Title(Namespace.Main, TitleText("")).copy(fragment = Some(section)))
+    else if namespace == Namespace.Main && isSection(name) then Some(sectionOf(name))
     else
       titled(name)
         .flatMap: title =>
           if namespace == Namespace.Main || !isBare(title) || beginsWithColon(name) then Some(title)
-          else titled(s"${prefix(namespace)}$name")
+          else
+            // A prefix of this wiki alone names the main page, whatever the namespace.
+            Some(withoutOwnPrefix(name))
+              .filter(_.nonEmpty)
+              .fold(Some(title))(rest => titled(s"${prefix(namespace)}$rest"))
 
   /** The title that `name` is, in which `&#97;` is no letter. */
   def readPlain(name: String): Option[Title] =
@@ -43,8 +57,43 @@ private[wikitext] final class Titles(codec: TitleCodec):
   /** Stands for bytes that are no character. */
   private val NoCharacter = '\ufffd'
 
-  private def titled(name: String): Option[Title] =
-    LinkTarget.titleOf(name, codec).map(withAddress).orElse(ofAddress(name))
+  @tailrec private def titled(name: String): Option[Title] =
+    val title = LinkTarget.titleOf(name, codec)
+    if !title.exists(isOfThisWiki) then title.map(withAddress).orElse(ofAddress(name))
+    else
+      val rest = title.fold("")(written)
+      if rest.isEmpty then parsed(mainPage)
+      else if rest.startsWith(":") then None
+      else if rest.startsWith("#") then Some(sectionOf(rest))
+      else titled(rest)
+
+  /** Where the redirect `text` leads to, and where the text after it begins. */
+  def redirect(text: String, syntax: WikiSyntax): Option[(Title, Int)] =
+    for
+      (written, after) <- Redirects.read(text, syntax)
+      title <- onThisWiki(written)
+      if title.text.value.nonEmpty
+    yield (withAddress(title), after)
+
+  /** `title`, read by the codec alone, without the prefixes of this wiki; `None` when nothing that
+    * may be a title is left.
+    */
+  def onThisWiki(title: Title): Option[Title] =
+    if isOfThisWiki(title) then titled(codec.format(title.copy(fragment = None)) + part(title))
+    else Some(title)
+
+  /** `name` without the prefixes of this wiki before it. */
+  @tailrec private def withoutOwnPrefix(name: String): String =
+    LinkTarget.titleOf(name, codec).filter(isOfThisWiki) match
+      case None        => name
+      case Some(title) => withoutOwnPrefix(written(title))
+
+  private def isOfThisWiki(title: Title): Boolean = title.interwiki.exists(ofThisWiki)
+
+  /** What `title` has after its prefix. */
+  private def written(title: Title): String = title.text.value + part(title)
+
+  private def part(title: Title): String = title.fragment.fold("")(name => s"#$name")
 
   /** The page of a user whose address begins with `::`, as no other name may. */
   private def ofAddress(name: String): Option[Title] =
@@ -65,6 +114,11 @@ private[wikitext] final class Titles(codec: TitleCodec):
   /** Whether `name` has nothing before its `#`: that is a title too, of no page. */
   private def isSection(name: String): Boolean =
     withoutBlanks(withoutBlanks(name).stripPrefix(":")).startsWith("#")
+
+  /** A place of the page itself, by what follows the `#` of `name`. */
+  private def sectionOf(name: String): Title =
+    val section = Blank.replaceAllIn(name.substring(name.indexOf('#') + 1), " ").stripTrailing
+    Title(Namespace.Main, TitleText("")).copy(fragment = Some(section))
 
   private def withoutBlanks(name: String): String =
     name.dropWhile(char => char == '_' || Character.isSpaceChar(char) || char <= ' ')
@@ -158,3 +212,10 @@ private[wikitext] final class Titles(codec: TitleCodec):
 
   private def withoutLast(text: String, char: Char): String =
     text.substring(0, text.lastIndexWhere(_ != char) + 1)
+
+private[wikitext] object Titles:
+
+  /** One that reads the prefixes of the wiki itself as MediaWiki does. */
+  def of(site: ExpansionSite): Titles =
+    val own = site.interwiki.getOrElse(Vector.empty).filter(_.currentWiki).map(_.prefix)
+    Titles(site.syntax.titles, own.toSet, site.general.mainpage)

@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.title.{
   Namespace,
   NamespaceInfo,
   PageTitle,
+  SiteInfo,
   TitleCodec
 }
 
@@ -45,6 +46,14 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
       withClue(s"$source: ")(
         Wikitext.redirect(source, syntax) shouldBe Some(PageTitle(target))
       )
+  }
+
+  it should "give nothing for the prefix of a wiki alone" in {
+    val other = SiteInfo.Interwiki("w", "https://example.org/$1", local = false, language = None)
+    val titles = TitleCodec(Vector.empty, interwiki = Vector(other))
+    val withOther = WikiSyntax.of(titles, syntax.words)
+    Wikitext.redirect("#REDIRECT [[w:]]", withOther) shouldBe None
+    Wikitext.redirect("#REDIRECT [[w:A]]", withOther) shouldBe Some(PageTitle("w:A"))
   }
 
   it should "give nothing for any other text" in {

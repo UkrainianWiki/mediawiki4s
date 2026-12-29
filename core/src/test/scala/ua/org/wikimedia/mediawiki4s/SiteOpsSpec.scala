@@ -105,6 +105,22 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  "site.specialPages" should "be asked once per Wiki, again after a failed answer" in {
+    val specialPages =
+      Step.api("action" -> "query", "meta" -> "siteinfo", "siprop" -> "general|specialpagealiases")
+    val backend = ScriptedBackend.sync(
+      specialPages(Reply.json("""{"query":{"general":1}}""")),
+      specialPages(Reply.json("""{"query":{"general":{"lang":"uk"},"specialpagealiases":[
+        |{"realname":"Version","aliases":["Версія","Version"]}]}}""".stripMargin))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    a[DecodeError] should be thrownBy wiki.site.specialPages
+    wiki.site.specialPages.local("Version").value shouldBe "Версія"
+    wiki.site.specialPages.language shouldBe "uk"
+    backend.sent should have size 2
+    backend.assertExhausted()
+  }
+
   "site.fileRules" should "be asked once per Wiki, again after a failed answer" in {
     val fileRules = Step.api(
       "action" -> "query",

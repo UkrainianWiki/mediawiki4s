@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.title.{LinkRules, Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 
 /** Writes the links of a page to other pages (`LinkRenderer`). */
 final private[html] class LinkHtml(
@@ -11,8 +12,11 @@ final private[html] class LinkHtml(
     notices: Notices
 ):
 
-  /** The link with `words`, HTML, that leads to `title` of this wiki. */
-  def toPage(title: Title, words: String, look: Look): String =
+  /** The link with `words`, HTML, that leads to `target` of this wiki. A special page has the
+    * wiki's name for it, whichever it is called by (`LinkRenderer::normalizeTarget`).
+    */
+  def toPage(target: Title, words: String, look: Look): String =
+    val title = site.specialPage(target).getOrElse(target)
     val name = titles.format(title)
     val inside = shown(words, name)
     look match
@@ -22,9 +26,11 @@ final private[html] class LinkHtml(
       case Look.Redirect => written(addressOf(title, name), "mw-redirect", name, inside)
       case Look.Plain    => written(addressOf(title, name), "", name, inside)
 
-  /** Where a link to `title` leads, a page of another wiki too, and the name that it shows for it.
+  /** Where a link to `leadsTo` leads, a page of another wiki too, and the name that it shows for
+    * it.
     */
-  def target(title: Title): (String, String) =
+  def target(leadsTo: Title): (String, String) =
+    val title = site.specialPage(leadsTo).getOrElse(leadsTo)
     title.interwiki match
       case Some(prefix) => (addressIn(prefix, title), s"$prefix:${title.text.value}")
       case None         =>
