@@ -25,7 +25,7 @@ object Main:
         Files.write(Path.of(folder, Answered, file), lines.asJava)
         println(s"$file: ${lines.size} lines") // scalafix:ok DisableSyntax.println
     case _ =>
-      System.err.println("usage: answers {folder}")
+      System.err.println("usage: answers {folder}") // scalafix:ok DisableSyntax.println
       sys.exit(Usage)
 
   /** Each file of ours and its lines. */

@@ -1,10 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.tools
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.{MarkupUse, WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlCases
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaModules, SavedModules}
+import ua.org.wikimedia.mediawiki4s.wikitext.{MarkupUse, WikiSyntax, Wikitext}
 
 /** How many saved pages of a module's tests call the name `name` and no other: those that come out
   * as MediaWiki has them, those that do not and `told` so, the ids of the `silent` ones, and the
