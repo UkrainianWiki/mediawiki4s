@@ -24,3 +24,7 @@ wikitext/lua/src/main/resources/**/scribunto/** linguist-vendored text eol=lf
 # Golden files compared byte for byte: the same line ends on every checkout.
 bots/popular/core/src/test/resources/**/golden/*.svg text eol=lf
 bots/metrics/core/src/test/resources/**/whole-reports/*.txt text eol=lf
+
+# Written by `parser-features/names.py` alone: what the wikis tell of themselves.
+parser-features/siteinfo/** linguist-generated
+parser-features/names.json linguist-generated
