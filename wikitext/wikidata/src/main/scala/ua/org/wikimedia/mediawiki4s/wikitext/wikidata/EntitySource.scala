@@ -18,11 +18,19 @@ enum EntityAnswer:
   /** There is no such entity. */
   case Missing
 
-/** The labels and descriptions of an entity by the codes of their languages. */
-final case class Terms(labels: Map[String, String], descriptions: Map[String, String])
+/** The labels and descriptions of an entity by the codes of their languages.
+  *
+  * @param mergedInto
+  *   the entity whose they are, when the one asked for was merged into another
+  */
+final case class Terms(
+    labels: Map[String, String],
+    descriptions: Map[String, String],
+    mergedInto: Option[EntityId]
+)
 
 object Terms:
-  val None: Terms = Terms(Map.empty, Map.empty)
+  val Empty: Terms = Terms(Map.empty, Map.empty, None)
 
 /** Where the items and properties of Wikidata come from that a page needs: a dump, a database, the
   * wiki or a map. What an implementation throws ends the expansion and passes to its caller. It is
@@ -39,7 +47,7 @@ trait EntitySource:
   def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer]
 
   /** The labels and descriptions of `ids` in `languages`, those of the entity that a merged one
-    * leads to; [[Terms.None]] for one that is not there. A source that has them apart from the
+    * leads to; [[Terms.Empty]] for one that is not there. A source that has them apart from the
     * whole entities should say so here: a page asks for the names of far more entities than it
     * reads.
     */
@@ -50,8 +58,9 @@ trait EntitySource:
     for
       (id, answer) <- told
       terms <- answer match
-        case EntityAnswer.Redirect(to) => targets.get(to).map(EntityJson.terms(_, languages))
-        case itself                    => Some(EntityJson.terms(itself, languages))
+        case EntityAnswer.Redirect(to) =>
+          targets.get(to).map(EntityJson.terms(_, languages).copy(mergedInto = Some(to)))
+        case itself => Some(EntityJson.terms(itself, languages))
     yield id -> terms
 
   /** The item that each of `titles`, pages of the wiki `site` (`enwiki`), has; `None` for a page
@@ -127,8 +136,8 @@ private[wikidata] object EntityJson:
   def terms(answer: EntityAnswer, languages: Vector[String]): Terms = answer match
     case EntityAnswer.Found(json) =>
       val entity = objectOf(json).getOrElse(Map.empty)
-      Terms(texts(entity, "labels", languages), texts(entity, "descriptions", languages))
-    case _ => Terms.None
+      Terms(texts(entity, "labels", languages), texts(entity, "descriptions", languages), None)
+    case _ => Terms.Empty
 
   private def texts(
       entity: collection.Map[String, ujson.Value],

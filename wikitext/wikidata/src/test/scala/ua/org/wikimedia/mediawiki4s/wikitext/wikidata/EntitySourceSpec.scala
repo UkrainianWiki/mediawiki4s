@@ -48,15 +48,15 @@ class EntitySourceSpec extends AnyFlatSpec with Matchers:
 
   "Terms" should "be read from the entities in the languages asked" in {
     val asked = Vector(id("Q2"), id("Q5"), id("P31"), id("Q9"))
-    val terms = Terms(Map("uk" -> "Зразок"), Map.empty)
+    val terms = Terms(Map("uk" -> "Зразок"), Map.empty, None)
     source.terms(asked, Vector("uk", "de")) shouldBe Map(
       id("Q2") -> terms,
-      id("Q5") -> terms,
-      id("P31") -> Terms.None,
-      id("Q9") -> Terms.None
+      id("Q5") -> terms.copy(mergedInto = Some(id("Q2"))),
+      id("P31") -> Terms.Empty,
+      id("Q9") -> Terms.Empty
     )
     source.terms(Vector(id("Q2")), Vector("en")) shouldBe
-      Map(id("Q2") -> Terms(Map.empty, Map("en" -> "made up")))
+      Map(id("Q2") -> Terms(Map.empty, Map("en" -> "made up"), None))
   }
 
   it should "leave out what the source does not know" in {

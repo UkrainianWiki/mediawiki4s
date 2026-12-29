@@ -90,7 +90,8 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
 
   /** The notice `key`, in which calls are expanded as in any message. */
   def notice(key: String, values: String*): String =
-    val text = run.notice(key, values*)
+    val text =
+      if run.isOfExtension(key) then run.message(key, values*) else run.notice(key, values*)
     if !text.contains("{{") then text
     else
       val document = Wikitext.parse(text, site.syntax)

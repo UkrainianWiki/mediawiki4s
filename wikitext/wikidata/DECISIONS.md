@@ -15,3 +15,19 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 - The labels and descriptions of many entities are one question (`EntitySource.terms`), apart from whole entities: a page reads the names of far more than
   it reads whole.
 - A text given to `EntitySource.of` that is no entity is refused at once, and not taken for a missing one.
+
+## What modules get
+
+- **Values as text** (`renderSnak`, `formatValue`, `renderSnaks`, `formatValues`, `formatPropertyValues`, `formatStatements`) are not here yet: the call
+  stays as it is written with the problem `NoLuaFunction`, which names the function. `suites/wikibase.tsv` lists Wikibase's own tests that wait for them.
+- **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis. One more ends the module, and no `pcall`
+  catches it. Labels, pages of an item and whether there is an item do not count, as in Wikibase. The notice of it has `{{WBREPONAME}}`, which is not
+  here, so such a call stays as it is written, with that problem.
+- **A merged item** is read where it was merged into, one step only: of an item merged into a merged one there is nothing. The page uses both.
+- **Languages with several scripts** (Chinese, Serbian, Kazakh): MediaWiki makes a label in one script of that in another. Here such a call stays as it is
+  written with the problem `NoLanguage`; a label that is there in the very language asked is given.
+- By a code that MediaWiki has replaced (`be-x-old`, `simple`) no label is found, not even one that an entity has under it, as there.
+- **The order of properties** is that of the wiki's page `MediaWiki:Wikibase-SortedProperties`. Without it Wikimedia's wikis take Wikidata's page. That is
+  not asked for here: the order is `nil`, with the problem `MessageNotKnown`.
+- The counting of calls for Wikimedia's statistics does nothing.
+- A wiki whose modules may read the item of their own page alone (`allowArbitraryDataAccess` off) is not there: on Wikimedia's wikis they may read all.
