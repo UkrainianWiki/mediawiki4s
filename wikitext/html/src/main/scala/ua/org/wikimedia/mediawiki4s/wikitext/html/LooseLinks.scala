@@ -26,6 +26,11 @@ final private[wikitext] class LooseLinks(site: ExpansionSite, rules: LinkRules, 
     val looks = looksOf(all.map((title, _) => title))
     all.map((title, words) => html.toPage(title, words, looks(title)))
 
+  /** The link that a redirect to `target` shows, of this wiki or of another. */
+  def redirect(target: Title, words: String): String = target.interwiki match
+    case Some(prefix) => html.toWiki(prefix, target, words)
+    case None         => toPages(Vector(target.copy(fragment = None) -> words)).mkString
+
   /** The address of `title`, of this wiki or of another, as links have it. */
   def addressOf(title: Title): String =
     val (address, _) = html.target(title)

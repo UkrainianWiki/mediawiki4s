@@ -24,3 +24,10 @@ parse-tool-vscode	parse.text	with `categorieshtml` or `subtitle` MediaWiki leave
 parse-revision-unsaved	parse.text	who saved a page is not known
 parse-revision-unsaved	warnings.parse	the warning that tells so
 parse-links-order	warnings.parse	that a special page is there is not known, which the warning tells
+parse-model-css	*	only wikitext is rendered
+parse-model-user	*	only wikitext is rendered
+parse-model-module	*	only wikitext is rendered
+parse-model-module-page	*	only wikitext is rendered
+parse-model-asked	parse.text	MediaWiki takes pages of its interface that hold code for English ones
+parse-output	*	it is for MediaWiki's own code
+parse-redirect-special	parse.text	special pages have the names of their links as written, not the wiki's own

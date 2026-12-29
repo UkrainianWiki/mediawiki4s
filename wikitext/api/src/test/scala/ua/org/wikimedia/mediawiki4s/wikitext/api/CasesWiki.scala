@@ -13,7 +13,9 @@ final class CasesWiki(cases: ApiCases) extends ServedWiki:
     // The page of the project is saved by its canonical name.
     val titles = cases.wiki.site.syntax.titles
     val name = titles.parse(one.title).fold(_ => one.title, titles.format)
-    SavedPage(PageId(one.page), RevisionId(one.revision), PageTitle(name), one.text)
+    val model =
+      titles.parse(one.title).fold(_ => ContentModels.Wikitext, ContentModels.of(_, "$1/doc"))
+    SavedPage(PageId(one.page), RevisionId(one.revision), PageTitle(name), model, one.text)
   private val latest = revisions.map(one => one.title -> one).toMap
 
   val site: ExpansionSite = cases.wiki.site

@@ -33,6 +33,7 @@ final private[api] class ParseAnswer(
   def of(asked: ParseAsked, now: Instant): Either[ApiFailure, Made] =
     for
       whole <- textOf(asked)
+      _ <- refused(asked, whole).toLeft(())
       part <- partOf(whole, asked.section)
       isSaved = asked.isTransformed || asked.isOnlyTransformed
       transformed <- part.sent
@@ -76,6 +77,20 @@ final private[api] class ParseAnswer(
   private def ofWikitext(asked: ParseAsked, part: Text): Vector[(String, Told)] =
     Option.when(asked.props(Prop.Wikitext))("wikitext" -> Told.Words(part.text)).toVector
 
+  /** The message with the name of the page that describes a module. */
+  private val documentation =
+    wiki.site.messages.getOrElse("scribunto-doc-page-name", "Module:$1/doc")
+
+  /** Why `text` is not rendered: it is no wikitext, by what the wiki says or else by its title. */
+  private def refused(asked: ParseAsked, text: Text): Option[ApiFailure] =
+    val model = asked.of match
+      case PageOf.Given(_, _, _, true) => ContentModels.Wikitext
+      case _                           =>
+        val ofPage = text.page.filter(_ => text.sent.isEmpty).map(_.model)
+        ofPage.getOrElse(ContentModels.of(text.title, documentation))
+    Option.unless(model == ContentModels.Wikitext):
+      Unsupported.failure(Action, "contentmodel", Some(model), Unsupported.OnlyWikitext)
+
   /** The text that is asked for, whole. */
   private def textOf(asked: ParseAsked): Either[ApiFailure, Text] = asked.of match
     case PageOf.Revised(revision) =>
@@ -84,7 +99,7 @@ final private[api] class ParseAnswer(
       pages.named(Action, title).flatMap(following(_, follows, None))
     case PageOf.Numbered(number, follows) =>
       pages.numbered(Action, number).flatMap(following(_, follows, Some(number)))
-    case PageOf.Given(text, title, revision) =>
+    case PageOf.Given(text, title, revision, _) =>
       pages
         .context(Action, title, revision)
         .map: context =>
@@ -155,7 +170,7 @@ final private[api] class ParseAnswer(
           val words = if name.nonEmpty then name else written
           if words.isEmpty then ""
           else
-            messages.text(
+            messages.around(
               "newsectionsummary",
               Anchors.withoutMarkup(words, Protocols(wiki.site.syntax.words.protocols))
             )

@@ -19,6 +19,10 @@ class HardRequestsSpec extends AnyFlatSpec with Matchers:
     "words in a link" -> ("[[a|" + "b" * 60000 + "]]"),
     "brackets in links" -> "[[a (b" * 10000,
     "commas in a link" -> ("[[" + "a, " * 20000 + "|]]"),
+    "brackets that do not close" -> ("[[" + "(" * 60000 + "|]]"),
+    "empty brackets and commas" -> ("[[" + "(), " * 15000 + "|]]"),
+    "brackets before a line's end" -> ("[[" + "(), " * 15000 + "\n|]]"),
+    "brackets and commas" -> ("[[" + "(a), " * 15000 + "|]]"),
     "blanks in a comment" -> ("/* a" + " " * 60000 + "b */")
   )
 

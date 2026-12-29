@@ -104,7 +104,7 @@ class QuestionSpec extends AnyFlatSpec with Matchers:
     parsed("pageid" -> "2").of shouldBe PageOf.Numbered(PageId(2), false)
     parsed("oldid" -> "+3").of shouldBe PageOf.Revised(RevisionId(3))
     parsed("text" -> "x", "title" -> "T", "revid" -> "4").of shouldBe
-      PageOf.Given(Some("x"), Some("T"), Some(RevisionId(4)))
+      PageOf.Given(Some("x"), Some("T"), Some(RevisionId(4)), false)
 
   it should "tell what is asked of it" in:
     val asked = parsed(

@@ -62,7 +62,7 @@ final private[api] class ShownPage(
   ): Vector[(String, Told)] =
     def when(prop: Prop)(told: => (String, Told)) = Option.when(props(prop))(told)
     lazy val categories = ofAll(page)
-    def linked = page.links ++ target.filter(_.interwiki.isEmpty).map(titles.pageTitle)
+    def linked = page.links ++ target.filter(isHere).map(titles.pageTitle)
     def called = (page.used.pages.keySet ++ page.used.missing).toVector.sortBy(_.value)
     def files = page.files.map(file => underscored(file.value))
     Vector(
@@ -89,7 +89,9 @@ final private[api] class ShownPage(
         when(Prop.Jsconfigvars)(Loaded.variables),
         when(Prop.Encodedjsconfigvars)(Loaded.encodedVariables),
         when(Prop.Indicators)("indicators" -> Told.Pairs(Vector.empty)),
-        when(Prop.Iwlinks)("iwlinks" -> Told.Rows(page.wikiLinks.map(toWiki)))
+        when(Prop.Iwlinks)(
+          "iwlinks" -> Told.Rows((page.wikiLinks ++ target.flatMap(ofWiki)).distinct.map(toWiki))
+        )
       ).flatten
 
   private def toLanguage(link: LanguageLink): Told =
@@ -101,6 +103,12 @@ final private[api] class ShownPage(
         LanguageNames.own(code).map("autonym" -> Told.text(_)),
       Some("title" -> (link.title.value + link.section.fold("")("#" + _)))
     )
+
+  /** Special pages are not told among the links. */
+  private def isHere(target: Title): Boolean = target.interwiki.isEmpty && target.ns.value >= 0
+
+  private def ofWiki(target: Title): Option[WikiLink] =
+    target.interwiki.map(WikiLink(_, target.text))
 
   private def toWiki(link: WikiLink): Told =
     val target = Title(Namespace.Main, link.title, None, Some(link.prefix))

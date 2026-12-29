@@ -10,7 +10,7 @@ final private[api] class PageFrame(titles: Titles, links: LooseLinks, messages: 
   /** What the page of a redirect to `target` shows above its text. */
   def redirect(target: Title): String =
     val words = titles.format(target) + target.fragment.filter(_.nonEmpty).fold("")("#" + _)
-    val link = links.toPages(Vector(target.copy(fragment = None) -> Escaping.html(words))).mkString
+    val link = links.redirect(target, Escaping.html(words))
     s"""<div class="redirectMsg"><p>${messageHtml("redirectto")}</p>""" +
       s"""<ul class="redirectText"><li>$link</li></ul></div>""" +
       s"""<link rel="mw:PageProp/redirect" href="${Escaping.html(links.addressOf(target))}">"""

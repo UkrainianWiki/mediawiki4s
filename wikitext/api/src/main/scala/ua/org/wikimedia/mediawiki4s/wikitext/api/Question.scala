@@ -19,8 +19,15 @@ private[api] enum PageOf:
 
   case Revised(revision: RevisionId)
 
-  /** A text of the request itself, as if of the page `title` or of that of `revision`. */
-  case Given(text: Option[String], title: Option[String], revision: Option[RevisionId])
+  /** A text of the request itself, as if of the page `title` or of that of `revision`. `isWikitext`
+    * when the request says so.
+    */
+  case Given(
+      text: Option[String],
+      title: Option[String],
+      revision: Option[RevisionId],
+      isWikitext: Boolean
+  )
 
 /** The part of a page that is asked for. */
 private[api] enum SectionOf:
@@ -332,17 +339,24 @@ private[api] object Question:
       case (Some(page), _) => Right(page)
       case (None, _)       =>
         val revision = values.number("revid").map(RevisionId(_))
-        Right(PageOf.Given(values.text("text"), values.text("title"), revision))
+        Right(
+          PageOf.Given(
+            values.text("text"),
+            values.text("title"),
+            revision,
+            values.flag("contentmodel")
+          )
+        )
 
-  private val Wikitext = "wikitext"
+  private val Wikitext = ContentModels.Wikitext
 
   private def notWikitext(values: SentValues, page: PageOf): Option[ApiFailure] = page match
-    case PageOf.Given(_, _, _) =>
+    case PageOf.Given(_, _, _, _) =>
       val model = values.text("contentmodel").filter(_ != Wikitext)
       val format = values.text("contentformat").filter(_ != "text/x-wiki")
       model
         .map(name =>
-          Unsupported.failure(Rendering, "contentmodel", Some(name), "only wikitext is rendered")
+          Unsupported.failure(Rendering, "contentmodel", Some(name), Unsupported.OnlyWikitext)
         )
         .orElse(
           format.map(name =>

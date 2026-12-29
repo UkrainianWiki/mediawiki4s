@@ -10,10 +10,14 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Notices}
   */
 final private[api] class ApiMessages(messages: Map[String, String], expander: Expander):
 
-  /** The text of `key` with `values` in it, its `{{PLURAL:…}}` read. */
+  /** The text of `key` with `values` in it, which must be the wiki's own, its `{{PLURAL:…}}` read.
+    */
   def text(key: String, values: String*): String =
     val filled = Notices.filled(messages.getOrElse(key, ApiMessages.English(key)), values*)
     if filled.contains("{{") then expander.expand(Anywhere, filled, Instant.EPOCH).text else filled
+
+  /** The text of `key` with `value` in it as it is written: nothing in it is expanded. */
+  def around(key: String, value: String): String = text(key).replace("$1", value)
 
   /** No text of these goes by the page. */
   private val Anywhere = PageTitle("API")

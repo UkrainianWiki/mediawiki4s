@@ -163,12 +163,13 @@ object ExpandingWikitext:
           case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
           case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
           case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
-        val withText = asked.prop(Revisions(Revisions.ids ++ Revisions.content))
+        val withText = asked.prop(Revisions(Revisions.ids ++ Revisions.slots))
         for
           case PageResult.Found(id, _, title, found, _) <- withText.pages.all.headOption
           revision <- found.revisions.headOption
-          text <- revision.content
-        yield SavedPage(id, revision.revid, title, text)
+          slot <- revision.slots.get("main")
+          text <- slot.content
+        yield SavedPage(id, revision.revid, title, slot.contentmodel.getOrElse("wikitext"), text)
 
     val api = WikitextApi(served, LuaModules(), Limits.Default, () => Instant.now())
     val answer = api.answer(

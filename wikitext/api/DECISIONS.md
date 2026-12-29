@@ -10,18 +10,23 @@ in `src/test/resources/api/differs.tsv`.
 - **What is known and not supported is refused** with the code `mediawiki4s-unsupported` (`Unsupported` has the list), not left out in silence, but for these, which are taken and
   change nothing:
   - `sectionpreview`: MediaWiki shows the footnotes of a section's preview in a box of their own and gives no error for a note that stands in another section. Here they are shown as in a page;
+  - `preview`: in MediaWiki it changes who saved the page (`{{REVISIONUSER}}`), which is told as not known here in any case;
   - `variant`: no language with variants is supported;
   - `maxlag`, `maxage`, `smaxage`, `origin`, `crossorigin` and `servedby` are for the server that sends the answer;
+  - `utf8` and `ascii`: the answer is a tree of JSON, and whoever writes it chooses the characters;
   - `errorsuselocal`, `disablepp`, `disablelimitreport`, `showstrategykeys` and `usearticle` ask for what is so here in any case, or for a report that is refused.
 - **Without `action`, or with one that is not here,** the answer is MediaWiki's `badvalue` with a sentence on what there is; without `format` it is JSON. MediaWiki shows HTML pages for both.
 - **Of a parameter given twice the last counts**, as in PHP. Values are read by the facts of `mediawiki4s-apidocs`, those of 1.47 without extensions.
 - **A text that is not UTF-8** is for the caller to refuse or to mend: the module gets strings. Characters that no text may have are replaced with the warning of MediaWiki.
 
+- **Only wikitext is rendered.** Another page is refused (`contentmodel`), by the model that the wiki tells of a saved page, or by the title of a text without `contentmodel`: styles, scripts
+  and JSON in `MediaWiki:` and under user pages, modules but their documentation (`scribunto-doc-page-name`), style sheets under templates. MediaWiki shows such pages as code.
+
 ## Texts
 
 - **Errors and warnings are in English**, whatever `errorlang` says, and `errorformat=raw` is refused, since the keys of the messages are not kept with their values.
 - **Texts of the interface are in the wiki's language**: `uselang` with another gives them all the same, with the warning `mediawiki4s-uselang`.
-- **The link to the special page of categories** has the page's English name, which every wiki knows, not the wiki's own.
+- **Links to special pages**, that of the box of categories and of a redirect, have the names as written or in English, which every wiki knows, not the wiki's own.
 
 ## What an answer tells
 
@@ -36,6 +41,9 @@ in `src/test/resources/api/differs.tsv`.
 - **A report of limits, MediaWiki's comment on its cache and `servedby`** are not there.
 - **Whether a category is hidden** is known from the text of its page, which is asked of the source and expanded: a request with `categories` or `categorieshtml` reads one more page for each.
 - **With `categorieshtml` or `subtitle`** MediaWiki leaves the contents box to its skin and puts a mark in its place. Here the box is in the text.
+
+- **A redirect to another redirect** is linked without `redirect=no`, and the style `mediawiki.action.view.redirectPage` is not told. With `redirects`, one to a special page gives `missingtitle`, where
+  MediaWiki has `pagecannotexist`.
 
 ## Texts to be saved (`pst`)
 

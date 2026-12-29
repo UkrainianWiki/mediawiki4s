@@ -33,5 +33,15 @@ enum PageAsked:
 
   case Revision(revision: RevisionId)
 
-/** A text that a wiki has. */
-final case class SavedPage(id: PageId, revision: RevisionId, title: PageTitle, text: String)
+/** A text that a wiki has.
+  *
+  * @param model
+  *   what it is, as the wiki calls it: `wikitext`, `css`, `Scribunto`. Only wikitext is rendered.
+  */
+final case class SavedPage(
+    id: PageId,
+    revision: RevisionId,
+    title: PageTitle,
+    model: String,
+    text: String
+)

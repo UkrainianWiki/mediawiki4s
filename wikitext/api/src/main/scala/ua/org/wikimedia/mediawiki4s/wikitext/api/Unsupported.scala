@@ -12,6 +12,7 @@ private[api] object Unsupported:
   final case class Parameter(module: String, name: String, values: Vector[String], reason: String)
 
   private val ParserOnly = "pages are rendered as MediaWiki's classic parser does it"
+  val OnlyWikitext: String = "only wikitext is rendered"
   private val NoSkins = "there are no skins"
 
   /** Those of the modules `main` and `json`, which are looked at before the action's. */
@@ -33,6 +34,7 @@ private[api] object Unsupported:
     Parameter("parse", "useskin", Vector.empty, NoSkins),
     Parameter("parse", "prop", Vector("parsetree"), "there is no parse tree"),
     Parameter("parse", "prop", Vector("headhtml"), NoSkins),
+    Parameter("parse", "prop", Vector("parseroutput"), "it is for MediaWiki's own code"),
     Parameter(
       "parse",
       "prop",
