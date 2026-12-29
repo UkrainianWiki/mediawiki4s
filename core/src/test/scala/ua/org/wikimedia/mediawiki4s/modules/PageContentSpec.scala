@@ -175,6 +175,24 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     parsed(Parse.sections)(""""sections":[]""").sections shouldBe Vector.empty
   }
 
+  it should "read a section without a level, which only one form leaves out" in {
+    val r = parsed(Parse.sections ++ Parse.tocdata)(
+      """"sections":[{"toclevel":0,"level":"-1","line":"","number":"","index":"",
+        |"fromtitle":false,"byteoffset":null,"anchor":"a","linkAnchor":"a"}],
+        |"tocdata":{"sections":[{"anchor":"a"}]}""".stripMargin
+    )
+    r.tocdata.map(_.level) shouldBe Vector(ParsedSection.NoLevel)
+    r.sections shouldBe r.tocdata
+  }
+
+  it should "name the field that an older wiki's answer lacks or that does not read" in {
+    def failure[N <: Tuple, V <: Tuple](fields: Fields[N, V])(json: String) =
+      intercept[IllegalArgumentException](parsed(fields)(json)).getMessage
+    failure(Parse.tocdata)(""""text":""""") should include("field tocdata: key tocdata is absent")
+    failure(Parse.sections)(""""sections":[{"level":"x"}]""") should include("field sections")
+    failure(Parse.properties)(""""properties":"a"""") should include("field properties")
+  }
+
   it should "ask for the newer form of the sections alone to tell whether a page shows them" in {
     def props[N <: Tuple, V <: Tuple](fields: Fields[N, V]) =
       Parse.page(PageTitle("A"), fields).request.params.toMap.apply("prop")
@@ -182,7 +200,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     props(Parse.sections ++ Parse.showtoc) shouldBe Multi(Seq("sections"))
   }
 
-  it should "read what a text sets by name, also when PHP writes none of it as an array" in {
+  it should "read what a text sets by name, none of it too" in {
     val r = parsed(Parse.properties ++ Parse.indicators ++ Parse.modules ++ Parse.jsconfigvars)(
       """"properties":{"defaultsort":"b","notoc":"","example":2,"part":1.5},
         |"indicators":{"star":"<b>x</b>"},"modules":["ext.example"],"modulescripts":[],
@@ -193,8 +211,12 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     r.indicators shouldBe Map("star" -> "<b>x</b>")
     (r.modules, r.modulestyles) shouldBe ((Vector("ext.example"), Vector("ext.example.styles")))
     r.jsconfigvars("wgExample")(0).num shouldBe 1
-    val none = parsed(Parse.properties ++ Parse.indicators)(""""properties":[],"indicators":[]""")
-    (none.properties, none.indicators) shouldBe ((Map.empty, Map.empty))
+    Seq("{}", "[]").foreach { empty =>
+      val none = parsed(Parse.properties ++ Parse.indicators)(
+        s""""properties":$empty,"indicators":$empty"""
+      )
+      (none.properties, none.indicators) shouldBe ((Map.empty, Map.empty))
+    }
   }
 
   it should "read the parts that are HTML or another text" in {
@@ -210,6 +232,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     (r.limitreporthtml, r.parsetree, r.encodedjsconfigvars, r.parsedsummary) shouldBe
       (("<table>", "<root/>", "[]", None))
     parsed(Parse.parsedsummary)(""""parsedsummary":"a"""").parsedsummary shouldBe Some("a")
+    parsed(Parse.parsedsummary)(""""parsedsummary":""""").parsedsummary shouldBe None
   }
 
   it should "read a page's id and revision, and a deleted revision's flags" in {

@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
   * with keys of its own (Parsoid's `SectionMetadata`).
   *
   * @param level
-  *   the level of its heading, 2 for `== A ==`
+  *   the level of its heading, 2 for `== A ==`; [[ParsedSection.NoLevel]] when it is not told
   * @param tocLevel
   *   how deep it stands in the table of contents, from 1
   * @param line
@@ -24,7 +24,8 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
   * @param anchor
   *   the id of the heading in the HTML
   * @param linkAnchor
-  *   what an address has after the `#` for it
+  *   what an address has after the `#` for it; before MediaWiki 1.40, which does not tell it, the
+  *   [[anchor]]
   */
 final case class ParsedSection(
     level: Int,
@@ -39,6 +40,9 @@ final case class ParsedSection(
 )
 
 object ParsedSection:
+
+  /** The [[ParsedSection.level]] of a section that an extension made without telling it. */
+  val NoLevel: Int = -1
 
   /** The sections of `prop=tocdata`, which leaves out what says nothing; none for `null`, a text
     * without a table of contents.
@@ -64,8 +68,8 @@ object ParsedSection:
     def number(key: String) = obj.get(key).flatMap(_.numOpt).map(_.toInt)
     val anchor = text("anchor").getOrElse("")
     ParsedSection(
-      // a text in `sections`
-      level = number(keys.level).getOrElse(obj(keys.level).str.toInt),
+      // a number in `tocdata`, a text in `sections`
+      level = number(keys.level).orElse(text(keys.level).map(_.toInt)).getOrElse(NoLevel),
       tocLevel = number(keys.tocLevel).getOrElse(0),
       line = text("line").getOrElse(""),
       number = text("number"),

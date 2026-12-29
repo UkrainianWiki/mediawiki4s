@@ -25,11 +25,13 @@ class BindingsReadSpec extends AnyFlatSpec with Matchers:
     answer.errorCode shouldBe None
     ApiResponse(answer.json, Nil, None, batchComplete = true)
 
-  "Answers" should "be read by Parse, every field of them" in:
+  "Answers" should "be read by Parse" in:
     val fields = Parse.title ++ Parse.revid ++ Parse.text ++ Parse.wikitext ++
       Parse.categories ++ Parse.links ++ Parse.templates ++ Parse.images ++ Parse.externallinks ++
       Parse.displaytitle ++ Parse.langlinks ++ Parse.iwlinks ++ Parse.tocdata ++ Parse.sections ++
-      Parse.showtoc ++ Parse.properties ++ Parse.modules ++ Parse.jsconfigvars
+      Parse.showtoc ++ Parse.properties ++ Parse.indicators ++ Parse.modules ++
+      Parse.jsconfigvars ++ Parse.categorieshtml ++ Parse.subtitle ++ Parse.parsewarnings ++
+      Parse.parsewarningshtml
     val call = Parse.page(PageTitle("Приклад"), fields)
     val row = call.decode(answered(call.request))
     row.title shouldBe PageTitle("Приклад")
