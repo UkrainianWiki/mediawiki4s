@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.util.Locale
 
+import scala.collection.concurrent.TrieMap
+
 import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, TitleCodec}
 
 /** What a wiki decides about how its wikitext reads: the names of its pages and namespaces
@@ -21,6 +23,12 @@ final class WikiSyntax private (val titles: TitleCodec, val words: MarkupWords):
   /** Whether `written` is one of the words of `id`, one of the wiki's `others`. */
   private[wikitext] def isWord(id: String, written: String): Boolean =
     other(id).exists(_.matches(written))
+
+  private val switchWords = TrieMap.empty[Set[String], SwitchWords]
+
+  /** Finds the switches of the names `ids`; made once, as one reads many pages for the same. */
+  private[wikitext] def switches(ids: Set[String]): SwitchWords =
+    switchWords.getOrElseUpdate(ids, SwitchWords(words, ids))
 
   /** What follows the word of `id` that `text` begins with, the longest of them. */
   private[wikitext] def afterWord(id: String, text: String): Option[String] =
