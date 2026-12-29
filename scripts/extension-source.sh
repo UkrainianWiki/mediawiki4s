@@ -5,8 +5,9 @@
 #   cldr        the names of languages: its table of them (scripts/wikitext-truth.sh save-languages)
 #   jsonconfig  tables of Commons, for modules
 #   wikibase    what pages take from Wikidata; it needs libraries too: scripts/wikibase-source.sh
-# The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has them all. To
-# take another commit, change COMMIT and SHA256.
+# The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
+# first three, and Wikibase only in its mode `wikidata`. To take another commit, change COMMIT and SHA256
+# (of Wikibase, its lock file too: scripts/wikibase-source.sh lock).
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
 set -euo pipefail
 

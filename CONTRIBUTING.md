@@ -836,14 +836,17 @@ wiki with Wikibase and the libraries that it needs, which `scripts/wikibase-sour
 cache: the extension at the commit of `scripts/extension-source.sh`, its libraries by
 `docker/wikitext/wikibase/composer.lock`, Composer's own lock file for that commit without the people whom it names. The
 first line of the input has the items and the properties, each as `wbgetentities` gives it with `formatversion=2`; an
-answer has the HTML and `usage`, what the page took from which item:
+answer has the HTML and `usage`, what the page took from which item. The items are written back, so a file of answers can
+be asked about again:
 
 ```bash
 scripts/wikitext-truth.sh wikidata docker/wikitext/wikidata-cases.jsonl target/taken.jsonl
 ```
 
 `docker/wikitext/wikidata-cases.jsonl` holds made-up items. Items of Wikidata may name people, so they are never copied
-into the repository. Saving takes about a tenth of a second for each item, so many pages are asked about in one run.
+into the repository. Saving takes a tenth of a second for each small item and up to a third for real ones, so many pages
+are asked about in one run. To take another commit of Wikibase, change its lines in `scripts/extension-source.sh`, then run
+`scripts/wikibase-source.sh lock`, which writes the lock file anew without names of people, and the cases above.
 
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.

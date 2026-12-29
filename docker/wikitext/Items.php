@@ -13,9 +13,11 @@ require_once '/var/www/html/maintenance/Maintenance.php';
 
 class Items extends Maintenance {
     private const LEFT_OUT = '/tmp/left-out.json';
+    private const SHOWN = 10;
 
     private $types;
     private $leftOut = [];
+    private $named = [];
 
     public function execute() {
         $this->types = array_fill_keys(WikibaseRepo::getDataTypeFactory()->getTypeIds(), true);
@@ -23,6 +25,8 @@ class Items extends Maintenance {
         while (($line = fgets(STDIN)) !== false) {
             array_push($entities, ...json_decode($line, true, 64, JSON_THROW_ON_ERROR)['entities']);
         }
+        // One that is there twice, as when a redirect and its target were asked for, is saved once.
+        $entities = array_column($entities, null, 'id');
         $entities = array_filter($entities, static fn($one) => !isset($one['missing']));
         $user = User::newSystemUser('ExampleBot', ['steal' => true]);
         $store = WikibaseRepo::getEntityStore();
@@ -46,6 +50,11 @@ class Items extends Maintenance {
                 $to = new EntityRedirect($id, $ids->parse($one['redirect']));
                 $store->saveRedirect($to, 'x', $user, EDIT_UPDATE);
             }
+        }
+        $absent = array_diff_key($this->named, $entities);
+        if ($absent) {
+            $some = implode(', ', array_slice(array_keys($absent), 0, self::SHOWN));
+            fwrite(STDERR, count($absent) . " properties are named and not there, such as $some\n");
         }
         file_put_contents(self::LEFT_OUT, json_encode((object)$this->leftOut));
     }
@@ -83,7 +92,9 @@ class Items extends Maintenance {
     private function isKnown($snak) {
         $type = $snak['datatype'] ?? null;
         $isKnown = $type === null || $this->has($type);
-        if (!$isKnown) {
+        if ($isKnown) {
+            $this->named[$snak['property']] = true;
+        } else {
             $this->leftOut[$type] = ($this->leftOut[$type] ?? 0) + 1;
         }
         return $isKnown;

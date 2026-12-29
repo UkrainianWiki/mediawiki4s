@@ -5,12 +5,15 @@ Measured on 2026-12-29 for [the design of Wikidata support](../superpowers/specs
 ## How
 
 - **200 articles** of Ukrainian Wikipedia, taken at random from an earlier sample, with their templates and modules, from the dump of 2026-12-01.
-- **A local MediaWiki 1.47.1** with Wikibase, by `scripts/wikitext-truth.sh wikidata` and the harness of the experiment. It holds the 4,651 items and properties that the live wiki's table (`wbc_entity_usage`,
-  [the dumps](https://dumps.wikimedia.org/ukwiki/), 2026-12-01) names for these articles, or that their statements name, as [Wikidata's API](https://www.wikidata.org/w/api.php) gave them on 2026-12-29, with labels in 9 languages.
-- Each article was rendered with everything, without any item, and once for each type of value with the values of that type left out. The words shown and the pictures were compared.
+- **A local MediaWiki 1.47.1** with Wikibase, by `scripts/wikitext-truth.sh wikidata` and the harness of the experiment. It was given the 4,651 items and properties that the live wiki's table (`wbc_entity_usage`,
+  [the dumps](https://dumps.wikimedia.org/ukwiki/), 2026-12-01) names for these articles, or that their statements name, as [Wikidata's API](https://www.wikidata.org/w/api.php) gave them on 2026-12-29, with labels in 9 languages. Nine properties of types that this wiki lacks
+  (lexemes, formulas and the like) were left out.
+- Each article was rendered with everything, without any item (the properties stayed), and once for each type of value with the values of that type left out. The words shown and the pictures were compared.
 - **The control:** rendered twice with everything, all 200 pages were the same byte for byte.
 
-**Is it right?** The live table has 28,126 rows of use for these articles, without those for a page's title and links to other wikis, which the live wiki writes for a page's own item in any case. The local wiki made 28,075 of them (99.8%).
+**Is it right?** The live table has 32,107 rows of use for these articles, without those for a page's title and links to other wikis, which the live wiki writes for a page's own item in any case. The local wiki made 31,985 of them (99.6%).
+Without regard to which property of an item was read, it is 28,075 of 28,126 (99.8%). The other way round the local wiki has 32,792 rows that the table lacks, nearly all of them single properties; without regard to the property, 147. The likely
+reason is a limit of Wikibase (`entityUsageModifierLimits`): of an item whose statements a page reads by more than ten properties the table keeps one row for all.
 One article lacks items that the live wiki used (4 of 510). A first run found much less: 43 of the texts were from an experiment that had cut calls out of them. With the whole texts the difference went away.
 
 ## What is seen

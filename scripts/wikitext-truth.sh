@@ -36,7 +36,11 @@
 #                                 its kin, and "usage", what the page took from which item
 #                                 ("Q2#L.uk"). A page belongs to the item that has its title as the link to
 #                                 ukwiki (with `en`, enwiki). The wiki's line tells the
-#                                 values that it could not have, by type ("leftOut")
+#                                 values that it could not have, by type ("leftOut"). Without items the
+#                                 first line is {"entities":[]}. Every property that a statement names
+#                                 has to be there: a page shows an error for one that is not, and
+#                                 stderr tells which are not. "usage" has every property of an item that
+#                                 a page read, where Wikimedia's tables have at most ten and then `C`
 #   names {in.jsonl} {out.jsonl} [{language}]
 #                                 from lines {"id","kind","name","as","title","text","pages"}, cases of
 #                                 parser-features/, to the same with "judged", whether this wiki has
@@ -191,6 +195,10 @@ case "$COMMAND" in
     ;;
   *) usage ;;
 esac
+if [ "$COMMAND" = wikidata ] &&
+  ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
+  fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
+fi
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
 
@@ -424,11 +432,14 @@ trees_or_links() {
         php -d memory_limit=4G maintenance/run.php /tmp/Items.php >&2 ||
         fail "the items could not be saved"
       { grep -v '^{"entities":' "$IN" || true; } > "$WORK/asked"
-      IN="$WORK/asked"
-      expected="$(texts "$IN")"
     fi
     truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
+    if [ "$COMMAND" = wikidata ]; then
+      # The items stay in the file, so that it can be asked about again.
+      grep '^{"entities":' "$IN" >> "$WORK/out" || fail "the items could not be written"
+      IN="$WORK/asked"
+    fi
   fi
   if [ "$COMMAND" = api ]; then
     { grep '^{"saved":' "$IN" || true; } | truth save 0 1 > "$WORK/asked" ||

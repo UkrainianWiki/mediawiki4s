@@ -3,12 +3,16 @@
 # libraries it needs, which the image of MediaWiki lacks: those that
 # docker/wikitext/wikibase/composer.lock names, put there once by Composer in its own image, without
 # running anything of theirs, and kept in the cache. The lock file is Composer's own for that commit,
-# without the people it names and without the libraries for tests.
+# without the people it names and without the libraries for tests. Each library is of the commit that
+# the lock file names; Composer has no checksum of them to compare.
+#   scripts/wikibase-source.sh        prints the folder
+#   scripts/wikibase-source.sh lock   writes the lock file anew, for another commit of the extension: of
+#                                     each library only what is needed to have it, so nobody's name
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
 set -euo pipefail
 
-if [ "$#" -ne 0 ]; then
-  echo "usage: scripts/wikibase-source.sh" >&2
+if [ "$#" -gt 1 ] || [ "${1:-lock}" != lock ]; then
+  echo "usage: scripts/wikibase-source.sh [lock]" >&2
   exit 2
 fi
 cd "$(dirname "$0")/.."
@@ -16,6 +20,37 @@ cd "$(dirname "$0")/.."
 LOCK="$PWD/docker/wikitext/wikibase/composer.lock"
 SOURCE="$(scripts/extension-source.sh wikibase)"
 KEPT="$(dirname "$SOURCE")"
+
+composer() { # {folder} {command and options}…
+  local folder="$1"
+  shift
+  docker run --rm -u "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer -v "$folder:/app" composer:2 \
+    "$@" --no-scripts --no-plugins --ignore-platform-reqs --no-interaction --no-progress --quiet >&2
+}
+
+if [ "$#" -eq 1 ]; then
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  trap 'exit 1' INT TERM HUP
+  cp "$SOURCE/composer.json" "$WORK/"
+  composer "$WORK" update --no-install || {
+    echo "wikibase-source: Composer made no lock file" >&2
+    exit 1
+  }
+  python3 -I - "$WORK/composer.lock" > "$WORK/kept" << 'END'
+import json, sys
+KEPT = {"name", "version", "source", "dist", "require", "require-dev", "replace", "provide", "suggest",
+        "type", "extra", "autoload", "license", "published-time"}
+lock = json.load(open(sys.argv[1], encoding="utf-8"))
+lock["packages-dev"] = []
+lock["packages"] = [{k: v for k, v in one.items() if k in KEPT} for one in lock["packages"]]
+print(json.dumps(lock, indent=4, ensure_ascii=False))
+END
+  cat "$WORK/kept" > "$LOCK"
+  printf '%s\n' "$LOCK"
+  exit 0
+fi
+
 OUT="$KEPT/with-libraries-$(basename "$SOURCE" | cut -c1-12)-$(sha256sum < "$LOCK" | cut -c1-12)"
 if [ ! -d "$OUT" ]; then
   WORK="$(mktemp -d "$KEPT/.part.XXXXXX")"
@@ -23,9 +58,7 @@ if [ ! -d "$OUT" ]; then
   trap 'exit 1' INT TERM HUP
   cp -r "$SOURCE" "$WORK/source"
   cp "$LOCK" "$WORK/source/composer.lock"
-  docker run --rm -u "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer -v "$WORK/source:/app" \
-    composer:2 install --no-dev --no-scripts --no-plugins --ignore-platform-reqs \
-    --no-interaction --no-progress --quiet >&2 || {
+  composer "$WORK/source" install --no-dev || {
     echo "wikibase-source: the libraries could not be had" >&2
     exit 1
   }
