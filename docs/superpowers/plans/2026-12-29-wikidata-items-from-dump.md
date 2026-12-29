@@ -44,6 +44,7 @@ So 2.7 million items for the Ukrainian Wikipedia come to 12 to 20 GB, and those 
 3. **Which items:** those that a wiki's table `wbc_entity_usage` names, those with a page in the wiki, and every property. A store for more wikis is made in one pass over the dump.
 4. **The store knows every number that the dump has,** as a set of bits (some 20 MB): so a deleted item is `Missing`, and one that exists but was not taken is left out.
 5. **Without the two tables of merged items** a store can be made too; then a number that the dump lacks is left out, not `Missing`.
+   **The tables may be older than the dump** (2026-12-01 and 2026-12-21 here): a number that the dump lacks and the older `page` table has as an item of its own was merged or deleted in between, which nothing tells. It is left out too, and counted.
 6. **A dump that is still being downloaded can be read** up to its last whole block. Such a store says that it is a part, and leaves out every number that it does not have. It is for trying, and for tests on real items before the download ends.
 7. **The port moves to `model`** (`ua.org.wikimedia.mediawiki4s.item`): `EntitySource`, `EntityAnswer`, `Summary`. They need only ids and titles, and `dumps` must not depend on `wikitext`, nor the other way round. `EntitySource.of`, which reads JSON, stays in the renderer's module as `EntityTexts.of`.
 8. **Files of our own, no database.** An item is found by its number in a sorted list held in memory (12 bytes an item, 32 MB for the Ukrainian Wikipedia). SQLite would be one more native library, and nothing here is ever changed after it is written.
@@ -91,7 +92,7 @@ So 2.7 million items for the Ukrainian Wikipedia come to 12 to 20 GB, and those 
 
 **Interfaces — produces:**
 - `ItemStore.open(folder: Path): ItemStore` (`AutoCloseable`, for many threads), an `EntitySource`; `about: ItemStore.About(dump: LocalDate, wikis: Vector[String], languages: Vector[String], entities: Long, isWhole: Boolean, knowsMerged: Boolean)`
-- `ItemStore.writer(folder: Path, about: …): ItemStoreWriter` with `add(json: Array[Byte])`, `finish(all: EntityNumbers, merged: Map[EntityId, EntityId])`
+- `ItemStore.writer(folder: Path, about: …): ItemStoreWriter` with `add(json: Array[Byte])`, `finish(all: EntityNumbers, merged: Map[EntityId, EntityId], unsettled: Set[EntityId])`
 
 - [ ] **Step 1: Write the failing tests:** what `EntityTexts.of` answers for made-up items, the store answers too, for every method of the port (one table of questions, both sources); an item that was not taken is left out; a number that the dump lacks is `Missing`, but left out of a part or without the merged; a merged item gives `Redirect`; a question in a language that was not chosen gets no summary, so that the whole item is read; two pages whose titles have one hash; eight threads at once; the damaged files of Review Focus.
 - [ ] **Step 2: See them fail; implement.** `items.bin`: for each item its summary and its JSON, each packed by `Deflater`, one after another. `index.bin`: the version, `about`, the sorted ids with their places, the bits of all numbers, the merged pairs, each wiki's titles as sorted hashes with their items (the title is compared in the summary), and an end mark.
@@ -106,7 +107,7 @@ So 2.7 million items for the Ukrainian Wikipedia come to 12 to 20 GB, and those 
 
 **Interfaces — produces:** `ItemExtract(dump: ItemDump, wikis: Vector[TableReader], names: Vector[String], merged: Option[TableReader]).write(folder: Path, languages: Vector[String], threads: Int, told: Progress => Unit): ItemStore.About`
 
-- [ ] **Step 1: Write the failing test:** a made-up dump, two wikis' usage tables and Wikidata's `page` and `redirect` tables: the store has exactly the items used, those with a page there and all properties; a merged item leads to its target, one merged twice to the next only; the folder has no store after a failure or an interrupt.
+- [ ] **Step 1: Write the failing test:** a made-up dump, two wikis' usage tables and Wikidata's `page` and `redirect` tables: the store has exactly the items used, those with a page there and all properties; a merged item leads to its target, one merged twice to the next only; an item that the older table has and the dump lacks is left out, one that neither has is `Missing`; the folder has no store after a failure or an interrupt.
 - [ ] **Step 2: See it fail; implement:** the usage as bits by number, the merged pairs from `page` (redirects in the main namespace and `Property:`) and `redirect`, then one pass over the dump, packing in the reading threads.
 - [ ] **Step 3: See it pass; commit** — "A store of the items that wikis use".
 
