@@ -30,6 +30,17 @@
 #                                 ("box"), with only the box's place ("place") and with neither
 #                                 ("none"), each also with its links for editing ("box-links");
 #                                 "wrapper" of a line is the class of a <div> around it
+#   wikidata {in.jsonl} {out.jsonl} [en]  from the same lines, after a first line {"entities":[…]} with
+#                                 items and properties as wbgetentities writes them (formatversion=2),
+#                                 a redirect as {"id":"Q5","redirect":"Q6"}, to the same with "html" and
+#                                 its kin, and "usage", what the page took from which item
+#                                 ("Q2#L.uk"). A page belongs to the item that has its title as the link to
+#                                 ukwiki (with `en`, enwiki). The wiki's line tells the
+#                                 values that it could not have, by type ("leftOut"). Without items the
+#                                 first line is {"entities":[]}. Every property that a statement names
+#                                 has to be there: a page shows an error for one that is not, and
+#                                 stderr tells which are not. "usage" has every property of an item that
+#                                 a page read, where Wikimedia's tables have at most ten and then `C`
 #   names {in.jsonl} {out.jsonl} [{language}]
 #                                 from lines {"id","kind","name","as","title","text","pages"}, cases of
 #                                 parser-features/, to the same with "judged", whether this wiki has
@@ -95,7 +106,7 @@ NOT_STARTED=3
 
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh expand|html|boxes|api {in.jsonl} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh expand|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
@@ -131,7 +142,7 @@ if [ "$COMMAND" = parsers ]; then
   if [ "$#" -ne 3 ]; then usage; fi
 fi
 case "$COMMAND" in
-  expand | html | boxes | api | save-expansions)
+  expand | html | boxes | api | wikidata | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
       WIKI=en
       set -- "$1" "$2" "$3"
@@ -146,7 +157,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -184,6 +195,10 @@ case "$COMMAND" in
     ;;
   *) usage ;;
 esac
+if [ "$COMMAND" = wikidata ] &&
+  ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
+  fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
+fi
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
 
@@ -203,7 +218,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | boxes | names | api | save-expansions | save-modules | save-languages)
+    expand | html | boxes | names | api | wikidata | save-expansions | save-modules | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -215,6 +230,10 @@ start() {
       )
       ;;
   esac
+  if [ "$COMMAND" = wikidata ]; then
+    WIKIBASE="$(scripts/wikibase-source.sh)" || fail "Wikibase could not be had"
+    mounts+=(-v "$WIKIBASE:/var/www/html/extensions/Wikibase:ro")
+  fi
   STARTED=1
   docker run -d --rm --name "$NAME" --network none "${mounts[@]}" "$IMAGE" sleep infinity > /dev/null ||
     fail "the container could not be started"
@@ -225,6 +244,7 @@ start() {
     fail "the wiki could not be installed"
   case "$COMMAND" in
     names) with_functions && with_names ;;
+    wikidata) with_functions && with_wikidata ;;
     expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   case "$COMMAND" in
@@ -320,6 +340,35 @@ END
     fail "the wiki could not be set up"
 }
 
+# Makes the wiki one that has items and one that takes from them, with the settings of Wikimedia's wikis
+# that change what a page gets (https://noc.wikimedia.org/conf/InitialiseSettings.php.txt).
+with_wikidata() {
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+foreach ( [ 'ITEM', 'ITEM_TALK', 'PROPERTY', 'PROPERTY_TALK' ] as $n => $one ) {
+	define( "WB_NS_$one", 120 + $n );
+}
+wfLoadExtension( 'WikibaseRepository', "$IP/extensions/Wikibase/extension-repo.json" );
+wfLoadExtension( 'WikibaseClient', "$IP/extensions/Wikibase/extension-client.json" );
+$wgWBRepoSettings['entitySources'] = [ 'local' => [
+	'entityNamespaces' => [ 'item' => WB_NS_ITEM, 'property' => WB_NS_PROPERTY ],
+	'repoDatabase' => false,
+	// Units and calendars are named so in the values.
+	'baseUri' => 'http://www.wikidata.org/entity/',
+	'rdfNodeNamespacePrefix' => 'wd', 'rdfPredicateNamespacePrefix' => '', 'interwikiPrefix' => '',
+] ];
+$wgWBRepoSettings['enableMulLanguageCode'] = $wgWBClientSettings['enableMulLanguageCode'] = true;
+$wgWBRepoSettings['siteLinkGroups'] = [ 'wikipedia' ];
+$wgWBClientSettings['siteGlobalID'] = "{$wgLanguageCode}wiki";
+$wgWBClientSettings['siteGroup'] = 'wikipedia';
+$wgWBClientSettings['entityAccessLimit'] = 500;
+END
+    fail "the wiki could not be set up"
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php update --quick \
+    --skip-external-dependencies > /dev/null || fail "the tables for items could not be made"
+  docker cp -q docker/wikitext/Items.php "$NAME:/tmp/Items.php" ||
+    fail "Items.php could not be copied into the container"
+}
+
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
   docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" \
@@ -360,7 +409,7 @@ publish() {
 trees_or_links() {
   local expected
   if [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] || [ "$COMMAND" = names ] ||
-    [ "$COMMAND" = api ]; then
+    [ "$COMMAND" = api ] || [ "$COMMAND" = wikidata ]; then
     # The first line of a file of answers is the site, which is asked for anew.
     { grep -v '^{"query":{' "$IN" || true; } > "$WORK/pages"
     IN="$WORK/pages"
@@ -377,9 +426,20 @@ trees_or_links() {
     truth names-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
   elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
-    [ "$COMMAND" = api ]; then
+    [ "$COMMAND" = api ] || [ "$COMMAND" = wikidata ]; then
+    if [ "$COMMAND" = wikidata ]; then
+      { grep '^{"entities":' "$IN" || true; } | docker exec -i -w /var/www/html "$NAME" \
+        php -d memory_limit=4G maintenance/run.php /tmp/Items.php >&2 ||
+        fail "the items could not be saved"
+      { grep -v '^{"entities":' "$IN" || true; } > "$WORK/asked"
+    fi
     truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
+    if [ "$COMMAND" = wikidata ]; then
+      # The items stay in the file, so that it can be asked about again.
+      grep '^{"entities":' "$IN" >> "$WORK/out" || fail "the items could not be written"
+      IN="$WORK/asked"
+    fi
   fi
   if [ "$COMMAND" = api ]; then
     { grep '^{"saved":' "$IN" || true; } | truth save 0 1 > "$WORK/asked" ||
