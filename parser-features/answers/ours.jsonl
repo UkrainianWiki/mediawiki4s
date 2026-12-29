@@ -432,7 +432,7 @@
 {"id":"call-pagesize-2","same":false,"given":{"text":"{{РОЗМІР:Немає такої|R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
 {"id":"call-pagesize-3","same":false,"given":{"text":"{{PAGESIZE:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
 {"id":"call-pendingchangelevel-1","problems":["NoVariable:pendingchangelevel"]}
-{"id":"call-property-1","problems":["NoFunction:property"]}
+{"id":"call-property-1","problems":[]}
 {"id":"call-protectionexpiry-1","same":false,"given":{"text":"{{PROTECTIONEXPIRY:edit}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionexpiry"]}
 {"id":"call-protectionexpiry-2","same":false,"given":{"text":"{{PROTECTIONEXPIRY:edit|Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionexpiry"]}
 {"id":"call-protectionexpiry-3","same":false,"given":{"text":"[[:Шаблон:PROTECTIONEXPIRY]]{{PROTECTIONEXPIRY:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionexpiry"]}
@@ -505,7 +505,7 @@
 {"id":"call-speciale-1","same":false,"given":{"text":"{{#speciale:Recent changes}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:speciale"]}
 {"id":"call-speciale-2","same":false,"given":{"text":"{{#speciale:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:speciale"]}
 {"id":"call-speciale-3","same":false,"given":{"text":"{{#speciale:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:speciale"]}
-{"id":"call-statements-1","problems":["NoFunction:statements"]}
+{"id":"call-statements-1","problems":[]}
 {"id":"call-stylepath-1","same":false,"given":{"text":"{{STYLEPATH}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:stylepath"]}
 {"id":"call-stylepath-2","same":false,"given":{"text":"а{{ШЛЯХ_ДО_СТИЛЮ}}б","defaultSort":null,"displayTitle":null},"problems":["NoVariable:stylepath"]}
 {"id":"call-stylepath-3","same":false,"given":{"text":"{{ STYLEPATH\n}}|{{ШЛЯХ_ДО_СТИЛЮ}}{{STYLEPATH}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:stylepath"]}
@@ -618,7 +618,7 @@
 {"id":"call-userlanguage-2","same":false,"given":{"text":"а{{USERLANGUAGE}}б","defaultSort":null,"displayTitle":null},"problems":["NoVariable:userlanguage"]}
 {"id":"call-userlanguage-3","same":false,"given":{"text":"{{ USERLANGUAGE\n}}|{{USERLANGUAGE}}{{USERLANGUAGE}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:userlanguage"]}
 {"id":"call-userlanguage-4","same":true,"problems":[]}
-{"id":"call-wbreponame-1","problems":["NoVariable:wbreponame"]}
+{"id":"call-wbreponame-1","problems":[]}
 {"id":"switch-archivedtalk-1","stays":true,"problems":[]}
 {"id":"switch-disambiguation-1","stays":true,"problems":[]}
 {"id":"switch-expectedUnconnectedPage-1","stays":true,"problems":[]}

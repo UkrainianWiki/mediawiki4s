@@ -238,8 +238,14 @@ class ByParsoid(unittest.TestCase):
         case = asked("a", 0)
         found = make.by_parsoid([case], [{**case, "judged": False}], set())
         self.assertEqual(found, {})
-        self.assertEqual((make.classic({"parsoid": None}), make.parsoid({"parsoid": None})),
-                         ("lacks it", "lacks it"))
+        self.assertEqual(self.judges(cases=0), ("lacks it", "lacks it"))
+
+    def judges(self, cases):
+        found = {"parsoid": None, "cases": cases}
+        return make.classic(found), make.parsoid(found)
+
+    def test_a_name_that_only_the_judge_of_our_tests_has(self):
+        self.assertEqual(self.judges(cases=1), ("judge", "not measured"))
 
     def test_answers_to_other_cases_are_refused(self):
         with self.assertRaisesRegex(make.Refused, "ask MediaWiki"):
@@ -312,6 +318,51 @@ class Documents(unittest.TestCase):
         for part in [told["asked"], told["mediawiki"], *told["wikis_have"], "Parsoid",
                      *(one["name"] for one in told["extensions"])]:
             self.assertIn(part, page)
+
+    def test_the_gaps_stand_by_their_use(self):
+        made = make.documents()
+        told = json.loads(made["parser-features.json"])
+        self.assertLessEqual(set(told["use"]), set(told["counted"]))
+        gaps = made["parser-features.md"].split("## Gaps")[1].split("## By language")[0]
+        table, by_wiki = gaps.split("### The most used gaps of each wiki")
+        names = [line.split("`")[1] for line in table.splitlines() if line.startswith("| `")]
+        self.assertEqual(names[0], "indicator")
+        in_part = table.split("### Right in part")[1]
+        self.assertIn("| `mw.wikibase` | Lua library |", in_part)
+        self.assertIn("| `invoke` |", in_part)
+        self.assertNotIn("| `math` |", in_part)
+        self.assertNotIn("mw.ext.data", names)
+        lacked = {r["name"] for r in told["names"] if r["state"] != "yes"}
+        self.assertEqual(lacked - set(names), set())
+        for wiki, count in told["use"].items():
+            self.assertIn(f"| {wiki} | {count['pages']:,} |", by_wiki)
+
+    def test_a_library_has_its_state_from_the_pages_that_read_it(self):
+        counts = {"firstwiki": {"names": {("library", name): {} for name in
+                                          ("mw.ext.data", "mw.x", "mw.y")}}}
+        saved = [{"kind": "library", "name": "mw.x", "same": 4, "told": 1, "silent": ["x-1"],
+                  "problems": ["NoLanguage:zh"]}]
+        found = {r["name"]: r for r in make.libraries(counts, saved)}
+        self.assertEqual({name: r["state"] for name, r in found.items()},
+                         {"mw.ext.data": "yes", "mw.x": "partly", "mw.y": "no, says so"})
+        self.assertEqual(make.short(found["mw.x"]), "partly 4/6, **silent**")
+        self.assertEqual(found["mw.y"]["problems"], ["NoLuaLibrary:mw.y"])
+
+    def test_a_tag_and_a_function_of_one_name_have_wikis_of_their_own(self):
+        also = {"tag x": ["a"], "call x": ["b"]}
+        self.assertEqual(make.names_with([("tag", "x"), ("call", "x")], also),
+                         "`x` (also a), `x` (also b)")
+
+    def test_a_name_that_only_scans_have_is_not_used_on_the_wiki(self):
+        counts = {"a": {"names": {("call", "x"): {"all": 0, "scans": 5}}},
+                  "b": {"names": {("call", "x"): {"all": 1, "scans": 0}}}}
+        self.assertEqual(make.used_on({"kind": "call", "name": "x"}, counts), "1")
+
+    def test_a_wiki_that_is_still_to_be_counted_is_told(self):
+        left = make.to_come({"a": "Wikipedias", "b": "Wikisources"}, {"a": {}})
+        self.assertIn("1 of 2", left)
+        self.assertIn("b", left)
+        self.assertNotIn("still", make.to_come({"a": "Wikipedias"}, {"a": {}}))
 
     def test_a_bar_in_a_cell_does_not_end_it(self):
         self.assertEqual(make.cell("a|b"), "a\\|b")

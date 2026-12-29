@@ -1,34 +1,34 @@
-wiki	host	project	counted	kept_for_our_tools	reason
-ukwiki	uk.wikipedia.org	Wikipedias	yes	yes	our own tools work there
-enwiki	en.wikipedia.org	Wikipedias	yes	no	scale
-dewiki	de.wikipedia.org	Wikipedias	yes	no	scale
-hewiki	he.wikipedia.org	Wikipedias	yes	no	right to left
-arwiki	ar.wikipedia.org	Wikipedias	yes	no	right to left
-fawiki	fa.wikipedia.org	Wikipedias	yes	no	right to left, with digits of its own
-jawiki	ja.wikipedia.org	Wikipedias	yes	no	no spaces between words
-zhwiki	zh.wikipedia.org	Wikipedias	yes	no	no spaces between words; conversion between scripts, with many variants
-hiwiki	hi.wikipedia.org	Wikipedias	yes	no	combining letters
-bnwiki	bn.wikipedia.org	Wikipedias	yes	no	digits of its own
-thwiki	th.wikipedia.org	Wikipedias	yes	no	no spaces between words
-srwiki	sr.wikipedia.org	Wikipedias	yes	no	conversion between Cyrillic and Latin
-trwiki	tr.wikipedia.org	Wikipedias	yes	no	dotted and dotless i
-kawiki	ka.wikipedia.org	Wikipedias	yes	no	capital letters that no title begins with
-crhwiki	crh.wikipedia.org	Wikipedias	yes	no	the owner's wish: the letters of Turkish, and conversion between Cyrillic and Latin, on a very small wiki
-ukwiktionary	uk.wiktionary.org	Wiktionaries	yes	yes	our own tools work there
-plwiktionary	pl.wiktionary.org	Wiktionaries	yes	no	much Lua
-jawiktionary	ja.wiktionary.org	Wiktionaries	yes	no	much Lua
-dewiktionary	de.wiktionary.org	Wiktionaries	yes	no	much Lua
-zhwiktionary	zh.wiktionary.org	Wiktionaries	yes	no	much Lua
-frwiktionary	fr.wiktionary.org	Wiktionaries	yes	no	much Lua
-enwiktionary	en.wiktionary.org	Wiktionaries	yes	no	much Lua
-ukwikisource	uk.wikisource.org	Wikisources	yes	yes	our own tools work there
-arwikisource	ar.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them
-bnwikisource	bn.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them
-hewikisource	he.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them
-dewikisource	de.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them
-frwikisource	fr.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them
-enwikisource	en.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them
-enwikivoyage	en.wikivoyage.org	Wikivoyage	yes	no	maps and listings
-commonswiki	commons.wikimedia.org	Other projects	no	no	names alone: files
-wikidatawiki	www.wikidata.org	Other projects	no	no	names alone: items
-mediawikiwiki	www.mediawiki.org	Other projects	no	no	names alone: extensions on trial
+wiki	host	project	counted	kept_for_our_tools	reason	case
+ukwiki	uk.wikipedia.org	Wikipedias	yes	yes	our own tools work there	-
+enwiki	en.wikipedia.org	Wikipedias	yes	no	scale	-
+dewiki	de.wikipedia.org	Wikipedias	yes	no	scale	-
+hewiki	he.wikipedia.org	Wikipedias	yes	no	right to left	call-directionmark-1
+arwiki	ar.wikipedia.org	Wikipedias	yes	no	right to left	call-directionmark-1
+fawiki	fa.wikipedia.org	Wikipedias	yes	no	right to left, with digits of its own	call-formatnum-1
+jawiki	ja.wikipedia.org	Wikipedias	yes	no	no spaces between words	none yet
+zhwiki	zh.wikipedia.org	Wikipedias	yes	no	no spaces between words; conversion between scripts, with many variants	switch-notitleconvert-1
+hiwiki	hi.wikipedia.org	Wikipedias	yes	no	combining letters	none yet
+bnwiki	bn.wikipedia.org	Wikipedias	yes	no	digits of its own	call-formatnum-1
+thwiki	th.wikipedia.org	Wikipedias	yes	no	no spaces between words	none yet
+srwiki	sr.wikipedia.org	Wikipedias	yes	no	conversion between Cyrillic and Latin	switch-notitleconvert-3
+trwiki	tr.wikipedia.org	Wikipedias	yes	no	dotted and dotless i	call-ucfirst-1
+kawiki	ka.wikipedia.org	Wikipedias	yes	no	capital letters that no title begins with	call-ucfirst-6
+crhwiki	crh.wikipedia.org	Wikipedias	yes	no	the owner's wish: the letters of Turkish, and conversion between Cyrillic and Latin, on a very small wiki	switch-notitleconvert-5
+ukwiktionary	uk.wiktionary.org	Wiktionaries	yes	yes	our own tools work there	-
+plwiktionary	pl.wiktionary.org	Wiktionaries	yes	no	much Lua	-
+jawiktionary	ja.wiktionary.org	Wiktionaries	yes	no	much Lua	-
+dewiktionary	de.wiktionary.org	Wiktionaries	yes	no	much Lua	-
+zhwiktionary	zh.wiktionary.org	Wiktionaries	yes	no	much Lua	-
+frwiktionary	fr.wiktionary.org	Wiktionaries	yes	no	much Lua	-
+enwiktionary	en.wiktionary.org	Wiktionaries	yes	no	much Lua	-
+ukwikisource	uk.wikisource.org	Wikisources	yes	yes	our own tools work there	-
+arwikisource	ar.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them	-
+bnwikisource	bn.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them	-
+hewikisource	he.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them	-
+dewikisource	de.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them	-
+frwikisource	fr.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them	-
+enwikisource	en.wikisource.org	Wikisources	yes	no	scanned pages, and texts transcluded from them	-
+enwikivoyage	en.wikivoyage.org	Wikivoyage	yes	no	maps and listings	-
+commonswiki	commons.wikimedia.org	Other projects	no	no	names alone: files	-
+wikidatawiki	www.wikidata.org	Other projects	no	no	names alone: items	-
+mediawikiwiki	www.mediawiki.org	Other projects	no	no	names alone: extensions on trial	-

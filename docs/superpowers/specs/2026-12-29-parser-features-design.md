@@ -1,6 +1,6 @@
 # Which wikitext parser supports what: a table made by running them
 
-Status: approved by the owner, 2026-12-29, with [the decisions](#decided) at the end. Nothing of it is built yet, and no parser was run for it. Step 1 has
+Status: approved by the owner, 2026-12-29, with [the decisions](#decided) at the end. Step 1 is done ([the page](../../parser-features.md)); no other parser was run yet. It had
 [its plan](../plans/2026-12-29-parser-features-gaps.md).
 
 The counts below were made on 2026-12-29 from the image `mediawiki:1.47` (1.47.1) and from `meta=siteinfo` of eleven Wikimedia wikis (MediaWiki 1.48.0-wmf.9): the Wikipedias in
