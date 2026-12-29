@@ -26,8 +26,8 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
     wiki.site.copy(syntax = WikiSyntax.of(syntax.titles, all))
 
   /** Our answer to `line`, a case with MediaWiki's: whether it is the `same`, and what was `given`
-    * where it is not; only our problems for a name that MediaWiki does not have. A case that throws
-    * has `failed` in place of all that.
+    * where it is not; only our problems for a name that MediaWiki does not have, and that a switch
+    * of that kind `stays` in the text. A case that throws has `failed` in place of all that.
     */
   def of(line: ujson.Value): ujson.Obj =
     val answer = ujson.Obj("id" -> line("id"))
@@ -39,6 +39,8 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
         val isSame = given_ == line("given")
         answer("same") = isSame
         if !isSame then answer("given") = given_
+      else if line("kind").str == "switch" && given_("html").str.contains(line("text").str) then
+        answer("stays") = true
       answer("problems") = ujson.Arr.from(problems.map(OurAnswers.told).distinct)
     catch case NonFatal(thrown) => answer("failed") = thrown.toString
     answer
@@ -68,7 +70,13 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
         val shown = renderer
         val made = shown.render(title, page.text, wiki.at, PageState.Unsaved)
         val html = shown.viewed(made, PageView.Default.copy(wrapper = None))
-        (ujson.Obj("html" -> html, "switches" -> made.switches.toVector.sorted), made.problems)
+        val shownTitle = made.displayTitle.getOrElse(Escaping.htmlWithApostrophe(page.title))
+        val given_ = ujson.Obj(
+          "html" -> html,
+          "title" -> shownTitle,
+          "switches" -> made.switches.toVector.sorted
+        )
+        (given_, made.problems)
       case other => throw IllegalArgumentException(s"no such view of a page: $other")
 
   private def orNull(text: Option[String]): ujson.Value = text.fold(ujson.Null)(ujson.Str(_))

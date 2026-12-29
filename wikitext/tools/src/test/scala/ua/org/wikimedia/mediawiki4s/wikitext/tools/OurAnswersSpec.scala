@@ -16,7 +16,7 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
       Set.empty,
       Map("property" -> Set(MarkupWords.Word("#property", caseSensitive = false))),
       Map.empty,
-      Map.empty,
+      Map("disambiguation" -> Set(MarkupWords.Word("__DISAMBIG__", caseSensitive = false))),
       Vector.empty
     )
   )
@@ -73,7 +73,15 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
     val html = ujson.Obj("html" -> "<pre>a</pre>")
     ours.of(line("pre", "<pre>a</pre>", html, "html", "tag"))("same") shouldBe ujson.True
     val viewed = ours.of(line("notoc", "__NOTOC__", ujson.Obj(), "view", "switch"))
-    viewed("given") shouldBe ujson.Obj("html" -> "", "switches" -> ujson.Arr("notoc"))
+    viewed("given") shouldBe
+      ujson.Obj("html" -> "", "title" -> "Zz", "switches" -> ujson.Arr("notoc"))
+    val named = ours.of(line("notoc", "{{DISPLAYTITLE:zz}}", ujson.Obj(), "view", "switch"))
+    named("given")("title") shouldBe ujson.Str("zz")
+  }
+
+  it should "tell that a switch without a judge stays in the text" in {
+    ours.of(line("disambiguation", "__DISAMBIG__", ujson.Null, "view", "switch")) shouldBe
+      ujson.Obj("id" -> "a-1", "stays" -> true, "problems" -> ujson.Arr())
   }
 
   it should "tell a case that throws, and go on" in {

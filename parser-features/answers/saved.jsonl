@@ -67,6 +67,8 @@
 {"from":"pictures","kind":"tag","name":"nowiki","same":6,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"tag","name":"ref","same":3,"told":0,"silent":[],"problems":[]}
+{"from":"pictures by modules","kind":"call","name":"invoke","same":24,"told":0,"silent":[],"problems":[]}
+{"from":"pictures by modules","kind":"tag","name":"gallery","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"gallery","same":2,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}

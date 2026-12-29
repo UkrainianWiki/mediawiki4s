@@ -8,7 +8,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{MarkupUse, WikiSyntax, Wikitext}
 
 /** How many saved pages of a module's tests call the name `name` and no other: those that come out
   * as MediaWiki has them, those that do not and `told` so, the ids of the `silent` ones, and the
-  * `problems` that were told.
+  * `problems` that were told. A page for which we tell that we lack the name is `told`, even when
+  * MediaWiki leaves the call as we do.
   *
   * @param from
   *   which pages
@@ -35,6 +36,26 @@ final case class SavedCount(
     "problems" -> problems
   )
 
+/** The other pages: those that call several names or none.
+  *
+  * @param pages
+  *   how many pages there are in all, those counted for a name too
+  * @param silent
+  *   the ids of those that differ from MediaWiki's while no problem is told
+  */
+final case class LeftOut(from: String, pages: Int, same: Int, told: Int, silent: Vector[String]):
+
+  def toJson: ujson.Obj = ujson.Obj(
+    "from" -> from,
+    "pages" -> pages,
+    "same" -> same,
+    "told" -> told,
+    "silent" -> silent
+  )
+
+/** The saved pages of one kind: what they tell of each name, and those that tell of none. */
+final case class Saved(counts: Vector[SavedCount], others: LeftOut)
+
 /** The pages that the tests of our modules compare with MediaWiki's answers, as cases for the names
   * that they call. A page counts only when it calls one name, so that a wrong answer is never put
   * down to another.
@@ -49,19 +70,21 @@ object SavedCases:
       problems: Vector[Problem]
   )
 
-  def all: Vector[SavedCount] =
-    counted("expansions", Answers.saved) ++
-      counted("expansions in English", Answers.savedInEnglish) ++
-      modules ++
-      Vector(
-        "pages" -> HtmlCases.saved,
-        "footnotes" -> HtmlCases.footnotes,
-        "pictures" -> HtmlCases.pictures,
-        "styles" -> HtmlCases.styles
-      ).flatMap(counted(_, _))
+  def all: Vector[Saved] =
+    Vector(
+      of("expansions", Answers.saved),
+      of("expansions in English", Answers.savedInEnglish),
+      modules
+    ) ++ Vector(
+      "pages" -> HtmlCases.saved,
+      "footnotes" -> HtmlCases.footnotes,
+      "pictures" -> HtmlCases.pictures,
+      "pictures by modules" -> HtmlCases.moduleFiles,
+      "styles" -> HtmlCases.styles
+    ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */
-  def counted(from: String, wiki: Answers): Vector[SavedCount] =
+  def of(from: String, wiki: Answers): Saved =
     val seen = wiki.pages.map: answer =>
       val compared = Compared.of(answer, wiki, LuaModules())
       val uses = usesOf(answer.page, compared.ours.used, wiki.site.syntax)
@@ -73,7 +96,7 @@ object SavedCases:
       )
     byName(from, seen)
 
-  private def modules: Vector[SavedCount] =
+  private def modules: Saved =
     val wiki = SavedModules.answers
     val seen = wiki.pages.map: answer =>
       val ours = Compared.of(answer, wiki, LuaModules()).ours
@@ -85,7 +108,7 @@ object SavedCases:
       )
     byName("modules", seen)
 
-  private def counted(from: String, cases: HtmlCases): Vector[SavedCount] =
+  private def of(from: String, cases: HtmlCases): Saved =
     val seen = cases.pages.map: one =>
       val ours = cases.ours(one.page, one.hasMagicLinks, one.references, one.styles)
       Seen(
@@ -109,21 +132,37 @@ object SavedCases:
       .map(text => Wikitext.parseTranscluded(text, syntax).markupUsed(switches))
     templates.foldLeft(Wikitext.parse(page.text, syntax).markupUsed(switches))(_ ++ _)
 
-  private def byName(from: String, seen: Vector[Seen]): Vector[SavedCount] =
-    val alone = for
-      one <- seen
-      (kind, name) <- only(one.uses)
-    yield (kind, name) -> one
-    alone
+  private def byName(from: String, seen: Vector[Seen]): Saved =
+    val (others, alone) = seen.partitionMap: one =>
+      only(one.uses).map(_ -> one).toRight(one)
+    val counts = alone
       .groupMap((called, _) => called)((_, one) => one)
       .toVector
       .sortBy((called, _) => called)
       .map:
         case ((kind, name), pages) =>
-          val (same, others) = pages.partition(_.isSame)
-          val (told, silent) = others.partition(_.problems.nonEmpty)
+          val (same, told, silent) =
+            split(pages, page => page.isSame && !page.problems.exists(isLack(_, name)))
           val problems = told.flatMap(_.problems).map(OurAnswers.told).distinct.sorted
           SavedCount(from, kind, name, same.size, told.size, silent.map(_.id), problems)
+    val (same, told, silent) = split(others, _.isSame)
+    Saved(counts, LeftOut(from, seen.size, same.size, told.size, silent.map(_.id)))
+
+  /** Those of `pages` that are right, those that differ and tell a problem, and the silent ones. */
+  private def split(
+      pages: Vector[Seen],
+      isRight: Seen => Boolean
+  ): (Vector[Seen], Vector[Seen], Vector[Seen]) =
+    val (same, others) = pages.partition(isRight)
+    val (told, silent) = others.partition(_.problems.nonEmpty)
+    (same, told, silent)
+
+  /** Whether `problem` tells that we lack `name` itself: MediaWiki may leave its call as we do. */
+  private def isLack(problem: Problem, name: String): Boolean = problem.kind match
+    case Problem.Kind.NoFunction(lacked) => lacked == name
+    case Problem.Kind.NoVariable(lacked) => lacked == name
+    case Problem.Kind.NoTag(lacked)      => lacked == name
+    case _                               => false
 
   /** The one name of `uses`, `None` when there are others or none. */
   private def only(uses: MarkupUse): Option[(String, String)] =

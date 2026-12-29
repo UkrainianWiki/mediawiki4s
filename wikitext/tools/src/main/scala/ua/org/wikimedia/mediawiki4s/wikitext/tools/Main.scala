@@ -10,7 +10,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
 
 /** `answers {folder}`: writes our answers beside MediaWiki's, in `answers` of the folder
   * `parser-features`: `ours.jsonl` to the cases for names, `ours-languages.jsonl` to those for
-  * languages, and `saved.jsonl`, what the saved pages of our modules' tests tell of a name.
+  * languages, `saved.jsonl`, what the saved pages of our modules' tests tell of a name, and
+  * `saved-others.jsonl`, how many of them tell of none.
   */
 object Main:
 
@@ -32,11 +33,13 @@ object Main:
   def written(folder: Path): Vector[(String, Vector[String])] =
     val words = WikiWords.in(folder.resolve("siteinfo"))
     val answers = folder.resolve(Answered)
+    val saved = SavedCases.all
     Vector(
       "ours.jsonl" -> answersTo(answers.resolve(MediaWiki), words).map(ujson.write(_)),
       "ours-languages.jsonl" -> languagesIn(answers.resolve(Languages))
         .flatMap(inLanguage(_, words)),
-      "saved.jsonl" -> SavedCases.all.map(one => ujson.write(one.toJson))
+      "saved.jsonl" -> saved.flatMap(_.counts).map(one => ujson.write(one.toJson)),
+      "saved-others.jsonl" -> saved.map(one => ujson.write(one.others.toJson))
     )
 
   private def inLanguage(file: Path, words: MarkupWords): Vector[String] =

@@ -11,7 +11,7 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
     Answer(PageCase("a-1", "Zz", text, pages.toMap), expanded, None, None)
 
   private def counted(answers: Answer*): Vector[SavedCount] =
-    SavedCases.counted("made up", Answers.saved.copy(pages = answers.toVector))
+    SavedCases.of("made up", Answers.saved.copy(pages = answers.toVector)).counts
 
   "SavedCases" should "count a page for the one name that it calls" in {
     counted(page("{{uc:b}}", "B"), page("a", "a"), page("{{uc:c}}", "D")) shouldBe
@@ -57,6 +57,29 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
       )
   }
 
+  it should "never count a page as right while we tell that we lack the name" in {
+    val one = counted(page("{{PAGESINCATEGORY:A}}", "{{PAGESINCATEGORY:A}}")).head
+    (one.same, one.told, one.silent) shouldBe (0, 1, Vector.empty)
+  }
+
+  it should "tell how many pages it leaves out, and which of them differ" in {
+    val two = "{{uc:{{lc:b}}}}"
+    val left = Answers.saved.copy(pages =
+      Vector(
+        page("{{uc:b}}", "C"),
+        page(two, "B"),
+        page(two, "C").copy(page = PageCase("a-2", "Zz", two, Map.empty)),
+        page("{{PAGESINCATEGORY:{{lc:b}}}}", "x"),
+        page("a", "a")
+      )
+    )
+    SavedCases.of("made up", left).others shouldBe
+      LeftOut("made up", pages = 5, same = 2, told = 1, silent = Vector("a-2"))
+  }
+
   it should "count hundreds of the pages that the modules' tests have" in {
-    SavedCases.all.map(one => one.same + one.told + one.silent.size).sum should be > 1000
+    SavedCases.all
+      .flatMap(_.counts)
+      .map(one => one.same + one.told + one.silent.size)
+      .sum should be > 1000
   }
