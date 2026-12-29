@@ -14,10 +14,14 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
+
 HERE = pathlib.Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
 ANSWERS = HERE / "answers"
 MEDIAWIKI = "mediawiki-1.47.jsonl"
+PARSERS = "parsers-1.47.jsonl"
 
 # With fewer cases nothing is said of a name.
 FEWEST_CASES = 3
@@ -116,6 +120,7 @@ def notes_of(rows, names, others=()):
     """What a person has to say of a name, by its kind and name, or of a `page` of our tests that
     differs silently."""
     known = {(row["kind"], row["name"]) for row in names}
+    known |= {(f"parsoid {kind}", name) for kind, name in known}
     known |= {("page", page) for one in others for page in one["silent"]}
     notes = {(kind, name): note for kind, name, note in rows}
     unknown = [name for kind, name in notes if (kind, name) not in known]
@@ -173,6 +178,34 @@ def state(row, mine, counts):
             "stays": stays}
 
 
+def by_parsoid(cases, shown, judged):
+    """For each name how Parsoid's page is beside that of the classic parser, from the `cases` and
+    `shown`, the page of each by both parsers. `judged` are the names that MediaWiki has."""
+    by_id = {one["id"]: one for one in shown}
+    if len(by_id) != len(shown) or by_id.keys() != {case["id"] for case in cases}:
+        raise Refused(f"{PARSERS} does not have the cases as they are now: ask MediaWiki")
+    found = {}
+    for case in cases:
+        one = by_id[case["id"]]
+        is_judged = (case["kind"], case["name"]) in judged
+        if one.get("judged", True) != is_judged:
+            raise Refused(f"{case['id']}: {PARSERS} and {MEDIAWIKI} are of two wikis")
+        if not is_judged:
+            continue
+        mine = found.setdefault((case["kind"], case["name"]),
+                                {"state": SAME, "cases": 0, "same_text": [], "differs": []})
+        mine["cases"] += 1
+        how = compared_html(one["classic"], one["parsoid"])
+        if how != SAME:
+            mine["same_text" if how == SAME_TEXT else "differs"].append(case["id"])
+    missing = judged - found.keys()
+    if missing:
+        raise Refused(f"no page of both parsers has {min(missing)[1]}: add a case")
+    for mine in found.values():
+        mine["state"] = DIFFERS if mine["differs"] else SAME_TEXT if mine["same_text"] else SAME
+    return found
+
+
 def with_languages(cases, ours, cases_by_language, ours_by_language):
     """The cases and our answers with those of the languages that count, `uk/{id}`."""
     cases = [*cases, *({**case, "id": f"{language}/{case['id']}"}
@@ -224,6 +257,20 @@ def short(found):
     return f"{text}, **silent**" if found["silent"] else text
 
 
+def classic(row):
+    """The cell of the classic parser: the judge, where it has the name."""
+    return "judge" if row["parsoid"] else "lacks it"
+
+
+def parsoid(row):
+    """The cell of Parsoid, compared with the classic parser."""
+    found = row["parsoid"]
+    if found is None:
+        return "lacks it"
+    unlike = len(found["differs"]) or len(found["same_text"])
+    return f"{found['state']} {unlike}/{found['cases']}" if unlike else found["state"]
+
+
 def reasons(row):
     return ", ".join(map(code, row["problems"])) or "–"
 
@@ -241,7 +288,12 @@ def measured(about):
         f"- **The judge** is {about['mediawiki']} in a container without network, set up by "
         "[wikitext-truth.sh](../scripts/wikitext-truth.sh). It is older than the wikis' own, so a "
         "name may do something newer there.",
-        "- **It is MediaWiki's classic parser**, not Parsoid, whose HTML is another.",
+        "- **MediaWiki has two parsers**, and each has its column. **Classic** is the judge: our "
+        "modules make its HTML, and the API's `parse` gives it on Wikimedia's wikis unless asked "
+        "otherwise. **Parsoid** is the default for pages since 1.47, and what [most readers of "
+        "Wikimedia's wikis](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates) "
+        "get. Its page of each made-up case is compared with the classic one, in the same wiki. "
+        "Ours is not compared with Parsoid's.",
         f"- **Its extensions:** {extensions}. They are those of MediaWiki's image but for three, "
         f"each at a commit of its branch REL1_47: {commits}. The image has an older Scribunto, and "
         "no cldr and no JsonConfig.",
@@ -332,6 +384,21 @@ def page(rows, by_language, about, others, notes):
         "\n".join(measured(about)),
         "### The pages of our tests",
         *how_saved(others),
+        "## Where MediaWiki's two parsers differ",
+        "**same**: the same elements with the same attributes, and the same text. **same text** "
+        "*n/m*: in n of m cases only the elements or attributes are others. **differs** *n/m*: in "
+        "n of m cases the text is. Left out are spaces and what Parsoid writes for editors and "
+        "scripts (`data-mw`, `typeof`, `about`, `rel`, its own ids, sections and `<meta>`), and "
+        "an address counts by the page that it leads to. So \"same\" does not mean that a script "
+        "for the one HTML works with the other. The cases are about names: the parsers differ "
+        "more in [syntax](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Known_Issues), "
+        "which this page does not have yet.",
+        table(["Name", "Parsoid", "Cases", "Why"], [
+            [code(row["name"]), parsoid(row),
+             ", ".join(map(code, row["parsoid"]["differs"] + row["parsoid"]["same_text"])),
+             cell(notes.get((f"parsoid {row['kind']}", row["name"]), "–"))]
+            for row in rows if row["parsoid"] and row["parsoid"]["state"] != SAME])
+        if any(row["parsoid"] and row["parsoid"]["state"] != SAME for row in rows) else "Nowhere.",
         "## Silent differences",
         table(["Name", "State", "Cases", "Why"], [
             [code(row["name"]), short(row), ", ".join(map(code, row["silent"])), note(row)]
@@ -365,8 +432,10 @@ def page(rows, by_language, about, others, notes):
         "## All names",
     ]
     for group, some in groups.items():
-        parts += [f"### {group}", table(["Name", "Wikis", "State"], [
-            [code(row["name"]), str(len(row["wikis"])), short(row)] for row in some])]
+        parts += [f"### {group}", table(
+            ["Name", "Wikis", "MediaWiki, classic", "MediaWiki, Parsoid", "Ours, as classic"],
+            [[code(row["name"]), str(len(row["wikis"])), classic(row), parsoid(row), short(row)]
+             for row in some])]
     return "\n\n".join(parts) + "\n"
 
 
@@ -401,6 +470,11 @@ def documents():
     ours_in_languages = lines(ANSWERS / "ours-languages.jsonl")
     rows = states(names, *with_languages(cases, lines(ANSWERS / "ours.jsonl"), in_languages,
                                          ours_in_languages), lines(ANSWERS / "saved.jsonl"))
+    known = {(row["kind"], row["name"]) for row in names}
+    judged = {(kind, name) for kind, some in site["judged"].items() for name in some} & known
+    for_both = [*lines(HERE / "cases" / "names.jsonl"), *lines(HERE / "cases" / "parsers.jsonl")]
+    beside = by_parsoid(for_both, lines(ANSWERS / PARSERS)[1:], judged)
+    rows = [{**row, "parsoid": beside.get((row["kind"], row["name"]))} for row in rows]
     by_language = languages(in_languages, ours_in_languages)
     others = lines(ANSWERS / "saved-others.jsonl")
     wikis = [json.loads(file.read_text(encoding="utf-8"))["query"]["general"]["generator"]

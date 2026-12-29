@@ -39,6 +39,10 @@
 #                                 the image that bring names, and the content language given, `uk`
 #                                 without one; the first line tells of the wiki, with its
 #                                 "extensions" and "judged", the names that it has
+#   parsers {in.jsonl} {out.jsonl}
+#                                 from the same lines to {"id","classic","parsoid"}, the HTML of the
+#                                 page by each of MediaWiki's two parsers, or {"id","judged":false}
+#                                 for a name that this wiki lacks; the first line is that of names
 #   api {in.jsonl} {out.jsonl} [en]
 #                                 from lines {"id","query"} to the same with "answer", what the
 #                                 wiki's API answers to that query string, and "error", the code in
@@ -92,6 +96,7 @@ usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh expand|html|boxes|api {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
+  echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
@@ -117,7 +122,12 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH=""
+# The wiki of the mode names, where each page is shown by both parsers.
+if [ "$COMMAND" = parsers ]; then
+  COMMAND=names BY_BOTH=1
+  if [ "$#" -ne 3 ]; then usage; fi
+fi
 case "$COMMAND" in
   expand | html | boxes | api | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
@@ -311,7 +321,7 @@ END
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
   docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" \
-    -e "COMMITS=${COMMITS:-}" -w /var/www/html "$NAME" \
+    -e "COMMITS=${COMMITS:-}" -e "BY_BOTH=$BY_BOTH" -w /var/www/html "$NAME" \
     php -d memory_limit=4G -d display_errors=stderr maintenance/run.php /tmp/Truth.php
 }
 

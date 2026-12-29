@@ -15,6 +15,8 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `cases/names.jsonl` | made-up pages: for a name that MediaWiki's image has as many as it needs to have three cases with the pages of our tests (`saved.jsonl`), and one for each other name | hand |
 | `cases/languages.jsonl` | pages whose answer goes by the language of the wiki | hand |
 | `answers/mediawiki-1.47.jsonl`, `answers/languages/{language}.jsonl` | MediaWiki's answers to them; the first line has the names that it has itself (`judged`) | `scripts/wikitext-truth.sh names` |
+| `cases/parsers.jsonl` | pages for the names whose cases are all pages of our tests, for `parsers-1.47.jsonl` alone | hand |
+| `answers/parsers-1.47.jsonl` | the page of each case of `names.jsonl` and `parsers.jsonl` by MediaWiki's two parsers, classic and Parsoid, which `shown.py` compares | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
@@ -36,6 +38,8 @@ A new case, or a new MediaWiki, needs its answers (Docker), then ours, then the 
 ```bash
 A=parser-features/answers
 scripts/wikitext-truth.sh names parser-features/cases/names.jsonl $A/mediawiki-1.47.jsonl
+cat parser-features/cases/{names,parsers}.jsonl > {in.jsonl}
+scripts/wikitext-truth.sh parsers {in.jsonl} $A/parsers-1.47.jsonl
 scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languages/{language}.jsonl {language}
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/make.py

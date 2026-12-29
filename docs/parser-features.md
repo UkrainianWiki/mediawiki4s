@@ -22,7 +22,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 
 - **The names** are those that 33 wikis told of themselves on 2026-12-29, with MediaWiki 1.48.0-wmf.9.
 - **The judge** is MediaWiki 1.47.1 in a container without network, set up by [wikitext-truth.sh](../scripts/wikitext-truth.sh). It is older than the wikis' own, so a name may do something newer there.
-- **It is MediaWiki's classic parser**, not Parsoid, whose HTML is another.
+- **MediaWiki has two parsers**, and each has its column. **Classic** is the judge: our modules make its HTML, and the API's `parse` gives it on Wikimedia's wikis unless asked otherwise. **Parsoid** is the default for pages since 1.47, and what [most readers of Wikimedia's wikis](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates) get. Its page of each made-up case is compared with the classic one, in the same wiki. Ours is not compared with Parsoid's.
 - **Its extensions:** CategoryTree, Cite, cldr 4.17.0, ImageMap, InputBox 0.3.0, JsonConfig 1.2.0, Math, ParserFunctions 1.6.1, Poem, Scribunto, SyntaxHighlight 2.0, TemplateData 0.2.0, TemplateStyles 1.0. They are those of MediaWiki's image but for three, each at a commit of its branch REL1_47: cldr `a9b93c495`, JsonConfig `b75e25042`, Scribunto `dd9f03d3c`. The image has an older Scribunto, and no cldr and no JsonConfig.
 - **Its settings** are MediaWiki's defaults for a Ukrainian wiki, and for footnotes those of Cite itself: a list may stand in columns, and no note gives only a part of another. Most Wikipedias have both the other way round. Six groups of notes (`lower-alpha` and its like) have labels of their own. Some of the saved pages have a list as Wikipedias show it; none of the made-up cases has.
 
@@ -36,6 +36,22 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 - such marks that a page shows as text, or has in a sort key: they are left out;
 - the number in the id of a Lua error's notice;
 - the tracking categories for errors of footnotes and styles, for missing files, for sizes of pictures with letters too many and for links of RFC, PMID and ISBN: we do not tell them.
+
+## Where MediaWiki's two parsers differ
+
+**same**: the same elements with the same attributes, and the same text. **same text** *n/m*: in n of m cases only the elements or attributes are others. **differs** *n/m*: in n of m cases the text is. Left out are spaces and what Parsoid writes for editors and scripts (`data-mw`, `typeof`, `about`, `rel`, its own ids, sections and `<meta>`), and an address counts by the page that it leads to. So "same" does not mean that a script for the one HTML works with the other. The cases are about names: the parsers differ more in [syntax](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Known_Issues), which this page does not have yet.
+
+| Name | Parsoid | Cases | Why |
+| --- | --- | --- | --- |
+| `categorytree` | same text 1/3 | `tag-categorytree-2` | An empty paragraph where the classic page has nothing. |
+| `imagemap` | same text 3/3 | `tag-imagemap-1`, `tag-imagemap-2`, `tag-imagemap-3` | Another name of the map, `shape` written out, and an error in a `<span>`. |
+| `indicator` | same text 1/3 | `tag-indicator-2` | An error has its language and direction with it. |
+| `ref` | differs 1/4 | `both-tag-ref-2`, `both-tag-ref-1`, `both-tag-ref-3`, `both-tag-ref-4` | Other classes. The ways back from a note that is used twice are `↑ 1,0 1,1` in the classic page and `1 2` in Parsoid's. |
+| `references` | same text 3/3 | `both-tag-references-1`, `both-tag-references-2`, `both-tag-references-3` | A `<div>` around the list, and other classes. |
+| `defaultsort` | differs 1/3 | `both-call-defaultsort-2` | The second `DEFAULTSORT` of a page is an error in the classic parser alone ([T386731](https://phabricator.wikimedia.org/T386731)). |
+| `revisionsize` | differs 3/5 | `call-revisionsize-1`, `call-revisionsize-2`, `call-revisionsize-3` | The page of a case is not saved: Parsoid then says 0, the classic parser the size of the text. Nothing is known of a saved page. |
+| `server` | differs 1/5 | `call-server-3`, `call-server-2` | Parsoid makes the address a link also between letters and beside a bar. |
+| `toc` | same text 1/3 | `both-switch-toc-3` | The place of the contents box ends a paragraph in the classic page alone. |
 
 ## Silent differences
 
@@ -292,294 +308,294 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 
 ### Tags
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `abschnitt` | 3 | no, says so |
-| `article-guidance` | 15 | no, says so |
-| `categorytree` | 33 | no |
-| `ce` | 33 | no |
-| `charinsert` | 33 | no, says so |
-| `chem` | 33 | no |
-| `dynamicpagelist` | 7 | no, says so |
-| `gallery` | 33 | yes |
-| `graph` | 33 | no, says so |
-| `hiero` | 33 | no, says so |
-| `imagemap` | 33 | no |
-| `indicator` | 33 | no |
-| `inputbox` | 33 | no |
-| `langconvert` | 33 | no |
-| `languages` | 4 | no, says so |
-| `mapframe` | 33 | no, says so |
-| `maplink` | 33 | no, says so |
-| `math` | 33 | no |
-| `nowiki` | 33 | yes |
-| `page-collection` | 33 | no, says so |
-| `pagelist` | 7 | no, says so |
-| `pagequality` | 7 | no, says so |
-| `pages` | 7 | no, says so |
-| `phonos` | 33 | no, says so |
-| `poem` | 33 | no |
-| `pre` | 33 | yes |
-| `quiz` | 3 | no, says so |
-| `ref` | 33 | yes |
-| `references` | 33 | yes |
-| `rss` | 1 | no, says so |
-| `score` | 33 | no, says so |
-| `section` | 33 | no, says so |
-| `source` | 33 | no |
-| `syntaxhighlight` | 33 | no |
-| `templatedata` | 33 | no |
-| `templatestyles` | 33 | yes |
-| `timeline` | 33 | no, says so |
-| `קטע` | 2 | no, says so |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `abschnitt` | 3 | lacks it | lacks it | no, says so |
+| `article-guidance` | 15 | lacks it | lacks it | no, says so |
+| `categorytree` | 33 | judge | same text 1/3 | no |
+| `ce` | 33 | judge | same | no |
+| `charinsert` | 33 | lacks it | lacks it | no, says so |
+| `chem` | 33 | judge | same | no |
+| `dynamicpagelist` | 7 | lacks it | lacks it | no, says so |
+| `gallery` | 33 | judge | same | yes |
+| `graph` | 33 | lacks it | lacks it | no, says so |
+| `hiero` | 33 | lacks it | lacks it | no, says so |
+| `imagemap` | 33 | judge | same text 3/3 | no |
+| `indicator` | 33 | judge | same text 1/3 | no |
+| `inputbox` | 33 | judge | same | no |
+| `langconvert` | 33 | judge | same | no |
+| `languages` | 4 | lacks it | lacks it | no, says so |
+| `mapframe` | 33 | lacks it | lacks it | no, says so |
+| `maplink` | 33 | lacks it | lacks it | no, says so |
+| `math` | 33 | judge | same | no |
+| `nowiki` | 33 | judge | same | yes |
+| `page-collection` | 33 | lacks it | lacks it | no, says so |
+| `pagelist` | 7 | lacks it | lacks it | no, says so |
+| `pagequality` | 7 | lacks it | lacks it | no, says so |
+| `pages` | 7 | lacks it | lacks it | no, says so |
+| `phonos` | 33 | lacks it | lacks it | no, says so |
+| `poem` | 33 | judge | same | no |
+| `pre` | 33 | judge | same | yes |
+| `quiz` | 3 | lacks it | lacks it | no, says so |
+| `ref` | 33 | judge | differs 1/4 | yes |
+| `references` | 33 | judge | same text 3/3 | yes |
+| `rss` | 1 | lacks it | lacks it | no, says so |
+| `score` | 33 | lacks it | lacks it | no, says so |
+| `section` | 33 | lacks it | lacks it | no, says so |
+| `source` | 33 | judge | same | no |
+| `syntaxhighlight` | 33 | judge | same | no |
+| `templatedata` | 33 | judge | same | no |
+| `templatestyles` | 33 | judge | same | yes |
+| `timeline` | 33 | lacks it | lacks it | no, says so |
+| `קטע` | 2 | lacks it | lacks it | no, says so |
 
 ### Text
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `!` | 33 | yes |
-| `=` | 33 | yes |
-| `anchorencode` | 33 | yes |
-| `bidi` | 33 | no |
-| `formal` | 33 | no |
-| `isbn` | 33 | no |
-| `lc` | 33 | yes |
-| `lcfirst` | 33 | yes |
-| `padleft` | 33 | yes |
-| `padright` | 33 | yes |
-| `rel2abs` | 33 | yes |
-| `special` | 33 | no |
-| `speciale` | 33 | no |
-| `tag` | 33 | yes |
-| `titleparts` | 33 | partly 5/6, **silent** |
-| `uc` | 33 | yes |
-| `ucfirst` | 33 | yes |
-| `urlencode` | 33 | yes |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `!` | 33 | judge | same | yes |
+| `=` | 33 | judge | same | yes |
+| `anchorencode` | 33 | judge | same | yes |
+| `bidi` | 33 | judge | same | no |
+| `formal` | 33 | judge | same | no |
+| `isbn` | 33 | judge | same | no |
+| `lc` | 33 | judge | same | yes |
+| `lcfirst` | 33 | judge | same | yes |
+| `padleft` | 33 | judge | same | yes |
+| `padright` | 33 | judge | same | yes |
+| `rel2abs` | 33 | judge | same | yes |
+| `special` | 33 | judge | same | no |
+| `speciale` | 33 | judge | same | no |
+| `tag` | 33 | judge | same | yes |
+| `titleparts` | 33 | judge | same | partly 5/6, **silent** |
+| `uc` | 33 | judge | same | yes |
+| `ucfirst` | 33 | judge | same | yes |
+| `urlencode` | 33 | judge | same | yes |
 
 ### Other
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `PAGEBANNER` | 2 | no, says so |
-| `assessment` | 5 | no, says so |
-| `babel` | 33 | no, says so |
-| `categorytree` | 33 | no |
-| `chart` | 33 | no, says so |
-| `coordinates` | 18 | no, says so |
-| `dd2dms` | 1 | no, says so |
-| `deg2dd` | 1 | no, says so |
-| `geoLink` | 1 | no, says so |
-| `insider` | 1 | no, says so |
-| `lqtpagelimit` | 2 | no, says so |
-| `mentor` | 17 | no, says so |
-| `related` | 16 | no, says so |
-| `target` | 33 | no, says so |
-| `useliquidthreads` | 2 | no, says so |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `PAGEBANNER` | 2 | lacks it | lacks it | no, says so |
+| `assessment` | 5 | lacks it | lacks it | no, says so |
+| `babel` | 33 | lacks it | lacks it | no, says so |
+| `categorytree` | 33 | judge | same | no |
+| `chart` | 33 | lacks it | lacks it | no, says so |
+| `coordinates` | 18 | lacks it | lacks it | no, says so |
+| `dd2dms` | 1 | lacks it | lacks it | no, says so |
+| `deg2dd` | 1 | lacks it | lacks it | no, says so |
+| `geoLink` | 1 | lacks it | lacks it | no, says so |
+| `insider` | 1 | lacks it | lacks it | no, says so |
+| `lqtpagelimit` | 2 | lacks it | lacks it | no, says so |
+| `mentor` | 17 | lacks it | lacks it | no, says so |
+| `related` | 16 | lacks it | lacks it | no, says so |
+| `target` | 33 | lacks it | lacks it | no, says so |
+| `useliquidthreads` | 2 | lacks it | lacks it | no, says so |
 
 ### Addresses and links
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `articlepath` | 33 | yes |
-| `canonicalurl` | 33 | partly 3/6, **silent** |
-| `canonicalurle` | 33 | partly 3/6, **silent** |
-| `filepath` | 33 | no |
-| `fullurl` | 33 | partly 5/8, **silent** |
-| `fullurle` | 33 | partly 3/6, **silent** |
-| `interlanguagelink` | 33 | no |
-| `interwikilink` | 33 | no |
-| `localurl` | 33 | partly 5/10, **silent** |
-| `localurle` | 33 | partly 3/6, **silent** |
-| `noexternallanglinks` | 33 | no, says so |
-| `scriptpath` | 33 | yes |
-| `server` | 33 | yes |
-| `servername` | 33 | yes |
-| `stylepath` | 33 | no |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `articlepath` | 33 | judge | same | yes |
+| `canonicalurl` | 33 | judge | same | partly 3/6, **silent** |
+| `canonicalurle` | 33 | judge | same | partly 3/6, **silent** |
+| `filepath` | 33 | judge | same | no |
+| `fullurl` | 33 | judge | same | partly 5/8, **silent** |
+| `fullurle` | 33 | judge | same | partly 3/6, **silent** |
+| `interlanguagelink` | 33 | judge | same | no |
+| `interwikilink` | 33 | judge | same | no |
+| `localurl` | 33 | judge | same | partly 5/10, **silent** |
+| `localurle` | 33 | judge | same | partly 3/6, **silent** |
+| `noexternallanglinks` | 33 | lacks it | lacks it | no, says so |
+| `scriptpath` | 33 | judge | same | yes |
+| `server` | 33 | judge | differs 1/5 | yes |
+| `servername` | 33 | judge | same | yes |
+| `stylepath` | 33 | judge | same | no |
 
 ### Titles and namespaces
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `basepagename` | 33 | partly 7/11, **silent** |
-| `basepagenamee` | 33 | partly 7/9, **silent** |
-| `fullpagename` | 33 | partly 12/16, **silent** |
-| `fullpagenamee` | 33 | partly 7/11, **silent** |
-| `namespace` | 33 | yes |
-| `namespacee` | 33 | yes |
-| `namespacenumber` | 33 | yes |
-| `ns` | 33 | yes |
-| `nse` | 33 | yes |
-| `pagename` | 33 | partly 19/23, **silent** |
-| `pagenamee` | 33 | partly 8/12, **silent** |
-| `rootpagename` | 33 | partly 4/8, **silent** |
-| `rootpagenamee` | 33 | partly 7/9, **silent** |
-| `subjectpagename` | 33 | partly 7/11, **silent** |
-| `subjectpagenamee` | 33 | partly 7/9, **silent** |
-| `subjectspace` | 33 | yes |
-| `subjectspacee` | 33 | yes |
-| `subpagename` | 33 | partly 9/13, **silent** |
-| `subpagenamee` | 33 | partly 8/10, **silent** |
-| `talkpagename` | 33 | partly 7/11, **silent** |
-| `talkpagenamee` | 33 | partly 7/9, **silent** |
-| `talkspace` | 33 | yes |
-| `talkspacee` | 33 | yes |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `basepagename` | 33 | judge | same | partly 7/11, **silent** |
+| `basepagenamee` | 33 | judge | same | partly 7/9, **silent** |
+| `fullpagename` | 33 | judge | same | partly 12/16, **silent** |
+| `fullpagenamee` | 33 | judge | same | partly 7/11, **silent** |
+| `namespace` | 33 | judge | same | yes |
+| `namespacee` | 33 | judge | same | yes |
+| `namespacenumber` | 33 | judge | same | yes |
+| `ns` | 33 | judge | same | yes |
+| `nse` | 33 | judge | same | yes |
+| `pagename` | 33 | judge | same | partly 19/23, **silent** |
+| `pagenamee` | 33 | judge | same | partly 8/12, **silent** |
+| `rootpagename` | 33 | judge | same | partly 4/8, **silent** |
+| `rootpagenamee` | 33 | judge | same | partly 7/9, **silent** |
+| `subjectpagename` | 33 | judge | same | partly 7/11, **silent** |
+| `subjectpagenamee` | 33 | judge | same | partly 7/9, **silent** |
+| `subjectspace` | 33 | judge | same | yes |
+| `subjectspacee` | 33 | judge | same | yes |
+| `subpagename` | 33 | judge | same | partly 9/13, **silent** |
+| `subpagenamee` | 33 | judge | same | partly 8/10, **silent** |
+| `talkpagename` | 33 | judge | same | partly 7/11, **silent** |
+| `talkpagenamee` | 33 | judge | same | partly 7/9, **silent** |
+| `talkspace` | 33 | judge | same | yes |
+| `talkspacee` | 33 | judge | same | yes |
 
 ### Languages
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `bcp47` | 33 | no |
-| `commaSeparatedList` | 33 | no, says so |
-| `contentlanguage` | 33 | yes |
-| `dir` | 33 | no |
-| `directionmark` | 33 | no |
-| `formatnum` | 33 | yes |
-| `gender` | 33 | partly 40/72 |
-| `grammar` | 33 | yes |
-| `int` | 33 | partly 1/6 |
-| `isin` | 1 | no, says so |
-| `language` | 33 | no |
-| `numberofwikis` | 33 | no, says so |
-| `pagelanguage` | 33 | no |
-| `plural` | 33 | yes |
-| `uic` | 33 | no, says so |
-| `userlanguage` | 33 | no |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `bcp47` | 33 | judge | same | no |
+| `commaSeparatedList` | 33 | lacks it | lacks it | no, says so |
+| `contentlanguage` | 33 | judge | same | yes |
+| `dir` | 33 | judge | same | no |
+| `directionmark` | 33 | judge | same | no |
+| `formatnum` | 33 | judge | same | yes |
+| `gender` | 33 | judge | same | partly 40/72 |
+| `grammar` | 33 | judge | same | yes |
+| `int` | 33 | judge | same | partly 1/6 |
+| `isin` | 1 | lacks it | lacks it | no, says so |
+| `language` | 33 | judge | same | no |
+| `numberofwikis` | 33 | lacks it | lacks it | no, says so |
+| `pagelanguage` | 33 | judge | same | no |
+| `plural` | 33 | judge | same | yes |
+| `uic` | 33 | lacks it | lacks it | no, says so |
+| `userlanguage` | 33 | judge | same | no |
 
 ### Dates and times
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `calendar` | 1 | no, says so |
-| `currentday` | 33 | yes |
-| `currentday2` | 33 | yes |
-| `currentdayname` | 33 | yes |
-| `currentdow` | 33 | yes |
-| `currenthour` | 33 | yes |
-| `currentmonth` | 33 | yes |
-| `currentmonth1` | 33 | yes |
-| `currentmonthabbrev` | 33 | yes |
-| `currentmonthname` | 33 | yes |
-| `currentmonthnamegen` | 33 | yes |
-| `currenttime` | 33 | yes |
-| `currenttimestamp` | 33 | yes |
-| `currentweek` | 33 | yes |
-| `currentyear` | 33 | yes |
-| `formatdate` | 33 | no |
-| `localday` | 33 | yes |
-| `localday2` | 33 | yes |
-| `localdayname` | 33 | yes |
-| `localdow` | 33 | yes |
-| `localhour` | 33 | yes |
-| `localmonth` | 33 | yes |
-| `localmonth1` | 33 | yes |
-| `localmonthabbrev` | 33 | yes |
-| `localmonthname` | 33 | yes |
-| `localmonthnamegen` | 33 | yes |
-| `localtime` | 33 | yes |
-| `localtimestamp` | 33 | yes |
-| `localweek` | 33 | yes |
-| `localyear` | 33 | yes |
-| `time` | 33 | partly 86/96 |
-| `timef` | 33 | yes |
-| `timefl` | 33 | yes |
-| `timel` | 33 | yes |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `calendar` | 1 | lacks it | lacks it | no, says so |
+| `currentday` | 33 | judge | same | yes |
+| `currentday2` | 33 | judge | same | yes |
+| `currentdayname` | 33 | judge | same | yes |
+| `currentdow` | 33 | judge | same | yes |
+| `currenthour` | 33 | judge | same | yes |
+| `currentmonth` | 33 | judge | same | yes |
+| `currentmonth1` | 33 | judge | same | yes |
+| `currentmonthabbrev` | 33 | judge | same | yes |
+| `currentmonthname` | 33 | judge | same | yes |
+| `currentmonthnamegen` | 33 | judge | same | yes |
+| `currenttime` | 33 | judge | same | yes |
+| `currenttimestamp` | 33 | judge | same | yes |
+| `currentweek` | 33 | judge | same | yes |
+| `currentyear` | 33 | judge | same | yes |
+| `formatdate` | 33 | judge | same | no |
+| `localday` | 33 | judge | same | yes |
+| `localday2` | 33 | judge | same | yes |
+| `localdayname` | 33 | judge | same | yes |
+| `localdow` | 33 | judge | same | yes |
+| `localhour` | 33 | judge | same | yes |
+| `localmonth` | 33 | judge | same | yes |
+| `localmonth1` | 33 | judge | same | yes |
+| `localmonthabbrev` | 33 | judge | same | yes |
+| `localmonthname` | 33 | judge | same | yes |
+| `localmonthnamegen` | 33 | judge | same | yes |
+| `localtime` | 33 | judge | same | yes |
+| `localtimestamp` | 33 | judge | same | yes |
+| `localweek` | 33 | judge | same | yes |
+| `localyear` | 33 | judge | same | yes |
+| `time` | 33 | judge | same | partly 86/96 |
+| `timef` | 33 | judge | same | yes |
+| `timefl` | 33 | judge | same | yes |
+| `timel` | 33 | judge | same | yes |
 
 ### The page and its revision
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `cascadingsources` | 33 | no |
-| `categorysort` | 33 | no |
-| `contentmodel` | 33 | no |
-| `defaultsort` | 33 | yes |
-| `displaytitle` | 33 | partly 3/4 |
-| `pageid` | 33 | no |
-| `pagesize` | 33 | no |
-| `pendingchangelevel` | 4 | no, says so |
-| `protectionexpiry` | 33 | no |
-| `protectionlevel` | 33 | no |
-| `revisionday` | 33 | no |
-| `revisionday2` | 33 | no |
-| `revisionid` | 33 | partly 3/4 |
-| `revisionmonth` | 33 | no |
-| `revisionmonth1` | 33 | no |
-| `revisionsize` | 33 | no |
-| `revisiontimestamp` | 33 | no |
-| `revisionuser` | 33 | no |
-| `revisionyear` | 33 | no |
-| `shortdesc` | 1 | no, says so |
-| `translatablepage` | 4 | no, says so |
-| `translation` | 4 | no, says so |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `cascadingsources` | 33 | judge | same | no |
+| `categorysort` | 33 | judge | same | no |
+| `contentmodel` | 33 | judge | same | no |
+| `defaultsort` | 33 | judge | differs 1/3 | yes |
+| `displaytitle` | 33 | judge | same | partly 3/4 |
+| `pageid` | 33 | judge | same | no |
+| `pagesize` | 33 | judge | same | no |
+| `pendingchangelevel` | 4 | lacks it | lacks it | no, says so |
+| `protectionexpiry` | 33 | judge | same | no |
+| `protectionlevel` | 33 | judge | same | no |
+| `revisionday` | 33 | judge | same | no |
+| `revisionday2` | 33 | judge | same | no |
+| `revisionid` | 33 | judge | same | partly 3/4 |
+| `revisionmonth` | 33 | judge | same | no |
+| `revisionmonth1` | 33 | judge | same | no |
+| `revisionsize` | 33 | judge | differs 3/5 | no |
+| `revisiontimestamp` | 33 | judge | same | no |
+| `revisionuser` | 33 | judge | same | no |
+| `revisionyear` | 33 | judge | same | no |
+| `shortdesc` | 1 | lacks it | lacks it | no, says so |
+| `translatablepage` | 4 | lacks it | lacks it | no, says so |
+| `translation` | 4 | lacks it | lacks it | no, says so |
 
 ### The wiki
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `currentversion` | 33 | no |
-| `numberingroup` | 33 | no |
-| `numberofactiveusers` | 33 | no |
-| `numberofadmins` | 33 | no |
-| `numberofarticles` | 33 | no |
-| `numberofedits` | 33 | no |
-| `numberoffiles` | 33 | no |
-| `numberofpages` | 33 | no |
-| `numberofusers` | 33 | no |
-| `pagesincategory` | 33 | no |
-| `sitename` | 33 | yes |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `currentversion` | 33 | judge | same | no |
+| `numberingroup` | 33 | judge | same | no |
+| `numberofactiveusers` | 33 | judge | same | no |
+| `numberofadmins` | 33 | judge | same | no |
+| `numberofarticles` | 33 | judge | same | no |
+| `numberofedits` | 33 | judge | same | no |
+| `numberoffiles` | 33 | judge | same | no |
+| `numberofpages` | 33 | judge | same | no |
+| `numberofusers` | 33 | judge | same | no |
+| `pagesincategory` | 33 | judge | same | no |
+| `sitename` | 33 | judge | same | yes |
 
 ### Conditions and calculation
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `expr` | 33 | yes |
-| `if` | 33 | yes |
-| `ifeq` | 33 | yes |
-| `iferror` | 33 | yes |
-| `ifexist` | 33 | partly 5/7, **silent** |
-| `ifexpr` | 33 | yes |
-| `switch` | 33 | yes |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `expr` | 33 | judge | same | yes |
+| `if` | 33 | judge | same | yes |
+| `ifeq` | 33 | judge | same | yes |
+| `iferror` | 33 | judge | same | yes |
+| `ifexist` | 33 | judge | same | partly 5/7, **silent** |
+| `ifexpr` | 33 | judge | same | yes |
+| `switch` | 33 | judge | same | yes |
 
 ### Modules and Wikidata
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `invoke` | 33 | partly 832/850, **silent** |
-| `property` | 33 | no, says so |
-| `statements` | 33 | no, says so |
-| `wbreponame` | 33 | no, says so |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `invoke` | 33 | judge | same | partly 832/850, **silent** |
+| `property` | 33 | lacks it | lacks it | no, says so |
+| `statements` | 33 | lacks it | lacks it | no, says so |
+| `wbreponame` | 33 | lacks it | lacks it | no, says so |
 
 ### Parts of other pages
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `lst` | 33 | no, says so |
-| `lsth` | 33 | no, says so |
-| `lstx` | 33 | no, says so |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `lst` | 33 | lacks it | lacks it | no, says so |
+| `lsth` | 33 | lacks it | lacks it | no, says so |
+| `lstx` | 33 | lacks it | lacks it | no, says so |
 
 ### Switches
 
-| Name | Wikis | State |
-| --- | --- | --- |
-| `archivedtalk` | 33 | not measured |
-| `disambiguation` | 33 | not measured |
-| `expectedUnconnectedPage` | 33 | not measured |
-| `expectshortpage` | 33 | yes |
-| `expectunusedcategory` | 33 | yes |
-| `expectunusedtemplate` | 33 | yes |
-| `expectwithoutscans` | 7 | not measured |
-| `forcetoc` | 33 | yes |
-| `hiddencat` | 33 | yes |
-| `index` | 33 | yes |
-| `newsectionlink` | 33 | yes |
-| `nocontentconvert` | 33 | yes |
-| `noeditsection` | 33 | yes |
-| `nogallery` | 33 | yes |
-| `noglobal` | 33 | not measured |
-| `noindex` | 33 | yes |
-| `nomediaviewercarousel` | 33 | not measured |
-| `nonewsectionlink` | 33 | yes |
-| `notalk` | 33 | not measured |
-| `notitleconvert` | 33 | yes |
-| `notoc` | 33 | yes |
-| `staticredirect` | 33 | yes |
-| `toc` | 33 | yes |
+| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- |
+| `archivedtalk` | 33 | lacks it | lacks it | not measured |
+| `disambiguation` | 33 | lacks it | lacks it | not measured |
+| `expectedUnconnectedPage` | 33 | lacks it | lacks it | not measured |
+| `expectshortpage` | 33 | judge | same | yes |
+| `expectunusedcategory` | 33 | judge | same | yes |
+| `expectunusedtemplate` | 33 | judge | same | yes |
+| `expectwithoutscans` | 7 | lacks it | lacks it | not measured |
+| `forcetoc` | 33 | judge | same | yes |
+| `hiddencat` | 33 | judge | same | yes |
+| `index` | 33 | judge | same | yes |
+| `newsectionlink` | 33 | judge | same | yes |
+| `nocontentconvert` | 33 | judge | same | yes |
+| `noeditsection` | 33 | judge | same | yes |
+| `nogallery` | 33 | judge | same | yes |
+| `noglobal` | 33 | lacks it | lacks it | not measured |
+| `noindex` | 33 | judge | same | yes |
+| `nomediaviewercarousel` | 33 | lacks it | lacks it | not measured |
+| `nonewsectionlink` | 33 | judge | same | yes |
+| `notalk` | 33 | lacks it | lacks it | not measured |
+| `notitleconvert` | 33 | judge | same | yes |
+| `notoc` | 33 | judge | same | yes |
+| `staticredirect` | 33 | judge | same | yes |
+| `toc` | 33 | judge | same text 1/3 | yes |

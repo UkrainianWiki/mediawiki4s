@@ -334,6 +334,10 @@ class Truth extends Maintenance {
                     'text' => $case['text'], 'given' => $given]));
                 continue;
             }
+            if ($mode === 'names' && getenv('BY_BOTH')) {
+                $this->write($this->json(['id' => $case['id']] + $this->byBoth($case)));
+                continue;
+            }
             if ($mode === 'names') {
                 $given = $this->named($case);
                 $case['pages'] = (object)$case['pages'];
@@ -621,6 +625,22 @@ class Truth extends Maintenance {
         }
         return ['judged' => true,
             'given' => ['html' => $html, 'title' => $shown, 'switches' => $switches]];
+    }
+
+    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds.
+    private function byBoth($case) {
+        if (!in_array($case['name'], $this->names[$case['kind']], true)) {
+            return ['judged' => false];
+        }
+        $classic = $this->html($case)['html'];
+        [$title, $options] = $this->wikiOf($case);
+        $options->setUseParsoid(true);
+        $parsoid = MediaWikiServices::getInstance()->getParsoidParserFactory()->create();
+        $output = $parsoid->parse($case['text'], $title, $options);
+        $html = $output->runOutputPipeline($options, [
+            'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
+        ])->getContentHolderText();
+        return ['classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the

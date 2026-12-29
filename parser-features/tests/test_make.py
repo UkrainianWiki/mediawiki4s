@@ -218,6 +218,38 @@ class Checked(unittest.TestCase):
         self.assertFalse(left("{{a}}", ""))
 
 
+class ByParsoid(unittest.TestCase):
+    """The column of Parsoid."""
+
+    def found(self, *pages, judged=("a",)):
+        cases = [asked("a", n) for n, _ in enumerate(pages)]
+        shown = [{"id": case["id"], "classic": classic, "parsoid": parsoid}
+                 for case, (classic, parsoid) in zip(cases, pages)]
+        return make.by_parsoid(cases, shown, {("call", name) for name in judged})["call", "a"]
+
+    def test_the_worst_case_counts_and_is_named(self):
+        same, marked, other = ("<p>а</p>",) * 2, ("<p>а</p>", "<i>а</i>"), ("<p>а</p>", "<p>б</p>")
+        cells = [make.parsoid({"parsoid": self.found(*pages)}) for pages in (
+            [same, same], [same, marked], [other, marked, same])]
+        self.assertEqual(cells, ["same", "same text 1/2", "differs 1/3"])
+        self.assertEqual(self.found(other, marked)["differs"], ["call-a-0"])
+
+    def test_a_name_that_mediawiki_lacks(self):
+        case = asked("a", 0)
+        found = make.by_parsoid([case], [{"id": case["id"], "judged": False}], set())
+        self.assertEqual(found, {})
+        self.assertEqual((make.classic({"parsoid": None}), make.parsoid({"parsoid": None})),
+                         ("lacks it", "lacks it"))
+
+    def test_answers_to_other_cases_are_refused(self):
+        with self.assertRaisesRegex(make.Refused, "ask MediaWiki"):
+            make.by_parsoid([asked("a", 0)], [], {("call", "a")})
+        with self.assertRaisesRegex(make.Refused, "two wikis"):
+            self.found(("", ""), judged=())
+        with self.assertRaisesRegex(make.Refused, "no page .* b: add"):
+            self.found(("", ""), judged=("a", "b"))
+
+
 class Notes(unittest.TestCase):
     def test_a_note_of_a_name_that_no_wiki_has_is_refused(self):
         self.assertEqual(make.notes_of([["call", "a", "why"]], [row("a")]), {("call", "a"): "why"})

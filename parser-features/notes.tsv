@@ -30,3 +30,12 @@ switch	expectedUnconnectedPage	Of the extension WikibaseClient, which MediaWiki'
 switch	noglobal	Of the extension GlobalUserPage, which MediaWiki's image lacks.
 switch	expectwithoutscans	Of the extension ProofreadPage, which MediaWiki's image lacks.
 page	mark-4	MediaWiki numbers the marks of a page with modules from 1, which only a page that cuts a mark shows.
+parsoid call	revisionsize	The page of a case is not saved: Parsoid then says 0, the classic parser the size of the text. Nothing is known of a saved page.
+parsoid call	defaultsort	The second `DEFAULTSORT` of a page is an error in the classic parser alone ([T386731](https://phabricator.wikimedia.org/T386731)).
+parsoid call	server	Parsoid makes the address a link also between letters and beside a bar.
+parsoid tag	references	A `<div>` around the list, and other classes.
+parsoid tag	ref	Other classes. The ways back from a note that is used twice are `↑ 1,0 1,1` in the classic page and `1 2` in Parsoid's.
+parsoid switch	toc	The place of the contents box ends a paragraph in the classic page alone.
+parsoid tag	imagemap	Another name of the map, `shape` written out, and an error in a `<span>`.
+parsoid tag	indicator	An error has its language and direction with it.
+parsoid tag	categorytree	An empty paragraph where the classic page has nothing.

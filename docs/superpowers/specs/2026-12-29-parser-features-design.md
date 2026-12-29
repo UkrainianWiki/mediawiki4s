@@ -29,7 +29,7 @@ The numbers here are **invented**, to show the form only.
 
 **HTML**
 
-| Feature | Used on (uk / en / de) | MediaWiki 1.47 | Parsoid | wikiparser-node 2.x | ours | mwparserfromhell 0.7 |
+| Feature | Used on (uk / en / de) | MediaWiki 1.47, classic | MediaWiki 1.47, Parsoid | wikiparser-node 2.x, as classic | ours, as classic | mwparserfromhell 0.7 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Tables | 41 / 38 / 45 % | judge | yes 79/79 | partly 60/79 | partly 77/79 | not its aim |
 | `<ref>` | 62 / 71 / 80 % | judge | yes 12/12 | partly 7/12 | yes 12/12 | not its aim |
@@ -112,6 +112,10 @@ A column is a parser at one version. "Supports" means another thing for each kin
 
 A tree parser cannot know what a template brings. So its cases have no template that changes the markup around it, and it is not in the HTML table at all.
 
+**MediaWiki has two columns, classic and Parsoid** (the owner's decision, 2026-12-29), since they make other HTML and most readers of Wikimedia's wikis [get Parsoid's](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates). Every
+other column of the HTML table says in its heading which of the two it is measured against: the one that the parser aims at. Parsoid's own column is measured against the classic parser, without what Parsoid writes for editors. A parser that
+aims at both would have two columns. In the tree and expansion tables there is one judge, since both parsers expand templates with the same code.
+
 **Proposed columns.** What each gives was read in its documentation or source, not tried. Versions are the newest on 2026-12-29.
 
 | Parser | Newest | Tables | Notes |
@@ -169,6 +173,17 @@ mended, and then all columns run again.
 
 **How close to MediaWiki** is a number of its own beside each table: of, say, 1,000 random pages of each of several wikis, how many come out the same. It catches silent differences
 that no list of names shows. It is one number for one wiki and date, not a sum of cells.
+
+**Wikimedia's own measure can be used here** (the owner's idea, 2026-12-29). For its [Confidence Framework](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Confidence_Framework) Wikimedia renders thousands of pages of a wiki with both
+parsers and compares [pictures of them](https://www.mediawiki.org/wiki/Parsing/Visual_Diff_Testing). A page is the same to the pixel, or differs only in vertical space, or may have a fault.
+
+- **Classic beside Parsoid is measured already**, with [results for each wiki](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Confidence_Framework/Reports/Wikipedia): of 6,506 pages of the Ukrainian Wikipedia in May 2026 49.19% were the same to the pixel,
+  98.36% but for vertical space, and 1.64% may have a fault; of 38,948 of the English one in June 75.27%, 98.78% and 1.22%. We cite these with their dates and do not measure them again.
+- **For ours, and for others that make HTML,** the same tools ([visualdiff](https://github.com/wikimedia/integration-visualdiff), which drives a browser, and [uprightdiff](https://github.com/wikimedia/integration-uprightdiff), which compares the pictures)
+  and the same three classes, so that our numbers can stand beside Wikimedia's. Each is compared with both, classic and Parsoid.
+- **What it does not tell:** which feature is at fault, so it fills no cell; nor what no picture shows, such as addresses of links, titles and categories. The comparing of the HTML stays beside it.
+- **Noise that they hide first** (site notices, category boxes, collapsed tables, charts) is listed in their settings, which we would take over as they are and name each change.
+- **Not checked:** neither tool was run here; how long a page takes; and their licences, since GitHub recognises none for them. They would be downloaded at a pinned commit and run, never copied.
 
 **Kiwix's files as a source of real pages** (the owner's idea, 2026-12-29). A [ZIM file](https://download.kiwix.org/zim/wikipedia/) of Kiwix holds the pages of a whole wiki as MediaWiki rendered them,
 so very many pages can be compared without asking a wiki for one.
@@ -281,4 +296,5 @@ By the owner, 2026-12-29:
 1. **Where:** a folder here first (`parser-features/`), then a repository of its own, which the owner creates before the table is announced.
 2. **When:** step 1 comes before Wikidata, since it shows whether Wikidata is the largest gap.
 3. **The order of rows** goes by 30 wikis, [listed above](#1-the-rows) and chosen by the rule there: fifteen Wikipedias, seven Wiktionaries, seven Wikisources and the English Wikivoyage.
-4. **The parsers' authors** are written to by the owner. They get two weeks to answer, and then the table is published in any case.
+4. **Classic and Parsoid** have a column each, and every other column of HTML names the one that it is measured against.
+5. **The parsers' authors** are written to by the owner. They get two weeks to answer, and then the table is published in any case.
