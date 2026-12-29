@@ -26,7 +26,12 @@ final class Wikidata(source: EntitySource, settings: WikidataSettings) extends L
   override private[mediawiki4s] def variables: Set[String] = Set("wbreponame")
 
   private[mediawiki4s] def begin(page: ScriptPage): OnPage =
-    val kept = KeptEntities(source, settings.entitiesOfPage)
+    val kept = KeptEntities(
+      source,
+      settings.entitiesOfPage,
+      TermLanguages.chain(page.site.general.lang),
+      settings.site
+    )
     def reads(calls: Calls) = EntityReads(page, settings.site, kept, calls)
     new OnPage:
       def functions(library: Library, calls: Calls): Functions =

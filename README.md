@@ -30,7 +30,7 @@ Twenty-eight artifacts, all under the organization `ua.org.wikimedia` and all at
 | `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | `mediawiki4s-wikitext-lua` | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
-| `mediawiki4s-wikitext-wikidata` | what a page and its Lua modules take from Wikidata, from entities that you give |
+| `mediawiki4s-wikitext-wikidata` | what a page and its Lua modules take from Wikidata, from entities that you give or, with `mediawiki4s-wikitext-api`, that it asks Wikidata for |
 | `mediawiki4s-wikitext-html` | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
 | `mediawiki4s-wikitext-api` | answers to `action=parse` and `action=expandtemplates` in the form of MediaWiki's API, without asking a wiki |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
@@ -185,7 +185,7 @@ The raw tier takes any module, even one the library has never seen, and gives it
 
 ## Extension packs
 
-`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). `mediawiki4s-ext-wikisource` types `proofread`, `proofreadpagesinindex` and `proofreadinfo` of ProofreadPage: how far a scanned page is (`PageLevel`), the pages of a work, and the wiki's namespaces of both; `PageLevels` reads from the tags of edits what each did to its page's level. The other modules of a pack have generated parameters, and their answers are raw.
+`mediawiki4s-ext-wikibase` types `wbgetentities`, `wbsearchentities` and `wbentityusage` (what a page takes from which item); `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). `mediawiki4s-ext-wikisource` types `proofread`, `proofreadpagesinindex` and `proofreadinfo` of ProofreadPage: how far a scanned page is (`PageLevel`), the pages of a work, and the wiki's namespaces of both; `PageLevels` reads from the tags of edits what each did to its page's level. The other modules of a pack have generated parameters, and their answers are raw.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -266,18 +266,25 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 
 ## Expanding templates
 
-`mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from a `PageSource`. That is a map of texts (`PageSource.of`), one of your own over a dump or a database or, as here, the wiki itself: `LiveWiki`, of `mediawiki4s-wikitext-api`, asks it for templates, links and files and keeps what it was told for 5 minutes. A source is asked for each template at every page, one after another, so let one of your own keep its answers; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
+`mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from a `PageSource`. That is a map of texts (`PageSource.of`), one of your own over a dump or a database or, as here, the wiki itself: `LiveWiki`, of `mediawiki4s-wikitext-api`, asks it for templates, links and files and keeps what it was told for 5 minutes (of Wikidata's properties for a day). A source is asked for each template at every page, one after another, so let one of your own keep its answers; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
 
 ```scala
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.Wiki
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expander
 
 val wiki = Wiki("en.wikipedia.org")
 val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-val live = LiveWiki(wiki, commons)
+// has the items of pages, which wait neither for the lag of its query service nor for long
+val ofItems = WikiConfig
+  .forHost("www.wikidata.org")
+  .copy(maxLag = None, retry = RetryPolicy(maxAttempts = 2))
+val wikidata = Wiki(ofItems, DefaultSyncBackend())
+val live = LiveWiki(wiki, commons, wikidata)
 val expander = Expander(live.site, live.source)
 
 val title = PageTitle("Example")
@@ -316,7 +323,7 @@ val described = Expander(live.site, live.source, Limits.Default, lua).expand(tit
 println(described.used.entities) // the items that the page took, and what of each
 ```
 
-`EntitySource.of` is for items that you have; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text, `{{#statements:…}}` and `mw.wikibase.formatValue` with links and pictures. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
+`EntitySource.of` is for items that you have; `live.entities` asks Wikidata for them; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text, `{{#statements:…}}` and `mw.wikibase.formatValue` with links and pictures. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
 
 ## Rendering pages
 
@@ -341,15 +348,14 @@ No page makes it fail. Templates of citations, as `{{Cite web}}`, ask whether th
 
 ## Answering as the API
 
-`mediawiki4s-wikitext-api` answers `action=parse` and `action=expandtemplates` as the API of MediaWiki 1.47 does, with its parameters, warnings and errors and in both versions of its JSON, so that what is written for a wiki can use the renderer above instead. It takes the parameters of a request and gives the answer; there is no HTTP server in it. Give it a `ServedWiki`: `LiveWiki`, as here with the `live` of [Expanding templates](#expanding-templates), or one of your own, which has the `ExpansionSite`, `PageRules` and `PageSource` of the sections above and the saved texts of pages. `LiveWiki` asks for the templates that a page is known to have in one go before the page is rendered (`expect`), and for a page that a request names anew each time.
+`mediawiki4s-wikitext-api` answers `action=parse` and `action=expandtemplates` as the API of MediaWiki 1.47 does, with its parameters, warnings and errors and in both versions of its JSON, so that what is written for a wiki can use the renderer above instead. It takes the parameters of a request and gives the answer; there is no HTTP server in it. Give it a `ServedWiki`: `LiveWiki`, as here with the `live` of [Expanding templates](#expanding-templates), or one of your own, which has the `ExpansionSite`, `PageRules` and `PageSource` of the sections above and the saved texts of pages. `LiveWiki` asks for the templates that a page is known to have in one go before the page is rendered (`expect`), and for a page that a request names anew each time. It also asks Wikidata for the items that the page takes something from: use its `scripting` rather than a `LuaModules` of your own, which has none. When Wikidata does not answer the page is there without them, with problems that say so.
 
 ```scala
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.wikitext.api.WikitextApi
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
-val api = WikitextApi(live, LuaModules(), Limits.Default, () => Instant.now())
+val api = WikitextApi(live, live.scripting, Limits.Default, () => Instant.now())
 val answer = api.answer(
   Vector(
     "action" -> "parse",

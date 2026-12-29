@@ -4,7 +4,7 @@
 | Set | Snapshot of | MediaWiki | Modules reachable | With generated parameters | Typed responses |
 |---|---|---|---|---|---|
 | core | stock-container | 1.47.1 | 123 | 115 | 39 |
-| wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 2 |
+| wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 3 |
 | wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 28 | 28 | 7 |
 | wikisource | en.wikisource.org | 1.48.0-wmf.9 | 5 | 4 | 3 |
 
@@ -58,6 +58,7 @@ Reachable: every module of the set can be called through `wiki.request`. With ge
 
 | Module | Tier | Binding |
 |---|---|---|
+| `query+wbentityusage` | fixed | `ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbEntityUsage.scala` |
 | `wbgetentities` | selected | `ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbGetEntities.scala` |
 | `wbsearchentities` | fixed | `ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbSearchEntities.scala` |
 

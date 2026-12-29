@@ -12,6 +12,8 @@ import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
@@ -20,13 +22,14 @@ import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
   * What it tells of templates, links and files is kept for [[LiveWiki.KeptFor]], so a template that
   * was changed shows as it was until then; a page that a request names is asked for anew. The
   * wiki's description of itself is asked for once, when it is first needed. A request that fails
-  * throws the `WikiError` of `core`.
+  * throws the `WikiError` of `core`, but one to Wikidata only leaves a problem in the page.
   *
   * Several threads may use one.
   */
 final class LiveWiki private (
     wiki: Wiki[Identity],
     commons: Wiki[Identity],
+    wikidata: Wiki[Identity],
     clock: () => Instant
 ) extends ServedWiki:
 
@@ -56,6 +59,19 @@ final class LiveWiki private (
         wiki.site.markupWords.extensionTags
       )
     )
+
+  /** The items and properties of Wikidata that the wiki's pages take. */
+  val entities: LiveEntities =
+    LiveEntities(wiki, wikidata, wiki.site.info.general.wikiid, clock)
+
+  /** Runs the modules of the wiki's pages. They get [[entities]] on a wiki that shows what Wikidata
+    * has, and find no `mw.wikibase` on another. Use one for all pages.
+    */
+  lazy val scripting: LuaModules =
+    val info = wiki.site.info
+    if info.extensions.exists(_.name.contains(WikibaseClient)) then
+      LuaModules().having(Wikidata(entities, WikidataSettings.wikimedia(info.general.wikiid)))
+    else LuaModules().without(Set(WikibaseLibrary))
 
   private def messages(): Map[String, String] =
     val found = for
@@ -106,11 +122,13 @@ final class LiveWiki private (
     found.collectFirst { case (_, Some(page)) => page }
 
   /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
-    * not among them, with their own. What cannot be had is left for whoever needs it.
+    * not among them, with their own, and for what the page takes from Wikidata. What cannot be had
+    * is left for whoever needs it.
     */
   override def expect(page: PageTitle, called: Vector[PageTitle]): Unit =
     try ask(page, called)
     catch case _: WikiError => ()
+    entities.expect(page)
 
   private def ask(page: PageTitle, called: Vector[PageTitle]): Unit =
     if called.nonEmpty then
@@ -164,18 +182,31 @@ final class LiveWiki private (
 
 object LiveWiki:
 
-  /** How long what a wiki told of templates, links and files is used again. */
+  /** How long what a wiki told of templates, links, files and Wikidata's items is used again; what
+    * was told of properties is for [[LiveEntities.PropertiesKeptFor]].
+    */
   val KeptFor: Duration = Duration.ofMinutes(5)
 
-  /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`). */
-  def apply(wiki: Wiki[Identity], commons: Wiki[Identity]): LiveWiki =
-    at(wiki, commons, () => Instant.now())
+  /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`),
+    * `wikidata` the items; give its `WikiConfig` no `maxLag`, which there also tells how far the
+    * query service is behind, for which no read has to wait.
+    */
+  def apply(
+      wiki: Wiki[Identity],
+      commons: Wiki[Identity],
+      wikidata: Wiki[Identity]
+  ): LiveWiki = at(wiki, commons, wikidata, () => Instant.now())
 
   private[api] def at(
       wiki: Wiki[Identity],
       commons: Wiki[Identity],
+      wikidata: Wiki[Identity],
       clock: () => Instant
-  ): LiveWiki = new LiveWiki(wiki, commons, clock)
+  ): LiveWiki = new LiveWiki(wiki, commons, wikidata, clock)
+
+  /** The extension with which a wiki shows what Wikidata has. */
+  private val WikibaseClient = "WikibaseClient"
+  private val WikibaseLibrary = "mw.wikibase"
 
   /** The most messages that a request without a login may ask for. */
   private val MessagesAtOnce = 50

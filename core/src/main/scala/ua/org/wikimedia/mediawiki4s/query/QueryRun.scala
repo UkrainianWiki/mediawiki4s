@@ -68,11 +68,12 @@ private[mediawiki4s] object QueryRun:
 
   private val emptyAcc = Acc(Vector.empty, Map.empty, Vector.empty, TitleMap.empty, Nil)
 
-  /** `later`'s keys added to `earlier`'s: two arrays are concatenated, otherwise the earlier value
-    * stays. This is the one join of a page's answers: MediaWiki sends no finished module again in a
-    * later answer of the same batch (`ApiContinuationManager` lists the finished modules in
-    * `continue` and skips them), so a key that is not an array comes once and the parts of an array
-    * are disjoint.
+  /** `later`'s keys added to `earlier`'s: two arrays are concatenated, two objects joined by the
+    * same rule, otherwise the earlier value stays. This is the one join of a page's answers:
+    * MediaWiki sends no finished module again in a later answer of the same batch
+    * (`ApiContinuationManager` lists the finished modules in `continue` and skips them), so the
+    * parts of an array are disjoint, and an object comes again only with its next part
+    * (`wbentityusage`, whose items are an object by their ids).
     */
   private def mergeRaw(earlier: ujson.Obj, later: ujson.Obj): ujson.Obj =
     val out = ujson.Obj.from(earlier.value)
@@ -80,6 +81,7 @@ private[mediawiki4s] object QueryRun:
       (out.value.get(key), value) match
         case (None, _)                          => out(key) = value
         case (Some(ujson.Arr(a)), ujson.Arr(b)) => out(key) = ujson.Arr.from(a ++ b)
+        case (Some(a: ujson.Obj), b: ujson.Obj) => out(key) = mergeRaw(a, b)
         case _                                  => ()
     }
     out
