@@ -726,6 +726,7 @@ and `mediawiki-1.47-en.jsonl`, for which the script takes a last word `en`:
 E=ua.org.wikimedia.mediawiki4s.wikitext.expand
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47.jsonl
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
+T=wikitext/expand/src/test/resources/expansions/display-titles.jsonl; scripts/wikitext-truth.sh expand $T $T   # titles that pages give themselves; a new case goes at its end
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
@@ -754,6 +755,7 @@ never edited by hand. The names of languages come from the extension `cldr`, and
 ```bash
 scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
 F=wikitext/lua/src/test/resources/modules/files.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask of files; a new case goes at its end
+F=wikitext/lua/src/test/resources/modules/titles.jsonl; scripts/wikitext-truth.sh expand $F $F  # modules that ask of titles, in the same way
 scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv
 ```
@@ -808,12 +810,13 @@ too:
 
 ```bash
 H=ua.org.wikimedia.mediawiki4s.wikitext.html
-sbt "wikitextHtml/Test/runMain $H.tidy.WriteTags {seed} 100000 $PWD/target/tags.jsonl"       # take a new seed
+X=ua.org.wikimedia.mediawiki4s.wikitext.expand
+sbt "wikitextExpand/Test/runMain $X.tidy.WriteTags {seed} 100000 $PWD/target/tags.jsonl"       # take a new seed
 scripts/wikitext-truth.sh tidy target/tags.jsonl target/tidied.jsonl
-sbt "wikitextHtml/Test/runMain $H.tidy.CompareTidy $PWD/target/tidied.jsonl $PWD/target/differences.txt"      # expects 0 differ
-sbt "wikitextHtml/Test/runMain $H.WriteFiltered {seed} 100000 $PWD/target/texts.jsonl"       # take a new seed
+sbt "wikitextExpand/Test/runMain $X.tidy.CompareTidy $PWD/target/tidied.jsonl $PWD/target/differences.txt"      # expects 0 differ
+sbt "wikitextExpand/Test/runMain $X.filter.WriteFiltered {seed} 100000 $PWD/target/texts.jsonl"       # take a new seed
 scripts/wikitext-truth.sh filter target/texts.jsonl target/filtered.jsonl
-sbt "wikitextHtml/Test/runMain $H.CompareFiltered $PWD/target/filtered.jsonl $PWD/target/differences.txt"     # expects 0 differ
+sbt "wikitextExpand/Test/runMain $X.filter.CompareFiltered $PWD/target/filtered.jsonl $PWD/target/differences.txt"     # expects 0 differ
 sbt "wikitextHtml/Test/runMain $H.WritePasses {seed} 100000 $PWD/target/steps.jsonl"         # take a new seed
 scripts/wikitext-truth.sh passes target/steps.jsonl target/passed.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePasses $PWD/target/passed.jsonl $PWD/target/differences.txt"         # expects 0 differ
@@ -866,11 +869,11 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/special-pages.jsonl` (links to special pages), `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
-`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extension Cite, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
+`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite and Kartographer, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
 kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
 that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 

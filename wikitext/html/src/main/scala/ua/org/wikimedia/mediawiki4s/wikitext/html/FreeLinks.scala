@@ -4,14 +4,8 @@ import java.util.regex.Pattern
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
-  Escaping,
-  ExpansionSite,
-  Notices,
-  Protocols,
-  Urls
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 
 /** The addresses that stand on a page by themselves, and `RFC 1`, `PMID 1` and `ISBN …` where the
   * wiki makes links of them (`Parser::handleMagicLinks`). What stands in a tag or in a link stays.
@@ -19,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
 final private[html] class FreeLinks(
     protocols: Protocols,
     links: WebLinks,
+    titles: Titles,
     site: ExpansionSite,
     magicLinks: Set[String]
 ):
@@ -90,15 +85,13 @@ final private[html] class FreeLinks(
   private def book(written: String): String =
     val shown = Spaces.replaceAllIn(written, " ")
     val number = shown.filterNot(char => char == '-' || char == ' ').replace('x', 'X')
-    val address = Urls.local(PageTitle(s"$Books/$number").value, "", site.general)
+    val page = titles.format(site.specialPage(s"BookSources/$number"))
+    val address = Urls.local(page, "", site.general)
     val attributes =
       Vector(Attribute("href", address), Attribute("class", "internal mw-magiclink-isbn"))
     s"<a${HtmlAttributes.written(attributes)}>ISBN $shown</a>"
 
 private[html] object FreeLinks:
-
-  /** The page of the sources of books, by the name that every wiki knows. */
-  private val Books = "Special:BookSources"
 
   private val Letter = "[\\p{L}\\p{N}_]"
   private val Blank = "(?:\t|&nbsp;|&#0*160;|&#[Xx]0*[Aa]0;|\\p{Zs})"

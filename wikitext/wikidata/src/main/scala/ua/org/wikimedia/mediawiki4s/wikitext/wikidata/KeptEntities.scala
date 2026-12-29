@@ -15,18 +15,26 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php
   *
   * @param most
   *   how many entities the page may read whole
+  * @param languages
+  *   those in which the wiki looks for a name, asked for together with whatever is asked first
+  * @param site
+  *   what Wikidata calls the wiki
   */
-private[wikidata] final class KeptEntities(source: EntitySource, most: Int):
+private[wikidata] final class KeptEntities(
+    source: EntitySource,
+    most: Int,
+    languages: Vector[String],
+    site: String
+):
 
   import KeptEntities.*
 
   private val answers = mutable.Map.empty[EntityId, EntityAnswer]
   private val read = mutable.Map.empty[EntityId, Option[Php]]
-  private val heads = mutable.Map.empty[EntityId, Option[Head]]
+  private val summaries = mutable.Map.empty[EntityId, Option[Summary]]
   private val opened = mutable.Set.empty[EntityId]
   private val searches = AtomicInteger()
-  private val known = mutable.Map.empty[EntityId, Terms]
-  private val asked = mutable.Set.empty[(EntityId, String)]
+  private val apart = mutable.Map.empty[EntityId, Told]
   private val pages = mutable.Map.empty[PageTitle, Option[EntityId]]
   private val links = mutable.Map.empty[(String, String), Option[EntityId]]
   private val properties = mutable.Map.empty[(String, String), Option[EntityId]]
@@ -36,19 +44,53 @@ private[wikidata] final class KeptEntities(source: EntitySource, most: Int):
 
   private def unknown(what: String): Nothing = throw Unsupported(Kind.ItemNotKnown(what))
 
+  /** What the source has of `id` apart from the whole, with the names in `more` and the pages on
+    * `sites` too; `None` when it has nothing apart, or when the whole is here already.
+    */
+  private def told(
+      id: EntityId,
+      more: Vector[String] = Vector.empty,
+      sites: Vector[String] = Vector.empty
+  ): Option[Summary] =
+    if answers.contains(id) then None
+    else
+      val before = apart.getOrElse(id, Told.Nothing)
+      val lacking = (languages ++ more).distinct.filterNot(before.languages)
+      val lackingSites = (site +: sites).distinct.filterNot(before.sites)
+      if lacking.isEmpty && lackingSites.isEmpty then Some(before.summary)
+      else
+        source
+          .summaries(Vector(id), lacking, lackingSites)
+          .get(id)
+          .map: summary =>
+            val now = before.and(Told(summary, lacking.toSet, lackingSites.toSet))
+            apart(id) = now
+            // What it was merged into is known by that as well
+            if summary.isThere then
+              summary.mergedInto.foreach(apart.getOrElseUpdate(_, now.ofItself): Unit)
+            now.summary
+
   /** What `id` was merged into, if it was. */
-  def mergedInto(id: EntityId): Option[EntityId] = answer(id) match
+  def mergedInto(id: EntityId): Option[EntityId] =
+    told(id).fold(leadsTo(id))(_.mergedInto)
+
+  private def leadsTo(id: EntityId): Option[EntityId] = answer(id) match
     case EntityAnswer.Redirect(to) => Some(to)
     case _                         => None
 
-  /** Whether `id` was merged into an entity that was merged itself. */
-  def isMergedTwice(id: EntityId): Boolean = mergedInto(id).exists(mergedInto(_).isDefined)
+  /** Whether `id`, which is read whole, was merged into an entity that was merged itself. */
+  def isMergedTwice(id: EntityId): Boolean = leadsTo(id).exists(leadsTo(_).isDefined)
 
   /** Whether there is an entity `id`, or one that it was merged into. */
-  def exists(id: EntityId): Boolean = found(id).isDefined
+  def exists(id: EntityId): Boolean = told(id).fold(found(id).isDefined)(_.isThere)
+
+  /** Asks for `id` whole, and for what it was merged into, before anything else is asked of them,
+    * since it will be read whole.
+    */
+  def expectWhole(id: EntityId): Unit = found(id): Unit
 
   /** The JSON of `id`, or of what it was merged into; of one merged twice there is none. */
-  private def found(id: EntityId): Option[String] = itself(mergedInto(id).getOrElse(id))
+  private def found(id: EntityId): Option[String] = itself(leadsTo(id).getOrElse(id))
 
   /** The JSON of `id`, `None` for one that is merged or missing. */
   private def itself(id: EntityId): Option[String] =
@@ -84,37 +126,27 @@ private[wikidata] final class KeptEntities(source: EntitySource, most: Int):
   /** The names and pages of `id` itself, not of what it was merged into. They are read once;
     * `count` gets the work of it.
     */
-  private def head(id: EntityId, count: Long => Unit): Option[Head] =
-    heads.getOrElseUpdate(
+  private def summary(id: EntityId, count: Long => Unit): Option[Summary] =
+    summaries.getOrElseUpdate(
       id,
       itself(id).map: json =>
         count(json.length.toLong)
-        EntityJson.head(json).getOrElse(unknown(id.value))
+        EntityJson.summary(json).getOrElse(unknown(id.value))
     )
 
   /** The page of `id` itself on the wiki `site`. */
   def pageOf(id: EntityId, site: String, count: Long => Unit): Option[String] =
-    head(id, count).flatMap(_.pages.get(site))
+    told(id, sites = Vector(site))
+      .fold(summary(id, count))(Some(_).filter(_.mergedInto.isEmpty))
+      .flatMap(_.pages.get(site))
 
-  /** The labels and descriptions of `id` in `languages`, and maybe in others: from where the source
-    * has them apart, else from the whole entity.
+  /** The names of `id` in `languages`, and maybe in others: from where the source has them apart,
+    * else from the whole entity.
     */
-  def terms(id: EntityId, languages: Vector[String], count: Long => Unit): Terms =
-    val lacking = languages.filterNot(code => asked(id -> code))
-    if lacking.nonEmpty then
-      val more = source.terms(Vector(id), lacking).getOrElse(id, ownTerms(id, count))
-      asked ++= lacking.map(id -> _)
-      val before = known.getOrElse(id, Terms.Empty)
-      known(id) = Terms(
-        before.labels ++ more.labels,
-        before.descriptions ++ more.descriptions,
-        more.mergedInto
-      )
-    known.getOrElse(id, Terms.Empty)
-
-  private def ownTerms(id: EntityId, count: Long => Unit): Terms =
-    val into = mergedInto(id)
-    head(into.getOrElse(id), count).fold(Terms.Empty)(_.terms).copy(mergedInto = into)
+  def names(id: EntityId, languages: Vector[String], count: Long => Unit): Summary =
+    told(id, languages).getOrElse:
+      val into = leadsTo(id)
+      summary(into.getOrElse(id), count).getOrElse(Summary.Missing).copy(mergedInto = into)
 
   /** The item of the page `title` of this wiki. */
   def itemOf(title: PageTitle): Option[EntityId] =
@@ -142,9 +174,23 @@ private[wikidata] object KeptEntities:
   /** How often a page may look for a referenced entity (`referencedEntityIdAccessLimit`). */
   val MostSearches: Int = 3
 
-  /** What pages ask of far more entities than they read whole.
-    *
-    * @param pages
-    *   by the wikis that they are on
+  /** What a source told of an entity apart from the whole, asked for the names in `languages` and
+    * the pages on `sites`.
     */
-  final case class Head(terms: Terms, pages: Map[String, String])
+  private final case class Told(summary: Summary, languages: Set[String], sites: Set[String]):
+
+    def and(more: Told): Told = Told(
+      more.summary.copy(
+        labels = summary.labels ++ more.summary.labels,
+        descriptions = summary.descriptions ++ more.summary.descriptions,
+        pages = summary.pages ++ more.summary.pages
+      ),
+      languages ++ more.languages,
+      sites ++ more.sites
+    )
+
+    /** The same of what the entity was merged into. */
+    def ofItself: Told = copy(summary = summary.copy(mergedInto = None))
+
+  private object Told:
+    val Nothing: Told = Told(Summary.Missing, Set.empty, Set.empty)

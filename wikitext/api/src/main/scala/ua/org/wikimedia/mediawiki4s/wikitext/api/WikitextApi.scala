@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.Wikidata
 
 /** Answers `action=parse` and `action=expandtemplates` as the API of `wiki` would, without asking
   * it: with the same names, warnings and errors as MediaWiki 1.47. A request for anything else gets
@@ -87,7 +88,7 @@ object WikitextApi:
     * there is in English.
     */
   val MessageKeys: Vector[String] =
-    (ExpansionSite.MessageKeys ++ ApiMessages.English.keys).distinct.sorted
+    (ExpansionSite.MessageKeys ++ ApiMessages.English.keys ++ Wikidata.MessageKeys).distinct.sorted
 
 /** An answer of a [[WikitextApi]].
   *

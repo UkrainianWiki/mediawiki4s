@@ -7,8 +7,8 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.jdk.StreamConverters.*
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Marks, Php, Tag}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.CiteArguments.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.CiteError.{fatal, joined, warning}
 

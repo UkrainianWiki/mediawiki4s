@@ -3,19 +3,28 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import java.util.regex.Pattern
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
+  Attribute,
+  AttributeFilter,
+  Attributes,
+  HtmlAttributes
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery
+import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapError, MapFault, MapTags, PageMap}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
-  * extension Cite does, its galleries and the styles of its templates. What it makes is wikitext
-  * again, which [[PageRun]] turns into HTML.
+  * extension Cite does, its galleries, its maps and the styles of its templates. What it makes is
+  * wikitext again, which [[PageRun]] turns into HTML. The page is in `language`.
   */
 final private[html] class PageTags(
     page: TagPage,
     site: ExpansionSite,
     rules: ReferenceRules,
+    mapRules: Option[MapRules],
+    language: String,
     sheets: StyleSheets
 ) extends TagsOfPage:
 
@@ -25,9 +34,16 @@ final private[html] class PageTags(
     page.source
   )
   private val texts = ReferenceTexts(page, site, rules.ownDigits)
-  private val titles = Titles(site.syntax.titles)
+  private val titles = Titles.of(site)
   private val styles = TemplateStyles(page, titles, sheets)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
+
+  private val maps = mapRules.map(MapTags(page, site, _, language, rules.ownDigits))
+
+  /** Whether the tag `name` is read here. */
+  def isRead(name: String): Boolean = Always(name) || isMap(name)
+
+  private def isMap(name: String): Boolean = maps.isDefined && MapTags.Names(name)
 
   /** What stands for each tag in the page. */
   private val results = ByIdentity[Vector[Part]]
@@ -37,7 +53,7 @@ final private[html] class PageTags(
 
   // One thread expands one page.
   // scalafix:off DisableSyntax.var
-  private var state = State(References.empty, Vector.empty, isInRef = false, None, Vector.empty)
+  private var state = State.Empty
   private var ofPage = 0
   private var last = Vector.empty[Part]
   // scalafix:on DisableSyntax.var
@@ -64,7 +80,7 @@ final private[html] class PageTags(
       prints.cutTo(printed)
       forgetStyles()
 
-  def read(tag: Tag): Boolean = Attributes.lowered(tag.name) match
+  def read(tag: Tag, place: TagPlace): Boolean = Attributes.lowered(tag.name) match
     case Ref =>
       if state.isInRef then asText(tag, s"<$Ref>${tag.content.getOrElse("")}</$Ref>")
       else
@@ -79,14 +95,36 @@ final private[html] class PageTags(
         results.put(tag, list(tag))
         true
     case Shown =>
-      val gallery = Gallery.of(tag, titles)(text => made(TagText.of(tag, text)))
+      val gallery = Gallery.of(tag, place, titles)(text => made(TagText.of(tag, text)))
       state = state.copy(made = state.made :+ gallery)
       results.put(tag, Vector(Part.Of(gallery)))
       false
     case Styles =>
       results.put(tag, styled(tag))
       false
+    case name if MapTags.Names(name) =>
+      maps.foreach(reader => results.put(tag, map(tag, place, reader)))
+      false
     case _ => false
+
+  private def map(tag: Tag, place: TagPlace, reader: MapTags): Vector[Part] =
+    // Its texts may ask for the arguments of the template in which it stands.
+    def inPlace(text: String) =
+      kept(Passage(place.expanded(text, _ => Some(tag)), isShown = true, isOfPage = true))
+    reader.read(tag, place) match
+      case Left(MapFault(errors, titles)) =>
+        titles.foreach(inPlace)
+        // The wiki lists there each rule that the data do not follow.
+        if errors.contains(MapError.NotGeoJson) then page.tell(Problem.Kind.MapErrors)
+        reader.told(errors, tag)(text => passage(TagText.of(tag, text), isOfPage = false))
+      case Right((arguments, data)) =>
+        val titles = data.titles.map(inPlace)
+        // The maps in the titles are counted before.
+        val (numbered, counters, marker) = data.numbered(state.counters)
+        state = state.copy(counters = counters)
+        val map = reader.map(arguments, numbered, titles, marker)(inPlace)
+        state = state.copy(made = state.made :+ map)
+        Vector(Part.Of(map))
 
   private def styled(tag: Tag): Vector[Part] = styles.read(tag) match
     case TemplateStyles.Shown.Style(opening, css) =>
@@ -194,7 +232,9 @@ final private[html] class PageTags(
     Part.Of(made(text, isShown, isOfPage))
 
   private def made(text: TagText, isShown: Boolean = true, isOfPage: Boolean = true): Passage =
-    val one = Passage(page.expanded(text.text, text.tagAt), isShown, isOfPage)
+    kept(Passage(page.expanded(text.text, text.tagAt), isShown, isOfPage))
+
+  private def kept(one: Passage): Passage =
     state = state.copy(made = state.made :+ one)
     one
 
@@ -219,8 +259,18 @@ final private[html] class PageTags(
     case Marks.Held.OfHeading(_)    => TextPrint.Empty
     case Marks.Held.OfTag(tag) if BySource(Attributes.lowered(tag.name)) =>
       kept(tag)(TextPrint.of(page.source(tag)))
+    case Marks.Held.OfTag(tag) if isMap(Attributes.lowered(tag.name)) =>
+      kept(tag)(TextPrint.of(page.source(tag) + idsOf(tag)))
     case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)
     case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
+
+  /** Markers that are counted make two maps differ that are written the same. */
+  private def idsOf(tag: Tag): String =
+    results
+      .get(tag)
+      .getOrElse(Vector.empty)
+      .collect { case Part.Of(map: PageMap) => map.data.id }
+      .mkString
 
   private def kept(what: AnyRef)(print: => TextPrint): TextPrint =
     prints
@@ -250,11 +300,11 @@ private[html] object PageTags:
   /** Tags that show the same when they are written so. */
   private val BySource = Set(Shown, Styles)
 
-  /** Whether the tag `name` is read here. */
-  def isRead(name: String): Boolean = name == Ref || name == List || BySource(name)
+  /** The tags that are read whatever the wiki has. */
+  private val Always = BySource ++ Set(Ref, List)
 
   /** What a tag has made, read after what was made before it. */
-  type Made = Passage | Gallery
+  type Made = Passage | Gallery | PageMap
 
   /** A text. One that is not shown still counts for its links, and one that is not of the page, a
     * message, does not.
@@ -278,14 +328,21 @@ private[html] object PageTags:
     *   the group of the `<references>` that is read now
     * @param errors
     *   what is wrong with the `<ref>`s in it
+    * @param counters
+    *   the last number of the markers of maps, by the names that they ask by
     */
   final private case class State(
       references: References,
       made: Vector[Made],
       isInRef: Boolean,
       list: Option[String],
-      errors: Vector[CiteError]
+      errors: Vector[CiteError],
+      counters: Map[String, Int]
   )
+
+  private object State:
+    val Empty: State =
+      State(References.empty, Vector.empty, isInRef = false, None, Vector.empty, Map.empty)
 
   /** A longer list stands in columns. */
   private val MostInColumn = 10

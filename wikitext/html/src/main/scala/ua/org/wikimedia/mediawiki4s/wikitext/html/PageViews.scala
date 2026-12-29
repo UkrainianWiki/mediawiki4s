@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, Notices}
 
 /** Adds to a page what a skin does. */

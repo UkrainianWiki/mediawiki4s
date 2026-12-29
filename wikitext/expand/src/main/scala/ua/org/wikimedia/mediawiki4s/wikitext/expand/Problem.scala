@@ -70,6 +70,11 @@ object Problem:
       */
     case NoTag(name: String)
 
+    /** The data of a map are no GeoJSON. The page tells so as the wiki does, but without the list
+      * of the rules that they do not follow.
+      */
+    case MapErrors
+
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)
 
@@ -91,6 +96,7 @@ object Problem:
       * a page for a missing one, without a notice. For a text that is not a template's and grows
       * past twenty times `includeBytes`, such as an argument, the call stays as it is written.
       * `formatting` is no limit of MediaWiki: a tag such as `<b>` that is not closed begins again
-      * in every paragraph, and after 200,000 of these the rest of the page is not formatted.
+      * in every paragraph, and after 200,000 of these the rest of the page is not formatted, nor
+      * that of a title of its own after 10,000.
       */
     case OverLimit(limit: String)

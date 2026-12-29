@@ -4,9 +4,10 @@
 #   scribunto   Lua modules: the files of mediawiki4s-wikitext-lua (scripts/scribunto-files.sh)
 #   cldr        the names of languages: its table of them (scripts/wikitext-truth.sh save-languages)
 #   jsonconfig  tables of Commons, for modules
+#   kartographer  maps, <mapframe> and <maplink>
 #   wikibase    what pages take from Wikidata; it needs libraries too: scripts/wikibase-source.sh
 # The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
-# first three, and Wikibase only in its mode `wikidata`. To take another commit, change COMMIT and SHA256
+# first three, Kartographer only for cases with maps, and Wikibase only in its mode `wikidata`. To take another commit, change COMMIT and SHA256
 # (of Wikibase, its lock file too: scripts/wikibase-source.sh lock).
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
 set -euo pipefail
@@ -28,6 +29,11 @@ case "$NAME" in
     COMMIT=b75e250423fefdf6b9a8201b0243368611b36d4a
     SHA256=207d48bc34e2dc169282368ea127a87f45cf440cf06d04e060c2255684897e36
     ;;
+  kartographer)
+    REPOSITORY=mediawiki-extensions-Kartographer
+    COMMIT=f07cb83abaa84a4249204145085d597c3a790fa4
+    SHA256=df7c316306e0918fc6cd56feac65f357f56c8d0b5dae1212a2fc34a8d2341478
+    ;;
   wikibase)
     REPOSITORY=mediawiki-extensions-Wikibase
     COMMIT=551f71f0ea5a44eb83663fe24cb13761ca9db330
@@ -36,7 +42,7 @@ case "$NAME" in
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|wikibase" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|wikibase" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"

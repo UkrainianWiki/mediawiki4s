@@ -42,7 +42,6 @@ private[wikitext] object Urls:
 
   /** The address of `title` as the function `function` writes it, one of `Media:` too. */
   def ofTitle(function: String, title: Title, query: String, run: Run): String =
-    title.interwiki.foreach(name => throw Unsupported(Problem.Kind.OtherWiki(name)))
     OfPage(function)(title, query, run)
 
   /** The full address of the page itself. */
@@ -83,7 +82,6 @@ private[wikitext] object Urls:
       case Some(title) => Result.Text(write(addressOf(title, call(1), address, call.run)))
 
   private def addressOf(title: Title, query: String, address: Address, run: Run): String =
-    title.interwiki.foreach(name => throw Unsupported(Problem.Kind.OtherWiki(name)))
     val page = if title.ns == Namespace.Media then Title(Namespace.File, title.text) else title
     address(page, query, run)
 
@@ -92,7 +90,16 @@ private[wikitext] object Urls:
     titles.read(text).orElse(titles.readPlain(Escapes.percentDecoded(text.replace('+', ' '))))
 
   private def local(title: Title, query: String, run: Run): String =
-    local(run.titles.format(title), query, run.site.general)
+    title.interwiki.map(run.site.otherWiki) match
+      case None       => local(run.titles.format(title), query, run.site.general)
+      case Some(wiki) => withQuery(wiki.ownUrl.replace("$1", ofPage(title.text.value)), query)
+
+  /** `address` with `query` before the part that it names (`wfAppendQuery`). */
+  def withQuery(address: String, query: String): String =
+    if query.isEmpty then address
+    else
+      val (page, part) = address.span(_ != '#')
+      s"$page${if page.contains('?') then "&" else "?"}$query$part"
 
   /** The address of the page called `name` on its own wiki. */
   def local(name: String, query: String, general: SiteInfo.General): String =
@@ -103,7 +110,13 @@ private[wikitext] object Urls:
     if address.startsWith("//") then s"/%2F${address.stripPrefix("//")}" else address
 
   private def full(title: Title, query: String, run: Run): String =
-    run.site.general.server + local(title, query, run) + section(title)
+    val address = local(title, query, run)
+    title.interwiki.map(run.site.otherWiki) match
+      case None       => run.site.general.server + address + section(title)(Anchors.id)
+      case Some(wiki) =>
+        val anchor = if wiki.local then Anchors.id else Anchors.legacyAttribute
+        // `UrlUtils::expand` leaves out a query with nothing in it.
+        address.stripSuffix("?") + section(title)(anchor)
 
   /** The same with the protocol of the wiki's own address, when `server` has none. */
   private def canonical(title: Title, query: String, run: Run): String =
@@ -111,5 +124,5 @@ private[wikitext] object Urls:
     if address.startsWith("//") then run.site.general.base.takeWhile(_ != '/') + address
     else address
 
-  private def section(title: Title): String =
-    title.fragment.filterNot(_.isEmpty).fold("")(name => s"#${Anchors.id(name)}")
+  private def section(title: Title)(anchor: String => String): String =
+    title.fragment.filterNot(_.isEmpty).fold("")(name => s"#${anchor(name)}")

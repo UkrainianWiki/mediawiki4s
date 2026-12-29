@@ -3,20 +3,53 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+
 /** Compares whole pages with MediaWiki's, whose answers `scripts/wikitext-truth.sh html` saved. */
 class SavedHtmlSpec extends AnyFlatSpec with Matchers:
 
+  /** Where ours is meant to be otherwise. */
+  private val otherwise = Map(
+    // MediaWiki gives a link the place of the last link that stands in its titles.
+    "counter-29" -> HtmlCases.maps
+  )
+
   for
-    cases <- Vector(
-      HtmlCases.saved,
-      HtmlCases.footnotes,
-      HtmlCases.pictures,
-      HtmlCases.styles,
-      HtmlCases.moduleFiles
+    (of, cases) <- Vector(
+      "" -> HtmlCases.saved,
+      "" -> HtmlCases.footnotes,
+      "" -> HtmlCases.pictures,
+      "" -> HtmlCases.styles,
+      "" -> HtmlCases.moduleFiles,
+      " of maps" -> HtmlCases.maps,
+      " of maps" -> HtmlCases.englishMaps
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do
-    s"The pages $kind" should "have the HTML that MediaWiki gives them" in {
-      val wrong = pages.flatMap(cases.difference)
+    s"The pages $kind$of" should "have the HTML that MediaWiki gives them" in {
+      val compared = pages.filterNot(one => otherwise.get(one.page.id).contains(cases))
+      val wrong = compared.flatMap(cases.difference)
       withClue(wrong.take(5).mkString("\n", "\n=====\n", "\n"))(wrong.size shouldBe 0)
     }
+
+  "A page that is meant to be otherwise" should "be so" in {
+    for (id, cases) <- otherwise do
+      cases.pages.filter(_.page.id == id).flatMap(cases.difference) should have size 1
+  }
+
+  /** Links to special pages that the wiki does not list, which MediaWiki shows as missing ones. */
+  private val NotListed = Set("special-9", "special-10")
+
+  "Links to special pages" should "have the names that the wiki has for them" in {
+    val cases = HtmlCases.specialPages
+    val (unlisted, listed) = cases.pages.partition(one => NotListed(one.page.id))
+    val wrong = listed.flatMap(cases.difference)
+    withClue(wrong.take(5).mkString("\n", "\n=====\n", "\n"))(wrong.size shouldBe 0)
+    listed.flatMap(problemsOf) shouldBe empty
+    unlisted.flatMap(cases.difference).size shouldBe NotListed.size
+    unlisted.flatMap(problemsOf) shouldBe
+      Vector("Nosuch page/A", "Nosuch page").map(Kind.SpecialPage(_))
+  }
+
+  private def problemsOf(one: HtmlCase): Vector[Kind] =
+    HtmlCases.specialPages.ours(one.page, one.hasMagicLinks).problems.map(_.kind)

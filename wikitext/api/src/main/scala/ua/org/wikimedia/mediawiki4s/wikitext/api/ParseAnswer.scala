@@ -24,7 +24,7 @@ final private[api] class ParseAnswer(
 
   import ParseAnswer.*
 
-  private val titles = Titles(wiki.site.syntax.titles)
+  private val titles = Titles.of(wiki.site)
   private val messages = ApiMessages(wiki.site.messages, expander)
   private val links = LooseLinks(wiki.site, wiki.rules.links, wiki.source)
   private val frame = PageFrame(titles, links, messages)

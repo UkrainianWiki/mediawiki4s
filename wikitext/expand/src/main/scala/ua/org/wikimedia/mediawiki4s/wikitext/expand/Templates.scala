@@ -195,9 +195,9 @@ private[expand] final class Templates(
 
   /** The page that `text` is only a redirect to. */
   def redirect(text: String): Option[Title] =
-    Wikitext
+    titles
       .redirect(text, site.syntax)
-      .flatMap(target => titles.parsed(target))
+      .map((target, _) => target.copy(fragment = None))
       .filterNot(Templates.isUnsafe)
 
   private def textOf(title: Title, name: PageTitle): Option[String] =

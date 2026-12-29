@@ -21,7 +21,11 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
   private val NoAccounts = Set("account-11", "account-14", "account-15", "account-16", "account-18")
 
   for
-    (wiki, answers) <- Vector("Ukrainian" -> Answers.saved, "English" -> Answers.savedInEnglish)
+    (wiki, answers) <- Vector(
+      "Ukrainian" -> Answers.saved,
+      "English" -> Answers.savedInEnglish,
+      "Ukrainian" -> Answers.savedTitles
+    )
     byGroup = answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
     group <- (byGroup.keySet - NotYet - Accounts).toVector.sorted
   do

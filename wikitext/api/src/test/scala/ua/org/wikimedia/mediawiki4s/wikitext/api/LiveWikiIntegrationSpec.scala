@@ -5,12 +5,12 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
+import sttp.client4.DefaultSyncBackend
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
-import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
+import ua.org.wikimedia.mediawiki4s.{Integration, Wiki, WikiConfig}
 
 @Slow
 class LiveWikiIntegrationSpec extends AnyFlatSpec with Matchers:
@@ -18,14 +18,19 @@ class LiveWikiIntegrationSpec extends AnyFlatSpec with Matchers:
   "A live wiki" should "give what a text needs to be answered as the wiki does" taggedAs
     Integration in {
       val wiki = Wiki("en.wikipedia.org")
-      val live = LiveWiki(wiki, Wiki("commons.wikimedia.org"))
-      val api = WikitextApi(live, LuaModules(), Limits.Default, () => Instant.now())
+      val items = Wiki(
+        WikiConfig.forHost("www.wikidata.org").copy(maxLag = None),
+        DefaultSyncBackend()
+      )
+      val live = LiveWiki(wiki, Wiki("commons.wikimedia.org"), items)
+      val api = WikitextApi(live, live.scripting, Limits.Default, () => Instant.now())
       val asked = Vector(
         "action" -> "parse",
         "contentmodel" -> "wikitext",
         "prop" -> "text|templates|links",
         "disablelimitreport" -> "1",
-        "text" -> "{{convert|5|km|mi}} by [[Kilometre]] and [[No such page 7001]]"
+        "text" -> ("{{convert|5|km|mi}} by [[Kilometre]] and [[No such page 7001]], " +
+          "{{#property:P31|from=Q2}}")
       )
       val ours = api.answer(asked :+ "formatversion" -> "2")
       val sent = asked.drop(1).map((name, value) => name -> Single(value))

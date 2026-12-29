@@ -203,7 +203,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   )
   val modulesOf = NamespaceInfo(Namespace(828), "Module", None, NamespaceInfo.Case.FirstLetter)
   val words = WikiSyntax.wikimedia(TitleCodec(Vector(modulesOf)))
-  val site = ExpansionSite(example, words, Map.empty, ZoneOffset.UTC, None)
+  val site = ExpansionSite(example, words, Map.empty, ZoneOffset.UTC, None, None)
   val expanded = Expander(site, PageSource.of(Map.empty))
     .expand(PageTitle("Example page"), "{{#if:a|{{SITENAME}}}}", Instant.EPOCH)
   require(expanded.text == "Example", s"wikitext-expand: ${expanded.problems}")

@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Unsupported
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.LanguageTable
 
 /** In which languages Wikidata has labels and descriptions (`WikibaseContentLanguages.php`). */
-private[wikidata] object TermLanguages:
+private[wikitext] object TermLanguages:
 
   /** For names that are the same in all languages. */
   private val All = "mul"

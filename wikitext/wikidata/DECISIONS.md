@@ -12,9 +12,11 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 
 - A source that does not know about an entity leaves it out, and the call stays as it is written with the problem `ItemNotKnown`. It never looks as if there were
   none.
-- A source may have the labels and descriptions of entities apart from the whole ones (`EntitySource.terms`): a page reads the names of far more than it reads
-  whole. Without that they are read from the whole entity, once a page, and so are the pages of an item. This counts as work of the modules, a step a letter,
+- A source may have the names of entities and their pages apart from the whole ones (`EntitySource.summaries`): a page reads the names of far more than it reads
+  whole. The first question about an entity asks for all that the wiki itself may need: the names in the languages in which it looks for them, and the page here. An entity that is read
+  whole is asked for only whole. Without summaries all of it is read from the whole entity, once a page. This counts as work of the modules, a step a letter,
   where MediaWiki has tables for both: a page may take the names of about a thousand million letters of entities.
+- The source over Wikidata's API is `LiveEntities` of `mediawiki4s-wikitext-api` ([its decisions](../api/DECISIONS.md#the-items-of-wikidata-liveentities)). The badges of an item ask for it whole there.
 - A text that is no entity is as an entity that the source does not know about, and `entityExists` alone does not look into it.
 - A text given to `EntitySource.of` that is no entity is refused at once, and not taken for a missing one.
 
@@ -41,8 +43,8 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   `wikibase-time-precision-CE`, whose Ukrainian text in Wikibase 1.47 says "до н. е." (before our era). That is a mistake of the translation, and it is copied.
 - **Numbers** are in the wiki's language, unless they would lose digits by it: then they are as the item has them, as there.
 - **Margins** of quantities are exact, as PHP with `bcmath` has them, which Wikimedia's wikis run.
-- **Places on Earth** are a `<maplink>` in the form with links where `WikidataSettings.hasMaps` says so, as on Wikimedia's wikis. The renderer does not know that tag
-  and tells `NoTag`. Without maps they are written as in plain text.
+- **Places on Earth** are a `<maplink>` in the form with links where `WikidataSettings.hasMaps` says so, as on Wikimedia's wikis. The renderer shows it
+  where it has `MapRules`, and else tells `NoTag`. Without maps they are written as in plain text.
 - **Formulas and musical notes** are `<math>` and `<score>` in the form with links, their text not escaped, as in the extensions Math and Score.
 - **Addresses of identifiers** come from the property's `P1630`, maps and tables from Commons, as on Wikimedia's wikis.
 - **Units** are known by the addresses of Wikidata's items (`http://www.wikidata.org/entity/`), and the item `Q199` stands for none. Another address is shown as

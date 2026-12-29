@@ -5,6 +5,7 @@ import java.util.regex.{Matcher, Pattern}
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.HeadingMark
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Notices, Urls}
 
 /** Writes the links for editing the sections of a page in their places (`Skin::doEditSectionLink`).
