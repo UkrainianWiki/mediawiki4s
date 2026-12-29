@@ -5,10 +5,15 @@ import java.time.Instant
 import scala.collection.concurrent.TrieMap
 
 /** Answers of `ask` that are used again for [[LiveWiki.KeptFor]], by the time that `clock` tells;
-  * `ask` leaves out what it does not know. No more than `most` are held. Two threads that need the
-  * same at once may both ask.
+  * `ask` leaves out what it does not know, and may tell more than it was asked. What is held weighs
+  * no more than `most`, the oldest going first; by itself each value weighs 1. Two threads that
+  * need the same at once may both ask.
   */
-final private[api] class Kept[K, V](clock: () => Instant, most: Int = Kept.Most)(
+final private[api] class Kept[K, V](
+    clock: () => Instant,
+    most: Long = Kept.Most,
+    weight: V => Long = (_: V) => 1L
+)(
     ask: Vector[K] => Map[K, V]
 ):
 
@@ -23,7 +28,8 @@ final private[api] class Kept[K, V](clock: () => Instant, most: Int = Kept.Most)
       if left.isEmpty then Map.empty
       else
         val answers = ask(left)
-        put(left.map(key => key -> answers.get(key)), now)
+        val beside = answers.keySet.diff(left.toSet).toVector
+        put((left ++ beside).map(key => key -> answers.get(key)), now)
         answers
     here.collect { case (key, Some(value)) => key -> value } ++
       left.flatMap(key => found.get(key).map(key -> _))
@@ -49,15 +55,20 @@ final private[api] class Kept[K, V](clock: () => Instant, most: Int = Kept.Most)
   /** What is too old goes, so that no more is held than was asked for lately. */
   private def put(answers: Vector[(K, Option[V])], now: Instant): Unit =
     known.filterInPlace((_, value) => isFresh(value.at, now)): Unit
-    known ++= answers.map((key, value) => key -> Kept.Told(now, value))
-    if known.size > most then
-      val byAge = known.view.mapValues(_.at).toVector.sortBy((_, at) => at)
-      byAge.take(byAge.size - most).foreach((key, _) => known.remove(key))
+    known ++= answers.map((key, value) => key -> Kept.Told(now, value, value.fold(1L)(weight)))
+    val tooMuch = known.valuesIterator.map(_.weight).sum - most
+    if tooMuch > 0 then
+      val byAge = known.toVector.sortBy((_, told) => told.at)
+      val before = byAge.scanLeft(0L)((sum, one) => sum + one.last.weight)
+      byAge
+        .zip(before)
+        .takeWhile((_, gone) => gone < tooMuch)
+        .foreach { case ((key, _), _) => known.remove(key) }
 
 private object Kept:
 
   /** Far more than the templates of any page, and still little beside the pages themselves. */
-  val Most: Int = 20000
+  val Most: Long = 20000
 
   /** `None` for what is not known. */
-  final case class Told[V](at: Instant, value: Option[V])
+  final case class Told[V](at: Instant, value: Option[V], weight: Long)

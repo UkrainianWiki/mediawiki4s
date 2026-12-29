@@ -131,7 +131,7 @@ object EntitySource:
       labels.map(label => label -> names.get(language -> label)).toMap
 
 /** Reads the JSON of an entity, in which PHP writes an empty object as `[]`. */
-private[wikidata] object EntityJson:
+private[wikitext] object EntityJson:
 
   def answer(text: String): Option[(EntityId, EntityAnswer)] =
     for
@@ -147,13 +147,15 @@ private[wikidata] object EntityJson:
     for
       entity <- objectOf(json)
       _ <- entity.get("id").flatMap(_.strOpt).flatMap(EntityId.parse)
-    yield Summary(
-      texts(entity, "labels", "value"),
-      texts(entity, "descriptions", "value"),
-      texts(entity, "sitelinks", "title"),
-      None,
-      isThere = true
-    )
+    yield summaryOf(entity)
+
+  def summaryOf(entity: collection.Map[String, ujson.Value]): Summary = Summary(
+    texts(entity, "labels", "value"),
+    texts(entity, "descriptions", "value"),
+    texts(entity, "sitelinks", "title"),
+    None,
+    isThere = true
+  )
 
   /** The pages of an item with their wikis. */
   def links(json: String): Vector[(String, String)] = pairs(json, "sitelinks", "title")

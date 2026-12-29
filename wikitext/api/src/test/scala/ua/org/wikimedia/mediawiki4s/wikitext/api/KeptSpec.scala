@@ -27,3 +27,22 @@ class KeptSpec extends AnyFlatSpec with Matchers:
       time.incrementAndGet(): Unit
       kept(Vector(key)) shouldBe Map(key -> key)
     kept.lacks((1 to 5).toVector) shouldBe Vector(1, 2)
+
+  it should "be no heavier than it may be, whatever is newest" in:
+    val time = AtomicInteger()
+    val kept =
+      Kept[Int, String](() => now.plusSeconds(time.get), most = 10, weight = _.length.toLong):
+        _.map(key => key -> "x" * key).toMap
+    for key <- Vector(3, 4, 5) do
+      time.incrementAndGet(): Unit
+      kept(Vector(key)).values.map(_.length).toVector shouldBe Vector(key)
+    kept.lacks(Vector(3, 4, 5)) shouldBe Vector(3)
+    time.incrementAndGet(): Unit
+    kept(Vector(11)).keySet shouldBe Set(11)
+    kept.lacks(Vector(4, 5, 11)) shouldBe Vector(4, 5, 11)
+
+  it should "be also what was told beside what was asked" in:
+    val kept = Kept[Int, Int](() => now)(_ => Map(1 -> 1, 2 -> 2))
+    kept(Vector(1, 3)) shouldBe Map(1 -> 1)
+    kept.here(Vector(2)) shouldBe Map(2 -> 2)
+    kept.lacks(Vector(1, 2, 3)) shouldBe empty

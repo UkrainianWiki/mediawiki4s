@@ -1,0 +1,335 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.api
+
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntityAnswer, Summary}
+
+class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
+
+  import LiveEntitiesSpec.*
+
+  private val page = PageTitle("Приклад")
+
+  "The items of a page" should "be asked for before it is rendered, many at once" in:
+    val whole = (1 to 12).toVector
+    val named = (21 to 75).toVector
+    val asked = Asked(
+      usageOf("Приклад")(
+        whole.map(number => s"Q$number" -> "C.P31") ++ named.map(number => s"Q$number" -> "T") ++
+          Vector("Q21" -> "L.de", "L5" -> "L.de")*
+      ),
+      Site
+    )(
+      wholeOf(ids(whole.take(10))*)(whole.take(10).map(item)*),
+      wholeOf(ids(whole.drop(10))*)(whole.drop(10).map(item)*),
+      namesOf("uk|mul|en|de", ids(named.take(50))*)(named.take(50).map(item)*),
+      namesOf("uk|mul|en|de", ids(named.drop(50))*)(named.drop(50).map(item)*)
+    )
+    asked.live.expect(page)
+    asked.live.expect(page)
+    whole.foreach: number =>
+      asked.answer(number) shouldBe found(number)
+    // of an item that is here whole its name is known too
+    (whole ++ named).foreach: number =>
+      asked.summary(number, "uk") shouldBe Some(summaryOf(number))
+    asked.isWhole()
+
+  it should "be found by the page when one of them is the page's" in:
+    val asked = Asked(usageOf("Приклад")("Q1" -> "S"), Site)(
+      namesOf("uk|mul|en", "Q1")(item(1, "Приклад"))
+    )
+    asked.live.expect(page)
+    asked.live.itemsOf(Vector(page)) shouldBe Map(page -> Some(id(1)))
+    asked.isWhole()
+
+  "An item that was not expected" should "be asked for alone, and once" in:
+    val asked = Asked()(
+      namesOf("uk", "Q1")(item(1)),
+      wholeOf("Q1")(item(1)),
+      wholeOf("Q2")(item(2))
+    )
+    Vector.fill(2)(asked.summary(1, "uk")).distinct shouldBe Vector(Some(summaryOf(1)))
+    Vector.fill(2)(asked.answer(1)).distinct should have size 1
+    Vector.fill(2)(asked.answer(2)).distinct should have size 1
+    asked.summary(2, "uk", "fr") shouldBe Some(summaryOf(2))
+    asked.isWhole()
+
+  it should "be asked for again for a language that was not asked, with all of them" in:
+    val asked = Asked()(
+      namesOf("uk", "Q1")(item(1)),
+      namesOf("de|uk", "Q1")(item(1)),
+      Step.api(
+        ("sitefilter" -> "dewiki|ukwiki") +: Names :+ ("languages" -> "uk|de") :+ ("ids" -> "Q1")*
+      )(entities(item(1)))
+    )
+    asked.summary(1, "uk"): Unit
+    asked.summary(1, "de"): Unit
+    asked.summary(1, "uk", "de"): Unit
+    asked.live.summaries(Vector(id(1)), Vector("uk"), Vector("dewiki")).keySet shouldBe Set(id(1))
+    asked.isWhole()
+
+  it should "be asked for with all its names when a request cannot tell which" in:
+    val asked = Asked()(
+      Step.api((Names :+ ("ids" -> "Q1") :+ ("sitefilter" -> "ukwiki"))*)(entities(item(1)))
+    )
+    val many = Vector.tabulate(51)(number => s"x$number")
+    asked.summary(1, many*) shouldBe Some(summaryOf(1))
+    asked.summary(1, many*) shouldBe Some(summaryOf(1))
+    asked.isWhole()
+
+  "A merged item" should "lead to the other, which is known by that too" in:
+    val asked = Asked()(
+      wholeOf("Q5|Q7")(merged(5, 6), "Q7" -> """{"id":"Q7","missing":""}"""),
+      namesOf("uk", "Q15")(merged(15, 16))
+    )
+    asked.live.entities(Vector(5, 7).map(id)) shouldBe
+      Map(id(5) -> EntityAnswer.Redirect(id(6)), id(7) -> EntityAnswer.Missing)
+    asked.answer(6) shouldBe found(6)
+    asked.summary(5, "uk") shouldBe Some(summaryOf(6).copy(mergedInto = Some(id(6))))
+    asked.summary(7, "uk") shouldBe Some(Summary.Missing)
+    asked.summary(15, "uk") shouldBe Some(summaryOf(16).copy(mergedInto = Some(id(16))))
+    asked.summary(16, "uk") shouldBe Some(summaryOf(16))
+    asked.isWhole()
+
+  "An item for which Wikidata refuses the others" should "alone be left out" in:
+    val refused = Reply.json("""{"errors":[{"code":"unresolved-redirect","text":"x"}]}""")
+    val asked = Asked()(
+      wholeOf("Q1|Q2|Q3")(refused),
+      wholeOf("Q1")(item(1)),
+      wholeOf("Q2")(refused),
+      wholeOf("Q3")(item(3))
+    )
+    def all = asked.live.entities(Vector(1, 2, 3).map(id)).keySet
+    all shouldBe Set(1, 3).map(id)
+    all shouldBe Set(1, 3).map(id)
+    asked.isWhole()
+
+  "When Wikidata does not answer" should "no item be missing, and a while nothing be asked" in:
+    val silent = Reply.status(503)
+    val asked = Asked()(
+      wholeOf("Q1")(item(1)),
+      wholeOf("Q2")(silent),
+      wholeOf("Q2")(item(2))
+    )
+    asked.answer(1): Unit
+    asked.live.entities(Vector(1, 2).map(id)).keySet shouldBe Set(id(1))
+    asked.live.entities(Vector(3).map(id)) shouldBe empty
+    asked.live.summaries(Vector(id(3)), Vector("uk"), Vector("ukwiki")) shouldBe empty
+    asked.live.itemsOf(Vector(page)) shouldBe empty
+    asked.live.properties(Vector("рід"), "uk") shouldBe empty
+    asked.now.updateAndGet(_.plus(LiveEntities.Pause)): Unit
+    asked.answer(2) shouldBe a[EntityAnswer.Found]
+    asked.isWhole()
+
+  it should "the next page ask again" in:
+    val silent = Reply.status(503)
+    val asked = Asked(usageOf("Приклад")("Q1" -> "O"), Site)(
+      wholeOf("Q1")(silent),
+      wholeOf("Q1")(item(1))
+    )
+    asked.live.expect(page)
+    asked.live.entities(Vector(id(1))) shouldBe empty
+    asked.live.expect(page)
+    asked.live.entities(Vector(id(1))).keySet shouldBe Set(id(1))
+    asked.isWhole()
+
+  "When the wiki does not tell what a page takes" should "it be asked for as it is needed" in:
+    val failure = Step.api(usageAsked("Приклад")*)(Reply.status(503))
+    val asked = Asked(failure, usageOf("Приклад")("Q1" -> "X"), Site)(wholeOf("Q1")(item(1)))
+    asked.live.expect(page)
+    asked.live.expect(page)
+    asked.answer(1) shouldBe a[EntityAnswer.Found]
+    asked.isWhole()
+
+  "A wiki without Wikibase" should "send nothing to Wikidata, and be asked once" in:
+    val unknown = Reply.json(
+      """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x",
+        |"data":{"values":["wbentityusage"]},"module":"query"}],"query":{}}""".stripMargin
+    )
+    val asked = Asked(Step.api(usageAsked("Приклад")*)(unknown))()
+    asked.live.expect(page)
+    asked.live.expect(PageTitle("Інша"))
+    asked.live.entities(Vector(id(1))) shouldBe empty
+    asked.live.itemsOf(Vector(page)) shouldBe empty
+    asked.isWhole()
+
+  "The item of a page" should "be found by its wiki and title" in:
+    val asked = Asked()(
+      linksOf("ukwiki", "Перша|Друга")(
+        item(1, "Перша"),
+        "-1" -> """{"site":"ukwiki","title":"Друга","missing":""}"""
+      ),
+      linksOf("nosuchwiki", "Third")(
+        Reply.json("""{"errors":[{"code":"param-missing","text":"x"}]}""")
+      )
+    )
+    val titles = Vector("Перша", "Друга").map(PageTitle(_))
+    asked.live.itemsOf(titles) shouldBe titles.zip(Vector(Some(id(1)), None)).toMap
+    asked.live.itemsWith("ukwiki", Vector("Перша", "", " ")) shouldBe
+      Map("Перша" -> Some(id(1)), "" -> None, " " -> None)
+    asked.live.itemsWith("nosuchwiki", Vector("Third")) shouldBe Map("Third" -> None)
+    asked.isWhole()
+
+  private def hit(property: String, label: String, kind: String = "label"): String =
+    s"""{"id":"$property","title":"Property:$property","pageid":1,"concepturi":"c","url":"u",
+       |"label":"$label","match":{"type":"$kind","language":"uk","text":"$label"}}""".stripMargin
+
+  private def search(label: String)(hits: String*): Step = Step.api(
+    "action" -> "wbsearchentities",
+    "search" -> label,
+    "language" -> "uk",
+    "type" -> "property",
+    "strictlanguage" -> "",
+    "limit" -> "max"
+  )(Reply.json(s"""{"search":[${hits.mkString(",")}],"success":1}"""))
+
+  "A property" should "be found by the very label, and be none only when all hits are here" in:
+    val others = Vector.tabulate(50)(number => hit(s"P${100 + number}", s"рід $number"))
+    val asked = Asked()(
+      search("рід")(hit("P1", "Рід"), hit("P2", "рід", "alias"), hit("P3", "рід")),
+      search("вид")(hit("P1", "вид заняття")),
+      search("ряд")(others*)
+    )
+    def found = asked.live.properties(Vector("рід", "вид", "ряд", ""), "uk")
+    found shouldBe Map("рід" -> Some(EntityId.parse("P3").get), "вид" -> None, "" -> None)
+    found.keySet shouldBe Set("рід", "вид", "")
+    asked.isWhole()
+
+  "Whole items" should "be kept only so far as there is room" in:
+    val long = "а" * 1000
+    val asked = Asked.withRoom(8000)(
+      wholeOf("Q1")(item(1, long)),
+      wholeOf("Q2")(item(2)),
+      wholeOf("Q3")(item(3, long)),
+      wholeOf("Q1")(item(1))
+    )
+    for number <- Vector(1, 2, 3, 2, 1) do
+      asked.now.updateAndGet(_.plusSeconds(1)): Unit
+      asked.answer(number) shouldBe a[EntityAnswer.Found]
+    asked.isWhole()
+
+private object LiveEntitiesSpec:
+
+  def id(number: Int): EntityId = EntityId.parse(s"Q$number").get
+
+  def ids(numbers: Vector[Int]): Vector[String] = numbers.map(number => s"Q$number")
+
+  /** An item as Wikidata writes it, with its id. */
+  def item(number: Int): (String, String) = item(number, s"Стаття $number")
+
+  def item(number: Int, page: String): (String, String) =
+    s"Q$number" -> textOf(number, page)
+
+  /** An item `to` as Wikidata answers for `from`, which was merged into it. */
+  def merged(from: Int, to: Int): (String, String) =
+    val redirects = s"""{"redirects":{"from":"Q$from","to":"Q$to"},"""
+    s"Q$from" -> (redirects + textOf(to, s"Стаття $to").drop(1))
+
+  def found(number: Int): EntityAnswer =
+    EntityAnswer.Found(ujson.write(ujson.read(textOf(number, s"Стаття $number"))))
+
+  private def textOf(number: Int, page: String): String =
+    s"""{"type":"item","id":"Q$number","labels":{"uk":{"language":"uk","value":"н$number"}},
+         |"descriptions":{},"sitelinks":{"ukwiki":{"site":"ukwiki","title":"$page",
+         |"badges":[]}}}""".stripMargin
+
+  def summaryOf(number: Int): Summary = Summary(
+    Map("uk" -> s"н$number"),
+    Map.empty,
+    Map("ukwiki" -> s"Стаття $number"),
+    None,
+    isThere = true
+  )
+
+  def entities(all: (String, String)*): Reply =
+    val texts = all.map((id, json) => s""""$id":$json""")
+    Reply.json(s"""{"entities":{${texts.mkString(",")}},"success":1}""")
+
+  def wholeOf(ids: String*)(all: (String, String)*): Step = wholeOf(ids*)(entities(all*))
+
+  def wholeOf(ids: String*)(reply: Reply): Step = Step.api(
+    "action" -> "wbgetentities",
+    "ids" -> ids.mkString("|"),
+    "props" -> "aliases|claims|datatype|descriptions|labels|sitelinks"
+  )(reply)
+
+  val Names: Vector[(String, String)] =
+    Vector("action" -> "wbgetentities", "props" -> "descriptions|labels|sitelinks")
+
+  def namesOf(languages: String, ids: String*)(all: (String, String)*): Step = Step.api(
+    Names ++
+      Vector("ids" -> ids.mkString("|"), "languages" -> languages, "sitefilter" -> "ukwiki")*
+  )(entities(all*))
+
+  def usageAsked(title: String): Vector[(String, String)] = Vector(
+    "action" -> "query",
+    "prop" -> "wbentityusage",
+    "titles" -> title,
+    "wbeulimit" -> "max"
+  )
+
+  /** The wiki tells what the page `title` takes from which entity. */
+  def usageOf(title: String)(used: (String, String)*): Step =
+    val rows = used
+      .groupMap((id, _) => id)((_, aspect) => aspect)
+      .toVector
+      .sortBy((id, _) => used.indexWhere((other, _) => other == id))
+      .map((id, aspects) => s""""$id":{"aspects":[${aspects.map(a => s"\"$a\"").mkString(",")}]}""")
+    Step.api(usageAsked(title)*)(
+      Reply.json(
+        s"""{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":0,"title":"$title",
+           |"wbentityusage":{${rows.mkString(",")}}}]}}""".stripMargin
+      )
+    )
+
+  /** The wiki tells its language, `uk`. */
+  val Site: Step = Step.api(
+    "action" -> "query",
+    "meta" -> "siteinfo",
+    "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+  )(Reply.fixture("/siteinfo", "site"))
+
+  def linksOf(site: String, titles: String)(all: (String, String)*): Step =
+    linksOf(site, titles)(entities(all*))
+
+  def linksOf(site: String, titles: String)(reply: Reply): Step = Step.api(
+    "action" -> "wbgetentities",
+    "props" -> "sitelinks",
+    "sites" -> site,
+    "titles" -> titles,
+    "sitefilter" -> site
+  )(reply)
+
+  private val config = TestWiki.config.copy(retry = RetryPolicy(maxAttempts = 1))
+
+  /** The entities of a wiki that is asked for `own`, while Wikidata is for `there`. */
+  final class Asked(own: ScriptedBackend[Identity], there: ScriptedBackend[Identity], room: Long):
+    val now: AtomicReference[Instant] = AtomicReference(Instant.parse("2026-01-01T00:00:00Z"))
+    val live: LiveEntities =
+      LiveEntities(Wiki(config, own), Wiki(config, there), "ukwiki", () => now.get, room)
+
+    def answer(number: Int): EntityAnswer = live.entities(Vector(id(number)))(id(number))
+
+    def summary(number: Int, languages: String*): Option[Summary] =
+      live.summaries(Vector(id(number)), languages.toVector, Vector("ukwiki")).get(id(number))
+
+    def isWhole(): Unit =
+      own.assertExhausted()
+      there.assertExhausted()
+
+  object Asked:
+    def apply(own: Step*)(there: Step*): Asked =
+      new Asked(ScriptedBackend.sync(own*), ScriptedBackend.sync(there*), LiveEntities.MostWhole)
+
+    def withRoom(room: Long)(there: Step*): Asked =
+      new Asked(ScriptedBackend.sync(), ScriptedBackend.sync(there*), room)
