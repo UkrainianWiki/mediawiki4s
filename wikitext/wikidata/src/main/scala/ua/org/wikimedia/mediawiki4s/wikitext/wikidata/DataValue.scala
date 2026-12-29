@@ -21,7 +21,9 @@ private[wikidata] enum DataValue(val kind: String):
       bounds: Option[QuantityText.Bounds],
       unit: String
   ) extends DataValue("quantity")
-  case Place(latitude: Double, longitude: Double, precision: Option[Double])
+
+  /** `globe` is the address of the item of a planet or a moon. */
+  case Place(latitude: Double, longitude: Double, precision: Option[Double], globe: String)
       extends DataValue("globecoordinate")
 
   /** What Wikibase does not take for a value. */
@@ -108,7 +110,7 @@ private[wikidata] object DataValue:
       longitude <- number(value, "longitude")
       precision = number(value, "precision")
       if isAngle(latitude) && isAngle(longitude) && precision.forall(isAngle)
-    yield Place(latitude, longitude, precision)
+    yield Place(latitude, longitude, precision, textIn(value, "globe").getOrElse(Earth))
 
   private val Stamp = """([-+])(\d{1,16})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)Z""".r
   private val Decimal = """[-+]?([1-9]\d*|\d)(\.\d+)?""".r
@@ -120,6 +122,9 @@ private[wikidata] object DataValue:
   private val YearDigits = 4
   private val MostLetters = 128
   private val Circle = 360.0
+
+  /** The globe of a place that has none. */
+  val Earth: String = "http://www.wikidata.org/entity/Q2"
 
 /** What a statement or a part of one tells about a property. */
 private[wikidata] enum Snak:

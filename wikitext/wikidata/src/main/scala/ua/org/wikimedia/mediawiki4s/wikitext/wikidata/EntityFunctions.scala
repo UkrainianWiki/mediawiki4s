@@ -245,13 +245,19 @@ private[wikidata] final class EntityFunctions(
     values.list(
       snaks
         .map(one => one -> snak(one))
-        .distinctBy((one, _) => partsOf(one))
+        .distinctBy(partsOf)
         .map((_, read) => values.plain(read))
     )
 
-  /** What makes a snak another one. */
-  private def partsOf(snak: Php): Vector[Option[Php]] =
-    Vector("property", "snaktype", "datavalue").map(EntityTables.field(snak, _))
+  /** What makes a snak another one: a value may be written in several ways. */
+  private def partsOf(snak: Php, read: Snak): Vector[Option[Php | DataValue]] =
+    val value = read match
+      // Of a time not everything is read
+      case Snak.Known(_, _, DataValue.Time(_, _) | DataValue.Entity(None) | DataValue.Broken) =>
+        EntityTables.field(snak, "datavalue")
+      case Snak.Known(_, _, value) => Some(value)
+      case _                       => None
+    Vector("property", "snaktype").map(EntityTables.field(snak, _)) :+ value
 
   private def ofStatements(all: Vector[Php]): Php =
     val asked = textAt(all, 0).getOrElse("")

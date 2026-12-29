@@ -53,7 +53,7 @@ private[wikidata] final class ValueText(page: ScriptPage, reads: EntityReads):
     case DataValue.Entity(Some(id))      => named(id)
     case DataValue.Entity(None)          => throw Unsupported(Kind.NoValueType(value.kind))
     case DataValue.Time(time, precision) => TimeText.of(time, precision, DateWords)
-    case DataValue.Place(latitude, longitude, precision) =>
+    case DataValue.Place(latitude, longitude, precision, _) =>
       CoordinateText.of(latitude, longitude, precision)
     case DataValue.Quantity(amount, written, bounds, unit) =>
       val number = QuantityText.of(amount, written, bounds, localised)

@@ -7,7 +7,7 @@
 **Architecture:** `ValueText` in `wikitextWikidata` writes one snak in one of two forms, plain or rich. The parser functions and Lua call the same code. The parser functions reach the expander through the port that modules already use (`Scripts`), so a page has
 one state for both: the items it read, its limit and its usage. `LuaModules().having(Wikidata(source, settings))` stays all that a caller writes.
 
-**Tech Stack:** Scala 3.9.0, no new library; ScalaTest; the judge of `scripts/wikitext-truth.sh save-wikidata`.
+**Tech Stack:** Scala 3.9.0, no new library; ScalaTest; the judge of `scripts/wikitext-truth.sh save-wikidata wikitext/wikidata/src/test/resources/wikidata/mediawiki-1.47.jsonl`.
 
 **Spec:** [the design](../specs/2026-12-29-wikitext-wikidata-design.md), with [what 200 articles show](../../research/2026-12-29-wikitext-wikidata.md).
 
@@ -87,7 +87,7 @@ def parserFunctions(calls: Calls): Map[String, ExtensionCall => String]    // by
   four directions; each text of Review Focus 1; unknown and no value; ranks; two values, one of them empty.
 - [ ] **Step 2:** Each as `{{#property:P…}}`, `{{#statements:P…}}`, `renderSnak`, `formatValue`, `renderSnaks`, `formatValues`, `formatPropertyValues`, `formatStatements`. Then the ways to call: by label, by a wrong label, `from=` with an item, a wrong id, a merged item, no id; 501 foreign
   items with `from=`; the plain form in an English wiki too.
-- [ ] **Step 3:** `scripts/wikitext-truth.sh save-wikidata`. Compare the answers with the table above and correct the table where it is wrong.
+- [ ] **Step 3:** `scripts/wikitext-truth.sh save-wikidata wikitext/wikidata/src/test/resources/wikidata/mediawiki-1.47.jsonl`. Compare the answers with the table above and correct the table where it is wrong.
 - [ ] **Step 4:** `sbt "wikitextWikidata/testOnly *SavedWikidataSpec"`. Expected: the new groups fail with `NoFunction` and `NoLuaFunction`. Commit with task 3.
 
 ### Task 3: Values in the plain form
