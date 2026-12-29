@@ -2,12 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** One page, `docs/parser-features.md`, that lists every tag, parser function, variable and switch that Wikimedia's wikis report, with its use on 25 wikis and whether our modules have it, the most used gap first.
+**Goal:** One page, `docs/parser-features.md`, that lists every tag, parser function, variable and switch that Wikimedia's wikis report, with its use on 30 wikis and whether our modules have it, the most used gap first.
 
 **Architecture:** Three parts that meet in files. **Names** come from `siteinfo`. **States** come from made-up cases that MediaWiki 1.47 and our renderer both answer. **Use** comes from dumps: which names a
 page's own text has, and which the templates have that MediaWiki says it transcludes. A script joins them into the page. It judges and counts nothing itself.
 
-Status: approved by the owner, 2026-12-29, with wikis in more scripts and the dumps on a disk of their own. The amendments are in.
+Status: approved by the owner, 2026-12-29, with wikis in more scripts, a rule for choosing them, and the dumps on a disk of their own. The amendments are in.
 
 **Tech Stack:** Python 3 without packages for `parser-features/`; Scala 3 for our side and for reading dumps; the container of `scripts/wikitext-truth.sh`. No new library.
 
@@ -98,11 +98,23 @@ cases count too, by a rule that no one has to apply by hand: one that calls exac
 56 names with a judge have none of ours yet, so expect at least 220 new cases.
 
 **Cases for languages.** Some answers depend on the wiki's language, not on the name: `formatnum`, `plural`, `grammar`, `#time` with names of months and other calendars, `{{DIRMARK}}`, the variants `-{…}-`. For these the same dozen
-made-up cases are asked in each of the wikis' thirteen languages, from a container with that content language. They get a table of their own on the page, names by languages, and do not change the state of a name, which is judged
+made-up cases are asked in each of the wikis' seventeen languages, from a container with that content language. They get a table of their own on the page, names by languages, and do not change the state of a name, which is judged
 in Ukrainian and English. **A language that we lack is a finding** (`NoLanguage`, state "no, says so" in that column) and never fails the run. Today we have rules for `uk` and `en` alone, so nearly all of that table will say so.
 The container uses MediaWiki's defaults, and a wiki may set others: see Hindi and Arabic below.
 
-**How the page shows 25 wikis.** A column for each is too wide to read. So a row has the largest share, and where it is, for each project: Wikipedias (11), Wiktionaries (7), Wikisources (7); on how many of the 25 the name is used at all;
+**Which wikis: the owner's rule.** A wiki is in only if it covers something that the others do not, and the smallest wiki that covers it is taken.
+
+1. **The reason comes first:** one line a wiki, in `parser-features/wikis.tsv`, written before its count and shown on the page ([the reasons](#why-each-wiki)).
+2. **The count tests it.** The page shows what each wiki changed, by thresholds chosen now, before any count. A name is **used noticeably** on a wiki when at least 1% of its counted pages have it, and at least 100 pages.
+   It is **noticeable only there** when it is under 0.1% on every other wiki. It is **ranked much higher there** when it is among that wiki's 50 most used names and among the 100 most used of no other.
+3. **A wiki that changes nothing is marked redundant** and left out of the next update. One that is kept because our own tools work there says so instead. Wikis are tried one at a time, the largest first, each against those still in: so of two that show the same the
+   smaller stays.
+4. **A name that no wiki uses noticeably** is a reason to look for a wiki that does, not for more large ones. The page lists these names.
+
+Use cannot show a reason such as "digits of its own", since those are answers and not names. So a wiki whose reason is its language has a second test: does MediaWiki answer the cases for languages there as in no other language of the list, in what the reason names?
+Names of months and days do not count, as every language has its own. Only a wiki that fails both tests is redundant.
+
+**How the page shows 30 wikis.** A column for each is too wide to read. So a row has the largest share, and where it is, for each project: Wikipedias (15), Wiktionaries (7), Wikisources (7), Wikivoyage (1); on how many of the 30 the name is used at all;
 and our state. A second, short table has a line for each wiki with its five most used gaps, so that no wiki is lost behind a large one, the Ukrainian ones first. The JSON has every figure of every wiki. Not chosen: a table for each project
 (the same rows three times over) and a table to unfold in each row (does not show in every reader of Markdown, and cannot be compared).
 
@@ -115,10 +127,14 @@ Files of [2026-12-01](https://dumps.wikimedia.org/backup-index.html), in MB as t
 
 | | GB: `pages-articles` | GB: `templatelinks`, `linktarget`, `page`, `page_props` |
 | --- | ---: | ---: |
-| **Wikipedias:** Hindi | 0.24 | 0.14 |
+| **Wikipedias:** Crimean Tatar | 0.01 | 0.01 |
+| Hindi | 0.24 | 0.14 |
+| Georgian | 0.26 | 0.10 |
 | Thai | 0.52 | 0.16 |
 | Bengali | 0.55 | 0.21 |
 | Hebrew | 1.17 | 0.21 |
+| Turkish | 1.08 | 0.49 |
+| Serbian | 1.19 | 0.46 |
 | Persian | 1.51 | 0.87 |
 | Arabic | 2.05 | 1.87 |
 | Chinese | 3.47 | 1.30 |
@@ -140,10 +156,34 @@ Files of [2026-12-01](https://dumps.wikimedia.org/backup-index.html), in MB as t
 | German | 0.58 | 0.06 |
 | French | 2.62 | 0.34 |
 | English | 3.45 | 0.50 |
+| **Wikivoyage:** English | 0.13 | 0.03 |
 
-To download: **79 GB**, of it 40 before pull request 4. The order is by size, with the English Wiktionary after the other small ones, then the German and last the English Wikipedia. The Chinese Wikisource (13.6 GB) is left out.
+To download: **83 GB**, of it 44 before pull request 4. The order is by size, with the English Wiktionary after the other small ones, then the German and last the English Wikipedia. The Chinese Wikisource (13.6 GB) is left out.
 
 `page` and `page_props` are not needed for the count: they check it (Task 7, step 2).
+
+### Why each wiki
+
+| Wikis | Reason |
+| --- | --- |
+| The three Ukrainian ones | our own tools work there |
+| English and German Wikipedias | scale |
+| Hebrew, Arabic and Persian Wikipedias | right to left |
+| Persian and Bengali Wikipedias | digits of their own |
+| Japanese, Chinese and Thai Wikipedias | no spaces between words |
+| Chinese Wikipedia | conversion between scripts, with nine variants |
+| Hindi Wikipedia | combining letters |
+| Serbian Wikipedia | conversion between Cyrillic and Latin |
+| Turkish Wikipedia | dotted and dotless i |
+| Georgian Wikipedia | its capital letters: a title's first letter is a known gap of our `TitleCodec` |
+| Crimean Tatar Wikipedia | the owner's wish; the letters of Turkish and conversion between Cyrillic and Latin on a very small wiki, whose [Kiwix file](../specs/2026-12-29-parser-features-design.md#3-how-a-cell-is-decided) can be compared too |
+| English Wikivoyage | maps and listings |
+| The other Wiktionaries | much Lua |
+| The other Wikisources | scanned pages, and texts transcluded from them |
+
+**What is known before the count.** The Crimean Tatar Wikipedia covers what Turkish is there for: MediaWiki 1.47 has one class for both languages (`LanguageTr`: `{{ucfirst:istanbul}}` is `İstanbul`), and the same plural forms and separators. It
+also converts between two scripts, by a converter of its own (`CrhConverter`; variants `crh`, `crh-cyrl`, `crh-latn`). So the Turkish Wikipedia stays only if its use of names differs, and the Serbian one if that does or its converter shows something else.
+Georgian letters behave alike on every wiki (`{{ucfirst:აბგ}}` changes nothing, `{{uc:აბგ}}` gives `ᲐᲑᲒ`), so one made-up case in any language tests the rule; the Georgian Wikipedia tests it on many real titles.
 
 **What each script or language tests that the others do not.** The first two columns are what each wiki answered on 2026-12-29 to `{{formatnum:1234567.89}}` and to `{{#time:j F Y|2026-12-29}}`; plural forms are those of
 MediaWiki 1.47's `plurals.xml`.
@@ -158,13 +198,17 @@ MediaWiki 1.47's `plurals.xml`.
 | Hindi | 12,34,567.89 | 29 दिसम्बर 2026 | 2 | groups of two digits with Latin digits, though MediaWiki's default has Devanagari digits |
 | Bengali | ১২,৩৪,৫৬৭.৮৯ | ২৯ ডিসেম্বর ২০২৬ | 2 | groups of two digits with digits of its own |
 | Thai | 1,234,567.89 | 29 ธันวาคม 2026 | 1 | no spaces between words; the Buddhist calendar (`xk`) |
+| Serbian | 1.234.567,89 | 29 децембар 2026 | 3 | the variants `sr-ec` and `sr-el` |
+| Turkish | 1.234.567,89 | 29 Aralık 2026 | 2 | `i` with the capital `İ` |
+| Crimean Tatar | 1.234.567,89 | 29 dekabr 2026 | 2 | both of the lines above, with other variants |
+| Georgian | 1 234 567,89 | 29 დეკემბერი 2026 | 2 | letters whose capitals no title begins with |
 
 `{{DIRMARK}}` gives the right-to-left mark on the first three and the left-to-right one on the others.
 
 **Two wikis differ from MediaWiki's defaults** (Arabic and Hindi digits), and `siteinfo` does not say so in any place that we know. Whether our `ExpansionSite` can learn it is a question for the languages' own plan.
 
 **Times.** Measured before: reading the Ukrainian Wikipedia took 229 to 246 s on 8 threads with SHA-1 checks ([note](../../research/2026-12-26-dumps-page-text.md)). All else is **an estimate**: twice that with parsing and the tables,
-so about 10 minutes for the Ukrainian, about two hours for the other 22 together, half an hour for the German and one and a half to two hours for the English one. The container needs some minutes for each language.
+so about 10 minutes for the Ukrainian, about two hours for the other 27 together, half an hour for the German and one and a half to two hours for the English one. The container needs some minutes for each language.
 
 **Memory, an estimate:** each counted page needs its id and some 270 bits. That is under 0.4 GB for [about 7 million articles](https://en.wikipedia.org/wiki/Special:Statistics); a heap of 8 GB is the aim.
 
@@ -213,12 +257,12 @@ so about 10 minutes for the Ukrainian, about two hours for the other 22 together
 
 ### Task 2: The names
 
-**Files:** Create `parser-features/README.md`, `parser-features/names.py`, `parser-features/siteinfo/{wiki}.json`, `parser-features/names.json`, `parser-features/tests/test_names.py`.
+**Files:** Create `parser-features/README.md`, `parser-features/wikis.tsv` (wiki, project, reason, whether it is kept for our tools), `parser-features/names.py`, `parser-features/siteinfo/{wiki}.json`, `parser-features/names.json`, `parser-features/tests/test_names.py`.
 
 - [ ] **Step 1: Write the failing test** on two small made-up wikis: a name of one alone; a function and variable of one name; `<ref>` and `ref`; words that differ by language; a wiki that answers with an error stops the script and writes nothing.
-- [ ] **Step 2: Implement.** `names.py` asks 29 wikis, one at a time with a pause of 5 s: the 25 and, of the design's eleven, Commons, Wikidata, mediawiki.org and the English Wikivoyage. It keeps of each answer the names, words, namespaces and version, and of a Wikisource what `meta=proofreadinfo` tells.
+- [ ] **Step 2: Implement.** `names.py` asks 33 wikis, one at a time with a pause of 5 s: the 30 and, of the design's eleven, Commons, Wikidata and mediawiki.org. It keeps of each answer the names, words, namespaces and version, and of a Wikisource what `meta=proofreadinfo` tells.
   `names.json` has for each name: its kinds, the wikis that have it, and its group for the page. The groups are a list in the script; a name in none goes to "Other", and the script tells it.
-- [ ] **Step 3: Run** `python3 -I -m unittest discover parser-features/tests` and the script. Expected: 227 names or a few more, since 18 wikis are new. Read the diff for names of people. Commit.
+- [ ] **Step 3: Run** `python3 -I -m unittest discover parser-features/tests` and the script. Expected: 227 names or a few more, since 22 wikis are new. Read the diff for names of people. Commit.
 
 ### Task 3: The cases, and MediaWiki's answers
 
@@ -230,8 +274,8 @@ so about 10 minutes for the Ukrainian, about two hours for the other 22 together
   the stand-ins of `Truth.php`. `<math>`, `<chem>` and `<ce>` may need a service that is not there: if their answer is an error, they have no judge.
 - [ ] **Step 2: Check the trap:** a case `<score>c</score>` comes back without a judge, `<poem>a</poem>` with one.
 - [ ] **Step 3: Write the cases** as decided above, the 56 names without one of ours first. Counts of a wiki (`NUMBEROFEDITS`) are asked in the container's empty wiki.
-- [ ] **Step 4: The cases for languages:** one file, asked in `uk`, `en`, `de`, `fr`, `pl`, `he`, `ar`, `fa`, `ja`, `zh`, `hi`, `bn`, `th`. At least: `formatnum` of 1234, 1234567.891 and back with `R`; `plural` of 0, 1, 2, 3, 11, 100 with six forms; `#time` with the
-  long and short month and weekday, and each of `xj`, `xi`, `xk`, `xt`; `DIRMARK`, `#dir`, `padleft` with digits; `-{…}-` plain and with variants; `grammar` with a case the language has.
+- [ ] **Step 4: The cases for languages:** one file, asked in `uk`, `en`, `de`, `fr`, `pl`, `he`, `ar`, `fa`, `ja`, `zh`, `hi`, `bn`, `th`, `sr`, `tr`, `ka`, `crh`. At least: `formatnum` of 1234, 1234567.891 and back with `R`; `plural` of 0, 1, 2, 3, 11, 100 with six forms; `#time` with the
+  long and short month and weekday, and each of `xj`, `xi`, `xk`, `xt`; `DIRMARK`, `#dir`, `padleft` with digits; `-{…}-` plain and with variants; `ucfirst`, `lcfirst`, `uc` and `lc` of `istanbul`, `ISIK`, `ıi` and Georgian letters, and `PAGENAME` on pages whose titles begin so; `grammar` with a case the language has.
 - [ ] **Step 5: Run** the mode twice. Expected: the same bytes, since its clock stands still. Commit.
 
 ### Task 4: Our answers
@@ -254,7 +298,7 @@ Move what `PageCase` and `ViewCase` do to read a line into the project where the
 - [ ] **Step 3: Read every `silent` case.** A bug of ours is told to the owner and written in the `DECISIONS.md` of its module. It is not mended in this pull request, and its case stays.
 - [ ] **Step 4: Run** `python3 -I parser-features/make.py --check`. Expected: nothing to do. Commit. Pull request 2.
 
-## Pull request 3: use on 23 wikis
+## Pull request 3: use on 28 wikis
 
 ### Task 6: The count
 
@@ -272,7 +316,7 @@ It works in three passes: the pages (names of each counted page's own text, and 
 - [ ] **Step 2: Test modules:** `frame:extensionTag('ref', x)`, `frame:extensionTag{ name = "ref" }`, `frame:callParserFunction('#tag:ref', x)`, `frame:preprocess('{{#time:Y}}')`, `mw.wikibase.getEntity()`, `require('mw.ext.data')` is none; the same in a comment of Lua is none.
 - [ ] **Step 3: Implement, run** `sbt "wikitextTools/test"`. Expected: pass. Commit.
 
-### Task 7: 23 wikis
+### Task 7: 28 wikis
 
 **Files:** Create `parser-features/use.sh`, `parser-features/use/{wiki}-{date}.tsv`. Modify `make.py` and its test, both documents, `parser-features/README.md`.
 
@@ -280,7 +324,9 @@ It works in three passes: the pages (names of each counted page's own text, and 
 - [ ] **Step 2: Check the count against MediaWiki's own.** `page_props` (at hand for the Ukrainian Wikipedia) lists the pages that have `notoc`, `noindex`, `displaytitle` and `defaultsort`. Each page there must be among ours, but for those changed between the two files and those whose name comes from Lua: explain
   each kind that is missing. The surplus tells how loose the upper bound is; it goes on the page.
 - [ ] **Step 3: Rank.** By the largest share, `all` by pages counted, on any wiki; equal ones by name; both tables as decided above. Test: a name at 40% on a small wiki stands before one at 30% on a large one, and nothing is added up.
-- [ ] **Step 4:** Make both documents again. The report to the owner has the ten largest gaps and whether Wikidata (`#property`, `#statements`, `mw.wikibase`) is the largest. Commit. Pull request 3.
+- [ ] **Step 4: Test the reasons** by the owner's rule in "Decisions": what each wiki changed, which are redundant, and which names no wiki uses noticeably. The thresholds stay as they are written there, whatever comes out. Test: of two made-up wikis that show the same the larger is
+  redundant and the smaller is not; one kept for our tools says so; a wiki without a name of its own stays when its language answers as no other does.
+- [ ] **Step 5:** Make both documents again. The report to the owner has the ten largest gaps and whether Wikidata (`#property`, `#statements`, `mw.wikibase`) is the largest. Commit. Pull request 3.
 
 ## Pull request 4: the German and the English Wikipedia
 
@@ -304,3 +350,4 @@ It works in three passes: the pages (names of each counted page's own text, and 
 
 1. The downloads are fine, on a disk of their own, the English Wikipedia last.
 2. To the wikis proposed come the Arabic, Persian, Japanese, Chinese, Hindi, Bengali and Thai Wikipedias, six more Wikisources and six more Wiktionaries.
+3. Then the rule for choosing wikis, and by it the English Wikivoyage and the Serbian, Turkish, Georgian and Crimean Tatar Wikipedias. The thresholds and the second test, by language, are the plan's.

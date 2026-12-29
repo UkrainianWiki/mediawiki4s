@@ -86,9 +86,14 @@ the dump readers that we have (`mediawiki4s-dumps`, `mediawiki4s-dumps-pages`), 
 - It is an upper bound: a function in a branch that is never taken counts. The page says so.
 - Use orders the rows. It never changes a cell.
 
-**The wikis that order the rows** are 25: eleven Wikipedias (Ukrainian, English, German; Hebrew, Arabic and Persian, written from right to left; Japanese and Chinese, without spaces, Chinese with language variants; Hindi and Bengali, with
-other digits or groups of digits; Thai, without spaces), seven Wiktionaries (Ukrainian, Polish, Japanese, German, Chinese, French, English) and seven Wikisources (Ukrainian, Arabic, Bengali, Hebrew, German, French, English).
-[The plan](../plans/2026-12-29-parser-features-gaps.md#dumps-sizes-and-times) has their sizes and what each script tests. A row shows the largest share for each project and where it is, and on how many wikis the name is used; every
+**The wikis that order the rows** are 30: fifteen Wikipedias (Ukrainian, English, German; Hebrew, Arabic and Persian, written from right to left; Japanese and Chinese, without spaces, Chinese with language variants; Hindi and Bengali, with
+other digits or groups of digits; Thai, without spaces; Serbian, Turkish, Georgian and Crimean Tatar, with two scripts or capital letters of their own), seven Wiktionaries (Ukrainian, Polish, Japanese, German, Chinese, French, English) and seven Wikisources (Ukrainian, Arabic, Bengali, Hebrew, German, French, English) and the English Wikivoyage (maps and listings).
+
+**The rule for choosing them** (the owner's): a wiki is in only if it covers something that the others do not, and the smallest wiki that covers it is taken. Its reason is written before it is counted, one line on the page. The count tests the reason:
+the page shows which names are used noticeably only there or ranked much higher there, by thresholds chosen before counting. A wiki that changes nothing is marked redundant and left out of the next update; one kept because our own tools work there
+says so. A name that no wiki uses much is a reason to look for a wiki that does, not for more large ones.
+
+[The plan](../plans/2026-12-29-parser-features-gaps.md#dumps-sizes-and-times) has their sizes, reasons and thresholds, and what each script tests. A row shows the largest share for each project and where it is, and on how many wikis the name is used; every
 figure is in the JSON.
 
 **Our gaps, ranked,** are the same rows filtered to those where our column is not "yes", by the largest share on any one of these wikis. A name that none of them uses stays, at the end.
@@ -244,7 +249,7 @@ Not taken: gathering what each parser says of itself. It is quick, and it is the
 Each lands by itself.
 
 1. **Our gaps, ranked** ([plan](../plans/2026-12-29-parser-features-gaps.md)), before Wikidata. Scripts read `siteinfo` of the wikis above and of the eleven, make the name rows (227 or a few more), ask MediaWiki
-   about a person's made-up cases for them, run our parser, and count use on the 25 wikis: the small ones and the Ukrainian first, then the German and the English. Answers that depend on the language get a table of their own. Out comes one page: name, use, our
+   about a person's made-up cases for them, run our parser, and count use on the 30 wikis: the small ones and the Ukrainian first, then the German and the English. Answers that depend on the language get a table of their own. Out comes one page: name, use, our
    state. It needs no other parser, and tells what to build next.
 2. **Syntax rows and Parsoid**, both from the image that we have: `rows.tsv` over the parser tests, the comparing in the container. The first real table, HTML.
 3. **Trees:** mwparserfromhell, wikitextparser, Sweble, wikiparser-node. The trial of 2026-12-26 ran all four on templates ([note](../../research/2026-12-26-wikitext-parsers.md)).
@@ -275,5 +280,5 @@ By the owner, 2026-12-29:
 
 1. **Where:** a folder here first (`parser-features/`), then a repository of its own, which the owner creates before the table is announced.
 2. **When:** step 1 comes before Wikidata, since it shows whether Wikidata is the largest gap.
-3. **The order of rows** goes by 25 wikis, [listed above](#1-the-rows): the Ukrainian, English and German Wikipedias, eight more in other scripts, seven Wiktionaries and seven Wikisources.
+3. **The order of rows** goes by 30 wikis, [listed above](#1-the-rows) and chosen by the rule there: fifteen Wikipedias, seven Wiktionaries, seven Wikisources and the English Wikivoyage.
 4. **The parsers' authors** are written to by the owner. They get two weeks to answer, and then the table is published in any case.
