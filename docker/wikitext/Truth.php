@@ -35,6 +35,8 @@
 
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Extension\JsonConfig\JCContentHandler;
+use MediaWiki\Extension\JsonConfig\JCSingleton;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
 use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
@@ -53,8 +55,23 @@ use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
 use Wikimedia\Message\MessageParam;
+use Wikimedia\ObjectCache\MapCacheLRU;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
+
+// The tables of a case as the wiki finds them: not there when first asked for, which is what a module
+// pays for, and then read.
+class TablesOfCase extends MapCacheLRU {
+    private $asked = [];
+
+    public function get($key, $maxAge = INF, $default = null) {
+        if (!isset($this->asked[$key])) {
+            $this->asked[$key] = true;
+            return null;
+        }
+        return parent::get($key, $maxAge, $default);
+    }
+}
 
 class Truth extends Maintenance {
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
@@ -68,6 +85,8 @@ class Truth extends Maintenance {
     ];
     // Those of them whose content is wikitext.
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
+    // How many tables JsonConfig keeps.
+    private const TABLES = 10;
     // The messages that the functions of an expansion show, and two for `int:`.
     private const MESSAGES = [
         'parser-template-loop-warning', 'parser-template-recursion-depth-warning',
@@ -94,6 +113,7 @@ class Truth extends Maintenance {
         'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
         'json-error-utf8', 'json-error-utf16', 'red-link-title', 'rfcurl', 'thumbnail_error',
         'thumbnail_invalid_params', 'pubmedurl',
+        'jsonconfig-license-name-CC0-1.0', 'jsonconfig-license-url-CC0-1.0',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
         'cite_error', 'cite_error_ref_invalid_dir', 'cite_error_ref_conflicting_dir',
@@ -530,7 +550,18 @@ class Truth extends Maintenance {
         Title::clearCaches();
         $pages = [];
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
+        $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
+        $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
         foreach ($case['pages'] as $name => $text) {
+            if (str_starts_with($name, 'Data:')) {
+                // A table, for which JsonConfig would ask another wiki.
+                $table = JCSingleton::parseTitle(substr($name, strlen('Data:')), NS_DATA);
+                $handler = new JCContentHandler($table->getConfig()->model);
+                $tables->getValue()[NS_DATA]->set(
+                    $table->getDBkey(), $handler->unserializeContent($text, null, false)
+                );
+                continue;
+            }
             $title = Title::newFromTextThrow($name);
             $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);

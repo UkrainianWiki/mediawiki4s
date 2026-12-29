@@ -55,7 +55,8 @@ object Answers:
       site.general,
       WikiSyntax.of(TitleCodec(site), modules.SiteInfo.readMarkupWords(query)),
       wiki("messages").obj.view.mapValues(_.str).toMap,
-      ZoneId.of(wiki("zone").str)
+      ZoneId.of(wiki("zone").str),
+      Some(site.interwikiMap)
     )
 
   private def answer(line: String): Answer =

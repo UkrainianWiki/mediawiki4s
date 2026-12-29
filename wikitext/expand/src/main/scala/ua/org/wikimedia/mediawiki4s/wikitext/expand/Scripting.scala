@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
 
 import Problem.Kind
@@ -67,6 +67,9 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
     val text = run.pages.source(title, name)
     if text.isEmpty then run.missing(name)
     text
+
+  /** The JSON of the table `title` of Commons, `None` when there is none. */
+  def data(title: TitleText): Option[String] = run.pages.data(title)
 
   /** Counts a question that costs a wiki much, and tells whether it may be asked. */
   def expensive(): Boolean = run.mayAsk()

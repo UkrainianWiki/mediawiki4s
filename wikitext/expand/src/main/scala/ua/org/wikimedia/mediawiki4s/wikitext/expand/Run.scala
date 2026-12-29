@@ -22,6 +22,7 @@ private[expand] final class Run(
     val pages: Templates,
     val limits: Limits,
     at: Instant,
+    val state: Option[PageState],
     scripting: Scripting
 ):
   private val notices = Notices(site.messages)

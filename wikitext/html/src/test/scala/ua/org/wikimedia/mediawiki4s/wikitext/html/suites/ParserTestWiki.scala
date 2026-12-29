@@ -6,6 +6,7 @@ import java.time.Instant
 import scala.io.Source
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
@@ -118,6 +119,20 @@ object ParserTestWiki:
   /** The runner's own time. */
   private val Now = Instant.ofEpochSecond(123)
 
+  /** The revision of each page that is tested. */
+  private val Revision = RevisionId(1337)
+
+  /** `source` with the page `title` itself in its last revision. */
+  final private class SavedToo(source: PageSource, title: PageTitle, text: String)
+      extends PageSource:
+    export source.exist
+    override def files(names: Vector[FileName]): Map[FileName, FileAnswer] = source.files(names)
+    override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+      source.linked(titles)
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+      source.pages(titles) ++
+        titles.filter(_ == title).map(_ -> PageAnswer.Found(text, Some(Revision)))
+
   /** The page of `one` as this module makes it. */
   def made(one: ParserTestCase): Rendered =
     val wiki = if one.options("subpage") then subpages else flat
@@ -125,14 +140,16 @@ object ParserTestWiki:
     val title = PageTitle(whole(wiki, one.title))
     val source = PageCase("", title.value, one.text, articles, Files ++ redirects(articles))
       .source(wiki.site.syntax)
+    val known =
+      if one.options("lastsavedrevision") then SavedToo(source, title, one.text) else source
     val messages = articles.collect:
       case (s"MediaWiki:$key", text) => s"${key.head.toLower}${key.tail.replace(' ', '_')}" -> text
     val site = wiki.site.copy(messages = wiki.site.messages ++ messages)
     // The runner has them in columns, as Cite's own setting is.
     val references =
       ReferenceRules(one.settings.get(Responsive).forall(_ == "true"), inParts = false)
-    HtmlRenderer(site, PageRules(wiki.links, references, filesOf(one), StyleRules.Default), source)
-      .render(title, one.text, Now)
+    HtmlRenderer(site, PageRules(wiki.links, references, filesOf(one), StyleRules.Default), known)
+      .render(title, one.text, Now, PageState.Saved(Revision))
 
   private val Redirect = "#REDIRECT ?\\[\\[File:(.*)\\]\\]".r
 

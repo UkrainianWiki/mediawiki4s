@@ -367,7 +367,6 @@ object OracleTable:
       "query.general.magiclinks",
       "query.general.mainpageisdomainroot",
       "query.general.maxarticlesize",
-      "query.general.misermode",
       "query.general.nofollowdomainexceptions",
       "query.general.nofollowlinks",
       "query.general.nofollownsexceptions",

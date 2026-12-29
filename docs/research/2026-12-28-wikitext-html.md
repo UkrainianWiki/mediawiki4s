@@ -23,7 +23,7 @@ pages that are linked to, so nearly all links are red. The HTML was compared byt
 The same 23,563 pages once more, with their footnotes (step 5). Now each side expanded the page itself, with its templates and modules, since a footnote's text is read only
 where its list stands. Files, links to special pages and all tags but `<ref>`, `<references>`, `<nowiki>` and `<pre>` were cut out after the expansion, so that the footnotes
 keep their order. On both sides `{{REVISIONID}}` was 1, and the module of citations did without `mw.site.interwikiMap` and the table on Commons, which this library does not have yet: without that
-the citations of `Cite web` would have stopped most pages. The container has no Wikidata.
+the citations of `Cite web` would have stopped most pages. [Below](#pages-with-their-citations-mediawiki-147-in-a-container) it has both. The container has no Wikidata.
 
 **149 of 23,563 pages differ; 15,912 of all have footnotes.** Of the 1,650 lists six differ, and only by a category.
 
@@ -70,6 +70,32 @@ of the 190 a `<templatestyles>` stands in the name of a footnote, where MediaWik
 
 The filter of style sheets by itself was compared on 196 sheets of the Ukrainian Wikipedia, all that the pages use and the wiki still has, once with the addresses that MediaWiki allows and once with those of
 Wikimedia's wikis: **the same CSS and the same errors for all 392.**
+
+## Pages with their citations, MediaWiki 1.47 in a container
+
+The same 23,563 pages with the modules of citations as they are on the wiki (step 6, [plan](../superpowers/plans/2026-12-28-wikitext-cite-web.md)). Both sides had a saved page on a wiki with
+`$wgMiserMode`, as Wikimedia's are, the 783 prefixes of the Ukrainian Wikipedia and the table `CS1/Identifier limits.tab` of Commons. The 143 pages that read five other tables of Commons were compared
+with those too. The articles have about 58,000 templates of citations.
+
+**190 of 23,563 pages differ, as many as before and by the same causes, and no citation is among them.** 128 more, articles of Italian municipalities, show the same errors for want of Wikidata, and
+differ only in the class of a notice, which MediaWiki makes of the error's whole trace.
+
+The first sample found a fault: a link to a wiki whose address is kept without a protocol has to begin with `//`.
+
+## Citations, the wiki itself
+
+1,606 citations of 100 articles, chosen by a seed among those with five or more, went to `action=parse` of the Ukrainian Wikipedia, those of one article at a time. Our side had the templates, modules and
+messages of that wiki and the tables of Commons as they were at that time. The wiki takes such a text for a page that is not saved, so ours was not either, and the random number that a citation then
+has was left out.
+
+| citations | |
+| ---: | --- |
+| 1,455 | the same |
+| 70 | need Wikidata, and stand as they are written with a problem |
+| 62 | differ by the name of `Special:BookSources`, which the wiki writes in Ukrainian |
+| 16 | follow one of the 70: a number of a link, or the place of the style sheet |
+| 2 | lack the class `mw-disambig` |
+| 1 | has another class of a notice of an error, as above |
 
 ## Real lists whole, the wiki itself
 
@@ -135,6 +161,9 @@ With their footnotes, 486 pictures and the rest of what the first figures were w
 and 65 ms for the 99th of 100. The plan of step 5 wanted 250 ms for the longest. The pictures take about 60 ms of it, most of that for the long address that each row's link for an upload has.
 
 With their styles too the three lists take 265 to 274 ms warm, and the articles 6.1 ms at the median, 56 ms for the 99th of 100 and 244 ms at most: a style sheet is read once and then kept.
+
+These times are of texts that were expanded before. A whole render, with the templates and modules, takes 78 ms at the median of the articles and 374 ms for the 99th of 100, and 102 ms at the median for
+those with citations. The article with the most, 636 templates of citations, takes 3.3 s, and the three lists 511 to 623 ms.
 
 The plan of step 4 wanted 100 ms. The first measurement was 476 ms. Over 60% of it was one step that tried each word like `__NOTOC__` at each character. Such patterns now look at the first character
 before they try a word (`AnyOf`), and the step is left out where a page has no `__`. All saved answers were compared again after that, with the same result. What is left is about fifteen passes over the

@@ -168,9 +168,11 @@ start() {
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
+      JSONCONFIG="$(scripts/extension-source.sh jsonconfig)" || fail "JsonConfig could not be had"
       mounts=(
         -v "$SCRIBUNTO:/var/www/html/extensions/Scribunto:ro"
         -v "$CLDR:/var/www/html/extensions/cldr:ro"
+        -v "$JSONCONFIG:/var/www/html/extensions/JsonConfig:ro"
       )
       ;;
   esac
@@ -204,6 +206,13 @@ wfLoadExtension('SyntaxHighlight_GeSHi');
 wfLoadExtension('Scribunto');
 wfLoadExtension('cldr');
 wfLoadExtension('Cite');
+// Tables of another wiki, which is not there: Truth.php gives those of a case.
+wfLoadExtension('JsonConfig');
+$wgJsonConfigEnableLuaSupport = true;
+$wgJsonConfigModels['Tabular.JsonConfig'] = 'MediaWiki\\Extension\\JsonConfig\\JCTabularContent';
+$wgJsonConfigs['Tabular.JsonConfig'] = [ 'namespace' => 486, 'nsName' => 'Data', 'isLocal' => false,
+	'pattern' => '/.\.tab$/', 'license' => 'CC0-1.0',
+	'remote' => [ 'url' => 'http://127.0.0.1:9/api.php' ] ];
 $wgScribuntoDefaultEngine = 'luasandbox';
 $wgSitename = 'ExampleWiki';
 $wgMetaNamespace = 'ExampleWiki';
@@ -225,6 +234,8 @@ $wgHooks['MessagesPreLoad'][] = static function ( $title, &$message ) {
 	if ( $group !== $title && isset( $labels[$group] ) ) {
 		$message = $labels[$group];
 	}
+	$mul = [ 'Interlanguage-link-mul' => 'Many', 'Interlanguage-link-sitename-mul' => 'A wiki of many' ];
+	$message = $mul[strtr( $title, ' ', '_' )] ?? $message;
 };
 END
     fail "the wiki could not be set up"
@@ -235,7 +246,7 @@ $wgExtraInterlanguageLinkPrefixes = [ 'mul' ];
 END
     fail "the wiki could not be set up"
   docker exec -i -w /var/www/html "$NAME" php maintenance/run.php eval > /dev/null << 'END' ||
-foreach ( [ 'here' => 1, 'de' => 1, 'fr' => 0, 'pl' => 1, 'mul' => 1, 'near' => 1, 'far' => 0 ] as $prefix => $local ) { MediaWiki\MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()->newInsertQueryBuilder()->insertInto( 'interwiki' )->row( [ 'iw_prefix' => $prefix, 'iw_url' => "https://$prefix.example.org/wiki/\$1", 'iw_api' => '', 'iw_wikiid' => '', 'iw_local' => $local, 'iw_trans' => 0 ] )->execute(); }
+foreach ( [ 'here' => 1, 'de' => 1, 'fr' => 0, 'pl' => 1, 'mul' => 1, 'near' => 1, 'far' => 0, 'rel' => 0, 'trans' => 1 ] as $prefix => $local ) { MediaWiki\MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()->newInsertQueryBuilder()->insertInto( 'interwiki' )->row( [ 'iw_prefix' => $prefix, 'iw_url' => ( $prefix === 'rel' ? '' : 'https:' ) . "//$prefix.example.org/wiki/\$1", 'iw_api' => '', 'iw_wikiid' => '', 'iw_local' => $local, 'iw_trans' => (int)( $prefix === 'trans' ) ] )->execute(); }
 END
     fail "the other wikis could not be made"
   # What asks PHP for the time gets that at which Truth.php expands, 20260102030405.

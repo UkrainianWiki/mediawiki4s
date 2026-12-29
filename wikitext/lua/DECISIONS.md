@@ -124,8 +124,10 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
   Each title costs one of the page's expensive questions, once, as there.
 - **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), what is known of a file that exists,
-  categories and protection of a page, `mw.site.stats` and `mw.site.interwikiMap`. Whether a special page exists is the problem `SpecialPage`, and the
-  address of a page of another wiki `OtherWiki`.
+  categories and protection of a page and `mw.site.stats`. Whether a special page exists is the problem `SpecialPage`, and the address of a page of
+  another wiki `OtherWiki`.
+- `mw.site.interwikiMap` gives the prefixes that the caller gave (`ExpansionSite.interwiki`, from `meta=siteinfo`), in their order; without them it is
+  the problem `NoLuaFunction`. The words for an extra language (`displayText`, `tooltip`) are those of `meta=siteinfo` too.
 - The content of a page in one of `$wgNonincludableNamespaces` is given, where MediaWiki gives `nil`, and `isIncludable` is true of every namespace: the
   settings of the wiki do not tell them.
 - `defaultContentModel` is `nil` for the namespaces of MediaWiki and Scribunto, as there, and the problem `NoLuaFunction` for one that the wiki or another
@@ -133,6 +135,20 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `mw.site.currentVersion` is the version alone. On a wiki that runs from git, as Wikimedia's do, MediaWiki adds the commit: `1.47.0 (0123456)`.
 - `mw.site.stylePath` is `{scriptPath}/skins`, MediaWiki's default, since `meta=siteinfo` does not tell it. The `aliases` of a namespace stand in the
   order of `meta=siteinfo`, which sorts them.
+
+## `mw.ext.data`
+
+- **The tables of Commons** (the extension JsonConfig, as every wiki of Wikimedia has it) come from `PageSource.data`. One that the source does not know
+  about is the problem `PageNotKnown` with the name `Data:…`, and one that is not there is `false`, as in MediaWiki. A table is asked for once a page and
+  then counts as one expensive question; MediaWiki forgets the oldest of over 10 and counts it again.
+- **Only tables** (`….tab`): a map or a chart is the problem `NoLuaFunction`. Any other name is Lua's error, as there.
+- **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` may have for the wiki's
+  own language (`jsonconfig-license-name-CC0-1.0`, `jsonconfig-license-url-CC0-1.0`). One that is not known stops only a module that reads it, with the
+  problem `MessageNotKnown`; `pairs` over the licence passes it by. `mw.clone` keeps that but where a table in the copy has a metamethod for
+  it (`__newindex`, `__pairs`, `__metatable`): there a licence that is not known reads as `nil`. `getmetatable` does not tell that the licence is watched so, since `mw.loadData` takes no table
+  that has a metatable.
+- Commons checks a table before it is saved, so only such tables are read as MediaWiki reads them. One with comments is `nil` here, and one whose rows
+  have another number of cells than there are columns, for which MediaWiki fails, is given as it is.
 
 ## `mw.language` and `mw.message`
 

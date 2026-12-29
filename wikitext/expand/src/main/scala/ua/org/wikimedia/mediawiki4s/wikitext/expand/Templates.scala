@@ -6,7 +6,7 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Stretch, WikiSyntax, Wikitext}
 
 import Problem.Kind
@@ -44,8 +44,20 @@ private[expand] final class Templates(
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
 
+  /** The tables of Commons, by their names there: a page of the wiki may be called the same. */
+  private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
+  private val missingTables = mutable.Set.empty[TitleText]
+
   def used(readsTime: Boolean): Used =
-    Used(pages.toMap, missing.toSet, asked.keySet.toSet, notKnown.toSet, readsTime)
+    Used(
+      pages.toMap,
+      missing.toSet,
+      asked.keySet.toSet,
+      notKnown.toSet,
+      readsTime,
+      tables.toMap,
+      missingTables.toSet
+    )
 
   /** Whether `title` is there, when that is known already: also of one that was put in. */
   def known(title: Title): Option[Boolean] =
@@ -79,9 +91,31 @@ private[expand] final class Templates(
       }
     )
 
+  /** The JSON of the table `title` of Commons, `None` when there is none. */
+  def data(title: TitleText): Option[String] =
+    source.data(Vector(title)).get(title) match
+      case Some(PageAnswer.Found(text, revision)) =>
+        tables(title) = revision
+        Some(text)
+      case Some(PageAnswer.Missing) =>
+        missingTables += title
+        None
+      case None => notKnownTo(PageTitle(s"${Templates.Data}:${title.value}"))
+
   private def notKnownTo(name: PageTitle): Nothing =
     notKnown += name
     throw Unsupported(Kind.PageNotKnown(name))
+
+  /** Whether nothing is asked any more for the newest revision of `title`. */
+  def isRead(title: Title): Boolean = answers.contains(titles.pageTitle(title))
+
+  /** The number of the newest revision of `title`, `None` when there is no such page. */
+  def revision(title: Title): Option[RevisionId] =
+    val name = titles.pageTitle(title)
+    answer(title) match
+      case Some(PageAnswer.Found(_, Some(id))) => Some(id)
+      case Some(PageAnswer.Missing)            => None
+      case _                                   => notKnownTo(name)
 
   /** What `{{title}}` puts in, a page called `name` (`Parser::getTemplateDom`). */
   def template(title: Title, name: PageTitle): Reached =
@@ -142,6 +176,9 @@ private[expand] final class Templates(
     site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
 
 private[wikitext] object Templates:
+
+  /** The namespace of tables, on Commons. */
+  private val Data = "Data"
 
   /** Special pages that no redirect leads to (`$wgInvalidRedirectTargets`), by their English names.
     */

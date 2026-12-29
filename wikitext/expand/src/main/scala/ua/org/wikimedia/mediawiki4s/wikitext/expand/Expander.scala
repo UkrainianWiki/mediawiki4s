@@ -38,9 +38,18 @@ final class Expander(
   private val titles = Titles(site.syntax.titles)
   private val templates = TemplateCache(site.syntax)
 
-  /** Expands `text`, the wikitext of the page `title`, as it is at the time `at`. */
+  /** Expands `text`, the wikitext of the page `title`, as it is at the time `at`. A page that asks
+    * for its `{{REVISIONID}}` gets a [[Problem]]: the other form tells it.
+    */
   def expand(title: PageTitle, text: String, at: Instant): Expansion =
-    val (expansion, _) = expand(title, text, at, _ => TagsOfPage.Ignored)
+    expansionOf(title, text, at, None)
+
+  /** The same, of a text that is saved or not. */
+  def expand(title: PageTitle, text: String, at: Instant, state: PageState): Expansion =
+    expansionOf(title, text, at, Some(state))
+
+  private def expansionOf(title: PageTitle, text: String, at: Instant, state: Option[PageState]) =
+    val (expansion, _) = expand(title, text, at, state, _ => TagsOfPage.Ignored)
     expansion
 
   /** The same; what `begin` makes for the page is told of its tags, and given back. */
@@ -48,13 +57,14 @@ final class Expander(
       title: PageTitle,
       text: String,
       at: Instant,
+      state: Option[PageState],
       begin: TagPage => Tags
   ): (Expansion, Tags) =
     val page = titles
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
     val pages = Templates(source, templates, site, titles)
-    val run = Run(site, page, titles, pages, limits, at, scripting)
+    val run = Run(site, page, titles, pages, limits, at, state, scripting)
     val tags = begin(TagPage(run))
     val document = Wikitext.parse(Siblings.readFrom(text), site.syntax)
     (scripting.expanding(run.expansion(document, tags)), tags)

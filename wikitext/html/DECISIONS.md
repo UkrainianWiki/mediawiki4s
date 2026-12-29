@@ -117,7 +117,6 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **The categories of pages with errors** are not among the page's categories, as none is that only finds pages with something in them.
 - **A `<ref>` in a `<references>` that `{{#tag:references}}` gives** was read before as one of the page, and is taken back by counting, as in MediaWiki, with its mistakes: the last
   ones that were read are taken back, whichever they are.
-- **`{{Cite web}}` stands as it is written** on wikis whose template asks for `{{REVISIONID}}` or `mw.site.interwikiMap`, which are not here yet. So most footnotes of articles do.
 
 ## Styles of templates (`<templatestyles>`)
 

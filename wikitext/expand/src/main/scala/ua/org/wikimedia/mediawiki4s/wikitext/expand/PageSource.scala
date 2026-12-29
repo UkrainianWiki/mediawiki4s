@@ -4,7 +4,7 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
 /** What a [[PageSource]] knows about a page. */
@@ -51,6 +51,15 @@ trait PageSource:
     * about is left out, and so is every one unless a source says otherwise.
     */
   def linked(@unused titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] = Map.empty
+
+  /** The JSON of tables of Commons, the pages `Data:…` there, for modules that read them
+    * (`mw.ext.data.get`): `titles` are their names without that prefix, such as
+    * `Example/Numbers.tab`. One the source does not know about is left out, and so is every one
+    * unless a source says otherwise. What a table's licence is called and where it is are messages
+    * of the wiki, `jsonconfig-license-name-CC0-1.0` and `jsonconfig-license-url-CC0-1.0` for one of
+    * them, which few modules read: [[ExpansionSite.messages]] may have them.
+    */
+  def data(@unused titles: Vector[TitleText]): Map[TitleText, PageAnswer] = Map.empty
 
 /** What a [[PageSource]] knows about a file. */
 enum FileAnswer:
