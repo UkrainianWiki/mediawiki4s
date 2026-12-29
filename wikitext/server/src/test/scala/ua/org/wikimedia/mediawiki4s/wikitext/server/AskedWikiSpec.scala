@@ -70,6 +70,11 @@ class AskedWikiSpec extends AnyFlatSpec with Matchers:
     val nobody =
       AskedWiki(uri"http://127.0.0.1:1/w/api.php", DefaultSyncBackend(), UserAgent("Example/1.0"))
     a[WikiError] should be thrownBy nobody.answer(Vector.empty, soon)
+    for error <- Vector("null", "\"x\"", "{\"code\":7}") do
+      asked(200, s"{\"error\":$error}"): wiki =>
+        a[DecodeError] should be thrownBy wiki.answer(Vector.empty, soon)
+    asked(200, """{"errors":[null]}"""): wiki =>
+      a[DecodeError] should be thrownBy wiki.answer(Vector.empty, soon)
     asked(200, "[]")(wiki => a[DecodeError] should be thrownBy wiki.answer(Vector.empty, soon))
 
   it should "be given up a little before the time of the request is over" in:

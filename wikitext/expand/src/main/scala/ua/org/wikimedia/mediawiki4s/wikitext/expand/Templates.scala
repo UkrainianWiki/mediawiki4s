@@ -70,6 +70,7 @@ private[expand] final class Templates(
       .get(name)
       .orElse(Option.when(pages.contains(name))(true))
       .orElse(Option.when(missing(name))(false))
+      .orElse(answers.get(name).flatten.map(_ != PageAnswer.Missing))
 
   /** Whether `title` is there. */
   def ask(title: Title): Boolean =

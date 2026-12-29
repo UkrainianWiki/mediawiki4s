@@ -229,6 +229,26 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     expanded("{{#invoke:N|f}}", source).used.readsItself shouldBe false
   }
 
+  it should "hold a module that its own page calls" in {
+    val module = PageTitle("Модуль:M")
+    val source = PageSource.of(Map(module -> f("return 'a'")))
+    val expansion = Expander(saved.site, source, Limits.Default, LuaModules())
+      .expand(module, "{{#invoke:M|f}}", saved.at)
+    expansion.used.pages.keySet shouldBe Set(module)
+    expansion.used.readsItself shouldBe false
+  }
+
+  "A page whose text a module has read" should "be known to be there" in {
+    val code = "local t = mw.title.getCurrentTitle() return t:getContent() .. tostring(t.exists)"
+    val texts = PageSource.of(Map(Expanding.Page -> "own", PageTitle("Модуль:M") -> f(code)))
+    val source = new PageSource:
+      export texts.pages
+      def exist(titles: Vector[PageTitle]) = Map.empty[PageTitle, Boolean]
+    Expander(saved.site, source, Limits.Default, LuaModules())
+      .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      .text shouldBe "owntrue"
+  }
+
   "A module that asks for the time" should "make the page one that does" in {
     val expansion = expand("{{#invoke:M|f}}", f("return os.time()"))
     expansion.text shouldBe saved.at.getEpochSecond.toString

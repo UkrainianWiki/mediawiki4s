@@ -44,7 +44,7 @@ final private[server] class PassOn(wiki: AskedWiki, own: Answers) extends Answer
     if here.isEmpty then wiki.answer(params, until)
     else
       val rest = params.flatMap: (name, value) =>
-        if name == "meta" then Option.when(there.nonEmpty)(name -> there.mkString("|"))
+        if name == "meta" then Option.when(there.nonEmpty)(name -> Passed.joined(there))
         else Option.unless(here.exists(OfUser(_)(name)))(name -> value)
       val isNew = Passed.last(params, "formatversion").exists(NewVersions)
       val answered =
@@ -77,7 +77,10 @@ private[server] object PassOn:
     "pageids",
     "revids",
     "assert",
-    "assertuser"
+    "assertuser",
+    "requestid",
+    "curtimestamp",
+    "responselanginfo"
   )
 
   /** Tells of the reader, the server's address among it, unless it is told of whom. */

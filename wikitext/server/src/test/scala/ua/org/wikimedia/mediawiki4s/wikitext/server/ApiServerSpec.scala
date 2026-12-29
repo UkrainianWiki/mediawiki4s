@@ -244,6 +244,20 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
       goOn.countDown()
       first.get(10, TimeUnit.SECONDS).statusCode shouldBe 200
       sent(post(server)).statusCode shouldBe 200
+    served(_.copy(room = 5)): server =>
+      sent(post(server)).statusCode shouldBe 503
+
+  it should "know itself by an origin without the port that http has" in:
+    val workers = Workers(1, 1, 1.minute)
+    def statusOf(port: Int, origin: String) =
+      val headers = Map("Host" -> "localhost", "Origin" -> origin)
+      val asked = Asked("GET", "/w/api.php", Some("format=json"), headers.get, () => Array())
+      Requests(Whole, workers, Options, port, _ => ()).answer(asked).status
+    try
+      statusOf(80, "http://localhost") shouldBe 200
+      statusOf(8100, "http://localhost") shouldBe 403
+      statusOf(8100, "http://localhost:8100") shouldBe 200
+    finally workers.stop()
 
   it should "not wait for a wiki that does not come to tell even an error" in:
     val silent = new Answers:
@@ -273,7 +287,7 @@ private object ApiServerSpec:
       first(params)
       ApiAnswer(ujson.Obj(), None, Vector.empty)
 
-  private val Options = ServerOptions(
+  val Options: ServerOptions = ServerOptions(
     address = "127.0.0.1",
     port = 0,
     hosts = Set("127.0.0.1", "localhost"),

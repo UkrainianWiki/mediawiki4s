@@ -74,8 +74,10 @@ private[server] object AskedWiki:
       .exists(_.isInstanceOf[InterruptedException])
 
   private def read(body: String): ApiAnswer =
-    val json = Try(ujson.read(body).obj).toEither.left
-      .map(DecodeError("the wiki's answer is no JSON object", _))
+    val answer = Try:
+      val json = ujson.read(body).obj
+      val error = json.get("error").orElse(json.get("errors").flatMap(_.arr.headOption))
+      ApiAnswer(ujson.Obj(json), error.map(_("code").str), Vector.empty)
+    answer.toEither.left
+      .map(DecodeError("the wiki's answer is none of its API", _))
       .fold(throw _, identity)
-    val error = json.get("error").orElse(json.get("errors").flatMap(_.arr.headOption))
-    ApiAnswer(ujson.Obj(json), error.flatMap(_.obj.get("code")).map(_.str), Vector.empty)

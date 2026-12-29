@@ -36,3 +36,8 @@ private[server] object Passed:
   def values(text: String): Vector[String] =
     val separator = if text.startsWith(Separator) then '\u001f' else '|'
     text.stripPrefix(Separator).split(separator).toVector.filter(_.nonEmpty)
+
+  /** One text of `values`, which reads as them. */
+  def joined(values: Vector[String]): String =
+    if values.exists(_.contains('|')) then values.map(Separator + _).mkString
+    else values.mkString("|")

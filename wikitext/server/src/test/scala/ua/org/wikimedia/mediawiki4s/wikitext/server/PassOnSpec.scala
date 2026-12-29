@@ -95,6 +95,21 @@ class PassOnSpec extends AnyFlatSpec with Matchers:
     answer.errorCode shouldBe Some("assertuserfailed")
     wiki.requests shouldBe Vector(params("action=query&format=json&assert=user"))
 
+  it should "keep a bar inside a value when the others are answered here" in:
+    val wiki = RecordedWiki.of("""{"query":{}}""")
+    val metas = "\u001fuserinfo\u001fsiteinfo|tokens"
+    PassOn(wiki, own)
+      .answered(Vector("action" -> "query", "format" -> "json", "meta" -> metas)): Unit
+    wiki.requests.flatten should contain("meta" -> "\u001fsiteinfo|tokens")
+
+  it should "leave it to the wiki to tell the time and the number of a request" in:
+    val wiki = RecordedWiki.of("""{"batchcomplete":"","requestid":"x"}""")
+    val sent = params("action=query&format=json&meta=userinfo&requestid=x&curtimestamp=1")
+    val answer = PassOn(wiki, own).answered(sent).json
+    answer("requestid").str shouldBe "x"
+    answer("query")("userinfo")("id").num shouldBe 0
+    wiki.requests shouldBe Vector(params("action=query&format=json&requestid=x&curtimestamp=1"))
+
   it should "give the tokens of the types that there are" in:
     val wiki = RecordedWiki.of("{}")
     def tokens(kind: String) =

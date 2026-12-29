@@ -38,6 +38,16 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.source.pages(names).keySet shouldBe names.toSet
     asked.isWhole()
 
+  it should "fail for no template that may not be needed" in:
+    val asked = Asked(
+      Step.api(
+        ("action" -> "query") +: ("generator" -> "templates") +: ("gtllimit" -> "max") +:
+          ("titles" -> "Example") +: Texts*
+      )(Reply.json("""{"errors":[{"code":"internal_api_error_Example"}]}"""))
+    )
+    asked.live.expect(PageTitle("Example"), Vector(PageTitle("Template:A")))
+    asked.isWhole()
+
   it should "ask again after the time is over" in:
     val asked = Asked(
       textsOf("Template:A")(page(101, 10, "Template:A", "old")),
@@ -115,6 +125,19 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       Map(title -> PageAnswer.Found("{}", Some(RevisionId(7101))))
     commons.assertExhausted()
 
+  it should "find a table whose name Commons writes otherwise" in:
+    val normalized = Reply.json(
+      """{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,
+        |"from":"Data:example.tab","to":"Data:Example.tab"}],"pages":[""".stripMargin +
+        page(101, 486, "Data:Example.tab", "{}") + "]}}"
+    )
+    val step = Step.api(
+      ("action" -> "query") +: ("titles" -> "Data:example.tab") +: Texts*
+    )(normalized)
+    val title = TitleText("example.tab")
+    Asked.withCommons(ScriptedBackend.sync(step))().live.source.data(Vector(title)) shouldBe
+      Map(title -> PageAnswer.Found("{}", Some(RevisionId(7101))))
+
   it should "ask for a page itself anew each time" in:
     val step = textsOf("Example")(page(101, 0, "Example", "text"))
     val asked = Asked(step, step)
@@ -168,7 +191,7 @@ private object LiveWikiSpec:
        |"pagelanguagehtmlcode":"en","pagelanguagedir":"ltr","touched":"2026-01-01T00:00:00Z",
        |"lastrevid":7001,"length":1,$more}""".stripMargin
 
-  private val Texts =
+  val Texts: Vector[(String, String)] =
     Vector("prop" -> "revisions", "rvprop" -> "content|ids", "rvslots" -> "main")
 
   def textsOf(titles: String*)(all: String*): Step =

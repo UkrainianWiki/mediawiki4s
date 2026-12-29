@@ -96,10 +96,9 @@ final private[server] class Requests(
 
   /** Does `work` while it holds room for `size` bytes, or refuses it when there is none. */
   private def holding(size: Int)(work: => Either[Reply, Reply]): Either[Reply, Reply] =
-    val taken = size.min(options.room)
-    if room.tryAcquire(taken) then
+    if room.tryAcquire(size) then
       try work
-      finally room.release(taken)
+      finally room.release(size)
     else Left(refused(Busy, "too much is being answered"))
 
   private def paramsOf(asked: Asked): Either[Reply, Params] =
@@ -174,7 +173,8 @@ final private[server] class Requests(
   /** Whether `origin` is this server itself. */
   private def isSame(origin: String): Boolean =
     Try(URI(origin)).toOption.exists: from =>
-      from.getScheme == "http" && from.getPort == port && Option(from.getHost)
+      val asked = if from.getPort < 0 then HttpPort else from.getPort
+      from.getScheme == "http" && asked == port && Option(from.getHost)
         .map(nameOf)
         .exists(hosts)
 
@@ -195,6 +195,9 @@ final private[server] class Requests(
     named ++ more
 
 private[server] object Requests:
+
+  /** The port that an address of `http` leaves out. */
+  private val HttpPort = 80
 
   private val Ok = 200
   private val NoContent = 204

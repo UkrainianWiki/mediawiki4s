@@ -3,7 +3,6 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 import java.time.{Duration, Instant, ZoneId}
 
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
@@ -13,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
+import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
   * wikis for footnotes and styles.
@@ -63,7 +63,8 @@ final class LiveWiki private (
   private val texts = Kept[PageTitle, PageAnswer](clock)(textsOf(wiki, _))
   private val tables = Kept[TitleText, PageAnswer](clock): titles =>
     val pages = titles.map(title => PageTitle(s"$Data:$title") -> title).toMap
-    textsOf(commons, pages.keys.toVector).map((page, answer) => pages(page) -> answer)
+    val found = textsOf(commons, pages.keys.toVector)
+    pages.flatMap((page, title) => found.get(page).map(title -> _))
   private val states = Kept[PageTitle, State](clock)(statesOf)
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
 
@@ -91,9 +92,13 @@ final class LiveWiki private (
     found.collectFirst { case (_, Some(page)) => page }
 
   /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
-    * not among them, with their own.
+    * not among them, with their own. What cannot be had is left for whoever needs it.
     */
   override def expect(page: PageTitle, called: Vector[PageTitle]): Unit =
+    try ask(page, called)
+    catch case _: WikiError => ()
+
+  private def ask(page: PageTitle, called: Vector[PageTitle]): Unit =
     if called.nonEmpty then
       if texts.lacks(called).nonEmpty then keepTemplatesOf(Vector(page))
       val left = texts.lacks(called)
