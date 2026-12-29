@@ -160,6 +160,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   the Wikimedia projects needs permission: [the terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use_for_Wikimedia_Maps).
 - **The list of what is wrong with a map's data** is not there. MediaWiki lists every message of its library of JSON schemas under the error, 23 lines for one missing key. Here the error stands without the list, and the
   problem `MapErrors` tells it. Whether the data is wrong is the same.
+- **A map in a template that also calls `{{#coordinates:}}`** (GeoData), as most infoboxes of Ukrainian Wikipedia do, is not shown: the module that expands pages lacks the function, so the whole template stands as it is written, with
+  `NoFunction(coordinates)` ([counted](../../docs/research/2026-12-29-wikitext-maps.md#what-came-out-2026-12-29)).
 - **What a script needs to make the map move** (`wgKartographerLiveData`, the modules) is not in `Rendered`: a map is its picture and its link.
 - **Groups of maps from other tags (`show=`) and coloured numbers** are not there. Wikivoyage and mediawiki.org have them on, so `LiveWiki` gives no `MapRules` for these, and their maps are told as `NoTag`.
 - **A page that is not saved** (`PageState.Unsaved`) has pictures without the number of a revision, as a preview has.
