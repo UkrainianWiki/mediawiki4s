@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import scala.collection.immutable.VectorMap
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
@@ -79,7 +79,7 @@ final case class PageCase(
     "name" -> facts.name.value,
     "width" -> facts.width,
     "height" -> facts.height,
-    "mime" -> PageCase.mimeOf(facts.kind),
+    "mime" -> facts.mime,
     "repository" -> facts.repository,
     "languages" -> facts.languages.toVector.sorted
   )
@@ -103,11 +103,9 @@ object PageCase:
     json("repository").str,
     json("width").num.toInt,
     json("height").num.toInt,
-    FileKind.ofMime(json("mime").str),
+    json("mime").str,
+    json.obj.get("size").fold(1000L)(_.num.toLong),
+    json.obj.get("length").fold(0.0)(_.num),
+    json.obj.get("pages").map(_.num.toInt),
     json.obj.get("languages").fold(Set.empty)(_.arr.map(_.str).toSet)
   )
-
-  private def mimeOf(kind: FileKind): String =
-    Vector("image/svg+xml", "image/png", "image/jpeg", "image/gif", "image/webp")
-      .find(FileKind.ofMime(_) == kind)
-      .getOrElse("audio/ogg")

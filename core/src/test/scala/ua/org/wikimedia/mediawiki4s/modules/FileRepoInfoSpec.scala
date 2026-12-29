@@ -116,13 +116,55 @@ class FileRepoInfoSpec extends AnyFlatSpec with Matchers:
     val found =
       Wiki(TestWiki.config, backend).query.titles(names).prop(ImageInfo.facts()).pages.all
     val example =
-      FileFacts(FileName("Example.jpg"), "local", 172, 178, FileKind.Jpeg, Set.empty)
+      FileFacts(
+        FileName("Example.jpg"),
+        "local",
+        172,
+        178,
+        "image/jpeg",
+        bytes = 9022,
+        seconds = 0,
+        pageCount = None,
+        languages = Set.empty
+      )
+    example.kind shouldBe FileKind.Jpeg
     found.map {
       case PageResult.Found(props = row) => row.imageinfo
       case PageResult.Known(props = row) => row.imageinfo
       case _                             => None
     } shouldBe Vector(Some(example), Some(example.copy(repository = "shared")), None)
     backend.assertExhausted()
+  }
+
+  it should "tell how long a sound is and how many pages a book has" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "titles" -> "File:Example.ogg|File:Example.pdf",
+        "prop" -> "imageinfo",
+        "iiprop" -> "canonicaltitle|mime|size"
+      )(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"pages":[
+            |{"pageid":101,"ns":6,"title":"File:Example.ogg","imagerepository":"local",
+            |"imageinfo":[{"canonicaltitle":"File:Example.ogg","size":5000,"width":0,"height":0,
+            |"duration":12.5,"mime":"application/ogg"}]},
+            |{"pageid":102,"ns":6,"title":"File:Example.pdf","imagerepository":"local",
+            |"imageinfo":[{"canonicaltitle":"File:Example.pdf","size":9000,"width":600,
+            |"height":800,"pagecount":3,"mime":"application/pdf"}]}]}}""".stripMargin
+        )
+      )
+    )
+    val names = Seq("Example.ogg", "Example.pdf").map(File(_))
+    Wiki(TestWiki.config, backend).query
+      .titles(names)
+      .prop(ImageInfo.facts())
+      .pages
+      .all
+      .collect { case PageResult.Found(props = row) => row.imageinfo }
+      .flatten
+      .map(one => (one.mime, one.bytes, one.seconds, one.pageCount)) shouldBe
+      Vector(("application/ogg", 5000L, 12.5, None), ("application/pdf", 9000L, 0.0, Some(3)))
   }
 
   it should "fail for a file without its size" in {

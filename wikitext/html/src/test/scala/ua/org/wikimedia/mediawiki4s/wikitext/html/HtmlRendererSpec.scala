@@ -5,7 +5,7 @@ import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind.*
@@ -127,7 +127,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   "A picture" should "be as large as it is when it is upright without an end" in {
     def shown(upright: String) =
       val name = FileName("Example.jpg")
-      val file = FileFacts(name, "local", 400, 300, FileKind.Jpeg, Set.empty)
+      val file = FileFacts(name, "local", 400, 300, "image/jpeg", 1000, 0, None, Set.empty)
       val text = s"[[Файл:Example.jpg|thumb|upright=$upright|c]]"
       val page = PageCase("", "Приклад", text, Map.empty, Map(name -> file))
       HtmlCases.pictures.ours(page, hasMagicLinks = true).html

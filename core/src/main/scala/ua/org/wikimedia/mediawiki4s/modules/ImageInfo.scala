@@ -111,6 +111,18 @@ object ImageInfo:
     optional[Long]("bytes", Gate.anyOf("size"), "size") ++
       optional[Int]("width", Gate.anyOf("size")) ++ optional[Int]("height", Gate.anyOf("size"))
 
+  /** How many pages a file of pages has (PDF, DjVu, TIFF). `ApiQueryImageInfo::getInfo` leaves it
+    * out for any other file. Not part of [[all]].
+    */
+  val pagecount: Fields["pagecount" *: EmptyTuple, Option[Int] *: EmptyTuple] =
+    optional[Int]("pagecount", Gate.anyOf("size"))
+
+  /** How many seconds a sound or a video plays. `ApiQueryImageInfo::getInfo` leaves it out when it
+    * is 0, as for a picture. Not part of [[all]].
+    */
+  val duration: Fields["duration" *: EmptyTuple, Option[Double] *: EmptyTuple] =
+    optional[Double]("duration", Gate.anyOf("size"))
+
   val sha1: Fields["sha1" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("sha1")
 
   val mime: Fields["mime" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("mime")
@@ -292,10 +304,10 @@ object ImageInfo:
         */
       override def declinedContinuation: Set[String] = Set("iistart")
 
-  /** What a picture needs of each file of a query (`record.FileFacts`), of the latest version:
-    * `None` for a page that is no file here, nor in a repository that the wiki shares. A file asked
-    * for by a redirect has the name of the one it leads to. The answer does not tell in which
-    * languages a drawing has texts, so `languages` is empty.
+  /** What a page needs of each file of a query (`record.FileFacts`), of the latest version: `None`
+    * for a page that is no file here, nor in a repository that the wiki shares. A file asked for by
+    * a redirect has the name of the one it leads to. The answer does not tell in which languages a
+    * drawing has texts, so `languages` is empty.
     */
   def facts(): PropModule["imageinfo", Option[FileFacts], Option[FileFacts]] =
     new PropModule["imageinfo", Option[FileFacts], Option[FileFacts]]:
@@ -307,7 +319,7 @@ object ImageInfo:
         rows.decode(page).headOption.map(factsOf(page, _))
       def decodeSlice(page: ujson.Obj): Option[FileFacts] = decode(page)
 
-  private val FactsFields = canonicaltitle ++ size ++ mime
+  private val FactsFields = canonicaltitle ++ size ++ pagecount ++ duration ++ mime
 
   private def factsOf(page: ujson.Obj, row: FactsFields.Row): FileFacts =
     def told[A](key: String, value: Option[A]): A =
@@ -317,7 +329,10 @@ object ImageInfo:
       repository = told("imagerepository", page.value.get("imagerepository")).str,
       width = told("width", row.width),
       height = told("height", row.height),
-      kind = FileKind.ofMime(told("mime", row.mime)),
+      mime = told("mime", row.mime),
+      bytes = told("size", row.bytes),
+      seconds = row.duration.getOrElse(0),
+      pageCount = row.pagecount,
       languages = Set.empty
     )
 

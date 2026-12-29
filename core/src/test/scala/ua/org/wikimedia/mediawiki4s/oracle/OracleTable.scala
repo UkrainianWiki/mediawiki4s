@@ -190,6 +190,10 @@ object OracleTable:
         "FormatMetadata::fetchExtendedMetadata, through the GetExtendedMetadata hook"
       )
     } ++ Vector(NoneByValue(module, "uploadwarning", s"$rows.html", ImageInfo)) ++
+      Vector(
+        PresenceNotSeeded(module, "pagecount", s"$rows.pagecount", "a file of several pages"),
+        PresenceNotSeeded(module, "duration", s"$rows.duration", "a sound or a video")
+      ) ++
       flagOfUser("a file uploaded by an IP")("anon") ++
       flagOfUser("a file uploaded by a temporary account (temporary accounts are off)")("temp") ++
       unread(module, NoField)(

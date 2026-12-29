@@ -7,7 +7,7 @@ import scala.io.Source
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{
@@ -89,20 +89,30 @@ object ParserTestWiki:
 
   /** Its files, by `ParserTestRunner::setupUploads`. */
   private val Files = Vector(
-    file("Foobar.jpg", 1941, 220, FileKind.Jpeg),
-    file("File & file.jpg", 1941, 220, FileKind.Jpeg),
-    file("Thumb.png", 135, 135, FileKind.Png),
-    file("Foobar.svg", 240, 180, FileKind.Svg, "en", "ru"),
-    file("Bad.jpg", 320, 240, FileKind.Jpeg),
-    file("Hi-ho.jpg", 1941, 220, FileKind.Jpeg),
-    file("Tall.jpg", 400, 600, FileKind.Jpeg),
-    file("Video.ogv", 320, 240, FileKind.Other),
-    file("Audio.oga", 0, 0, FileKind.Other),
-    file("LoremIpsum.djvu", 2480, 3508, FileKind.Other)
+    file("Foobar.jpg", 1941, 220, "image/jpeg"),
+    file("File & file.jpg", 1941, 220, "image/jpeg"),
+    file("Thumb.png", 135, 135, "image/png"),
+    file("Foobar.svg", 240, 180, "image/svg+xml", "en", "ru"),
+    file("Bad.jpg", 320, 240, "image/jpeg"),
+    file("Hi-ho.jpg", 1941, 220, "image/jpeg"),
+    file("Tall.jpg", 400, 600, "image/jpeg"),
+    file("Video.ogv", 320, 240, "video/ogg"),
+    file("Audio.oga", 0, 0, "audio/ogg"),
+    file("LoremIpsum.djvu", 2480, 3508, "image/vnd.djvu")
   ).toMap
 
-  private def file(name: String, width: Int, height: Int, kind: FileKind, languages: String*) =
-    FileName(name) -> FileFacts(FileName(name), "local", width, height, kind, languages.toSet)
+  private def file(name: String, width: Int, height: Int, mime: String, languages: String*) =
+    FileName(name) -> FileFacts(
+      FileName(name),
+      "local",
+      width,
+      height,
+      mime,
+      1000,
+      0,
+      None,
+      languages.toSet
+    )
 
   private val Images = "http://example.com/images"
   private val UsualWidth = 180
