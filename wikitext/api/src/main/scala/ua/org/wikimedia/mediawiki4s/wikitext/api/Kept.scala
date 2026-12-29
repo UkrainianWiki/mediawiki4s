@@ -28,6 +28,11 @@ final private[api] class Kept[K, V](clock: () => Instant, most: Int = Kept.Most)
     here.collect { case (key, Some(value)) => key -> value } ++
       left.flatMap(key => found.get(key).map(key -> _))
 
+  /** What is known of `keys` without asking. */
+  def here(keys: Vector[K]): Map[K, V] =
+    val now = clock()
+    keys.flatMap(key => fresh(key, now).flatten.map(key -> _)).toMap
+
   /** Those of `keys` that would be asked for. */
   def lacks(keys: Vector[K]): Vector[K] =
     val now = clock()
