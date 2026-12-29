@@ -1,11 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
+import java.net.SocketTimeoutException
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch}
+
+import scala.concurrent.duration.*
+import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import sttp.capabilities.Effect
+import sttp.client4.{Backend, GenericRequest, Response, SttpClientException}
+import sttp.monad.{IdentityMonad, MonadError}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
@@ -176,12 +184,43 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     val asked = Asked()(
       wholeOf("Q1|Q2|Q3")(refused),
       wholeOf("Q1")(item(1)),
+      wholeOf("Q2|Q3")(refused),
       wholeOf("Q2")(refused),
       wholeOf("Q3")(item(3))
     )
     def all = asked.live.entities(Vector(1, 2, 3).map(id)).keySet
     all shouldBe Set(1, 3).map(id)
     all shouldBe Set(1, 3).map(id)
+    asked.isWhole()
+
+  it should "be found by halves" in:
+    val refused = Reply.json("""{"errors":[{"code":"no-such-entity","text":"x"}]}""")
+    val asked = Asked()(
+      wholeOf(ids((1 to 8).toVector)*)(refused),
+      wholeOf(ids((1 to 4).toVector)*)((1 to 4).map(item)*),
+      wholeOf("Q5", "Q6", "Q7", "Q8")(refused),
+      wholeOf("Q5", "Q6")(refused),
+      wholeOf("Q5")(item(5)),
+      wholeOf("Q6")(refused),
+      wholeOf("Q7", "Q8")(item(7), item(8))
+    )
+    asked.live.entities((1 to 8).toVector.map(id)).keySet shouldBe
+      Set(1, 2, 3, 4, 5, 7, 8).map(id)
+    asked.isWhole()
+
+  "An error of Wikidata" should "be no answer to its question, and stop no other" in:
+    val failure = Reply.json("""{"errors":[{"code":"internal_api_error_Example","text":"x"}]}""")
+    val asked = Asked()(
+      wholeOf("Q1")(failure),
+      linksOf("ukwiki", "Приклад")(failure),
+      linksOf("ukwiki", "Приклад")(item(1, "Приклад")),
+      wholeOf("Q1")(item(1))
+    )
+    asked.live.entities(Vector(id(1))) shouldBe empty
+    // not that the page has no item
+    asked.live.itemsOf(Vector(page)) shouldBe empty
+    asked.live.itemsOf(Vector(page)) shouldBe Map(page -> Some(id(1)))
+    asked.answer(1) shouldBe found(1)
     asked.isWhole()
 
   "When Wikidata does not answer" should "no item be missing, and a while nothing be asked" in:
@@ -201,17 +240,53 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     asked.answer(2) shouldBe a[EntityAnswer.Found]
     asked.isWhole()
 
-  it should "the next page ask again" in:
-    val silent = Reply.status(503)
+  it should "the next page wait for the end of the pause too" in:
     val asked = Asked(usageOf("Приклад")("Q1" -> "O"), Site)(
-      wholeOf("Q1")(silent),
+      wholeOf("Q1")(Reply.status(503)),
       wholeOf("Q1")(item(1))
     )
     asked.live.expect(page)
+    asked.live.expect(page)
     asked.live.entities(Vector(id(1))) shouldBe empty
+    asked.now.updateAndGet(_.plus(LiveEntities.Pause)): Unit
     asked.live.expect(page)
     asked.live.entities(Vector(id(1))).keySet shouldBe Set(id(1))
     asked.isWhole()
+
+  it should "those who wait for their turn not ask it again" in:
+    val slow = SlowBackend()
+    val live = liveOver(slow)
+    val answers = ConcurrentLinkedQueue[Map[EntityId, EntityAnswer]]()
+    val pages = Vector.tabulate(6): number =>
+      Thread.ofPlatform().start(() => answers.add(live.entities(Vector(id(number + 1)))): Unit)
+    try
+      slow.isAsked.await()
+      untilWaiting(pages)
+    finally slow.end.countDown()
+    pages.foreach(_.join())
+    answers.asScala.toVector shouldBe Vector.fill(6)(Map.empty)
+    slow.asked.get shouldBe 1
+
+  "A page that is given up" should "not wait for its turn" in:
+    val slow = SlowBackend()
+    val live = liveOver(slow)
+    val first = Thread.ofPlatform().start(() => live.entities(Vector(id(1))): Unit)
+    val ended = AtomicReference[Option[Throwable]](None)
+    val second = Thread
+      .ofPlatform()
+      .unstarted: () =>
+        try live.entities(Vector(id(2))): Unit
+        catch case error: InterruptedException => ended.set(Some(error))
+    try
+      slow.isAsked.await()
+      second.start()
+      untilWaiting(Vector(second))
+      second.interrupt()
+      second.join(Soon.toMillis)
+      ended.get shouldBe defined
+    finally slow.end.countDown()
+    first.join()
+    slow.asked.get shouldBe 1
 
   "When the wiki does not tell what a page takes" should "it be asked for as it is needed" in:
     val failure = Step.api(usageAsked("Приклад")*)(Reply.status(503))
@@ -250,9 +325,14 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     asked.live.itemsWith("nosuchwiki", Vector("Third")) shouldBe Map("Third" -> None)
     asked.isWhole()
 
-  private def hit(property: String, label: String, kind: String = "label"): String =
+  private def hit(
+      property: String,
+      label: String,
+      kind: String = "label",
+      language: String = "uk"
+  ): String =
     s"""{"id":"$property","title":"Property:$property","pageid":1,"concepturi":"c","url":"u",
-       |"label":"$label","match":{"type":"$kind","language":"uk","text":"$label"}}""".stripMargin
+       |"label":"$label","match":{"type":"$kind","language":"$language","text":"$label"}}""".stripMargin
 
   private def search(label: String)(hits: String*): Step = Step.api(
     "action" -> "wbsearchentities",
@@ -266,7 +346,12 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
   "A property" should "be found by the very label, and be none only when all hits are here" in:
     val others = Vector.tabulate(50)(number => hit(s"P${100 + number}", s"рід $number"))
     val asked = Asked()(
-      search("рід")(hit("P1", "Рід"), hit("P2", "рід", "alias"), hit("P3", "рід")),
+      search("рід")(
+        hit("P1", "Рід"),
+        hit("P2", "рід", "alias"),
+        hit("P4", "рід", language = "ru"),
+        hit("P3", "рід")
+      ),
       search("вид")(hit("P1", "вид заняття")),
       search("ряд")(others*)
     )
@@ -289,6 +374,32 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     asked.isWhole()
 
 private object LiveEntitiesSpec:
+
+  private val Soon = 10.seconds
+
+  /** Wikidata that keeps each question waiting till the `end`, and then does not answer it. */
+  final class SlowBackend extends Backend[Identity]:
+    val asked: AtomicInteger = AtomicInteger()
+    val isAsked: CountDownLatch = CountDownLatch(1)
+    val end: CountDownLatch = CountDownLatch(1)
+    def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
+      asked.incrementAndGet(): Unit
+      isAsked.countDown()
+      end.await()
+      throw SttpClientException.TimeoutException(request, SocketTimeoutException())
+    def close(): Unit = ()
+    def monad: MonadError[Identity] = IdentityMonad
+
+  private def liveOver(wikidata: Backend[Identity]): LiveEntities =
+    val wiki = Wiki(config, ScriptedBackend.sync())
+    LiveEntities(wiki, Wiki(config, wikidata), "ukwiki", () => Instant.EPOCH)
+
+  /** Returns when all of `threads` wait. */
+  private def untilWaiting(threads: Vector[Thread]): Unit =
+    val until = Soon.fromNow
+    def areWaiting = threads.forall(_.getState == Thread.State.WAITING)
+    while !areWaiting && until.hasTimeLeft() do Thread.onSpinWait()
+    assert(areWaiting)
 
   def id(number: Int): EntityId = EntityId.parse(s"Q$number").get
 

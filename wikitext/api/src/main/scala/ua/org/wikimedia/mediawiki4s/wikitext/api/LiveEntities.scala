@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 
 import java.time.{Duration, Instant}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import java.util.concurrent.locks.ReentrantLock
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.id.EntityId
@@ -18,8 +19,9 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
   *
   * [[expect]] asks at once for all that a saved page takes; what it does not foresee is asked for
   * when it is needed. When Wikidata does not answer, nothing is thrown: what is not known is left
-  * out, which a page tells as a problem, and until the next [[expect]], but no longer than
-  * [[LiveEntities.Pause]], nothing more is asked. Several threads may use one.
+  * out, which a page tells as a problem, and for [[LiveEntities.Pause]] nothing more is asked, by
+  * whatever page. Several threads may use one; it is asked one question at a time, and a thread
+  * that waits for its turn can be interrupted.
   *
   * @param site
   *   what Wikidata calls the wiki, `ukwiki`
@@ -51,6 +53,7 @@ final class LiveEntities private[api] (
   private val labelled = Kept[(String, String), Option[EntityId]](clock)(propertiesCalled)
   private val usages = Kept[PageTitle, Vector[UsedEntity]](clock)(usagesOf)
 
+  private val turn = ReentrantLock()
   private val silentUntil = AtomicReference(Instant.MIN)
   private val isWithout = AtomicBoolean()
 
@@ -58,7 +61,6 @@ final class LiveEntities private[api] (
     * needs it.
     */
   def expect(page: PageTitle): Unit =
-    silentUntil.set(Instant.MIN)
     if !isWithout.get then
       try usages(Vector(page)).get(page).filter(_.nonEmpty).foreach(expectAll(page, _))
       catch
@@ -215,21 +217,24 @@ final class LiveEntities private[api] (
       .foldLeft(here): (known, some) =>
         known ++ tried(kept(some)).getOrElse(Map.empty)
 
-  /** What `question` gives; `None` when Wikidata does not answer, or is not to be asked now. */
+  /** What `question` gives; `None` when Wikidata does not answer, or is not to be asked now. That
+    * is looked at when it is this question's turn: those that waited behind one without an answer
+    * do not each wait for theirs.
+    */
   private def tried[A](question: => A): Option[A] =
-    if isWithout.get || clock().isBefore(silentUntil.get) then None
-    else
-      try Some(question)
-      catch
-        // it answers, though not this
-        case _: ApiError  => None
-        case _: WikiError =>
-          silentUntil.set(clock().plus(Pause))
-          None
+    turn.lockInterruptibly()
+    try if isWithout.get || clock().isBefore(silentUntil.get) then None else Some(question)
+    catch
+      // it answers, though not this
+      case _: ApiError  => None
+      case _: WikiError =>
+        silentUntil.set(clock().plus(Pause))
+        None
+    finally turn.unlock()
 
   /** The answers of `question` to all of `ids`. For one that it refuses, such as an item merged
-    * into one that was merged itself, Wikidata refuses all: then each is asked for alone and those
-    * refused are left out.
+    * into one that was merged itself, Wikidata refuses all: then each half is asked for by itself,
+    * until those refused are alone, and they are left out.
     */
   private def eachOf[V](ids: Vector[EntityId])(
       question: Vector[EntityId] => Map[EntityId, V]
@@ -238,7 +243,9 @@ final class LiveEntities private[api] (
     catch
       case error: ApiError if Refusals(error.code) =>
         if ids.sizeIs <= 1 then Map.empty
-        else ids.flatMap(id => eachOf(Vector(id))(question)).toMap
+        else
+          val (some, others) = ids.splitAt(ids.size / Halves)
+          eachOf(some)(question) ++ eachOf(others)(question)
 
   private def wholesOf(ids: Vector[EntityId]): Map[EntityId, Whole] =
     eachOf(ids): some =>
@@ -329,8 +336,10 @@ final class LiveEntities private[api] (
 
 object LiveEntities:
 
-  /** How long nothing is asked of a Wikidata that did not answer. */
-  val Pause: Duration = Duration.ofSeconds(30)
+  /** How long nothing is asked of a Wikidata that did not answer: short, so that a page soon has
+    * its items again.
+    */
+  val Pause: Duration = Duration.ofSeconds(10)
 
   /** How much of whole items is held, in bytes. */
   private[api] val MostWhole: Long = 64L * 1024 * 1024
@@ -346,6 +355,8 @@ object LiveEntities:
 
   /** The codes with which one entity makes Wikidata refuse all that were asked for with it. */
   private val Refusals = Set("unresolved-redirect", "no-such-entity")
+
+  private val Halves = 2
 
   private val NoSuchSite = "param-missing"
 

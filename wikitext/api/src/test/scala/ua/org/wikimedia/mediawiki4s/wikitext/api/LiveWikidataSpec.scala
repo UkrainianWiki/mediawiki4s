@@ -37,6 +37,7 @@ class LiveWikidataSpec extends AnyFlatSpec with Matchers:
     without.errorCode shouldBe None
     without.problems.map(_.kind) should matchPattern { case Vector(Kind.ItemNotKnown(_)) => }
     textOf(without) should include("{{#property:P1}}")
+    asked.now = asked.now.plus(LiveEntities.Pause)
     textOf(api.answer(Request)) should include("a value of it")
     asked.isWhole()
 

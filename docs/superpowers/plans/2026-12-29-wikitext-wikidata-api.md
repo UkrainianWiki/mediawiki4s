@@ -51,7 +51,7 @@ One request an item, as the port is asked today, would be hundreds of requests f
 
 - A page that is not saved, or saved without the usage of the new text: rendered whole, only slower.
 - An item merged into another, one merged twice (the API refuses the whole request, `unresolved-redirect`) and one deleted, each among 49 good ones: the good ones are not lost.
-- Wikidata not answering while the wiki does: the page is made, its calls told as problems, and the next request asks again.
+- Wikidata not answering while the wiki does: the page is made, its calls told as problems, and a page made 10 s later asks again; several pages made at once wait for one answer that does not come, not each for its own.
 - A page with hundreds of names: requests split, none left out, each item asked for once.
 - Two threads at one page: no wrong answer, at most a request twice.
 
