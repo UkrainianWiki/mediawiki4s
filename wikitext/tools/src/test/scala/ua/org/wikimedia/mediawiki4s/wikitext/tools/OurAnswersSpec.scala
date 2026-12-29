@@ -14,7 +14,7 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
     Answers.saved,
     MarkupWords(
       Set.empty,
-      Map("property" -> Set(MarkupWords.Word("#property", caseSensitive = false))),
+      Map("coordinates" -> Set(MarkupWords.Word("#coordinates", caseSensitive = false))),
       Map.empty,
       Map("disambiguation" -> Set(MarkupWords.Word("__DISAMBIG__", caseSensitive = false))),
       Vector.empty
@@ -65,8 +65,8 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
   it should "tell the problems, those of a name without a judge too" in {
     val told = ours.of(line("pagesincategory", "{{PAGESINCATEGORY:A}}", text("x")))
     told("problems") shouldBe ujson.Arr("NoFunction:pagesincategory")
-    ours.of(line("property", "{{#property:P1}}", ujson.Null)) shouldBe
-      ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr("NoFunction:property"))
+    ours.of(line("coordinates", "{{#coordinates:1|2}}", ujson.Null)) shouldBe
+      ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr("NoFunction:coordinates"))
   }
 
   it should "give the HTML of a page, and that with all that a skin adds" in {

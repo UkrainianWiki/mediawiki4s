@@ -77,6 +77,15 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
       LeftOut("made up", pages = 5, same = 2, told = 1, silent = Vector("a-2"))
   }
 
+  it should "count a page that calls a module for the library that it is about" in {
+    val counts = SavedCases.items.counts
+    counts.map(_.name) should contain allOf ("mw.wikibase", "property", "statements")
+    counts.map(_.name) should not contain "invoke"
+    val library = counts.filter(_.name == "mw.wikibase")
+    library.map(one => (one.kind, one.same > 500, one.silent.size < 5)) shouldBe
+      Vector(("library", true, true))
+  }
+
   it should "count hundreds of the pages that the modules' tests have" in {
     SavedCases.all
       .flatMap(_.counts)

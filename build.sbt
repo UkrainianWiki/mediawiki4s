@@ -190,7 +190,13 @@ lazy val wikitextServer = project
 // may read cases with what their tests have for that.
 lazy val wikitextTools = project
   .in(file("wikitext/tools"))
-  .dependsOn(wikitextHtml % "compile->test", wikitextLua % "compile->test", core)
+  .dependsOn(
+    wikitextHtml % "compile->test",
+    wikitextLua % "compile->test",
+    wikitextWikidata % "compile->test",
+    core,
+    dumpsPages % "compile->compile;test->test"
+  )
   .settings(
     compatNotPublished,
     styleChecks,
