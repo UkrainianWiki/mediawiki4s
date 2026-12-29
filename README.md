@@ -263,59 +263,28 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 
 ## Expanding templates
 
-`mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from your `PageSource`. That is a map of texts (`PageSource.of`), a dump, a database or, as here, the wiki itself. The source is asked for each template at every page, one after another, so let it keep its answers, as this one does; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
+`mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from a `PageSource`. That is a map of texts (`PageSource.of`), one of your own over a dump or a database or, as here, the wiki itself: `LiveWiki`, of `mediawiki4s-wikitext-api`, asks it for templates, links and files and keeps what it was told for 5 minutes. A source is asked for each template at every page, one after another, so let one of your own keep its answers; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
 
 ```scala
 import java.time.{Instant, ZoneId}
-import scala.collection.concurrent.TrieMap
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
-import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expander
 
-val wiki = Wiki("commons.wikimedia.org")
-val templates = new PageSource:
-  private val kept = TrieMap.empty[PageTitle, PageAnswer]
-  private def ask(title: PageTitle): PageAnswer =
-    wiki.pages.texts(Vector(title)).all.headOption match
-      case Some(PageResult.Found(_, _, _, page, _)) =>
-        PageAnswer.Found(page.content, Some(page.revId))
-      case _ => PageAnswer.Missing
-  def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
-    titles.map(title => title -> kept.getOrElseUpdate(title, ask(title))).toMap
-  def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = wiki.pages.exists(titles)
+val wiki = Wiki("en.wikipedia.org")
+val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
+val live = LiveWiki(wiki, commons, ZoneId.of("UTC"))
+val expander = Expander(live.site, live.source)
 
-val syntax = WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)
-val messages = ExpansionSite.MessageKeys
-  .grouped(50)
-  .flatMap: keys =>
-    val asked = QueryParams().meta("allmessages").toParams ++
-      AllMessagesParams().messages(keys*).toParams
-    val answer = wiki.request(QueryParams.meta.request(asked)).body
-    for
-      message <- answer("query")("allmessages").arr
-      text <- message.obj.get("content")
-    yield message("name").str -> text.str
-val info = wiki.site.info
-val site = ExpansionSite(
-  info.general,
-  syntax,
-  messages.toMap,
-  ZoneId.of("UTC"),
-  Some(info.interwikiMap)
-)
-val expander = Expander(site, templates)
-
-val title = PageTitle("File:Example.jpg")
+val title = PageTitle("Example")
 val text = wiki.pages.text(title).fold("")(_.content)
 val page = expander.expand(title, text, Instant.now())
 println(page.categories.map(_.name)) // those that templates add too
 println(page.problems.map(_.kind)) // what could not be expanded, as NoFunction(invoke)
 ```
 
-No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), which [another module](#running-lua-modules) runs, Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, as here, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
+No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), which [another module](#running-lua-modules) runs, Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, which `LiveWiki` loads, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
 
 ### Running Lua modules
 
@@ -325,7 +294,7 @@ No page makes it fail. A call that needs what the module does not have stays in 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Limits}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
-val withLua = Expander(site, templates, Limits.Default, LuaModules())
+val withLua = Expander(live.site, live.source, Limits.Default, LuaModules())
 val whole = withLua.expand(title, text, Instant.now())
 println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
 ```
@@ -334,61 +303,15 @@ A module gets the pages of the `PageSource` and the time of the expansion, and n
 
 ## Rendering pages
 
-`mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's rules of links and, when templates call modules, a `LuaModules`:
+`mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's `PageRules` and, when templates call modules, a `LuaModules`. With the `live` of [the last section](#expanding-templates):
 
 ```scala
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.modules.Info
-import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{
-  HtmlRenderer,
-  PageRules,
-  ReferenceRules,
-  StyleRules
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Limits, PageState}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
-val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-val pages = new PageSource:
-  def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = templates.pages(titles)
-  def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] = templates.exist(titles)
-  override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] = templates.ids(titles)
-  override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
-    templates.filesExist(names)
-  override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
-    templates.files(names)
-  override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
-    titles
-      .map: title =>
-        val table = commons.pages.text(PageTitle(s"Data:$title"))
-        title -> table.fold(PageAnswer.Missing)(page =>
-          PageAnswer.Found(page.content, Some(page.revId))
-        )
-      .toMap
-  override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
-    val answers = for
-      batch <- wiki.query.titles(titles).prop(Info()).batches.all
-      known = batch.pages.collect {
-        case PageResult.Found(_, _, title, page, _) =>
-          title -> (if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page)
-        case PageResult.Missing(Some(title), _) => title -> LinkedPage.Missing
-      }.toMap
-      title <- titles // the wiki may write it otherwise in its answer
-      page <- known.get(batch.titles.resolve(title))
-    yield title -> page
-    answers.toMap
-
 val limits = Limits.Default
-val rules = PageRules(
-  wiki.site.linkRules,
-  ReferenceRules.Wikimedia,
-  wiki.site.fileRules,
-  StyleRules.Wikimedia
-)
-val renderer = HtmlRenderer(site, rules, pages, limits, LuaModules())
+val renderer = HtmlRenderer(live.site, live.rules, live.source, limits, LuaModules())
 // the text and its revision by one reading: most citations ask whether a text is saved
 val saved = wiki.pages.text(title)
 val state = saved.fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
@@ -401,35 +324,15 @@ No page makes it fail. Templates of citations, as `{{Cite web}}`, ask whether th
 
 ## Answering as the API
 
-`mediawiki4s-wikitext-api` answers `action=parse` and `action=expandtemplates` as the API of MediaWiki 1.47 does, with its parameters, warnings and errors and in both versions of its JSON, so that what is written for a wiki can use the renderer above instead. It takes the parameters of a request and gives the answer; there is no HTTP server in it. Give it a `ServedWiki`: the `ExpansionSite`, `PageRules` and `PageSource` of the last section, and the saved texts of pages.
+`mediawiki4s-wikitext-api` answers `action=parse` and `action=expandtemplates` as the API of MediaWiki 1.47 does, with its parameters, warnings and errors and in both versions of its JSON, so that what is written for a wiki can use the renderer above instead. It takes the parameters of a request and gives the answer; there is no HTTP server in it. Give it a `ServedWiki`: `LiveWiki`, as here with the `live` of [Expanding templates](#expanding-templates), or one of your own, which has the `ExpansionSite`, `PageRules` and `PageSource` of the sections above and the saved texts of pages. `LiveWiki` asks for the templates that a page is known to have in one go before the page is rendered (`expect`), and for a page that a request names anew each time.
 
 ```scala
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.modules.Revisions
-import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, Limits, PageSource}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.PageRules
+import ua.org.wikimedia.mediawiki4s.wikitext.api.WikitextApi
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
-val served = new ServedWiki:
-  def site: ExpansionSite = known
-  def rules: PageRules = pageRules
-  def source: PageSource = pages
-  def saved(page: PageAsked): Option[SavedPage] =
-    val asked = page match
-      case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
-      case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
-      case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
-    val withText = asked.prop(Revisions(Revisions.ids ++ Revisions.slots))
-    for
-      case PageResult.Found(id, _, title, found, _) <- withText.pages.all.headOption
-      revision <- found.revisions.headOption
-      slot <- revision.slots.get("main")
-      text <- slot.content
-    yield SavedPage(id, revision.revid, title, slot.contentmodel.getOrElse("wikitext"), text)
-
-val api = WikitextApi(served, LuaModules(), Limits.Default, () => Instant.now())
+val api = WikitextApi(live, LuaModules(), Limits.Default, () => Instant.now())
 val answer = api.answer(
   Vector(
     "action" -> "parse",
@@ -443,7 +346,7 @@ println(answer.json("parse")("text").str)
 println(answer.problems.map(_.kind)) // what is not as the wiki would show it
 ```
 
-Every parameter that MediaWiki knows is read by its rules. One that is not supported is refused with the code `mediawiki4s-unsupported`, and not left out in silence, but for a few that the list below names: Parsoid's HTML, skins, parse trees, reports of limits, and signatures in a text that is to be saved are refused. What of a page is not as the wiki would show it is told in the answer too, by a warning with the code `mediawiki4s-notrendered`. Load the messages of `WikitextApi.MessageKeys` instead of those of `ExpansionSite.MessageKeys`, so that the box of categories and the page of a redirect are in the wiki's language. Whoever sends a request can have any page rendered that the `ServedWiki` gives, so give it only what they may read. Where the answers differ from MediaWiki's is in [the module's list of decisions](wikitext/api/DECISIONS.md).
+Every parameter that MediaWiki knows is read by its rules. One that is not supported is refused with the code `mediawiki4s-unsupported`, and not left out in silence, but for a few that the list below names: Parsoid's HTML, skins, parse trees, reports of limits, and signatures in a text that is to be saved are refused. What of a page is not as the wiki would show it is told in the answer too, by a warning with the code `mediawiki4s-notrendered`. A `ServedWiki` of your own should load the messages of `WikitextApi.MessageKeys` instead of those of `ExpansionSite.MessageKeys`, so that the box of categories and the page of a redirect are in the wiki's language. Whoever sends a request can have any page rendered that the `ServedWiki` gives, so give it only what they may read. Where the answers differ from MediaWiki's is in [the module's list of decisions](wikitext/api/DECISIONS.md).
 
 ## Page views
 

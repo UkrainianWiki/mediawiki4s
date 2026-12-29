@@ -1,0 +1,169 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.api
+
+import java.time.{Instant, ZoneId}
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{FileAnswer, LinkedPage, PageAnswer}
+
+class LiveWikiSpec extends AnyFlatSpec with Matchers:
+
+  import LiveWikiSpec.*
+
+  "A live wiki" should "ask for the templates of a page in one request" in:
+    val asked = Asked(
+      templatesOf("Example")(page(101, 10, "Template:A", "a"), page(102, 10, "Template:B", "b"))
+    )
+    asked.live.expect(PageTitle("Example"), Vector(PageTitle("Template:A")))
+    asked.live.source.pages(Vector(PageTitle("Template:A"))) shouldBe
+      Map(PageTitle("Template:A") -> PageAnswer.Found("a", Some(RevisionId(7101))))
+    asked.live.source.pages(Vector(PageTitle("Template:B"))).keySet shouldBe
+      Set(PageTitle("Template:B"))
+    asked.isWhole()
+
+  it should "ask together for the calls that the saved page does not have, and what they need" in:
+    val asked = Asked(
+      templatesOf("Example")(page(101, 10, "Template:A", "a")),
+      textsOf("Template:B")(page(102, 10, "Template:B", "{{C}}")),
+      templatesOf("Template:B")(page(103, 10, "Template:C", "c"))
+    )
+    asked.live.expect(PageTitle("Example"), Vector("Template:A", "Template:B").map(PageTitle(_)))
+    val names = Vector("Template:A", "Template:B", "Template:C").map(PageTitle(_))
+    asked.live.source.pages(names).keySet shouldBe names.toSet
+    asked.isWhole()
+
+  it should "ask again after the time is over" in:
+    val asked = Asked(
+      textsOf("Template:A")(page(101, 10, "Template:A", "old")),
+      textsOf("Template:A")(page(101, 10, "Template:A", "new"))
+    )
+    def text = asked.live.source.pages(Vector(PageTitle("Template:A"))).values.head
+    text shouldBe PageAnswer.Found("old", Some(RevisionId(7101)))
+    asked.now = Start.plus(LiveWiki.KeptFor).minusSeconds(1)
+    text shouldBe PageAnswer.Found("old", Some(RevisionId(7101)))
+    asked.now = Start.plus(LiveWiki.KeptFor)
+    text shouldBe PageAnswer.Found("new", Some(RevisionId(7101)))
+    asked.isWhole()
+
+  it should "tell a missing page and one whose text it may not read apart" in:
+    val asked = Asked(
+      textsOf("Template:None", "Template:Hidden")(
+        """{"ns":10,"title":"Template:None","missing":true}""",
+        """{"pageid":102,"ns":10,"title":"Template:Hidden","revisions":[{"revid":7102,"parentid":0,
+          |"slots":{"main":{"texthidden":true}}}]}""".stripMargin
+      )
+    )
+    asked.live.source.pages(Vector("Template:None", "Template:Hidden").map(PageTitle(_))) shouldBe
+      Map(PageTitle("Template:None") -> PageAnswer.Missing)
+    asked.isWhole()
+
+  it should "tell from one answer what a page is, whether it is there and its number" in:
+    val asked = Asked(
+      Step.api("action" -> "query", "prop" -> "info", "titles" -> "A|B|File:C.jpg")(
+        pages(
+          known(101, "A", """"redirect":true"""),
+          """{"ns":0,"title":"B","missing":true}""",
+          """{"ns":6,"title":"File:C.jpg","missing":true,"known":true}"""
+        )
+      )
+    )
+    val names = Vector("A", "B", "File:C.jpg").map(PageTitle(_))
+    asked.live.source.linked(names) shouldBe
+      names.zip(Vector(LinkedPage.Redirect, LinkedPage.Missing, LinkedPage.Page)).toMap
+    asked.live.source.exist(names) shouldBe names.zip(Vector(true, false, false)).toMap
+    asked.live.source.ids(names) shouldBe Map(PageTitle("A") -> PageId(101))
+    asked.isWhole()
+
+  it should "tell of files by the name asked, also when it leads to another" in:
+    val asked = Asked(
+      Step.api(
+        "action" -> "query",
+        "prop" -> "imageinfo",
+        "titles" -> "File:Old.jpg|File:None.jpg",
+        "iiprop" -> "canonicaltitle|mime|size"
+      )(
+        pages(
+          """{"pageid":101,"ns":6,"title":"File:Old.jpg","imagerepository":"local","imageinfo":[
+            |{"canonicaltitle":"File:New.jpg","width":172,"height":178,"size":9022,
+            |"mime":"image/jpeg"}]}""".stripMargin,
+          """{"ns":6,"title":"File:None.jpg","missing":true,"imagerepository":""}"""
+        )
+      )
+    )
+    val names = Vector(FileName("Old.jpg"), FileName("None.jpg"))
+    val found = asked.live.source.files(names)
+    found(FileName("None.jpg")) shouldBe FileAnswer.Missing
+    found(FileName("Old.jpg")) match
+      case FileAnswer.Found(facts) => facts.name shouldBe FileName("New.jpg")
+      case other                   => fail(other.toString)
+    asked.live.source.filesExist(names) shouldBe names.zip(Vector(true, false)).toMap
+    asked.isWhole()
+
+  it should "read the tables of Commons there" in:
+    val commons = ScriptedBackend.sync(
+      textsOf("Data:Example/A.tab")(page(101, 486, "Data:Example/A.tab", "{}"))
+    )
+    val asked = Asked.withCommons(commons)()
+    val title = TitleText("Example/A.tab")
+    asked.live.source.data(Vector(title)) shouldBe
+      Map(title -> PageAnswer.Found("{}", Some(RevisionId(7101))))
+    commons.assertExhausted()
+
+  it should "ask for a page itself anew each time" in:
+    val step = textsOf("Example")(page(101, 0, "Example", "text"))
+    val asked = Asked(step, step)
+    val expected =
+      SavedPage(PageId(101), RevisionId(7101), PageTitle("Example"), "wikitext", "text")
+    asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
+    asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
+    asked.isWhole()
+
+private object LiveWikiSpec:
+
+  val Start: Instant = Instant.parse("2026-01-01T00:00:00Z")
+
+  /** A live wiki that is asked for `steps`, at the time `now`. */
+  final class Asked(own: ScriptedBackend[Identity], commons: ScriptedBackend[Identity]):
+    @volatile var now: Instant = Start // scalafix:ok DisableSyntax.var
+    val live: LiveWiki = LiveWiki.at(
+      Wiki(TestWiki.config, own),
+      Wiki(TestWiki.config, commons),
+      ZoneId.of("UTC"),
+      () => now
+    )
+    def isWhole(): Unit = own.assertExhausted()
+
+  object Asked:
+    def apply(steps: Step*): Asked = withCommons(ScriptedBackend.sync())(steps*)
+    def withCommons(commons: ScriptedBackend[Identity])(steps: Step*): Asked =
+      new Asked(ScriptedBackend.sync(steps*), commons)
+
+  def pages(all: String*): Reply =
+    Reply.json(s"""{"batchcomplete":true,"query":{"pages":[${all.mkString(",")}]}}""")
+
+  def page(id: Int, ns: Int, title: String, text: String): String =
+    s"""{"pageid":$id,"ns":$ns,"title":"$title","revisions":[{"revid":${7000 + id},"parentid":0,
+       |"slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",
+       |"content":"$text"}}}]}""".stripMargin
+
+  def known(id: Int, title: String, more: String): String =
+    s"""{"pageid":$id,"ns":0,"title":"$title","contentmodel":"wikitext","pagelanguage":"en",
+       |"pagelanguagehtmlcode":"en","pagelanguagedir":"ltr","touched":"2026-01-01T00:00:00Z",
+       |"lastrevid":7001,"length":1,$more}""".stripMargin
+
+  private val Texts =
+    Vector("prop" -> "revisions", "rvprop" -> "content|ids", "rvslots" -> "main")
+
+  def textsOf(titles: String*)(all: String*): Step =
+    Step.api(("action" -> "query") +: ("titles" -> titles.mkString("|")) +: Texts*)(pages(all*))
+
+  def templatesOf(titles: String*)(all: String*): Step =
+    val generator =
+      Vector("generator" -> "templates", "gtllimit" -> "max", "titles" -> titles.mkString("|"))
+    Step.api(("action" -> "query") +: (generator ++ Texts)*)(pages(all*))

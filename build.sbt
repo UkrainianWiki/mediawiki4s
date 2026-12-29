@@ -134,10 +134,12 @@ lazy val wikitextApi = project
     wikitextExpand % "compile->compile;test->test",
     wikitextHtml % "compile->compile;test->test",
     wikitextLua,
-    apidocs
+    apidocs,
+    core % "compile->compile;test->test"
   )
   .settings(
     compatSettings,
+    integrationSettings,
     styleChecks,
     name := "mediawiki4s-wikitext-api",
     description := "Answers to the requests of MediaWiki's API that render wikitext, made without a wiki, for mediawiki4s",

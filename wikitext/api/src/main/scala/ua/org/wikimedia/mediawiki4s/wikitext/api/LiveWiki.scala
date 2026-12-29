@@ -1,0 +1,204 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.api
+
+import java.time.{Duration, Instant, ZoneId}
+
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
+import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Revisions, Templates}
+import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBuilder}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
+
+/** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
+  * wikis for footnotes and styles.
+  *
+  * What it tells of templates, links and files is kept for [[LiveWiki.KeptFor]], so a template that
+  * was changed shows as it was until then; a page that a request names is asked for anew. The
+  * wiki's description of itself is asked for once, when it is first needed. A request that fails
+  * throws the `WikiError` of `core`.
+  *
+  * Several threads may use one.
+  */
+final class LiveWiki private (
+    wiki: Wiki[Identity],
+    commons: Wiki[Identity],
+    zone: ZoneId,
+    clock: () => Instant
+) extends ServedWiki:
+
+  import LiveWiki.*
+
+  lazy val site: ExpansionSite =
+    val info = wiki.site.info
+    ExpansionSite(
+      info.general,
+      WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords),
+      messages(),
+      zone,
+      Some(info.interwikiMap)
+    )
+
+  lazy val rules: PageRules =
+    PageRules(
+      wiki.site.linkRules,
+      ReferenceRules.Wikimedia,
+      wiki.site.fileRules,
+      StyleRules.Wikimedia
+    )
+
+  private def messages(): Map[String, String] =
+    val found = for
+      keys <- WikitextApi.MessageKeys.grouped(MessagesAtOnce)
+      asked = QueryParams().meta("allmessages").toParams ++
+        AllMessagesParams().messages(keys*).toParams
+      message <- wiki.request(QueryParams.meta.request(asked)).body("query")("allmessages").arr
+      text <- message.obj.get("content")
+    yield message("name").str -> text.str
+    found.toMap
+
+  private val texts = Kept[PageTitle, PageAnswer](clock)(textsOf(wiki, _))
+  private val tables = Kept[TitleText, PageAnswer](clock): titles =>
+    val pages = titles.map(title => PageTitle(s"$Data:$title") -> title).toMap
+    textsOf(commons, pages.keys.toVector).map((page, answer) => pages(page) -> answer)
+  private val states = Kept[PageTitle, State](clock)(statesOf)
+  private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
+
+  val source: PageSource = new PageSource:
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = texts(titles)
+    def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+      states(titles).view.mapValues(_.id.isDefined).toMap
+    override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
+      states(titles).collect { case (title, State(_, Some(id))) => title -> id }
+    override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+      states(titles).view.mapValues(_.shown).toMap
+    override def files(names: Vector[FileName]): Map[FileName, FileAnswer] = pictures(names)
+    override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
+      pictures(names).view.mapValues(_ != FileAnswer.Missing).toMap
+    override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] = tables(titles)
+
+  def saved(page: PageAsked): Option[SavedPage] =
+    val asked = page match
+      case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
+      case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
+      case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
+    savedPages(asked).collectFirst { case (_, Some(page)) => page }
+
+  /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
+    * not among them, with their own.
+    */
+  override def expect(page: PageTitle, called: Vector[PageTitle]): Unit =
+    if called.nonEmpty then
+      if texts.lacks(called).nonEmpty then keepTemplatesOf(Vector(page))
+      val left = texts.lacks(called)
+      if left.nonEmpty then
+        val found = texts(left).collect { case (title, _: PageAnswer.Found) => title }.toVector
+        if found.nonEmpty then keepTemplatesOf(found)
+
+  private def keepTemplatesOf(pages: Vector[PageTitle]): Unit =
+    pages
+      .grouped(wiki.multiValueLimit)
+      .foreach(some => texts.keep(answers(savedPages(wiki.query.generator(TemplatesOf(some))))))
+
+  private def statesOf(titles: Vector[PageTitle]): Map[PageTitle, State] =
+    val found = for
+      batch <- wiki.query.titles(titles).prop(Info()).batches.all
+      known = batch.pages.collect {
+        case PageResult.Found(id, _, title, page, _) =>
+          val shown = if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page
+          title -> State(shown, Some(id))
+        case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None)
+        case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None)
+      }.toMap
+      title <- titles
+      state <- known.get(batch.titles.resolve(title))
+    yield title -> state
+    found.toMap
+
+  private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =
+    val found = for
+      batch <- wiki.query.titles(names).prop(ImageInfo.facts()).batches.all
+      known = batch.pages.collect {
+        case PageResult.Found(_, _, title, page, _) => title -> page.imageinfo
+        case PageResult.Known(_, title, page, _)    => title -> page.imageinfo
+        case PageResult.Missing(Some(title), _)     => title -> None
+      }.toMap
+      name <- names
+      facts <- known.get(batch.titles.resolve(name.title))
+    yield name -> facts.fold(FileAnswer.Missing)(FileAnswer.Found(_))
+    found.toMap
+
+object LiveWiki:
+
+  /** How long what a wiki told of templates, links and files is used again. */
+  val KeptFor: Duration = Duration.ofMinutes(5)
+
+  /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`); `zone`
+    * is the wiki's time zone, which it does not tell by a name.
+    */
+  def apply(wiki: Wiki[Identity], commons: Wiki[Identity], zone: ZoneId): LiveWiki =
+    at(wiki, commons, zone, () => Instant.now())
+
+  private[api] def at(
+      wiki: Wiki[Identity],
+      commons: Wiki[Identity],
+      zone: ZoneId,
+      clock: () => Instant
+  ): LiveWiki = new LiveWiki(wiki, commons, zone, clock)
+
+  /** The most messages that a request without a login may ask for. */
+  private val MessagesAtOnce = 50
+
+  private val Data = "Data"
+  private val MainSlot = "main"
+  private val TextFields = Revisions.ids ++ Revisions.slots
+
+  /** What a page is to a link, and its number when it is there. */
+  final private case class State(shown: LinkedPage, id: Option[PageId])
+
+  /** The templates that the wiki knows `pages` to have. */
+  final private class TemplatesOf(pages: Vector[PageTitle]) extends GeneratorModule:
+    def generatorParams: Vector[(String, ParamValue)] =
+      Templates.generator().generatorParams :+ "titles" -> ParamValue.Multi(pages.map(_.value))
+
+  /** Each page of `asked` with its text, `None` for one that is not there. One whose text may not
+    * be read is left out.
+    */
+  private def savedPages(
+      asked: QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
+  ): Vector[(PageTitle, Option[SavedPage])] =
+    asked
+      .prop(Revisions(TextFields))
+      .batches
+      .all
+      .flatMap: batch =>
+        val pages = batch.pages.flatMap(textOf).toMap
+        // the wiki may write a title otherwise in its answer
+        pages.toVector ++ batch.titles.normalized.keys
+          .flatMap(title => pages.get(batch.titles.resolve(title)).map(title -> _))
+
+  private def textOf(
+      page: PageResult[(revisions: Vector[TextFields.Row]), ?]
+  ): Option[(PageTitle, Option[SavedPage])] = page match
+    case PageResult.Missing(title, _)             => title.map(_ -> None)
+    case PageResult.Known(_, title, _, _)         => Some(title -> None)
+    case PageResult.Found(id, _, title, found, _) =>
+      for
+        revision <- found.revisions.headOption
+        slot <- revision.slots.get(MainSlot)
+        text <- slot.content
+        model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
+      yield title -> Some(SavedPage(id, revision.revid, title, model, text))
+    case _ => None
+
+  private def answers(pages: Vector[(PageTitle, Option[SavedPage])]): Map[PageTitle, PageAnswer] =
+    pages.toMap.view
+      .mapValues(_.fold(PageAnswer.Missing)(one => PageAnswer.Found(one.text, Some(one.revision))))
+      .toMap
+
+  private def textsOf(wiki: Wiki[Identity], titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+    answers(savedPages(wiki.query.titles(titles)))

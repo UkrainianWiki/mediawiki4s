@@ -54,3 +54,11 @@ in `src/test/resources/api/differs.tsv`.
 
 - **Redirects** are followed as far as they go, and once around when they lead to one another, as MediaWiki does. One to another wiki is not followed.
 - **Any text is answered in a time that grows with its length** (`HardRequestsSpec`): a summary is searched for its links and comments once.
+
+## A live wiki as the source (`LiveWiki`)
+
+- **The renderer asks for templates one by one**, so a wiki is told before what a text calls (`ServedWiki.expect`). `LiveWiki` then asks for all templates that the wiki knows the page to have, and for the calls that are not among them with their own. What a new parameter of a template brings in is still asked for by itself.
+- **Templates, links and files are kept for 5 minutes**, also that one is missing. A page that a request names is not kept.
+- **The settings are those of most Wikipedias** (`ReferenceRules.Wikimedia`, `StyleRules.Wikimedia`): a wiki does not tell its own.
+- **Not known**: in which languages a drawing has texts, messages that a page asks for by `{{int:…}}` beyond `WikitextApi.MessageKeys`, and a template whose text the reader may not see. Each of the last two is told as a problem.
+- **Links to pages of disambiguation** have no class `mw-disambig`, which the extension Disambiguator adds.

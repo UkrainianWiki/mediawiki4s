@@ -27,7 +27,7 @@ final class WikitextApi(
 
   private val asked = AskedPages(wiki)
   private val expander = Expander(wiki.site, wiki.source, limits, scripting)
-  private val expansions = ExpandAnswer(asked, expander)
+  private val expansions = ExpandAnswer(wiki, asked, expander)
   private val pages = ParseAnswer(
     wiki,
     asked,
