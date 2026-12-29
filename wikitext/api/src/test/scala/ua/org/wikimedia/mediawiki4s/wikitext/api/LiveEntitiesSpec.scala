@@ -362,7 +362,7 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
 
   "Whole items" should "be kept only so far as there is room" in:
     val long = "а" * 1000
-    val asked = Asked.withRoom(8000)(
+    val asked = Asked.withRoom(8000)()(
       wholeOf("Q1")(item(1, long)),
       wholeOf("Q2")(item(2)),
       wholeOf("Q3")(item(3, long)),
@@ -371,6 +371,21 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     for number <- Vector(1, 2, 3, 2, 1) do
       asked.now.updateAndGet(_.plusSeconds(1)): Unit
       asked.answer(number) shouldBe a[EntityAnswer.Found]
+    asked.isWhole()
+
+  it should "all be there for the page that takes them, however heavy" in:
+    val many = (1 to 24).toVector
+    val asked = Asked.withRoom(8000)(
+      usageOf("Приклад")(many.map(number => s"Q$number" -> "C.P31")*),
+      Site
+    )(
+      wholeOf(ids(many.take(10))*)(many.take(10).map(item(_, "а" * 1000))*),
+      wholeOf(ids(many.slice(10, 20))*)(many.slice(10, 20).map(item(_, "а" * 1000))*),
+      wholeOf(ids(many.drop(20))*)(many.drop(20).map(item(_, "а" * 1000))*),
+      namesOf("uk|mul|en", "P31")("P31" -> """{"type":"property","id":"P31"}""")
+    )
+    asked.live.expect(page)
+    many.foreach(asked.answer(_) shouldBe a[EntityAnswer.Found])
     asked.isWhole()
 
 private object LiveEntitiesSpec:
@@ -512,5 +527,5 @@ private object LiveEntitiesSpec:
     def apply(own: Step*)(there: Step*): Asked =
       new Asked(ScriptedBackend.sync(own*), ScriptedBackend.sync(there*), LiveEntities.MostWhole)
 
-    def withRoom(room: Long)(there: Step*): Asked =
-      new Asked(ScriptedBackend.sync(), ScriptedBackend.sync(there*), room)
+    def withRoom(room: Long)(own: Step*)(there: Step*): Asked =
+      new Asked(ScriptedBackend.sync(own*), ScriptedBackend.sync(there*), room)

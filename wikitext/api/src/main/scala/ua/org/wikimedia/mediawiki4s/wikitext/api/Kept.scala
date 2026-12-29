@@ -6,7 +6,8 @@ import scala.collection.concurrent.TrieMap
 
 /** Answers of `ask` that are used again for [[LiveWiki.KeptFor]], by the time that `clock` tells;
   * `ask` leaves out what it does not know, and may tell more than it was asked. What is held weighs
-  * no more than `most`, the oldest going first; by itself each value weighs 1. Two threads that
+  * no more than `most`, the oldest going first; by itself each value weighs 1. Only what was asked
+  * for together may weigh more, and stays until something newer needs the room. Two threads that
   * need the same at once may both ask.
   */
 final private[api] class Kept[K, V](
@@ -19,8 +20,10 @@ final private[api] class Kept[K, V](
 
   private val known = TrieMap.empty[K, Kept.Told[V]]
 
-  /** What is known of each of `keys`, asked in one go for those that are not kept. */
-  def apply(keys: Vector[K]): Map[K, V] =
+  /** What is known of each of `keys`, asked in one go for those that are not kept. None of
+    * `together`, for which `keys` are a part of the question, goes to make room for them.
+    */
+  def apply(keys: Vector[K], together: Set[K] = Set.empty): Map[K, V] =
     val now = clock()
     val here = keys.flatMap(key => fresh(key, now).map(key -> _)).toMap
     val left = keys.filterNot(here.contains).distinct
@@ -29,7 +32,7 @@ final private[api] class Kept[K, V](
       else
         val answers = ask(left)
         val beside = answers.keySet.diff(left.toSet).toVector
-        put((left ++ beside).map(key => key -> answers.get(key)), now)
+        put((left ++ beside).map(key => key -> answers.get(key)), now, together)
         answers
     here.collect { case (key, Some(value)) => key -> value } ++
       left.flatMap(key => found.get(key).map(key -> _))
@@ -45,7 +48,7 @@ final private[api] class Kept[K, V](
     keys.distinct.filter(key => fresh(key, now).isEmpty)
 
   def keep(answers: Map[K, V]): Unit =
-    put(answers.view.mapValues(Some(_)).toVector, clock())
+    put(answers.view.mapValues(Some(_)).toVector, clock(), Set.empty)
 
   private def fresh(key: K, now: Instant): Option[Option[V]] =
     known.get(key).filter(one => isFresh(one.at, now)).map(_.value)
@@ -53,16 +56,18 @@ final private[api] class Kept[K, V](
   private def isFresh(at: Instant, now: Instant): Boolean = now.isBefore(at.plus(LiveWiki.KeptFor))
 
   /** What is too old goes, so that no more is held than was asked for lately. */
-  private def put(answers: Vector[(K, Option[V])], now: Instant): Unit =
+  private def put(answers: Vector[(K, Option[V])], now: Instant, together: Set[K]): Unit =
     known.filterInPlace((_, value) => isFresh(value.at, now)): Unit
     known ++= answers.map((key, value) => key -> Kept.Told(now, value, value.fold(1L)(weight)))
     val tooMuch = known.valuesIterator.map(_.weight).sum - most
     if tooMuch > 0 then
-      val byAge = known.toVector.sortBy((_, told) => told.at)
+      val stay = together ++ answers.map((key, _) => key)
+      val needed = tooMuch.min(answers.map((_, value) => value.fold(1L)(weight)).sum)
+      val byAge = known.toVector.filterNot((key, _) => stay(key)).sortBy((_, told) => told.at)
       val before = byAge.scanLeft(0L)((sum, one) => sum + one.last.weight)
       byAge
         .zip(before)
-        .takeWhile((_, gone) => gone < tooMuch)
+        .takeWhile((_, gone) => gone < needed)
         .foreach { case ((key, _), _) => known.remove(key) }
 
 private object Kept:

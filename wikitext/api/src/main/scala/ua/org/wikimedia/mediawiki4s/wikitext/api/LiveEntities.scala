@@ -215,7 +215,7 @@ final class LiveEntities private[api] (
       .lacks(keys)
       .grouped(atOnce)
       .foldLeft(here): (known, some) =>
-        known ++ tried(kept(some)).getOrElse(Map.empty)
+        known ++ tried(kept(some, keys.toSet)).getOrElse(Map.empty)
 
   /** What `question` gives; `None` when Wikidata does not answer, or is not to be asked now. That
     * is looked at when it is this question's turn: those that waited behind one without an answer
@@ -341,10 +341,10 @@ object LiveEntities:
     */
   val Pause: Duration = Duration.ofSeconds(10)
 
-  /** How much of whole items is held, in bytes. */
+  /** How much of whole items is held, in bytes, unless one page takes more. */
   private[api] val MostWhole: Long = 64L * 1024 * 1024
 
-  /** An answer of ten whole items is about a megabyte. */
+  /** An answer of ten whole items is a megabyte or a few: a big country alone is over one. */
   private val WholeAtOnce = 10
 
   /** The hits of one answer of the search. */
