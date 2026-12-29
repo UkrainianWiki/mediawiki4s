@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.dumps.pages
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.util.concurrent.{CompletableFuture, ExecutionException, Future}
 
@@ -9,9 +9,9 @@ import scala.util.control.NonFatal
 /** What the `threads` make of each piece of `work`, in the order of the work, at most `most` begun
   * and not given yet. The work itself is taken on the caller's thread, one thread at a time.
   */
-private[pages] final class WorkInOrder[A](
+private[dumps] final class WorkInOrder[A](
     work: Iterator[() => A],
-    threads: PageThreads,
+    threads: ReadThreads,
     most: Long
 ):
 

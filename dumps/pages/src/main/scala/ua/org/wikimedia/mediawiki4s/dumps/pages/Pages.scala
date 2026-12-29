@@ -41,3 +41,8 @@ trait Pages:
     * into a string. A filter of these pages is asked only about those that this one wants.
     */
   def pages(wanted: PageHead => Boolean): Pages
+
+private[pages] object Pages:
+
+  /** What the names of the threads of a read begin with. */
+  val ThreadName: String = "dump-pages-"
