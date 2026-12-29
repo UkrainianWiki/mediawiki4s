@@ -43,6 +43,11 @@ class UserNameSpec extends AnyFlatSpec with Matchers:
     typed("Користувач:ExampleUser") shouldBe Some("Користувач:ExampleUser")
   }
 
+  it should "begin as a wiki writes it" in {
+    for (asked, name) <- Vector("ßx" -> "ßx", "ǆx" -> "ǅx", "აx" -> "აx", "ix" -> "Ix") do
+      UserName.typed(asked).map(_.value) shouldBe Some(name)
+  }
+
   it should "lose a wiki's own prefix by that wiki's codec, those for a gender too" in {
     val user =
       NamespaceInfo(Namespace.User, "Користувач", Some("User"), NamespaceInfo.Case.FirstLetter)

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
 
 import Problem.Kind
@@ -145,8 +145,8 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
     ScriptLanguage(run, LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code))))
 
   /** `text` with a capital or a small letter first, as the language `code` has them. */
-  def capitalised(text: String, code: String): String = Languages.capitalised(text, code)
-  def uncapitalised(text: String, code: String): String = Languages.uncapitalised(text, code)
+  def capitalised(text: String, code: String): String = FirstLetter.capitalised(text, code)
+  def uncapitalised(text: String, code: String): String = FirstLetter.uncapitalised(text, code)
 
   /** The one of `forms` for the account `name`, of which nothing is known here. */
   def formOf(name: String, forms: Vector[String]): String = Words.formOf(name, forms, titles)

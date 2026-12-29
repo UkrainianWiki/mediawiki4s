@@ -394,8 +394,9 @@ the dumps' site instead, it makes that graph again from checked files.
   more than 100,000, and so is one with more than 20 parts that may match nothing, such as `()?`. A
   rule whose `REPLACE` or `CONCAT` makes a text of more than 10,000 characters fails.
 - A title's first letter is raised as MediaWiki does it, but for Georgian, whose Mkhedruli letters
-  Java raises and MediaWiki does not, and for Turkish and Azerbaijani wikis, where MediaWiki raises `i`
-  to `İ` and the tool to `I`.
+  Java raises and MediaWiki does not, for a few letters that MediaWiki writes otherwise (`ǆ`, `ﬁ`,
+  `ŉ`), and for wikis in Turkish, Azerbaijani, Crimean Tatar and Karakalpak, where MediaWiki raises
+  `i` to `İ` or `ı` to `Í`.
 - Hidden categories and categories without a page are not in the graph. An article is found by its
   own title only, not by a redirect's.
 - The kept graph has no checksum: a byte changed inside a title or a number is not noticed.

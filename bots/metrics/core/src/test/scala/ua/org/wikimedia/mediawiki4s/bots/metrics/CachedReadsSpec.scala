@@ -646,23 +646,23 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "category",
-      8,
+      9,
       _(Wiki).category("Example category"),
-      "5d1ef80ebb6c701d5303c182c62353a966aae0cd0a2262e715b79a9c2afc1e44",
+      "53f80fb5b9f7f5a5b934a2612e9876d0b640bd346ad9001dfa45334e51f2141c",
       """{"pages":[{"ns":1,"title":"Talk:Example article"}],"subcategories":2}"""
     ),
     Form(
       "categorySizes",
-      1,
+      2,
       _(Wiki).categorySizes(Vector("Example category")),
-      "5df8f5d6d6715d2851588e19192a73d5f5aa8f60d10354ad9a9608823439638e",
+      "723c59a46e7f272984a825d674adb45a56fef52e1ede3d830810a585da61cbf4",
       """{"members":3,"files":0}"""
     ),
     Form(
       "template",
-      8,
+      9,
       _(Wiki).template("Example template"),
-      "407af21c3f7c3caf0ddb8ffae8d223ae01434f1c53aa38dca5caf88319c09fa8",
+      "4d771988a2b4f961ce931a9a0007db1478f1fb01884548e931a04315fe74b18e",
       """[{"ns":1,"title":"Talk:Example article"}]"""
     ),
     Form(
@@ -787,9 +787,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "files",
-      13,
+      14,
       _(Wiki).files("Example files", true),
-      "f6ce3e8a363e6bdfbb4ffc6868a1a7b2b2dd89c177bda9c0cf57987727432374",
+      "a1be940f768416605e8068b7bd320706e050ece947a30a926c67861d36ac238e",
       """[{"title":"File:Example.jpg","uploader":{"$type":"Account",
         |"name":"ExampleUploader"},"uploaded":"2025-03-01T10:00:00Z",
         |"author":"ExampleUser"},{"title":"File:Undated.jpg","uploader":"Hidden",
@@ -797,9 +797,9 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "files",
-      13,
+      14,
       _(Wiki).files("Files of others", true),
-      "8324f4ddf34b83d062dd4cdc7f36500307e1cc4d5b67992ddad7bbf9b79e553e",
+      "885551f74c562d5c268545d26cf560c81e132f24365aaa646dc51f5ee3e20703",
       """[{"title":"File:Ip.jpg","uploader":"Ip","uploaded":"2025-03-01T10:00:00Z",
         |"author":null},{"title":"File:Temporary.jpg","uploader":"Temporary",
         |"uploaded":"2025-03-01T10:00:00Z","author":null}]"""
@@ -853,16 +853,16 @@ class CachedReadsSpec extends AnyFlatSpec with Matchers with InputFiles:
     ),
     Form(
       "works",
-      11,
+      12,
       _(Wiki).works(Some("Project:Example")),
-      "b8220a937bff003b2a797fd00864ab39c5102d5e77275d2ed9491333f8ef81ac",
+      "e402c69e22d9832761a5f68ec3029d3d711b0101633995a6fcb94ea1caed039d",
       """{"pages":250,"titles":["Example.djvu"]}"""
     ),
     Form(
       "works",
-      11,
+      12,
       _(Wiki).works(None),
-      "06771e9edbcff98c6627d8d315ec2810e2b9ccb14b43cd18af671369a6419f54",
+      "e0d79c11cce7cf95aa3fda077bbf2028e24cd41bc069540a1738fb671fbabf6a",
       """null"""
     ),
     Form(

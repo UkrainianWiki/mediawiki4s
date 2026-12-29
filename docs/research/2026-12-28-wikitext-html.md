@@ -13,7 +13,7 @@ pages that are linked to, so nearly all links are red. The HTML was compared byt
 
 **5 of 23,563 pages differ, and no list:**
 
-- 3 have a link to a page whose name begins with a letter that MediaWiki makes a capital otherwise: `ß` (2 pages), which becomes `Ss`, and the Georgian `ჹ`, which stays as it is.
+- 3 have a link to a page whose name begins with a letter that MediaWiki makes a capital otherwise: `ß` (2 pages), which becomes `Ss`, and the Georgian `ჹ`, which stays as it is. (Mended since, but for `ß`, which stays as it is, as on Wikimedia's wikis.)
   `TitleCodec` has this gap for all modules.
 - 1 has a link to the main page, the one page that the container has.
 - 1 has a file in the name of a file, of which the cut left the outer one.
