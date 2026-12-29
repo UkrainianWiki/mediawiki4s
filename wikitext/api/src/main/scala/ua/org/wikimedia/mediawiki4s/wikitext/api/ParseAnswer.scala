@@ -48,6 +48,7 @@ final private[api] class ParseAnswer(
           Made(Action, Told.Fields(told), part.warnings, problems)
         case _ =>
           val text = transformed.fold(part.text)((text, _) => text)
+          val whenSaved = transformed.fold(Vector.empty)((_, problems) => problems)
           val state = part.page.fold(PageState.Unsaved)(page => PageState.Saved(page.revision))
           val shown = ShownPage(wiki, renderer, expander, titles, links, frame, part.title, now)
             .of(text, state, asked)
@@ -57,7 +58,7 @@ final private[api] class ParseAnswer(
               .map((text, _) => "psttext" -> Told.Words(text))
           val told = top(part, asked) ++ shown.html ++ summary ++ shown.facts ++ after ++
             shown.properties
-          Made(Action, Told.Fields(told), part.warnings, shown.problems)
+          Made(Action, Told.Fields(told), part.warnings, whenSaved ++ shown.problems)
 
   private def top(part: Text, asked: ParseAsked): Vector[(String, Told)] =
     val redirects = part.passed.map: passed =>

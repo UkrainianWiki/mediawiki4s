@@ -26,8 +26,9 @@ private[api] object ContentModels:
     else Wikitext
 
   private def isDocumentation(name: String, message: String): Boolean =
-    val end = message.substring(message.indexOf("$1") + "$1".length)
-    message.contains("$1") && end.nonEmpty && name.length > end.length && name.endsWith(end)
+    val place = message.indexOf("$1")
+    val end = if place < 0 then "" else message.substring(place + "$1".length)
+    end.nonEmpty && name.length > end.length && name.endsWith(end)
 
   private val Module = Namespace(828) // scalafix:ok NoMagicNumber
 

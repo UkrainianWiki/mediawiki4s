@@ -94,7 +94,7 @@ final private[wikitext] class LooseLinks(site: ExpansionSite, rules: LinkRules, 
       val target = one.group("target")
       val decoded =
         if target.contains('%') then CharacterReferences.decodedInTarget(target) else target
-      val named = titles.linkOnPage(page, CharacterReferences.decoded(decoded))
+      val name = titles.onPage(page, CharacterReferences.decoded(decoded))
       val trail = one.group("trail")
       val letters = trail.substring(0, rules.trailOf(trail))
       val shown = Option(one.group("words"))
@@ -102,14 +102,14 @@ final private[wikitext] class LooseLinks(site: ExpansionSite, rules: LinkRules, 
         .getOrElse:
           if decoded == target then target else Escaping.html(decoded)
       titles
-        .read(named.name)
+        .read(name)
         .filter(title => title.ns != Namespace.Media || title.interwiki.isDefined)
         .map: title =>
           val isPart = title.interwiki.isEmpty && title.text.value.isEmpty
           val whole = if isPart && !isNew then page.copy(fragment = title.fragment) else title
           Written(
             whole,
-            named.words.fold(shown)(Escaping.html) + letters,
+            shown + letters,
             trail.substring(letters.length)
           )
     val looks = looksOf(links.flatten.map(_.title))

@@ -316,7 +316,7 @@ trees_or_links() {
   local expected
   if [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] || [ "$COMMAND" = api ]; then
     # The first line of a file of answers is the site, which is asked for anew.
-    { grep -v '^{"query":' "$IN" || true; } > "$WORK/pages"
+    { grep -v '^{"query":{' "$IN" || true; } > "$WORK/pages"
     IN="$WORK/pages"
   fi
   expected="$(texts "$IN")"

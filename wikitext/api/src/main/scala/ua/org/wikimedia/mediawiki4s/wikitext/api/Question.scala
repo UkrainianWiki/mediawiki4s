@@ -110,6 +110,12 @@ private[api] object Question:
   /** What is recorded of the module `path`, one of [[Actions]] or `main`. */
   def docs(path: String): ModuleDoc = modules(path)
 
+  /** Whether `code` may be one of a language; one that may not counts as not given
+    * (`RequestContext::sanitizeLangCode`).
+    */
+  private def isLanguage(code: String): Boolean =
+    code.nonEmpty && !code.exists(":/\\\u0000&<>'\"%\ufffd".contains(_))
+
   /** Reads the parameters of a request in the order in which they came. */
   def read(params: Vector[(String, String)]): Read =
     val sent = params.toMap
@@ -124,8 +130,8 @@ private[api] object Question:
       main.text("requestid"),
       main.flag("curtimestamp"),
       main.flag("responselanginfo"),
-      sent.get("uselang"),
-      sent.get("errorlang")
+      main.text("uselang").filter(isLanguage),
+      main.text("errorlang")
     )
     if version != "1" && !NewVersions(version) then noVersion(version, extras)
     else

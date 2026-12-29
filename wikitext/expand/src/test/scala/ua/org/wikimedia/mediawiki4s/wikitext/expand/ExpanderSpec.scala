@@ -23,6 +23,13 @@ class ExpanderSpec extends AnyFlatSpec with Matchers:
     categories.map(_.sortKey) shouldBe Vector(Some("k"), None)
   }
 
+  it should "keep a call as written in a heading that stands in another" in {
+    val text = "== -{x\n== {{#invoke:A|b}} ==\n}- =="
+    val made = expand(text, templates())
+    made.text shouldBe text
+    made.problems should have size 1
+  }
+
   it should "tell which pages it has used" in {
     val used = expand("{{R}}{{N}}", templates("R" -> "#REDIRECT [[Шаблон:A]]", "A" -> "a")).used
     used.pages shouldBe Map(PageTitle("Шаблон:R") -> None, PageTitle("Шаблон:A") -> None)

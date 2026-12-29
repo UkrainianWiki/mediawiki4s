@@ -15,14 +15,14 @@ Read on 2026-12-29 for [the plan of the renderer's API](../superpowers/plans/202
 | --- | --- | --- | --- |
 | [Pywikibot](https://github.com/wikimedia/pywikibot) | `expandtemplates` with `text`, `title`, `prop=wikitext`, `includecomments`; `parse` with `page`, read in the form of `formatversion=1` (`text['*']`) | `meta=siteinfo`, `userinfo` | a family file |
 | [mwclient](https://github.com/mwclient/mwclient) | both, by POST | `meta=siteinfo\|userinfo` | host and path |
-| [mwn](https://github.com/siddharthvp/mwn) | `text` or `page`, `contentmodel=wikitext`, `disablelimitreport`, `disableeditsection`, `formatversion=2` | `meta=tokens\|siteinfo\|userinfo` | `apiUrl` |
-| [Wikipedia](https://github.com/goldsmith/Wikipedia) and [pymediawiki](https://github.com/barrust/mediawiki) for Python | `page`, `prop=text` and others | `query` for most of their work | a variable |
+| [mwn](https://www.npmjs.com/package/mwn) | `text` or `page`, `contentmodel=wikitext`, `disablelimitreport`, `disableeditsection`, `formatversion=2` | `meta=tokens\|siteinfo\|userinfo` | `apiUrl` |
+| [Wikipedia](https://pypi.org/project/wikipedia/) and [pymediawiki](https://pypi.org/project/pymediawiki/) for Python | `page`, `prop=text` and others | `query` for most of their work | a variable |
 | Morebits, the library of [Twinkle](https://github.com/wikimedia-gadgets/twinkle), read in another wiki's copy, and gadgets like it | `prop=text\|modules`, `pst`, `preview`, `text`, `title`, `section=new`, `sectiontitle`, `uselang`, `useskin` | nothing | the wiki that they run on |
-| [Wikitext for VS Code](https://github.com/Frederisk/Wikitext-VSCode-Extension) | a preview by POST: `text`, `title`, `pst`, `disableeditsection`, `contentmodel`, `prop=text\|displaytitle\|categorieshtml` and, if set, `headhtml` | a login, if set | host and path |
-| [mws-preview](https://github.com/belonesox/mws-preview-code-extension) for VS Code | `prop=text\|modulestyles`, `contentmodel=wikitext`, `formatversion=1` | nothing | `api_url` |
+| Wikitext, an extension of VS Code | a preview by POST: `text`, `title`, `pst`, `disableeditsection`, `contentmodel`, `prop=text\|displaytitle\|categorieshtml` and, if set, `headhtml` | a login, if set | host and path |
+| mws-preview, another | `prop=text\|modulestyles`, `contentmodel=wikitext`, `formatversion=1` | nothing | `api_url` |
 | [mwoffliner](https://github.com/openzim/mwoffliner) | [below](#mwoffliner) | [below](#mwoffliner) | `--mwUrl`, `--mwActionApiPath`, `--mwModulePath` |
 
-[WikiExtractor](https://github.com/attardi/wikiextractor) and [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor) work on dumps and expand templates by themselves. They call no API: their users would take the library, not the server.
+[WikiExtractor](https://pypi.org/project/wikiextractor/) and [wikitextprocessor](https://pypi.org/project/wikitextprocessor/) work on dumps and expand templates by themselves. They call no API: their users would take the library, not the server.
 
 ## The monument lists editor
 

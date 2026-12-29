@@ -4,10 +4,10 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Problem}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Problem, Protocols}
 
 /** Puts the parts of an answer together as MediaWiki's `ApiMain` and `ApiErrorFormatter` do. */
-final private[api] class AnswerJson(site: SiteInfo.General):
+final private[api] class AnswerJson(site: SiteInfo.General, protocols: Protocols):
 
   import AnswerJson.*
 
@@ -71,7 +71,7 @@ final private[api] class AnswerJson(site: SiteInfo.General):
 
   private def textOf(said: ApiText, form: ErrorForm): Option[String] = form match
     case ErrorForm.Html                      => Some(said.html)
-    case ErrorForm.Wikitext                  => Some(said.wikitext)
+    case ErrorForm.Wikitext                  => Some(said.wikitext(protocols))
     case ErrorForm.Plaintext | ErrorForm.Old => Some(said.plain)
     case ErrorForm.CodeOnly                  => None
 

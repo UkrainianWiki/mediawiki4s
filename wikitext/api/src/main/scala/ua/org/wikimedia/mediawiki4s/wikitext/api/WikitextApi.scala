@@ -34,7 +34,7 @@ final class WikitextApi(
     expander,
     HtmlRenderer(wiki.site, wiki.rules, wiki.source, limits, scripting)
   )
-  private val answers = AnswerJson(wiki.site.general)
+  private val answers = AnswerJson(wiki.site.general, Protocols(wiki.site.syntax.words.protocols))
 
   /** The answer to a request with the parameters `params`, in the order in which they came. Of a
     * parameter that is given twice the last one counts.

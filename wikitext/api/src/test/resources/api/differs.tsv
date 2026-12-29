@@ -31,3 +31,7 @@ parse-model-module-page	*	only wikitext is rendered
 parse-model-asked	parse.text	MediaWiki takes pages of its interface that hold code for English ones
 parse-output	*	it is for MediaWiki's own code
 parse-redirect-special	parse.text	special pages have the names of their links as written, not the wiki's own
+parse-pst-problems	parse.psttext	numbers of the database are not known
+parse-pst-problems	warnings.parse	the warning that tells so
+parse-error-wikitext	warnings	MediaWiki leaves the markup in values that it lists, which are escaped here as all others
+expand-deprecated-html	warnings	addresses in the texts of errors are no links

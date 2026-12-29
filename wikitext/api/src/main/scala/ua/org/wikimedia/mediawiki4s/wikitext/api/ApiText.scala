@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 
 import java.util.regex.Matcher
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.Escaping
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Protocols}
 
 /** A sentence of an answer: `template` as MediaWiki has it in its English messages, with `<var>`
   * and `<kbd>` around names, and `$1`, `$2` for `values`, which may hold anything.
@@ -16,7 +16,9 @@ final private[api] case class ApiText(template: String, values: Vector[String]):
 
   def html: String = filled(template, Escaping.html)
 
-  def wikitext: String = filled(template, AsCodes.in)
+  /** What would be read as markup is written by codes. */
+  def wikitext(protocols: Protocols): String =
+    filled(template, Escaping.wikitext(_, protocols))
 
   private def filled(text: String, written: String => String): String =
     Places.replaceAllIn(
@@ -27,11 +29,6 @@ final private[api] case class ApiText(template: String, values: Vector[String]):
 private[api] object ApiText:
 
   private val Tags = "</?(?:var|kbd)>".r
-
-  /** What would be read as markup (`wfEscapeWikiText`). */
-  private val AsCodes = Escaping.Replacements(
-    "\"\'&<=>[]{|};".map(char => char.toString -> s"&#${char.toInt};")*
-  )
 
   private val Places = "\\$([1-9])".r
 

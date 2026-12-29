@@ -73,6 +73,8 @@ private[api] object Loaded:
       "modulestyles" -> Told.texts(styles)
     )
 
-  /** No page here gives a script any variables. */
-  val variables: (String, Told) = "jsconfigvars" -> Told.Plain(ujson.Obj())
+  /** No page here gives a script any variables. New at each call, since an answer may be changed by
+    * who gets it.
+    */
+  def variables: (String, Told) = "jsconfigvars" -> Told.Plain(ujson.Obj())
   val encodedVariables: (String, Told) = "encodedjsconfigvars" -> Told.text("[]")

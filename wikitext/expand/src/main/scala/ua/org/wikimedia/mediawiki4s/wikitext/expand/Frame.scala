@@ -162,11 +162,23 @@ private[expand] final class Frame private (
             )
           case (node, _) => Iterator(node)
 
-  /** The nodes of a page, those of its headings' lines in place of the headings. */
+  /** The nodes of a page, those of its headings' lines in place of the headings, also of one that
+    * stands in the line of another.
+    */
   private def outsideHeadings(nodes: Vector[Node]): Iterator[Item] =
-    nodes.iterator.flatMap:
-      case heading: Node.Heading => marked(heading)
-      case node                  => Iterator(node)
+    val waiting = mutable.Stack[Iterator[Item]](nodes.iterator)
+    def next(): Option[Item] =
+      while waiting.nonEmpty && !waiting.top.hasNext do waiting.pop(): Unit
+      Option.when(waiting.nonEmpty)(waiting.top.next())
+    Iterator
+      .continually(next())
+      .takeWhile(_.isDefined)
+      .flatten
+      .flatMap:
+        case heading: Node.Heading =>
+          waiting.push(marked(heading))
+          None
+        case item => Some(item)
 
   /** Whether `call` stands first in its line. */
   def isAtLineStart(call: Node): Boolean =

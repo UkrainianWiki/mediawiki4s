@@ -813,7 +813,7 @@ sbt "wikitextHtml/Test/runMain $H.CompareViews $PWD/target/boxes.jsonl $PWD/targ
 
 `mediawiki4s-wikitext-api` is compared with the answers of MediaWiki's own API to the requests of `wikitext/api/src/test/resources/api/answers.jsonl`, whole. Its
 decisions and gaps are in [wikitext/api/DECISIONS.md](wikitext/api/DECISIONS.md). A new case is a line `{"id","query"}` at the end of that file, its id beginning with
-`parse-` or `expand-`; the pages of the wiki that is asked are in `docker/wikitext/Truth.php`. A part of an answer that differs for good has a line with its
+`parse-` or `expand-`; the pages of the wiki that is asked are in the file's line `{"saved"…}`. A part of an answer that differs for good has a line with its
 reason in `api/differs.tsv`, and a line that is not needed fails:
 
 ```bash

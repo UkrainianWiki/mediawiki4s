@@ -189,8 +189,9 @@ private[api] object OldWays:
     Main,
     "deprecation-help",
     ApiText(
-      s"Subscribe to the mediawiki-api-announce mailing list at <$List> for notice of API " +
-        "deprecations and breaking changes."
+      "Subscribe to the mediawiki-api-announce mailing list at $1 for notice of API " +
+        "deprecations and breaking changes.",
+      s"<$List>"
     )
   )
 
