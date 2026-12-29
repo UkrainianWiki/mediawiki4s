@@ -126,9 +126,27 @@ lazy val wikitextHtml = project
     )
   )
 
+// MediaWiki's `action=parse` and `action=expandtemplates` answered by the modules above, without
+// HTTP; apidocs has the parameters that a request may have.
+lazy val wikitextApi = project
+  .in(file("wikitext/api"))
+  .dependsOn(
+    wikitextExpand % "compile->compile;test->test",
+    wikitextHtml,
+    wikitextLua,
+    apidocs
+  )
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-api",
+    description := "Answers to the requests of MediaWiki's API that render wikitext, made without a wiki, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val wikitext = project
   .in(file("wikitext"))
-  .aggregate(wikitextCore, wikitextExpand, wikitextLua, wikitextHtml)
+  .aggregate(wikitextCore, wikitextExpand, wikitextLua, wikitextHtml, wikitextApi)
   .settings(compatNotPublished, publish / skip := true)
 
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV

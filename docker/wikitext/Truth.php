@@ -28,6 +28,12 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
+//            anonymous reader of a GET gets it, and the code in its header `MediaWiki-API-Error`,
+//            null without one. The report of limits is left out of the HTML: it has times. A line
+//            {"saved":[{"title","text"}]} is given back as `save` wrote it
+//   save     {"saved":[{"title","text","pageid","revid"}]}: saves the pages in turn, a title twice
+//            for two versions
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
@@ -35,8 +41,10 @@
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use MediaWiki\Api\ApiMain;
+use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\JsonConfig\JCContentHandler;
 use MediaWiki\Extension\JsonConfig\JCSingleton;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
@@ -56,6 +64,7 @@ use MediaWiki\Request\FauxRequest;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
+use MediaWiki\User\User;
 use Wikimedia\Message\MessageParam;
 use Wikimedia\ObjectCache\MapCacheLRU;
 
@@ -212,7 +221,7 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'boxes'])) {
+            'passes', 'html', 'boxes', 'api', 'save'])) {
             $this->prepare();
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
@@ -266,6 +275,15 @@ class Truth extends Maintenance {
             $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
             if ($mode === 'css') {
                 $this->write($this->json(array_replace($case, $this->styles($case))));
+                continue;
+            }
+            if ($mode === 'save') {
+                $this->write($this->json(['saved' => $this->saved($case['saved'])]));
+                continue;
+            }
+            if ($mode === 'api') {
+                $this->write($this->json(isset($case['saved'])
+                    ? $case : array_replace($case, $this->answered($case['query']))));
                 continue;
             }
             if ($mode === 'passes') {
@@ -578,6 +596,58 @@ class Truth extends Maintenance {
         }
         return (new ReflectionMethod($this->parser, self::PASSES[$name]))
             ->invoke($this->parser, $text);
+    }
+
+    private function saved($pages) {
+        $user = User::newSystemUser('Maintenance script', ['steal' => true]);
+        foreach ($pages as $n => $one) {
+            $title = Title::newFromTextThrow($one['title']);
+            $page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle($title);
+            $updater = $page->newPageUpdater($user);
+            $updater->setContent(
+                SlotRecord::MAIN, ContentHandler::makeContent($one['text'], $title)
+            );
+            $record = $updater->saveRevision(CommentStoreComment::newUnsavedComment(''));
+            if (!$updater->wasSuccessful()) {
+                throw new Exception("not saved: {$one['title']}");
+            }
+            DeferredUpdates::doUpdates();
+            $pages[$n]['pageid'] = $record->getPageId();
+            $pages[$n]['revid'] = $record->getId();
+        }
+        return $pages;
+    }
+
+    // Asks the API as over HTTP, with its form of errors.
+    private function answered($query) {
+        parse_str($query, $params);
+        $request = new FauxRequest($params);
+        $context = new RequestContext();
+        $context->setRequest($request);
+        $context->setUser(User::newFromName('192.0.2.1', false));
+        $language = $context->getLanguage();
+        RequestContext::getMain()->setLanguage($language);
+        ob_start();
+        (new ApiMain($context, false, false))->execute();
+        $body = ob_get_clean();
+        $answer = json_decode($body, false, 512, JSON_THROW_ON_ERROR);
+        // The container's own name, and what MediaWiki tells after a page of the work it had.
+        unset($answer->servedby);
+        $texts = $answer->parse->text ?? null;
+        if (is_string($texts)) {
+            $answer->parse->text = $this->withoutReport($texts);
+        } elseif ($texts !== null) {
+            $texts->{'*'} = $this->withoutReport($texts->{'*'});
+        }
+        return [
+            'answer' => $answer,
+            'error' => $request->response()->getHeader('MediaWiki-API-Error'),
+        ];
+    }
+
+    private function withoutReport($html) {
+        $kinds = 'NewPP limit|Transclusion expansion|Render ID|Saved in parser cache';
+        return preg_replace("/\\n?<!-- ?\\n?(?:$kinds).*?-->\\n?/s", '', $html);
     }
 
     // Makes the pages of the case those of the wiki, and gives its title and the options.
