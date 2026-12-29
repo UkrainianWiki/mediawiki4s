@@ -4,9 +4,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.api.ApiAnswer
 
 import HttpQuestion.Params
 
-/** Passes reads (`action=query`) on to `wiki`, since most clients ask about the wiki before they
-  * ask for a page; `own` answers everything else. What a read asks about its user is answered here,
-  * as for one who is not logged in, so that nobody sees the address of this server.
+/** Passes reads on to `wiki` (`action=query`, and `paraminfo`, which describes its API), since most
+  * clients ask about the wiki before they ask for a page; `own` answers everything else. What a
+  * read asks about its user is answered here, as for one who is not logged in, so that nobody sees
+  * the address of this server.
   */
 final private[server] class PassOn(wiki: AskedWiki, own: Answers) extends Answers:
 
@@ -15,7 +16,7 @@ final private[server] class PassOn(wiki: AskedWiki, own: Answers) extends Answer
   export own.refusal
 
   def answer(params: Params): ApiAnswer =
-    if !Passed.last(params, "action").contains("query") || !Passed.isJson(params) then
+    if !Passed.last(params, "action").exists(Reads) || !Passed.isJson(params) then
       own.answer(params)
     else
       Passed.secret(params) match
@@ -42,6 +43,8 @@ final private[server] class PassOn(wiki: AskedWiki, own: Answers) extends Answer
       answered
 
 private[server] object PassOn:
+
+  private val Reads = Set("query", "paraminfo")
 
   private val UserInfo = "userinfo"
   private val Tokens = "tokens"

@@ -21,7 +21,13 @@ class PassOnSpec extends AnyFlatSpec with Matchers:
       json("""{"batchcomplete":true,"query":{"pages":[]}}""")
     wiki.requests shouldBe Vector(sent)
 
-  it should "be answered here about the user and the tokens, joined with the wiki's answer" in:
+  "A question about the wiki's API" should "be passed on, as Pywikibot asks it first" in:
+    val wiki = RecordedWiki.of("""{"paraminfo":{"modules":[]}}""")
+    val sent = params("action=paraminfo&format=json&modules=main|query")
+    PassOn(wiki, own).answer(sent).json shouldBe json("""{"paraminfo":{"modules":[]}}""")
+    wiki.requests shouldBe Vector(sent)
+
+  "A read" should "be answered here about the user and the tokens, joined with the wiki's answer" in:
     val wiki = RecordedWiki.of("""{"batchcomplete":"","query":{"general":{"lang":"uk"}}}""")
     val sent = "action=query&format=json&meta=siteinfo|userinfo|tokens&uiprop=groups&type=csrf" +
       "&siprop=general"
