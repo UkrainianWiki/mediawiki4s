@@ -6,8 +6,8 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 90 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 28 | n of m answers are |
+| yes | 91 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| partly n/m | 27 | n of m answers are |
 | no | 54 | none is |
 | no, says so | 50 | the judge lacks the name, so nothing was compared; we tell that we lack it |
 | not measured | 7 | no judge and we tell nothing, or fewer than 3 cases |
@@ -57,29 +57,21 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 
 | Name | State | Cases | Why |
 | --- | --- | --- | --- |
-| `basepagename` | partly 7/11, **silent** | `call-basepagename-7`, `call-basepagename-8`, `uk/call-basepagename-1`, `en/call-basepagename-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `basepagenamee` | partly 7/9, **silent** | `call-basepagenamee-7`, `call-basepagenamee-8` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `canonicalurl` | partly 3/6, **silent** | `call-canonicalurl-6` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `canonicalurle` | partly 3/6, **silent** | `call-canonicalurle-6` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `fullpagename` | partly 12/16, **silent** | `call-fullpagename-7`, `call-fullpagename-8`, `uk/call-fullpagename-2`, `en/call-fullpagename-2` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `fullpagenamee` | partly 7/11, **silent** | `call-fullpagenamee-7`, `call-fullpagenamee-8`, `uk/call-fullpagenamee-1`, `en/call-fullpagenamee-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `fullurl` | partly 5/8, **silent** | `call-fullurl-6` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `fullurle` | partly 3/6, **silent** | `call-fullurle-6` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `ifexist` | partly 5/7, **silent** | `call-ifexist-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
+| `basepagename` | partly 10/11, **silent** | `call-basepagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `fullpagenamee` | partly 10/11, **silent** | `call-fullpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `invoke` | partly 832/850, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
-| `localurl` | partly 5/10, **silent** | `call-localurl-6`, `uk/call-localurl-1`, `en/call-localurl-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `localurle` | partly 3/6, **silent** | `call-localurle-6` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `pagename` | partly 19/23, **silent** | `call-pagename-7`, `call-pagename-8`, `uk/call-pagename-3`, `en/call-pagename-3` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `pagenamee` | partly 8/12, **silent** | `call-pagenamee-7`, `call-pagenamee-8`, `uk/call-pagenamee-1`, `en/call-pagenamee-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `rootpagename` | partly 4/8, **silent** | `call-rootpagename-1`, `call-rootpagename-2`, `uk/call-rootpagename-1`, `en/call-rootpagename-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `rootpagenamee` | partly 7/9, **silent** | `call-rootpagenamee-7`, `call-rootpagenamee-8` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `subjectpagename` | partly 7/11, **silent** | `call-subjectpagename-7`, `call-subjectpagename-8`, `uk/call-subjectpagename-1`, `en/call-subjectpagename-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `subjectpagenamee` | partly 7/9, **silent** | `call-subjectpagenamee-7`, `call-subjectpagenamee-8` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `subpagename` | partly 9/13, **silent** | `call-subpagename-7`, `call-subpagename-8`, `uk/call-subpagename-1`, `en/call-subpagename-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `subpagenamee` | partly 8/10, **silent** | `call-subpagenamee-7`, `call-subpagenamee-8` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `talkpagename` | partly 7/11, **silent** | `call-talkpagename-7`, `call-talkpagename-8`, `uk/call-talkpagename-1`, `en/call-talkpagename-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `talkpagenamee` | partly 7/9, **silent** | `call-talkpagenamee-7`, `call-talkpagenamee-8` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
-| `titleparts` | partly 5/6, **silent** | `call-titleparts-1` | A title that begins with a Georgian letter, `ǆ`, `ß` or `ﬁ`: MediaWiki writes another first letter. |
+| `pagename` | partly 22/23, **silent** | `call-pagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `pagenamee` | partly 11/12, **silent** | `call-pagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `rootpagename` | partly 7/8, **silent** | `call-rootpagename-2` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `rootpagenamee` | partly 8/9, **silent** | `call-rootpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `subjectpagename` | partly 10/11, **silent** | `call-subjectpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `subjectpagenamee` | partly 8/9, **silent** | `call-subjectpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `subpagename` | partly 12/13, **silent** | `call-subpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `subpagenamee` | partly 9/10, **silent** | `call-subpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `talkpagename` | partly 10/11, **silent** | `call-talkpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `talkpagenamee` | partly 8/9, **silent** | `call-talkpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 
 Switches that stay in the text of a page, and we tell no problem. A wiki that has the extension takes them out. No case could be compared:
 
@@ -97,16 +89,6 @@ By language:
 
 | Name | Languages |
 | --- | --- |
-| `pagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `fullpagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `pagenamee` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `fullpagenamee` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `basepagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `rootpagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `subpagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `subjectpagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `talkpagename` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
-| `localurl` | en, uk, ar, bn, crh, de, fa, fr, he, hi, ja, ka, pl, sr, th, tr, zh |
 | `nocontentconvert` | crh, sr, zh |
 | `notitleconvert` | crh, sr, zh |
 
@@ -123,12 +105,12 @@ Every name that is not a "yes", those that most wikis have first. A wiki may hav
 | Name | Kind | Wikis | State | What we tell |
 | --- | --- | --- | --- | --- |
 | `babel` | function or variable | 33 | no, says so | `NoFunction:babel` |
-| `basepagename` | function or variable | 33 | partly 7/11, **silent** | – |
-| `basepagenamee` | function or variable | 33 | partly 7/9, **silent** | – |
+| `basepagename` | function or variable | 33 | partly 10/11, **silent** | – |
+| `basepagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
 | `bcp47` | function or variable | 33 | no | `NoFunction:bcp47` |
 | `bidi` | function or variable | 33 | no | `NoFunction:bidi` |
-| `canonicalurl` | function or variable | 33 | partly 3/6, **silent** | `OtherWiki:de`, `OtherWiki:near` |
-| `canonicalurle` | function or variable | 33 | partly 3/6, **silent** | `OtherWiki:de`, `OtherWiki:near` |
+| `canonicalurl` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
+| `canonicalurle` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
 | `cascadingsources` | function or variable | 33 | no | `NoFunction:cascadingsources`, `NoVariable:cascadingsources` |
 | `categorysort` | function or variable | 33 | no | `NoFunction:categorysort` |
 | `categorytree` | function or variable | 33 | no | `NoFunction:categorytree` |
@@ -142,20 +124,20 @@ Every name that is not a "yes", those that most wikis have first. A wiki may hav
 | `filepath` | function or variable | 33 | no | `NoFunction:filepath` |
 | `formal` | function or variable | 33 | no | `NoFunction:formal` |
 | `formatdate` | function or variable | 33 | no | `NoFunction:formatdate` |
-| `fullpagename` | function or variable | 33 | partly 12/16, **silent** | – |
-| `fullpagenamee` | function or variable | 33 | partly 7/11, **silent** | – |
-| `fullurl` | function or variable | 33 | partly 5/8, **silent** | `OtherWiki:de`, `OtherWiki:near` |
-| `fullurle` | function or variable | 33 | partly 3/6, **silent** | `OtherWiki:de`, `OtherWiki:near` |
+| `fullpagename` | function or variable | 33 | partly 15/16, **silent** | – |
+| `fullpagenamee` | function or variable | 33 | partly 10/11, **silent** | – |
+| `fullurl` | function or variable | 33 | partly 6/8 | `OtherWiki:de`, `OtherWiki:near` |
+| `fullurle` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
 | `gender` | function or variable | 33 | partly 40/72 | `NoFunction:gender` |
-| `ifexist` | function or variable | 33 | partly 5/7, **silent** | `SpecialPage:Version` |
+| `ifexist` | function or variable | 33 | partly 6/7 | `SpecialPage:Version` |
 | `int` | function or variable | 33 | partly 1/6 | `MessageNotKnown:edit`, `MessageNotKnown:немає_такого` |
 | `interlanguagelink` | function or variable | 33 | no | `NoFunction:interlanguagelink` |
 | `interwikilink` | function or variable | 33 | no | `NoFunction:interwikilink` |
 | `invoke` | function or variable | 33 | partly 832/850, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
 | `isbn` | function or variable | 33 | no | `NoFunction:isbn` |
 | `language` | function or variable | 33 | no | `NoFunction:language` |
-| `localurl` | function or variable | 33 | partly 5/10, **silent** | `OtherWiki:de`, `OtherWiki:near` |
-| `localurle` | function or variable | 33 | partly 3/6, **silent** | `OtherWiki:de`, `OtherWiki:near` |
+| `localurl` | function or variable | 33 | partly 8/10 | `OtherWiki:de`, `OtherWiki:near` |
+| `localurle` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
 | `lst` | function or variable | 33 | no, says so | `NoFunction:lst` |
 | `lsth` | function or variable | 33 | no, says so | `NoFunction:lsth` |
 | `lstx` | function or variable | 33 | no, says so | `NoFunction:lstx` |
@@ -171,8 +153,8 @@ Every name that is not a "yes", those that most wikis have first. A wiki may hav
 | `numberofwikis` | function or variable | 33 | no, says so | `NoVariable:numberofwikis` |
 | `pageid` | function or variable | 33 | no | `NoFunction:pageid`, `NoVariable:pageid` |
 | `pagelanguage` | function or variable | 33 | no | `NoVariable:pagelanguage` |
-| `pagename` | function or variable | 33 | partly 19/23, **silent** | – |
-| `pagenamee` | function or variable | 33 | partly 8/12, **silent** | – |
+| `pagename` | function or variable | 33 | partly 22/23, **silent** | – |
+| `pagenamee` | function or variable | 33 | partly 11/12, **silent** | – |
 | `pagesincategory` | function or variable | 33 | no | `NoFunction:pagesincategory` |
 | `pagesize` | function or variable | 33 | no | `NoFunction:pagesize` |
 | `property` | function or variable | 33 | no, says so | `NoFunction:property` |
@@ -187,21 +169,20 @@ Every name that is not a "yes", those that most wikis have first. A wiki may hav
 | `revisiontimestamp` | function or variable | 33 | no | `NoFunction:revisiontimestamp`, `NoVariable:revisiontimestamp` |
 | `revisionuser` | function or variable | 33 | no | `NoFunction:revisionuser`, `NoVariable:revisionuser` |
 | `revisionyear` | function or variable | 33 | no | `NoFunction:revisionyear`, `NoVariable:revisionyear` |
-| `rootpagename` | function or variable | 33 | partly 4/8, **silent** | – |
-| `rootpagenamee` | function or variable | 33 | partly 7/9, **silent** | – |
+| `rootpagename` | function or variable | 33 | partly 7/8, **silent** | – |
+| `rootpagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
 | `special` | function or variable | 33 | no | `NoFunction:special` |
 | `speciale` | function or variable | 33 | no | `NoFunction:speciale` |
 | `statements` | function or variable | 33 | no, says so | `NoFunction:statements` |
 | `stylepath` | function or variable | 33 | no | `NoVariable:stylepath` |
-| `subjectpagename` | function or variable | 33 | partly 7/11, **silent** | – |
-| `subjectpagenamee` | function or variable | 33 | partly 7/9, **silent** | – |
-| `subpagename` | function or variable | 33 | partly 9/13, **silent** | – |
-| `subpagenamee` | function or variable | 33 | partly 8/10, **silent** | – |
-| `talkpagename` | function or variable | 33 | partly 7/11, **silent** | – |
-| `talkpagenamee` | function or variable | 33 | partly 7/9, **silent** | – |
+| `subjectpagename` | function or variable | 33 | partly 10/11, **silent** | – |
+| `subjectpagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
+| `subpagename` | function or variable | 33 | partly 12/13, **silent** | – |
+| `subpagenamee` | function or variable | 33 | partly 9/10, **silent** | – |
+| `talkpagename` | function or variable | 33 | partly 10/11, **silent** | – |
+| `talkpagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
 | `target` | function or variable | 33 | no, says so | `NoFunction:target` |
 | `time` | function or variable | 33 | partly 86/96 | `NoFunction:time` |
-| `titleparts` | function or variable | 33 | partly 5/6, **silent** | – |
 | `uic` | function or variable | 33 | no, says so | `NoFunction:uic` |
 | `userlanguage` | function or variable | 33 | no | `NoVariable:userlanguage` |
 | `wbreponame` | function or variable | 33 | no, says so | `NoVariable:wbreponame` |
@@ -284,16 +265,16 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | `lcfirst` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `uc` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `lc` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `pagename` | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 2/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 5/6, **silent** | 2/6, **silent** | 5/6, **silent** |
-| `fullpagename` | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | no, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | 2/3, **silent** | no, **silent** | 2/3, **silent** |
-| `pagenamee` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
-| `fullpagenamee` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
-| `basepagename` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
-| `rootpagename` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
-| `subpagename` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
-| `subjectpagename` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
-| `talkpagename` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
-| `localurl` | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** | no, **silent** |
+| `pagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `fullpagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `pagenamee` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `fullpagenamee` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `basepagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `rootpagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `subpagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `subjectpagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `talkpagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `localurl` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `ns` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `int` | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no |
 | `language` | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no |
@@ -366,7 +347,7 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | `special` | 33 | judge | same | no |
 | `speciale` | 33 | judge | same | no |
 | `tag` | 33 | judge | same | yes |
-| `titleparts` | 33 | judge | same | partly 5/6, **silent** |
+| `titleparts` | 33 | judge | same | yes |
 | `uc` | 33 | judge | same | yes |
 | `ucfirst` | 33 | judge | same | yes |
 | `urlencode` | 33 | judge | same | yes |
@@ -396,15 +377,15 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
 | --- | --- | --- | --- | --- |
 | `articlepath` | 33 | judge | same | yes |
-| `canonicalurl` | 33 | judge | same | partly 3/6, **silent** |
-| `canonicalurle` | 33 | judge | same | partly 3/6, **silent** |
+| `canonicalurl` | 33 | judge | same | partly 4/6 |
+| `canonicalurle` | 33 | judge | same | partly 4/6 |
 | `filepath` | 33 | judge | same | no |
-| `fullurl` | 33 | judge | same | partly 5/8, **silent** |
-| `fullurle` | 33 | judge | same | partly 3/6, **silent** |
+| `fullurl` | 33 | judge | same | partly 6/8 |
+| `fullurle` | 33 | judge | same | partly 4/6 |
 | `interlanguagelink` | 33 | judge | same | no |
 | `interwikilink` | 33 | judge | same | no |
-| `localurl` | 33 | judge | same | partly 5/10, **silent** |
-| `localurle` | 33 | judge | same | partly 3/6, **silent** |
+| `localurl` | 33 | judge | same | partly 8/10 |
+| `localurle` | 33 | judge | same | partly 4/6 |
 | `noexternallanglinks` | 33 | lacks it | lacks it | no, says so |
 | `scriptpath` | 33 | judge | same | yes |
 | `server` | 33 | judge | differs 1/5 | yes |
@@ -415,27 +396,27 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 
 | Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
 | --- | --- | --- | --- | --- |
-| `basepagename` | 33 | judge | same | partly 7/11, **silent** |
-| `basepagenamee` | 33 | judge | same | partly 7/9, **silent** |
-| `fullpagename` | 33 | judge | same | partly 12/16, **silent** |
-| `fullpagenamee` | 33 | judge | same | partly 7/11, **silent** |
+| `basepagename` | 33 | judge | same | partly 10/11, **silent** |
+| `basepagenamee` | 33 | judge | same | partly 8/9, **silent** |
+| `fullpagename` | 33 | judge | same | partly 15/16, **silent** |
+| `fullpagenamee` | 33 | judge | same | partly 10/11, **silent** |
 | `namespace` | 33 | judge | same | yes |
 | `namespacee` | 33 | judge | same | yes |
 | `namespacenumber` | 33 | judge | same | yes |
 | `ns` | 33 | judge | same | yes |
 | `nse` | 33 | judge | same | yes |
-| `pagename` | 33 | judge | same | partly 19/23, **silent** |
-| `pagenamee` | 33 | judge | same | partly 8/12, **silent** |
-| `rootpagename` | 33 | judge | same | partly 4/8, **silent** |
-| `rootpagenamee` | 33 | judge | same | partly 7/9, **silent** |
-| `subjectpagename` | 33 | judge | same | partly 7/11, **silent** |
-| `subjectpagenamee` | 33 | judge | same | partly 7/9, **silent** |
+| `pagename` | 33 | judge | same | partly 22/23, **silent** |
+| `pagenamee` | 33 | judge | same | partly 11/12, **silent** |
+| `rootpagename` | 33 | judge | same | partly 7/8, **silent** |
+| `rootpagenamee` | 33 | judge | same | partly 8/9, **silent** |
+| `subjectpagename` | 33 | judge | same | partly 10/11, **silent** |
+| `subjectpagenamee` | 33 | judge | same | partly 8/9, **silent** |
 | `subjectspace` | 33 | judge | same | yes |
 | `subjectspacee` | 33 | judge | same | yes |
-| `subpagename` | 33 | judge | same | partly 9/13, **silent** |
-| `subpagenamee` | 33 | judge | same | partly 8/10, **silent** |
-| `talkpagename` | 33 | judge | same | partly 7/11, **silent** |
-| `talkpagenamee` | 33 | judge | same | partly 7/9, **silent** |
+| `subpagename` | 33 | judge | same | partly 12/13, **silent** |
+| `subpagenamee` | 33 | judge | same | partly 9/10, **silent** |
+| `talkpagename` | 33 | judge | same | partly 10/11, **silent** |
+| `talkpagenamee` | 33 | judge | same | partly 8/9, **silent** |
 | `talkspace` | 33 | judge | same | yes |
 | `talkspacee` | 33 | judge | same | yes |
 
@@ -550,7 +531,7 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | `if` | 33 | judge | same | yes |
 | `ifeq` | 33 | judge | same | yes |
 | `iferror` | 33 | judge | same | yes |
-| `ifexist` | 33 | judge | same | partly 5/7, **silent** |
+| `ifexist` | 33 | judge | same | partly 6/7 |
 | `ifexpr` | 33 | judge | same | yes |
 | `switch` | 33 | judge | same | yes |
 

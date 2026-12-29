@@ -73,8 +73,8 @@
 {"id":"call-basepagename-4","same":true,"problems":[]}
 {"id":"call-basepagename-5","same":true,"problems":[]}
 {"id":"call-basepagename-6","same":true,"problems":[]}
-{"id":"call-basepagename-7","same":false,"given":{"text":"Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-basepagename-8","same":false,"given":{"text":"Ǆ|ß|ﬁ","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-basepagename-7","same":true,"problems":[]}
+{"id":"call-basepagename-8","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-basepagename-9","same":true,"problems":[]}
 {"id":"call-basepagenamee-1","same":true,"problems":[]}
 {"id":"call-basepagenamee-2","same":true,"problems":[]}
@@ -82,8 +82,8 @@
 {"id":"call-basepagenamee-4","same":true,"problems":[]}
 {"id":"call-basepagenamee-5","same":true,"problems":[]}
 {"id":"call-basepagenamee-6","same":true,"problems":[]}
-{"id":"call-basepagenamee-7","same":false,"given":{"text":"%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-basepagenamee-8","same":false,"given":{"text":"%C7%84|%C3%9F|%EF%AC%81","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-basepagenamee-7","same":true,"problems":[]}
+{"id":"call-basepagenamee-8","same":false,"given":{"text":"%C7%85|%C3%9F|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-basepagenamee-9","same":true,"problems":[]}
 {"id":"call-bcp47-1","same":false,"given":{"text":"{{#bcp47:simple}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:bcp47"]}
 {"id":"call-bcp47-2","same":false,"given":{"text":"{{#bcp47:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:bcp47"]}
@@ -97,14 +97,14 @@
 {"id":"call-canonicalurl-3","same":true,"problems":[]}
 {"id":"call-canonicalurl-4","same":false,"given":{"text":"{{CANONICALURL:de:A b}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:de"]}
 {"id":"call-canonicalurl-5","same":false,"given":{"text":"{{CANONICALURL:near:А б|x=1}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:near"]}
-{"id":"call-canonicalurl-6","same":false,"given":{"text":"https://wiki.example.org/wiki/%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-canonicalurl-6","same":true,"problems":[]}
 {"id":"call-canonicalurl-7","same":true,"problems":[]}
 {"id":"call-canonicalurle-1","same":true,"problems":[]}
 {"id":"call-canonicalurle-2","same":true,"problems":[]}
 {"id":"call-canonicalurle-3","same":true,"problems":[]}
 {"id":"call-canonicalurle-4","same":false,"given":{"text":"{{CANONICALURLE:de:A b}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:de"]}
 {"id":"call-canonicalurle-5","same":false,"given":{"text":"{{CANONICALURLE:near:А б|x=1}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:near"]}
-{"id":"call-canonicalurle-6","same":false,"given":{"text":"https://wiki.example.org/wiki/%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-canonicalurle-6","same":true,"problems":[]}
 {"id":"call-canonicalurle-7","same":true,"problems":[]}
 {"id":"call-cascadingsources-1","same":false,"given":{"text":"{{CASCADINGSOURCES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:cascadingsources"]}
 {"id":"call-cascadingsources-2","same":false,"given":{"text":"{{CASCADINGSOURCES:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:cascadingsources"]}
@@ -215,8 +215,8 @@
 {"id":"call-fullpagename-4","same":true,"problems":[]}
 {"id":"call-fullpagename-5","same":true,"problems":[]}
 {"id":"call-fullpagename-6","same":true,"problems":[]}
-{"id":"call-fullpagename-7","same":false,"given":{"text":"Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-fullpagename-8","same":false,"given":{"text":"Ǆ|ß|ﬁ","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-fullpagename-7","same":true,"problems":[]}
+{"id":"call-fullpagename-8","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-fullpagename-9","same":true,"problems":[]}
 {"id":"call-fullpagenamee-1","same":true,"problems":[]}
 {"id":"call-fullpagenamee-2","same":true,"problems":[]}
@@ -224,25 +224,25 @@
 {"id":"call-fullpagenamee-4","same":true,"problems":[]}
 {"id":"call-fullpagenamee-5","same":true,"problems":[]}
 {"id":"call-fullpagenamee-6","same":true,"problems":[]}
-{"id":"call-fullpagenamee-7","same":false,"given":{"text":"%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-fullpagenamee-8","same":false,"given":{"text":"%C7%84|%C3%9F|%EF%AC%81","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-fullpagenamee-7","same":true,"problems":[]}
+{"id":"call-fullpagenamee-8","same":false,"given":{"text":"%C7%85|%C3%9F|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-fullpagenamee-9","same":true,"problems":[]}
 {"id":"call-fullurl-1","same":true,"problems":[]}
 {"id":"call-fullurl-2","same":true,"problems":[]}
 {"id":"call-fullurl-3","same":true,"problems":[]}
 {"id":"call-fullurl-4","same":false,"given":{"text":"{{FULLURL:de:A b}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:de"]}
 {"id":"call-fullurl-5","same":false,"given":{"text":"{{FULLURL:near:А б|x=1}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:near"]}
-{"id":"call-fullurl-6","same":false,"given":{"text":"https://wiki.example.org/wiki/%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-fullurl-6","same":true,"problems":[]}
 {"id":"call-fullurl-7","same":true,"problems":[]}
 {"id":"call-fullurle-1","same":true,"problems":[]}
 {"id":"call-fullurle-2","same":true,"problems":[]}
 {"id":"call-fullurle-3","same":true,"problems":[]}
 {"id":"call-fullurle-4","same":false,"given":{"text":"{{FULLURLE:de:A b}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:de"]}
 {"id":"call-fullurle-5","same":false,"given":{"text":"{{FULLURLE:near:А б|x=1}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:near"]}
-{"id":"call-fullurle-6","same":false,"given":{"text":"https://wiki.example.org/wiki/%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-fullurle-6","same":true,"problems":[]}
 {"id":"call-fullurle-7","same":true,"problems":[]}
 {"id":"call-geoLink-1","problems":["NoFunction:geoLink"]}
-{"id":"call-ifexist-1","same":false,"given":{"text":"немає","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-ifexist-1","same":true,"problems":[]}
 {"id":"call-insider-1","problems":["NoFunction:insider"]}
 {"id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
 {"id":"call-int-2","same":false,"given":{"text":"{{ВНУТР:немає такого}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:немає_такого"]}
@@ -325,14 +325,14 @@
 {"id":"call-localurl-3","same":true,"problems":[]}
 {"id":"call-localurl-4","same":false,"given":{"text":"{{LOCALURL:de:A b}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:de"]}
 {"id":"call-localurl-5","same":false,"given":{"text":"{{LOCALURL:near:А б|x=1}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:near"]}
-{"id":"call-localurl-6","same":false,"given":{"text":"/wiki/%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-localurl-6","same":true,"problems":[]}
 {"id":"call-localurl-7","same":true,"problems":[]}
 {"id":"call-localurle-1","same":true,"problems":[]}
 {"id":"call-localurle-2","same":true,"problems":[]}
 {"id":"call-localurle-3","same":true,"problems":[]}
 {"id":"call-localurle-4","same":false,"given":{"text":"{{LOCALURLE:de:A b}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:de"]}
 {"id":"call-localurle-5","same":false,"given":{"text":"{{LOCALURLE:near:А б|x=1}}","defaultSort":null,"displayTitle":null},"problems":["OtherWiki:near"]}
-{"id":"call-localurle-6","same":false,"given":{"text":"/wiki/%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-localurle-6","same":true,"problems":[]}
 {"id":"call-localurle-7","same":true,"problems":[]}
 {"id":"call-localweek-1","same":true,"problems":[]}
 {"id":"call-localweek-2","same":true,"problems":[]}
@@ -413,8 +413,8 @@
 {"id":"call-pagename-4","same":true,"problems":[]}
 {"id":"call-pagename-5","same":true,"problems":[]}
 {"id":"call-pagename-6","same":true,"problems":[]}
-{"id":"call-pagename-7","same":false,"given":{"text":"Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-pagename-8","same":false,"given":{"text":"Ǆ|ß|ﬁ","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-pagename-7","same":true,"problems":[]}
+{"id":"call-pagename-8","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-pagename-9","same":true,"problems":[]}
 {"id":"call-pagenamee-1","same":true,"problems":[]}
 {"id":"call-pagenamee-2","same":true,"problems":[]}
@@ -422,8 +422,8 @@
 {"id":"call-pagenamee-4","same":true,"problems":[]}
 {"id":"call-pagenamee-5","same":true,"problems":[]}
 {"id":"call-pagenamee-6","same":true,"problems":[]}
-{"id":"call-pagenamee-7","same":false,"given":{"text":"%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-pagenamee-8","same":false,"given":{"text":"%C7%84|%C3%9F|%EF%AC%81","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-pagenamee-7","same":true,"problems":[]}
+{"id":"call-pagenamee-8","same":false,"given":{"text":"%C7%85|%C3%9F|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-pagenamee-9","same":true,"problems":[]}
 {"id":"call-pagesincategory-1","same":false,"given":{"text":"{{PAGESINCATEGORY:Немає}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
 {"id":"call-pagesincategory-2","same":false,"given":{"text":"{{PAGESINCAT:Немає|files}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
@@ -469,8 +469,8 @@
 {"id":"call-revisionyear-1","same":false,"given":{"text":"{{REVISIONYEAR}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionyear"]}
 {"id":"call-revisionyear-2","same":false,"given":{"text":"{{РІК_ВЕРСІЇ:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionyear"]}
 {"id":"call-revisionyear-3","same":false,"given":{"text":"{{REVISIONYEAR:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionyear"]}
-{"id":"call-rootpagename-1","same":false,"given":{"text":"Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-rootpagename-2","same":false,"given":{"text":"Ǆ|ß|ﬁ","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-rootpagename-1","same":true,"problems":[]}
+{"id":"call-rootpagename-2","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-rootpagename-3","same":true,"problems":[]}
 {"id":"call-rootpagenamee-1","same":true,"problems":[]}
 {"id":"call-rootpagenamee-2","same":true,"problems":[]}
@@ -478,8 +478,8 @@
 {"id":"call-rootpagenamee-4","same":true,"problems":[]}
 {"id":"call-rootpagenamee-5","same":true,"problems":[]}
 {"id":"call-rootpagenamee-6","same":true,"problems":[]}
-{"id":"call-rootpagenamee-7","same":false,"given":{"text":"%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-rootpagenamee-8","same":false,"given":{"text":"%C7%84|%C3%9F|%EF%AC%81","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-rootpagenamee-7","same":true,"problems":[]}
+{"id":"call-rootpagenamee-8","same":false,"given":{"text":"%C7%85|%C3%9F|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-rootpagenamee-9","same":true,"problems":[]}
 {"id":"call-scriptpath-1","same":true,"problems":[]}
 {"id":"call-scriptpath-2","same":true,"problems":[]}
@@ -516,8 +516,8 @@
 {"id":"call-subjectpagename-4","same":true,"problems":[]}
 {"id":"call-subjectpagename-5","same":true,"problems":[]}
 {"id":"call-subjectpagename-6","same":true,"problems":[]}
-{"id":"call-subjectpagename-7","same":false,"given":{"text":"Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-subjectpagename-8","same":false,"given":{"text":"Ǆ|ß|ﬁ","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-subjectpagename-7","same":true,"problems":[]}
+{"id":"call-subjectpagename-8","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-subjectpagename-9","same":true,"problems":[]}
 {"id":"call-subjectpagenamee-1","same":true,"problems":[]}
 {"id":"call-subjectpagenamee-2","same":true,"problems":[]}
@@ -525,8 +525,8 @@
 {"id":"call-subjectpagenamee-4","same":true,"problems":[]}
 {"id":"call-subjectpagenamee-5","same":true,"problems":[]}
 {"id":"call-subjectpagenamee-6","same":true,"problems":[]}
-{"id":"call-subjectpagenamee-7","same":false,"given":{"text":"%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-subjectpagenamee-8","same":false,"given":{"text":"%C7%84|%C3%9F|%EF%AC%81","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-subjectpagenamee-7","same":true,"problems":[]}
+{"id":"call-subjectpagenamee-8","same":false,"given":{"text":"%C7%85|%C3%9F|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-subjectpagenamee-9","same":true,"problems":[]}
 {"id":"call-subjectspace-1","same":true,"problems":[]}
 {"id":"call-subjectspace-2","same":true,"problems":[]}
@@ -546,8 +546,8 @@
 {"id":"call-subpagename-4","same":true,"problems":[]}
 {"id":"call-subpagename-5","same":true,"problems":[]}
 {"id":"call-subpagename-6","same":true,"problems":[]}
-{"id":"call-subpagename-7","same":false,"given":{"text":"Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-subpagename-8","same":false,"given":{"text":"Ǆ|ß|ﬁ","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-subpagename-7","same":true,"problems":[]}
+{"id":"call-subpagename-8","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-subpagename-9","same":true,"problems":[]}
 {"id":"call-subpagenamee-1","same":true,"problems":[]}
 {"id":"call-subpagenamee-2","same":true,"problems":[]}
@@ -555,8 +555,8 @@
 {"id":"call-subpagenamee-4","same":true,"problems":[]}
 {"id":"call-subpagenamee-5","same":true,"problems":[]}
 {"id":"call-subpagenamee-6","same":true,"problems":[]}
-{"id":"call-subpagenamee-7","same":false,"given":{"text":"%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-subpagenamee-8","same":false,"given":{"text":"%C7%84|%C3%9F|%EF%AC%81","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-subpagenamee-7","same":true,"problems":[]}
+{"id":"call-subpagenamee-8","same":false,"given":{"text":"%C7%85|%C3%9F|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-subpagenamee-9","same":true,"problems":[]}
 {"id":"call-tag-1","same":true,"problems":[]}
 {"id":"call-tag-2","same":true,"problems":[]}
@@ -567,8 +567,8 @@
 {"id":"call-talkpagename-4","same":true,"problems":[]}
 {"id":"call-talkpagename-5","same":true,"problems":[]}
 {"id":"call-talkpagename-6","same":true,"problems":[]}
-{"id":"call-talkpagename-7","same":false,"given":{"text":"Обговорення:Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-talkpagename-8","same":false,"given":{"text":"Обговорення:Ǆ|Обговорення:ß|Обговорення:ﬁ","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-talkpagename-7","same":true,"problems":[]}
+{"id":"call-talkpagename-8","same":false,"given":{"text":"Обговорення:ǅ|Обговорення:ß|Обговорення:Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-talkpagename-9","same":true,"problems":[]}
 {"id":"call-talkpagenamee-1","same":true,"problems":[]}
 {"id":"call-talkpagenamee-2","same":true,"problems":[]}
@@ -576,8 +576,8 @@
 {"id":"call-talkpagenamee-4","same":true,"problems":[]}
 {"id":"call-talkpagenamee-5","same":true,"problems":[]}
 {"id":"call-talkpagenamee-6","same":true,"problems":[]}
-{"id":"call-talkpagenamee-7","same":false,"given":{"text":"%D0%9E%D0%B1%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F:%E1%B2%A5%E1%83%90%E1%83%A0%E1%83%97%E1%83%A3%E1%83%9A%E1%83%98","defaultSort":null,"displayTitle":null},"problems":[]}
-{"id":"call-talkpagenamee-8","same":false,"given":{"text":"%D0%9E%D0%B1%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F:%C7%84|%D0%9E%D0%B1%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F:%C3%9F|%D0%9E%D0%B1%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F:%EF%AC%81","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-talkpagenamee-7","same":true,"problems":[]}
+{"id":"call-talkpagenamee-8","same":false,"given":{"text":"%D0%9E%D0%B1%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F:%C7%85|%D0%9E%D0%B1%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F:%C3%9F|%D0%9E%D0%B1%D0%B3%D0%BE%D0%B2%D0%BE%D1%80%D0%B5%D0%BD%D0%BD%D1%8F:Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-talkpagenamee-9","same":true,"problems":[]}
 {"id":"call-talkspace-1","same":true,"problems":[]}
 {"id":"call-talkspace-2","same":true,"problems":[]}
@@ -599,7 +599,7 @@
 {"id":"call-timefl-1","same":true,"problems":[]}
 {"id":"call-timefl-2","same":true,"problems":[]}
 {"id":"call-timefl-3","same":true,"problems":[]}
-{"id":"call-titleparts-1","same":false,"given":{"text":"Ქართული","defaultSort":null,"displayTitle":null},"problems":[]}
+{"id":"call-titleparts-1","same":true,"problems":[]}
 {"id":"call-translatablepage-1","problems":["NoVariable:translatablepage"]}
 {"id":"call-translation-1","problems":["NoFunction:translation"]}
 {"id":"call-uc-1","same":true,"problems":[]}
