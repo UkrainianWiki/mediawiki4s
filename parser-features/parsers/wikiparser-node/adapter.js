@@ -1,0 +1,153 @@
+'use strict';
+// Asks wikiparser-node our cases: a line of JSON in, a line of JSON out (see ../README.md).
+const {spawn} = require('child_process');
+const readline = require('readline');
+
+const say = value => process.stdout.write(`${JSON.stringify(value)}\n`);
+
+/** The wiki's functions by their aliases, as MediaWiki's extension CodeMirror tells them, from
+ * which the parser makes its settings. The API does not tell which functions are called with `#`,
+ * so that is as in the parser's own settings of the English Wikipedia, else with it. */
+const functionSynonyms = ({magicwords, functionhooks, variables}, own) => {
+	const plain = new Set(own.parserFunction.flatMap(names => Array.isArray(names)
+		? [] : Object.entries(names).filter(([alias]) => !alias.startsWith('#')).map(([, id]) => id)));
+	const hooks = new Set(functionhooks.map(id => id.toLowerCase()));
+	const found = [{}, {}];
+	for (const {name, aliases, 'case-sensitive': sensitive} of magicwords) {
+		const id = name.toLowerCase();
+		if (!hooks.has(id) && !variables.includes(name)) {
+			continue;
+		}
+		const hash = hooks.has(id) && !plain.has(id) ? '#' : '';
+		for (const alias of aliases) {
+			const written = alias.replace(/:$/u, '');
+			const called = written.startsWith('#') ? written : hash + written;
+			found[sensitive ? 1 : 0][sensitive ? called : called.toLowerCase()] = id;
+		}
+	}
+	return found;
+};
+
+/** What the extension CodeMirror of the wiki would tell. */
+const codeMirror = (query, own) => {
+	const switches = [{}, {}];
+	for (const {name, aliases, 'case-sensitive': sensitive} of query.magicwords) {
+		for (const alias of aliases.filter(one => /^__.+__$/u.test(one))) {
+			switches[sensitive ? 1 : 0][sensitive ? alias : alias.toLowerCase()] = name;
+		}
+	}
+	return {
+		tags: Object.fromEntries(query.extensiontags.map(tag => [tag.slice(1, -1), true])),
+		tagModes: {},
+		urlProtocols: query.protocols.join('|'),
+		functionSynonyms: functionSynonyms(query, own),
+		doubleUnderscore: switches,
+	};
+};
+
+/** The parser's settings, made by its own code, which would ask the wiki's API. That code keeps the
+ * English names of namespaces to write; the parser takes the wiki's own too, so it gets them. */
+const settings = async query => {
+	const {default: fromApi} = require('wikiparser-node/dist/util/config.js');
+	const own = require('wikiparser-node/config/enwiki.json');
+	const {fetch} = globalThis;
+	globalThis.fetch = async () => ({json: async () => ({query})});
+	try {
+		const made = await fromApi(
+			structuredClone(require('wikiparser-node/config/minimum.json')), codeMirror(query, own),
+			query.general.server,
+		);
+		const written = Object.values(query.namespaces).map(({id, name}) => [id, name]);
+		return {
+			...made,
+			namespaces: {...made.namespaces, ...Object.fromEntries(written)},
+			interwiki: query.interwikimap.map(({prefix}) => prefix),
+		};
+	} finally {
+		globalThis.fetch = fetch;
+	}
+};
+
+/** The names of functions and variables that the parser itself says it does not support. */
+const unsupported = (query, config) => {
+	const {expandMagicWord} = require('wikiparser-node/dist/render/magicWords.js');
+	return new Set([...query.functionhooks, ...query.variables].filter(name => {
+		try {
+			expandMagicWord(name.toLowerCase(), ['1', '1', '1'], 'Example', config);
+			return false;
+		} catch (error) {
+			return error instanceof RangeError && error.message.startsWith('Unsupported magic word');
+		}
+	}));
+};
+
+const instant = time => new Date(time.replace(
+	/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/u, '$1-$2-$3T$4:$5:$6Z'));
+
+const answer = async lines => {
+	const Parser = require('wikiparser-node');
+	const {version} = require('wikiparser-node/package.json');
+	let config, lacking, messages;
+	for await (const line of lines) {
+		const asked = JSON.parse(line);
+		if (asked.site) {
+			const {query, time} = asked.site;
+			config = await settings(query);
+			Parser.config = config;
+			Parser.warning = false;
+			Parser.now = instant(time);
+			lacking = unsupported(query, config);
+			messages = Object.entries(asked.site.messages)
+				.map(([key, text]) => [`MediaWiki:${key}`, text]);
+			say({ready: version});
+			continue;
+		}
+		try {
+			Parser.templates.clear();
+			Parser.redirects.clear();
+			for (const [title, text] of [...messages, ...Object.entries(asked.pages)]) {
+				Parser.templates.set(title, text);
+				const [first] = Parser.parse(text, true, 1).childNodes;
+				if (first?.type === 'redirect') {
+					Parser.redirects.set(title, first.lastChild.getTitle().getTitle());
+				}
+			}
+			const page = Parser.parse(asked.text, false, undefined, config, asked.title);
+			const names = new Set(page.querySelectorAll('magic-word').map(({name}) => name));
+			for (const text of Object.values(asked.pages)) {
+				for (const {name} of Parser.parse(text, true).querySelectorAll('magic-word')) {
+					names.add(name);
+				}
+			}
+			const lacks = [...lacking].filter(name => names.has(name.toLowerCase()));
+			say({id: asked.id, text: page.expand().toString(), lacks});
+		} catch (error) {
+			say({id: asked.id, failed: error.name, told: [String(error.message).slice(0, 200)]});
+		}
+	}
+};
+
+const main = async () => {
+	const lines = readline.createInterface({input: process.stdin, crlfDelay: Infinity});
+	if (process.env.PARSER_LANGUAGE) {
+		await answer(lines);
+		return;
+	}
+	// The language and the time zone of Node are those that it is started with, so the first line,
+	// which tells them, is read here and all lines are passed on.
+	let child;
+	for await (const line of lines) {
+		if (!child) {
+			const {query, zone} = JSON.parse(line).site, {lang} = query.general;
+			child = spawn(process.execPath, [...process.execArgv, __filename], {
+				env: {...process.env, PARSER_LANGUAGE: lang, LC_ALL: lang, TZ: zone},
+				stdio: ['pipe', 'inherit', 'inherit'],
+			});
+			child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+		}
+		child.stdin.write(`${line}\n`);
+	}
+	child?.stdin.end();
+};
+
+main();
