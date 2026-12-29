@@ -152,6 +152,8 @@ class ItemDumpSpec extends AnyFlatSpec with Matchers:
     threads.asScala should have size 2
     threads.asScala.foreach: thread =>
       thread.getName should startWith("dump-items-")
+      // It has done all its work, and may be a moment from its end
+      thread.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds))
       thread.isAlive shouldBe false
     joining.asScala shouldBe Set(Thread.currentThread)
   }
@@ -184,4 +186,6 @@ class ItemDumpSpec extends AnyFlatSpec with Matchers:
     ItemDump(Path.of(s"$Name.part")).date shouldBe LocalDate.of(2026, 1, 2)
     ItemDump(Path.of("x"), LocalDate.of(2026, 3, 4)).date shouldBe LocalDate.of(2026, 3, 4)
     an[IllegalArgumentException] should be thrownBy ItemDump(Path.of("all.json"))
+    ItemDump.in(Path.of("root"), LocalDate.of(2026, 1, 2)).file shouldBe
+      Path.of("root", "wikidatawiki", "entities", "20260102", Name)
   }

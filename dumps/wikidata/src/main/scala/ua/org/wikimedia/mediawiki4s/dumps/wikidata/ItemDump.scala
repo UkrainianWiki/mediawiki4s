@@ -115,6 +115,12 @@ final class ItemDump(val file: Path, val date: LocalDate):
 
 object ItemDump:
 
+  /** The dump of the day `date` where it lies under the folder `root` in the layout of the dumps'
+    * site, `wikidatawiki/entities/20261221/wikidata-20261221-all.json.bz2`.
+    */
+  def in(root: Path, date: LocalDate): ItemDump =
+    ItemDump(SiteLayout.in(root, SiteLayout.entities(date)), date)
+
   /** What came of a part of the file; `isAtEnd` when the dump's last line was in it. */
   private final case class Part[A](value: A, entities: Long, isAtEnd: Boolean):
     def and(next: Part[A], join: (A, A) => A): Part[A] =
