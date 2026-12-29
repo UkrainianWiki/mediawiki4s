@@ -88,8 +88,7 @@ final private[html] class FileHtml(
     val address = rules.uploadPage match
       case Some(page) => s"$page${if page.contains('?') then "&" else "?"}$file"
       case None       =>
-        val special = Title(Namespace.Special, TitleText("Upload"))
-        Urls.local(titles.format(special), file, site.general)
+        Urls.local(titles.format(site.specialPage("Upload")), file, site.general)
     element("a", Vector("href" -> address, "class" -> "new", "title" -> title), inside)
 
   private def failed(name: FileName, size: AskedSize, options: FileOptions, label: String): String =

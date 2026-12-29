@@ -5,10 +5,15 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, Compared}
 
-/** What `scripts/wikitext-truth.sh save-modules` saved. */
+/** What `scripts/wikitext-truth.sh save-modules` saved, and the pages about titles, which have a
+  * file of their own and the same wiki.
+  */
 object SavedModules:
 
-  lazy val answers: Answers = Answers.savedIn("/modules/mediawiki-1.47.jsonl")
+  lazy val answers: Answers =
+    val titles = Answers.savedIn("/modules/titles.jsonl")
+    val others = Answers.savedIn("/modules/mediawiki-1.47.jsonl")
+    others.copy(pages = others.pages ++ titles.pages)
 
   private val lua = LuaModules()
 
@@ -27,7 +32,7 @@ object SavedModules:
 class SavedModulesSpec extends AnyFlatSpec with Matchers:
 
   private def ByNumber = "a page asked for by its number, which no source is asked for"
-  private def Special = "whether there is a special page is not known here"
+  private def Special = "the wiki does not list such a special page"
   private def Length = "the wiki's words for lengths of time are not here"
 
   private def NotKnown = "asks for a message of the wiki that is not there, which is a problem"

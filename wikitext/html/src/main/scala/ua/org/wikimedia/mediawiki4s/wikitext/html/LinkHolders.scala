@@ -31,6 +31,7 @@ final private[html] class LinkHolders(
   private val problems = mutable.LinkedHashSet.empty[Met]
   private val asked = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
+  private val notListed = mutable.LinkedHashSet.empty[Kind]
 
   /** What stands for a link to `title` with `inside` in it, the page's one of number `number`. */
   def add(title: Title, inside: String, number: Int): String =
@@ -45,6 +46,19 @@ final private[html] class LinkHolders(
       // `[[Media:A.jpg]]` leads to a file.
       val page = if title.ns == Namespace.Media then title.copy(ns = Namespace.File) else title
       named += titles.pageTitle(page): Unit
+
+  /** The same for the link of a picture, which no later step asks about: see [[takeNotListed]]. */
+  def recordOfPicture(title: Title): Unit =
+    record(title)
+    notListedPage(title).foreach(notListed += _)
+
+  /** The special pages that pictures lead to since this was last called and that the wiki does not
+    * list.
+    */
+  def takeNotListed(): Vector[Kind] =
+    val all = notListed.toVector
+    notListed.clear()
+    all
 
   /** What `read` gives, whose links do not count among those of the page. */
   def apart[A](read: => A): A =
@@ -104,6 +118,10 @@ final private[html] class LinkHolders(
 
   private def ofFile(file: FileName): PageTitle = PageFiles.titleOf(file, titles)
 
+  private def notListedPage(title: Title): Option[Kind] =
+    Option.when(LinkHtml.isSpecial(title) && site.specialPage(title).isEmpty):
+      Kind.SpecialPage(title.text.value)
+
   private def isHere(title: Title): Boolean =
     title.interwiki.isEmpty && !LinkHtml.isSpecial(title)
 
@@ -116,7 +134,7 @@ final private[html] class LinkHolders(
     /** A page that nobody knows about is never shown as a missing one. */
     def look(link: Held): Look =
       val title = link.title
-      if LinkHtml.isSpecial(title) then plain(Kind.SpecialPage(title.text.value), link)
+      if LinkHtml.isSpecial(title) then notListedPage(title).fold(Look.Plain)(plain(_, link))
       else
         val name = titles.pageTitle(title)
         linked.get(name) match

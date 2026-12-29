@@ -6,8 +6,7 @@ parse-page	parse.categories	categories by which MediaWiki finds pages with somet
 parse-page-1	parse.categories	categories by which MediaWiki finds pages with something in them are not told
 parse-all-1	parse.categories	categories by which MediaWiki finds pages with something in them are not told
 parse-tool-pywikibot	parse.categories	categories by which MediaWiki finds pages with something in them are not told
-parse-prop-categorieshtml	parse.categorieshtml	the same categories; and the special page of categories has its English name, which every wiki knows
-parse-one-category	parse.categorieshtml	the special page of categories has its English name, which every wiki knows
+parse-prop-categorieshtml	parse.categorieshtml	the same categories
 parse-oldid	parse.text	MediaWiki tells its own cache in a comment
 parse-signature	*	nobody is logged in who could sign
 parse-style-twice	*	a style sheet always stands once in a page
@@ -23,14 +22,12 @@ parse-warnings	parse.parsewarningshtml	MediaWiki's advice to the editor of a pag
 parse-tool-vscode	parse.text	with `categorieshtml` or `subtitle` MediaWiki leaves the contents box to its skin; there are no skins
 parse-revision-unsaved	parse.text	who saved a page is not known
 parse-revision-unsaved	warnings.parse	the warning that tells so
-parse-links-order	warnings.parse	that a special page is there is not known, which the warning tells
 parse-model-css	*	only wikitext is rendered
 parse-model-user	*	only wikitext is rendered
 parse-model-module	*	only wikitext is rendered
 parse-model-module-page	*	only wikitext is rendered
 parse-model-asked	parse.text	MediaWiki takes pages of its interface that hold code for English ones
 parse-output	*	it is for MediaWiki's own code
-parse-redirect-special	parse.text	special pages have the names of their links as written, not the wiki's own
 parse-pst-problems	parse.psttext	numbers of the database are not known
 parse-pst-problems	warnings.parse	the warning that tells so
 parse-error-wikitext	warnings	MediaWiki leaves the markup in values that it lists, which are escaped here as all others

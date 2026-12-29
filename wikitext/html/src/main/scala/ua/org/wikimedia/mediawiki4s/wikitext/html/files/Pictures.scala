@@ -121,7 +121,7 @@ final private[html] class Pictures(
       titles.read(if name.contains('%') then Escapes.percentDecoded(name) else name)
 
     def record(link: FileLink): Unit = link match
-      case FileLink.Page(title)                    => holders.record(title)
+      case FileLink.Page(title)                    => holders.recordOfPicture(title)
       case FileLink.Web(address)                   => web.record(address)
       case FileLink.Description | FileLink.Nowhere => ()
 

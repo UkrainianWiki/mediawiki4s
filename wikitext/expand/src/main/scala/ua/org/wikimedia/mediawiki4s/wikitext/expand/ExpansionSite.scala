@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.ZoneId
 
-import ua.org.wikimedia.mediawiki4s.title.SiteInfo
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, SiteInfo, SpecialPages, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** What an expansion needs to know about the wiki.
@@ -21,14 +21,34 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   * @param interwiki
   *   the prefixes of other wikis in the order of `meta=siteinfo`, for modules that ask for them
   *   (`mw.site.interwikiMap`); without them such a call is left as written, with a [[Problem]]
+  * @param specialPages
+  *   what the wiki calls its special pages (`wiki.site.specialPages`), for the links to them;
+  *   without them, and for a page that they do not list, a link keeps the name that it has, and a
+  *   [[Problem]] tells so
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
     syntax: WikiSyntax,
     messages: Map[String, String],
     zone: ZoneId,
-    interwiki: Option[Vector[SiteInfo.Interwiki]]
-)
+    interwiki: Option[Vector[SiteInfo.Interwiki]],
+    specialPages: Option[SpecialPages]
+):
+
+  /** `title` by the wiki's name for it, `None` when it is no special page that the wiki lists. */
+  private[wikitext] def specialPage(title: Title): Option[Title] =
+    if title.ns != Namespace.Special || title.interwiki.isDefined then None
+    else
+      specialPages
+        .flatMap(_.named(title.text))
+        .map(name => title.copy(text = name))
+
+  /** The special page that the software calls `name`, with what follows a `/`, by the wiki's name
+    * for it where that is known.
+    */
+  private[wikitext] def specialPage(name: String): Title =
+    val title = Title(Namespace.Special, TitleText(name))
+    specialPage(title).getOrElse(title)
 
 object ExpansionSite:
 

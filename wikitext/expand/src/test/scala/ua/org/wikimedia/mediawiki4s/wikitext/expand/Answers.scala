@@ -56,7 +56,8 @@ object Answers:
       WikiSyntax.of(TitleCodec(site), modules.SiteInfo.readMarkupWords(query)),
       wiki("messages").obj.view.mapValues(_.str).toMap,
       ZoneId.of(wiki("zone").str),
-      Some(site.interwikiMap)
+      Some(site.interwikiMap),
+      query.obj.get("specialpagealiases").map(_ => modules.SiteInfo.readSpecialPages(query))
     )
 
   private def answer(line: String): Answer =

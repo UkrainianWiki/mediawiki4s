@@ -713,3 +713,7 @@
 {"id":"time-31","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{#time:o W w N z L t|2027-12-28}} {{#time:o W z|2027-01-03}}","pages":{}}
 {"id":"month-15","title":"MediaWiki:Sunday/en","text":"{{CURRENTMONTHNAME}} {{#time:F xg|2020-3-1}} {{#timef:2020-3-1}}","pages":{}}
 {"id":"month-16","title":"MediaWiki:Sunday/uk","text":"{{CURRENTMONTHNAME}} {{#time:F xg|2020-3-1}} {{#timef:2020-3-1}}","pages":{}}
+{"id":"special-page-1","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{#ifexist:Special:Version|y|n}}{{#ifexist:Спеціальна:Версія|y|n}}{{#ifexist:special:version/a b|y|n}}","pages":{}}
+{"id":"special-page-2","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{#ifexist:Special:WhatLinksHere/Nosuch page|y|n}}{{#ifexist:Special:Ссылки сюда#a|y|n}}","pages":{}}
+{"id":"special-page-3","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{fullurl:Special:WhatLinksHere/A}}|{{localurl:Спеціальна:Посилання сюди/A b|limit=5}}|{{canonicalurl:special:version#a b}}","pages":{}}
+{"id":"special-page-4","title":"ExampleWiki:Зразок сторінки/Частина один","text":"{{FULLPAGENAME:Special:WhatLinksHere/A}}|{{PAGENAME:Спеціальна:Версія}}|{{fullurl:Special:nosuch page}}|{{#titleparts:Special:Version/a|1}}","pages":{}}
