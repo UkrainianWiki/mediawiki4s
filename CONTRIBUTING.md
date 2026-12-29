@@ -746,6 +746,7 @@ never edited by hand. The names of languages come from the extension `cldr`, and
 
 ```bash
 scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
+F=wikitext/lua/src/test/resources/modules/files.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask of files; a new case goes at its end
 scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv
 ```
@@ -804,8 +805,8 @@ sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/t
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes) or `html/files.jsonl` (pictures and galleries) in the test resources, as
-`{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files; give
+A new case goes at the end of `html/tidy.jsonl`, `html/filter.jsonl`, `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes) `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+`{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
 `ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extension Cite, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
