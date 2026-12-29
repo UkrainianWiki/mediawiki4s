@@ -353,8 +353,8 @@ object LiveEntities:
   /** How long what was told of a property is used again. */
   val PropertiesKeptFor: Duration = Duration.ofDays(1)
 
-  /** How much of whole properties is held, in bytes: a common one is 90,000 letters of JSON, so
-    * some 350 of them, more than the pages of a wiki commonly take, and no item pushes them out.
+  /** How much of whole properties is held, in bytes: a common one is 90,000 letters of JSON, so 350
+    * of them or more fit, and no item pushes them out.
     */
   private val MostProperties: Long = 64L * 1024 * 1024
 

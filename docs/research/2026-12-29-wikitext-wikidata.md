@@ -63,20 +63,25 @@ With 200 articles a share near 70% is right to about 6 points, one near 5% to ab
 - Of the 136, 134 took the same from each item, and in the other two a whole template waits for a page of another wiki, so what it takes from the item is missing.
 - **The time**, measured as in step 2: the median page takes 94 ms, the mean 117 ms, the slowest 0.70 s.
 
-**Over the live wiki, with the items asked of Wikidata's API (step 4, the same day):** the first 30 of the 200 articles, by our server (`wikitext-server`, with nothing kept at its start) and by uk.wikipedia.org itself, one after another with a second between them.
+**Over the live wiki, with the items asked of Wikidata's API (step 4, the same day):** the first 30 of the 200 articles, by our server (`wikitext-server`) and by uk.wikipedia.org itself, one after another with a second between them. The server made all 30 twice, with six minutes between: at first with nothing kept, then with the items forgotten (they are kept for 5 minutes) and the properties not (a day). Each article was also asked for again at once.
 
-| | Median | Slowest or most |
-| --- | ---: | ---: |
-| Our first answer | 4.0 s | 19.9 s |
-| – requests to Wikidata for it | 2 | 29 |
-| – requests to the wiki for it | 7 | 29 |
-| Our second answer (one request to the wiki, none to Wikidata) | 0.4 s | 2.1 s |
-| The wiki's own answer | 0.6 s | 1.1 s |
+| | Median | Slowest or most | All 30 |
+| --- | ---: | ---: | ---: |
+| With nothing kept | 4.0 s | 20.5 s | 164 s |
+| – requests to Wikidata | 2 | 29 | 123 |
+| – requests to the wiki | 7 | 29 | 266 |
+| With the properties kept | 3.5 s | 12.9 s | 117 s |
+| – requests to Wikidata | 1 | 14 | 60 |
+| – requests to the wiki | 7 | 29 | 257 |
+| Again at once (one request to the wiki, none to Wikidata) | 0.3–0.4 s | 1.4 s | |
+| The wiki's own answer | 0.6 s | 1.3 s | |
 
 - **No article lacks anything of Wikidata**: none has the problem `ItemNotKnown`. In 19 articles no template or tag stayed as written, and 18 of them have the same words and the same links to other sites as the wiki's answer; the 19th lacks a video. In the other 11 a template or a tag waits for something else (`{{DISPLAYTITLE:}}` as a function, coordinates, image maps), and what it would take from Wikidata was not compared.
-- **25 of the 30 need at most 5 requests to Wikidata**, the other five 6, 9, 11, 17 and 29. The one with 29 uses 302 entities. The rest of the requests are for properties that a module reads one after another and that the wiki does not name in what the page uses.
-- Asking for the properties of a page together took the requests of all 30 from 160 to 123.
-- The times are of one run over a home connection, and most of a first answer is waiting for the two wikis. The first article's includes the wiki's settings (13.4 s).
+- **With nothing kept 25 of the 30 need at most 5 requests to Wikidata**, the other five 6, 9, 11, 17 and 29. The one with 29 uses 302 entities. Modules read properties one after another, and the wiki does not name all of them in what the page uses: 65 of the 123 requests were for properties alone, 11 more for properties and items.
+- **With the properties kept 28 of the 30 need at most 3**, the other two 6 and 14, and 2 of the 60 requests are for properties alone.
+- Before the properties of a page were asked for together, the 30 articles took 160 requests with nothing kept.
+- After both rounds the server held 122 MB in all (after a full collection of its memory). The rooms for whole items and whole properties, 64 MB each, were not filled by 30 articles.
+- The times are of one run over a home connection, with other work on the computer, and most of a first answer is waiting for the two wikis. The first article's includes the wiki's settings.
 
 ## What follows
 

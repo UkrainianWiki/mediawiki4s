@@ -41,7 +41,7 @@ One request an item, as the port is asked today, would be hundreds of requests f
 
 1. **`LiveEntities` goes in `wikitextApi`.** It is what a live wiki tells, as `LiveWiki` is, and shares its kept answers. `wikitextApi` then depends on `ext-wikibase` and `wikitextWikidata`; the renderer's own modules do not.
 2. **Whole items come 10 to a request, names 50** (500 for an account that may). Whole items are megabytes; ten keep an answer near one.
-3. **Whole items are kept for 5 minutes as everything else, but at most 64 MB of them,** the oldest going first; one page may use more while it is made. Names are counted as pages are.
+3. **Whole items are kept for 5 minutes as everything else, but at most 64 MB of them,** the oldest going first; one page may use more while it is made. (Later, by the owner's decision: properties for a day, 64 MB of whole ones.) Names are counted as pages are.
 4. **`maxlag` is off for Wikidata's wiki.** There it also tells how far the query service is behind, for which a read need not wait.
 5. **A property by its label** (`{{#property:occupation}}`) is looked for by `wbsearchentities` in the wiki's language alone, and taken only when a hit's label is the very text. Hits without it, on a page that is full, tell nothing: the problem stays.
 6. **`AnswerCache` is not built in.** Who wants the answers on disk gives a `Wiki` over it, as for `LiveWiki`.
