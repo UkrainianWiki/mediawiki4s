@@ -8,6 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.{EntityAnswer, EntitySource, Summary}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
@@ -28,7 +29,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
       |"mainsnak":{"snaktype":"value","property":"P1","datatype":"string",
       |"datavalue":{"value":"так","type":"string"}}}]}}""".stripMargin
 
-  private val source = EntitySource.of(
+  private val source = EntityTexts.of(
     Vector(
       Changed,
       """{"id":"Q2","redirect":"Q1"}""",
@@ -127,7 +128,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
   }
 
   "A value with a map, a formula or notes" should "be a tag, as on Wikimedia's wikis" in {
-    def item(value: String, datatype: String): EntitySource = EntitySource.of(
+    def item(value: String, datatype: String): EntitySource = EntityTexts.of(
       Vector(
         s"""{"id":"Q1","type":"item","claims":{"P1":[{"type":"statement","id":"Q1-1",
         |"rank":"normal","mainsnak":{"snaktype":"value","property":"P1","datatype":"$datatype",
@@ -165,7 +166,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
   "The wiki's words for no value" should "be wikitext where links are" in {
     val words = "wikibase-snakview-snaktypeselector-novalue" -> "''нема''"
     val site = saved.site.copy(messages = saved.site.messages + words)
-    val none = EntitySource.of(
+    val none = EntityTexts.of(
       Vector(
         """{"id":"Q1","type":"item","claims":{"P1":[{"type":"statement","id":"Q1-1",
           |"rank":"normal","mainsnak":{"snaktype":"novalue","property":"P1"}}]}}""".stripMargin,
@@ -205,7 +206,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
     val own = Vector(first, linked(2, "друга"), property)
     val merged = Vector(first, """{"id":"Q2","redirect":"Q3"}""", linked(3, "друга"), property)
     for (entities, link) <- Vector(own -> "[[Друга|друга]]", merged -> "друга") do
-      val whole = EntitySource.of(entities, "ukwiki")
+      val whole = EntityTexts.of(entities, "ukwiki")
       val apart = Apart(whole)
       val done = expanded(module, text, apart)
       done.text shouldBe s"<span><span>$link</span></span> друга Друга true nil nil false"
@@ -269,7 +270,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
 
   it should "count as memory of the page" in {
     val long = "а" * 3000000
-    val large = EntitySource.of(
+    val large = EntityTexts.of(
       Vector(s"""{"id":"Q1","type":"item","labels":{"uk":{"language":"uk","value":"$long"}}}"""),
       "ukwiki"
     )
@@ -302,7 +303,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
 
   "Labels and pages of items" should "cost what reading the items once does, however often asked" in {
     val long = "а" * 150000
-    val large = EntitySource.of(
+    val large = EntityTexts.of(
       (1 to 20).toVector.map: number =>
         s"""{"id":"Q$number","type":"item","labels":{"uk":{"language":"uk","value":"назва"},
            |"de":{"language":"de","value":"$long"}},

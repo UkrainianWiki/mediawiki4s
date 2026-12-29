@@ -5,6 +5,7 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.{EntityAnswer, EntitySource, Summary}
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.PageTitle

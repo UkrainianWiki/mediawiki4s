@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.item.EntitySource
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, Compared}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
@@ -44,7 +45,7 @@ object SavedWikidata:
   val Settings: WikidataSettings =
     WikidataSettings("ukwiki", 20, "https://wiki.example.org", "ExampleWiki", hasMaps = false)
 
-  val source: EntitySource = EntitySource.of(entities, Settings.site)
+  val source: EntitySource = EntityTexts.of(entities, Settings.site)
 
   private val lua = LuaModules().having(Wikidata(source, Settings))
 

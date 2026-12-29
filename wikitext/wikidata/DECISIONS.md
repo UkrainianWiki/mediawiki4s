@@ -18,7 +18,7 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   where MediaWiki has tables for both: a page may take the names of about a thousand million letters of entities.
 - The source over Wikidata's API is `LiveEntities` of `mediawiki4s-wikitext-api` ([its decisions](../api/DECISIONS.md#the-items-of-wikidata-liveentities)). The badges of an item ask for it whole there.
 - A text that is no entity is as an entity that the source does not know about, and `entityExists` alone does not look into it.
-- A text given to `EntitySource.of` that is no entity is refused at once, and not taken for a missing one.
+- A text given to `EntityTexts.of` that is no entity is refused at once, and not taken for a missing one.
 
 ## What modules get
 

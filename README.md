@@ -308,16 +308,16 @@ A module gets the pages of the `PageSource` and the time of the expansion, and n
 Modules take labels, statements and links of Wikidata's items when `mediawiki4s-wikitext-wikidata` tells them where the items are:
 
 ```scala
-import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntitySource, Wikidata, WikidataSettings}
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntityTexts, Wikidata, WikidataSettings}
 
-val items = EntitySource.of(entities, "enwiki") // each as wbgetentities writes it in JSON
+val items = EntityTexts.of(entities, "enwiki") // each as wbgetentities writes it in JSON
 val wikidata = Wikidata(items, WikidataSettings.wikimedia("enwiki"))
 val lua = LuaModules().having(wikidata)
 val described = Expander(live.site, live.source, Limits.Default, lua).expand(title, text, at)
 println(described.used.entities) // the items that the page took, and what of each
 ```
 
-`EntitySource.of` is for items that you have; `live.entities` asks Wikidata for them; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text, `{{#statements:…}}` and `mw.wikibase.formatValue` with links and pictures. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
+`EntityTexts.of` is for items that you have; `live.entities` asks Wikidata for them; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text, `{{#statements:…}}` and `mw.wikibase.formatValue` with links and pictures. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
 
 ## Rendering pages
 
