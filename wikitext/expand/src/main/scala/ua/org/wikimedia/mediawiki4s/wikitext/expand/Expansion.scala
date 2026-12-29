@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.{PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{CategoryLink, Span, WikiSyntax, Wikitext}
 
 /** An extension's tag, `<ref name="a">…</ref>`, written in a page or made by `#tag`.
@@ -90,7 +90,9 @@ final class Expansion private[expand] (
     /** The page's outermost calls, in its order. */
     val pieces: Vector[Piece],
     /** What the marks in [[marked]] stand for. */
-    private[wikitext] val marks: Marks
+    private[wikitext] val marks: Marks,
+    /** The files that modules asked about, by the names they asked by, in that order. */
+    private[wikitext] val files: Vector[(FileName, FileAnswer)]
 ):
 
   /** The categories of the page, those that templates add among them. */

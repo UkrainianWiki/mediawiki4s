@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 import scala.collection.mutable
 import scala.util.matching.Regex
 
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
@@ -46,7 +47,7 @@ private[lua] final class TitleFunctions(
       Array(target.getOrElse(Nil))
     ),
     "getFileInfo" -> fileInfo,
-    "getFileMetadata" -> notHere("mw.title.file"),
+    "getFileMetadata" -> fileMetadata,
     "getCategories" -> notHere("mw.title.categories"),
     "protectionLevels" -> notHere("mw.title.protectionLevels"),
     "cascadingProtection" -> notHere("mw.title.cascadingProtection"),
@@ -217,15 +218,41 @@ private[lua] final class TitleFunctions(
 
   // Files, addresses and many titles at once
 
-  private def fileInfo(call: Arguments): Array[Value] =
-    titleOf("getFileInfo", call).filter(title =>
-      title.ns == Namespace.File || title.ns == Namespace.Media
-    ) match
-      case None        => Array(Bool.False)
-      case Some(title) =>
+  /** The file that the first argument of `name` names, a question that is counted each time. */
+  private def fileOf(name: String, call: Arguments): Option[Option[FileFacts]] =
+    titleOf(name, call)
+      .filter(title => title.ns == Namespace.File || title.ns == Namespace.Media)
+      .map: title =>
         countExpensive()
-        if page.fileExists(title) then throw Unsupported(Kind.NoLuaFunction("mw.title.file"))
-        Array(exchange.table("exists" -> Bool.False))
+        page.file(title)
+
+  private def fileInfo(call: Arguments): Array[Value] =
+    Array(fileOf("getFileInfo", call).fold[Value](Bool.False)(_.fold(ofMissing)(factsOf)))
+
+  private def ofMissing: Value = exchange.table("exists" -> Bool.False)
+
+  private def factsOf(file: FileFacts): Value =
+    // The table has the size of each page, which a source cannot tell.
+    if file.pageCount.isDefined then throw Unsupported(Kind.NoLuaFunction("mw.title.file.pages"))
+    exchange.toLua(
+      Php.Entries(
+        Vector(
+          "exists" -> Php.Truth(true),
+          "width" -> Php.Whole(file.width),
+          "height" -> Php.Whole(file.height),
+          "mimeType" -> Php.Text(LuaString.of(file.mime)),
+          "length" -> Php.Real(file.seconds),
+          "size" -> Php.Whole(file.bytes),
+          "pages" -> Php.Null
+        ).map((name, value) => LuaString.of(name) -> value)
+      )
+    )
+
+  private def fileMetadata(call: Arguments): Array[Value] =
+    val which = read(exchange.string("getFileMetadata", call, Second))
+    if fileOf("getFileMetadata", call).flatten.isDefined then
+      throw Unsupported(Kind.NoLuaFunction(s"mw.title.file.$which"))
+    Array(exchange.table())
 
   private def address(call: Arguments): Array[Value] =
     val name = read(exchange.string("getUrl", call, 1))

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
 
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
 
@@ -115,9 +116,11 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** Whether `title` is a page. Who asks counts it by [[expensive]]. */
   def exists(title: Title): Boolean = run.isPage(title)
 
-  /** Whether there is the file `title`, one of `Media:` or `File:`. */
-  def fileExists(title: Title): Boolean =
-    run.pages.askForFile(title.copy(ns = Namespace.Media, fragment = None))
+  /** What is known of the file `title`, one of `Media:` or `File:`; `None` when there is none. Who
+    * asks counts it by [[expensive]].
+    */
+  def file(title: Title): Option[FileFacts] =
+    run.pages.file(title.copy(ns = Namespace.Media, fragment = None))
 
   /** The number of the page `title`, which is there. */
   def id(title: Title): Long = run.pages.id(title).value
