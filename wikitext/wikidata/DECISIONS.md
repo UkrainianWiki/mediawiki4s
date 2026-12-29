@@ -20,9 +20,17 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 
 ## What modules get
 
+<<<<<<< HEAD
 - **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis and 400 on Commons. One more ends the module, and no `pcall`
   catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. `{{#property:}}` or
   `{{#statements:}}` of one more shows Wikibase's error in its place.
+=======
+- **Values in the rich form** (`{{#statements:}}`, `formatValue`, `formatValues`, `formatStatements`: with links and `<span>` elements) are not here yet: the
+  call stays as it is written with the problem `NoFunction` or `NoLuaFunction`. `suites/wikibase.tsv` lists Wikibase's own tests that wait for them.
+- **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis and 400 on Commons. One more ends the module, and no `pcall`
+  catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. `{{#property:}}`
+  of one more shows Wikibase's error in its place.
+>>>>>>> origin/main
 - **A merged item** is read where it was merged into, one step only: of an item merged into a merged one there is nothing. The page uses both.
 - **Languages with several scripts** (Chinese, Serbian, Kazakh): MediaWiki makes a label in one script of that in another. Here such a call stays as it is
   written with the problem `NoLanguage`; a label that is there in the very language asked is given.
@@ -41,15 +49,22 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   `wikibase-time-precision-CE`, whose Ukrainian text in Wikibase 1.47 says "до н. е." (before our era). That is a mistake of the translation, and it is copied.
 - **Numbers** are in the wiki's language, unless they would lose digits by it: then they are as the item has them, as there.
 - **Margins** of quantities are exact, as PHP with `bcmath` has them, which Wikimedia's wikis run.
+<<<<<<< HEAD
 - **Places on Earth** are a `<maplink>` in the form with links where `WikidataSettings.hasMaps` says so, as on Wikimedia's wikis. The renderer does not know that tag
   and tells `NoTag`. Without maps they are written as in plain text.
 - **Formulas and musical notes** are `<math>` and `<score>` in the form with links, their text not escaped, as in the extensions Math and Score.
 - **Addresses of identifiers** come from the property's `P1630`, maps and tables from Commons, as on Wikimedia's wikis.
+=======
+>>>>>>> origin/main
 - **Units** are known by the addresses of Wikidata's items (`http://www.wikidata.org/entity/`), and the item `Q199` stands for none. Another address is shown as
   it is.
 - **Snaks that a module makes itself**, which no item has: a value without `value`, a unit that is a property or an empty text, a time with an hour and no day,
   and an address with a value of another type may be shown where Wikibase refuses them, or the other way round.
+<<<<<<< HEAD
 - **`{{#property:}}` and `{{#statements:}}` work on** when the modules of the page have done all that they may, as there. They have as much work of their own.
+=======
+- **`{{#property:}}` works on** when the modules of the page have done all that they may, as there. It has as much work of its own.
+>>>>>>> origin/main
 - **`{{WBREPONAME}}`** is the wiki's message `wikibase-repo-name`, which is one of `Wikidata.MessageKeys`, else `WikidataSettings.repositoryName`.
 - **Languages:** the texts are in the wiki's language, also on a page that is in another one.
 - **The category of pages with an unknown property** (`unresolved-property-category`) is not told, as no other category that MediaWiki keeps for its own

@@ -316,7 +316,11 @@ val described = Expander(live.site, live.source, Limits.Default, lua).expand(tit
 println(described.used.entities) // the items that the page took, and what of each
 ```
 
+<<<<<<< HEAD
 `EntitySource.of` is for items that you have; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text, `{{#statements:…}}` and `mw.wikibase.formatValue` with links and pictures. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
+=======
+`EntitySource.of` is for items that you have; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text; the form with links (`{{#statements:…}}`, `mw.wikibase.formatValue`) is not there yet. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
+>>>>>>> origin/main
 
 ## Rendering pages
 

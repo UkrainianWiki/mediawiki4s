@@ -1,1 +1,17 @@
 suite	test	reason
+<<<<<<< HEAD
+=======
+WikibaseLibrary	mw.wikibase.formatValue	a value written as text: mw.wikibase.formatValue is not here yet
+WikibaseLibrary	mw.wikibase.formatValue tag parsing	a value written as text: mw.wikibase.formatValue is not here yet
+WikibaseLibrary	mw.wikibase.formatValues	a value written as text: mw.wikibase.formatValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration 1	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration 2	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration 3	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration (by label)	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements tag parsing	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements by non-existing label	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements by non-existing property	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements no such property	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements no such property (by label)	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration property	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+>>>>>>> origin/main

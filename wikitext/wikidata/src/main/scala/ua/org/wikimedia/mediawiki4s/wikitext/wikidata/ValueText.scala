@@ -1,15 +1,21 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+<<<<<<< HEAD
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+=======
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Protocols, ScriptPage, Unsupported}
+>>>>>>> origin/main
 
 import EntityReads.Labels
 import ValueText.*
 
 /** Writes the values of statements as text for a page (`WikibaseValueFormatterBuilders.php`,
   * `OutputFormatSnakFormatterFactory.php`).
+<<<<<<< HEAD
   *
   * @param ready
   *   makes a value with links ready for who takes it: a module gets it with its calls expanded and
@@ -21,10 +27,15 @@ private[wikidata] final class ValueText(
     hasMaps: Boolean,
     ready: String => String
 ):
+=======
+  */
+private[wikidata] final class ValueText(page: ScriptPage, reads: EntityReads):
+>>>>>>> origin/main
 
   private lazy val language = page.language(reads.language)
   private lazy val protocols = Protocols(page.site.syntax.words.protocols)
 
+<<<<<<< HEAD
   /** One value in `form`. As plain text a page shows it as it is, but an address, which is
     * wikitext, as there.
     */
@@ -74,6 +85,28 @@ private[wikidata] final class ValueText(
 
   private def warned(value: String, warning: String): String =
     if value.isEmpty then warning else s"$value $warning"
+=======
+  /** One value so that a page shows it as it is; an address alone is wikitext, as there. */
+  def plain(snak: Snak): String = snak match
+    case Snak.Unknown                          => escaped(message(s"$SnakKind-somevalue"))
+    case Snak.Nothing                          => escaped(message(s"$SnakKind-novalue"))
+    case Snak.Known(property, datatype, value) =>
+      datatype.orElse(datatypeOf(property)) match
+        case None       => escaped(warned(value, "property-not-found", property.value))
+        case Some(kind) =>
+          val expected = Kinds.getOrElse(kind, throw Unsupported(Kind.NoValueType(kind)))
+          if value == DataValue.Broken then
+            val unreadable = message("wikibase-undeserializable-value")
+            escaped(s"$unreadable ($unreadable)")
+          else if value.kind != expected then
+            escaped(warned(value, "valuetype-mismatch", value.kind, expected))
+          else if kind == "url" then text(value)
+          else escaped(text(value))
+
+  /** Those of `texts` that are not empty, as a list. */
+  def list(texts: Vector[String]): String =
+    texts.filter(_.nonEmpty).mkString(message("comma-separator"))
+>>>>>>> origin/main
 
   private def datatypeOf(property: EntityId): Option[String] =
     reads.whole(property).flatMap(EntityTables.textIn(_, "datatype"))
@@ -82,6 +115,7 @@ private[wikidata] final class ValueText(
 
   private def message(key: String, values: String*): String = page.notice(key, values*)
 
+<<<<<<< HEAD
   // With links
 
   private def linked(snak: Snak.Known, kind: String): String = snak.value match
@@ -147,6 +181,11 @@ private[wikidata] final class ValueText(
       s"""{"type":"Feature","geometry":{"type":"Point","coordinates":$point}}</maplink>"""
 
   // As text
+=======
+  private def warned(value: DataValue, key: String, values: String*): String =
+    val warning = s"(${message(s"wikibase-snakformatter-$key", values*)})"
+    Vector(text(value), warning).filter(_.nonEmpty).mkString(" ")
+>>>>>>> origin/main
 
   private def text(value: DataValue): String = value match
     case DataValue.Text(text)            => text
@@ -189,6 +228,7 @@ private[wikidata] final class ValueText(
 
 private[wikidata] object ValueText:
 
+<<<<<<< HEAD
   /** Plain text, or wikitext with links and pictures. */
   enum Form:
     case Plain, Rich
@@ -203,6 +243,9 @@ private[wikidata] object ValueText:
     * first `:` are a port to it.
     */
   private val OnWeb = "(?is)(?:https?:(?://[^/?#]|(?!//)).*|tel:.+)(?<!^\\w{3,5}:\\d{1,5})".r
+=======
+  private val SnakKind = "wikibase-snakview-snaktypeselector"
+>>>>>>> origin/main
 
   /** What the addresses of units begin with. */
   private val Concepts = "http://www.wikidata.org/entity/"

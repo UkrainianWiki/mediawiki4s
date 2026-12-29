@@ -12,7 +12,10 @@ import EntityReads.*
   */
 private[wikidata] final class EntityReads(
     page: ScriptPage,
+<<<<<<< HEAD
     site: String,
+=======
+>>>>>>> origin/main
     val kept: KeptEntities,
     calls: Calls
 ):
@@ -41,9 +44,12 @@ private[wikidata] final class EntityReads(
     uses(id, terms.mergedInto, s"${kind.aspect}.$code")
     kind.of(terms).get(code)
 
+<<<<<<< HEAD
   /** The page of `id` on this wiki. */
   def pageOf(id: EntityId): Option[String] = kept.pageOf(id, site, calls.steps)
 
+=======
+>>>>>>> origin/main
   /** The property that a page calls `name`, by its id or its label. */
   def property(name: String): Option[EntityId] =
     EntityId.parse(name).filter(_.isProperty) match
