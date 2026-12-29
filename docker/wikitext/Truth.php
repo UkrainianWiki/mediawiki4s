@@ -213,6 +213,8 @@ class Truth extends Maintenance {
     private $preprocessor;
     private $build;
     private $shared;
+    // The names that this wiki truly has, by their kinds.
+    private $names;
 
     public function execute() {
         $mode = getenv('MODE');
@@ -223,11 +225,14 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'boxes', 'api', 'save'])) {
-            $this->prepare();
+            'passes', 'html', 'boxes', 'api', 'save', 'names'])) {
+            $this->prepare($mode);
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
             $this->write($this->json($this->expandSite()));
+        } elseif ($mode === 'names-site') {
+            $this->prepare($mode);
+            $this->write($this->json($this->expandSite() + ['judged' => $this->names]));
         } else {
             throw new Exception("no such mode: $mode");
         }
@@ -241,9 +246,12 @@ class Truth extends Maintenance {
         return json_encode($value, self::JSON, self::DEPTH);
     }
 
-    private function prepare() {
+    private function prepare($mode) {
         $this->parser = MediaWikiServices::getInstance()->getParserFactory()->create();
-        foreach (self::TAGS as $tag) {
+        $this->names = $this->namesOfWiki();
+        // The answer to a name must never come from a stand-in for its tag.
+        $standIns = str_starts_with($mode, 'names') ? [] : self::TAGS;
+        foreach ($standIns as $tag) {
             if (!in_array($tag, $this->parser->getTags())) {
                 $this->parser->setHook($tag, fn() => '');
             }
@@ -256,6 +264,18 @@ class Truth extends Maintenance {
         $this->parser->parse('x', $this->page(), ParserOptions::newFromAnon());
         $this->preprocessor = $this->parser->getPreprocessor();
         $this->build = new ReflectionMethod($this->preprocessor, 'buildDomTreeArrayFromText');
+    }
+
+    private function namesOfWiki() {
+        $words = MediaWikiServices::getInstance()->getMagicWordFactory();
+        $calls = array_merge($this->parser->getFunctionHooks(), $words->getVariableIDs());
+        $names = [
+            'tag' => $this->parser->getTags(),
+            'call' => array_values(array_unique(array_map('strval', $calls))),
+            'switch' => $words->getDoubleUnderscoreArray()->getNames(),
+        ];
+        array_walk($names, static fn(&$list) => sort($list, SORT_STRING));
+        return $names;
     }
 
     private function page() {
@@ -292,6 +312,13 @@ class Truth extends Maintenance {
                 $given = $this->pass($case['pass'], $case['text']);
                 $this->write($this->json(['id' => $case['id'], 'pass' => $case['pass'],
                     'text' => $case['text'], 'given' => $given]));
+                continue;
+            }
+            if ($mode === 'names') {
+                $given = $this->named($case);
+                $case['pages'] = (object)$case['pages'];
+                unset($case['given']);
+                $this->write($this->json(array_replace($case, $given)));
                 continue;
             }
             if ($mode === 'html') {
@@ -536,6 +563,35 @@ class Truth extends Maintenance {
         ])->getContentHolderText();
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
+    }
+
+    // What a name gives on the page of a case: "text" is the page expanded, "html" and "view" its
+    // HTML, "view" with all that a skin adds. A name that this wiki lacks has no answer.
+    private function named($case) {
+        if (!in_array($case['name'], $this->names[$case['kind']], true)) {
+            return ['judged' => false];
+        }
+        if ($case['as'] === 'text') {
+            $given = $this->expanded($case);
+            return ['judged' => true, 'given' => ['text' => $given['expanded'],
+                'defaultSort' => $given['defaultSort'], 'displayTitle' => $given['displayTitle']]];
+        }
+        if ($case['as'] === 'html') {
+            return ['judged' => true, 'given' => ['html' => $this->html($case)['html']]];
+        }
+        if ($case['as'] !== 'view') {
+            throw new Exception("no such view of a page: {$case['as']}");
+        }
+        [$title, $options] = $this->wikiOf($case);
+        $output = $this->parser->parse($case['text'], $title, $options);
+        $switches = array_values(array_intersect(
+            $this->names['switch'], array_keys($output->getPageProperties())
+        ));
+        $html = $output->runOutputPipeline($options, [
+            'allowTOC' => true, 'injectTOC' => true, 'enableSectionEditLinks' => true,
+            'wrapperDivClass' => '', 'skin' => RequestContext::getMain()->getSkin(),
+        ])->getContentHolderText();
+        return ['judged' => true, 'given' => ['html' => $html, 'switches' => $switches]];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the
