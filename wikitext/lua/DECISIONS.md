@@ -38,6 +38,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   which hide it but for one that is nearly a half of the last digit.
 - `math.random` gives the numbers of MediaWiki, those of glibc's `rand_r`. A module that begins them by `os.clock()` (`Модуль:Sports table` does, for the names
   of notes) gets others on each view of the page in MediaWiki. Here `os.clock()` goes by the work done, so the page is the same each time.
+- A pattern that begins with a plain character or with `%b` is not tried at each place: the search goes to the next place that has the character. That
+  counts as the work of trying each, so the limits and `os.clock()` are as they would be without it (`MatcherSpec` compares the two).
 - `os.time` and `os.date` know only UTC, whatever the wiki's own zone is.
 - `loadstring`, `load`, `coroutine`, `io` and what else LuaSandbox does not give is not there. What Lua's own tests ask of it is left out of the suite,
   each place with its reason in `src/test/resources/suites/lua-5.1.tsv`.
@@ -58,6 +60,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   C counts what the garbage collector has not taken away yet as well, so a wasteful program may go on here and be stopped there.
 - Equal texts count each time they are made; C keeps one of them. So `t[i] = s .. 'y'` for a long `s`, forty times, may pass the limit here alone.
 - The texts that stand in a chunk itself do not count: machines share them, and they are no more than the page of the module.
+  Nor do the names that `type` gives, of which there is one text each, as in C.
 - The arguments of a call count until it ends, also when the function no longer uses them. What only a weak table holds counts, and a weak table never loses
   a value: in Lua too nobody can tell when it would.
 - Nothing catches a passed limit, neither `pcall` nor `xpcall`, and each later module of the page is stopped at once.
