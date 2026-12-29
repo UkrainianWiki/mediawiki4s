@@ -1,9 +1,9 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy
 
 import scala.annotation.tailrec
 
 /** A part of a tree of HTML that is still being changed. */
-sealed abstract private[html] class Node:
+sealed abstract private[wikitext] class Node:
 
   // scalafix:off DisableSyntax.var
   private[tidy] var parent: Option[Element] = None
@@ -12,13 +12,13 @@ sealed abstract private[html] class Node:
   // scalafix:on DisableSyntax.var
 
 /** Text as it stands in the HTML, with its codes of characters. */
-final private[html] class Text(val text: String) extends Node
+final private[wikitext] class Text(val text: String) extends Node
 
-final private[html] class Comment(val text: String) extends Node
+final private[wikitext] class Comment(val text: String) extends Node
 
-final private[html] case class Attribute(name: String, value: String)
+final private[wikitext] case class Attribute(name: String, value: String)
 
-final private[html] class Element(val tag: Tag, val attributes: Vector[Attribute]) extends Node:
+final private[wikitext] class Element(val tag: Tag, val attributes: Vector[Attribute]) extends Node:
 
   // scalafix:off DisableSyntax.var
   private[tidy] var first: Option[Node] = None

@@ -1,11 +1,11 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy
 
 import java.lang.StringBuilder as Written
 
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.Codes
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Codes
 
 /** The HTML of a tree, as `RemexCompatFormatter` writes it, each text changed by `ofText`. */
 final private[tidy] class HtmlWriter(root: Element, ofText: String => String):

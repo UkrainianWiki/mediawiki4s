@@ -1,11 +1,11 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy
 
 import java.lang.StringBuilder as Written
 
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
 
 /** The text that HTML shows (`RemexStripTagHandler`). */
-private[html] object PlainText:
+private[wikitext] object PlainText:
 
   /** The text of `html` without its tags, a blank in the place of those that begin a line. */
   def of(html: String): String =

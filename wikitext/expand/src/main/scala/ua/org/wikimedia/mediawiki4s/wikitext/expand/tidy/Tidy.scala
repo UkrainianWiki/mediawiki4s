@@ -1,10 +1,10 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy
 
 /** The last step of a page's HTML: a tree out of tags that are nested badly or not closed, with
   * what stands loose in it put into paragraphs, as MediaWiki does it (`RemexDriver`, for which
   * browsers' rules are the model).
   */
-private[html] object Tidy:
+private[wikitext] object Tidy:
 
   def tidied(html: String): String = tidied(html, identity)
 
@@ -31,4 +31,4 @@ private[html] object Tidy:
   private val MostCopies = 200_000
 
 /** `isWhole` is `false` when formatted text began again so often that the rest was left without. */
-final private[html] case class Repaired(html: String, isWhole: Boolean)
+final private[wikitext] case class Repaired(html: String, isWhole: Boolean)

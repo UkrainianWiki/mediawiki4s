@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.Tidy
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Notices}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tidy.Tidy
 
 /** Writes the contents box of a page in a wiki of the language `code` (`HandleTOCMarkersText`).
   */

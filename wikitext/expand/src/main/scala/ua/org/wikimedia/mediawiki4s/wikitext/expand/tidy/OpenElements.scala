@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy
 
 import scala.collection.mutable
 

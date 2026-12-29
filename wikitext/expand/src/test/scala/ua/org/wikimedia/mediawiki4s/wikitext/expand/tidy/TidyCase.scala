@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy
 
 import java.nio.file.{Files, Path}
 
@@ -22,7 +22,7 @@ object TidyCase:
       .toVector
 
   def saved: Vector[TidyCase] =
-    Using.resource(Source.fromResource("html/tidy.jsonl")(using "UTF-8"))(in => read(in.getLines()))
+    Using.resource(Source.fromResource("tidy/tidy.jsonl")(using "UTF-8"))(in => read(in.getLines()))
 
 /** `WriteTags {seed} {count} {file}`: writes random HTML for `scripts/wikitext-truth.sh tidy`. */
 object WriteTags:

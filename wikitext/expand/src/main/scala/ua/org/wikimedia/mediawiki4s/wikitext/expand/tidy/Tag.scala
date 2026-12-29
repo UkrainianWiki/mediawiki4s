@@ -1,7 +1,7 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html.tidy
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy
 
 /** A name of elements, and what the rules of HTML 5 and MediaWiki say of it. */
-final private[html] class Tag private (val name: String):
+final private[wikitext] class Tag private (val name: String):
 
   import Tag.*
 
@@ -39,7 +39,7 @@ final private[html] class Tag private (val name: String):
   /** Empty and without attributes, it is marked so. */
   val isMarkedEmpty: Boolean = name == "li" || name == "p" || name == "tr"
 
-private[html] object Tag:
+private[wikitext] object Tag:
 
   def apply(name: String): Tag = Known.getOrElse(name, new Tag(name))
 

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand.filter
 
 import scala.util.Random
 

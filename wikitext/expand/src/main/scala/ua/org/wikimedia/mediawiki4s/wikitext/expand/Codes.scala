@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.lang.StringBuilder as Written
 
@@ -7,7 +7,7 @@ import scala.annotation.tailrec
 import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
 
 /** The codes of characters in HTML: `&#65;`, `&#x41;`, `&eacute;`. */
-private[html] object Codes:
+private[wikitext] object Codes:
 
   /** `text` with every code in one form, and with a `&` that begins none as `&amp;`
     * (`Sanitizer::normalizeCharReferences`).
