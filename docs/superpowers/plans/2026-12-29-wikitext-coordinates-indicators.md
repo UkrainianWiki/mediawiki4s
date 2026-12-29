@@ -141,3 +141,7 @@ val indicators: Vector[Indicator]
 | **coordinates and indicators too** | **187** |
 
 Counted from the saved lists of problems. A call that stays as written may hide what comes after it, so 187 is the most to expect. Indicators alone hold back 6 articles, all with maps. The 13 left: 5 image maps, 5 timelines, 3 small functions.
+
+## After the review of maps (2026-12-29)
+
+The review confirmed that a map's text and titles need the arguments of the template. The branch of maps makes `TagPlace` and the new `TagsOfPage.read` as task 2 names them; task 2 then only uses them.
