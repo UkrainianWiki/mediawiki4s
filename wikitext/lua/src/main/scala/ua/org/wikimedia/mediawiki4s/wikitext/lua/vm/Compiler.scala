@@ -22,6 +22,7 @@ private[lua] final class Compiler(chunk: ChunkName):
         case Captured.From.Local(variable) => variable.slot
         case Captured.From.Outer(index)    => -1 - index)
       .toArray,
+    body.captured.map(_.name).toArray,
     block(body.clauses)
   )
 

@@ -76,9 +76,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   module has left half done, and data of `mw.loadData` with marks of tags that are forgotten, must not reach it. So data may be loaded again after such a
   call. It takes about 0.4 ms. Work and memory go on being counted for the page.
 
-- Scribunto's own Lua files run as they are (`scripts/scribunto-files.sh`); only what they ask of PHP is written here, and `mw.clone`, which is done by
+- Scribunto's own Lua files run as they are (`scripts/scribunto-files.sh`); only what they ask of PHP is written here, and two functions (`mw.clone` and the next point's). `mw.clone` is done by
   the host as long as no metamethod has a say in the copy: each `{{#invoke}}` copies all global tables. The copy has the order that Lua's has, and costs the
   work that Lua's would. A table remembers the layout of its copies until it gets a new key, and they share its keys until one of them gets one.
+- `mw.loadData` looks through the data by a function of the host too (`DataCheck`), for the work that Scribunto's own `validateData` costs. What it finds wrong,
+  a table with a metatable, or one more than a hundred tables deep goes to Scribunto's own, which tells what is wrong. It is found by its name, a local
+  variable of `mw.lua`; when a new version of the file has none, no module runs and the tests fail.
 - **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
