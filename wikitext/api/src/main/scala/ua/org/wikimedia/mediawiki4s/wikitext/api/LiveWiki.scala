@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, St
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
-  * wikis for footnotes and styles.
+  * wikis for footnotes, styles and maps.
   *
   * What it tells of templates, links and files is kept for [[LiveWiki.KeptFor]], so a template that
   * was changed shows as it was until then; a page that a request names is asked for anew. The
@@ -47,7 +47,13 @@ final class LiveWiki private (
       wiki.site.linkRules,
       ReferenceRules.ofWikimedia(wiki.site.info.general.wikiid),
       wiki.site.fileRules,
-      StyleRules.Wikimedia
+      StyleRules.Wikimedia,
+      MapsOfWikis.of(
+        wiki.site.info.general.server,
+        wiki.site.info.general.lang,
+        wiki.site.titleCodec,
+        wiki.site.markupWords.extensionTags
+      )
     )
 
   private def messages(): Map[String, String] =

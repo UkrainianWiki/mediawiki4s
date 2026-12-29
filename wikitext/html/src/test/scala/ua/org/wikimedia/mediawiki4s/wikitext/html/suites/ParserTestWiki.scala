@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{
   HtmlRenderer,
+  MapRules,
   PageRules,
   ReferenceRules,
   StyleRules,
@@ -51,7 +52,7 @@ object ParserTestWiki:
 
   /** Those of MediaWiki itself and of the runner. */
   private val Tags = Vector("pre", "nowiki", "gallery", "indicator", "langconvert") ++
-    Vector("ref", "references") ++
+    Vector("ref", "references", "mapframe", "maplink") ++
     Vector("tag", "tåg", "statictag", "asidetag", "divtag", "spantag", "spantaglegacy", "pwraptest")
 
   private val subpages = wiki(hasSubpages = true)
@@ -158,7 +159,14 @@ object ParserTestWiki:
     // The runner has them in columns, as Cite's own setting is.
     val references =
       ReferenceRules.Default.copy(responsive = one.settings.get(Responsive).forall(_ == "true"))
-    HtmlRenderer(site, PageRules(wiki.links, references, filesOf(one), StyleRules.Default), known)
+    val rules = PageRules(
+      wiki.links,
+      references,
+      filesOf(one),
+      StyleRules.Default,
+      Some(MapRules.ofWikimedia("example.org", "Special:Map"))
+    )
+    HtmlRenderer(site, rules, known)
       .render(title, one.text, Now, PageState.Saved(Revision))
 
   private val Redirect = "#REDIRECT ?\\[\\[File:(.*)\\]\\]".r

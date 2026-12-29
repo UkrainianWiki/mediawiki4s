@@ -36,7 +36,8 @@ object ParserTests:
   )
 
   lazy val cases: Vector[ParserTestCase] =
-    of(SuiteFiles.MediaWiki, _.endsWith(".txt")) ++ of(SuiteFiles.Cite, OfCite)
+    of(SuiteFiles.MediaWiki, _.endsWith(".txt")) ++ of(SuiteFiles.Cite, OfCite) ++
+      of(SuiteFiles.Kartographer, _.endsWith(".txt")).map(_.copy(file = "kartographer"))
 
   private def of(suite: SuiteFiles.Suite, isRead: String => Boolean): Vector[ParserTestCase] =
     SuiteFiles
