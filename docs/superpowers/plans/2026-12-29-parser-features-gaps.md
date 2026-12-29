@@ -210,10 +210,12 @@ MediaWiki 1.47's `plurals.xml`.
 
 **Two wikis differ from MediaWiki's defaults** (Arabic and Hindi digits), and `siteinfo` does not say so in any place that we know. Whether our `ExpansionSite` can learn it is a question for the languages' own plan.
 
-**Times.** Measured before: reading the Ukrainian Wikipedia took 229 to 246 s on 8 threads with SHA-1 checks ([note](../../research/2026-12-26-dumps-page-text.md)). All else is **an estimate**: twice that with parsing and the tables,
-so about 10 minutes for the Ukrainian, about two hours for the other 27 together, half an hour for the German and one and a half to two hours for the English one. The container needs some minutes for each language.
+**Times, measured** on 2026-12-29, 12 threads, beside other work: 1 h 52 min for the 30 wikis one after another, from 8 s (Ukrainian Wiktionary) to 36 min (English Wikipedia); the Ukrainian Wikipedia took 6 min, the German one 8. The estimates had been
+10 min, half an hour for the German and up to two hours for the English one.
 
-**Memory, an estimate:** each counted page needs its id and some 270 bits. That is under 0.4 GB for [about 7 million articles](https://en.wikipedia.org/wiki/Special:Statistics); a heap of 8 GB is the aim.
+**Memory, measured:** 2 to 4 GB for most, 3.4 GB for the English Wikipedia, 7.3 GB at the most, for the English Wiktionary. The aim was 8 GB.
+
+**What the count said of the wikis:** by the owner's rule 13 of the 30 are redundant ([the table](../../parser-features.md#why-these-wikis)).
 
 ## Review Focus
 
@@ -323,7 +325,7 @@ It works in three passes: the pages (names of each counted page's own text, and 
 
 **Files:** Create `parser-features/use.sh`, `parser-features/use/{wiki}-{date}.tsv`. Modify `make.py` and its test, both documents, `parser-features/README.md`.
 
-- [ ] **Step 1: `use.sh {wiki} {date}`** looks for each file in the folder of dumps, downloads what is missing, checks it, runs the jar. Run it for all but the German and English Wikipedias, one after another, on a quiet machine. Write the time and memory of each into the README, in place of the estimates here.
+- [ ] **Step 1** (as built: the README's command by hand, without a script): **`use.sh {wiki} {date}`** looks for each file in the folder of dumps, downloads what is missing, checks it, runs the jar. Run it for all but the German and English Wikipedias, one after another, on a quiet machine. Write the time and memory of each into the README, in place of the estimates here.
 - [ ] **Step 2: Check the count against MediaWiki's own.** `page_props` (at hand for the Ukrainian Wikipedia) lists the pages that have `notoc`, `noindex`, `displaytitle` and `defaultsort`. Each page there must be among ours, but for those changed between the two files and those whose name comes from Lua: explain
   each kind that is missing. The surplus tells how loose the upper bound is; it goes on the page.
 - [ ] **Step 3: Rank.** By the largest share, `all` by pages counted, on any wiki; equal ones by name; both tables as decided above. Test: a name at 40% on a small wiki stands before one at 30% on a large one, and nothing is added up.

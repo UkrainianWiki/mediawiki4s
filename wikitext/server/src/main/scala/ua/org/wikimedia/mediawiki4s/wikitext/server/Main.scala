@@ -55,13 +55,17 @@ object Main:
     val config = WikiConfig.forHost(Wikidata).copy(retry = retry, maxLag = None)
     Wiki(config, Hurried(backend, WikidataWithin))
 
+  /** The wiki at `host`, with the tables of Commons and the items of Wikidata. */
+  private[server] def liveWiki(host: String, backend: Backend[Identity]): LiveWiki =
+    def wikiAt(host: String) = Wiki(WikiConfig.forHost(host).copy(retry = Retry), backend)
+    LiveWiki(wikiAt(host), wikiAt(Commons), wikidata(backend))
+
   /** Starts a server for the wiki of `command`, which is asked for nothing before the first
     * request.
     */
   def start(command: Command, failed: Throwable => Unit): ApiServer =
     val backend = DefaultSyncBackend()
-    def wikiAt(host: String) = Wiki(WikiConfig.forHost(host).copy(retry = Retry), backend)
-    val wiki = LiveWiki(wikiAt(command.wiki), wikiAt(Commons), wikidata(backend))
+    val wiki = liveWiki(command.wiki, backend)
     val asked = AskedWiki(WikiConfig.forHost(command.wiki).endpoint, backend, UserAgent.fromEnv)
     val pages = new Answers:
       private lazy val api = WikitextApi(wiki, wiki.scripting, Limits.Default, () => Instant.now())

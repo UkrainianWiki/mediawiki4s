@@ -37,6 +37,22 @@ class ExpectedPagesSpec extends AnyFlatSpec with Matchers:
     toldBy("action" -> "expandtemplates", "title" -> "X", "prop" -> "wikitext", text) shouldBe
       Vector(PageTitle("X") -> called)
 
+  it should "not be told of a text without a call, whatever its page has" in:
+    toldBy(
+      "action" -> "expandtemplates",
+      "title" -> "X",
+      "prop" -> "wikitext",
+      "text" -> "a [[b]]"
+    ) shouldBe
+      empty
+    // one that calls no page may take something from Wikidata
+    toldBy(
+      "action" -> "expandtemplates",
+      "title" -> "X",
+      "prop" -> "wikitext",
+      "text" -> "{{lc:A}}"
+    ) shouldBe Vector(PageTitle("X") -> Vector.empty)
+
   it should "not be told of a text that is not rendered" in:
     toldBy(
       "action" -> "parse",
