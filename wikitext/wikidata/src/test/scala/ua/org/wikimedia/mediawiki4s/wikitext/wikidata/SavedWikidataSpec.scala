@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, Compared}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
@@ -43,7 +42,7 @@ object SavedWikidata:
 
   /** The settings of the wiki that answered. */
   val Settings: WikidataSettings =
-    WikidataSettings("ukwiki", 20, "https://wiki.example.org", "ExampleWiki")
+    WikidataSettings("ukwiki", 20, "https://wiki.example.org", "ExampleWiki", hasMaps = false)
 
   val source: EntitySource = EntitySource.of(entities, Settings.site)
 
@@ -70,16 +69,14 @@ class SavedWikidataSpec extends AnyFlatSpec with Matchers:
   /** Answers that we do not give, with the reason. */
   private val Others = Map(
     "label by language-29" -> "a label in another script of Chinese is converted",
-    "plain wrong snak-6" -> "a statement's own datatype is believed, where Wikibase asks its property"
+    "plain wrong snak-6" -> "a statement's own datatype is believed, where Wikibase asks its property",
+    "rich wrong snak-6" -> "the same"
   )
 
   private val byGroup =
     SavedWikidata.answers.pages.groupBy(_.page.id.replaceFirst("-\\d+$", ""))
 
-  /** The rich form of values, wikitext with links, is not here yet. */
-  private def isRich(group: String): Boolean = group.startsWith("rich ") || group == "text"
-
-  for group <- byGroup.keySet.filterNot(isRich).toVector.sorted do
+  for group <- byGroup.keySet.toVector.sorted do
     s"The pages $group" should "be as MediaWiki has them" in {
       val wrong = byGroup(group).flatMap: answer =>
         SavedWikidata.difference(answer).map(answer.page.id -> _)
@@ -90,20 +87,3 @@ class SavedWikidataSpec extends AnyFlatSpec with Matchers:
         _.replaceFirst("-\\d+$", "") == group
       )
     }
-
-  "A value in the rich form" should "never be given otherwise than MediaWiki gives it" in {
-    val waiting = Set[Kind](
-      Kind.NoFunction("statements"),
-      Kind.NoLuaFunction("mw.wikibase.formatValue"),
-      Kind.NoLuaFunction("mw.wikibase.formatValues"),
-      Kind.NoLuaFunction("mw.wikibase.entity:formatStatements")
-    )
-    val silent = byGroup.keySet
-      .filter(isRich)
-      .toVector
-      .flatMap(byGroup)
-      .filter: answer =>
-        val told = SavedWikidata.compared(answer).ours.problems.map(_.kind)
-        !told.exists(waiting) && SavedWikidata.difference(answer).isDefined
-    silent.map(_.page.id) shouldBe empty
-  }
