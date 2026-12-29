@@ -27,6 +27,9 @@ private[lua] final class ScriptRun(
 ) extends Scripts:
 
   private val meter = Meter(limits)
+
+  /** Parser functions are no modules: they work on when those have done all that they may. */
+  private val meterOfFunctions = Meter(limits)
   private val pages = ModulePages(
     page,
     (name, text) =>
@@ -89,9 +92,7 @@ private[lua] final class ScriptRun(
 
   def function(id: String, call: ExtensionCall): String =
     val onPage = having(id, _.parserFunctions)
-    try
-      meter.check()
-      onPage.parserFunction(id, call, ParserCalls(meter))
+    try onPage.parserFunction(id, call, ParserCalls(meterOfFunctions))
     catch
       case error: LuaError             => failed(messageOf(error.value))
       case error: LuaExtension.Stopped => failed(notice(error.key, error.values*))

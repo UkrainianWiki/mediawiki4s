@@ -5,11 +5,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
   * @param site
   *   what Wikidata calls the wiki, `ukwiki`
   * @param entitiesOfPage
-  *   how many entities the modules of one page may read whole; asking for a label is not reading
+  *   how many entities one page may read whole, by its modules and `{{#property:}}`; asking for a
+  *   label is not reading
   * @param repository
   *   where the wiki with the items is, `https://www.wikidata.org`
   * @param repositoryName
-  *   what it is called, for `{{WBREPONAME}}`
+  *   what it is called, for `{{WBREPONAME}}`, where the wiki has no message `wikibase-repo-name`
   */
 final case class WikidataSettings(
     site: String,

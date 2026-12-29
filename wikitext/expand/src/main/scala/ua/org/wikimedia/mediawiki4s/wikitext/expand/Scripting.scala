@@ -223,7 +223,7 @@ private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules
     s"$number ${inMonth(rules.time.formats("date").stripPrefix("j ").stripSuffix(" Y"), month)}"
 
   private def inMonth(format: String, month: Int): String =
-    time(format, f"2001-$month%02d-01", isLocal = false).getOrElse("")
+    time(format, s"2001-$month-01", isLocal = false).getOrElse("")
 
   /** `date` as `format` has it, or why it cannot be written. An empty one is the time of the
     * expansion.

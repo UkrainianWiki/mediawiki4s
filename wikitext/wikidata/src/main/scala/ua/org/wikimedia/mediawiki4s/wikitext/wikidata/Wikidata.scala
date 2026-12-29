@@ -13,8 +13,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
   * `source`. Which of them a page took, and what of each, is in what the page used
   * ([[ua.org.wikimedia.mediawiki4s.wikitext.expand.Used]]).
   *
-  * It gives data only: a module that has a value written as text is left as it is written, with a
-  * problem that names the function.
+  * Values are written as plain text only: what would have links in it (`{{#statements:}}`,
+  * `mw.wikibase.formatValue`) is left as it is written, with a problem that names the function.
   */
 final class Wikidata(source: EntitySource, settings: WikidataSettings) extends LuaExtension:
 
@@ -31,15 +31,18 @@ final class Wikidata(source: EntitySource, settings: WikidataSettings) extends L
         if library == Wikidata.Main then made.main else made.ofEntity
       override def parserFunction(id: String, call: ExtensionCall, calls: Calls): String =
         PropertyFunction(page, EntityReads(page, kept, calls), settings).plain(call)
-      override def variable(id: String): String = settings.repositoryName
+      override def variable(id: String): String =
+        page.site.messages.getOrElse(Wikidata.RepositoryName, settings.repositoryName)
 
 object Wikidata:
+
+  private val RepositoryName = "wikibase-repo-name"
 
   /** The messages of a wiki that these modules show, for
     * [[ua.org.wikimedia.mediawiki4s.wikitext.expand.ExpansionSite.messages]]; one that is not there
     * is in English.
     */
-  val MessageKeys: Vector[String] = ItemMessages.Keys
+  val MessageKeys: Vector[String] = ItemMessages.Keys :+ RepositoryName
 
   private val Main = library("mw.wikibase")
   private val OfEntity = library("mw.wikibase.entity")

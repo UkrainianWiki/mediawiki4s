@@ -89,6 +89,7 @@ class LuaExtensionSpec extends AnyFlatSpec with Matchers:
   private def page(text: String, lua: LuaModules = LuaModules().having(Example)): Expansion =
     val module = """return { count = function() return mw.example.count() end,
       stop = function() return mw.wikibase.x end,
+      loop = function() while true do end end,
       call = function(frame) return frame:callParserFunction('#property', {'P1', from = 'Q1'}) end }"""
     val pages = Map(PageTitle("Модуль:M") -> module, PageTitle("Шаблон:T") -> "<{{{1|}}}>")
     val site = saved.site.copy(syntax = WikiSyntax.of(saved.site.syntax.titles, words))
@@ -128,6 +129,14 @@ class LuaExtensionSpec extends AnyFlatSpec with Matchers:
     val done = page("{{#property:work}}", LuaModules(LuaLimits(1000, 10000000)).having(Example))
     done.text shouldBe "{{#property:work}}"
     done.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("luaWork"))
+  }
+
+  it should "work on after the modules have done all that they may" in {
+    val done = page(
+      "{{#invoke:M|loop}} {{#property:x}}",
+      LuaModules(LuaLimits(1000, 10000000)).having(Example)
+    )
+    done.text should (include("scribunto-error") and endWith(" x from none"))
   }
 
   it should "not be there without the extension" in {

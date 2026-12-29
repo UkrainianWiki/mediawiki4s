@@ -45,5 +45,10 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 - **Margins** of quantities are exact, as PHP with `bcmath` has them, which Wikimedia's wikis run.
 - **Units** are known by the addresses of Wikidata's items (`http://www.wikidata.org/entity/`), and the item `Q199` stands for none. Another address is shown as
   it is.
+- **Snaks that a module makes itself**, which no item has: a value without `value`, a unit that is a property or an empty text, a time with an hour and no day,
+  and an address with a value of another type may be shown where Wikibase refuses them, or the other way round.
+- **`{{#property:}}` works on** when the modules of the page have done all that they may, as there. It has as much work of its own.
+- **`{{WBREPONAME}}`** is the wiki's message `wikibase-repo-name`, which is one of `Wikidata.MessageKeys`, else `WikidataSettings.repositoryName`.
+- **Languages:** the texts are in the wiki's language, also on a page that is in another one.
 - **The category of pages with an unknown property** (`unresolved-property-category`) is not told, as no other category that MediaWiki keeps for its own
   checks.

@@ -110,6 +110,19 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
     ) and not include "WBREPONAME")
   }
 
+  "The name of the repository" should "be the wiki's own where it has one" in {
+    val lua = LuaModules().having(Wikidata(source, WikidataSettings.wikimedia("ukwiki")))
+    def name(messages: Map[String, String]): String =
+      val site = saved.site.copy(messages = saved.site.messages ++ messages)
+      val pages = PageCase("", "Сторінка", "", VectorMap.empty).source
+      Expander(site, pages, Limits.Default, lua)
+        .expand(PageTitle("Сторінка"), "{{WBREPONAME}}", saved.at)
+        .text
+    name(Map.empty) shouldBe "Wikidata"
+    name(Map("wikibase-repo-name" -> "Вікідані")) shouldBe "Вікідані"
+    Wikidata.MessageKeys should contain("wikibase-repo-name")
+  }
+
   "An item" should "be asked for and read once a page" in {
     val asked = AtomicInteger()
     val counted = new EntitySource:

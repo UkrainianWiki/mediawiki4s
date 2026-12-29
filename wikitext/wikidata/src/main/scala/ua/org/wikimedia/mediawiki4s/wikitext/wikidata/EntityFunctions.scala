@@ -228,12 +228,30 @@ private[wikidata] final class EntityFunctions(
   // Values as text
 
   private def snak(value: Php): Snak =
-    Snak.of(value).getOrElse(calls.stop("wikibase-error-deserialize-error"))
+    Snak.of(value).getOrElse(notASnak)
 
-  /** Snaks as an entity has them, by their properties. */
+  private def notASnak: Nothing = calls.stop("wikibase-error-deserialize-error")
+
+  /** Snaks as an entity has them, by their properties, or one after another; equal ones once
+    * (`SnakListDeserializer.php`).
+    */
   private def listed(all: Vector[Php]): String =
-    val snaks = all.headOption.fold(Vector.empty)(EntityTables.values).flatMap(EntityTables.values)
-    values.list(snaks.map(one => values.plain(snak(one))))
+    val snaks = all.headOption
+      .fold(Vector.empty)(EntityTables.entries)
+      .flatMap:
+        case (_: Long, one)                => Vector(one)
+        case (_, several @ Php.Entries(_)) => EntityTables.values(several)
+        case _                             => notASnak
+    values.list(
+      snaks
+        .map(one => one -> snak(one))
+        .distinctBy((one, _) => partsOf(one))
+        .map((_, read) => values.plain(read))
+    )
+
+  /** What makes a snak another one. */
+  private def partsOf(snak: Php): Vector[Option[Php]] =
+    Vector("property", "snaktype", "datavalue").map(EntityTables.field(snak, _))
 
   private def ofStatements(all: Vector[Php]): Php =
     val asked = textAt(all, 0).getOrElse("")
