@@ -210,6 +210,25 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     expansion.used.readsTime shouldBe false
   }
 
+  it should "not hold the page itself when a module reads its text" in {
+    val source = PageSource.of(
+      Map(
+        Expanding.Page -> "own",
+        PageTitle("Модуль:M") -> f("return mw.title.getCurrentTitle():getContent() or 'none'")
+      )
+    )
+    def expanded(text: String, source: PageSource) =
+      Expander(saved.site, source, Limits.Default, LuaModules())
+        .expand(Expanding.Page, text, saved.at)
+    val read = expanded("{{#invoke:M|f}}", source)
+    read.text shouldBe "own"
+    read.used.pages.keySet shouldBe Set(PageTitle("Модуль:M"))
+    read.used.readsItself shouldBe true
+    val called = expanded(s"{{#invoke:M|f}}{{:${Expanding.Page}}}", source)
+    called.used.pages.keySet shouldBe Set(PageTitle("Модуль:M"), Expanding.Page)
+    expanded("{{#invoke:N|f}}", source).used.readsItself shouldBe false
+  }
+
   "A module that asks for the time" should "make the page one that does" in {
     val expansion = expand("{{#invoke:M|f}}", f("return os.time()"))
     expansion.text shouldBe saved.at.getEpochSecond.toString

@@ -49,6 +49,7 @@ private[expand] final class Templates(
   /** The tables of Commons, by their names there: a page of the wiki may be called the same. */
   private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
   private val missingTables = mutable.Set.empty[TitleText]
+  private var readsItself = false // scalafix:ok DisableSyntax.var
 
   def used(readsTime: Boolean): Used =
     Used(
@@ -58,7 +59,8 @@ private[expand] final class Templates(
       notKnown.toSet,
       readsTime,
       tables.toMap,
-      missingTables.toSet
+      missingTables.toSet,
+      readsItself
     )
 
   /** Whether `title` is there, when that is known already: also of one that was put in. */
@@ -174,6 +176,16 @@ private[expand] final class Templates(
 
   /** The text of the page `title`, called `name`, a redirect's own too. */
   def source(title: Title, name: PageTitle): Option[String] = textOf(title, name)
+
+  /** The text of the page itself, called `name`, as the source has it: a page is no template of its
+    * own for that (`TitleLibrary::getContentInternal`).
+    */
+  def ownSource(name: PageTitle): Option[String] =
+    readsItself = true
+    answers.getOrElseUpdate(name, source.pages(Vector(name)).get(name)) match
+      case Some(PageAnswer.Found(text, _)) => Some(text)
+      case Some(PageAnswer.Missing)        => None
+      case None                            => notKnownTo(name)
 
   /** The page that `text` is only a redirect to. */
   def redirect(text: String): Option[Title] =
