@@ -1,0 +1,62 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.tools
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, PageCase}
+
+class SavedCasesSpec extends AnyFlatSpec with Matchers:
+
+  private def page(text: String, expanded: String, pages: (String, String)*): Answer =
+    Answer(PageCase("a-1", "Zz", text, pages.toMap), expanded, None, None)
+
+  private def counted(answers: Answer*): Vector[SavedCount] =
+    SavedCases.counted("made up", Answers.saved.copy(pages = answers.toVector))
+
+  "SavedCases" should "count a page for the one name that it calls" in {
+    counted(page("{{uc:b}}", "B"), page("a", "a"), page("{{uc:c}}", "D")) shouldBe
+      Vector(
+        SavedCount(
+          "made up",
+          "call",
+          "uc",
+          same = 1,
+          told = 0,
+          silent = Vector("a-1"),
+          Vector.empty
+        )
+      )
+  }
+
+  it should "take no other word of the wiki for a switch" in {
+    counted(page("{{uc:right праворуч}}", "RIGHT ПРАВОРУЧ")).map(_.name) shouldBe Vector("uc")
+    counted(page("{{uc:__NOTOC__}}", "")) shouldBe empty
+  }
+
+  it should "count one with two names for neither" in {
+    counted(page("{{uc:{{lc:b}}}}", "B")) shouldBe empty
+  }
+
+  it should "look into the templates that the page calls, and into no others" in {
+    counted(page("{{uc:{{A}}}}", "B", "Шаблон:A" -> "{{lc:b}}")) shouldBe empty
+    counted(page("{{uc:b}}", "B", "Шаблон:A" -> "{{lc:b}}")).map(_.name) shouldBe Vector("uc")
+  }
+
+  it should "tell a difference that we tell from a silent one" in {
+    counted(page("{{PAGESINCATEGORY:A}}", "x")) shouldBe
+      Vector(
+        SavedCount(
+          "made up",
+          "call",
+          "pagesincategory",
+          0,
+          told = 1,
+          Vector.empty,
+          Vector("NoFunction:pagesincategory")
+        )
+      )
+  }
+
+  it should "count hundreds of the pages that the modules' tests have" in {
+    SavedCases.all.map(one => one.same + one.told + one.silent.size).sum should be > 1000
+  }

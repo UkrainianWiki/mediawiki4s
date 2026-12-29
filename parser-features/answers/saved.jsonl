@@ -1,0 +1,73 @@
+{"from":"expansions","kind":"call","name":"!","same":4,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"=","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"anchorencode","same":27,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"defaultsort","same":17,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"displaytitle","same":3,"told":1,"silent":[],"problems":["NoFunction:displaytitle"]}
+{"from":"expansions","kind":"call","name":"expr","same":33,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"formatnum","same":140,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"fullpagename","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"fullurl","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"gender","same":21,"told":16,"silent":[],"problems":["NoFunction:gender"]}
+{"from":"expansions","kind":"call","name":"grammar","same":100,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"if","same":15,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"ifeq","same":6,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"iferror","same":3,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"ifexist","same":5,"told":1,"silent":[],"problems":["SpecialPage:Version"]}
+{"from":"expansions","kind":"call","name":"ifexpr","same":9,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"int","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"lc","same":7,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"lcfirst","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"localurl","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"namespace","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"ns","same":5,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"numberofarticles","same":0,"told":1,"silent":[],"problems":["NoVariable:numberofarticles"]}
+{"from":"expansions","kind":"call","name":"padleft","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"padright","same":4,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"pagename","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"pagenamee","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"plural","same":82,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"rel2abs","same":9,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"revisionid","same":0,"told":1,"silent":[],"problems":["NoVariable:revisionid"]}
+{"from":"expansions","kind":"call","name":"rootpagename","same":3,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"subpagename","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"subpagenamee","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"switch","same":20,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"tag","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"talkspace","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"time","same":37,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"timef","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"timefl","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"timel","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"titleparts","same":5,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"call","name":"uc","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions","kind":"tag","name":"ref","same":7,"told":0,"silent":[],"problems":[]}
+{"from":"expansions in English","kind":"call","name":"formatnum","same":133,"told":0,"silent":[],"problems":[]}
+{"from":"expansions in English","kind":"call","name":"gender","same":19,"told":16,"silent":[],"problems":["NoFunction:gender"]}
+{"from":"expansions in English","kind":"call","name":"grammar","same":99,"told":0,"silent":[],"problems":[]}
+{"from":"expansions in English","kind":"call","name":"plural","same":80,"told":0,"silent":[],"problems":[]}
+{"from":"expansions in English","kind":"call","name":"time","same":37,"told":0,"silent":[],"problems":[]}
+{"from":"expansions in English","kind":"call","name":"timef","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"expansions in English","kind":"call","name":"timefl","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"expansions in English","kind":"call","name":"timel","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"modules","kind":"call","name":"invoke","same":808,"told":16,"silent":["table-of-commons-88","table-of-commons-89"],"problems":["MessageNotKnown:x{{C}}","MessageNotKnown:zz-nothing","NoLanguage:en","NoLuaFunction:mw.language:formatDuration","NoLuaFunction:mw.title.new(id)","SpecialPage:Нема"]}
+{"from":"pages","kind":"call","name":"!","same":3,"told":0,"silent":[],"problems":[]}
+{"from":"pages","kind":"call","name":"defaultsort","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"pages","kind":"switch","name":"forcetoc","same":16,"told":0,"silent":[],"problems":[]}
+{"from":"pages","kind":"switch","name":"notoc","same":13,"told":0,"silent":[],"problems":[]}
+{"from":"pages","kind":"switch","name":"toc","same":14,"told":0,"silent":[],"problems":[]}
+{"from":"pages","kind":"tag","name":"nowiki","same":60,"told":0,"silent":[],"problems":[]}
+{"from":"pages","kind":"tag","name":"pre","same":38,"told":0,"silent":[],"problems":[]}
+{"from":"footnotes","kind":"tag","name":"ref","same":26,"told":0,"silent":[],"problems":[]}
+{"from":"footnotes","kind":"tag","name":"references","same":10,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"call","name":"!","same":3,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"switch","name":"notoc","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"switch","name":"toc","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"tag","name":"gallery","same":78,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"tag","name":"nowiki","same":6,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"tag","name":"ref","same":3,"told":0,"silent":[],"problems":[]}
+{"from":"styles","kind":"tag","name":"gallery","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"styles","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"styles","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"styles","kind":"tag","name":"templatestyles","same":158,"told":0,"silent":[],"problems":[]}

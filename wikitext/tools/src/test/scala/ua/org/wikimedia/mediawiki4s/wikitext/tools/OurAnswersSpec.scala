@@ -1,0 +1,97 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.tools
+
+import java.nio.file.{Files, Path}
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.MarkupWords
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
+
+class OurAnswersSpec extends AnyFlatSpec with Matchers:
+
+  private val ours = OurAnswers(
+    Answers.saved,
+    MarkupWords(
+      Set.empty,
+      Map("property" -> Set(MarkupWords.Word("#property", caseSensitive = false))),
+      Map.empty,
+      Map.empty,
+      Vector.empty
+    )
+  )
+
+  private def line(
+      name: String,
+      text: String,
+      given_ : ujson.Value,
+      as: String = "text",
+      kind: String = "call"
+  ): ujson.Value = ujson.Obj(
+    "id" -> "a-1",
+    "kind" -> kind,
+    "name" -> name,
+    "as" -> as,
+    "title" -> "Zz",
+    "text" -> text,
+    "pages" -> ujson.Obj("Шаблон:A" -> "b"),
+    "judged" -> (given_ != ujson.Null),
+    "given" -> given_
+  )
+
+  private def text(expanded: String, title: ujson.Value = ujson.Null) =
+    ujson.Obj("text" -> expanded, "defaultSort" -> ujson.Null, "displayTitle" -> title)
+
+  "OurAnswers" should "say of a case that agrees that it is the same" in {
+    ours.of(line("uc", "{{uc:{{A}}}}", text("B"))) shouldBe
+      ujson.Obj("id" -> "a-1", "same" -> true, "problems" -> ujson.Arr())
+  }
+
+  it should "give our answer where it is another" in {
+    ours.of(line("uc", "{{uc:b}}", text("C"))) shouldBe ujson.Obj(
+      "id" -> "a-1",
+      "same" -> false,
+      "given" -> text("B"),
+      "problems" -> ujson.Arr()
+    )
+  }
+
+  it should "compare what a page tells beside its text" in {
+    ours.of(line("displaytitle", "{{DISPLAYTITLE:zz}}", text("", "zz")))("same") shouldBe
+      ujson.True
+    ours.of(line("displaytitle", "{{DISPLAYTITLE:zz}}", text("")))("same") shouldBe ujson.False
+  }
+
+  it should "tell the problems, those of a name without a judge too" in {
+    val told = ours.of(line("pagesincategory", "{{PAGESINCATEGORY:A}}", text("x")))
+    told("problems") shouldBe ujson.Arr("NoFunction:pagesincategory")
+    ours.of(line("property", "{{#property:P1}}", ujson.Null)) shouldBe
+      ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr("NoFunction:property"))
+  }
+
+  it should "give the HTML of a page, and that with all that a skin adds" in {
+    val html = ujson.Obj("html" -> "<pre>a</pre>")
+    ours.of(line("pre", "<pre>a</pre>", html, "html", "tag"))("same") shouldBe ujson.True
+    val viewed = ours.of(line("notoc", "__NOTOC__", ujson.Obj(), "view", "switch"))
+    viewed("given") shouldBe ujson.Obj("html" -> "", "switches" -> ujson.Arr("notoc"))
+  }
+
+  it should "tell a case that throws, and go on" in {
+    val thrown = ours.of(line("uc", "{{uc:b}}", text("B"), as = "nothing"))
+    thrown("id") shouldBe ujson.Str("a-1")
+    thrown("failed").str should include("nothing")
+  }
+
+  private val folder = Path.of("parser-features")
+
+  Main
+    .written(folder)
+    .foreach: (file, lines) =>
+      s"The answers of $file" should "be those of today" in {
+        withClue("write them again: parser-features/README.md\n"):
+          Files.readString(folder.resolve(s"answers/$file")) == lines.mkString(
+            "",
+            "\n",
+            "\n"
+          ) shouldBe true
+      }
