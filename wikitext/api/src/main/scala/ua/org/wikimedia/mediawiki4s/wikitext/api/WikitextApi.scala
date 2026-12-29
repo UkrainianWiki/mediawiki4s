@@ -57,6 +57,18 @@ final class WikitextApi(
       made.fold(_ => Vector.empty, _.problems)
     )
 
+  /** The error `code`, told by `text`, in the form that the request with `params` asks for: for
+    * whoever puts this behind HTTP and has reasons of its own to refuse a request.
+    */
+  def refusal(params: Vector[(String, String)], code: String, text: String): ApiAnswer =
+    val read = Question.read(params)
+    val failure = ApiFailure(Main, code, ApiText("$1", text))
+    ApiAnswer(
+      answers.of(read, clock(), Vector.empty, Left(failure)),
+      Some(code),
+      Vector.empty
+    )
+
   /** Texts of the interface are here in no language but the wiki's. */
   private def inOwnLanguage(extras: Extras): Option[ApiWarning] =
     val own = wiki.site.general.lang

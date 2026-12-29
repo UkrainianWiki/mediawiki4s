@@ -146,9 +146,32 @@ lazy val wikitextApi = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+// The API above behind HTTP, for one wiki whose templates it asks for: a program to run.
+lazy val wikitextServer = project
+  .in(file("wikitext/server"))
+  .dependsOn(wikitextApi % "compile->compile;test->test", cli)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-server",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.wikitext.server.Main"),
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-wikitext-server.jar",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val wikitext = project
   .in(file("wikitext"))
-  .aggregate(wikitextCore, wikitextExpand, wikitextLua, wikitextHtml, wikitextApi)
+  .aggregate(
+    wikitextCore,
+    wikitextExpand,
+    wikitextLua,
+    wikitextHtml,
+    wikitextApi,
+    wikitextServer
+  )
   .settings(compatNotPublished, publish / skip := true)
 
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
