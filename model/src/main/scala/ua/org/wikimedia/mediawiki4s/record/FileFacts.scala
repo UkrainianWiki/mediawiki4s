@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.title.FileName
   * @param bytes
   *   its size
   * @param seconds
-  *   how long a sound or a video plays, 0 for any other file
+  *   how long a sound, a video or a moving picture (an animated GIF) plays, 0 for any other file
   * @param pageCount
   *   how many pages a file of pages has (PDF, DjVu, TIFF), `None` for any other
   * @param languages
