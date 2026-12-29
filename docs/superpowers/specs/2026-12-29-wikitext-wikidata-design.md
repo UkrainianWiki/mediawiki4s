@@ -89,8 +89,8 @@ much-used, large items. Wikidata's dump is 105 GB packed ([list](https://dumps.w
 
 A page's item comes from the wiki's `page_props` dump, which `dumps` reads already, or from the API.
 
-**6. Module.** `mediawiki4s-wikitext-wikidata` (`wikitext/wikidata`), so that a program without Wikidata does not carry it. It plugs into `Expander` and `LuaModules` through a port of each. The two sources stay outside it: the API's
-beside the binding in `ext-wikibase`'s users, the extract's in the group `dumps`.
+**6. Module.** `mediawiki4s-wikitext-wikidata` (`wikitext/wikidata`), so that a program without Wikidata does not carry it. It plugs into `Expander` and `LuaModules` through a port of each. The two sources stay outside it, so
+that it asks nobody: the one of the API on `ext-wikibase`, which has the binding, and the extract in the group `dumps`. Their places are fixed by the plans of steps 4 and 5.
 
 ## Approaches
 
