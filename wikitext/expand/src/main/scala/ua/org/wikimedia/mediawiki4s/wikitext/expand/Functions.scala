@@ -102,6 +102,7 @@ private[expand] object Functions:
   private val ById: Map[String, FunctionCall => Result] =
     Map[String, FunctionCall => Result](Invoke -> (call => Result.Text(call.script))) ++
       Conditions.ById ++ TagFunction.ById ++ Times.ById ++
+      CoordinatesFunction.ById ++
       Vector(
         Conditions.Plain,
         Paths.ById,

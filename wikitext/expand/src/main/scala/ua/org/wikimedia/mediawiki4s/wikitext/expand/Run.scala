@@ -75,7 +75,7 @@ private[expand] final class Run(
   // One thread runs one expansion.
   // scalafix:off DisableSyntax.var
   /** What the page has set for itself so far. */
-  var facts: Facts = Facts(None, None)
+  var facts: Facts = Facts(None, None, Places.None)
 
   /** Is told of the tags of the page. */
   private var tags: TagsOfPage = TagsOfPage.Ignored
@@ -110,6 +110,7 @@ private[expand] final class Run(
       pages.used(readsTime),
       facts.defaultSort,
       facts.displayTitle,
+      facts.places.all,
       pieces.toVector,
       marks.kept,
       pages.files,
@@ -333,11 +334,16 @@ private[expand] object Run:
 
   /** The English messages of the extensions whose tags are read or whose modules are here. */
   private val OfTags =
-    CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English ++ MapMessages.English
+    CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English ++ MapMessages.English ++
+      CoordinateMessages.English
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255
   private val MostKept = 10_000
 
   /** What a page sets for itself. */
-  final case class Facts(defaultSort: Option[String], displayTitle: Option[String])
+  final case class Facts(
+      defaultSort: Option[String],
+      displayTitle: Option[String],
+      places: Places
+  )

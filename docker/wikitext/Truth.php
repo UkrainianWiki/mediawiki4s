@@ -30,6 +30,8 @@
 //            the page uses
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
+//            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
+//            the page, the primary ones before the others, and "allCoordinates", how many it has
 //            With maps (`html`, `wikidata`) also "maps": the modules, the styles and the data that a
 //            browser is given for them
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
@@ -44,6 +46,7 @@
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
+use GeoData\CoordinatesOutput;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
@@ -232,6 +235,13 @@ class Truth extends Maintenance {
         'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
     ];
 
+    // How many coordinates of a page are written out.
+    private const COORDINATES = 10;
+    private const OF_COORDINATES = [
+        'geodata-bad-input', 'geodata-bad-latitude', 'geodata-bad-longitude',
+        'geodata-multiple-primary', 'geodata-limit-exceeded',
+    ];
+
     // The steps of the parser that `passes` runs, with `blocks` and `rules`.
     private const PASSES = [
         'tables' => 'handleTables', 'switches' => 'handleDoubleUnderscore',
@@ -405,7 +415,7 @@ class Truth extends Maintenance {
             if ($mode === 'expand') {
                 $expanded = $this->expanded($case);
                 $case['pages'] = (object)$case['pages'];
-                $this->write($this->json($case + $expanded));
+                $this->write($this->json(array_replace($case, $expanded)));
                 continue;
             }
             $id = $case['id'] ?? (string)$n;
@@ -609,7 +619,8 @@ class Truth extends Maintenance {
             'expanded' => $text,
             'defaultSort' => $output->getPageProperty('defaultsort'),
             'displayTitle' => $output->getPageProperty('displaytitle'),
-        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : []);
+        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : [])
+            + $this->coordinates($output);
     }
 
     private function hasItems() {
@@ -647,7 +658,24 @@ class Truth extends Maintenance {
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
             + ($hasItems ? ['usage' => $this->usage($output)] : [])
-            + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : []);
+            + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
+            + $this->coordinates($output);
+    }
+
+    private function hasCoordinates() {
+        return ExtensionRegistry::getInstance()->isLoaded('GeoData');
+    }
+
+    // The first coordinates of the page, the primary ones before the others, without what is null.
+    private function coordinates($output) {
+        if (!$this->hasCoordinates()) {
+            return [];
+        }
+        $all = CoordinatesOutput::getFromParserOutput($output)?->getAll() ?? [];
+        return ['coordinates' => array_map(
+            fn($one) => array_filter($one->getAsArray(), fn($value) => $value !== null),
+            array_slice($all, 0, self::COORDINATES)
+        ), 'allCoordinates' => count($all)];
     }
 
     private function hasMaps() {
@@ -952,7 +980,8 @@ class Truth extends Maintenance {
         $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
-            $this->hasMaps() ? self::OF_MAPS : []);
+            $this->hasMaps() ? self::OF_MAPS : [],
+            $this->hasCoordinates() ? self::OF_COORDINATES : []);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, Used}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Coordinates, Problem, Used}
 
 /** The HTML of a page and what the page tells beside it; an [[HtmlRenderer]] makes it. */
 final class Rendered private[html] (
@@ -37,7 +37,11 @@ final class Rendered private[html] (
       */
     val displayTitle: Option[String],
     /** The key by which categories sort the page, `{{DEFAULTSORT:…}}`. */
-    val defaultSort: Option[String]
+    val defaultSort: Option[String],
+    /** The places that the page tells of (`{{#coordinates:}}`), the primary one first, then the
+      * others in the order of the page. Nothing in the HTML has them.
+      */
+    val coordinates: Vector[Coordinates]
 ):
 
   /** What stands in the page's `<div class="mw-parser-output">`, without that. It has no contents

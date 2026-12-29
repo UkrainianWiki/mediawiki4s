@@ -65,6 +65,13 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
   private val byGroup =
     SavedModules.answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
 
+  "The modules that give coordinates" should "be as MediaWiki has them" in {
+    val wiki = Answers.savedCoordinates
+    val pages = wiki.pages.filter(_.page.id.startsWith("module-"))
+    pages should not be empty
+    pages.flatMap(SavedModules.difference(_, wiki)) shouldBe empty
+  }
+
   for group <- byGroup.keySet.toVector.sorted do
     s"The pages $group" should "be as MediaWiki has them" in {
       val wrong =
