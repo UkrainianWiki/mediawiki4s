@@ -6,7 +6,7 @@ import java.text.Normalizer
 import scala.collection.mutable
 import scala.util.matching.Regex
 
-import ua.org.wikimedia.mediawiki4s.title.TitleText
+import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
@@ -100,7 +100,7 @@ private[lua] final class DataFunctions(page: ScriptPage, exchange: Exchange):
       throw Unsupported(Kind.NoLuaFunction("mw.ext.data.get"))
     else
       Option.when(Table.findFirstIn(written).isDefined)(
-        TitleText(page.capitalised(written, "en"))
+        TitleText(FirstLetter.ofTitle(written, "en"))
       )
 
 private[lua] object DataFunctions:

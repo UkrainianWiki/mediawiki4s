@@ -275,7 +275,7 @@ What still differs, all of it in links, files, categories or sort keys (a page m
 | Kind | Whose | Pages |
 | --- | --- | ---: |
 | the page of `link=` of a file, `[[File:a.jpg\|link=b]]` | the parser's, by decision: it is a parameter of the file | 3,678 |
-| the first letter: `[[ა]]`, `[[ﬁ]]`, `[[ß]]` | `TitleCodec`'s: MediaWiki writes a title's first letter in title case, or leaves it; Java's upper case is another | 174 |
+| the first letter: `[[ა]]`, `[[ﬁ]]`, `[[ß]]` | `TitleCodec`'s: MediaWiki writes a title's first letter in title case, or leaves it; Java's upper case is another (mended since, but for `ß`) | 174 |
 | an IPv6 address of a user page, `[[User:2001:db8::a]]` | `TitleCodec`'s: MediaWiki writes it out in capitals | 22 |
 | a second `:` after an interwiki prefix, `[[meatball::a]]` | `TitleCodec`'s: MediaWiki drops it | 7 |
 | a link on a table's own line, or over two cells, `\| [[a\|\|b]]` | the parser's, until stage 3 | 74 |

@@ -178,7 +178,7 @@ To download: **83 GB**, of it 44 before pull request 4. The order is by size, wi
 | Hindi Wikipedia | combining letters |
 | Serbian Wikipedia | conversion between Cyrillic and Latin |
 | Turkish Wikipedia | dotted and dotless i |
-| Georgian Wikipedia | its capital letters: a title's first letter is a known gap of our `TitleCodec` |
+| Georgian Wikipedia | its capital letters: a title's first letter was a gap of our `TitleCodec`, since mended |
 | Crimean Tatar Wikipedia | the owner's wish; the letters of Turkish and conversion between Cyrillic and Latin on a very small wiki, whose [Kiwix file](../specs/2026-12-29-parser-features-design.md#3-how-a-cell-is-decided) can be compared too |
 | English Wikivoyage | maps and listings |
 | The other Wiktionaries | much Lua |

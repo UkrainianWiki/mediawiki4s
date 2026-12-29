@@ -67,6 +67,12 @@ class TablesSpec extends AnyFlatSpec with Matchers:
     done.used.tables shouldBe Map(TitleText("Numbers.tab") -> None)
   }
 
+  it should "be asked for by the title that Commons gives it" in {
+    val body = f("mw.ext.data.get('ßx.tab') return ''")
+    expand(Tables(body, Map("ßx.tab" -> Numbers))).used.tables shouldBe
+      Map(TitleText("ßx.tab") -> None)
+  }
+
   it should "be a problem when the source does not know about it" in {
     kinds("return tostring(mw.ext.data.get('Other.tab'))") shouldBe
       Vector(Kind.PageNotKnown(PageTitle("Data:Other.tab")))

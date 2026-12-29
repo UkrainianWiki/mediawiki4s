@@ -303,15 +303,17 @@ object CachedReads:
     * links decoded; 9 and 10 were numbers of all the kinds in another line of the program, so
     * `files` went on from 8 to 11. So did `works`, since a wiki is asked whether it has
     * ProofreadPage: before, one whose namespaces have other canonical names was taken for one
-    * without. Since 9 and 2 the edits of `tagged` and `allTagged` have ids of their own. What
-    * [[Citations]] takes for a source is a part of what the answers of `sourceChanges` mean.
+    * without. Since 9 and 2 the edits of `tagged` and `allTagged` have ids of their own. What Since
+    * 9, 2, 9, 14 and 12 the titles of `category`, `categorySizes`, `template`, `files` and `works`
+    * begin as the wiki writes them, in Georgian too. What [[Citations]] takes for a source is a
+    * part of what the answers of `sourceChanges` mean.
     */
   private[metrics] val Versions: Map[String, Int] = Map(
     "userPages" -> 1,
     "temporaryNames" -> 1,
-    "category" -> 8,
-    "categorySizes" -> 1,
-    "template" -> 8,
+    "category" -> 9,
+    "categorySizes" -> 2,
+    "template" -> 9,
     "linkedUsers" -> 8,
     "pageText" -> 8,
     "pages" -> 8,
@@ -319,14 +321,14 @@ object CachedReads:
     "begun" -> 8,
     "creators" -> 8,
     "edits" -> 8,
-    "files" -> 13,
+    "files" -> 14,
     "accounts" -> 8,
     "accountsById" -> 8,
     "editedIn" -> 8,
     "tagged" -> 9,
     "allTagged" -> 2,
     "sourceChanges" -> 1,
-    "works" -> 11,
+    "works" -> 12,
     "registeredGlobally" -> 8,
     "editedAnywhereBefore" -> 8,
     "hashtagTool" -> 8
