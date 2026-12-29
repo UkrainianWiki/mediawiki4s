@@ -265,6 +265,33 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "raise the first letter as a wiki does, and not where a wiki does not" in {
+    // As uk.wikipedia.org answered on 2026-12-29.
+    val written = Seq(
+      "აx" -> "აx",
+      "ßx" -> "ßx",
+      "ǆx" -> "ǅx",
+      "ﬁx" -> "Fix",
+      "ŉx" -> "ʼNx",
+      "ᾳx" -> "ᾼx",
+      "ix" -> "Ix",
+      "ıx" -> "Ix",
+      "їжак" -> "Їжак",
+      "𐐨x" -> "𐐀x"
+    )
+    written.foreach((asked, title) => codec.normalize(asked) shouldBe Right(title))
+  }
+
+  it should "raise it as the wiki's language does" in {
+    def of(language: String) = TitleCodec(site.copy(general = site.general.copy(lang = language)))
+    // As tr.wikipedia.org and az.wikipedia.org answered on 2026-12-29.
+    Seq("tr", "az").foreach: language =>
+      of(language).normalize("ix") shouldBe Right("İx")
+      of(language).normalize("ıx") shouldBe Right("Ix")
+      of(language).userName("ix").map(_.value) shouldBe Some("İx")
+    TitleCodec(Vector.empty).forLanguage("tr").normalize("ix") shouldBe Right("İx")
+  }
+
   private val localised = TitleCodec(
     Vector(
       ns(Namespace.Main, "", None, FirstLetter),

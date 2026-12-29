@@ -52,6 +52,12 @@ class SiteInfoFileSpec extends AnyFlatSpec with Matchers:
     codec.read("приклад").map(_.text) shouldBe Right(TitleText("Приклад"))
   }
 
+  it should "raise a title's first letter as the wiki's language does" in {
+    val turkish = String(Fixture, UTF_8).replace(""""lang": "uk"""", """"lang": "tr"""")
+    read(turkish).read("ix").map(_.text) shouldBe Right(TitleText("İx"))
+    read(Fixture).read("ix").map(_.text) shouldBe Right(TitleText("Ix"))
+  }
+
   it should "tell a file of another shape as damaged, naming it and quoting nothing" in {
     val shapes = Vector(
       "not json",

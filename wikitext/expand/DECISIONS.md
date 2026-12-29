@@ -106,9 +106,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 ## Names, addresses and the time
 
 - Upper and lower case follow Unicode's own rules, but for the first letter in `{{ucfirst:}}` and `{{lcfirst:}}` on the wikis of the languages for which
-  MediaWiki 1.47 has others: `tr`, `az`, `kaa` and those that take `tr`'s (`Languages`). `{{ucfirst:}}` was compared with PHP's on all 2,927 characters that
-  have another case. The first letter of a **title** is `TitleCodec`'s, which has no rule of a language (`i` is `I` in Turkish too) and differs for a few
-  letters (`ა`, `ǆ`, `ﬁ`).
+  MediaWiki 1.47 has others: `tr`, `az`, `kaa` and those that take `tr`'s (`FirstLetter` of `mediawiki4s-model`). `{{ucfirst:}}` was compared with PHP's on all 2,927 characters that
+  have another case. The first letter of a **title** goes by the same rule, but that `ß` stays as it is, as on all of
+  Wikimedia's wikis ([their setting](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/UcfirstOverrides.php)): a wiki without it writes `Ss`, and none tells which it does.
 - On a wiki whose language has variants (`sr`, `zh` and 13 more) MediaWiki looks for a page that is not there by its names in the other variants. The module does
   not: the page is taken for missing, and the problem `Variants` tells so.
 - The page of a user without an account is written with the address in one form, as in MediaWiki: `User:2001:db8::1` is `User:2001:DB8:0:0:0:0:0:1`.

@@ -2,14 +2,16 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.title.FirstLetter
+
 /** The functions that change a text's case or length, and the texts of the wiki's interface. */
 private[expand] object Texts:
 
   val ById: Map[String, PlainCall => Result] = Map(
     "lc" -> (call => Result.Text(Marks.around(call.first)(_.toLowerCase(Locale.ROOT)))),
     "uc" -> (call => Result.Text(Marks.around(call.first)(_.toUpperCase(Locale.ROOT)))),
-    "lcfirst" -> (call => Result.Text(Languages.uncapitalised(call.first, languageOf(call)))),
-    "ucfirst" -> (call => Result.Text(Languages.capitalised(call.first, languageOf(call)))),
+    "lcfirst" -> (call => Result.Text(FirstLetter.uncapitalised(call.first, languageOf(call)))),
+    "ucfirst" -> (call => Result.Text(FirstLetter.capitalised(call.first, languageOf(call)))),
     "padleft" -> (call => Result.Text(padding(call) + call.first)),
     "padright" -> (call => Result.Text(call.first + padding(call))),
     "int" -> message
@@ -39,7 +41,7 @@ private[expand] object Texts:
   private def message(call: PlainCall): Result =
     if call.first.isEmpty then Result.NotFound
     else
-      val key = Languages.uncapitalised(call.first.replace(' ', '_'), "")
+      val key = FirstLetter.uncapitalised(call.first.replace(' ', '_'), "")
       val text = call.run.site.messages
         .getOrElse(key, throw Unsupported(Problem.Kind.MessageNotKnown(key)))
       Result.Wikitext(Notices.filled(text, call.rest*))
