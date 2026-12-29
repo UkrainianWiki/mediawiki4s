@@ -9,10 +9,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, HtmlAttributes}
 /** Writes the wikitext of footnotes: their numbers in the page, their lists and what is wrong with
   * them. `page` has the wiki's own messages.
   */
-final private[html] class ReferenceTexts(page: TagPage, site: ExpansionSite):
+final private[html] class ReferenceTexts(page: TagPage, site: ExpansionSite, ownDigits: Boolean):
 
   private val protocols = Protocols(site.syntax.words.protocols)
-  private val decimal = LanguageRules.of(site.general.lang).fold(".")(_.decimal)
+  private val numerals = Numerals.of(site.general.lang, ownDigits)
 
   /** `value` as an attribute in wikitext has it (`Sanitizer::safeEncodeAttribute`). */
   def encoded(value: String): String = protocols.withCodes(InWikitext.in(value))
@@ -28,7 +28,8 @@ final private[html] class ReferenceTexts(page: TagPage, site: ExpansionSite):
   private def label(one: Reference): String =
     val number = one.number.getOrElse(0)
     val own = if one.group.isEmpty then None else groupLabels(one.group).lift(number - 1)
-    own.getOrElse(if one.group.isEmpty then number.toString else s"${one.group} $number")
+    val written = numerals.written(number.toString)
+    own.getOrElse(if one.group.isEmpty then written else s"${one.group} $written")
 
   private val labels = mutable.HashMap.empty[String, Vector[String]]
 
@@ -80,8 +81,9 @@ final private[html] class ReferenceTexts(page: TagPage, site: ExpansionSite):
 
   private def backlinks(one: Reference): String =
     val links = Vector.tabulate(one.uses): n =>
-      val number = s"${one.number.getOrElse("")}$decimal"
-      def numeric(index: Int) = number + padded(index, one.uses)
+      val number = one.number.fold("")(number => numerals.written(number.toString))
+      def numeric(index: Int) =
+        s"$number${numerals.decimal}${numerals.written(padded(index, one.uses))}"
       page.message(
         "cite_references_link_many_format",
         encoded(Anchors.id(backlink(one, n + 1))),
