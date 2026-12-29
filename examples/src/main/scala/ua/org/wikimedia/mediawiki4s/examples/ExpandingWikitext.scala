@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
 object ExpandingWikitext:
 
   def categories(): Unit =
-    import java.time.{Instant, ZoneId}
+    import java.time.Instant
     import ua.org.wikimedia.mediawiki4s.Wiki
     import ua.org.wikimedia.mediawiki4s.title.PageTitle
     import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
@@ -19,7 +19,7 @@ object ExpandingWikitext:
 
     val wiki = Wiki("en.wikipedia.org")
     val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-    val live = LiveWiki(wiki, commons, ZoneId.of("UTC"))
+    val live = LiveWiki(wiki, commons)
     val expander = Expander(live.site, live.source)
 
     val title = PageTitle("Example")

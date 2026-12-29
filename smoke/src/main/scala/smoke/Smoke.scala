@@ -198,7 +198,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
     wikiid = "example",
     maxuploadsize = None,
     minuploadchunksize = 1024,
-    miserMode = false
+    miserMode = false,
+    timezone = "UTC"
   )
   val modulesOf = NamespaceInfo(Namespace(828), "Module", None, NamespaceInfo.Case.FirstLetter)
   val words = WikiSyntax.wikimedia(TitleCodec(Vector(modulesOf)))

@@ -27,7 +27,6 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, St
 final class LiveWiki private (
     wiki: Wiki[Identity],
     commons: Wiki[Identity],
-    zone: ZoneId,
     clock: () => Instant
 ) extends ServedWiki:
 
@@ -39,7 +38,7 @@ final class LiveWiki private (
       info.general,
       WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords),
       messages(),
-      zone,
+      ZoneId.of(info.general.timezone),
       Some(info.interwikiMap)
     )
 
@@ -137,18 +136,15 @@ object LiveWiki:
   /** How long what a wiki told of templates, links and files is used again. */
   val KeptFor: Duration = Duration.ofMinutes(5)
 
-  /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`); `zone`
-    * is the wiki's time zone, which it does not tell by a name.
-    */
-  def apply(wiki: Wiki[Identity], commons: Wiki[Identity], zone: ZoneId): LiveWiki =
-    at(wiki, commons, zone, () => Instant.now())
+  /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`). */
+  def apply(wiki: Wiki[Identity], commons: Wiki[Identity]): LiveWiki =
+    at(wiki, commons, () => Instant.now())
 
   private[api] def at(
       wiki: Wiki[Identity],
       commons: Wiki[Identity],
-      zone: ZoneId,
       clock: () => Instant
-  ): LiveWiki = new LiveWiki(wiki, commons, zone, clock)
+  ): LiveWiki = new LiveWiki(wiki, commons, clock)
 
   /** The most messages that a request without a login may ask for. */
   private val MessagesAtOnce = 50

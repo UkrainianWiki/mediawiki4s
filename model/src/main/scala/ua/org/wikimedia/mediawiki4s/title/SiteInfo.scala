@@ -19,7 +19,8 @@ object SiteInfo:
     * (REL1_35 to master), so they are plain. `maxuploadsize` is written always too, but
     * `UploadBase::getMaxUploadSize` returns `$wgMaxUploadSize['*']` when that setting is an array,
     * which is null for an array without `'*'`: so it is an `Option`, `None` for null. In
-    * `miserMode` the wiki spares its database, as Wikimedia's do.
+    * `miserMode` the wiki spares its database, as Wikimedia's do; `timezone` is the name of its
+    * zone, `Europe/Kyiv` or `UTC`.
     */
   final case class General(
       sitename: String,
@@ -34,7 +35,8 @@ object SiteInfo:
       wikiid: String,
       maxuploadsize: Option[Long],
       minuploadchunksize: Long,
-      miserMode: Boolean
+      miserMode: Boolean,
+      timezone: String
   ):
     /** `MediaWiki 1.43.0` gives `(1, 43)`; a generator in another form gives `None`. */
     def mediaWikiVersion: Option[(Int, Int)] =

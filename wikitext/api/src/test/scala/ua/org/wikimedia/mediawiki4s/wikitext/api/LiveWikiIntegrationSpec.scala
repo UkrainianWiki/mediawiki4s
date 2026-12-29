@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
-import java.time.{Instant, ZoneId}
+import java.time.Instant
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +18,7 @@ class LiveWikiIntegrationSpec extends AnyFlatSpec with Matchers:
   "A live wiki" should "give what a text needs to be answered as the wiki does" taggedAs
     Integration in {
       val wiki = Wiki("en.wikipedia.org")
-      val live = LiveWiki(wiki, Wiki("commons.wikimedia.org"), ZoneId.of("UTC"))
+      val live = LiveWiki(wiki, Wiki("commons.wikimedia.org"))
       val api = WikitextApi(live, LuaModules(), Limits.Default, () => Instant.now())
       val asked = Vector(
         "action" -> "parse",

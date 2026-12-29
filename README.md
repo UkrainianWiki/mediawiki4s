@@ -266,7 +266,7 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 `mediawiki4s-wikitext-expand` fills in the templates of a page as MediaWiki 1.47 does it, with its parser functions (`#if`, `#switch`, `#expr`, `padleft`, `fullurl` and so on), without asking the wiki to: the templates come from a `PageSource`. That is a map of texts (`PageSource.of`), one of your own over a dump or a database or, as here, the wiki itself: `LiveWiki`, of `mediawiki4s-wikitext-api`, asks it for templates, links and files and keeps what it was told for 5 minutes. A source is asked for each template at every page, one after another, so let one of your own keep its answers; for many pages take the templates from a dump. Use one `Expander` for all pages of a wiki: it keeps the templates that it has taken apart. This finds the categories of a page with those that its templates add:
 
 ```scala
-import java.time.{Instant, ZoneId}
+import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
@@ -274,7 +274,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expander
 
 val wiki = Wiki("en.wikipedia.org")
 val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-val live = LiveWiki(wiki, commons, ZoneId.of("UTC"))
+val live = LiveWiki(wiki, commons)
 val expander = Expander(live.site, live.source)
 
 val title = PageTitle("Example")

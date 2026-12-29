@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
-import java.time.{Instant, ZoneId}
+import java.time.Instant
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -134,7 +134,6 @@ private object LiveWikiSpec:
     val live: LiveWiki = LiveWiki.at(
       Wiki(TestWiki.config, own),
       Wiki(TestWiki.config, commons),
-      ZoneId.of("UTC"),
       () => now
     )
     def isWhole(): Unit = own.assertExhausted()
