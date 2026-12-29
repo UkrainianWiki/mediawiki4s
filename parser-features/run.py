@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Asks another parser our cases and compares its answers with MediaWiki's.
 
-run.py {parser}                  builds its image, asks it all cases, writes results/{parser}-{version}.tsv
+run.py {parser}                  builds its image, asks it all cases and writes
+                                 results/{parser}-{version}.tsv
 run.py {parser} --cases {set}    asks one set of cases alone, and writes no result
 run.py {parser} --only {id}      asks one case, and prints its answer beside MediaWiki's
 
@@ -24,7 +25,7 @@ import time
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from make import COUNTED, MEDIAWIKI, is_lacked, is_left, lines, once  # noqa: E402
+from common import COUNTED, MEDIAWIKI, is_lacked, is_left, lines, once  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 ANSWERS = HERE / "answers"
@@ -243,11 +244,18 @@ def digest(case):
     return hashlib.sha256(json.dumps(asked).encode("ascii")).hexdigest()[:8]
 
 
+def is_told_lacked(name, answer):
+    """Whether the parser says that it lacks `name`, or what `name` cannot do without: a module
+    asks for an item, so a parser without `#invoke` has no `mw.wikibase`."""
+    needed = {name, "invoke"} if name == "mw.wikibase" else {name}
+    return not needed.isdisjoint(answer.get("lacks", []))
+
+
 def result(cases, answers):
     """The lines of results/{parser}-{version}.tsv: no answers, only what became of them."""
     return ["id\tcase\tstate\tlacks", *(
         "\t".join([case["id"], digest(case), state_of(case, answer),
-                   "yes" if case["name"] in answer.get("lacks", []) else ""])
+                   "yes" if is_told_lacked(case["name"], answer) else ""])
         for case in cases for answer in [answers[case["id"]]])]
 
 
@@ -387,7 +395,8 @@ def main(arguments):
     if "--cases" in asked:
         sets = {asked["--cases"]: sets[asked["--cases"]]}
     if "--only" in asked:
-        sets = {name: some._replace(cases=[one for one in some.cases if one["id"] == asked["--only"]])
+        sets = {name: some._replace(
+                    cases=[one for one in some.cases if one["id"] == asked["--only"]])
                 for name, some in sets.items()}
         sets = {name: some for name, some in sets.items() if some.cases}
     for part in ("logs", "answers"):

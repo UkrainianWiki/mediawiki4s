@@ -178,6 +178,12 @@ class Addresses(unittest.TestCase):
 
 
 class Results(unittest.TestCase):
+    def test_who_lacks_modules_lacks_their_items_too(self):
+        some = [case(1, name="mw.wikibase"), case(2, name="lc")]
+        answers = {one["id"]: {"id": one["id"], "text": "x", "lacks": ["invoke"]} for one in some}
+        lines = run.result(some, answers)[1:]
+        self.assertEqual(["yes", ""], [line.split("\t")[3] for line in lines])
+
     def test_a_line_a_case(self):
         cases = [case(1), case(2, name="tag")]
         answers = {"a-1": {"id": "a-1", "text": "B"},

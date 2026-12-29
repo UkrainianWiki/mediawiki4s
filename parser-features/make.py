@@ -11,27 +11,21 @@ import collections
 import csv
 import json
 import pathlib
-import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import expansion  # noqa: E402
 import use  # noqa: E402
+from common import (  # noqa: E402
+    COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, SAYS_SO, YES, Refused, cell,
+    code, compared, is_lacked, is_left, lines, once, table)
+from run import PARSERS as OTHER_PARSERS, RESULTS, case_sets  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
 ANSWERS = HERE / "answers"
-MEDIAWIKI = "mediawiki-1.47.jsonl"
 PARSERS = "parsers-1.47.jsonl"
-
-# With fewer cases nothing is said of a name.
-FEWEST_CASES = 3
-
-# The languages of our rules: their cases count for the state of a name.
-COUNTED = ("uk", "en")
-
-YES, PARTLY, NO = "yes", "partly", "no"
-SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
 
 KINDS = {"tag": "tag", "call": "function or variable", "switch": "switch", "library": "Lua library"}
 
@@ -42,15 +36,6 @@ MOST_USED = 5
 NO_CASE = "none yet"
 
 
-class Refused(Exception):
-    """The files do not fit together."""
-
-
-def lines(path):
-    with open(path, encoding="utf-8") as file:
-        return [json.loads(line) for line in file]
-
-
 def table_of(path):
     """The rows of a TSV below its heading."""
     with open(path, encoding="utf-8", newline="") as file:
@@ -59,15 +44,6 @@ def table_of(path):
 
 def problems_in(answers):
     return sorted({problem for answer in answers for problem in answer.get("problems", [])})
-
-
-# The problems that name what we lack; the others tell of a language, a message, another wiki.
-LACKS = ("NoFunction", "NoVariable", "NoTag")
-
-
-def is_lacked(answer, name):
-    """Whether we tell with `answer` that we lack `name` itself."""
-    return any(f"{kind}:{name}" in answer.get("problems", []) for kind in LACKS)
 
 
 def is_right(answer, name):
@@ -89,15 +65,6 @@ def counted(judged):
     it does not run the name, does so only when we differ."""
     return [answer for case, answer in judged
             if case["judged"] and not (case.get("control") and answer.get("same"))]
-
-
-def is_left(case):
-    """Whether MediaWiki left every call of the case: as it was written, or as a link to a template
-    that is not there."""
-    calls = case["text"].count("{{")
-    given, links = re.subn(r"\[\[:[^\[\]:]+:[^\[\]]*\]\]", "", case["given"]["text"])
-    return calls > 0 and links + given.count("{{") == calls and (
-        given == "" or (given.startswith("{{") and given in case["text"]))
 
 
 def check(file, cases, answers, names):
@@ -135,20 +102,6 @@ def notes_of(rows, names, others=()):
         raise Refused(f"a note of a name that no wiki has, or of a page that is right: "
                       f"{unknown[0]}")
     return notes
-
-
-def compared(same, cases):
-    return YES if same == cases else PARTLY if same else NO
-
-
-def once(answers):
-    """The answers by their ids, each there once."""
-    by_id = {}
-    for answer in answers:
-        if answer["id"] in by_id:
-            raise Refused(f"an answer to {answer['id']} is there twice")
-        by_id[answer["id"]] = answer
-    return by_id
 
 
 def answered(cases, ours):
@@ -253,20 +206,6 @@ def languages(cases, ours):
                 "silent": [answer["id"] for answer in answers if is_silent(answer, name)],
             }
     return dict(found)
-
-
-def cell(text):
-    return str(text).replace("|", "\\|")
-
-
-def code(name):
-    return f"`{cell(name)}`"
-
-
-def table(heads, rows):
-    def line(cells):
-        return "| " + " | ".join(cells) + " |"
-    return "\n".join([line(heads), line(["---"] * len(heads)), *map(line, rows)])
 
 
 def short(found):
@@ -483,7 +422,7 @@ def checked(rows):
     ]
 
 
-def page(rows, of_lua, by_language, about, others, notes, counts):
+def page(rows, of_lua, by_language, about, others, notes, counts, beside):
     number = collections.Counter(row["state"] for row in rows)
     silent = [row for row in [*rows, *of_lua] if row["silent"]]
     staying = [row for row in rows if row["stays"]]
@@ -541,6 +480,8 @@ def page(rows, of_lua, by_language, about, others, notes, counts):
             ["not measured", str(number[NOT_MEASURED]),
              f"no judge and we tell nothing, or fewer than {FEWEST_CASES} cases"],
         ]),
+        "[Other parsers](#other-parsers) are asked the same cases of functions, variables, Lua and "
+        "Wikidata.",
         "**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that "
         "differ are told (`Problem`), so a caller knows of them.",
         "What the page does not say is that a name is "
@@ -612,6 +553,8 @@ def page(rows, of_lua, by_language, about, others, notes, counts):
         table(["Name", *codes], [
             [code(name), *(short(of[language]).replace("partly ", "") if language in of else "–"
                            for language in codes)] for name, of in by_language.items()]),
+        "## Other parsers",
+        *beside,
         "## All names",
     ]
     for group, some in groups.items():
@@ -693,13 +636,24 @@ def documents():
         "wikis_have": sorted(set(wikis)),
     }
     notes = notes_of(table_of(HERE / "notes.tsv"), [*names, *of_lua], others)
+    asked_of_all = [case for some in case_sets().values() for case in some.cases]
+    parsers = [expansion.ours(asked_of_all),
+               *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all)]
+    expanded = expansion.rows(
+        asked_of_all, {row["name"]: row["group"] for row in names if row["kind"] == "call"},
+        table_of(HERE / "groups.tsv"), parsers)
     told = {**about, "names": rows, "libraries": of_lua, "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [
                 {"kind": kind, "name": name, **used}
                 for (kind, name), used in count["names"].items()]}
-                for wiki, count in counts.items()}}
+                for wiki, count in counts.items()},
+            "parsers": [{key: value for key, value in parser.items() if key != "cells"}
+                        for parser in parsers],
+            "expansion": expanded}
     return {
-        "parser-features.md": page(rows, of_lua, by_language, about, others, notes, counts),
+        "parser-features.md": page(rows, of_lua, by_language, about, others, notes, counts,
+                                   [*expansion.INTRODUCTION,
+                                    *expansion.section(expanded, parsers)]),
         "parser-features.json": one_a_line(told),
     }
 

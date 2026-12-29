@@ -20,6 +20,10 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
+| `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
+| `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
+| `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-29-parser-adapters/` | `run.py` |
+| `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
 | `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
 
@@ -47,7 +51,11 @@ sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/make.py
 ```
 
-`make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has.
+`make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has. So it does with the result of another parser: after a change of a case with an expanded text, each is asked again (Docker; [how](parsers/README.md)):
+
+```bash
+python3 -I parser-features/run.py {parser}
+```
 
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
 

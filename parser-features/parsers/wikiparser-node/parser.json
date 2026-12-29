@@ -10,7 +10,8 @@
   ],
   "notes": [
     "By its README it is best fit for reading, changing and checking the tree of a page. The cases ask its `Token.expand`, which puts templates in and works out a part of the functions. A program can add others by `Parser.setFunctionHook`; none was added.",
-    "One that it does not work out stays in the text as it is written. It counts as said to be lacking when the parser's own code gives the error \"Unsupported magic word\" for its name."
+    "The numbers of the wiki (articles, edits, users, pages in a category) are always 0 in it.",
+    "A function that it does not work out stays in the text as it is written. It counts as said to be lacking when the parser's own code gives the error \"Unsupported magic word\" for its name."
   ],
   "not_aim": []
 }

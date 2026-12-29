@@ -14,7 +14,13 @@ python3 -I parser-features/run.py {parser} --only {id}        # one case, its an
 - Where it fails itself, it says so (`failed`), never with an empty text.
 - What the parser was told, and what it could not be told, is in `parser.json` and comes out on the page.
 - The parser runs in a container without network and without any folder of the computer, on a disk that it cannot write to but for `/tmp`, with 2 GB of memory and no privileges. Its version, those of its dependencies and the base image are pinned.
-- The clock stands where it stood for MediaWiki: 2026-01-02 03:04:05 UTC, in a container by `libfaketime`.
+- The clock stands where it stood for MediaWiki: 2026-01-02 03:04:05 UTC, by `libfaketime` or, where a parser has a setting for it, by that.
+
+## `parser.json`
+
+`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it.
+
+A rule for all, not of one parser: who lacks `#invoke` lacks `mw.wikibase` too.
 
 ## The protocol
 
