@@ -151,6 +151,9 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** The name of `title` without its namespace, as it stands in an address. */
   def partialAddress(title: Title): String = Urls.ofPage(title.text.value)
 
+  /** Whether the wiki that `prefix` leads to is of the same group as this one. */
+  def isLocal(prefix: String): Boolean = run.site.otherWiki(prefix).local
+
   /** Whether `title` is a page. Who asks counts it by [[expensive]]. */
   def exists(title: Title): Boolean = run.isPage(title)
 

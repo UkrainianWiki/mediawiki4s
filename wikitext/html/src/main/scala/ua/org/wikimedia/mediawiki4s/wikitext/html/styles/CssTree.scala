@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.styles
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes.lowered
 
 /** A token, or what stands in brackets or in a function, with its own parts. */
 private[styles] enum CssPart:

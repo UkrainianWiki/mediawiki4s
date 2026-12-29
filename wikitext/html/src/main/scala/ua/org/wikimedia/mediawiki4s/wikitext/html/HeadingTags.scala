@@ -6,7 +6,8 @@ import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Escaping
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tidy.{Element, Tidy}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, Attributes, HtmlAttributes}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Element, Tidy}
 
 /** Writes the headings of a page whose tags are repaired as a reader gets them: one that was
   * wikitext in a `<div>`, with the place of its link for editing after it, one that was HTML with a

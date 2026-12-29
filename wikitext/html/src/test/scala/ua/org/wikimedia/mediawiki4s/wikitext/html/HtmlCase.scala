@@ -55,6 +55,11 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
       HtmlRenderer
     ]
 
+  /** A wiki that tells the names of its special pages needs no address of its page for uploads. */
+  private val files =
+    if wiki.site.specialPages.isEmpty then HtmlCases.Files
+    else HtmlCases.Files.copy(uploadPage = None)
+
   /** With Cite's own settings. */
   def ours(page: PageCase, hasMagicLinks: Boolean): Rendered =
     ours(page, hasMagicLinks, ReferenceRules.Default, StyleRules.Default)
@@ -80,7 +85,7 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
           wiki.site,
-          PageRules(rules, references, HtmlCases.Files, styles, maps),
+          PageRules(rules, references, files, styles, maps),
           page.source(wiki.site.syntax),
           Limits.Default,
           LuaModules()
@@ -176,6 +181,9 @@ object HtmlCases:
 
   /** Those of an English wiki. */
   lazy val englishMaps: HtmlCases = savedIn("html/maps-en.jsonl")
+
+  /** Pages with links to special pages, in a wiki that tells their names. */
+  lazy val specialPages: HtmlCases = savedIn("html/special-pages.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))

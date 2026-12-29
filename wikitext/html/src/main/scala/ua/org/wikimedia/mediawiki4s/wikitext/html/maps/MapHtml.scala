@@ -2,8 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.maps
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, SiteInfo}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PhpNumber, Urls}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, HtmlAttributes, MapRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.MapRules
 
 /** Writes the maps of the page `title` (`MapFrameAttributeGenerator`, `MapLinkAttributeGenerator`).
   *

@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.maps
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, PhpNumber, Tag, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.MapError.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attributes, Direction, MapRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{Direction, MapRules}
 
 /** What the attributes of a map ask for.
   *

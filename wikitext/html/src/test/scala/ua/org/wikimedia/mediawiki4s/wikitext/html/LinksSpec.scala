@@ -5,7 +5,8 @@ import scala.collection.mutable
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.{FileName, LinkRules, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind.*
 
@@ -85,6 +86,30 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     page.html should include(">a</a>")
     page.html should not include "class="
     kinds(page) shouldBe Vector(SpecialPage("Version"))
+  }
+
+  it should "have the wiki's name whichever name it is written by, and ask for nothing" in {
+    val source = Knowing()
+    val pages = SpecialPages(Vector(SpecialPages.Page("Version", Vector("Версія", "Про"))), "uk")
+    val named = wiki.site.copy(specialPages = Some(pages))
+    val page = rendered("[[Special:version|a]] [[Спеціальна:Про|b]] [[Special:Про]]", source, named)
+    page.html.split("title=\"Спеціальна:Версія\"", -1).length - 1 shouldBe 3
+    page.html should include(">Special:Про</a>")
+    kinds(page) shouldBe empty
+    source.asked shouldBe empty
+    page.links shouldBe empty
+  }
+
+  it should "be a problem when a picture leads to it and the wiki does not list it" in {
+    val facts = FileFacts(FileName("A.svg"), "local", 10, 8, "image/svg+xml", 1, 0, None, Set.empty)
+    val nothing = PageSource.of(Map.empty)
+    val source = new PageSource:
+      export nothing.{exist, pages}
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+        names.map(_ -> FileAnswer.Found(facts)).toMap
+    val one = "File:A.svg|link=Special:Nosuch page"
+    for text <- Vector(s"[[$one]]", s"<gallery>\n$one\n</gallery>") do
+      kinds(rendered(text, source)) shouldBe Vector(SpecialPage("Nosuch page"))
   }
 
   "A link to the page of a file" should "be blue for a file that has no page here" in {

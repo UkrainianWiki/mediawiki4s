@@ -3,8 +3,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import java.util.IdentityHashMap
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.TagFilter
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapHtml, MapIds, PageMap}
@@ -64,13 +65,13 @@ final private[html] class FirstSteps(
       external.read,
       marks.item
     )
-  private val free = FreeLinks(protocols, web, site, rules.links.magicLinks)
+  private val free = FreeLinks(protocols, web, titles, site, rules.links.magicLinks)
 
   private val maps = rules.maps.map(MapHtml(_, site.general, title, revision))
   private val idsOfMaps = MapIds()
 
   private val htmlOfMade = IdentityHashMap[Made, String]
-  private val unknownFiles = IdentityHashMap[Made, Vector[FileName]]
+  private val problemsOfMade = IdentityHashMap[Made, Vector[Problem.Kind]]
 
   /** Asks at once about the files that `text` and what the tags have made seem to show. */
   def askForFiles(text: String, made: Vector[Made]): Unit =
@@ -105,10 +106,9 @@ final private[html] class FirstSteps(
       .partsOf(tag)
       .getOrElse(Vector.empty)
       .flatMap:
-        case Part.Of(made) => Option(unknownFiles.get(made)).getOrElse(Vector.empty)
+        case Part.Of(made) => Option(problemsOfMade.get(made)).getOrElse(Vector.empty)
         case Part.Html(_)  => Vector.empty
       .distinct
-      .map(Problem.Kind.NoFile(_))
 
   /** Reads the page's own text, after the texts `before` that its tags have made. */
   def page(expansion: Expansion, before: Vector[HalfParsed]): HalfParsed =
@@ -135,7 +135,8 @@ final private[html] class FirstSteps(
         case gallery: Gallery =>
           val (html, unknown) = galleries.html(gallery, htmlOf(_: Made))
           htmlOfMade.put(gallery, html): Unit
-          unknownFiles.put(gallery, unknown): Unit
+          val problems = unknown.map(Problem.Kind.NoFile(_)) ++ holders.takeNotListed()
+          problemsOfMade.put(gallery, problems): Unit
           before
         case map: PageMap =>
           val words = htmlOf(Vector(map.words))

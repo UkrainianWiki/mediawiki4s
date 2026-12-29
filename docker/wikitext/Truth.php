@@ -940,7 +940,7 @@ class Truth extends Maintenance {
 
     private function expandSite() {
         $parts = ['general', 'namespaces', 'namespacealiases', 'interwikimap', 'functionhooks',
-            'variables', 'protocols', 'magicwords'];
+            'variables', 'protocols', 'magicwords', 'specialpagealiases'];
         $api = new ApiMain(new FauxRequest([
             'action' => 'query', 'meta' => 'siteinfo', 'siprop' => implode('|', $parts),
         ]));

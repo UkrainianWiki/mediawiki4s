@@ -3,6 +3,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import java.util.regex.Pattern
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
+  Attribute,
+  AttributeFilter,
+  Attributes,
+  HtmlAttributes
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery
@@ -28,7 +34,7 @@ final private[html] class PageTags(
     page.source
   )
   private val texts = ReferenceTexts(page, site, rules.ownDigits)
-  private val titles = Titles(site.syntax.titles)
+  private val titles = Titles.of(site)
   private val styles = TemplateStyles(page, titles, sheets)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
 

@@ -5,6 +5,7 @@ import java.time.Instant
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.TitleTags
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
 
 import Problem.Kind
@@ -36,6 +37,9 @@ private[expand] final class Run(
 
   /** The protocols of the wiki's addresses. */
   lazy val protocols: Protocols = Protocols(site.syntax.words.protocols)
+
+  /** Reads the titles that the page gives itself. */
+  lazy val titleTags: TitleTags = TitleTags(site.syntax.words.protocols)
 
   /** The rules of the language that the page is written in. */
   lazy val language: LanguageRules =
@@ -115,7 +119,7 @@ private[expand] final class Run(
   /** Whether `title` is a page, for `#ifexist`. */
   def isThere(title: Title): Boolean =
     if title.interwiki.isDefined || title.text.value.isEmpty then false
-    else if title.ns == Namespace.Special then throw Unsupported(Kind.SpecialPage(title.text.value))
+    else if title.ns == Namespace.Special then isSpecialPage(title)
     else if title.ns == Namespace.Media then mayAsk() && pages.askForFile(title)
     else
       pages.known(title) match
@@ -125,9 +129,13 @@ private[expand] final class Run(
   /** Whether `title` is a page, a question that is counted elsewhere. */
   def isPage(title: Title): Boolean =
     if title.interwiki.isDefined || title.text.value.isEmpty then false
-    else if title.ns.value < Namespace.Main.value then
-      throw Unsupported(Kind.SpecialPage(title.text.value))
+    else if title.ns.value < Namespace.Main.value then isSpecialPage(title)
     else found(title, pages.known(title).getOrElse(pages.ask(title)))
+
+  /** One that the wiki does not list may still be there. */
+  private def isSpecialPage(title: Title): Boolean =
+    site.specialPage(title).isDefined ||
+      (throw Unsupported(Kind.SpecialPage(title.text.value)))
 
   private def found(title: Title, isThere: Boolean): Boolean =
     if !isThere then missing(titles.pageTitle(title))

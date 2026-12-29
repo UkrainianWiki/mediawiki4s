@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.cite
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.ReferenceTexts.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, HtmlAttributes}
 
 /** Writes the wikitext of footnotes: their numbers in the page, their lists and what is wrong with
   * them. `page` has the wiki's own messages.

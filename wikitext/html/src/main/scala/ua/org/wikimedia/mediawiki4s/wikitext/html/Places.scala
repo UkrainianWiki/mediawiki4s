@@ -7,6 +7,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.Span
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Marks.Held
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Marks, Piece, Problem, Tag}
 
 /** Something that is not as MediaWiki has it, met in the link that begins with the `link`-th `[[`

@@ -39,7 +39,8 @@ final class LiveWiki private (
       WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords),
       messages(),
       ZoneId.of(info.general.timezone),
-      Some(info.interwikiMap)
+      Some(info.interwikiMap),
+      Some(wiki.site.specialPages)
     )
 
   lazy val rules: PageRules =
@@ -50,8 +51,8 @@ final class LiveWiki private (
       StyleRules.Wikimedia,
       MapsOfWikis.of(
         wiki.site.info.general.server,
-        wiki.site.info.general.lang,
         wiki.site.titleCodec,
+        wiki.site.specialPages,
         wiki.site.markupWords.extensionTags
       )
     )

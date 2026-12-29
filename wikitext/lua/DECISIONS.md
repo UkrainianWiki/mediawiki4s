@@ -119,7 +119,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 ## `mw.uri`, `mw.html`, `mw.hash` and `mw.svg`
 
 - `mw.uri` writes an address and a place in a page as the parser functions `fullurl` and `anchorencode` do, so on a wiki whose `$wgFragmentMode` begins
-  with `html5`. A title of another wiki leaves the call as it is written, with the problem `OtherWiki`.
+  with `html5`. A title of another wiki has the address that the wiki's map of prefixes gives; a prefix that is not there leaves the call as it is
+  written, with the problem `OtherWiki`.
 - `mw.hash` has what Java has: `md2`, `md5`, `sha1`, `sha224` to `sha512`, `sha512/224`, `sha512/256`, `sha3-…`, `adler32`, `crc32b` and `crc32c`. Another
   algorithm of PHP's is the problem `NoLuaFunction`, and only a name that PHP does not know either is Lua's error. `listAlgorithms` gives PHP 8.3's list.
 - `mw.svg` puts an image in the page as a mark (`…-item-…`), which stands in `Expansion.marked` and for which `Expansion.tags` has nothing;
@@ -129,8 +130,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
   Each title costs one of the page's expensive questions, once, as there.
-- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), categories and protection of a page and `mw.site.stats`. Whether a special page exists is the problem `SpecialPage`, and the address of a page of
-  another wiki `OtherWiki`.
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), categories and protection of a page and `mw.site.stats`. A special page exists when the wiki lists its
+  name (`ExpansionSite.specialPages`); whether another does is the problem `SpecialPage`. The address of a page by a prefix that `ExpansionSite.interwiki` lacks is the problem `OtherWiki`.
 - **What a module asks of a file** (`mw.title.new('File:…').file`) is what `PageSource.files` tells: `exists`, `width`, `height`, `mimeType`, `size` and
   `length`. When that does not know the file, `filesExist` is asked: a file that is missing by either is missing. Any other is the problem
   `PageNotKnown` with the name `Media:…`. The source is asked once a page, and each new title object costs one of the page's expensive questions, as there.

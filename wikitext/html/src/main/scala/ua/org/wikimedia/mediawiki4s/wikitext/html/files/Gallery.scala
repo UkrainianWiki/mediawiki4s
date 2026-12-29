@@ -2,9 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
 import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.Escapes
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, Attributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPlace, Titles}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.Passage
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, Attributes}
 
 /** The tag `<gallery>` of a page (`Parser::renderImageGallery`).
   *

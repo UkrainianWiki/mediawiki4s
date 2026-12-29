@@ -4,6 +4,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.{LinkRules, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.ExpansionSite
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 
 /** Writes the links to the web of the page `page` and records where they lead to. */
 final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: LinkRules):
