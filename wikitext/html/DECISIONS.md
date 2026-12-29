@@ -85,7 +85,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   wiki where nobody may upload has another link there, which `siteinfo` does not tell.
 - **A missing file whose page leads to another missing one** gets the red link here. MediaWiki links the page, with the class `mw-redirect`.
 - **The list of pictures that are not shown** (`MediaWiki:Bad image list`) is not read: such a picture is shown.
-- **`Rendered.files` has the files that the page shows or leads to by `[[Media:…]]`.** MediaWiki also counts those that a template or a module only asks about (`{{#ifexist:Media:…}}`).
+- **`Rendered.files` has the files that the page shows or leads to by `[[Media:…]]`, and those whose sizes its modules read** (`mw.title.new('File:…').file`), as
+  MediaWiki counts them. It also counts those that are only asked about by `{{#ifexist:Media:…}}`.
 - **A drawing is always a PNG** made of it, as in Wikimedia's wikis (`$wgSVGNativeRendering` off).
 - **The words of options** (`thumb`, `праворуч`) are the wiki's own (`MarkupWords`, from `siteinfo`), and the English ones where it has told none (`WikiSyntax.wikimedia`).
 - **The categories of pages with missing files or with odd sizes** are not among the page's categories, as none is that only finds pages with something in them.

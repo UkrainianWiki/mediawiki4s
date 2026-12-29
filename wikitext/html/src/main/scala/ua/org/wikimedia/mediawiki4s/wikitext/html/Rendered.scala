@@ -24,7 +24,8 @@ final class Rendered private[html] (
     val languageLinks: Vector[LanguageLink],
     /** The addresses outside the wiki, each once, as MediaWiki records them. */
     val webLinks: Vector[String],
-    /** The files that the page shows or leads to by `[[Media:…]]`, each once; of a redirect both
+    /** The files that the page's modules asked about and found, by the names under which they lie,
+      * then those that the page shows or leads to by `[[Media:…]]`, each once; of a redirect both
       * its name and that of its target.
       */
     val files: Vector[FileName],

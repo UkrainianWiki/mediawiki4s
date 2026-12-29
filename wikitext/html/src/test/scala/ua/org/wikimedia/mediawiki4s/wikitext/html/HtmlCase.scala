@@ -9,7 +9,8 @@ import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Marks, PageCase}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Limits, Marks, PageCase}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
 /** A page, and its HTML and its headings as MediaWiki gives them. */
 final case class HtmlCase(
@@ -61,7 +62,9 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
         HtmlRenderer(
           wiki.site,
           PageRules(rules, references, HtmlCases.Files, styles),
-          page.source(wiki.site.syntax)
+          page.source(wiki.site.syntax),
+          Limits.Default,
+          LuaModules()
         )
       }
     )
@@ -124,6 +127,9 @@ object HtmlCases:
 
   /** Pages with styles of templates. */
   lazy val styles: HtmlCases = savedIn("html/styles.jsonl")
+
+  /** Pages with modules that place pictures by their sizes. */
+  lazy val moduleFiles: HtmlCases = savedIn("html/module-files.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))

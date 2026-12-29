@@ -19,7 +19,7 @@ final private[html] class PageRun(
     length: Int
 ):
 
-  private val steps = FirstSteps(site, rules, source, limits, title, expansion.marks, tags, length)
+  private val steps = FirstSteps(site, rules, source, limits, title, expansion, tags, length)
   steps.askForFiles(expansion.marked, tags.before ++ tags.after)
   private val before = steps.passages(tags.before, 0)
   private val body = steps.page(expansion, before)

@@ -5,11 +5,24 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{FileAnswer, PageSource, Titles, Used}
 
-/** What the source knows of the files of a page. */
-final private[html] class PageFiles(source: PageSource, titles: Titles):
+/** What the source knows of the files of a page.
+  *
+  * @param before
+  *   what modules were told while the page was expanded: those files are not asked about again, and
+  *   those that are there are the page's too, by the names under which they lie
+  */
+final private[html] class PageFiles(
+    source: PageSource,
+    titles: Titles,
+    before: Vector[(FileName, FileAnswer)]
+):
 
-  private val answers = mutable.HashMap.empty[FileName, Option[FileAnswer]]
-  private val met = mutable.LinkedHashSet.empty[FileName]
+  private val answers = mutable.HashMap.from[FileName, Option[FileAnswer]](
+    before.map((name, answer) => name -> Some(answer))
+  )
+  private val met = mutable.LinkedHashSet.from(
+    before.collect { case (_, FileAnswer.Found(facts)) => facts.name }
+  )
   private val asked = mutable.LinkedHashSet.empty[FileName]
 
   /** The files that the page shows or leads to, each once, a redirect before its target. */
@@ -17,9 +30,9 @@ final private[html] class PageFiles(source: PageSource, titles: Titles):
 
   /** What `read` gives, whose files do not count among those of the page. */
   def apart[A](read: => A): A =
-    val before = met.size
+    val size = met.size
     val made = read
-    met.drop(before).foreach(met.remove)
+    met.drop(size).foreach(met.remove)
     made
 
   /** Asks about `names` in one question. */
