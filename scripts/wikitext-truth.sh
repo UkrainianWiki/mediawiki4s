@@ -30,6 +30,18 @@
 #                                 ("box"), with only the box's place ("place") and with neither
 #                                 ("none"), each also with its links for editing ("box-links");
 #                                 "wrapper" of a line is the class of a <div> around it
+#   names {in.jsonl} {out.jsonl} [{language}]
+#                                 from lines {"id","kind","name","as","title","text","pages"}, cases of
+#                                 parser-features/, to the same with "judged", whether this wiki has
+#                                 the name, and, when it has, "given": the page expanded ("as":"text"),
+#                                 its HTML ("html") or that with all that a skin adds, the title
+#                                 above it and its switches ("view"). The wiki has the extensions of
+#                                 the image that bring names, and the content language given, `uk`
+#                                 without one; the first line tells of the wiki, with its
+#                                 "extensions" and "judged", the names that it has
+#   parsers {in.jsonl} {out.jsonl}
+#                                 from the same lines to the same with "judged" and, for a name that the
+#                                 wiki has, "classic" and "parsoid", the HTML of the page by each parser
 #   api {in.jsonl} {out.jsonl} [en]
 #                                 from lines {"id","query"} to the same with "answer", what the
 #                                 wiki's API answers to that query string, and "error", the code in
@@ -84,6 +96,8 @@ NOT_STARTED=3
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh expand|html|boxes|api {in.jsonl} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
+  echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
@@ -110,7 +124,12 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH=""
+# The wiki of the mode names, where each page is shown by both parsers.
+if [ "$COMMAND" = parsers ]; then
+  COMMAND=names BY_BOTH=1
+  if [ "$#" -ne 3 ]; then usage; fi
+fi
 case "$COMMAND" in
   expand | html | boxes | api | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
@@ -118,9 +137,16 @@ case "$COMMAND" in
       set -- "$1" "$2" "$3"
     fi
     ;;
+  names)
+    if [ "$#" -eq 4 ]; then
+      if ! [[ "$4" =~ ^[a-z]{2,3}(-[a-z]+)*$ ]]; then usage; fi
+      WIKI="$4"
+      set -- "$1" "$2" "$3"
+    fi
+    ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | api | css)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -177,7 +203,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | boxes | api | save-expansions | save-modules | save-languages)
+    expand | html | boxes | names | api | save-expansions | save-modules | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -198,6 +224,7 @@ start() {
     echo "\$wgMaxArticleSize = 8000;" >> LocalSettings.php' ||
     fail "the wiki could not be installed"
   case "$COMMAND" in
+    names) with_functions && with_names ;;
     expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   case "$COMMAND" in
@@ -252,8 +279,9 @@ $wgHooks['MessagesPreLoad'][] = static function ( $title, &$message ) {
 };
 END
     fail "the wiki could not be set up"
-  if [ "$COMMAND" = api ]; then
-    # The classic parser answers, as on Wikimedia's wikis, where 1.47 by itself has Parsoid.
+  if [ "$COMMAND" = api ] || [ "$COMMAND" = names ]; then
+    # The classic parser answers, where 1.47 by itself has Parsoid: Truth.php calls it in every
+    # mode, but it converts no language variants while the options say Parsoid.
     docker exec "$NAME" sh -c 'echo "\$wgUseParsoidParser = false;" >> LocalSettings.php' ||
       fail "the wiki could not be set up"
   fi
@@ -279,9 +307,23 @@ END
     fail "the accounts could not be made"
 }
 
+# Loads the other extensions of the image that bring a name. Only for the mode names, so that the
+# saved answers of the others stay as they are. Not MultimediaViewer and DiscussionTools: they bring
+# three switches, but the one puts attributes on every picture of a page, and the other needs
+# VisualEditor and tables of its own.
+with_names() {
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+foreach ( [ 'CategoryTree', 'ImageMap', 'InputBox', 'Math', 'Poem', 'TemplateData' ] as $one ) {
+	wfLoadExtension( $one );
+}
+END
+    fail "the wiki could not be set up"
+}
+
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
-  docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" -w /var/www/html "$NAME" \
+  docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" \
+    -e "COMMITS=${COMMITS:-}" -e "BY_BOTH=$BY_BOTH" -w /var/www/html "$NAME" \
     php -d memory_limit=4G -d display_errors=stderr maintenance/run.php /tmp/Truth.php
 }
 
@@ -317,7 +359,8 @@ publish() {
 
 trees_or_links() {
   local expected
-  if [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] || [ "$COMMAND" = api ]; then
+  if [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] || [ "$COMMAND" = names ] ||
+    [ "$COMMAND" = api ]; then
     # The first line of a file of answers is the site, which is asked for anew.
     { grep -v '^{"query":{' "$IN" || true; } > "$WORK/pages"
     IN="$WORK/pages"
@@ -327,6 +370,11 @@ trees_or_links() {
   : > "$WORK/out"
   if [ "$COMMAND" = links ]; then
     truth site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
+    expected=$((expected + 1))
+  elif [ "$COMMAND" = names ]; then
+    COMMITS="$(printf '{"Scribunto":"%s","cldr":"%s","JsonConfig":"%s"}' \
+      "$(basename "$SCRIBUNTO")" "$(basename "$CLDR")" "$(basename "$JSONCONFIG")")"
+    truth names-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
   elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
     [ "$COMMAND" = api ]; then

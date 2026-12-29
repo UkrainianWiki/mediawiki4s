@@ -89,6 +89,9 @@ never be taken.
 - `yes`: all are the same. `partly n/m`: some are. `no`: none is.
 - `no, says so`: no judge, and our answer to a case tells that we have no such name.
 - `not measured`: no judge, and we do not say that we lack it; or fewer than three cases.
+- Never `yes` for a name for which we tell `NoFunction`, `NoVariable` or `NoTag` of that very name: such an answer counts as told, even where MediaWiki leaves the call as we do.
+- A case in which MediaWiki does not run the name is a **control**, marked in the cases: it counts only when we differ.
+- The cases by language count for the state on `uk` and `en`, the languages of our rules, and for no other.
 - The page marks a name with any **silent** case, and lists those first of all: a gap that is told harms nobody unseen.
 
 HTML is compared to the character here, which is harder than the design's rule. The normalising in the container comes with other parsers, in step 2.

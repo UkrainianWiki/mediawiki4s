@@ -1,0 +1,674 @@
+{"id": "tag-abschnitt-1", "kind": "tag", "name": "abschnitt", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<abschnitt>а</abschnitt>", "pages": {}}
+{"id": "tag-article-guidance-1", "kind": "tag", "name": "article-guidance", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<article-guidance>а</article-guidance>", "pages": {}}
+{"id": "tag-categorytree-1", "kind": "tag", "name": "categorytree", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<categorytree>Немає</categorytree>", "pages": {}}
+{"id": "tag-categorytree-2", "kind": "tag", "name": "categorytree", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<categorytree/>", "pages": {}}
+{"id": "tag-categorytree-3", "kind": "tag", "name": "categorytree", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<categorytree mode=\"pages\" hideroot=\"on\">Немає</categorytree>", "pages": {}}
+{"id": "tag-ce-1", "kind": "tag", "name": "ce", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<ce>H2O</ce>", "pages": {}}
+{"id": "tag-ce-2", "kind": "tag", "name": "ce", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<ce></ce>", "pages": {}}
+{"id": "tag-ce-3", "kind": "tag", "name": "ce", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<ce>SO4^2- + Ba^2+ -> BaSO4 v</ce>", "pages": {}}
+{"id": "tag-charinsert-1", "kind": "tag", "name": "charinsert", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<charinsert>а б</charinsert>", "pages": {}}
+{"id": "tag-chem-1", "kind": "tag", "name": "chem", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<chem>H2O</chem>", "pages": {}}
+{"id": "tag-chem-2", "kind": "tag", "name": "chem", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<chem/>", "pages": {}}
+{"id": "tag-chem-3", "kind": "tag", "name": "chem", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<chem>^{227}_{90}Th+</chem>", "pages": {}}
+{"id": "tag-dynamicpagelist-1", "kind": "tag", "name": "dynamicpagelist", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<DynamicPageList>\ncategory=Б\n</DynamicPageList>", "pages": {}}
+{"id": "tag-graph-1", "kind": "tag", "name": "graph", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<graph>а</graph>", "pages": {}}
+{"id": "tag-hiero-1", "kind": "tag", "name": "hiero", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<hiero>A1</hiero>", "pages": {}}
+{"id": "tag-imagemap-1", "kind": "tag", "name": "imagemap", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<imagemap>\nФайл:Example.png|100px|б\nrect 0 0 10 10 [[А|б]]\ndefault [[В]]\n</imagemap>", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "tag-imagemap-2", "kind": "tag", "name": "imagemap", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<imagemap></imagemap>", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "tag-imagemap-3", "kind": "tag", "name": "imagemap", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<imagemap>\nФайл:Example.png\npoly 1 2\n</imagemap>", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "tag-indicator-1", "kind": "tag", "name": "indicator", "as": "html", "title": "Зразок сторінки/Частина один", "text": "а<indicator name=\"b\">[[В]]</indicator>", "pages": {}}
+{"id": "tag-indicator-2", "kind": "tag", "name": "indicator", "as": "html", "title": "Зразок сторінки/Частина один", "text": "а<indicator>б</indicator>", "pages": {}}
+{"id": "tag-indicator-3", "kind": "tag", "name": "indicator", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<indicator name=\"b\" />в", "pages": {}}
+{"id": "tag-inputbox-1", "kind": "tag", "name": "inputbox", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<inputbox>\ntype=search\nwidth=20\n</inputbox>", "pages": {}}
+{"id": "tag-inputbox-2", "kind": "tag", "name": "inputbox", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<inputbox></inputbox>", "pages": {}}
+{"id": "tag-inputbox-3", "kind": "tag", "name": "inputbox", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<inputbox>\ntype=create\npreload=Шаблон:А\nbuttonlabel=Б\n</inputbox>", "pages": {}}
+{"id": "tag-langconvert-1", "kind": "tag", "name": "langconvert", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<langconvert from=\"sr-ec\" to=\"sr-el\">Абв</langconvert>", "pages": {}}
+{"id": "tag-langconvert-2", "kind": "tag", "name": "langconvert", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<langconvert>Абв</langconvert>", "pages": {}}
+{"id": "tag-langconvert-3", "kind": "tag", "name": "langconvert", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<langconvert from=\"zh-hans\" to=\"zh-hant\">国</langconvert>", "pages": {}}
+{"id": "tag-languages-1", "kind": "tag", "name": "languages", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<languages />", "pages": {}}
+{"id": "tag-mapframe-1", "kind": "tag", "name": "mapframe", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<mapframe latitude=\"50\" longitude=\"30\" zoom=\"5\" width=\"100\" height=\"100\" />", "pages": {}}
+{"id": "tag-maplink-1", "kind": "tag", "name": "maplink", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<maplink latitude=\"50\" longitude=\"30\" zoom=\"5\" />", "pages": {}}
+{"id": "tag-math-1", "kind": "tag", "name": "math", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<math>x^2+\\frac{1}{2}</math>", "pages": {}}
+{"id": "tag-math-2", "kind": "tag", "name": "math", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<math></math>", "pages": {}}
+{"id": "tag-math-3", "kind": "tag", "name": "math", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<math display=\"block\">\\sum_{i=0}^n i</math>", "pages": {}}
+{"id": "tag-math-4", "kind": "tag", "name": "math", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<math>\\немає</math>", "pages": {}}
+{"id": "tag-page-collection-1", "kind": "tag", "name": "page-collection", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<page-collection>а</page-collection>", "pages": {}}
+{"id": "tag-pagelist-1", "kind": "tag", "name": "pagelist", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<pagelist />", "pages": {}}
+{"id": "tag-pagequality-1", "kind": "tag", "name": "pagequality", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<pagequality>а</pagequality>", "pages": {}}
+{"id": "tag-pages-1", "kind": "tag", "name": "pages", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<pages index=\"А.djvu\" from=\"1\" to=\"2\" />", "pages": {}}
+{"id": "tag-phonos-1", "kind": "tag", "name": "phonos", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<phonos>а</phonos>", "pages": {}}
+{"id": "tag-poem-1", "kind": "tag", "name": "poem", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<poem>\nа\n б '''в'''\n----\n</poem>", "pages": {}}
+{"id": "tag-poem-2", "kind": "tag", "name": "poem", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<poem></poem>", "pages": {}}
+{"id": "tag-poem-3", "kind": "tag", "name": "poem", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<poem class=\"г\" style=\"color:red\">\n:а\n\nб\n</poem>", "pages": {}}
+{"id": "tag-quiz-1", "kind": "tag", "name": "quiz", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<quiz>\n{а}\n+ б\n- в\n</quiz>", "pages": {}}
+{"id": "tag-rss-1", "kind": "tag", "name": "rss", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<rss>а</rss>", "pages": {}}
+{"id": "tag-score-1", "kind": "tag", "name": "score", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<score>c</score>", "pages": {}}
+{"id": "tag-section-1", "kind": "tag", "name": "section", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<section begin=\"а\" />б<section end=\"а\" />", "pages": {}}
+{"id": "tag-source-1", "kind": "tag", "name": "source", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<source lang=\"php\">$a = 1;</source>", "pages": {}}
+{"id": "tag-source-2", "kind": "tag", "name": "source", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<source>а</source>", "pages": {}}
+{"id": "tag-source-3", "kind": "tag", "name": "source", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<source lang=\"немає\" line>а\nб</source>", "pages": {}}
+{"id": "tag-syntaxhighlight-1", "kind": "tag", "name": "syntaxhighlight", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<syntaxhighlight lang=\"python\">def a(): pass</syntaxhighlight>", "pages": {}}
+{"id": "tag-syntaxhighlight-2", "kind": "tag", "name": "syntaxhighlight", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<syntaxhighlight></syntaxhighlight>", "pages": {}}
+{"id": "tag-syntaxhighlight-3", "kind": "tag", "name": "syntaxhighlight", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<syntaxhighlight lang=\"html\" inline><b></syntaxhighlight>", "pages": {}}
+{"id": "tag-syntaxhighlight-4", "kind": "tag", "name": "syntaxhighlight", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<syntaxhighlight lang=\"text\" line highlight=\"2\">\nа\nб\n</syntaxhighlight>", "pages": {}}
+{"id": "tag-templatedata-1", "kind": "tag", "name": "templatedata", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<templatedata>{\"params\":{\"а\":{\"label\":\"б\",\"required\":true}}}</templatedata>", "pages": {}}
+{"id": "tag-templatedata-2", "kind": "tag", "name": "templatedata", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<templatedata></templatedata>", "pages": {}}
+{"id": "tag-templatedata-3", "kind": "tag", "name": "templatedata", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<templatedata>{а</templatedata>", "pages": {}}
+{"id": "tag-timeline-1", "kind": "tag", "name": "timeline", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<timeline>\nImageSize = width:100 height:50\n</timeline>", "pages": {}}
+{"id": "tag-קטע-1", "kind": "tag", "name": "קטע", "as": "html", "title": "Зразок сторінки/Частина один", "text": "<קטע>а</קטע>", "pages": {}}
+{"id": "call-=-1", "kind": "call", "name": "=", "as": "text", "title": "Зразок сторінки/Частина один", "text": "a{{=}}b", "pages": {"Шаблон:T": "{{{1}}}"}}
+{"id": "call-=-2", "kind": "call", "name": "=", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{T|а{{=}}б}}", "pages": {"Шаблон:T": "{{{1}}}"}}
+{"id": "call-=-3", "kind": "call", "name": "=", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ = }}{{=}}", "pages": {"Шаблон:T": "{{{1}}}"}}
+{"id": "call-=-4", "kind": "call", "name": "=", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{=|x}}", "pages": {"Шаблон:T": "{{{1}}}"}, "control": true}
+{"id": "call-PAGEBANNER-1", "kind": "call", "name": "PAGEBANNER", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#PAGEBANNER:а}}", "pages": {}}
+{"id": "call-articlepath-1", "kind": "call", "name": "articlepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPATH}}", "pages": {}}
+{"id": "call-articlepath-2", "kind": "call", "name": "articlepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ШЛЯХ_ДО_СТАТТІ}}б", "pages": {}}
+{"id": "call-articlepath-3", "kind": "call", "name": "articlepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ ARTICLEPATH\n}}|{{ШЛЯХ_ДО_СТАТТІ}}{{ARTICLEPATH}}", "pages": {}}
+{"id": "call-articlepath-4", "kind": "call", "name": "articlepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{articlepath}}{{ARTICLEPATH|x}}", "pages": {}}
+{"id": "call-assessment-1", "kind": "call", "name": "assessment", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#assessment:а}}", "pages": {}}
+{"id": "call-babel-1", "kind": "call", "name": "babel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#babel:а}}", "pages": {}}
+{"id": "call-basepagename-1", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAME}}", "pages": {}}
+{"id": "call-basepagename-2", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ОСНОВА_НАЗВИ_ПІДСТОРІНКИ}}", "pages": {}}
+{"id": "call-basepagename-3", "kind": "call", "name": "basepagename", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{BASEPAGENAME}}", "pages": {}}
+{"id": "call-basepagename-4", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAME:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-basepagename-5", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAME:}}|{{BASEPAGENAME:[[}}", "pages": {}}
+{"id": "call-basepagename-6", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAME:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-basepagename-7", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-basepagename-8", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAME:ǆ}}|{{BASEPAGENAME:ß}}|{{BASEPAGENAME:ﬁ}}", "pages": {}}
+{"id": "call-basepagename-9", "kind": "call", "name": "basepagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAME:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-basepagenamee-1", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAMEE}}", "pages": {}}
+{"id": "call-basepagenamee-2", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ОСНОВА_НАЗВИ_ПІДСТОРІНКИ_2}}", "pages": {}}
+{"id": "call-basepagenamee-3", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{BASEPAGENAMEE}}", "pages": {}}
+{"id": "call-basepagenamee-4", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAMEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-basepagenamee-5", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAMEE:}}|{{BASEPAGENAMEE:[[}}", "pages": {}}
+{"id": "call-basepagenamee-6", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAMEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-basepagenamee-7", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAMEE:ქართული}}", "pages": {}}
+{"id": "call-basepagenamee-8", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAMEE:ǆ}}|{{BASEPAGENAMEE:ß}}|{{BASEPAGENAMEE:ﬁ}}", "pages": {}}
+{"id": "call-basepagenamee-9", "kind": "call", "name": "basepagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BASEPAGENAMEE:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-bcp47-1", "kind": "call", "name": "bcp47", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#bcp47:simple}}", "pages": {}}
+{"id": "call-bcp47-2", "kind": "call", "name": "bcp47", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#bcp47:}}", "pages": {}}
+{"id": "call-bcp47-3", "kind": "call", "name": "bcp47", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#bcp47:zh-min-nan}}{{#bcp47:немає}}", "pages": {}}
+{"id": "call-bidi-1", "kind": "call", "name": "bidi", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BIDI:abc}}", "pages": {}}
+{"id": "call-bidi-2", "kind": "call", "name": "bidi", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{bidi:שלום}}", "pages": {}}
+{"id": "call-bidi-3", "kind": "call", "name": "bidi", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{BIDI:}}", "pages": {}}
+{"id": "call-calendar-1", "kind": "call", "name": "calendar", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#calendar:а}}", "pages": {}}
+{"id": "call-canonicalurl-1", "kind": "call", "name": "canonicalurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURL:Б в/г}}", "pages": {}}
+{"id": "call-canonicalurl-2", "kind": "call", "name": "canonicalurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURL:Б|action=edit&x=1 2}}", "pages": {}}
+{"id": "call-canonicalurl-3", "kind": "call", "name": "canonicalurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURL:}}{{CANONICALURL:[[}}", "pages": {}, "control": true}
+{"id": "call-canonicalurl-4", "kind": "call", "name": "canonicalurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURL:de:A b}}", "pages": {}}
+{"id": "call-canonicalurl-5", "kind": "call", "name": "canonicalurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURL:near:А б|x=1}}", "pages": {}}
+{"id": "call-canonicalurl-6", "kind": "call", "name": "canonicalurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURL:ქართული}}", "pages": {}}
+{"id": "call-canonicalurl-7", "kind": "call", "name": "canonicalurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURL:Категорія:Б#В г}}", "pages": {}}
+{"id": "call-canonicalurle-1", "kind": "call", "name": "canonicalurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURLE:Б в/г}}", "pages": {}}
+{"id": "call-canonicalurle-2", "kind": "call", "name": "canonicalurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURLE:Б|action=edit&x=1 2}}", "pages": {}}
+{"id": "call-canonicalurle-3", "kind": "call", "name": "canonicalurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURLE:}}{{CANONICALURLE:[[}}", "pages": {}, "control": true}
+{"id": "call-canonicalurle-4", "kind": "call", "name": "canonicalurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURLE:de:A b}}", "pages": {}}
+{"id": "call-canonicalurle-5", "kind": "call", "name": "canonicalurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURLE:near:А б|x=1}}", "pages": {}}
+{"id": "call-canonicalurle-6", "kind": "call", "name": "canonicalurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURLE:ქართული}}", "pages": {}}
+{"id": "call-canonicalurle-7", "kind": "call", "name": "canonicalurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CANONICALURLE:Категорія:Б#В г}}", "pages": {}}
+{"id": "call-cascadingsources-1", "kind": "call", "name": "cascadingsources", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CASCADINGSOURCES}}", "pages": {}}
+{"id": "call-cascadingsources-2", "kind": "call", "name": "cascadingsources", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CASCADINGSOURCES:Немає такої}}", "pages": {}}
+{"id": "call-cascadingsources-3", "kind": "call", "name": "cascadingsources", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CASCADINGSOURCES:}}", "pages": {}}
+{"id": "call-categorysort-1", "kind": "call", "name": "categorysort", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CATEGORYSORT:б}}", "pages": {}}
+{"id": "call-categorysort-2", "kind": "call", "name": "categorysort", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CATEGORYSORT:}}", "pages": {}}
+{"id": "call-categorysort-3", "kind": "call", "name": "categorysort", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{categorysort:б}}{{CATEGORYSORT:в}}", "pages": {}}
+{"id": "call-categorytree-1", "kind": "call", "name": "categorytree", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#categorytree:Немає}}", "pages": {}}
+{"id": "call-categorytree-2", "kind": "call", "name": "categorytree", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#деревокатегорій:}}", "pages": {}}
+{"id": "call-categorytree-3", "kind": "call", "name": "categorytree", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#categorytree:Немає|mode=pages|depth=2}}", "pages": {}}
+{"id": "call-chart-1", "kind": "call", "name": "chart", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#chart:а}}", "pages": {}}
+{"id": "call-commaSeparatedList-1", "kind": "call", "name": "commaSeparatedList", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#commaseparatedlist:а}}", "pages": {}}
+{"id": "call-contentlanguage-1", "kind": "call", "name": "contentlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CONTENTLANG}}", "pages": {}}
+{"id": "call-contentlanguage-2", "kind": "call", "name": "contentlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{МОВА_ВМІСТУ}}б", "pages": {}}
+{"id": "call-contentlanguage-3", "kind": "call", "name": "contentlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CONTENTLANG\n}}|{{МОВА_ВМІСТУ}}{{CONTENTLANG}}", "pages": {}}
+{"id": "call-contentlanguage-4", "kind": "call", "name": "contentlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{contentlang}}{{CONTENTLANG|x}}", "pages": {}, "control": true}
+{"id": "call-contentmodel-1", "kind": "call", "name": "contentmodel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#contentmodel:}}", "pages": {}}
+{"id": "call-contentmodel-2", "kind": "call", "name": "contentmodel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#contentmodel:canonical}}", "pages": {}}
+{"id": "call-contentmodel-3", "kind": "call", "name": "contentmodel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#contentmodel:local|Немає}}", "pages": {}}
+{"id": "call-coordinates-1", "kind": "call", "name": "coordinates", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#coordinates:50|30|primary}}", "pages": {}}
+{"id": "call-currentday-1", "kind": "call", "name": "currentday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTDAY}}", "pages": {}}
+{"id": "call-currentday-2", "kind": "call", "name": "currentday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_ДЕНЬ}}б", "pages": {}}
+{"id": "call-currentday-3", "kind": "call", "name": "currentday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTDAY\n}}|{{ПОТОЧНИЙ_ДЕНЬ}}{{CURRENTDAY}}", "pages": {}}
+{"id": "call-currentday-4", "kind": "call", "name": "currentday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentday}}{{CURRENTDAY|x}}", "pages": {}, "control": true}
+{"id": "call-currentday2-1", "kind": "call", "name": "currentday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTDAY2}}", "pages": {}}
+{"id": "call-currentday2-2", "kind": "call", "name": "currentday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_ДЕНЬ_2}}б", "pages": {}}
+{"id": "call-currentday2-3", "kind": "call", "name": "currentday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTDAY2\n}}|{{ПОТОЧНИЙ_ДЕНЬ_2}}{{CURRENTDAY2}}", "pages": {}}
+{"id": "call-currentday2-4", "kind": "call", "name": "currentday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentday2}}{{CURRENTDAY2|x}}", "pages": {}, "control": true}
+{"id": "call-currentdayname-1", "kind": "call", "name": "currentdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTDAYNAME}}", "pages": {}}
+{"id": "call-currentdayname-2", "kind": "call", "name": "currentdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ПОТОЧНОГО_ДНЯ}}б", "pages": {}}
+{"id": "call-currentdayname-3", "kind": "call", "name": "currentdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTDAYNAME\n}}|{{НАЗВА_ПОТОЧНОГО_ДНЯ}}{{CURRENTDAYNAME}}", "pages": {}}
+{"id": "call-currentdayname-4", "kind": "call", "name": "currentdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentdayname}}{{CURRENTDAYNAME|x}}", "pages": {}, "control": true}
+{"id": "call-currentdow-1", "kind": "call", "name": "currentdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTDOW}}", "pages": {}}
+{"id": "call-currentdow-2", "kind": "call", "name": "currentdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_ДЕНЬ_ТИЖНЯ}}б", "pages": {}}
+{"id": "call-currentdow-3", "kind": "call", "name": "currentdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTDOW\n}}|{{ПОТОЧНИЙ_ДЕНЬ_ТИЖНЯ}}{{CURRENTDOW}}", "pages": {}}
+{"id": "call-currentdow-4", "kind": "call", "name": "currentdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentdow}}{{CURRENTDOW|x}}", "pages": {}, "control": true}
+{"id": "call-currenthour-1", "kind": "call", "name": "currenthour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTHOUR}}", "pages": {}}
+{"id": "call-currenthour-2", "kind": "call", "name": "currenthour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНА_ГОДИНА}}б", "pages": {}}
+{"id": "call-currenthour-3", "kind": "call", "name": "currenthour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTHOUR\n}}|{{ПОТОЧНА_ГОДИНА}}{{CURRENTHOUR}}", "pages": {}}
+{"id": "call-currenthour-4", "kind": "call", "name": "currenthour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currenthour}}{{CURRENTHOUR|x}}", "pages": {}, "control": true}
+{"id": "call-currentmonth-1", "kind": "call", "name": "currentmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTMONTH2}}", "pages": {}}
+{"id": "call-currentmonth-2", "kind": "call", "name": "currentmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_МІСЯЦЬ}}б", "pages": {}}
+{"id": "call-currentmonth-3", "kind": "call", "name": "currentmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTMONTH2\n}}|{{ПОТОЧНИЙ_МІСЯЦЬ}}{{CURRENTMONTH2}}", "pages": {}}
+{"id": "call-currentmonth-4", "kind": "call", "name": "currentmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentmonth2}}{{CURRENTMONTH2|x}}", "pages": {}, "control": true}
+{"id": "call-currentmonth1-1", "kind": "call", "name": "currentmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTMONTH1}}", "pages": {}}
+{"id": "call-currentmonth1-2", "kind": "call", "name": "currentmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_МІСЯЦЬ_1}}б", "pages": {}}
+{"id": "call-currentmonth1-3", "kind": "call", "name": "currentmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTMONTH1\n}}|{{ПОТОЧНИЙ_МІСЯЦЬ_1}}{{CURRENTMONTH1}}", "pages": {}}
+{"id": "call-currentmonth1-4", "kind": "call", "name": "currentmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentmonth1}}{{CURRENTMONTH1|x}}", "pages": {}, "control": true}
+{"id": "call-currentmonthabbrev-1", "kind": "call", "name": "currentmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTMONTHABBREV}}", "pages": {}}
+{"id": "call-currentmonthabbrev-2", "kind": "call", "name": "currentmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ПОТОЧНОГО_МІСЯЦЯ_АБР}}б", "pages": {}}
+{"id": "call-currentmonthabbrev-3", "kind": "call", "name": "currentmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTMONTHABBREV\n}}|{{НАЗВА_ПОТОЧНОГО_МІСЯЦЯ_АБР}}{{CURRENTMONTHABBREV}}", "pages": {}}
+{"id": "call-currentmonthabbrev-4", "kind": "call", "name": "currentmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentmonthabbrev}}{{CURRENTMONTHABBREV|x}}", "pages": {}, "control": true}
+{"id": "call-currentmonthname-1", "kind": "call", "name": "currentmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTMONTHNAME}}", "pages": {}}
+{"id": "call-currentmonthname-2", "kind": "call", "name": "currentmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ПОТОЧНОГО_МІСЯЦЯ}}б", "pages": {}}
+{"id": "call-currentmonthname-3", "kind": "call", "name": "currentmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTMONTHNAME\n}}|{{НАЗВА_ПОТОЧНОГО_МІСЯЦЯ}}{{CURRENTMONTHNAME}}", "pages": {}}
+{"id": "call-currentmonthname-4", "kind": "call", "name": "currentmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentmonthname}}{{CURRENTMONTHNAME|x}}", "pages": {}, "control": true}
+{"id": "call-currentmonthnamegen-1", "kind": "call", "name": "currentmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTMONTHNAMEGEN}}", "pages": {}}
+{"id": "call-currentmonthnamegen-2", "kind": "call", "name": "currentmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ПОТОЧНОГО_МІСЯЦЯ_РОД}}б", "pages": {}}
+{"id": "call-currentmonthnamegen-3", "kind": "call", "name": "currentmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTMONTHNAMEGEN\n}}|{{НАЗВА_ПОТОЧНОГО_МІСЯЦЯ_РОД}}{{CURRENTMONTHNAMEGEN}}", "pages": {}}
+{"id": "call-currentmonthnamegen-4", "kind": "call", "name": "currentmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentmonthnamegen}}{{CURRENTMONTHNAMEGEN|x}}", "pages": {}, "control": true}
+{"id": "call-currenttime-1", "kind": "call", "name": "currenttime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTTIME}}", "pages": {}}
+{"id": "call-currenttime-2", "kind": "call", "name": "currenttime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_ЧАС}}б", "pages": {}}
+{"id": "call-currenttime-3", "kind": "call", "name": "currenttime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTTIME\n}}|{{ПОТОЧНИЙ_ЧАС}}{{CURRENTTIME}}", "pages": {}}
+{"id": "call-currenttime-4", "kind": "call", "name": "currenttime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currenttime}}{{CURRENTTIME|x}}", "pages": {}, "control": true}
+{"id": "call-currenttimestamp-1", "kind": "call", "name": "currenttimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTTIMESTAMP}}", "pages": {}}
+{"id": "call-currenttimestamp-2", "kind": "call", "name": "currenttimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{МІТКА_ПОТОЧНОГО_ЧАСУ}}б", "pages": {}}
+{"id": "call-currenttimestamp-3", "kind": "call", "name": "currenttimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTTIMESTAMP\n}}|{{МІТКА_ПОТОЧНОГО_ЧАСУ}}{{CURRENTTIMESTAMP}}", "pages": {}}
+{"id": "call-currenttimestamp-4", "kind": "call", "name": "currenttimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currenttimestamp}}{{CURRENTTIMESTAMP|x}}", "pages": {}, "control": true}
+{"id": "call-currentversion-1", "kind": "call", "name": "currentversion", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTVERSION}}", "pages": {}}
+{"id": "call-currentversion-2", "kind": "call", "name": "currentversion", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНА_ВЕРСІЯ}}б", "pages": {}}
+{"id": "call-currentversion-3", "kind": "call", "name": "currentversion", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTVERSION\n}}|{{ПОТОЧНА_ВЕРСІЯ}}{{CURRENTVERSION}}", "pages": {}}
+{"id": "call-currentversion-4", "kind": "call", "name": "currentversion", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentversion}}{{CURRENTVERSION|x}}", "pages": {}, "control": true}
+{"id": "call-currentweek-1", "kind": "call", "name": "currentweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTWEEK}}", "pages": {}}
+{"id": "call-currentweek-2", "kind": "call", "name": "currentweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_ТИЖДЕНЬ}}б", "pages": {}}
+{"id": "call-currentweek-3", "kind": "call", "name": "currentweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTWEEK\n}}|{{ПОТОЧНИЙ_ТИЖДЕНЬ}}{{CURRENTWEEK}}", "pages": {}}
+{"id": "call-currentweek-4", "kind": "call", "name": "currentweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentweek}}{{CURRENTWEEK|x}}", "pages": {}, "control": true}
+{"id": "call-currentyear-1", "kind": "call", "name": "currentyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{CURRENTYEAR}}", "pages": {}}
+{"id": "call-currentyear-2", "kind": "call", "name": "currentyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ПОТОЧНИЙ_РІК}}б", "pages": {}}
+{"id": "call-currentyear-3", "kind": "call", "name": "currentyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ CURRENTYEAR\n}}|{{ПОТОЧНИЙ_РІК}}{{CURRENTYEAR}}", "pages": {}}
+{"id": "call-currentyear-4", "kind": "call", "name": "currentyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{currentyear}}{{CURRENTYEAR|x}}", "pages": {}, "control": true}
+{"id": "call-dd2dms-1", "kind": "call", "name": "dd2dms", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#dd2dms:а}}", "pages": {}}
+{"id": "call-deg2dd-1", "kind": "call", "name": "deg2dd", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#deg2dd:а}}", "pages": {}}
+{"id": "call-dir-1", "kind": "call", "name": "dir", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#dir:he}}", "pages": {}}
+{"id": "call-dir-2", "kind": "call", "name": "dir", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#dir:uk}}{{#dir:}}", "pages": {}}
+{"id": "call-dir-3", "kind": "call", "name": "dir", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#dir:he|bcp47}}{{#dir:немає}}", "pages": {}}
+{"id": "call-directionmark-1", "kind": "call", "name": "directionmark", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{DIRMARK}}", "pages": {}}
+{"id": "call-directionmark-2", "kind": "call", "name": "directionmark", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАПРЯМОК_ПИСЬМА}}б", "pages": {}}
+{"id": "call-directionmark-3", "kind": "call", "name": "directionmark", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ DIRMARK\n}}|{{НАПРЯМОК_ПИСЬМА}}{{DIRMARK}}", "pages": {}}
+{"id": "call-directionmark-4", "kind": "call", "name": "directionmark", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{dirmark}}{{DIRMARK|x}}", "pages": {}, "control": true}
+{"id": "call-directionmark-5", "kind": "call", "name": "directionmark", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{DIRMARK:en}}", "pages": {}, "control": true}
+{"id": "call-directionmark-6", "kind": "call", "name": "directionmark", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{DIRMARK:he}}", "pages": {}, "control": true}
+{"id": "call-filepath-1", "kind": "call", "name": "filepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{filepath:Example.png}}", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "call-filepath-2", "kind": "call", "name": "filepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{filepath:Example.png|100}}", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "call-filepath-3", "kind": "call", "name": "filepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{filepath:Немає.png}}", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "call-filepath-4", "kind": "call", "name": "filepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{filepath:Example.png|nowiki}}", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "call-formal-1", "kind": "call", "name": "formal", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#FORMAL:ти|ви}}", "pages": {}}
+{"id": "call-formal-2", "kind": "call", "name": "formal", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#formal:ти}}", "pages": {}, "control": true}
+{"id": "call-formal-3", "kind": "call", "name": "formal", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#FORMAL:}}", "pages": {}}
+{"id": "call-formal-4", "kind": "call", "name": "formal", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#FORMAL:|ви}}", "pages": {}}
+{"id": "call-formal-5", "kind": "call", "name": "formal", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#FORMAL: ти | ви | вони }}", "pages": {}}
+{"id": "call-formatdate-1", "kind": "call", "name": "formatdate", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#formatdate:2009-12-25}}", "pages": {}}
+{"id": "call-formatdate-2", "kind": "call", "name": "formatdate", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#dateformat:25 December 2009|ymd}}", "pages": {}}
+{"id": "call-formatdate-3", "kind": "call", "name": "formatdate", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#форматдати:нічого|mdy}}", "pages": {}}
+{"id": "call-formatdate-4", "kind": "call", "name": "formatdate", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#formatdate:}}", "pages": {}}
+{"id": "call-fullpagename-1", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAME}}", "pages": {}}
+{"id": "call-fullpagename-2", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПОВНА_НАЗВА_СТОРІНКИ}}", "pages": {}}
+{"id": "call-fullpagename-3", "kind": "call", "name": "fullpagename", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{FULLPAGENAME}}", "pages": {}}
+{"id": "call-fullpagename-4", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAME:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-fullpagename-5", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAME:}}|{{FULLPAGENAME:[[}}", "pages": {}}
+{"id": "call-fullpagename-6", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAME:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-fullpagename-7", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-fullpagename-8", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAME:ǆ}}|{{FULLPAGENAME:ß}}|{{FULLPAGENAME:ﬁ}}", "pages": {}}
+{"id": "call-fullpagename-9", "kind": "call", "name": "fullpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAME:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-fullpagenamee-1", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAMEE}}", "pages": {}}
+{"id": "call-fullpagenamee-2", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПОВНА_НАЗВА_СТОРІНКИ_2}}", "pages": {}}
+{"id": "call-fullpagenamee-3", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{FULLPAGENAMEE}}", "pages": {}}
+{"id": "call-fullpagenamee-4", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAMEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-fullpagenamee-5", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAMEE:}}|{{FULLPAGENAMEE:[[}}", "pages": {}}
+{"id": "call-fullpagenamee-6", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAMEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-fullpagenamee-7", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAMEE:ქართული}}", "pages": {}}
+{"id": "call-fullpagenamee-8", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAMEE:ǆ}}|{{FULLPAGENAMEE:ß}}|{{FULLPAGENAMEE:ﬁ}}", "pages": {}}
+{"id": "call-fullpagenamee-9", "kind": "call", "name": "fullpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLPAGENAMEE:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-fullurl-1", "kind": "call", "name": "fullurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURL:Б в/г}}", "pages": {}}
+{"id": "call-fullurl-2", "kind": "call", "name": "fullurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПОВНА_АДРЕСА:Б|action=edit&x=1 2}}", "pages": {}}
+{"id": "call-fullurl-3", "kind": "call", "name": "fullurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURL:}}{{FULLURL:[[}}", "pages": {}, "control": true}
+{"id": "call-fullurl-4", "kind": "call", "name": "fullurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURL:de:A b}}", "pages": {}}
+{"id": "call-fullurl-5", "kind": "call", "name": "fullurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURL:near:А б|x=1}}", "pages": {}}
+{"id": "call-fullurl-6", "kind": "call", "name": "fullurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURL:ქართული}}", "pages": {}}
+{"id": "call-fullurl-7", "kind": "call", "name": "fullurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURL:Категорія:Б#В г}}", "pages": {}}
+{"id": "call-fullurle-1", "kind": "call", "name": "fullurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURLE:Б в/г}}", "pages": {}}
+{"id": "call-fullurle-2", "kind": "call", "name": "fullurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПОВНА_АДРЕСА_2:Б|action=edit&x=1 2}}", "pages": {}}
+{"id": "call-fullurle-3", "kind": "call", "name": "fullurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURLE:}}{{FULLURLE:[[}}", "pages": {}, "control": true}
+{"id": "call-fullurle-4", "kind": "call", "name": "fullurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURLE:de:A b}}", "pages": {}}
+{"id": "call-fullurle-5", "kind": "call", "name": "fullurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURLE:near:А б|x=1}}", "pages": {}}
+{"id": "call-fullurle-6", "kind": "call", "name": "fullurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURLE:ქართული}}", "pages": {}}
+{"id": "call-fullurle-7", "kind": "call", "name": "fullurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{FULLURLE:Категорія:Б#В г}}", "pages": {}}
+{"id": "call-geoLink-1", "kind": "call", "name": "geoLink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#geoLink:а}}", "pages": {}}
+{"id": "call-ifexist-1", "kind": "call", "name": "ifexist", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#ifexist:ქართული|є|немає}}", "pages": {"ქართული": "а"}}
+{"id": "call-insider-1", "kind": "call", "name": "insider", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#insider:а}}", "pages": {}}
+{"id": "call-int-1", "kind": "call", "name": "int", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{int:edit}}", "pages": {}}
+{"id": "call-int-2", "kind": "call", "name": "int", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ВНУТР:немає такого}}", "pages": {}}
+{"id": "call-int-3", "kind": "call", "name": "int", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{int:Edit}}", "pages": {}}
+{"id": "call-int-4", "kind": "call", "name": "int", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{int:}}", "pages": {}, "control": true}
+{"id": "call-interlanguagelink-1", "kind": "call", "name": "interlanguagelink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{#interlanguagelink:de|A}}б", "pages": {}}
+{"id": "call-interlanguagelink-2", "kind": "call", "name": "interlanguagelink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interlanguagelink:de|A|б}}", "pages": {}}
+{"id": "call-interlanguagelink-3", "kind": "call", "name": "interlanguagelink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interlanguagelink:mul|A#б}}", "pages": {}}
+{"id": "call-interlanguagelink-4", "kind": "call", "name": "interlanguagelink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interlanguagelink:near|A}}", "pages": {}, "control": true}
+{"id": "call-interlanguagelink-5", "kind": "call", "name": "interlanguagelink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interlanguagelink:}}", "pages": {}, "control": true}
+{"id": "call-interlanguagelink-6", "kind": "call", "name": "interlanguagelink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interlanguagelink:немає|A|б}}", "pages": {}, "control": true}
+{"id": "call-interwikilink-1", "kind": "call", "name": "interwikilink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interwikilink:near|A}}", "pages": {}}
+{"id": "call-interwikilink-2", "kind": "call", "name": "interwikilink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interwikilink:near|A|б '''в'''}}", "pages": {}}
+{"id": "call-interwikilink-3", "kind": "call", "name": "interwikilink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interwikilink:de|А:б#в}}", "pages": {}}
+{"id": "call-interwikilink-4", "kind": "call", "name": "interwikilink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interwikilink:}}", "pages": {}, "control": true}
+{"id": "call-interwikilink-5", "kind": "call", "name": "interwikilink", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#interwikilink:немає|A}}", "pages": {}, "control": true}
+{"id": "call-isbn-1", "kind": "call", "name": "isbn", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#isbn:978-0-306-40615-7}}", "pages": {}}
+{"id": "call-isbn-2", "kind": "call", "name": "isbn", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#isbn:}}", "pages": {}, "control": true}
+{"id": "call-isbn-3", "kind": "call", "name": "isbn", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#isbn:123}}", "pages": {}, "control": true}
+{"id": "call-isbn-4", "kind": "call", "name": "isbn", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#isbn:0-306-40615-2}}", "pages": {}}
+{"id": "call-isbn-5", "kind": "call", "name": "isbn", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#isbn:978 0 306 40615 7}}б", "pages": {}}
+{"id": "call-isin-1", "kind": "call", "name": "isin", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#isin:а}}", "pages": {}}
+{"id": "call-language-1", "kind": "call", "name": "language", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#language:de}}", "pages": {}}
+{"id": "call-language-2", "kind": "call", "name": "language", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#МОВА:de|en}}", "pages": {}}
+{"id": "call-language-3", "kind": "call", "name": "language", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#language:}}", "pages": {}}
+{"id": "call-language-4", "kind": "call", "name": "language", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#language:немає}}{{#language:crh|uk}}", "pages": {}}
+{"id": "call-lcfirst-1", "kind": "call", "name": "lcfirst", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{lcfirst:Їжак ЖАК}}", "pages": {}}
+{"id": "call-lcfirst-2", "kind": "call", "name": "lcfirst", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НР_ПЕРША:АБ}}", "pages": {}}
+{"id": "call-lcfirst-3", "kind": "call", "name": "lcfirst", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{lcfirst:}}", "pages": {}}
+{"id": "call-localday-1", "kind": "call", "name": "localday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALDAY}}", "pages": {}}
+{"id": "call-localday-2", "kind": "call", "name": "localday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_ДЕНЬ}}б", "pages": {}}
+{"id": "call-localday-3", "kind": "call", "name": "localday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALDAY\n}}|{{ЛОКАЛЬНИЙ_ДЕНЬ}}{{LOCALDAY}}", "pages": {}}
+{"id": "call-localday-4", "kind": "call", "name": "localday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localday}}{{LOCALDAY|x}}", "pages": {}, "control": true}
+{"id": "call-localday2-1", "kind": "call", "name": "localday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALDAY2}}", "pages": {}}
+{"id": "call-localday2-2", "kind": "call", "name": "localday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_ДЕНЬ_2}}б", "pages": {}}
+{"id": "call-localday2-3", "kind": "call", "name": "localday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALDAY2\n}}|{{ЛОКАЛЬНИЙ_ДЕНЬ_2}}{{LOCALDAY2}}", "pages": {}}
+{"id": "call-localday2-4", "kind": "call", "name": "localday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localday2}}{{LOCALDAY2|x}}", "pages": {}, "control": true}
+{"id": "call-localdayname-1", "kind": "call", "name": "localdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALDAYNAME}}", "pages": {}}
+{"id": "call-localdayname-2", "kind": "call", "name": "localdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ЛОКАЛЬНОГО_ДНЯ}}б", "pages": {}}
+{"id": "call-localdayname-3", "kind": "call", "name": "localdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALDAYNAME\n}}|{{НАЗВА_ЛОКАЛЬНОГО_ДНЯ}}{{LOCALDAYNAME}}", "pages": {}}
+{"id": "call-localdayname-4", "kind": "call", "name": "localdayname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localdayname}}{{LOCALDAYNAME|x}}", "pages": {}, "control": true}
+{"id": "call-localdow-1", "kind": "call", "name": "localdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALDOW}}", "pages": {}}
+{"id": "call-localdow-2", "kind": "call", "name": "localdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_ДЕНЬ_ТИЖНЯ}}б", "pages": {}}
+{"id": "call-localdow-3", "kind": "call", "name": "localdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALDOW\n}}|{{ЛОКАЛЬНИЙ_ДЕНЬ_ТИЖНЯ}}{{LOCALDOW}}", "pages": {}}
+{"id": "call-localdow-4", "kind": "call", "name": "localdow", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localdow}}{{LOCALDOW|x}}", "pages": {}, "control": true}
+{"id": "call-localhour-1", "kind": "call", "name": "localhour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALHOUR}}", "pages": {}}
+{"id": "call-localhour-2", "kind": "call", "name": "localhour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНА_ГОДИНА}}б", "pages": {}}
+{"id": "call-localhour-3", "kind": "call", "name": "localhour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALHOUR\n}}|{{ЛОКАЛЬНА_ГОДИНА}}{{LOCALHOUR}}", "pages": {}}
+{"id": "call-localhour-4", "kind": "call", "name": "localhour", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localhour}}{{LOCALHOUR|x}}", "pages": {}, "control": true}
+{"id": "call-localmonth-1", "kind": "call", "name": "localmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALMONTH2}}", "pages": {}}
+{"id": "call-localmonth-2", "kind": "call", "name": "localmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_МІСЯЦЬ}}б", "pages": {}}
+{"id": "call-localmonth-3", "kind": "call", "name": "localmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALMONTH2\n}}|{{ЛОКАЛЬНИЙ_МІСЯЦЬ}}{{LOCALMONTH2}}", "pages": {}}
+{"id": "call-localmonth-4", "kind": "call", "name": "localmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localmonth2}}{{LOCALMONTH2|x}}", "pages": {}, "control": true}
+{"id": "call-localmonth1-1", "kind": "call", "name": "localmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALMONTH1}}", "pages": {}}
+{"id": "call-localmonth1-2", "kind": "call", "name": "localmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_МІСЯЦЬ_1}}б", "pages": {}}
+{"id": "call-localmonth1-3", "kind": "call", "name": "localmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALMONTH1\n}}|{{ЛОКАЛЬНИЙ_МІСЯЦЬ_1}}{{LOCALMONTH1}}", "pages": {}}
+{"id": "call-localmonth1-4", "kind": "call", "name": "localmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localmonth1}}{{LOCALMONTH1|x}}", "pages": {}, "control": true}
+{"id": "call-localmonthabbrev-1", "kind": "call", "name": "localmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALMONTHABBREV}}", "pages": {}}
+{"id": "call-localmonthabbrev-2", "kind": "call", "name": "localmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ЛОКАЛЬНОГО_МІСЯЦЯ_АБР}}б", "pages": {}}
+{"id": "call-localmonthabbrev-3", "kind": "call", "name": "localmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALMONTHABBREV\n}}|{{НАЗВА_ЛОКАЛЬНОГО_МІСЯЦЯ_АБР}}{{LOCALMONTHABBREV}}", "pages": {}}
+{"id": "call-localmonthabbrev-4", "kind": "call", "name": "localmonthabbrev", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localmonthabbrev}}{{LOCALMONTHABBREV|x}}", "pages": {}, "control": true}
+{"id": "call-localmonthname-1", "kind": "call", "name": "localmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALMONTHNAME}}", "pages": {}}
+{"id": "call-localmonthname-2", "kind": "call", "name": "localmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ЛОКАЛЬНОГО_МІСЯЦЯ}}б", "pages": {}}
+{"id": "call-localmonthname-3", "kind": "call", "name": "localmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALMONTHNAME\n}}|{{НАЗВА_ЛОКАЛЬНОГО_МІСЯЦЯ}}{{LOCALMONTHNAME}}", "pages": {}}
+{"id": "call-localmonthname-4", "kind": "call", "name": "localmonthname", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localmonthname}}{{LOCALMONTHNAME|x}}", "pages": {}, "control": true}
+{"id": "call-localmonthnamegen-1", "kind": "call", "name": "localmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALMONTHNAMEGEN}}", "pages": {}}
+{"id": "call-localmonthnamegen-2", "kind": "call", "name": "localmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_ЛОКАЛЬНОГО_МІСЯЦЯ_РОД}}б", "pages": {}}
+{"id": "call-localmonthnamegen-3", "kind": "call", "name": "localmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALMONTHNAMEGEN\n}}|{{НАЗВА_ЛОКАЛЬНОГО_МІСЯЦЯ_РОД}}{{LOCALMONTHNAMEGEN}}", "pages": {}}
+{"id": "call-localmonthnamegen-4", "kind": "call", "name": "localmonthnamegen", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localmonthnamegen}}{{LOCALMONTHNAMEGEN|x}}", "pages": {}, "control": true}
+{"id": "call-localtime-1", "kind": "call", "name": "localtime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALTIME}}", "pages": {}}
+{"id": "call-localtime-2", "kind": "call", "name": "localtime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_ЧАС}}б", "pages": {}}
+{"id": "call-localtime-3", "kind": "call", "name": "localtime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALTIME\n}}|{{ЛОКАЛЬНИЙ_ЧАС}}{{LOCALTIME}}", "pages": {}}
+{"id": "call-localtime-4", "kind": "call", "name": "localtime", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localtime}}{{LOCALTIME|x}}", "pages": {}, "control": true}
+{"id": "call-localtimestamp-1", "kind": "call", "name": "localtimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALTIMESTAMP}}", "pages": {}}
+{"id": "call-localtimestamp-2", "kind": "call", "name": "localtimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{МІТКА_ЛОКАЛЬНОГО_ЧАСУ}}б", "pages": {}}
+{"id": "call-localtimestamp-3", "kind": "call", "name": "localtimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALTIMESTAMP\n}}|{{МІТКА_ЛОКАЛЬНОГО_ЧАСУ}}{{LOCALTIMESTAMP}}", "pages": {}}
+{"id": "call-localtimestamp-4", "kind": "call", "name": "localtimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localtimestamp}}{{LOCALTIMESTAMP|x}}", "pages": {}, "control": true}
+{"id": "call-localurl-1", "kind": "call", "name": "localurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURL:Б в/г}}", "pages": {}}
+{"id": "call-localurl-2", "kind": "call", "name": "localurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ЛОКАЛЬНА_АДРЕСА:Б|action=edit&x=1 2}}", "pages": {}}
+{"id": "call-localurl-3", "kind": "call", "name": "localurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURL:}}{{LOCALURL:[[}}", "pages": {}, "control": true}
+{"id": "call-localurl-4", "kind": "call", "name": "localurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURL:de:A b}}", "pages": {}}
+{"id": "call-localurl-5", "kind": "call", "name": "localurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURL:near:А б|x=1}}", "pages": {}}
+{"id": "call-localurl-6", "kind": "call", "name": "localurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURL:ქართული}}", "pages": {}}
+{"id": "call-localurl-7", "kind": "call", "name": "localurl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURL:Категорія:Б#В г}}", "pages": {}}
+{"id": "call-localurle-1", "kind": "call", "name": "localurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURLE:Б в/г}}", "pages": {}}
+{"id": "call-localurle-2", "kind": "call", "name": "localurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ЛОКАЛЬНА_АДРЕСА_2:Б|action=edit&x=1 2}}", "pages": {}}
+{"id": "call-localurle-3", "kind": "call", "name": "localurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURLE:}}{{LOCALURLE:[[}}", "pages": {}, "control": true}
+{"id": "call-localurle-4", "kind": "call", "name": "localurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURLE:de:A b}}", "pages": {}}
+{"id": "call-localurle-5", "kind": "call", "name": "localurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURLE:near:А б|x=1}}", "pages": {}}
+{"id": "call-localurle-6", "kind": "call", "name": "localurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURLE:ქართული}}", "pages": {}}
+{"id": "call-localurle-7", "kind": "call", "name": "localurle", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALURLE:Категорія:Б#В г}}", "pages": {}}
+{"id": "call-localweek-1", "kind": "call", "name": "localweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALWEEK}}", "pages": {}}
+{"id": "call-localweek-2", "kind": "call", "name": "localweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_ТИЖДЕНЬ}}б", "pages": {}}
+{"id": "call-localweek-3", "kind": "call", "name": "localweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALWEEK\n}}|{{ЛОКАЛЬНИЙ_ТИЖДЕНЬ}}{{LOCALWEEK}}", "pages": {}}
+{"id": "call-localweek-4", "kind": "call", "name": "localweek", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localweek}}{{LOCALWEEK|x}}", "pages": {}, "control": true}
+{"id": "call-localyear-1", "kind": "call", "name": "localyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{LOCALYEAR}}", "pages": {}}
+{"id": "call-localyear-2", "kind": "call", "name": "localyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ЛОКАЛЬНИЙ_РІК}}б", "pages": {}}
+{"id": "call-localyear-3", "kind": "call", "name": "localyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ LOCALYEAR\n}}|{{ЛОКАЛЬНИЙ_РІК}}{{LOCALYEAR}}", "pages": {}}
+{"id": "call-localyear-4", "kind": "call", "name": "localyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{localyear}}{{LOCALYEAR|x}}", "pages": {}, "control": true}
+{"id": "call-lqtpagelimit-1", "kind": "call", "name": "lqtpagelimit", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#lqtpagelimit:а}}", "pages": {}}
+{"id": "call-lst-1", "kind": "call", "name": "lst", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#lst:Немає|а}}", "pages": {}}
+{"id": "call-lsth-1", "kind": "call", "name": "lsth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#lsth:Немає|а}}", "pages": {}}
+{"id": "call-lstx-1", "kind": "call", "name": "lstx", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#lstx:Немає|а}}", "pages": {}}
+{"id": "call-mentor-1", "kind": "call", "name": "mentor", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#mentor:а}}", "pages": {}}
+{"id": "call-namespace-1", "kind": "call", "name": "namespace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACE}}", "pages": {}}
+{"id": "call-namespace-2", "kind": "call", "name": "namespace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПРОСТІР_НАЗВ}}", "pages": {}}
+{"id": "call-namespace-3", "kind": "call", "name": "namespace", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{NAMESPACE}}", "pages": {}}
+{"id": "call-namespace-4", "kind": "call", "name": "namespace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-namespace-5", "kind": "call", "name": "namespace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACE:}}|{{NAMESPACE:[[}}", "pages": {}}
+{"id": "call-namespace-6", "kind": "call", "name": "namespace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-namespacee-1", "kind": "call", "name": "namespacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACEE}}", "pages": {}}
+{"id": "call-namespacee-2", "kind": "call", "name": "namespacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПРОСТІР_НАЗВ_2}}", "pages": {}}
+{"id": "call-namespacee-3", "kind": "call", "name": "namespacee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{NAMESPACEE}}", "pages": {}}
+{"id": "call-namespacee-4", "kind": "call", "name": "namespacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-namespacee-5", "kind": "call", "name": "namespacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACEE:}}|{{NAMESPACEE:[[}}", "pages": {}}
+{"id": "call-namespacee-6", "kind": "call", "name": "namespacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-namespacenumber-1", "kind": "call", "name": "namespacenumber", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACENUMBER}}", "pages": {}}
+{"id": "call-namespacenumber-2", "kind": "call", "name": "namespacenumber", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACENUMBER}}", "pages": {}}
+{"id": "call-namespacenumber-3", "kind": "call", "name": "namespacenumber", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{NAMESPACENUMBER}}", "pages": {}}
+{"id": "call-namespacenumber-4", "kind": "call", "name": "namespacenumber", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACENUMBER:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-namespacenumber-5", "kind": "call", "name": "namespacenumber", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACENUMBER:}}|{{NAMESPACENUMBER:[[}}", "pages": {}}
+{"id": "call-namespacenumber-6", "kind": "call", "name": "namespacenumber", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NAMESPACENUMBER:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-noexternallanglinks-1", "kind": "call", "name": "noexternallanglinks", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{noexternallanglinks}}", "pages": {}}
+{"id": "call-nse-1", "kind": "call", "name": "nse", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{nse:1}}", "pages": {}}
+{"id": "call-nse-2", "kind": "call", "name": "nse", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПН_2:Обговорення користувача}}", "pages": {}}
+{"id": "call-nse-3", "kind": "call", "name": "nse", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{nse:999}}{{nse:}}", "pages": {}}
+{"id": "call-numberingroup-1", "kind": "call", "name": "numberingroup", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBERINGROUP:sysop}}", "pages": {}}
+{"id": "call-numberingroup-2", "kind": "call", "name": "numberingroup", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMINGROUP:немає}}", "pages": {}}
+{"id": "call-numberingroup-3", "kind": "call", "name": "numberingroup", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBERINGROUP:sysop|R}}", "pages": {}}
+{"id": "call-numberofactiveusers-1", "kind": "call", "name": "numberofactiveusers", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFACTIVEUSERS}}", "pages": {}}
+{"id": "call-numberofactiveusers-2", "kind": "call", "name": "numberofactiveusers", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{КІЛЬКІСТЬ_АКТИВНИХ_КОРИСТУВАЧІВ:R}}", "pages": {}}
+{"id": "call-numberofactiveusers-3", "kind": "call", "name": "numberofactiveusers", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFACTIVEUSERS:x}}", "pages": {}}
+{"id": "call-numberofadmins-1", "kind": "call", "name": "numberofadmins", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFADMINS}}", "pages": {}}
+{"id": "call-numberofadmins-2", "kind": "call", "name": "numberofadmins", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{КІЛЬКІСТЬ_АДМІНІСТРАТОРІВ:R}}", "pages": {}}
+{"id": "call-numberofadmins-3", "kind": "call", "name": "numberofadmins", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFADMINS:x}}", "pages": {}}
+{"id": "call-numberofarticles-1", "kind": "call", "name": "numberofarticles", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFARTICLES}}", "pages": {}}
+{"id": "call-numberofarticles-2", "kind": "call", "name": "numberofarticles", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{КІЛЬКІСТЬ_СТАТЕЙ:R}}", "pages": {}}
+{"id": "call-numberofarticles-3", "kind": "call", "name": "numberofarticles", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFARTICLES:x}}", "pages": {}}
+{"id": "call-numberofedits-1", "kind": "call", "name": "numberofedits", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFEDITS}}", "pages": {}}
+{"id": "call-numberofedits-2", "kind": "call", "name": "numberofedits", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{КІЛЬКІСТЬ_РЕДАГУВАНЬ:R}}", "pages": {}}
+{"id": "call-numberofedits-3", "kind": "call", "name": "numberofedits", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFEDITS:x}}", "pages": {}}
+{"id": "call-numberoffiles-1", "kind": "call", "name": "numberoffiles", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFFILES}}", "pages": {}}
+{"id": "call-numberoffiles-2", "kind": "call", "name": "numberoffiles", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{КІЛЬКІСТЬ_ФАЙЛІВ:R}}", "pages": {}}
+{"id": "call-numberoffiles-3", "kind": "call", "name": "numberoffiles", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFFILES:x}}", "pages": {}}
+{"id": "call-numberofpages-1", "kind": "call", "name": "numberofpages", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFPAGES}}", "pages": {}}
+{"id": "call-numberofpages-2", "kind": "call", "name": "numberofpages", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{КІЛЬКІСТЬ_СТОРІНОК:R}}", "pages": {}}
+{"id": "call-numberofpages-3", "kind": "call", "name": "numberofpages", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFPAGES:x}}", "pages": {}}
+{"id": "call-numberofusers-1", "kind": "call", "name": "numberofusers", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFUSERS}}", "pages": {}}
+{"id": "call-numberofusers-2", "kind": "call", "name": "numberofusers", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{КІЛЬКІСТЬ_КОРИСТУВАЧІВ:R}}", "pages": {}}
+{"id": "call-numberofusers-3", "kind": "call", "name": "numberofusers", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFUSERS:x}}", "pages": {}}
+{"id": "call-numberofwikis-1", "kind": "call", "name": "numberofwikis", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{NUMBEROFWIKIS}}", "pages": {}}
+{"id": "call-padleft-1", "kind": "call", "name": "padleft", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{padleft:7|3|0}}", "pages": {}}
+{"id": "call-padleft-2", "kind": "call", "name": "padleft", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{padleft:а|7|бв}}", "pages": {}}
+{"id": "call-padleft-3", "kind": "call", "name": "padleft", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ЗАПОВНИТИ_ЛІВОРУЧ:7|3|}}", "pages": {}}
+{"id": "call-padleft-4", "kind": "call", "name": "padleft", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{padleft:|3}}", "pages": {}}
+{"id": "call-pageid-1", "kind": "call", "name": "pageid", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGEID}}", "pages": {}}
+{"id": "call-pageid-2", "kind": "call", "name": "pageid", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ІДЕНТИФІКАТОР_СТОРІНКИ:Немає такої}}", "pages": {}}
+{"id": "call-pageid-3", "kind": "call", "name": "pageid", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGEID:}}", "pages": {}}
+{"id": "call-pagelanguage-1", "kind": "call", "name": "pagelanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGELANGUAGE}}", "pages": {}}
+{"id": "call-pagelanguage-2", "kind": "call", "name": "pagelanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{PAGELANGUAGE}}б", "pages": {}}
+{"id": "call-pagelanguage-3", "kind": "call", "name": "pagelanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ PAGELANGUAGE\n}}|{{PAGELANGUAGE}}{{PAGELANGUAGE}}", "pages": {}}
+{"id": "call-pagelanguage-4", "kind": "call", "name": "pagelanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{pagelanguage}}{{PAGELANGUAGE|x}}", "pages": {}, "control": true}
+{"id": "call-pagelanguage-5", "kind": "call", "name": "pagelanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGELANGUAGE:Зразок сторінки/Частина один}}", "pages": {}, "control": true}
+{"id": "call-pagelanguage-6", "kind": "call", "name": "pagelanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#language:{{PAGELANGUAGE}}}}", "pages": {}}
+{"id": "call-pagename-1", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAME}}", "pages": {}}
+{"id": "call-pagename-2", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_СТОРІНКИ}}", "pages": {}}
+{"id": "call-pagename-3", "kind": "call", "name": "pagename", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{PAGENAME}}", "pages": {}}
+{"id": "call-pagename-4", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAME:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-pagename-5", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAME:}}|{{PAGENAME:[[}}", "pages": {}}
+{"id": "call-pagename-6", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAME:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-pagename-7", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAME:ქართული}}", "pages": {}}
+{"id": "call-pagename-8", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAME:ǆ}}|{{PAGENAME:ß}}|{{PAGENAME:ﬁ}}", "pages": {}}
+{"id": "call-pagename-9", "kind": "call", "name": "pagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAME:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-pagenamee-1", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAMEE}}", "pages": {}}
+{"id": "call-pagenamee-2", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_СТОРІНКИ_2}}", "pages": {}}
+{"id": "call-pagenamee-3", "kind": "call", "name": "pagenamee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{PAGENAMEE}}", "pages": {}}
+{"id": "call-pagenamee-4", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAMEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-pagenamee-5", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAMEE:}}|{{PAGENAMEE:[[}}", "pages": {}}
+{"id": "call-pagenamee-6", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAMEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-pagenamee-7", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAMEE:ქართული}}", "pages": {}}
+{"id": "call-pagenamee-8", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAMEE:ǆ}}|{{PAGENAMEE:ß}}|{{PAGENAMEE:ﬁ}}", "pages": {}}
+{"id": "call-pagenamee-9", "kind": "call", "name": "pagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGENAMEE:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-pagesincategory-1", "kind": "call", "name": "pagesincategory", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGESINCATEGORY:Немає}}", "pages": {}}
+{"id": "call-pagesincategory-2", "kind": "call", "name": "pagesincategory", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGESINCAT:Немає|files}}", "pages": {}}
+{"id": "call-pagesincategory-3", "kind": "call", "name": "pagesincategory", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGESINCATEGORY:}}", "pages": {}}
+{"id": "call-pagesize-1", "kind": "call", "name": "pagesize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGESIZE:Є така}}", "pages": {"Є така": "абв"}}
+{"id": "call-pagesize-2", "kind": "call", "name": "pagesize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{РОЗМІР:Немає такої|R}}", "pages": {"Є така": "абв"}}
+{"id": "call-pagesize-3", "kind": "call", "name": "pagesize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PAGESIZE:}}", "pages": {"Є така": "абв"}}
+{"id": "call-pendingchangelevel-1", "kind": "call", "name": "pendingchangelevel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PENDINGCHANGELEVEL}}", "pages": {}}
+{"id": "call-property-1", "kind": "call", "name": "property", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#property:P1}}", "pages": {}}
+{"id": "call-protectionexpiry-1", "kind": "call", "name": "protectionexpiry", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PROTECTIONEXPIRY:edit}}", "pages": {}}
+{"id": "call-protectionexpiry-2", "kind": "call", "name": "protectionexpiry", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PROTECTIONEXPIRY:edit|Немає такої}}", "pages": {}}
+{"id": "call-protectionexpiry-3", "kind": "call", "name": "protectionexpiry", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PROTECTIONEXPIRY}}{{PROTECTIONEXPIRY:}}", "pages": {}}
+{"id": "call-protectionlevel-1", "kind": "call", "name": "protectionlevel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PROTECTIONLEVEL:edit}}", "pages": {}}
+{"id": "call-protectionlevel-2", "kind": "call", "name": "protectionlevel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{РІВЕНЬ_ЗАХИСТУ:edit|Немає такої}}", "pages": {}}
+{"id": "call-protectionlevel-3", "kind": "call", "name": "protectionlevel", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{PROTECTIONLEVEL}}{{PROTECTIONLEVEL:}}", "pages": {}}
+{"id": "call-related-1", "kind": "call", "name": "related", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#related:а}}", "pages": {}}
+{"id": "call-revisionday-1", "kind": "call", "name": "revisionday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONDAY}}", "pages": {}}
+{"id": "call-revisionday-2", "kind": "call", "name": "revisionday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ДЕНЬ_ВЕРСІЇ:Немає такої}}", "pages": {}}
+{"id": "call-revisionday-3", "kind": "call", "name": "revisionday", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONDAY:}}", "pages": {}}
+{"id": "call-revisionday2-1", "kind": "call", "name": "revisionday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONDAY2}}", "pages": {}}
+{"id": "call-revisionday2-2", "kind": "call", "name": "revisionday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ДЕНЬ_ВЕРСІЇ_2:Немає такої}}", "pages": {}}
+{"id": "call-revisionday2-3", "kind": "call", "name": "revisionday2", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONDAY2:}}", "pages": {}}
+{"id": "call-revisionid-1", "kind": "call", "name": "revisionid", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONID}}", "pages": {}}
+{"id": "call-revisionid-2", "kind": "call", "name": "revisionid", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ІД_ВЕРСІЇ:Немає такої}}", "pages": {}}
+{"id": "call-revisionid-3", "kind": "call", "name": "revisionid", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONID:}}", "pages": {}}
+{"id": "call-revisionmonth-1", "kind": "call", "name": "revisionmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONMONTH}}", "pages": {}}
+{"id": "call-revisionmonth-2", "kind": "call", "name": "revisionmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{МІСЯЦЬ_ВЕРСІЇ:Немає такої}}", "pages": {}}
+{"id": "call-revisionmonth-3", "kind": "call", "name": "revisionmonth", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONMONTH:}}", "pages": {}}
+{"id": "call-revisionmonth1-1", "kind": "call", "name": "revisionmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONMONTH1}}", "pages": {}}
+{"id": "call-revisionmonth1-2", "kind": "call", "name": "revisionmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{МІСЯЦЬ_ВЕРСІЇ_1:Немає такої}}", "pages": {}}
+{"id": "call-revisionmonth1-3", "kind": "call", "name": "revisionmonth1", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONMONTH1:}}", "pages": {}}
+{"id": "call-revisionsize-1", "kind": "call", "name": "revisionsize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONSIZE}}", "pages": {}}
+{"id": "call-revisionsize-2", "kind": "call", "name": "revisionsize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{REVISIONSIZE}}б", "pages": {}}
+{"id": "call-revisionsize-3", "kind": "call", "name": "revisionsize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ REVISIONSIZE\n}}|{{REVISIONSIZE}}{{REVISIONSIZE}}", "pages": {}}
+{"id": "call-revisionsize-4", "kind": "call", "name": "revisionsize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONSIZE:Немає такої}}", "pages": {}, "control": true}
+{"id": "call-revisionsize-5", "kind": "call", "name": "revisionsize", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONSIZE:}}", "pages": {}, "control": true}
+{"id": "call-revisiontimestamp-1", "kind": "call", "name": "revisiontimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONTIMESTAMP}}", "pages": {}}
+{"id": "call-revisiontimestamp-2", "kind": "call", "name": "revisiontimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{МІТКА_ЧАСУ_ВЕРСІЇ:Немає такої}}", "pages": {}}
+{"id": "call-revisiontimestamp-3", "kind": "call", "name": "revisiontimestamp", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONTIMESTAMP:}}", "pages": {}}
+{"id": "call-revisionuser-1", "kind": "call", "name": "revisionuser", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONUSER}}", "pages": {}}
+{"id": "call-revisionuser-2", "kind": "call", "name": "revisionuser", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ВЕРСІЯ_КОРИСТУВАЧА:Немає такої}}", "pages": {}}
+{"id": "call-revisionuser-3", "kind": "call", "name": "revisionuser", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONUSER:}}", "pages": {}}
+{"id": "call-revisionyear-1", "kind": "call", "name": "revisionyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONYEAR}}", "pages": {}}
+{"id": "call-revisionyear-2", "kind": "call", "name": "revisionyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{РІК_ВЕРСІЇ:Немає такої}}", "pages": {}}
+{"id": "call-revisionyear-3", "kind": "call", "name": "revisionyear", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{REVISIONYEAR:}}", "pages": {}}
+{"id": "call-rootpagename-1", "kind": "call", "name": "rootpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-rootpagename-2", "kind": "call", "name": "rootpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAME:ǆ}}|{{ROOTPAGENAME:ß}}|{{ROOTPAGENAME:ﬁ}}", "pages": {}}
+{"id": "call-rootpagename-3", "kind": "call", "name": "rootpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAME:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-rootpagenamee-1", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE}}", "pages": {}}
+{"id": "call-rootpagenamee-2", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE}}", "pages": {}}
+{"id": "call-rootpagenamee-3", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{ROOTPAGENAMEE}}", "pages": {}}
+{"id": "call-rootpagenamee-4", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-rootpagenamee-5", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE:}}|{{ROOTPAGENAMEE:[[}}", "pages": {}}
+{"id": "call-rootpagenamee-6", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-rootpagenamee-7", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE:ქართული}}", "pages": {}}
+{"id": "call-rootpagenamee-8", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE:ǆ}}|{{ROOTPAGENAMEE:ß}}|{{ROOTPAGENAMEE:ﬁ}}", "pages": {}}
+{"id": "call-rootpagenamee-9", "kind": "call", "name": "rootpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ROOTPAGENAMEE:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-scriptpath-1", "kind": "call", "name": "scriptpath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SCRIPTPATH}}", "pages": {}}
+{"id": "call-scriptpath-2", "kind": "call", "name": "scriptpath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ШЛЯХ_ДО_СКРИПТУ}}б", "pages": {}}
+{"id": "call-scriptpath-3", "kind": "call", "name": "scriptpath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ SCRIPTPATH\n}}|{{ШЛЯХ_ДО_СКРИПТУ}}{{SCRIPTPATH}}", "pages": {}}
+{"id": "call-scriptpath-4", "kind": "call", "name": "scriptpath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{scriptpath}}{{SCRIPTPATH|x}}", "pages": {}}
+{"id": "call-server-1", "kind": "call", "name": "server", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SERVER}}", "pages": {}}
+{"id": "call-server-2", "kind": "call", "name": "server", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{СЕРВЕР}}б", "pages": {}}
+{"id": "call-server-3", "kind": "call", "name": "server", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ SERVER\n}}|{{СЕРВЕР}}{{SERVER}}", "pages": {}}
+{"id": "call-server-4", "kind": "call", "name": "server", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{server}}{{SERVER|x}}", "pages": {}}
+{"id": "call-server-5", "kind": "call", "name": "server", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SERVER:x}}", "pages": {}, "control": true}
+{"id": "call-servername-1", "kind": "call", "name": "servername", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SERVERNAME}}", "pages": {}}
+{"id": "call-servername-2", "kind": "call", "name": "servername", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_СЕРВЕРА}}б", "pages": {}}
+{"id": "call-servername-3", "kind": "call", "name": "servername", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ SERVERNAME\n}}|{{НАЗВА_СЕРВЕРА}}{{SERVERNAME}}", "pages": {}}
+{"id": "call-servername-4", "kind": "call", "name": "servername", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{servername}}{{SERVERNAME|x}}", "pages": {}}
+{"id": "call-shortdesc-1", "kind": "call", "name": "shortdesc", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SHORTDESC:а}}", "pages": {}}
+{"id": "call-sitename-1", "kind": "call", "name": "sitename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SITENAME}}", "pages": {}}
+{"id": "call-sitename-2", "kind": "call", "name": "sitename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{НАЗВА_САЙТУ}}б", "pages": {}}
+{"id": "call-sitename-3", "kind": "call", "name": "sitename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ SITENAME\n}}|{{НАЗВА_САЙТУ}}{{SITENAME}}", "pages": {}}
+{"id": "call-sitename-4", "kind": "call", "name": "sitename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{sitename}}{{SITENAME|x}}", "pages": {}, "control": true}
+{"id": "call-special-1", "kind": "call", "name": "special", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#special:Search}}", "pages": {}}
+{"id": "call-special-2", "kind": "call", "name": "special", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#спеціальна:Немає}}", "pages": {}}
+{"id": "call-special-3", "kind": "call", "name": "special", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#special:}}", "pages": {}}
+{"id": "call-speciale-1", "kind": "call", "name": "speciale", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#speciale:Recent changes}}", "pages": {}}
+{"id": "call-speciale-2", "kind": "call", "name": "speciale", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#speciale:Немає такої}}", "pages": {}}
+{"id": "call-speciale-3", "kind": "call", "name": "speciale", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#speciale:}}", "pages": {}}
+{"id": "call-statements-1", "kind": "call", "name": "statements", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#statements:P1}}", "pages": {}}
+{"id": "call-stylepath-1", "kind": "call", "name": "stylepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{STYLEPATH}}", "pages": {}}
+{"id": "call-stylepath-2", "kind": "call", "name": "stylepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{ШЛЯХ_ДО_СТИЛЮ}}б", "pages": {}}
+{"id": "call-stylepath-3", "kind": "call", "name": "stylepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ STYLEPATH\n}}|{{ШЛЯХ_ДО_СТИЛЮ}}{{STYLEPATH}}", "pages": {}}
+{"id": "call-stylepath-4", "kind": "call", "name": "stylepath", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{stylepath}}{{STYLEPATH|x}}", "pages": {}}
+{"id": "call-subjectpagename-1", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAME}}", "pages": {}}
+{"id": "call-subjectpagename-2", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_СТАТТІ}}", "pages": {}}
+{"id": "call-subjectpagename-3", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{ARTICLEPAGENAME}}", "pages": {}}
+{"id": "call-subjectpagename-4", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAME:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-subjectpagename-5", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAME:}}|{{ARTICLEPAGENAME:[[}}", "pages": {}}
+{"id": "call-subjectpagename-6", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAME:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-subjectpagename-7", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-subjectpagename-8", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAME:ǆ}}|{{ARTICLEPAGENAME:ß}}|{{ARTICLEPAGENAME:ﬁ}}", "pages": {}}
+{"id": "call-subjectpagename-9", "kind": "call", "name": "subjectpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAME:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-subjectpagenamee-1", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAMEE}}", "pages": {}}
+{"id": "call-subjectpagenamee-2", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_СТАТТІ_2}}", "pages": {}}
+{"id": "call-subjectpagenamee-3", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{ARTICLEPAGENAMEE}}", "pages": {}}
+{"id": "call-subjectpagenamee-4", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAMEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-subjectpagenamee-5", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAMEE:}}|{{ARTICLEPAGENAMEE:[[}}", "pages": {}}
+{"id": "call-subjectpagenamee-6", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAMEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-subjectpagenamee-7", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAMEE:ქართული}}", "pages": {}}
+{"id": "call-subjectpagenamee-8", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAMEE:ǆ}}|{{ARTICLEPAGENAMEE:ß}}|{{ARTICLEPAGENAMEE:ﬁ}}", "pages": {}}
+{"id": "call-subjectpagenamee-9", "kind": "call", "name": "subjectpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLEPAGENAMEE:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-subjectspace-1", "kind": "call", "name": "subjectspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACE}}", "pages": {}}
+{"id": "call-subjectspace-2", "kind": "call", "name": "subjectspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПРОСТІР_СТАТЕЙ}}", "pages": {}}
+{"id": "call-subjectspace-3", "kind": "call", "name": "subjectspace", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{ARTICLESPACE}}", "pages": {}}
+{"id": "call-subjectspace-4", "kind": "call", "name": "subjectspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-subjectspace-5", "kind": "call", "name": "subjectspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACE:}}|{{ARTICLESPACE:[[}}", "pages": {}}
+{"id": "call-subjectspace-6", "kind": "call", "name": "subjectspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-subjectspacee-1", "kind": "call", "name": "subjectspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACEE}}", "pages": {}}
+{"id": "call-subjectspacee-2", "kind": "call", "name": "subjectspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПРОСТІР_СТАТЕЙ_2}}", "pages": {}}
+{"id": "call-subjectspacee-3", "kind": "call", "name": "subjectspacee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{ARTICLESPACEE}}", "pages": {}}
+{"id": "call-subjectspacee-4", "kind": "call", "name": "subjectspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-subjectspacee-5", "kind": "call", "name": "subjectspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACEE:}}|{{ARTICLESPACEE:[[}}", "pages": {}}
+{"id": "call-subjectspacee-6", "kind": "call", "name": "subjectspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ARTICLESPACEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-subpagename-1", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAME}}", "pages": {}}
+{"id": "call-subpagename-2", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_ПІДСТОРІНКИ}}", "pages": {}}
+{"id": "call-subpagename-3", "kind": "call", "name": "subpagename", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{SUBPAGENAME}}", "pages": {}}
+{"id": "call-subpagename-4", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAME:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-subpagename-5", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAME:}}|{{SUBPAGENAME:[[}}", "pages": {}}
+{"id": "call-subpagename-6", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAME:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-subpagename-7", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-subpagename-8", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAME:ǆ}}|{{SUBPAGENAME:ß}}|{{SUBPAGENAME:ﬁ}}", "pages": {}}
+{"id": "call-subpagename-9", "kind": "call", "name": "subpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAME:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-subpagenamee-1", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAMEE}}", "pages": {}}
+{"id": "call-subpagenamee-2", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_ПІДСТОРІНКИ_2}}", "pages": {}}
+{"id": "call-subpagenamee-3", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{SUBPAGENAMEE}}", "pages": {}}
+{"id": "call-subpagenamee-4", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAMEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-subpagenamee-5", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAMEE:}}|{{SUBPAGENAMEE:[[}}", "pages": {}}
+{"id": "call-subpagenamee-6", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAMEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-subpagenamee-7", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAMEE:ქართული}}", "pages": {}}
+{"id": "call-subpagenamee-8", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAMEE:ǆ}}|{{SUBPAGENAMEE:ß}}|{{SUBPAGENAMEE:ﬁ}}", "pages": {}}
+{"id": "call-subpagenamee-9", "kind": "call", "name": "subpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{SUBPAGENAMEE:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-tag-1", "kind": "call", "name": "tag", "as": "html", "title": "Зразок сторінки/Частина один", "text": "{{#tag:pre|а|class=б}}", "pages": {}}
+{"id": "call-tag-2", "kind": "call", "name": "tag", "as": "html", "title": "Зразок сторінки/Частина один", "text": "{{#тег:nowiki|'''а'''}}", "pages": {}}
+{"id": "call-tag-3", "kind": "call", "name": "tag", "as": "html", "title": "Зразок сторінки/Частина один", "text": "{{#tag:}}{{#tag:немає|а}}", "pages": {}}
+{"id": "call-talkpagename-1", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAME}}", "pages": {}}
+{"id": "call-talkpagename-2", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_СТОРІНКИ_ОБГОВОРЕННЯ}}", "pages": {}}
+{"id": "call-talkpagename-3", "kind": "call", "name": "talkpagename", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{TALKPAGENAME}}", "pages": {}}
+{"id": "call-talkpagename-4", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAME:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-talkpagename-5", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAME:}}|{{TALKPAGENAME:[[}}", "pages": {}}
+{"id": "call-talkpagename-6", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAME:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-talkpagename-7", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAME:ქართული}}", "pages": {}}
+{"id": "call-talkpagename-8", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAME:ǆ}}|{{TALKPAGENAME:ß}}|{{TALKPAGENAME:ﬁ}}", "pages": {}}
+{"id": "call-talkpagename-9", "kind": "call", "name": "talkpagename", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAME:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-talkpagenamee-1", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAMEE}}", "pages": {}}
+{"id": "call-talkpagenamee-2", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{НАЗВА_СТОРІНКИ_ОБГОВОРЕННЯ_2}}", "pages": {}}
+{"id": "call-talkpagenamee-3", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{TALKPAGENAMEE}}", "pages": {}}
+{"id": "call-talkpagenamee-4", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAMEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-talkpagenamee-5", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAMEE:}}|{{TALKPAGENAMEE:[[}}", "pages": {}}
+{"id": "call-talkpagenamee-6", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAMEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-talkpagenamee-7", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAMEE:ქართული}}", "pages": {}}
+{"id": "call-talkpagenamee-8", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAMEE:ǆ}}|{{TALKPAGENAMEE:ß}}|{{TALKPAGENAMEE:ﬁ}}", "pages": {}}
+{"id": "call-talkpagenamee-9", "kind": "call", "name": "talkpagenamee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKPAGENAMEE:Користувач:2001:db8::1}}", "pages": {}}
+{"id": "call-talkspace-1", "kind": "call", "name": "talkspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACE}}", "pages": {}}
+{"id": "call-talkspace-2", "kind": "call", "name": "talkspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПРОСТІР_ОБГОВОРЕННЯ}}", "pages": {}}
+{"id": "call-talkspace-3", "kind": "call", "name": "talkspace", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{TALKSPACE}}", "pages": {}}
+{"id": "call-talkspace-4", "kind": "call", "name": "talkspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-talkspace-5", "kind": "call", "name": "talkspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACE:}}|{{TALKSPACE:[[}}", "pages": {}}
+{"id": "call-talkspace-6", "kind": "call", "name": "talkspace", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-talkspacee-1", "kind": "call", "name": "talkspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACEE}}", "pages": {}}
+{"id": "call-talkspacee-2", "kind": "call", "name": "talkspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ПРОСТІР_ОБГОВОРЕННЯ_2}}", "pages": {}}
+{"id": "call-talkspacee-3", "kind": "call", "name": "talkspacee", "as": "text", "title": "Обговорення користувача:Приклад/А & Б", "text": "{{TALKSPACEE}}", "pages": {}}
+{"id": "call-talkspacee-4", "kind": "call", "name": "talkspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACEE:Категорія:Б в/г \"д\"?}}", "pages": {}}
+{"id": "call-talkspacee-5", "kind": "call", "name": "talkspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACEE:}}|{{TALKSPACEE:[[}}", "pages": {}}
+{"id": "call-talkspacee-6", "kind": "call", "name": "talkspacee", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TALKSPACEE:Спеціальна:Пошук}}", "pages": {}}
+{"id": "call-target-1", "kind": "call", "name": "target", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#target:а}}", "pages": {}}
+{"id": "call-timef-1", "kind": "call", "name": "timef", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#timef:2020-02-03}}", "pages": {}}
+{"id": "call-timef-2", "kind": "call", "name": "timef", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#timef:2020-02-03|date|en}}", "pages": {}}
+{"id": "call-timef-3", "kind": "call", "name": "timef", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#timef:нічого}}", "pages": {}}
+{"id": "call-timef-4", "kind": "call", "name": "timef", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#timef:}}", "pages": {}}
+{"id": "call-timefl-1", "kind": "call", "name": "timefl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#timefl:2020-02-03 23:30}}", "pages": {}}
+{"id": "call-timefl-2", "kind": "call", "name": "timefl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#timefl:2020-02-03|pretty}}", "pages": {}}
+{"id": "call-timefl-3", "kind": "call", "name": "timefl", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#timefl:нічого}}", "pages": {}}
+{"id": "call-titleparts-1", "kind": "call", "name": "titleparts", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#titleparts:ქართული/а|1}}", "pages": {}}
+{"id": "call-translatablepage-1", "kind": "call", "name": "translatablepage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{TRANSLATABLEPAGE}}", "pages": {}}
+{"id": "call-translation-1", "kind": "call", "name": "translation", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#translation:а}}", "pages": {}}
+{"id": "call-uc-1", "kind": "call", "name": "uc", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{uc:абв ґї ß}}", "pages": {}}
+{"id": "call-uc-2", "kind": "call", "name": "uc", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ВР:x{{uc:y}}}}", "pages": {}}
+{"id": "call-uc-3", "kind": "call", "name": "uc", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{uc:}}", "pages": {}}
+{"id": "call-ucfirst-1", "kind": "call", "name": "ucfirst", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ucfirst:їжак}}", "pages": {}}
+{"id": "call-ucfirst-2", "kind": "call", "name": "ucfirst", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ВР_ПЕРША:ǆ}}", "pages": {}}
+{"id": "call-ucfirst-3", "kind": "call", "name": "ucfirst", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ucfirst:}}", "pages": {}}
+{"id": "call-uic-1", "kind": "call", "name": "uic", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#userinfocard:а}}", "pages": {}}
+{"id": "call-urlencode-1", "kind": "call", "name": "urlencode", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{urlencode:а б&в/г}}", "pages": {}}
+{"id": "call-urlencode-2", "kind": "call", "name": "urlencode", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{urlencode:а б&в/г|PATH}}", "pages": {}}
+{"id": "call-urlencode-3", "kind": "call", "name": "urlencode", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ЗАКОДОВАНА_АДРЕСА:а б&в/г|WIKI}}", "pages": {}}
+{"id": "call-urlencode-4", "kind": "call", "name": "urlencode", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{urlencode:}}", "pages": {}}
+{"id": "call-useliquidthreads-1", "kind": "call", "name": "useliquidthreads", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{#UseLiquidThreads:а}}", "pages": {}}
+{"id": "call-userlanguage-1", "kind": "call", "name": "userlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{USERLANGUAGE}}", "pages": {}}
+{"id": "call-userlanguage-2", "kind": "call", "name": "userlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "а{{USERLANGUAGE}}б", "pages": {}}
+{"id": "call-userlanguage-3", "kind": "call", "name": "userlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{ USERLANGUAGE\n}}|{{USERLANGUAGE}}{{USERLANGUAGE}}", "pages": {}}
+{"id": "call-userlanguage-4", "kind": "call", "name": "userlanguage", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{userlanguage}}{{USERLANGUAGE|x}}", "pages": {}, "control": true}
+{"id": "call-wbreponame-1", "kind": "call", "name": "wbreponame", "as": "text", "title": "Зразок сторінки/Частина один", "text": "{{WBREPONAME}}", "pages": {}}
+{"id": "switch-archivedtalk-1", "kind": "switch", "name": "archivedtalk", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__ARCHIVEDTALK__", "pages": {}}
+{"id": "switch-disambiguation-1", "kind": "switch", "name": "disambiguation", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__DISAMBIG__", "pages": {}}
+{"id": "switch-expectedUnconnectedPage-1", "kind": "switch", "name": "expectedUnconnectedPage", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__EXPECTED_UNCONNECTED_PAGE__", "pages": {}}
+{"id": "switch-expectshortpage-1", "kind": "switch", "name": "expectshortpage", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __EXPECTSHORTPAGE__ б", "pages": {}}
+{"id": "switch-expectshortpage-2", "kind": "switch", "name": "expectshortpage", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__EXPECTSHORTPAGE__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-expectshortpage-3", "kind": "switch", "name": "expectshortpage", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__EXPECTSHORTPAGE__</nowiki> __expectshortpage____EXPECTSHORTPAGE__", "pages": {}}
+{"id": "switch-expectunusedcategory-1", "kind": "switch", "name": "expectunusedcategory", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __EXPECTUNUSEDCATEGORY__ б", "pages": {}}
+{"id": "switch-expectunusedcategory-2", "kind": "switch", "name": "expectunusedcategory", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__EXPECTUNUSEDCATEGORY__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-expectunusedcategory-3", "kind": "switch", "name": "expectunusedcategory", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__EXPECTUNUSEDCATEGORY__</nowiki> __expectunusedcategory____EXPECTUNUSEDCATEGORY__", "pages": {}}
+{"id": "switch-expectunusedtemplate-1", "kind": "switch", "name": "expectunusedtemplate", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __EXPECTUNUSEDTEMPLATE__ б", "pages": {}}
+{"id": "switch-expectunusedtemplate-2", "kind": "switch", "name": "expectunusedtemplate", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__EXPECTUNUSEDTEMPLATE__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-expectunusedtemplate-3", "kind": "switch", "name": "expectunusedtemplate", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__EXPECTUNUSEDTEMPLATE__</nowiki> __expectunusedtemplate____EXPECTUNUSEDTEMPLATE__", "pages": {}}
+{"id": "switch-expectwithoutscans-1", "kind": "switch", "name": "expectwithoutscans", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__EXPECTWITHOUTSCANS__", "pages": {}}
+{"id": "switch-hiddencat-1", "kind": "switch", "name": "hiddencat", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __HIDDENCAT__ б", "pages": {}}
+{"id": "switch-hiddencat-2", "kind": "switch", "name": "hiddencat", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__ПРИХОВ_КАТ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-hiddencat-3", "kind": "switch", "name": "hiddencat", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__HIDDENCAT__</nowiki> __hiddencat____HIDDENCAT__", "pages": {}}
+{"id": "switch-hiddencat-4", "kind": "switch", "name": "hiddencat", "as": "view", "title": "Категорія:Б", "text": "__HIDDENCAT__\nа", "pages": {}}
+{"id": "switch-index-1", "kind": "switch", "name": "index", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __INDEX__ б", "pages": {}}
+{"id": "switch-index-2", "kind": "switch", "name": "index", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__ІНДЕКС__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-index-3", "kind": "switch", "name": "index", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__INDEX__</nowiki> __index____INDEX__", "pages": {}}
+{"id": "switch-newsectionlink-1", "kind": "switch", "name": "newsectionlink", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __NEWSECTIONLINK__ б", "pages": {}}
+{"id": "switch-newsectionlink-2", "kind": "switch", "name": "newsectionlink", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__ПОСИЛАННЯ_НА_НОВИЙ_РОЗДІЛ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-newsectionlink-3", "kind": "switch", "name": "newsectionlink", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__NEWSECTIONLINK__</nowiki> __newsectionlink____NEWSECTIONLINK__", "pages": {}}
+{"id": "switch-nocontentconvert-1", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __NOCC__ б", "pages": {}}
+{"id": "switch-nocontentconvert-2", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__БЕЗ_ПЕРЕТВОРЕННЯ_ТЕКСТУ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-nocontentconvert-3", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__NOCC__</nowiki> __nocc____NOCC__", "pages": {}}
+{"id": "switch-nocontentconvert-4", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__NOCONTENTCONVERT__-{а}-", "pages": {}}
+{"id": "switch-nocontentconvert-5", "kind": "switch", "name": "nocontentconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__NOCONTENTCONVERT__-{H|uk:а}--{T|б}-в", "pages": {}}
+{"id": "switch-noeditsection-1", "kind": "switch", "name": "noeditsection", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __NOEDITSECTION__ б", "pages": {}}
+{"id": "switch-noeditsection-2", "kind": "switch", "name": "noeditsection", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__БЕЗ_РЕДАГУВ_РОЗДІЛУ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-noeditsection-3", "kind": "switch", "name": "noeditsection", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__NOEDITSECTION__</nowiki> __noeditsection____NOEDITSECTION__", "pages": {}}
+{"id": "switch-nogallery-1", "kind": "switch", "name": "nogallery", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __NOGALLERY__ б", "pages": {}}
+{"id": "switch-nogallery-2", "kind": "switch", "name": "nogallery", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__БЕЗ_ГАЛЕРЕЇ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-nogallery-3", "kind": "switch", "name": "nogallery", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__NOGALLERY__</nowiki> __nogallery____NOGALLERY__", "pages": {}}
+{"id": "switch-nogallery-4", "kind": "switch", "name": "nogallery", "as": "view", "title": "Категорія:Б", "text": "__NOGALLERY__\nа", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "switch-nogallery-5", "kind": "switch", "name": "nogallery", "as": "view", "title": "Категорія:Б", "text": "__NOGALLERY__\n[[Файл:Example.png|міні|а]]\n<gallery>\nExample.png|б\n</gallery>", "pages": {}, "files": {"Example.png": {"width": 400, "height": 300, "mime": "image/png", "repository": "local"}}}
+{"id": "switch-noglobal-1", "kind": "switch", "name": "noglobal", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__NOGLOBAL__", "pages": {}}
+{"id": "switch-noindex-1", "kind": "switch", "name": "noindex", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __NOINDEX__ б", "pages": {}}
+{"id": "switch-noindex-2", "kind": "switch", "name": "noindex", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__БЕЗ_ІНДЕКСУ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-noindex-3", "kind": "switch", "name": "noindex", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__NOINDEX__</nowiki> __noindex____NOINDEX__", "pages": {}}
+{"id": "switch-nomediaviewercarousel-1", "kind": "switch", "name": "nomediaviewercarousel", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__NOMEDIAVIEWERCAROUSEL__", "pages": {}}
+{"id": "switch-nonewsectionlink-1", "kind": "switch", "name": "nonewsectionlink", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __NONEWSECTIONLINK__ б", "pages": {}}
+{"id": "switch-nonewsectionlink-2", "kind": "switch", "name": "nonewsectionlink", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__БЕЗ_ПОСИЛАННЯ_НА_НОВИЙ_РОЗДІЛ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-nonewsectionlink-3", "kind": "switch", "name": "nonewsectionlink", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__NONEWSECTIONLINK__</nowiki> __nonewsectionlink____NONEWSECTIONLINK__", "pages": {}}
+{"id": "switch-notalk-1", "kind": "switch", "name": "notalk", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__NOTALK__", "pages": {}}
+{"id": "switch-notitleconvert-1", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __NOTC__ б", "pages": {}}
+{"id": "switch-notitleconvert-2", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__БЕЗ_ПЕРЕТВОРЕННЯ_ЗАГОЛОВКУ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-notitleconvert-3", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__NOTC__</nowiki> __notc____NOTC__", "pages": {}}
+{"id": "switch-notitleconvert-4", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__NOTITLECONVERT__-{T|а}-б", "pages": {}}
+{"id": "switch-notitleconvert-5", "kind": "switch", "name": "notitleconvert", "as": "view", "title": "Категорія:Б", "text": "__NOTITLECONVERT__а", "pages": {}}
+{"id": "switch-staticredirect-1", "kind": "switch", "name": "staticredirect", "as": "view", "title": "Зразок сторінки/Частина один", "text": "а __STATICREDIRECT__ б", "pages": {}}
+{"id": "switch-staticredirect-2", "kind": "switch", "name": "staticredirect", "as": "view", "title": "Зразок сторінки/Частина один", "text": "__СТАТИЧНЕ_ПЕРЕНАПРАВЛЕННЯ__\n== а ==\n== б ==\n== в ==\n== г ==\n", "pages": {}}
+{"id": "switch-staticredirect-3", "kind": "switch", "name": "staticredirect", "as": "view", "title": "Зразок сторінки/Частина один", "text": "<nowiki>__STATICREDIRECT__</nowiki> __staticredirect____STATICREDIRECT__", "pages": {}}

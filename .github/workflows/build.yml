@@ -54,6 +54,12 @@ jobs:
       # zsh and fish let CompletionSpec check the stubs' syntax (it skips a shell that is absent)
       - name: Shells
         run: sudo apt-get update && sudo apt-get install --yes zsh fish
+      # What our wikitext modules support (parser-features/README.md): is the page up to date?
+      - name: Parser features
+        run: |
+          python3 -I -m unittest discover parser-features/tests
+          python3 -I parser-features/names.py --check
+          python3 -I parser-features/make.py --check
       - name: Formatting
         run: sbt -Dsbt.color=false scalafmtCheckAll scalafmtSbtCheck
       - name: Compile

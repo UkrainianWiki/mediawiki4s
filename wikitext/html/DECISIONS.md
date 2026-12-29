@@ -53,6 +53,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   views, all by these three.
 - **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there. So whole
   galleries are missing at the end of a page of some 4,500 pictures. `Limits.Large` shows them, and longer lists of rows, where a page need not be cut as the wiki cuts it.
+- **Conversion between scripts** (`-{…}-`, and whole pages in Serbian, Chinese, Crimean Tatar and other languages with variants) is not done: `-{abc}-` stays in the text, where MediaWiki
+  gives `abc`, and a title given by `-{T|…}-` is not told. No problem tells it ([the cases](../../docs/parser-features.md#silent-differences)).
 
 ## Links to pages, categories and other wikis
 
@@ -108,6 +110,10 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
 - **A gallery whose `widths` no whole number of 64 bits holds** has the address for finer screens, which MediaWiki leaves out.
 
+## Switches
+
+- **The switches of extensions** (`__DISAMBIG__`, `__NOTALK__`, `__EXPECTED_UNCONNECTED_PAGE__`) stay in the text, where a wiki with the extension takes them out, and no problem tells it. MediaWiki's own are taken out.
+
 ## Footnotes (`<ref>`, `<references>`)
 
 - **They are read while the page is expanded** (`PageTags`), since their numbers go by the order in which MediaWiki comes to them: a `<ref>` in a condition that is not taken may
@@ -119,6 +125,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **The letters of links back** (`↑ а б в`) are the older ones, from the message `cite_references_link_many_format_backlink_labels` or as numbers (`1,0`). No Wikimedia wiki has
   turned them off (`$wgCiteUseLegacyBacklinkLabels`); the newer ones need the alphabet of every language, which is not here.
 - **Footnotes in parts** (`details`) are off in MediaWiki 1.47 and on in Wikimedia's wikis (`ReferenceRules.inParts`). They are not read: with `inParts` such a footnote is shown without its part, with the problem `NoTag(ref)`. Without it `details` is an attribute that Cite does not know.
+- **The numbers of footnotes** are written as in Ukrainian and English, with the digits 0 to 9 and `.` in the numbers of links back. MediaWiki writes them by the wiki's language: `2,0` in German,
+  French, Polish, Serbian, Turkish and Crimean Tatar, and with its own digits (`۱`) in Persian, Arabic, Bengali and Hindi. No problem tells it ([the cases](../../docs/parser-features.md#silent-differences)).
 - **Two texts of one name are compared by their length and a hash of 61 bits** when tags stand in them (`TextPrint`), since a template can make them far longer than the page. MediaWiki compares them whole, up to its limit of 5,000,000 bytes.
 - **U+0000 in the name of a footnote**, which only a template or a module can have, is left out.
 - **The categories of pages with errors** are not among the page's categories, as none is that only finds pages with something in them.

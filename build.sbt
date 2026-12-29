@@ -169,6 +169,23 @@ lazy val wikitextServer = project
     )
   )
 
+// What parser-features/ asks of the modules above: their answers to its cases. Not published, so it
+// may read cases with what their tests have for that.
+lazy val wikitextTools = project
+  .in(file("wikitext/tools"))
+  .dependsOn(wikitextHtml % "compile->test", wikitextLua % "compile->test", core)
+  .settings(
+    compatNotPublished,
+    styleChecks,
+    name := "mediawiki4s-wikitext-tools",
+    publish / skip := true,
+    // Of its own JVM: in one that sbt has used for long, Java may name a time zone otherwise.
+    fork := true,
+    run / baseDirectory := (ThisBuild / baseDirectory).value,
+    Test / baseDirectory := (ThisBuild / baseDirectory).value,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val wikitext = project
   .in(file("wikitext"))
   .aggregate(
@@ -177,7 +194,8 @@ lazy val wikitext = project
     wikitextLua,
     wikitextHtml,
     wikitextApi,
-    wikitextServer
+    wikitextServer,
+    wikitextTools
   )
   .settings(compatNotPublished, publish / skip := true)
 
