@@ -1,6 +1,7 @@
 # Which wikitext parser supports what: a table made by running them
 
-Status: a draft for the owner's review, 2026-12-29. Nothing of it is built, and no parser was run for it.
+Status: approved by the owner, 2026-12-29, with [the decisions](#decided) at the end. Nothing of it is built yet, and no parser was run for it. Step 1 has
+[its plan](../plans/2026-12-29-parser-features-gaps.md).
 
 The counts below were made on 2026-12-29 from the image `mediawiki:1.47` (1.47.1) and from `meta=siteinfo` of eleven Wikimedia wikis (MediaWiki 1.48.0-wmf.9): the Wikipedias in
 English, Ukrainian, German, Japanese and Arabic, the English Wiktionary, Wikisource and Wikivoyage, Commons, Wikidata and mediawiki.org.
@@ -85,7 +86,11 @@ the dump readers that we have (`mediawiki4s-dumps`, `mediawiki4s-dumps-pages`), 
 - It is an upper bound: a function in a branch that is never taken counts. The page says so.
 - Use orders the rows. It never changes a cell.
 
-**Our gaps, ranked,** are the same rows filtered to those where our column is not "yes", by use on each wiki. A name that no wiki here uses stays, at the end.
+**The wikis that order the rows** are the Ukrainian, English and German Wikipedias, and three more, proposed for their small dumps and for a language or a kind of page that the first do not have:
+the Hebrew Wikipedia (written from right to left; 1.2 GB, where the Persian has 1.5 and the Arabic 2.1), the Polish Wiktionary (0.2 GB) and the German Wikisource (0.6 GB); sizes of
+`pages-articles` of [2026-12-01](https://dumps.wikimedia.org/backup-index.html).
+
+**Our gaps, ranked,** are the same rows filtered to those where our column is not "yes", by the largest share on any one of these wikis. A name that none of them uses stays, at the end.
 
 ## 2. The columns
 
@@ -105,7 +110,7 @@ A tree parser cannot know what a template brings. So its cases have no template 
 
 | Parser | Newest | Tables | Notes |
 | --- | --- | --- | --- |
-| Ours | not released: a commit | tree, expansion, HTML, API | the API is in a pull request |
+| Ours | not released: a commit | tree, expansion, HTML, API | the answers of the API are there, a server for them is coming |
 | [Parsoid](https://www.mediawiki.org/wiki/Parsoid) | the one in MediaWiki 1.47.1 | HTML, API | expands templates through MediaWiki (`DataAccess::preprocessWikitext`), so not in the expansion table |
 | [mwparserfromhell](https://pypi.org/project/mwparserfromhell/) | 0.7.3, 2026-12 | tree, text | [says itself](https://mwparserfromhell.readthedocs.io/en/latest/limitations.html) that it does not know localised namespaces or link endings |
 | [wikitextparser](https://pypi.org/project/wikitextparser/) | 4.0.7, 2026-12 | tree, text | says that functions are not evaluated |
@@ -140,7 +145,7 @@ MediaWiki's own tests (`TestUtils::normalizeOut` of Parsoid), so that no line of
 | --- | --- |
 | **yes** | every case passes, and there are at least three |
 | **partly** *n/m* | some pass. The cell leads to those that do not |
-| **no** | none passes; so does a crash, or over 10 s for one case, with that said |
+| **no** | none passes; also a crash, or over 10 s for one case, with that said; also a parser that itself says that it does not have the name, for which no judge is needed |
 | **not its aim** | the parser's documentation promises no such output, or says that it leaves this out. The cell links to the place |
 | **not measured** | no adapter yet, or a broken one ("since 4.0.7"), or **no judge**: the container lacks the extension. It never reads as "no" |
 
@@ -158,6 +163,18 @@ mended, and then all columns run again.
 
 **How close to MediaWiki** is a number of its own beside each table: of, say, 1,000 random pages of each of several wikis, how many come out the same. It catches silent differences
 that no list of names shows. It is one number for one wiki and date, not a sum of cells.
+
+**Kiwix's files as a source of real pages** (the owner's idea, 2026-12-29). A [ZIM file](https://download.kiwix.org/zim/wikipedia/) of Kiwix holds the pages of a whole wiki as MediaWiki rendered them,
+so very many pages can be compared without asking a wiki for one.
+
+- **Only pages where nothing changed** between the start of Kiwix's build and our dump. That holds for the page and for every template, module and style that it uses, which our renderer lists
+  (`Rendered.used`). The start counts and not the date of the file, since a build takes days. With a build older than the dump the dump alone tells it: each of these
+  pages has its last edit before the start. A template that is used and not in the dump counts as changed. With a newer build the wiki must be asked for the changes since the dump.
+- **The same clean-up on both sides:** [mwoffliner](https://github.com/openzim/mwoffliner), which makes these files, rewrites links and pictures and drops parts of the page.
+- **Left out or counted apart:** pages that depend on the date, on Wikidata, or on files of Commons that changed.
+- **A difference is a question, not a verdict.** The wiki ran another version of MediaWiki, and perhaps Parsoid. MediaWiki 1.47 in the container stays the judge.
+- **Begin small and without pictures:** the Crimean Tatar Wikipedia's `nopic` file of September 2026 has 56 MB.
+- **Not checked:** whether a ZIM tells the revisions of its pages and the start of its build, and which reader to use ([libzim](https://pypi.org/project/libzim/) is openZIM's own for Python).
 
 ## 4. Speed
 
@@ -202,7 +219,7 @@ under `~/.cache/mediawiki4s/`. A result names such a case by suite and number, a
 ## 6. Where it is published
 
 - **`docs/parser-features.md`**, written by the script: the tables above, the date, the versions, how to run it again.
-- **`features.json`** beside it: every row, cell, count, origin and use. Others can build on it without reading Markdown.
+- **`docs/parser-features.json`** beside it: every row, cell, count, origin and use. Others can build on it without reading Markdown.
 - **Later, perhaps, a page on mediawiki.org** beside the present list. The script writes its wikitext and the owner posts it; no agent posts anything.
 
 **Licences.** MediaWiki's tests are under the GPL (the head of `parserTests.txt` says so), mwparserfromhell's under MIT, Sweble's under Apache 2.0. We run them and publish numbers and
@@ -216,7 +233,7 @@ names of tests, no copies. Each parser keeps its licence: the images are built w
 | **B. A repository of its own** (recommended before it is announced) | neutral; others can send adapters; weekly data does not fill our history; our parser is taken as a release, like any other | the owner has to create and look after it; the judge's script is needed in both places |
 | C. Only our own gaps: a script over `siteinfo` and our tests | small, and useful at once | tells nobody how parsers compare |
 
-**Recommended: C as the first step of A, then B** once there are three or four columns and before authors are asked. It is no sbt module in any case: nothing would depend on it. Until the move the folder
+**Decided: C as the first step of A, then B** once there are three or four columns and before authors are asked. It is no sbt module in any case: nothing would depend on it. Until the move the folder
 `parser-features/` uses our code only through a jar and the judge only through its script, so moving is a copy of the folder.
 
 Not taken: gathering what each parser says of itself. It is quick, and it is the page that exists today.
@@ -225,8 +242,9 @@ Not taken: gathering what each parser says of itself. It is quick, and it is the
 
 Each lands by itself.
 
-1. **Our gaps, ranked.** The script reads `siteinfo` of the eleven wikis, makes the 227 name rows, writes cases for them, asks MediaWiki, runs our parser, and counts use on the Ukrainian Wikipedia and one
-   small wiki in another language. Out comes one page: name, use, our state. It needs no other parser, and tells what to build next.
+1. **Our gaps, ranked** ([plan](../plans/2026-12-29-parser-features-gaps.md)), before Wikidata. Scripts read `siteinfo` of the wikis above and of the eleven, make the name rows (227 or a few more), ask MediaWiki
+   about a person's made-up cases for them, run our parser, and count use on the six wikis: the small ones and the Ukrainian first, then the German and the English. Out comes one page: name, use, our
+   state. It needs no other parser, and tells what to build next.
 2. **Syntax rows and Parsoid**, both from the image that we have: `rows.tsv` over the parser tests, the comparing in the container. The first real table, HTML.
 3. **Trees:** mwparserfromhell, wikitextparser, Sweble, wikiparser-node. The trial of 2026-12-26 ran all four on templates ([note](../../research/2026-12-26-wikitext-parsers.md)).
 4. **Expansion and text:** wikitextprocessor, wtf_wikipedia, Pandoc. Then the weekly job, and the move to a repository of its own.
@@ -250,9 +268,11 @@ Each lands by itself.
 - The use of features was not counted, so nothing here says which gap is the largest. Nor is it known how long a full run takes.
 - Whether wikitextprocessor, Pandoc and wtf_wikipedia can be given a wiki's own namespaces and pages in the form that a case needs.
 
-## Questions for the owner
+## Decided
 
-1. **Where?** Recommended: a folder here for the first steps, your own new repository before it is announced.
-2. **Is step 1 alone worth starting now,** before Wikidata? Recommended: yes, since it shows whether Wikidata is the largest gap.
-3. **Which wikis decide the order of rows** beside the Ukrainian Wikipedia? Recommended: the English and German Wikipedias, a Wiktionary, a Wikisource, and one written from right to left.
-4. **Who writes to the parsers' authors,** and does the table wait for them? Recommended: you do, with two weeks to answer, and then it is published in any case.
+By the owner, 2026-12-29:
+
+1. **Where:** a folder here first (`parser-features/`), then a repository of its own, which the owner creates before the table is announced.
+2. **When:** step 1 comes before Wikidata, since it shows whether Wikidata is the largest gap.
+3. **The order of rows** goes by the Ukrainian, English and German Wikipedias, a Wiktionary, a Wikisource and a wiki written from right to left. Which three these are is [proposed above](#1-the-rows).
+4. **The parsers' authors** are written to by the owner. They get two weeks to answer, and then the table is published in any case.
