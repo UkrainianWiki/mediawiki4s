@@ -16,7 +16,8 @@ final private[html] class LinkHolders(
     site: ExpansionSite,
     rules: LinkRules,
     titles: Titles,
-    source: PageSource
+    source: PageSource,
+    page: PageTitle
 ):
 
   import LinkHolders.*
@@ -164,7 +165,7 @@ final private[html] class LinkHolders(
       asked ++= linked
       asked ++= files.map(ofFile)
       Known(
-        if linked.isEmpty then Map.empty else source.linked(linked),
+        if linked.isEmpty then Map.empty else source.linkedFrom(page, linked),
         if files.isEmpty then Map.empty else source.filesExist(files)
       )
 

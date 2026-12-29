@@ -5,7 +5,8 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.model.{ParsedCategory, ParsedLink}
+import ua.org.wikimedia.mediawiki4s.model.*
+import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
@@ -96,6 +97,142 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     (r.images, r.externallinks, r.parsewarnings) shouldBe
       ((Vector.empty, Vector("https://example.org"), Vector.empty))
     (r.textdeleted, r.textsuppressed) shouldBe ((false, false))
+  }
+
+  private def parsed[N <: Tuple, V <: Tuple](fields: Fields[N, V])(json: String) =
+    Parse
+      .page(PageTitle("Example page"), fields)
+      .decode(response(s"""{"parse":{"title":"Example page","pageid":101,$json}}"""))
+
+  it should "read the links to other languages and wikis, also those that are not valid" in {
+    val r = parsed(Parse.langlinks ++ Parse.iwlinks)(
+      """"langlinks":[{"lang":"de","url":"https://de.example.org/wiki/Beispiel#Teil",
+        |"langname":"German","autonym":"Deutsch","title":"Beispiel#Teil"},
+        |{"lang":"xx","url":"https://xx.example.org/wiki/A","langname":"","autonym":"","title":"A"},
+        |{"lang":"fr","title":"<"}],
+        |"iwlinks":[{"prefix":"de","url":"https://de.example.org/wiki/A_b","title":"de:A b"},
+        |{"prefix":"fr"}]""".stripMargin
+    )
+    r.langlinks shouldBe Vector(
+      ParsedLanguageLink(
+        "de",
+        PageTitle("Beispiel#Teil"),
+        Some("https://de.example.org/wiki/Beispiel#Teil"),
+        Some("German"),
+        Some("Deutsch")
+      ),
+      ParsedLanguageLink("xx", PageTitle("A"), Some("https://xx.example.org/wiki/A"), None, None),
+      ParsedLanguageLink("fr", PageTitle("<"), None, None, None)
+    )
+    r.iwlinks shouldBe Vector(
+      ParsedWikiLink("de", Some(PageTitle("de:A b")), Some("https://de.example.org/wiki/A_b")),
+      ParsedWikiLink("fr", None, None)
+    )
+  }
+
+  it should "read the same sections from both forms" in {
+    val r = parsed(Parse.sections ++ Parse.tocdata ++ Parse.showtoc)(
+      """"sections":[{"toclevel":1,"level":"2","line":"<i>A</i> b","number":"1","index":"1",
+        |"fromtitle":"Example_page","byteoffset":0,"anchor":"A_b","linkAnchor":"A_b"},
+        |{"toclevel":2,"level":"3","line":"%","number":"1.1","index":"T-1",
+        |"fromtitle":"Template:Example","byteoffset":null,"anchor":"%","linkAnchor":"%25"},
+        |{"toclevel":0,"level":"4","line":"","number":"","index":"","fromtitle":false,
+        |"byteoffset":null,"anchor":"a_2","linkAnchor":"a_2"}],
+        |"tocdata":{"sections":[{"tocLevel":1,"hLevel":2,"line":"<i>A</i> b","number":"1",
+        |"index":"1","fromTitle":"Example_page","codepointOffset":0,"anchor":"A_b"},
+        |{"tocLevel":2,"hLevel":3,"line":"%","number":"1.1","index":"T-1",
+        |"fromTitle":"Template:Example","anchor":"%","linkAnchor":"%25"},
+        |{"hLevel":4,"anchor":"a_2"}],"extensionData":[]},"showtoc":true""".stripMargin
+    )
+    r.tocdata shouldBe Vector(
+      ParsedSection(
+        level = 2,
+        tocLevel = 1,
+        line = "<i>A</i> b",
+        number = Some("1"),
+        index = Some("1"),
+        fromTitle = Some(PageTitle("Example page")),
+        offset = Some(0),
+        anchor = "A_b",
+        linkAnchor = "A_b"
+      ),
+      ParsedSection(
+        level = 3,
+        tocLevel = 2,
+        line = "%",
+        number = Some("1.1"),
+        index = Some("T-1"),
+        fromTitle = Some(PageTitle("Template:Example")),
+        offset = None,
+        anchor = "%",
+        linkAnchor = "%25"
+      ),
+      ParsedSection(4, 0, "", None, None, None, None, "a_2", "a_2")
+    )
+    r.sections shouldBe r.tocdata
+    r.showtoc shouldBe true
+    parsed(Parse.tocdata)(""""tocdata":null""").tocdata shouldBe Vector.empty
+    parsed(Parse.sections)(""""sections":[]""").sections shouldBe Vector.empty
+  }
+
+  it should "read a section without a level, which only one form leaves out" in {
+    val r = parsed(Parse.sections ++ Parse.tocdata)(
+      """"sections":[{"toclevel":0,"level":"-1","line":"","number":"","index":"",
+        |"fromtitle":false,"byteoffset":null,"anchor":"a","linkAnchor":"a"}],
+        |"tocdata":{"sections":[{"anchor":"a"}]}""".stripMargin
+    )
+    r.tocdata.map(_.level) shouldBe Vector(ParsedSection.NoLevel)
+    r.sections shouldBe r.tocdata
+  }
+
+  it should "name the field that an older wiki's answer lacks or that does not read" in {
+    def failure[N <: Tuple, V <: Tuple](fields: Fields[N, V])(json: String) =
+      intercept[IllegalArgumentException](parsed(fields)(json)).getMessage
+    failure(Parse.tocdata)(""""text":""""") should include("field tocdata: key tocdata is absent")
+    failure(Parse.sections)(""""sections":[{"level":"x"}]""") should include("field sections")
+    failure(Parse.properties)(""""properties":"a"""") should include("field properties")
+  }
+
+  it should "ask for the newer form of the sections alone to tell whether a page shows them" in {
+    def props[N <: Tuple, V <: Tuple](fields: Fields[N, V]) =
+      Parse.page(PageTitle("A"), fields).request.params.toMap.apply("prop")
+    props(Parse.showtoc) shouldBe Multi(Seq("tocdata"))
+    props(Parse.sections ++ Parse.showtoc) shouldBe Multi(Seq("sections"))
+  }
+
+  it should "read what a text sets by name, none of it too" in {
+    val r = parsed(Parse.properties ++ Parse.indicators ++ Parse.modules ++ Parse.jsconfigvars)(
+      """"properties":{"defaultsort":"b","notoc":"","example":2,"part":1.5},
+        |"indicators":{"star":"<b>x</b>"},"modules":["ext.example"],"modulescripts":[],
+        |"modulestyles":["ext.example.styles"],"jsconfigvars":{"wgExample":[1]}""".stripMargin
+    )
+    r.properties shouldBe
+      Map("defaultsort" -> "b", "notoc" -> "", "example" -> "2", "part" -> "1.5")
+    r.indicators shouldBe Map("star" -> "<b>x</b>")
+    (r.modules, r.modulestyles) shouldBe ((Vector("ext.example"), Vector("ext.example.styles")))
+    r.jsconfigvars("wgExample")(0).num shouldBe 1
+    Seq("{}", "[]").foreach { empty =>
+      val none = parsed(Parse.properties ++ Parse.indicators)(
+        s""""properties":$empty,"indicators":$empty"""
+      )
+      (none.properties, none.indicators) shouldBe ((Map.empty, Map.empty))
+    }
+  }
+
+  it should "read the parts that are HTML or another text" in {
+    val fields = Parse.headhtml ++ Parse.categorieshtml ++ Parse.subtitle ++
+      Parse.parsewarningshtml ++ Parse.limitreporthtml ++ Parse.parsetree ++
+      Parse.encodedjsconfigvars ++ Parse.parsedsummary
+    val r = parsed(fields)(
+      """"headhtml":"<head>","categorieshtml":"<div>","subtitle":"","parsewarningshtml":["<b>"],
+        |"limitreporthtml":"<table>","parsetree":"<root/>","encodedjsconfigvars":"[]"""".stripMargin
+    )
+    (r.headhtml, r.categorieshtml, r.subtitle, r.parsewarningshtml) shouldBe
+      (("<head>", "<div>", "", Vector("<b>")))
+    (r.limitreporthtml, r.parsetree, r.encodedjsconfigvars, r.parsedsummary) shouldBe
+      (("<table>", "<root/>", "[]", None))
+    parsed(Parse.parsedsummary)(""""parsedsummary":"a"""").parsedsummary shouldBe Some("a")
+    parsed(Parse.parsedsummary)(""""parsedsummary":""""").parsedsummary shouldBe None
   }
 
   it should "read a page's id and revision, and a deleted revision's flags" in {

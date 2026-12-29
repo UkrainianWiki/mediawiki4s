@@ -374,7 +374,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     call("action=compare&fromrev=1&torev=2") shouldBe
       "wiki.call(Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2))))"
     call("action=parse&page=Example&prop=text|categories") shouldBe
-      "wiki.call(Parse(Parse.title ++ Parse.visibility ++ Parse.text ++ Parse.categories, " +
+      "wiki.call(Parse(Parse.title ++ Parse.parsedsummary ++ Parse.visibility ++ Parse.text ++ " +
+      "Parse.categories, " +
       "ParseParams().page(PageTitle(\"Example\"))))"
     call("action=expandtemplates&text=%7B%7BExample%7D%7D&prop=wikitext") shouldBe
       "wiki.call(ExpandTemplates(ExpandTemplates.wikitext, " +

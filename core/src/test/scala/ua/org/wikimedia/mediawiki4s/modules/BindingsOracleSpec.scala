@@ -402,7 +402,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val everyParseField = Parse.title ++ Parse.revid ++ Parse.text ++ Parse.wikitext ++
       Parse.displaytitle ++ Parse.categories ++ Parse.links ++ Parse.templates ++ Parse.images ++
-      Parse.externallinks ++ Parse.parsewarnings ++ Parse.visibility
+      Parse.externallinks ++ Parse.parsewarnings ++ Parse.visibility ++
+      Parse.langlinks ++ Parse.iwlinks ++ Parse.tocdata ++ Parse.sections ++ Parse.showtoc ++
+      Parse.properties ++ Parse.indicators ++ Parse.modules ++ Parse.jsconfigvars ++
+      Parse.encodedjsconfigvars ++ Parse.headhtml ++ Parse.categorieshtml ++ Parse.subtitle ++
+      Parse.parsewarningshtml ++ Parse.limitreporthtml ++ Parse.parsetree ++
+      Parse.parsedsummary
     Seq(
       Parse.fromWikitext("[[Example one]]", PageTitle("Example page"), everyParseField).request,
       Parse.page(PageTitle("A"), Parse.text).request,
