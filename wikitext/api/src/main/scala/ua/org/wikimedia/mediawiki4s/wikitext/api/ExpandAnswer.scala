@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.ExpandTemplatesParams.Prop
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Expansion, PageState, Purpose}
 
 /** Answers `action=expandtemplates` (`ApiExpandTemplates`). */
-final private[api] class ExpandAnswer(pages: AskedPages, expander: Expander):
+final private[api] class ExpandAnswer(wiki: ServedWiki, pages: AskedPages, expander: Expander):
 
   import ExpandAnswer.*
 
@@ -15,13 +15,15 @@ final private[api] class ExpandAnswer(pages: AskedPages, expander: Expander):
       .context(Action, asked.title, asked.revision)
       .map: context =>
         val state = asked.revision.fold(PageState.Unsaved)(PageState.Saved(_))
-        def expansion = expander.expansionOf(
-          context.title,
-          asked.text,
-          now,
-          Some(state),
-          Purpose.Text(asked.keepsComments)
-        )
+        def expansion =
+          CalledPages.tell(wiki, context.title, asked.text)
+          expander.expansionOf(
+            context.title,
+            asked.text,
+            now,
+            Some(state),
+            Purpose.Text(asked.keepsComments)
+          )
         asked.props match
           case None =>
             val one = expansion

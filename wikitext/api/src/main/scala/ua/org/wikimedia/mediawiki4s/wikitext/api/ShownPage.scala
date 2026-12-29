@@ -35,6 +35,7 @@ final private[api] class ShownPage(
     val start = redirect.fold(0)((_, after) => after)
     if !asked.props.exists(OfRendering) then Shown(None, Vector.empty, Vector.empty, Vector.empty)
     else
+      CalledPages.tell(wiki, name, text)
       val page = renderer.render(name, text.substring(start), now, state)
       val target = redirect.map((title, _) => title)
       val html =

@@ -1,6 +1,6 @@
 # Who would use a server that answers `action=parse`
 
-Read on 2026-12-29 for [the plan of the renderer's API](../superpowers/plans/2026-12-29-wikitext-api.md): the source of the tools, at the head of their main branches, and MediaWiki's at `REL1_47`. No tool was run.
+Read on 2026-12-29 for [the plan of the renderer's API](../superpowers/plans/2026-12-29-wikitext-api.md): the source of the tools, at the head of their main branches, and MediaWiki's at `REL1_47`. No tool was run for that; what three of them did with the server is [below](#tried-with-the-server).
 
 ## In short
 
@@ -74,3 +74,12 @@ By default one worker waits 100 ms between pages, which is 2.8 hours of waiting 
 - **[`ApiParseTest.php`](https://github.com/wikimedia/mediawiki/blob/REL1_47/tests/phpunit/includes/Api/ApiParseTest.php)**, 62 functions, runs inside MediaWiki only. Its cases can be asked of a MediaWiki and of us, and the answers compared. Some have no meaning here: PHP hooks, hidden revisions, Parsoid.
 - `expandtemplates` has no test of its own there.
 - **`parserTests`** run already (`ParserTestsSpec`). 140 stand in the table of those that do not pass: 63 for a tag that is not supported, 58 for a call, 14 for pictures, 3 for anchors, 2 others.
+
+## Tried with the server
+
+On 2026-12-29, the server (`wikitext-server --wiki uk.wikipedia.org`) against the Ukrainian Wikipedia itself (MediaWiki 1.48.0-wmf.9), the same requests to both.
+
+- **Pywikibot 11.10.0, mwclient 0.11.0 and mwn 3.0.3 work with nothing changed but the address.** Pywikibot asks `action=paraminfo` first, so that is passed on too. The expanded text and the HTML of a short text were the same. In a whole article three things differed, all from extensions of the wiki: VisualEditor's second link for editing a section, the class of links to disambiguation pages, and the links to other languages with the number of the item, which come from Wikidata.
+- **100 monument lists, drawn at random of 1,560: 94 are the same page** once parsed, by the same revision. Left out of the comparison: what Wikimedia's extensions add to headings (DiscussionTools), to addresses of pictures and links, and the size of the original beside a picture. The other six: two with TIF pictures, which are not supported, two that lead to the wiki's own page for uploads, and two whose `ISBN` leads to the local name of the special page.
+- **Lists beside the text**: links, pictures and sections were the same in all 100; categories in 94 (six lack one that MediaWiki adds for its own upkeep, or its being hidden); addresses in none, since the wiki leaves those to Commons out (`$wgExternalLinksIgnoreDomains`). Templates differed in six, where a module reads the text of its own page. That was a fault here, and is mended.
+- **Time**: 30 of these lists, one after another, took 0.44 s in the middle and 1.04 s at most once their templates were known, the text of the list asked of the wiki each time; 1.77 s and 8.89 s the first time.

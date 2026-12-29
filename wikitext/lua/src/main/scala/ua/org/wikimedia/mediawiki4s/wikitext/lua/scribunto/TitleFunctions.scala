@@ -192,7 +192,7 @@ private[lua] final class TitleFunctions(
   private def contentOf(title: Title): Option[String] =
     if !isOfPages(title) then None
     else
-      val found = page.source(title)
+      val found = page.content(title)
       found.foreach(text => exchange.machine.meter.steps(text.length.toLong))
       found
 

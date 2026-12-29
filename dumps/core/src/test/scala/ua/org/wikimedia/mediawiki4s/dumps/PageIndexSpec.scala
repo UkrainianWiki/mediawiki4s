@@ -114,7 +114,8 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
           wikiid = "examplewiki",
           maxuploadsize = None,
           minuploadchunksize = 1024L,
-          miserMode = false
+          miserMode = false,
+          timezone = "UTC"
         ),
         Vector(
           NamespaceInfo(Main, "", None, NamespaceInfo.Case.FirstLetter),

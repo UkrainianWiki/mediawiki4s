@@ -76,14 +76,15 @@ jobs:
           key: wikitext-suites-${{ hashFiles('wikitext/core/src/test/scala/**/suites/SuiteFiles.scala') }}
       - name: Test
         run: sbt -Dsbt.color=false test
-      # The popular and the metrics bots' and the topics tool's jars build and start (their READMEs).
+      # The popular and the metrics bots', the topics tool's and the wikitext server's jars build and start.
       # The metrics bot's page is served from its jar, and the bot ends well as its input closes.
       - name: Bot jar
         run: |
-          sbt -Dsbt.color=false botsPopularCli/assembly botsMetricsCli/assembly botsTopicsCli/assembly
+          sbt -Dsbt.color=false botsPopularCli/assembly botsMetricsCli/assembly botsTopicsCli/assembly wikitextServer/assembly
           java -jar bots/popular/cli/target/mediawiki4s-popular.jar --help > /dev/null
           java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar --help > /dev/null
           java -jar bots/topics/cli/target/mediawiki4s-topics.jar --help > /dev/null
+          java -jar wikitext/server/target/mediawiki4s-wikitext-server.jar --help > /dev/null
           mkdir "$RUNNER_TEMP/project"
           coproc BOT {
             exec java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar ui "$RUNNER_TEMP/project" --no-browser

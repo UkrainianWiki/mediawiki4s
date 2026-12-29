@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
+import scala.annotation.unused
+
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, PageSource}
@@ -22,6 +24,12 @@ trait ServedWiki:
     * redirect is given as it is.
     */
   def saved(page: PageAsked): Option[SavedPage]
+
+  /** Told before a text of `page` is rendered or expanded, with the pages that the text itself
+    * calls, so that a wiki which is far away can ask for all that is needed together: the renderer
+    * asks [[source]] for them one by one. Nothing has to be done.
+    */
+  def expect(@unused page: PageTitle, @unused called: Vector[PageTitle]): Unit = ()
 
 /** How a request names a page. */
 enum PageAsked:
