@@ -104,8 +104,8 @@ def check(file, cases, answers, names):
         if (case["kind"], case["name"]) not in known:
             raise Refused(f"{case['id']}: no wiki has the {case['kind']} {case['name']}")
         by_id[case["id"]] = case
-    asked = {answer["id"]: {key: value for key, value in answer.items()
-                            if key not in ("judged", "given")} for answer in answers}
+    asked = {one: {key: value for key, value in answer.items()
+                   if key not in ("judged", "given")} for one, answer in once(answers).items()}
     for one in [*by_id, *asked]:
         if by_id.get(one) != asked.get(one):
             raise Refused(f"{file} does not answer the case {one} as it is now: ask MediaWiki")
@@ -134,9 +134,19 @@ def compared(same, cases):
     return YES if same == cases else PARTLY if same else NO
 
 
+def once(answers):
+    """The answers by their ids, each there once."""
+    by_id = {}
+    for answer in answers:
+        if answer["id"] in by_id:
+            raise Refused(f"an answer to {answer['id']} is there twice")
+        by_id[answer["id"]] = answer
+    return by_id
+
+
 def answered(cases, ours):
     """Each case with our answer to it."""
-    by_id = {answer["id"]: answer for answer in ours}
+    by_id = once(ours)
     missing = [case["id"] for case in cases if case["id"] not in by_id]
     if missing or len(by_id) != len(cases):
         raise Refused(f"our answers are not those to the cases: {missing[:3] or 'too many'}")
@@ -181,8 +191,11 @@ def state(row, mine, counts):
 def by_parsoid(cases, shown, judged):
     """For each name how Parsoid's page is beside that of the classic parser, from the `cases` and
     `shown`, the page of each by both parsers. `judged` are the names that MediaWiki has."""
-    by_id = {one["id"]: one for one in shown}
-    if len(by_id) != len(shown) or by_id.keys() != {case["id"] for case in cases}:
+    by_id = once(shown)
+    asked = {one["id"]: {key: value for key, value in one.items()
+                         if key not in ("judged", "classic", "parsoid")} for one in shown}
+    if asked != {case["id"]: {key: value for key, value in case.items() if key != "judged"}
+                 for case in cases}:
         raise Refused(f"{PARSERS} does not have the cases as they are now: ask MediaWiki")
     found = {}
     for case in cases:

@@ -40,9 +40,8 @@
 #                                 without one; the first line tells of the wiki, with its
 #                                 "extensions" and "judged", the names that it has
 #   parsers {in.jsonl} {out.jsonl}
-#                                 from the same lines to {"id","classic","parsoid"}, the HTML of the
-#                                 page by each of MediaWiki's two parsers, or {"id","judged":false}
-#                                 for a name that this wiki lacks; the first line is that of names
+#                                 from the same lines to the same with "judged" and, for a name that the
+#                                 wiki has, "classic" and "parsoid", the HTML of the page by each parser
 #   api {in.jsonl} {out.jsonl} [en]
 #                                 from lines {"id","query"} to the same with "answer", what the
 #                                 wiki's API answers to that query string, and "error", the code in

@@ -335,7 +335,9 @@ class Truth extends Maintenance {
                 continue;
             }
             if ($mode === 'names' && getenv('BY_BOTH')) {
-                $this->write($this->json(['id' => $case['id']] + $this->byBoth($case)));
+                $given = $this->byBoth($case);
+                $case['pages'] = (object)$case['pages'];
+                $this->write($this->json(array_replace($case, $given)));
                 continue;
             }
             if ($mode === 'names') {
@@ -640,7 +642,7 @@ class Truth extends Maintenance {
         $html = $output->runOutputPipeline($options, [
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
-        return ['classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
+        return ['judged' => true, 'classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the

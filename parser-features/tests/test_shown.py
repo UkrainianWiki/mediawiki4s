@@ -36,6 +36,26 @@ class Compared(unittest.TestCase):
         self.assertEqual(SAME_TEXT, compared("<p>а</p>", "<div>а</div>"))
         self.assertEqual(SAME_TEXT, compared('<p class="error">а</p>', "<p>а</p>"))
 
+    def test_an_anchor_of_the_page_itself_counts(self):
+        anchor = '<p><span id="mw-anchor">x</span></p>'
+        self.assertEqual(SAME_TEXT, compared(anchor, "<p>x</p>"))
+        self.assertEqual(SAME, compared(anchor, '<p id="mwAQ"><span id="mw-anchor">x</span></p>'))
+        self.assertEqual(SAME, compared('<p id="mwAQ">x</p>', '<p id="mwAQ">x</p>'))
+
+    def test_a_question_mark_of_a_title_begins_no_query(self):
+        def link(to):
+            return f'<a href="{to}">x</a>'
+        self.assertEqual(SAME_TEXT, compared(link("/wiki/A%3FB"), link("/wiki/A?B")))
+        self.assertEqual(SAME_TEXT, compared(link("/x?a=1%26b=2"), link("/x?a=1&amp;b=2")))
+        self.assertEqual(SAME_TEXT, compared(link("/wiki/A%253FB"), link("/wiki/A%3FB")))
+        self.assertEqual(SAME, compared(link("/wiki/%d0%90%3f"), link(
+            "https://wiki.example.org/wiki/А%3F")))
+
+    def test_an_equals_sign_of_a_title_is_a_letter_like_others(self):
+        self.assertEqual(SAME, compared(
+            '<a href="/w/index.php?title=A:%3D%26b&amp;action=edit">x</a>',
+            '<a href="https://wiki.example.org/wiki/A:=&amp;b?action=edit">x</a>'))
+
     def test_a_style_may_end_in_a_semicolon(self):
         self.assertEqual(SAME, compared('<p style="width: 1px">а</p>',
                                         '<p style="width: 1px;">а</p>'))

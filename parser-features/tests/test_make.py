@@ -223,7 +223,7 @@ class ByParsoid(unittest.TestCase):
 
     def found(self, *pages, judged=("a",)):
         cases = [asked("a", n) for n, _ in enumerate(pages)]
-        shown = [{"id": case["id"], "classic": classic, "parsoid": parsoid}
+        shown = [{**case, "judged": True, "classic": classic, "parsoid": parsoid}
                  for case, (classic, parsoid) in zip(cases, pages)]
         return make.by_parsoid(cases, shown, {("call", name) for name in judged})["call", "a"]
 
@@ -236,7 +236,7 @@ class ByParsoid(unittest.TestCase):
 
     def test_a_name_that_mediawiki_lacks(self):
         case = asked("a", 0)
-        found = make.by_parsoid([case], [{"id": case["id"], "judged": False}], set())
+        found = make.by_parsoid([case], [{**case, "judged": False}], set())
         self.assertEqual(found, {})
         self.assertEqual((make.classic({"parsoid": None}), make.parsoid({"parsoid": None})),
                          ("lacks it", "lacks it"))
@@ -244,10 +244,24 @@ class ByParsoid(unittest.TestCase):
     def test_answers_to_other_cases_are_refused(self):
         with self.assertRaisesRegex(make.Refused, "ask MediaWiki"):
             make.by_parsoid([asked("a", 0)], [], {("call", "a")})
+        case = asked("a", 0)
+        shown = {**case, "classic": "", "parsoid": ""}
+        for wrong in ([{**shown, "text": "{{y}}"}], [shown, shown]):
+            with self.assertRaisesRegex(make.Refused, "ask MediaWiki|twice"):
+                make.by_parsoid([case], wrong, {("call", "a")})
         with self.assertRaisesRegex(make.Refused, "two wikis"):
             self.found(("", ""), judged=())
         with self.assertRaisesRegex(make.Refused, "no page .* b: add"):
             self.found(("", ""), judged=("a", "b"))
+
+
+class Answers(unittest.TestCase):
+    """What is joined by the id of a case."""
+
+    def test_two_answers_to_one_case_are_refused(self):
+        case = asked("a", 0)
+        with self.assertRaisesRegex(make.Refused, "call-a-0 is there twice"):
+            make.answered([case], [ours(case, False), ours(case, True)])
 
 
 class Notes(unittest.TestCase):
