@@ -7,7 +7,7 @@ import javax.xml.stream.{XMLInputFactory, XMLStreamException, XMLStreamReader}
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.dumps.DumpError
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, TextParts}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Goes through the elements of some XML. It stands at the start of an element, whose children

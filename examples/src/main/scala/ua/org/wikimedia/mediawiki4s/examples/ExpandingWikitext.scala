@@ -55,9 +55,9 @@ object ExpandingWikitext:
   ): Unit =
     import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Limits}
     import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
-    import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntitySource, Wikidata, WikidataSettings}
+    import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntityTexts, Wikidata, WikidataSettings}
 
-    val items = EntitySource.of(entities, "enwiki") // each as wbgetentities writes it in JSON
+    val items = EntityTexts.of(entities, "enwiki") // each as wbgetentities writes it in JSON
     val wikidata = Wikidata(items, WikidataSettings.wikimedia("enwiki"))
     val lua = LuaModules().having(wikidata)
     val described = Expander(live.site, live.source, Limits.Default, lua).expand(title, text, at)

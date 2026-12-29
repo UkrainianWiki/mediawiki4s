@@ -1,7 +1,7 @@
 package smoke
 
 import java.nio.file.{Files, Path}
-import java.time.{Instant, ZoneOffset}
+import java.time.{Instant, LocalDate, ZoneOffset}
 
 import scala.concurrent.duration.*
 import scala.util.{Failure, Try}
@@ -20,6 +20,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 import ua.org.wikimedia.mediawiki4s.dumps.pages.{PageDumps, PageFile}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.PageTable
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.{DumpRead, ItemDump}
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
@@ -155,6 +156,19 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   val noDumps = PageDumps(Http(DefaultSyncBackend()), DumpSource.folder(Path.of("no-such-folder")))
   val noRuns = Try(noDumps.runs("uk.wikipedia"))
   require(noRuns == Failure(DumpError.NoFile("no-such-folder")), s"dumps-pages: $noRuns")
+
+  // mediawiki4s-dumps-wikidata: an item of a dump that is not packed
+  val itemsFile = Files.writeString(
+    Files.createTempFile("smoke", ".json"),
+    "[\n{\"type\":\"item\",\"id\":\"Q101\",\"sitelinks\":{\"examplewiki\":{\"site\":\"examplewiki\",\"title\":\"Example page\"}}}\n]\n"
+  )
+  val itemDump = ItemDump(itemsFile, LocalDate.of(2026, 1, 1))
+  val withPage = itemDump.fold(2)(Vector.empty[String])(
+    (found, item) => if item.hasPageOn("examplewiki") then found :+ item.id.value else found,
+    _ ++ _
+  )
+  Files.delete(itemsFile)
+  require(withPage == DumpRead(Vector("Q101"), 1, isWhole = true), s"dumps-wikidata: $withPage")
 
   // mediawiki4s-replicas: a tool's own database by its name, with nothing opened
   val toolEnv = Map("TOOL_TOOLSDB_USER" -> "s1", "TOOL_TOOLSDB_PASSWORD" -> "p1")

@@ -6,7 +6,7 @@ import java.util.NoSuchElementException
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
+import ua.org.wikimedia.mediawiki4s.dumps.*
 
 /** The XML of a content file, packed with bzip2 or not (its first bytes tell), in pieces that can
   * be read apart, in the order of the file: the first ends after `</siteinfo>` and its line end,
@@ -29,7 +29,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
 private[pages] final class PagePieces private (
     parts: TextParts,
     name: String,
-    own: Option[PageThreads]
+    own: Option[ReadThreads]
 ) extends Iterator[Array[Byte]],
       AutoCloseable:
 
@@ -43,16 +43,16 @@ private[pages] final class PagePieces private (
     *   those that unpack, which the caller closes. They may be given other work too, none of which
     *   may wait for a piece
     */
-  def this(in: InputStream, name: String, threads: PageThreads) =
+  def this(in: InputStream, name: String, threads: ReadThreads) =
     this(TextParts.ofFile(in, name, threads), name, None)
 
   /** With threads of its own, closed with this. */
-  private def this(parts: PageThreads => TextParts, name: String, own: PageThreads) =
+  private def this(parts: ReadThreads => TextParts, name: String, own: ReadThreads) =
     this(parts(own), name, Some(own))
 
   /** With `threads` threads of its own; fewer than one are an `IllegalArgumentException`. */
   def this(in: InputStream, name: String, threads: Int) =
-    this(TextParts.ofFile(in, name, _), name, PageThreads(threads))
+    this(TextParts.ofFile(in, name, _), name, ReadThreads(threads, Pages.ThreadName))
 
   // The state of a stream.
   // scalafix:off DisableSyntax.var
@@ -195,7 +195,11 @@ private[pages] object PagePieces:
       threads: Int,
       unpack: Bzip2.Block => Option[Array[Byte]]
   ): PagePieces =
-    new PagePieces(UnpackedText(blocks, name, _, unpack), name, PageThreads(threads))
+    new PagePieces(
+      UnpackedText(blocks, name, _, unpack, () => false),
+      name,
+      ReadThreads(threads, Pages.ThreadName)
+    )
 
   private val NoCut = -1
 

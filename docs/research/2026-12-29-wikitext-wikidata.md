@@ -97,6 +97,33 @@ compared by address, tooltip and class.
 - After both rounds the server held 122 MB in all (after a full collection of its memory). The rooms for whole items and whole properties, 64 MB each, were not filled by 30 articles.
 - The times are of one run over a home connection, with other work on the computer, and most of a first answer is waiting for the two wikis. The first article's includes the wiki's settings.
 
+**From a store of the dump (step 5, the same day), tried on a part of the dump only:** the dump of 2026-12-21 (104.6 GB) was still being downloaded. One store was made for the Ukrainian and the Crimean Tatar Wikipedia (tables of 2026-12-01, names in six languages) from its first 23.95 GB, 26,394,891 entities. The computer (i7-8700K, 12 threads) did other work all the time, so the times are higher than on a quiet one.
+
+| Making the store | |
+| --- | ---: |
+| entities that the two wikis' tables name | 68,793 and 2,677,763 |
+| entities kept, all properties found so far among them | 644,220 |
+| entities that the tables name and this part of the dump lacks | 2,049,457 |
+| size | 2.55 GB (72 MB of it the index) |
+| time, 7 threads | 71 minutes |
+| – of it the wikis' tables and Wikidata's 5,012,282 merged entities | 97 s |
+| largest memory of the process | 3.4 GB |
+
+- **The entities are the dump's to the byte**: 200 random ones, of the first 1 GB of the dump, compared by our reader and by a script without any of our code.
+- **At this pace the whole dump takes some 5 hours**, not the under 3 of the plan. With 8 threads and nothing kept, the first 1 GB was read at 9.4 MB/s, which would be some 3 hours. Neither was tried on the whole.
+- **The 200 articles**, with the part's entities (575 of those that they use, 123 of them properties) in place of the saved ones, and the saved ones for what the part lacks:
+    - 199 have the same HTML as with the saved items, all 200 the same problems. The one that differs shows two children of a person: the item got two more statements between the dump and the day it was saved.
+    - One more article is recorded as using an item's pages on other wikis: the saved item had been asked for without them, the dump has them.
+    - 133 have no problem, as before, and 129 of them MediaWiki's words. Of the other four one is the article with the changed item, two show the function `#coordinates`, which this run was not told of, and one is the article that the local wiki had not linked to its item.
+- **The time**: reading from the store, with unpacking, took 3.0–3.5% of a page's time, parsing the whole items and properties (measured by parsing the same texts again) 8–11%. Properties alone, read and parsed, took 3.5–5.1% in eight runs over the 200 warm articles; reading them, the only part that a store could save by keeping them, 0.8–1.0%.
+- **2,000 random articles of the Crimean Tatar Wikipedia by the store alone**, without a request for a page or an item: the part knows the item of 454 of them.
+    - Of these 454, 446 lack nothing of Wikidata, and 8 lack a property that the part does not have.
+    - Of the other 1,546, 1,340 say that their own item is not known, 9 that a property and 3 that another item is not. In 194 nothing of Wikidata is asked for in vain.
+    - 524 of the 2,000 wait for the rules of the Crimean Tatar language, which the renderer does not have.
+    - The median page takes 42 ms, the slowest 3.7 s.
+
+What a store of the whole dump lacks, its size and its time are **not measured yet**.
+
 ## What follows
 
 - **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.

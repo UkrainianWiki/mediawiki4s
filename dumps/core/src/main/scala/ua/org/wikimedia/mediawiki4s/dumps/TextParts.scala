@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.dumps.pages
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{InputStream, PushbackInputStream}
 import java.nio.charset.StandardCharsets.US_ASCII
@@ -7,24 +7,27 @@ import java.util.{Arrays, NoSuchElementException}
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.dumps.{Bzip2, DumpError}
-
 /** The text of a file in its order, in arrays of any length that belong to whoever takes them. */
-private[pages] trait TextParts extends AutoCloseable:
+private[dumps] trait TextParts extends AutoCloseable:
 
   /** The next part; `None` when the file has ended, whole. */
   def next(): Option[Array[Byte]]
+
+  /** Whether [[next]] failed because the packed file ends too early, all that is whole in it given,
+    * and not because something in it does not unpack.
+    */
+  def endsEarly: Boolean = false
 
   /** The failure that ended the file before its end, by its class; `None` when none is known. */
   def brokenOff: Option[String] = None
 
 /** A file that ends where it could not be read further, so that what came before is not lost. */
-private[pages] trait BrokenOff:
+private[dumps] trait BrokenOff:
 
   /** The failure that ended it, by its class; `None` when it has ended by itself, or not yet. */
   def brokenOff: Option[String]
 
-private[pages] object TextParts:
+private[dumps] object TextParts:
 
   /** How a packed file is damaged: which of the two it is cannot be told. */
   val CutShort: String = "cut short or corrupt"
@@ -34,7 +37,7 @@ private[pages] object TextParts:
   /** The text of the file `in`, unpacked on `threads` when it is packed with bzip2. Nothing is read
     * before the first part is asked for. The file is closed with it, the threads are not.
     */
-  def ofFile(in: InputStream, name: String, threads: PageThreads): TextParts =
+  def ofFile(in: InputStream, name: String, threads: ReadThreads): TextParts =
     OfFile(
       PushbackInputStream(in, PackedStart.length),
       name,
@@ -51,7 +54,7 @@ private[pages] object TextParts:
   private final class OfFile(
       in: PushbackInputStream,
       name: String,
-      threads: PageThreads,
+      threads: ReadThreads,
       failure: () => Option[String]
   ) extends TextParts:
     // scalafix:off DisableSyntax.var
@@ -59,6 +62,8 @@ private[pages] object TextParts:
     // scalafix:on DisableSyntax.var
 
     def next(): Option[Array[Byte]] = opened.getOrElse(open()).next()
+
+    override def endsEarly: Boolean = opened.exists(_.endsEarly)
 
     override def brokenOff: Option[String] = failure()
 
@@ -71,7 +76,9 @@ private[pages] object TextParts:
       val start = read(in, PackedStart.length)
       in.unread(start)
       val parts =
-        if start.sameElements(PackedStart) then UnpackedText(FileBlocks(in, name), name, threads)
+        if start.sameElements(PackedStart) then
+          val blocks = FileBlocks(in, name)
+          UnpackedText(blocks, name, threads, _.data, () => blocks.isCut)
         else PlainText(in)
       opened = Some(parts)
       parts
@@ -90,9 +97,7 @@ private[pages] object TextParts:
     def next(): Option[Array[Byte]] = Some(read(in, ChunkSize)).filter(_.nonEmpty)
     def close(): Unit = ()
 
-  /** The blocks of the packed file `in`, still packed. That the file is cut short is told after its
-    * last whole block, by either method.
-    */
+  /** The blocks of the packed file `in` that are whole, still packed. */
   private final class FileBlocks(in: InputStream, name: String) extends Iterator[Bzip2.Block]:
     // The state of a stream.
     // scalafix:off DisableSyntax.var
@@ -104,12 +109,13 @@ private[pages] object TextParts:
     @tailrec
     def hasNext: Boolean =
       if ready.nonEmpty then true
-      else if ended then
-        if !cutter.finished then throw damaged(name, CutShort)
-        false
+      else if ended then false
       else
         readOn()
         hasNext
+
+    /** Whether the file has ended before its end. */
+    def isCut: Boolean = ended && !cutter.finished
 
     def next(): Bzip2.Block =
       if !hasNext then throw NoSuchElementException(s"$name: no more blocks")
@@ -135,18 +141,25 @@ private[pages] object TextParts:
 /** The text of `blocks`, unpacked by `unpack` on `threads`, which its owner closes, and given in
   * their order. The blocks themselves are taken on the caller's thread, and a failure to take one
   * is told after the blocks before it.
+  *
+  * @param isCut
+  *   whether the file has ended before its end, asked after its last block
   */
-private[pages] final class UnpackedText(
+private[dumps] final class UnpackedText(
     blocks: Iterator[Bzip2.Block],
     name: String,
-    threads: PageThreads,
-    unpack: Bzip2.Block => Option[Array[Byte]]
+    threads: ReadThreads,
+    unpack: Bzip2.Block => Option[Array[Byte]],
+    isCut: () => Boolean
 ) extends TextParts:
 
   import UnpackedText.*
 
-  def this(blocks: Iterator[Bzip2.Block], name: String, threads: PageThreads) =
-    this(blocks, name, threads, _.data)
+  // scalafix:off DisableSyntax.var
+  private var early = false
+  // scalafix:on DisableSyntax.var
+
+  override def endsEarly: Boolean = early
 
   /** One fewer than may be held: the caller has the last. */
   private val unpacked = WorkInOrder(
@@ -156,10 +169,17 @@ private[pages] final class UnpackedText(
   )
 
   def next(): Option[Array[Byte]] =
-    unpacked.next().map {
+    nextUnpacked().map {
       case Right(text) => text
       case Left(block) => repaired(block, MostJoined)
     }
+
+  private def nextUnpacked(): Option[Either[Bzip2.Block, Array[Byte]]] =
+    val next = unpacked.next()
+    if next.isEmpty && isCut() then
+      early = true
+      throw TextParts.damaged(name, TextParts.CutShort)
+    next
 
   def close(): Unit = unpacked.clear()
 
@@ -171,7 +191,7 @@ private[pages] final class UnpackedText(
   private def repaired(block: Bzip2.Block, tries: Int): Array[Byte] =
     val longer =
       if tries == 0 then None
-      else unpacked.next().flatMap(_.left.toOption).flatMap(block.joined)
+      else nextUnpacked().flatMap(_.left.toOption).flatMap(block.joined)
     longer match
       case None        => throw TextParts.damaged(name, TextParts.CutShort)
       case Some(whole) =>
@@ -179,7 +199,7 @@ private[pages] final class UnpackedText(
           case Some(text) => text
           case None       => repaired(whole, tries - 1)
 
-private[pages] object UnpackedText:
+private[dumps] object UnpackedText:
 
   /** How many unpacked blocks are held for each thread. */
   val HeldPerThread: Int = 3
