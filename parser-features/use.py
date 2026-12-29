@@ -4,6 +4,12 @@ is counted. `wikitextTools` writes them from a wiki's dumps (README.md)."""
 # A name is used noticeably on a wiki that has it on this share of its pages and on as many pages.
 NOTICEABLE_SHARE, NOTICEABLE_PAGES = 0.01, 100
 
+# It is noticeable there alone when every other wiki has it on a smaller share than this.
+ELSEWHERE = 0.001
+
+# It is much higher there: among so many most used names of the wiki, and of so many of no other.
+HIGH_THERE, HIGH_ELSEWHERE = 50, 100
+
 # The libraries of Lua that our modules have. Of any other one they tell that they lack it.
 OUR_LIBRARIES = {"mw.ext.ParserFunctions", "mw.ext.data"}
 
@@ -54,8 +60,48 @@ def ranked(counts, keys):
 
 def is_noticeable(counts, key):
     """Whether any wiki uses the name noticeably."""
-    return any(used["all"] >= max(NOTICEABLE_PAGES, NOTICEABLE_SHARE * count["pages"])
-               for count in counts.values() for used in [count["names"].get(key)] if used)
+    return any(is_noticeable_on(count, key) for count in counts.values())
+
+
+def is_noticeable_on(count, key):
+    used = count["names"].get(key, {"all": 0})["all"]
+    return used >= max(NOTICEABLE_PAGES, NOTICEABLE_SHARE * count["pages"])
+
+
+def needed(counts, kept, shown):
+    """What each wiki shows that the others do not: the names noticeable there alone (`only`),
+    those ranked much higher there (`high`), and whether it stays. The wikis are tried one at a
+    time, the largest first, each against those still in. Those of `kept` and `shown` always stay:
+    our own tools work there, or their language shows something (`shown_by_language`)."""
+    places = {wiki: {key: place for place, key in enumerate(ranked({wiki: count}, [
+        key for key, used in count["names"].items() if used["all"]]), 1)}
+        for wiki, count in counts.items()}
+    still_in, found = set(counts), {}
+    for wiki in sorted(counts, key=lambda wiki: (-counts[wiki]["pages"], wiki)):
+        others = {other: counts[other] for other in still_in - {wiki}}
+        only = [key for key in places[wiki] if is_noticeable_on(counts[wiki], key)
+                and (largest(others, key) or (0,))[0] < ELSEWHERE]
+        high = [key for key, place in places[wiki].items() if place <= HIGH_THERE
+                and all(places[other].get(key, HIGH_ELSEWHERE + 1) > HIGH_ELSEWHERE
+                        for other in others)]
+        stays = bool(only or high) or wiki in kept or wiki in shown
+        if not stays:
+            still_in.remove(wiki)
+        found[wiki] = {"only": only, "high": high, "stays": stays}
+    return found
+
+
+def shown_by_language(cases, answers):
+    """Those wikis of `cases`, each with its language and the case that would show its reason, for
+    which MediaWiki answers this case in that language as in no other of `answers`."""
+    shown = set()
+    for wiki, (language, case) in cases.items():
+        if case not in answers.get(language, {}):
+            raise Refused(f"{wiki}: no answer in {language} to the case {case}")
+        if all(of.get(case) != answers[language][case]
+               for other, of in answers.items() if other != language):
+            shown.add(wiki)
+    return shown
 
 
 def percent(share):

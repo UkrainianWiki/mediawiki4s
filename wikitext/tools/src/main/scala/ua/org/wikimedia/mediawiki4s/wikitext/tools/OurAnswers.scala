@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{SavedWikidata, Wikidata}
 
 /** What our modules give for the cases of `parser-features/`, on the wiki of `answers`, the
   * container that MediaWiki answered from. Its files are where that wiki has them.
@@ -52,10 +53,10 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
   ): (ujson.Obj, Vector[Problem]) =
     val source = page.source(site.syntax)
     val title = PageTitle(page.title)
-    def renderer = HtmlRenderer(site, rules, source, Limits.Default, LuaModules())
+    def renderer = HtmlRenderer(site, rules, source, Limits.Default, OurAnswers.Modules)
     as match
       case "text" =>
-        val expander = Expander(site, source, Limits.Default, LuaModules())
+        val expander = Expander(site, source, Limits.Default, OurAnswers.Modules)
         val made = expander.expand(title, page.text, wiki.at, PageState.Unsaved)
         val given_ = ujson.Obj(
           "text" -> made.text,
@@ -82,6 +83,10 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
   private def orNull(text: Option[String]): ujson.Value = text.fold(ujson.Null)(ujson.Str(_))
 
 object OurAnswers:
+
+  /** All our modules, with the made-up items of their tests. */
+  val Modules: LuaModules =
+    LuaModules().having(Wikidata(SavedWikidata.source, SavedWikidata.Settings))
 
   /** A problem by its kind and what it is about: `NoFunction:property`. */
   def told(problem: Problem): String =

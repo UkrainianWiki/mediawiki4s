@@ -98,5 +98,67 @@ class Noticeable(unittest.TestCase):
         self.assertFalse(use.is_noticeable(read(SMALL), ("call", "c")))
 
 
+class Needed(unittest.TestCase):
+    """The rule for a wiki's place, its thresholds chosen before any wiki was counted."""
+
+    names = [{"kind": "call", "name": name} for name in ["a", "b", *map("n{}".format, range(120))]]
+
+    def needed(self, *texts, kept=(), shown=()):
+        return use.needed(read(*texts, names=self.names), kept, shown)
+
+    def test_a_name_that_is_noticeable_there_alone(self):
+        found = self.needed(SMALL, BIG)
+        self.assertEqual(found["smallwiki"]["only"], [("call", "a")])
+        self.assertEqual(found["bigwiki"]["only"], [])  # b is on 0.5% of the small one
+        self.assertTrue(found["smallwiki"]["stays"])
+
+    def test_the_share_elsewhere_is_under_one_in_a_thousand(self):
+        def only(elsewhere):
+            big = counted("bigwiki", 10000, ("call", "a", 0, elsewhere, 0))
+            return self.needed(SMALL, big, kept=["bigwiki"])["smallwiki"]["only"]
+        self.assertEqual(only(9), [("call", "a")])
+        self.assertEqual(only(10), [])
+
+    def test_a_name_of_the_50_most_used_that_is_not_of_the_100_most_used_elsewhere(self):
+        def high(before, elsewhere):
+            small = [("call", f"n{i}", 0, 900 - i, 0) for i in range(before)]
+            big = [("call", f"n{i}", 0, 900 - i, 0) for i in range(elsewhere)]
+            return self.needed(counted("smallwiki", 1000, *small, ("call", "a", 0, 500, 0)),
+                               counted("bigwiki", 1000, *big, ("call", "a", 0, 500, 0)),
+                               kept=["bigwiki"])["smallwiki"]["high"]
+        self.assertEqual(high(49, 100), [("call", "a")])
+        self.assertEqual(high(50, 100), [])
+        self.assertEqual(high(49, 99), [])
+
+    def test_of_two_that_show_the_same_the_smaller_stays(self):
+        same = ("call", "a", 0, 500, 0)
+        found = self.needed(counted("smallwiki", 1000, same), counted("bigwiki", 1001, same))
+        self.assertEqual([found[wiki]["stays"] for wiki in ("bigwiki", "smallwiki")],
+                         [False, True])
+        self.assertEqual(found["smallwiki"]["only"], [("call", "a")])
+
+    def test_one_that_is_kept_or_shown_by_its_language_stays_and_is_compared_with(self):
+        same = ("call", "a", 0, 500, 0)
+        texts = counted("smallwiki", 1000, same), counted("bigwiki", 1001, same)
+        for so in {"kept": ["bigwiki"]}, {"shown": ["bigwiki"]}:
+            found = self.needed(*texts, **so)
+            self.assertEqual([found[wiki]["stays"] for wiki in ("bigwiki", "smallwiki")],
+                             [True, False])
+
+
+class ByLanguage(unittest.TestCase):
+    answers = {"uk": {"c": {"text": "1"}}, "tr": {"c": {"text": "2"}}, "crh": {"c": {"text": "2"}},
+               "fa": {"c": {"text": "3"}}}
+
+    def test_a_case_that_no_other_language_answers_so(self):
+        cases = {"fawiki": ("fa", "c"), "trwiki": ("tr", "c")}
+        self.assertEqual(use.shown_by_language(cases, self.answers), {"fawiki"})
+
+    def test_a_case_or_a_language_that_is_not_there_is_refused(self):
+        for case in ("fa", "nosuch"), ("nosuch", "c"):
+            with self.assertRaisesRegex(use.Refused, "nosuch"):
+                use.shown_by_language({"fawiki": case}, self.answers)
+
+
 if __name__ == "__main__":
     unittest.main()

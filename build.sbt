@@ -191,6 +191,7 @@ lazy val wikitextTools = project
   .dependsOn(
     wikitextHtml % "compile->test",
     wikitextLua % "compile->test",
+    wikitextWikidata % "compile->test",
     core,
     dumpsPages % "compile->compile;test->test"
   )
