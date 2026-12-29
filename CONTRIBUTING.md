@@ -758,6 +758,19 @@ scripts/scribunto-files.sh                                     # writes the Lua 
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv
 ```
 
+What modules take from Wikidata is compared with a wiki that has Wikibase, at the commit of `scripts/wikibase-files.sh`, and items of its own.
+The decisions and gaps are in [wikitext/wikidata/DECISIONS.md](wikitext/wikidata/DECISIONS.md). A new case, or an item, goes into
+`wikitext/wikidata/src/test/resources/wikidata/cases.jsonl` (made-up ones only; its first line has the items), and the answers beside it are written again,
+never by hand, with what each page took of which item:
+
+```bash
+scripts/wikitext-truth.sh save-wikidata wikitext/wikidata/src/test/resources/wikidata/mediawiki-1.47.jsonl
+scripts/wikibase-files.sh                                      # writes the Lua files again, after a new pin
+```
+
+`WikibaseSuiteSpec` runs Wikibase's own Lua tests, downloaded once as the suites below are; those that do not pass have a line in
+`suites/wikibase.tsv`, and a line that is not needed fails.
+
 A change to the patterns of `mw.ustring` is compared on random calls, 50 to a page:
 
 ```bash

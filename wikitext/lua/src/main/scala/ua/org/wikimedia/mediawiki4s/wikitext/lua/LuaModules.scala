@@ -23,9 +23,13 @@ import LuaModules.*
   * no module, is expanded on a thread of its own with much room for calls in one another, and on
   * that thread its page source is asked.
   */
-final class LuaModules private (limits: LuaLimits, absent: Set[String]) extends Scripting:
+final class LuaModules private (
+    limits: LuaLimits,
+    absent: Set[String],
+    extensions: Vector[LuaExtension]
+) extends Scripting:
 
-  def this(limits: LuaLimits) = this(limits, Set.empty)
+  def this(limits: LuaLimits) = this(limits, Set.empty, Vector.empty)
 
   /** One with [[LuaLimits.Default]]. */
   def this() = this(LuaLimits.Default)
@@ -33,12 +37,17 @@ final class LuaModules private (limits: LuaLimits, absent: Set[String]) extends 
   /** One for a wiki that does not have `libraries` either, by their names in Lua (`mw.wikibase`): a
     * module that looks for one of them finds `nil`, as it does there.
     */
-  def without(libraries: Set[String]): LuaModules = LuaModules(limits, absent ++ libraries)
+  def without(libraries: Set[String]): LuaModules =
+    LuaModules(limits, absent ++ libraries, extensions)
+
+  /** One for a wiki that has the libraries of `extension` too. */
+  def having(extension: LuaExtension): LuaModules =
+    LuaModules(limits, absent, extensions :+ extension)
 
   private val chunks = ConcurrentHashMap[String, Written]()
 
   private[mediawiki4s] def begin(page: ScriptPage): Scripts =
-    ScriptRun(page, limits, absent, read)
+    ScriptRun(page, limits, absent, extensions, read)
 
   /** The module `name`, whose text is `text`, read again only when that has changed. */
   private def read(name: String, text: String): Either[LuaError, Chunk] =

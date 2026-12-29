@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 /** What MediaWiki 1.47 with the extension `cldr`, which every wiki of Wikimedia has, knows of each
   * language: a table that `scripts/wikitext-truth.sh save-languages` writes.
   */
-private[lua] object LanguageTable:
+private[wikitext] object LanguageTable:
 
   /** @param isOwn
     *   whether MediaWiki itself lists it, and not `cldr` alone

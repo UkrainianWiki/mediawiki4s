@@ -112,6 +112,12 @@ class Truth extends Maintenance {
     // How many tables JsonConfig keeps.
     private const TABLES = 10;
     // The messages that the functions of an expansion show, and two for `int:`.
+    private const OF_ITEMS = [
+        'wikibase-error-invalid-entity-id', 'wikibase-error-exceeded-entity-access-limit',
+        'wikibase-error-exceeded-referenced-entity-id-limit', 'wikibase-error-serialize-error',
+        'wikibase-error-deserialize-error',
+    ];
+
     private const MESSAGES = [
         'parser-template-loop-warning', 'parser-template-recursion-depth-warning',
         'duplicate-defaultsort', 'duplicate-displaytitle', 'pfunc_rel2abs_invalid_depth',
@@ -570,7 +576,18 @@ class Truth extends Maintenance {
             'expanded' => $text,
             'defaultSort' => $output->getPageProperty('defaultsort'),
             'displayTitle' => $output->getPageProperty('displaytitle'),
-        ];
+        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : []);
+    }
+
+    private function hasItems() {
+        return ExtensionRegistry::getInstance()->isLoaded('WikibaseClient');
+    }
+
+    // What the page took from which item, "Q2#L.uk".
+    private function usage($output) {
+        $usage = array_keys($output->getExtensionData('wikibase-entity-usage') ?? []);
+        sort($usage);
+        return $usage;
     }
 
     private function html($case, $hasItems = false) {
@@ -592,10 +609,8 @@ class Truth extends Maintenance {
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
-        $usage = $hasItems ? array_keys($output->getExtensionData('wikibase-entity-usage') ?? []) : [];
-        sort($usage);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
-            + ($hasItems ? ['usage' => $usage] : []);
+            + ($hasItems ? ['usage' => $this->usage($output)] : []);
     }
 
     // What a name gives on the page of a case: "text" is the page expanded, "html" and "view" its
@@ -883,7 +898,8 @@ class Truth extends Maintenance {
         );
         $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
         $messages = [];
-        foreach (self::MESSAGES as $key) {
+        $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : []);
+        foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }
         return ['query' => $query, 'messages' => $messages, 'time' => self::TIME,

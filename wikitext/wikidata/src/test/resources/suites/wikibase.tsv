@@ -1,0 +1,25 @@
+suite	test	reason
+WikibaseLibrary	mw.wikibase.renderSnak	a value written as text: mw.wikibase.renderSnak is not here yet
+WikibaseLibrary	mw.wikibase.formatValue	a value written as text: mw.wikibase.formatValue is not here yet
+WikibaseLibrary	mw.wikibase.formatValue tag parsing	a value written as text: mw.wikibase.formatValue is not here yet
+WikibaseLibrary	mw.wikibase.renderSnaks	a value written as text: mw.wikibase.renderSnaks is not here yet
+WikibaseLibrary	mw.wikibase.formatValues	a value written as text: mw.wikibase.formatValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues integration 1	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues integration 2	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues integration 3	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues integration (by label)	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues by non-existing label	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues by non-existing property	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues no such property	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues no such property (by label)	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatPropertyValues integration property	a value written as text: mw.wikibase.entity:formatPropertyValues is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration 1	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration 2	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration 3	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration (by label)	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements tag parsing	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements by non-existing label	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements by non-existing property	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements no such property	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements no such property (by label)	a value written as text: mw.wikibase.entity:formatStatements is not here yet
+WikibaseEntityLibrary	mw.wikibase.entity.formatStatements integration property	a value written as text: mw.wikibase.entity:formatStatements is not here yet

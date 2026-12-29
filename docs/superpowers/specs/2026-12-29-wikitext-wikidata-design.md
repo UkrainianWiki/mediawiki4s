@@ -1,6 +1,6 @@
 # Wikidata in our wikitext renderer
 
-Status: approved by the owner, 2026-12-29, with [the decisions](#decided) at the end. Step 1 is done by [its plan](../plans/2026-12-29-wikitext-wikidata-judge.md); nothing of the renderer is built yet. It is the rest of step 6 of [the renderer's design](2026-12-26-wikitext-html-design.md).
+Status: approved by the owner, 2026-12-29, with [the decisions](#decided) at the end. Step 1 is done by [its plan](../plans/2026-12-29-wikitext-wikidata-judge.md); step 2 by [its plan](../plans/2026-12-29-wikitext-wikidata-reading.md); values as text (step 3) are not built yet. It is the rest of step 6 of [the renderer's design](2026-12-26-wikitext-html-design.md).
 
 ## Why
 

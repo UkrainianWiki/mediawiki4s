@@ -80,6 +80,10 @@
 #                                 cases-en.jsonl alone, in an English wiki
 #   save-modules {out.jsonl}      writes the file of SavedModulesSpec: the same for the pages with Lua
 #                                 modules of the cases.jsonl beside it
+#   save-wikidata {out.jsonl}     writes the file of SavedWikidataSpec: the pages of cases.jsonl beside
+#                                 it expanded, with "usage", what each took from the items that the
+#                                 file begins with; a page may read 20 of them there. "order" beside
+#                                 "entities" is the text of the wiki's page with the order of properties
 #   save-languages {out.tsv}      writes the table of languages of mediawiki4s-wikitext-lua: what
 #                                 MediaWiki, with the extension cldr, knows of each (Languages.php)
 #   css {in.jsonl} {out.jsonl}    from lines {"id","css"} to the same with "filtered", the style sheet
@@ -112,6 +116,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh save-wikidata {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save-languages {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-numbers {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-link-rules {out.jsonl}" >&2
@@ -189,6 +194,12 @@ case "$COMMAND" in
     MORE="$PWD/wikitext/lua/src/test/resources/modules/cases.jsonl"
     readable "$MORE"
     ;;
+  save-wikidata)
+    if [ "$#" -ne 2 ]; then usage; fi
+    OUT="$(absolute "$2")"
+    MORE="$PWD/wikitext/wikidata/src/test/resources/wikidata/cases.jsonl"
+    readable "$MORE"
+    ;;
   save-languages | save-numbers | save-link-rules | save-style-grammar)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
@@ -218,7 +229,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | boxes | names | api | wikidata | save-expansions | save-modules | save-languages)
+    expand | html | boxes | names | api | wikidata | save-expansions | save-modules | save-wikidata | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -230,7 +241,7 @@ start() {
       )
       ;;
   esac
-  if [ "$COMMAND" = wikidata ]; then
+  if [ "$COMMAND" = wikidata ] || [ "$COMMAND" = save-wikidata ]; then
     WIKIBASE="$(scripts/wikibase-source.sh)" || fail "Wikibase could not be had"
     mounts+=(-v "$WIKIBASE:/var/www/html/extensions/Wikibase:ro")
   fi
@@ -244,7 +255,7 @@ start() {
     fail "the wiki could not be installed"
   case "$COMMAND" in
     names) with_functions && with_names ;;
-    wikidata) with_functions && with_wikidata ;;
+    wikidata | save-wikidata) with_functions && with_wikidata ;;
     expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   case "$COMMAND" in
@@ -367,6 +378,18 @@ END
     --skip-external-dependencies > /dev/null || fail "the tables for items could not be made"
   docker cp -q docker/wikitext/Items.php "$NAME:/tmp/Items.php" ||
     fail "Items.php could not be copied into the container"
+  if [ "$COMMAND" = save-wikidata ]; then
+    docker exec "$NAME" sh -c \
+      "echo \"\\\$wgWBClientSettings['entityAccessLimit'] = 20;\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
+}
+
+# save_items {in}: saves the items of its first line.
+save_items() {
+  { grep '^{"entities":' "$1" || true; } | docker exec -i -w /var/www/html "$NAME" \
+    php -d memory_limit=4G maintenance/run.php /tmp/Items.php >&2 ||
+    fail "the items could not be saved"
 }
 
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
@@ -428,9 +451,7 @@ trees_or_links() {
   elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
     [ "$COMMAND" = api ] || [ "$COMMAND" = wikidata ]; then
     if [ "$COMMAND" = wikidata ]; then
-      { grep '^{"entities":' "$IN" || true; } | docker exec -i -w /var/www/html "$NAME" \
-        php -d memory_limit=4G maintenance/run.php /tmp/Items.php >&2 ||
-        fail "the items could not be saved"
+      save_items "$IN"
       { grep -v '^{"entities":' "$IN" || true; } > "$WORK/asked"
     fi
     truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
@@ -486,7 +507,13 @@ save_expansions() {
   fi
   cat "$MORE" "$WORK/random" > "$WORK/in" || fail "the pages could not be put together"
   start
+  if [ "$COMMAND" = save-wikidata ]; then save_items "$WORK/in"; fi
   truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
+  if [ "$COMMAND" = save-wikidata ]; then
+    grep '^{"entities":' "$WORK/in" >> "$WORK/out" || fail "the items could not be written"
+    { grep -v '^{"entities":' "$WORK/in" || true; } > "$WORK/asked"
+    mv "$WORK/asked" "$WORK/in" || fail "the pages could not be put together"
+  fi
   : > "$WORK/expanded"
   in_parts expand "$WORK/in" "$WORK/expanded"
   check_count "$WORK/expanded" "$(texts "$WORK/in")"
@@ -542,7 +569,7 @@ save_link_rules() {
 case "$COMMAND" in
   save-link-rules) save_link_rules ;;
   save-style-grammar) save_style_grammar ;;
-  save-expansions | save-modules) save_expansions ;;
+  save-expansions | save-modules | save-wikidata) save_expansions ;;
   save-languages) save_languages ;;
   save-numbers) save_numbers ;;
   save) save trees 3000 2000000 ;;

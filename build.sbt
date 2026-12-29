@@ -108,6 +108,21 @@ lazy val wikitextLua = project
     )
   )
 
+// What the Lua modules of a page take from Wikidata, from a source that the caller gives.
+lazy val wikitextWikidata = project
+  .in(file("wikitext/wikidata"))
+  .dependsOn(wikitextLua % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-wikidata",
+    description := "What the Lua modules of a wikitext page take from Wikidata, without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1",
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // The HTML of a page, made of its expanded text as MediaWiki's classic parser makes it; its specs
 // read cases in JSON.
 lazy val wikitextHtml = project
@@ -192,6 +207,7 @@ lazy val wikitext = project
     wikitextCore,
     wikitextExpand,
     wikitextLua,
+    wikitextWikidata,
     wikitextHtml,
     wikitextApi,
     wikitextServer,
@@ -515,6 +531,7 @@ lazy val examples = project
     wikitextCore,
     wikitextExpand,
     wikitextLua,
+    wikitextWikidata,
     wikitextHtml,
     wikitextApi,
     dumpsCategories,
