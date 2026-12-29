@@ -14,14 +14,20 @@ object ExpandingWikitext:
 
   def categories(): Unit =
     import java.time.Instant
-    import ua.org.wikimedia.mediawiki4s.Wiki
+    import sttp.client4.DefaultSyncBackend
+    import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+    import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
     import ua.org.wikimedia.mediawiki4s.title.PageTitle
     import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
     import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expander
 
     val wiki = Wiki("en.wikipedia.org")
     val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-    val wikidata = Wiki("www.wikidata.org") // has the items that pages take something from
+    // has the items of pages, which wait neither for the lag of its query service nor for long
+    val ofItems = WikiConfig
+      .forHost("www.wikidata.org")
+      .copy(maxLag = None, retry = RetryPolicy(maxAttempts = 2))
+    val wikidata = Wiki(ofItems, DefaultSyncBackend())
     val live = LiveWiki(wiki, commons, wikidata)
     val expander = Expander(live.site, live.source)
 
