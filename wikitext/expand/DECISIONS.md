@@ -115,15 +115,18 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - Addresses are those of a wiki whose script is `{scriptpath}/index.php` and whose `$wgFragmentMode` begins with `html5`, without `$wgActionPaths`,
   `$wgVariantArticlePath` or `$wgMainPageIsDomainRoot`. The address of a page of another wiki is the one that the wiki's map of
   prefixes gives (`ExpansionSite.interwiki`); a prefix that is not there is the problem `OtherWiki`.
-- **The wiki's own prefixes mean nothing in a title** (`w:en:A` on the wiki that calls itself `w` and `en` is `A`), as in MediaWiki.
+- **The wiki's own prefixes mean nothing in a title** (`w:en:A` on the wiki that calls itself `w` and `en` is `A`), as in MediaWiki, and one alone is the main page. After such a
+  prefix a name of over 255 bytes with its namespace counted in is refused; MediaWiki counts without the namespace, and gives special pages 512.
 - **Special pages** are known by the wiki's own list of their names (`ExpansionSite.specialPages`, from `wiki.site.specialPages`). A name that two pages have
   goes to the last one that has it, unless it is the first name of another, as MediaWiki decides it. Whether one that is not listed exists is the problem
-  `SpecialPage`: a site made without the list knows none.
+  `SpecialPage`: a site made without the list knows none. `siteinfo` gives the pages in the order of the software's own list, while MediaWiki decides by the
+  order of the names in the wiki's language, so a name that two pages have further on in their lists may lead to the other of them here.
 - `{{CURRENTYEAR}}` and its like are given for the languages that write them with the digits 0 to 9, and `{{CURRENTTIME}}` for those that write `03:04`; for
   the others the variable is a problem, as it is in a year without four digits. The two lists in `Clock` were measured with 1.47.
 - A title that a page gives itself (`{{DISPLAYTITLE:}}`) is **HTML**, with the bold and italic, the tags and the styles that MediaWiki lets a title have, all of them
   closed (`TitleTags`). One that is not the page's own, or has a tag that no title may have (`<div>`, `<br>`), is dropped without a problem; MediaWiki
   warns the editor and puts the page into a category, which `Expansion.categories` does not have. It was compared with MediaWiki on 20,000 random titles, with no difference.
+  Once formatting has begun again 10,000 times in it, the rest is written without, with the problem `OverLimit("formatting")`.
 - The notice of a second sort key, and `{{anchorencode:}}` of such a notice, show nothing where a tag stood. MediaWiki shows its own mark there
   (`UNIQ--ref-…-QINU`).
 - `{{#tag:syntaxhighlight|<nowiki>…</nowiki>}}` loses its `<nowiki>`, as on a wiki with the extension SyntaxHighlight.

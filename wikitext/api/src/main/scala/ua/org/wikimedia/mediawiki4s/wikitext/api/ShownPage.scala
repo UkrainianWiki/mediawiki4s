@@ -6,10 +6,10 @@ import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.modules.generated.ParseParams.Prop
 import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.Span
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNames
-import ua.org.wikimedia.mediawiki4s.wikitext.Span
 
 /** Renders the page `title` and tells what is asked of it, in the order and the form of MediaWiki's
   * answers.
