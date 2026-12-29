@@ -6,15 +6,15 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 99 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| yes | 101 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
 | partly n/m | 19 | n of m answers are |
 | no | 54 | none is |
-| no, says so | 50 | the judge lacks the name, so nothing was compared; we tell that we lack it |
-| not measured | 7 | no judge and we tell nothing, or fewer than 3 cases |
+| no, says so | 47 | the judge lacks the name, so nothing was compared; we tell that we lack it |
+| not measured | 8 | no judge and we tell nothing, or fewer than 3 cases |
 
 **Silent** is an answer that is not MediaWiki's while we tell no problem. All others that differ are told (`Problem`), so a caller knows of them.
 
-What the page does not say: how much each name is used (to come), and that a name is right in every case. A "yes" stands for its cases, at least 3, asked on a Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name and leaves its call in the text is a control: it counts only when we differ. The numbers of a wiki (`numberofedits`) were asked of an empty one.
+What the page does not say is that a name is right in every case. A "yes" stands for its cases, at least 3, asked on a Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name and leaves its call in the text is a control: it counts only when we differ. The numbers of a wiki (`numberofedits`) were asked of an empty one.
 
 Of a switch, "yes" means that it is taken out of the text, that the page looks the same, and that `Rendered.switches` tells of it. Some change nothing in the page itself (`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is left to the caller.
 
@@ -24,11 +24,12 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 - **The judge** is MediaWiki 1.47.1 in a container without network, set up by [wikitext-truth.sh](../scripts/wikitext-truth.sh). It is older than the wikis' own, so a name may do something newer there.
 - **MediaWiki has two parsers**, and each has its column. **Classic** is the judge: our modules make its HTML, and the API's `parse` gives it on Wikimedia's wikis unless asked otherwise. **Parsoid** is the default for pages since 1.47, and what [most readers of Wikimedia's wikis](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates) get. Its page of each made-up case is compared with the classic one, in the same wiki. Ours is not compared with Parsoid's.
 - **Its extensions:** CategoryTree, Cite, cldr 4.17.0, ImageMap, InputBox 0.3.0, JsonConfig 1.2.0, Math, ParserFunctions 1.6.1, Poem, Scribunto, SyntaxHighlight 2.0, TemplateData 0.2.0, TemplateStyles 1.0. They are those of MediaWiki's image but for three, each at a commit of its branch REL1_47: cldr `a9b93c495`, JsonConfig `b75e25042`, Scribunto `dd9f03d3c`. The image has an older Scribunto, and no cldr and no JsonConfig.
+- **Of Wikidata** (`property`, `statements`, `wbreponame`, the library `mw.wikibase`) the judge is the same MediaWiki with [Wikibase](../scripts/wikibase-source.sh) of the branch REL1_47 and made-up items, asked for the pages of our tests alone. Ours have these names when a caller gives them a source of items (`mediawiki4s-wikitext-wikidata`).
 - **Its settings** are MediaWiki's defaults for a Ukrainian wiki, and for footnotes those of Cite itself: a list may stand in columns, and no note gives only a part of another. Most Wikipedias have both the other way round. Six groups of notes (`lower-alpha` and its like) have labels of their own. Some of the saved pages have a list as Wikipedias show it; none of the made-up cases has.
 
 ### The pages of our tests
 
-The tests of our modules have 5198 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 2307 do. The 2891 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
+The tests of our modules have 5938 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 3026 do. The 2912 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -72,6 +73,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 | `subpagenamee` | partly 9/10, **silent** | `call-subpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `talkpagename` | partly 10/11, **silent** | `call-talkpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `talkpagenamee` | partly 8/9, **silent** | `call-talkpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `mw.wikibase` | partly 542/545, **silent** | `plain wrong snak-6`, `rich wrong snak-6` | A statement whose own datatype is not that of its property: we believe the statement, Wikibase asks the property. |
 
 Switches that stay in the text of a page, and we tell no problem. A wiki that has the extension takes them out. No case could be compared:
 
@@ -100,140 +102,255 @@ Pages of our tests that use several names or none:
 
 ## Gaps
 
-Every name that is not a "yes", those that most wikis have first. A wiki may have a name and never use it.
+Every name that is not a "yes", and the libraries of Lua that we lack, the most used first: by the largest share of pages on any wiki.
 
-| Name | Kind | Wikis | State | What we tell |
+How much the names are used is counted over whole dumps, of the run 20261201: every page of a wiki's content namespaces that is no redirect. Counted are 30 of 30 wikis.
+
+A page uses a name when its own text has it, or the text of a template or module that it transcludes, which the wiki's table `templatelinks` tells. **A share can be too high**: a template may never reach the branch in which the name stands. **It can be too low**: a template or a module may put a name together. Of a module's text only the names count that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does not. Nor does a name inside a tag that holds no wikitext for us (`<gallery>`).
+
+On a Wikisource the works, authors and other content pages are counted and not the scanned pages, nor the pages that list them (`Index:`); a work uses what the scans have that it shows.
+
+What a page transcludes but the files of pages do not have adds nothing: templates that were deleted or never written, and modules that a page only looked for. The most such links are on enwiktionary 4,822,177, zhwiktionary 671,089, frwikisource 161,445, enwiki 161,204, kawiki 102,636.
+
+Each share stands with its number of pages and its wiki, and it is the largest of any wiki of the project. Shares are never added up.
+
+MediaWiki keeps for each page whether some of the names took effect there (the table `page_props`). Its number of pages beside ours, on ten wikis:
+
+| Wiki | `notoc` | `defaultsort` | `noeditsection` | `disambiguation` | `displaytitle` |
+| --- | --- | --- | --- | --- | --- |
+| arwikisource | 2,135 → 1,213 | 941 → 32 | 89,632 → 89,632 | – | – |
+| bnwikisource | 58 → 58 | 1,631 → 3,146 | 58 → 58 | 671 → 671 | – |
+| crhwiki | 2 → 2 | 869 → 869 | 2 → 2 | 56 → 56 | 1 → 2 |
+| enwikivoyage | 1,016 → 1,016 | 134 → 134 | 3 → 3 | 2,268 → 2,268 | 9 → 9 |
+| hewikisource | 32,981 → 33,969 | 82 → 83 | 86,681 → 86,682 | 172 → 172 | 6,211 → 6,209 |
+| jawiktionary | – | 227,912 → 228,338 | 747 → 747 | – | 55,796 → 351,195 |
+| kawiki | 116 → 116 | 32,243 → 32,256 | 2 → 2 | 5,735 → 5,735 | 14,293 → 14,294 |
+| plwiktionary | 37 → 37 | – | 5 → 5 | – | – |
+| thwiki | 1,422 → 1,434 | 10,139 → 20,517 | 3 → 2 | 5,066 → 5,113 | 19,014 → 19,817 |
+| ukwiktionary | 19 → 19 | 619 → 619 | 2 → 2 | – | 1 → 1 |
+
+So for a switch the count is near the truth, and for a function in a template it may be several times too high (`displaytitle` on jawiktionary). Too low is arwikisource: one module there returns the switch and the key of 922 author pages.
+
+### Lacking or not measured
+
+| Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What we tell |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | no | `NoTag:indicator` |
+| `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | no, says so | `NoTag:pages` |
+| `shortdesc` | function or variable | 94% (6,861,566, enwiki) | – | – | – | 1 | no, says so | `NoFunction:shortdesc` |
+| `isin` | function or variable | – | – | – | 93% (32,674, enwikivoyage) | 1 | no, says so | `NoFunction:isin` |
+| `assessment` | function or variable | <0.1% (1, zhwiki) | – | – | 92% (32,333, enwikivoyage) | 2 | no, says so | `NoFunction:assessment` |
+| `pagesincategory` | function or variable | 31% (452,287, ukwiki) | 0.3% (20,788, frwiktionary) | 11% (2,475, bnwikisource) | 92% (32,333, enwikivoyage) | 22 | no | `NoFunction:pagesincategory` |
+| `protectionlevel` | function or variable | 0.6% (44,157, enwiki) | – | 90% (356,062, ukwikisource) | – | 11 | no | `NoFunction:protectionlevel` |
+| `math` | tag | 88% (1,180,961, arwiki) | <0.1% (449, jawiktionary) | 39% (120,570, dewikisource) | 1.2% (428, enwikivoyage) | 30 | no | `NoTag:math` |
+| `coordinates` | function or variable | 71% (21,148, crhwiki) | – | – | 87% (30,496, enwikivoyage) | 15 | no, says so | `NoFunction:coordinates` |
+| `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
+| `maplink` | tag | 72% (2,296,619, dewiki) | – | 30% (94,820, dewikisource) | 84% (29,551, enwikivoyage) | 15 | no, says so | `NoTag:maplink` |
+| `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
+| `imagemap` | tag | 67% (20,024, crhwiki) | <0.1% (2,881, enwiktionary) | <0.1% (231, dewikisource) | <0.1% (14, enwikivoyage) | 25 | no | `NoTag:imagemap` |
+| `revisionsize` | function or variable | 67% (20,007, crhwiki) | – | – | – | 2 | no | `NoVariable:revisionsize` |
+| `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
+| `קטע` | tag | <0.1% (3, hewiki) | – | 62% (171,641, hewikisource) | – | 2 | no, says so | `NoTag:קטע` |
+| `lst` | function or variable | 1.6% (117,428, enwiki) | <0.1% (6, jawiktionary) | 50% (138,628, hewikisource) | – | 20 | no, says so | `NoFunction:lst` |
+| `poem` | tag | 4.9% (20,044, hewiki) | <0.1% (18, enwiktionary) | 49% (11,542, bnwikisource) | <0.1% (2, enwikivoyage) | 26 | no | `NoTag:poem` |
+| `language` | function or variable | 44% (595,207, arwiki) | 29% (18,144, ukwiktionary) | <0.1% (198, frwikisource) | – | 22 | no | `NoFunction:language` |
+| `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
+| `filepath` | function or variable | 39% (276,722, trwiki) | – | – | – | 14 | no | `NoFunction:filepath` |
+| `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
+| `pagesize` | function or variable | 29% (456,270, zhwiki) | 0.3% (1,449, jawiktionary) | – | – | 12 | no | `NoFunction:pagesize` |
+| `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
+| `mapframe` | tag | 23% (163,816, trwiki) | <0.1% (377, enwiktionary) | 11% (2,475, bnwikisource) | 0.2% (53, enwikivoyage) | 21 | no, says so | `NoTag:mapframe` |
+| `formatdate` | function or variable | 0.4% (4,037, fawiki) | 15% (1,537,580, enwiktionary) | <0.1% (6, enwikisource) | <0.1% (1, enwikivoyage) | 18 | no | `NoFunction:formatdate` |
+| `revisionyear` | function or variable | 0.3% (4,642, jawiki) | <0.1% (48, enwiktionary) | 13% (39,338, dewikisource) | <0.1% (6, enwikivoyage) | 14 | no | `NoFunction:revisionyear`, `NoVariable:revisionyear` |
+| `revisionday2` | function or variable | <0.1% (125, dewiki) | – | 13% (39,333, dewikisource) | – | 8 | no | `NoFunction:revisionday2`, `NoVariable:revisionday2` |
+| `revisionmonth` | function or variable | 0.3% (4,642, jawiki) | – | 13% (39,333, dewikisource) | <0.1% (6, enwikivoyage) | 14 | no | `NoFunction:revisionmonth`, `NoVariable:revisionmonth` |
+| `disambiguation` | switch | 12% (374,273, dewiki) | <0.1% (48, frwiktionary) | 2.9% (671, bnwikisource) | 6.5% (2,268, enwikivoyage) | 23 | not measured | – |
+| `graph` | tag | 5.8% (1,731, crhwiki) | – | – | – | 14 | no, says so | `NoTag:graph` |
+| `timeline` | tag | 4.9% (70,394, ukwiki) | <0.1% (13, plwiktionary) | <0.1% (1, hewikisource) | – | 19 | no, says so | `NoTag:timeline` |
+| `score` | tag | 3.8% (51,169, arwiki) | <0.1% (66, jawiktionary) | 0.8% (4,262, frwikisource) | – | 25 | no, says so | `NoTag:score` |
+| `inputbox` | tag | <0.1% (889, enwiki) | <0.1% (2,435, frwiktionary) | 3.0% (691, bnwikisource) | <0.1% (5, enwikivoyage) | 23 | no | `NoTag:inputbox` |
+| `expectwithoutscans` | switch | – | – | 2.8% (8,831, dewikisource) | – | 4 | not measured | – |
+| `categorytree` | function or variable | 0.4% (5,491, ukwiki) | 2.5% (13,113, jawiktionary) | <0.1% (27, ukwikisource) | – | 8 | no | `NoFunction:categorytree` |
+| `related` | function or variable | <0.1% (523, enwiki) | – | – | 2.5% (874, enwikivoyage) | 12 | no, says so | `NoFunction:related` |
+| `lstx` | function or variable | <0.1% (4, fawiki) | – | 1.4% (3,955, hewikisource) | – | 6 | no, says so | `NoFunction:lstx` |
+| `mw.ext.FlaggedRevs` | Lua library | 0.9% (13,932, jawiki) | – | – | – | 7 | no, says so | `NoLuaLibrary:mw.ext.FlaggedRevs` |
+| `mw.ext.TitleBlacklist` | Lua library | 0.9% (13,932, jawiki) | – | – | – | 8 | no, says so | `NoLuaLibrary:mw.ext.TitleBlacklist` |
+| `protectionexpiry` | function or variable | 0.9% (13,932, jawiki) | – | – | – | 7 | no | `NoFunction:protectionexpiry` |
+| `revisiontimestamp` | function or variable | 0.8% (3,370, hewiki) | – | <0.1% (27, dewikisource) | – | 15 | no | `NoFunction:revisiontimestamp`, `NoVariable:revisiontimestamp` |
+| `pageid` | function or variable | 0.8% (24,124, dewiki) | – | 0.6% (2,482, ukwikisource) | – | 6 | no | `NoFunction:pageid`, `NoVariable:pageid` |
+| `dir` | function or variable | – | – | 0.6% (570, arwikisource) | – | 1 | no | `NoFunction:dir` |
+| `categorytree` | tag | 0.1% (1,258, fawiki) | <0.1% (2, frwiktionary) | 0.5% (1,491, hewikisource) | <0.1% (24, enwikivoyage) | 17 | no | `NoTag:categorytree` |
+| `hiero` | tag | 0.5% (864, thwiki) | <0.1% (90, jawiktionary) | <0.1% (38, enwikisource) | – | 23 | no, says so | `NoTag:hiero` |
+| `pagelanguage` | function or variable | 0.4% (1,819, hewiki) | – | – | – | 3 | no | `NoVariable:pagelanguage` |
+| `revisionday` | function or variable | 0.3% (4,640, jawiki) | – | 0.1% (668, frwikisource) | <0.1% (6, enwikivoyage) | 6 | no | `NoFunction:revisionday`, `NoVariable:revisionday` |
+| `insider` | function or variable | – | – | – | 0.2% (86, enwikivoyage) | 1 | no, says so | `NoFunction:insider` |
+| `chem` | tag | 0.2% (366, kawiki) | <0.1% (44, enwiktionary) | <0.1% (210, enwikisource) | – | 21 | no | `NoTag:chem` |
+| `expectedUnconnectedPage` | switch | 0.2% (2,765, jawiki) | – | – | – | 5 | not measured | – |
+| `lsth` | function or variable | 0.1% (8,554, enwiki) | 0.2% (16,851, enwiktionary) | <0.1% (118, hewikisource) | <0.1% (2, enwikivoyage) | 18 | no, says so | `NoFunction:lsth` |
+| `revisionuser` | function or variable | 0.2% (308, bnwiki) | <0.1% (7, enwiktionary) | 0.1% (668, frwikisource) | – | 14 | no | `NoFunction:revisionuser`, `NoVariable:revisionuser` |
+| `chart` | function or variable | 0.1% (4,232, dewiki) | – | <0.1% (104, dewikisource) | – | 13 | no, says so | `NoFunction:chart` |
+| `abschnitt` | tag | – | – | 0.1% (334, dewikisource) | – | 1 | no, says so | `NoTag:abschnitt` |
+| `numberofpages` | function or variable | <0.1% (5,595, enwiki) | – | <0.1% (1, ukwikisource) | – | 8 | no | `NoFunction:numberofpages`, `NoVariable:numberofpages` |
+| `mw.ext.TemplateStyles` | Lua library | – | <0.1% (34, ukwiktionary) | – | – | 1 | no, says so | `NoLuaLibrary:mw.ext.TemplateStyles` |
+| `pendingchangelevel` | function or variable | <0.1% (60, hiwiki) | – | – | – | 2 | no, says so | `NoVariable:pendingchangelevel` |
+| `nomediaviewercarousel` | switch | <0.1% (2,156, enwiki) | – | – | – | 3 | not measured | – |
+| `interwikilink` | function or variable | <0.1% (839, dewiki) | – | – | – | 2 | no | `NoFunction:interwikilink` |
+| `userlanguage` | function or variable | <0.1% (600, dewiki) | – | – | – | 1 | no | `NoVariable:userlanguage` |
+| `numberofarticles` | function or variable | <0.1% (142, fawiki) | <0.1% (2, ukwiktionary) | <0.1% (3, arwikisource) | <0.1% (1, enwikivoyage) | 21 | no | `NoFunction:numberofarticles`, `NoVariable:numberofarticles` |
+| `numberoffiles` | function or variable | <0.1% (141, fawiki) | – | – | – | 8 | no | `NoFunction:numberoffiles`, `NoVariable:numberoffiles` |
+| `numberofusers` | function or variable | <0.1% (141, fawiki) | – | – | – | 12 | no | `NoFunction:numberofusers`, `NoVariable:numberofusers` |
+| `mw.ext.proofreadPage` | Lua library | – | – | <0.1% (80, enwikisource) | – | 3 | no, says so | `NoLuaLibrary:mw.ext.proofreadPage` |
+| `interlanguagelink` | function or variable | <0.1% (752, enwiki) | – | – | – | 4 | no | `NoFunction:interlanguagelink` |
+| `ce` | tag | <0.1% (7, kawiki) | – | <0.1% (9, enwikisource) | – | 11 | no | `NoTag:ce` |
+| `notalk` | switch | – | <0.1% (2, ukwiktionary) | – | – | 1 | not measured | – |
+| `revisionmonth1` | function or variable | – | – | <0.1% (5, dewikisource) | – | 1 | no | `NoFunction:revisionmonth1`, `NoVariable:revisionmonth1` |
+| `numberofactiveusers` | function or variable | <0.1% (3, bnwiki) | – | – | – | 9 | no | `NoFunction:numberofactiveusers`, `NoVariable:numberofactiveusers` |
+| `numberofadmins` | function or variable | <0.1% (3, bnwiki) | – | – | – | 10 | no | `NoFunction:numberofadmins`, `NoVariable:numberofadmins` |
+| `numberofedits` | function or variable | <0.1% (2, bnwiki) | – | – | – | 8 | no | `NoFunction:numberofedits`, `NoVariable:numberofedits` |
+| `special` | function or variable | <0.1% (8, zhwiki) | <0.1% (65, enwiktionary) | – | – | 2 | no | `NoFunction:special` |
+| `noexternallanglinks` | function or variable | <0.1% (9, jawiki) | – | – | – | 7 | no, says so | `NoVariable:noexternallanglinks` |
+| `currentversion` | function or variable | <0.1% (1, bnwiki) | – | – | – | 3 | no | `NoVariable:currentversion` |
+| `uic` | function or variable | <0.1% (1, hewiki) | – | – | – | 2 | no, says so | `NoFunction:uic` |
+| `dynamicpagelist` | tag | – | – | <0.1% (1, enwikisource) | – | 1 | no, says so | `NoTag:dynamicpagelist` |
+| `numberingroup` | function or variable | <0.1% (1, arwiki) | – | – | – | 3 | no | `NoFunction:numberingroup` |
+| `directionmark` | function or variable | <0.1% (1, jawiki) | – | – | – | 1 | no | `NoVariable:directionmark` |
+| `PAGEBANNER` | function or variable | – | – | – | – | – | no, says so | `NoFunction:PAGEBANNER` |
+| `archivedtalk` | switch | – | – | – | – | – | not measured | – |
+| `article-guidance` | tag | – | – | – | – | – | no, says so | `NoTag:article-guidance` |
+| `babel` | function or variable | – | – | – | – | – | no, says so | `NoFunction:babel` |
+| `bcp47` | function or variable | – | – | – | – | – | no | `NoFunction:bcp47` |
+| `bidi` | function or variable | – | – | – | – | – | no | `NoFunction:bidi` |
+| `calendar` | function or variable | – | – | – | – | – | no, says so | `NoFunction:calendar` |
+| `cascadingsources` | function or variable | – | – | – | – | – | no | `NoFunction:cascadingsources`, `NoVariable:cascadingsources` |
+| `categorysort` | function or variable | – | – | – | – | – | no | `NoFunction:categorysort` |
+| `charinsert` | tag | – | – | – | – | – | no, says so | `NoTag:charinsert` |
+| `commaSeparatedList` | function or variable | – | – | – | – | – | no, says so | `NoFunction:commaSeparatedList` |
+| `contentmodel` | function or variable | – | – | – | – | – | no | `NoFunction:contentmodel` |
+| `dd2dms` | function or variable | – | – | – | – | – | no, says so | `NoFunction:dd2dms` |
+| `deg2dd` | function or variable | – | – | – | – | – | no, says so | `NoFunction:deg2dd` |
+| `formal` | function or variable | – | – | – | – | – | no | `NoFunction:formal` |
+| `geoLink` | function or variable | – | – | – | – | – | no, says so | `NoFunction:geoLink` |
+| `langconvert` | tag | – | – | – | – | – | no | `NoTag:langconvert` |
+| `languages` | tag | – | – | – | – | – | no, says so | `NoTag:languages` |
+| `lqtpagelimit` | function or variable | – | – | – | – | – | no, says so | `NoFunction:lqtpagelimit` |
+| `mentor` | function or variable | – | – | – | – | – | no, says so | `NoFunction:mentor` |
+| `noglobal` | switch | – | – | – | – | – | not measured | – |
+| `numberofwikis` | function or variable | – | – | – | – | – | no, says so | `NoVariable:numberofwikis` |
+| `page-collection` | tag | – | – | – | – | – | no, says so | `NoTag:page-collection` |
+| `pagelist` | tag | – | – | – | – | – | no, says so | `NoTag:pagelist` |
+| `pagequality` | tag | – | – | – | – | – | no, says so | `NoTag:pagequality` |
+| `quiz` | tag | – | – | – | – | – | no, says so | `NoTag:quiz` |
+| `rss` | tag | – | – | – | – | – | no, says so | `NoTag:rss` |
+| `speciale` | function or variable | – | – | – | – | – | no | `NoFunction:speciale` |
+| `stylepath` | function or variable | – | – | – | – | – | no | `NoVariable:stylepath` |
+| `target` | function or variable | – | – | – | – | – | no, says so | `NoFunction:target` |
+| `translatablepage` | function or variable | – | – | – | – | – | no, says so | `NoVariable:translatablepage` |
+| `translation` | function or variable | – | – | – | – | – | no, says so | `NoFunction:translation` |
+| `useliquidthreads` | function or variable | – | – | – | – | – | no, says so | `NoFunction:useliquidthreads` |
+| `wbreponame` | function or variable | – | – | – | – | – | not measured | – |
+
+### Right in part
+
+| Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What we tell |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 852/870, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
+| `revisionid` | function or variable | 99.8% (7,260,347, enwiki) | 100% (10,486,259, enwiktionary) | 95% (89,095, arwikisource) | 84% (29,467, enwikivoyage) | 25 | partly 3/4 | `NoVariable:revisionid` |
+| `pagename` | function or variable | >99.9% (711,668, srwiki) | >99.9% (1,277,125, dewiktionary) | 91% (363,701, ukwikisource) | 94% (32,795, enwikivoyage) | 30 | partly 22/23, **silent** | – |
+| `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 1/6 | `MessageNotKnown:edit`, `MessageNotKnown:немає_такого` |
+| `mw.wikibase` | Lua library | 99.4% (7,231,437, enwiki) | >99.9% (1,276,778, dewiktionary) | 99.9% (703,657, enwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 542/545, **silent** | `NoLanguage:zh` |
+| `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
+| `subpagename` | function or variable | 78% (1,045,380, arwiki) | 18% (1,303,538, frwiktionary) | 99.8% (23,321, bnwikisource) | 67% (23,375, enwikivoyage) | 27 | partly 12/13, **silent** | – |
+| `basepagename` | function or variable | 54% (381,451, srwiki) | 0.5% (36,479, frwiktionary) | 90% (357,453, ukwikisource) | 2.1% (733, enwikivoyage) | 27 | partly 10/11, **silent** | – |
+| `fullpagename` | function or variable | 82% (1,095,847, arwiki) | 14% (175,874, dewiktionary) | 69% (487,090, enwikisource) | <0.1% (8, enwikivoyage) | 30 | partly 15/16, **silent** | – |
+| `time` | function or variable | 68% (1,037,697, jawiki) | 1.8% (9,302, jawiktionary) | 13% (3,070, bnwikisource) | 2.9% (1,013, enwikivoyage) | 28 | partly 86/96 | `NoFunction:time` |
+| `rootpagename` | function or variable | 22% (710,906, dewiki) | <0.1% (2,418, frwiktionary) | 35% (138,552, ukwikisource) | – | 21 | partly 7/8, **silent** | – |
+| `pagenamee` | function or variable | 29% (924,764, dewiki) | 0.3% (22,749, frwiktionary) | <0.1% (1, arwikisource) | – | 20 | partly 11/12, **silent** | – |
+| `talkpagename` | function or variable | 17% (30,516, hiwiki) | <0.1% (241, jawiktionary) | 0.9% (6,306, enwikisource) | – | 27 | partly 10/11, **silent** | – |
+| `subjectpagenamee` | function or variable | <0.1% (212, enwiki) | – | 9.8% (30,763, dewikisource) | – | 5 | partly 8/9, **silent** | – |
+| `subjectpagename` | function or variable | 5.7% (182,016, dewiki) | – | – | – | 14 | partly 10/11, **silent** | – |
+| `gender` | function or variable | <0.1% (966, ukwiki) | – | – | – | 5 | partly 40/72 | `NoFunction:gender` |
+| `basepagenamee` | function or variable | <0.1% (289, jawiki) | – | – | – | 9 | partly 8/9, **silent** | – |
+| `rootpagenamee` | function or variable | <0.1% (24, hiwiki) | – | – | – | 6 | partly 8/9, **silent** | – |
+| `talkpagenamee` | function or variable | <0.1% (457, enwiki) | – | – | – | 6 | partly 8/9, **silent** | – |
+| `subpagenamee` | function or variable | <0.1% (9, bnwiki) | – | – | – | 10 | partly 9/10, **silent** | – |
+
+### The most used gaps of each wiki
+
+Of what is lacking or not measured, the names that most pages of the wiki use.
+
+| Wiki | Pages | Gaps |
+| --- | --- | --- |
+| ukwiki | 1,444,946 | `math` 72%, `pagesincategory` 31%, `indicator` 30%, `coordinates` 30%, `disambiguation` 6.1% |
+| enwiki | 7,272,048 | `shortdesc` 94%, `indicator` 28%, `math` 26%, `coordinates` 19%, `disambiguation` 7.1% |
+| dewiki | 3,168,425 | `maplink` 72%, `coordinates` 22%, `disambiguation` 12%, `indicator` 2.5%, `phonos` 1.2% |
+| hewiki | 409,911 | `templatedata` 71%, `indicator` 13%, `coordinates` 12%, `pagesize` 10%, `language` 6.5% |
+| arwiki | 1,341,135 | `math` 88%, `source` 85%, `indicator` 53%, `language` 44%, `coordinates` 13% |
+| fawiki | 1,116,964 | `indicator` 24%, `coordinates` 24%, `math` 5.0%, `filepath` 4.4%, `disambiguation` 2.4% |
+| jawiki | 1,530,470 | `coordinates` 15%, `math` 9.0%, `disambiguation` 6.1%, `filepath` 2.2%, `language` 1.5% |
+| zhwiki | 1,568,493 | `indicator` 40%, `pagesize` 29%, `coordinates` 26%, `math` 20%, `filepath` 7.5% |
+| hiwiki | 176,320 | `coordinates` 16%, `indicator` 2.0%, `math` 1.9%, `filepath` 1.8%, `disambiguation` 0.8% |
+| bnwiki | 193,381 | `filepath` 18%, `indicator` 13%, `coordinates` 13%, `math` 6.0%, `disambiguation` 1.4% |
+| thwiki | 190,447 | `indicator` 21%, `math` 14%, `coordinates` 11%, `disambiguation` 2.7%, `imagemap` 2.4% |
+| srwiki | 711,758 | `indicator` 54%, `coordinates` 53%, `math` 39%, `pagesize` 27%, `disambiguation` 6.3% |
+| trwiki | 711,859 | `filepath` 39%, `indicator` 25%, `mapframe` 23%, `coordinates` 23%, `math` 7.3% |
+| kawiki | 202,490 | `disambiguation` 2.8%, `imagemap` 0.8%, `math` 0.4%, `hiero` 0.2%, `chem` 0.2% |
+| crhwiki | 29,977 | `math` 87%, `indicator` 71%, `coordinates` 71%, `maplink` 71%, `imagemap` 67% |
+| ukwiktionary | 63,593 | `language` 29%, `mw.ext.TemplateStyles` <0.1%, `imagemap` <0.1%, `syntaxhighlight` <0.1%, `inputbox` <0.1% |
+| plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `math` <0.1%, `inputbox` <0.1%, `pagesincategory` <0.1% |
+| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `pagesize` 0.3% |
+| dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1%, `mapframe` <0.1%, `imagemap` <0.1% |
+| zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `formatdate` 3.0%, `categorytree` <0.1%, `math` <0.1%, `imagemap` <0.1% |
+| frwiktionary | 7,062,584 | `pagesincategory` 0.3%, `inputbox` <0.1%, `math` <0.1%, `hiero` <0.1%, `disambiguation` <0.1% |
+| enwiktionary | 10,486,259 | `formatdate` 15%, `syntaxhighlight` 4.5%, `source` 0.2%, `lsth` 0.2%, `categorytree` 0.2% |
+| ukwikisource | 397,513 | `protectionlevel` 90%, `pages` 35%, `section` 34%, `mapframe` 3.8%, `poem` 2.6% |
+| arwikisource | 93,375 | `pages` 11%, `section` 9.6%, `indicator` 7.6%, `dir` 0.6%, `protectionlevel` 0.5% |
+| bnwikisource | 23,378 | `pages` 87%, `indicator` 66%, `poem` 49%, `section` 45%, `mapframe` 11% |
+| hewikisource | 277,841 | `קטע` 62%, `lst` 50%, `indicator` 2.2%, `lstx` 1.4%, `poem` 1.3% |
+| dewikisource | 312,742 | `math` 39%, `lst` 33%, `maplink` 30%, `section` 30%, `revisionyear` 13% |
+| frwikisource | 561,665 | `pages` 95%, `section` 63%, `indicator` 32%, `poem` 19%, `math` 1.8% |
+| enwikisource | 704,429 | `pages` 68%, `section` 45%, `poem` 6.1%, `indicator` 2.3%, `disambiguation` 1.2% |
+| enwikivoyage | 34,980 | `indicator` >99.9%, `isin` 93%, `assessment` 92%, `pagesincategory` 92%, `coordinates` 87% |
+
+### Why these wikis
+
+Each wiki was chosen for a reason, written before its count. It earns its place by a name that is **noticeable there alone** (on at least 1% of its pages and 100 of them, and on under 0.1% of any other wiki's that is still in), by one that is **much higher there** (among its 50 most used and among the 100 most used of no other still in), or by its language, when MediaWiki answers the case that stands for the reason as in no other language here. The wikis are tried one at a time, the largest first, each against those still in: of two that show the same the smaller stays. So a redundant wiki is one whose names the others show as well, not one that nobody needs, and a name may be on redundant wikis too ("also").
+
+By this rule 13 of 30 are redundant and can be left out of the next count.
+
+| Wiki | Why it was chosen | Noticeable there alone | Much higher there |  |
 | --- | --- | --- | --- | --- |
-| `babel` | function or variable | 33 | no, says so | `NoFunction:babel` |
-| `basepagename` | function or variable | 33 | partly 10/11, **silent** | – |
-| `basepagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
-| `bcp47` | function or variable | 33 | no | `NoFunction:bcp47` |
-| `bidi` | function or variable | 33 | no | `NoFunction:bidi` |
-| `cascadingsources` | function or variable | 33 | no | `NoFunction:cascadingsources`, `NoVariable:cascadingsources` |
-| `categorysort` | function or variable | 33 | no | `NoFunction:categorysort` |
-| `categorytree` | function or variable | 33 | no | `NoFunction:categorytree` |
-| `chart` | function or variable | 33 | no, says so | `NoFunction:chart` |
-| `commaSeparatedList` | function or variable | 33 | no, says so | `NoFunction:commaSeparatedList` |
-| `contentmodel` | function or variable | 33 | no | `NoFunction:contentmodel` |
-| `currentversion` | function or variable | 33 | no | `NoVariable:currentversion` |
-| `dir` | function or variable | 33 | no | `NoFunction:dir` |
-| `directionmark` | function or variable | 33 | no | `NoVariable:directionmark` |
-| `filepath` | function or variable | 33 | no | `NoFunction:filepath` |
-| `formal` | function or variable | 33 | no | `NoFunction:formal` |
-| `formatdate` | function or variable | 33 | no | `NoFunction:formatdate` |
-| `fullpagename` | function or variable | 33 | partly 15/16, **silent** | – |
-| `fullpagenamee` | function or variable | 33 | partly 10/11, **silent** | – |
-| `gender` | function or variable | 33 | partly 40/72 | `NoFunction:gender` |
-| `int` | function or variable | 33 | partly 1/6 | `MessageNotKnown:edit`, `MessageNotKnown:немає_такого` |
-| `interlanguagelink` | function or variable | 33 | no | `NoFunction:interlanguagelink` |
-| `interwikilink` | function or variable | 33 | no | `NoFunction:interwikilink` |
-| `invoke` | function or variable | 33 | partly 852/870, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
-| `isbn` | function or variable | 33 | no | `NoFunction:isbn` |
-| `language` | function or variable | 33 | no | `NoFunction:language` |
-| `lst` | function or variable | 33 | no, says so | `NoFunction:lst` |
-| `lsth` | function or variable | 33 | no, says so | `NoFunction:lsth` |
-| `lstx` | function or variable | 33 | no, says so | `NoFunction:lstx` |
-| `noexternallanglinks` | function or variable | 33 | no, says so | `NoVariable:noexternallanglinks` |
-| `numberingroup` | function or variable | 33 | no | `NoFunction:numberingroup` |
-| `numberofactiveusers` | function or variable | 33 | no | `NoFunction:numberofactiveusers`, `NoVariable:numberofactiveusers` |
-| `numberofadmins` | function or variable | 33 | no | `NoFunction:numberofadmins`, `NoVariable:numberofadmins` |
-| `numberofarticles` | function or variable | 33 | no | `NoFunction:numberofarticles`, `NoVariable:numberofarticles` |
-| `numberofedits` | function or variable | 33 | no | `NoFunction:numberofedits`, `NoVariable:numberofedits` |
-| `numberoffiles` | function or variable | 33 | no | `NoFunction:numberoffiles`, `NoVariable:numberoffiles` |
-| `numberofpages` | function or variable | 33 | no | `NoFunction:numberofpages`, `NoVariable:numberofpages` |
-| `numberofusers` | function or variable | 33 | no | `NoFunction:numberofusers`, `NoVariable:numberofusers` |
-| `numberofwikis` | function or variable | 33 | no, says so | `NoVariable:numberofwikis` |
-| `pageid` | function or variable | 33 | no | `NoFunction:pageid`, `NoVariable:pageid` |
-| `pagelanguage` | function or variable | 33 | no | `NoVariable:pagelanguage` |
-| `pagename` | function or variable | 33 | partly 22/23, **silent** | – |
-| `pagenamee` | function or variable | 33 | partly 11/12, **silent** | – |
-| `pagesincategory` | function or variable | 33 | no | `NoFunction:pagesincategory` |
-| `pagesize` | function or variable | 33 | no | `NoFunction:pagesize` |
-| `property` | function or variable | 33 | no, says so | `NoFunction:property` |
-| `protectionexpiry` | function or variable | 33 | no | `NoFunction:protectionexpiry` |
-| `protectionlevel` | function or variable | 33 | no | `NoFunction:protectionlevel` |
-| `revisionday` | function or variable | 33 | no | `NoFunction:revisionday`, `NoVariable:revisionday` |
-| `revisionday2` | function or variable | 33 | no | `NoFunction:revisionday2`, `NoVariable:revisionday2` |
-| `revisionid` | function or variable | 33 | partly 3/4 | `NoVariable:revisionid` |
-| `revisionmonth` | function or variable | 33 | no | `NoFunction:revisionmonth`, `NoVariable:revisionmonth` |
-| `revisionmonth1` | function or variable | 33 | no | `NoFunction:revisionmonth1`, `NoVariable:revisionmonth1` |
-| `revisionsize` | function or variable | 33 | no | `NoVariable:revisionsize` |
-| `revisiontimestamp` | function or variable | 33 | no | `NoFunction:revisiontimestamp`, `NoVariable:revisiontimestamp` |
-| `revisionuser` | function or variable | 33 | no | `NoFunction:revisionuser`, `NoVariable:revisionuser` |
-| `revisionyear` | function or variable | 33 | no | `NoFunction:revisionyear`, `NoVariable:revisionyear` |
-| `rootpagename` | function or variable | 33 | partly 7/8, **silent** | – |
-| `rootpagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
-| `special` | function or variable | 33 | no | `NoFunction:special` |
-| `speciale` | function or variable | 33 | no | `NoFunction:speciale` |
-| `statements` | function or variable | 33 | no, says so | `NoFunction:statements` |
-| `stylepath` | function or variable | 33 | no | `NoVariable:stylepath` |
-| `subjectpagename` | function or variable | 33 | partly 10/11, **silent** | – |
-| `subjectpagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
-| `subpagename` | function or variable | 33 | partly 12/13, **silent** | – |
-| `subpagenamee` | function or variable | 33 | partly 9/10, **silent** | – |
-| `talkpagename` | function or variable | 33 | partly 10/11, **silent** | – |
-| `talkpagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
-| `target` | function or variable | 33 | no, says so | `NoFunction:target` |
-| `time` | function or variable | 33 | partly 86/96 | `NoFunction:time` |
-| `uic` | function or variable | 33 | no, says so | `NoFunction:uic` |
-| `userlanguage` | function or variable | 33 | no | `NoVariable:userlanguage` |
-| `wbreponame` | function or variable | 33 | no, says so | `NoVariable:wbreponame` |
-| `archivedtalk` | switch | 33 | not measured | – |
-| `disambiguation` | switch | 33 | not measured | – |
-| `expectedUnconnectedPage` | switch | 33 | not measured | – |
-| `noglobal` | switch | 33 | not measured | – |
-| `nomediaviewercarousel` | switch | 33 | not measured | – |
-| `notalk` | switch | 33 | not measured | – |
-| `categorytree` | tag | 33 | no | `NoTag:categorytree` |
-| `ce` | tag | 33 | no | `NoTag:ce` |
-| `charinsert` | tag | 33 | no, says so | `NoTag:charinsert` |
-| `chem` | tag | 33 | no | `NoTag:chem` |
-| `graph` | tag | 33 | no, says so | `NoTag:graph` |
-| `hiero` | tag | 33 | no, says so | `NoTag:hiero` |
-| `imagemap` | tag | 33 | no | `NoTag:imagemap` |
-| `indicator` | tag | 33 | no | `NoTag:indicator` |
-| `inputbox` | tag | 33 | no | `NoTag:inputbox` |
-| `langconvert` | tag | 33 | no | `NoTag:langconvert` |
-| `mapframe` | tag | 33 | no, says so | `NoTag:mapframe` |
-| `maplink` | tag | 33 | no, says so | `NoTag:maplink` |
-| `math` | tag | 33 | no | `NoTag:math` |
-| `page-collection` | tag | 33 | no, says so | `NoTag:page-collection` |
-| `phonos` | tag | 33 | no, says so | `NoTag:phonos` |
-| `poem` | tag | 33 | no | `NoTag:poem` |
-| `score` | tag | 33 | no, says so | `NoTag:score` |
-| `section` | tag | 33 | no, says so | `NoTag:section` |
-| `source` | tag | 33 | no | `NoTag:source` |
-| `syntaxhighlight` | tag | 33 | no | `NoTag:syntaxhighlight` |
-| `templatedata` | tag | 33 | no | `NoTag:templatedata` |
-| `timeline` | tag | 33 | no, says so | `NoTag:timeline` |
-| `coordinates` | function or variable | 18 | no, says so | `NoFunction:coordinates` |
-| `mentor` | function or variable | 17 | no, says so | `NoFunction:mentor` |
-| `related` | function or variable | 16 | no, says so | `NoFunction:related` |
-| `article-guidance` | tag | 15 | no, says so | `NoTag:article-guidance` |
-| `expectwithoutscans` | switch | 7 | not measured | – |
-| `dynamicpagelist` | tag | 7 | no, says so | `NoTag:dynamicpagelist` |
-| `pagelist` | tag | 7 | no, says so | `NoTag:pagelist` |
-| `pagequality` | tag | 7 | no, says so | `NoTag:pagequality` |
-| `pages` | tag | 7 | no, says so | `NoTag:pages` |
-| `assessment` | function or variable | 5 | no, says so | `NoFunction:assessment` |
-| `pendingchangelevel` | function or variable | 4 | no, says so | `NoVariable:pendingchangelevel` |
-| `translatablepage` | function or variable | 4 | no, says so | `NoVariable:translatablepage` |
-| `translation` | function or variable | 4 | no, says so | `NoFunction:translation` |
-| `languages` | tag | 4 | no, says so | `NoTag:languages` |
-| `abschnitt` | tag | 3 | no, says so | `NoTag:abschnitt` |
-| `quiz` | tag | 3 | no, says so | `NoTag:quiz` |
-| `PAGEBANNER` | function or variable | 2 | no, says so | `NoFunction:PAGEBANNER` |
-| `lqtpagelimit` | function or variable | 2 | no, says so | `NoFunction:lqtpagelimit` |
-| `useliquidthreads` | function or variable | 2 | no, says so | `NoFunction:useliquidthreads` |
-| `קטע` | tag | 2 | no, says so | `NoTag:קטע` |
-| `calendar` | function or variable | 1 | no, says so | `NoFunction:calendar` |
-| `dd2dms` | function or variable | 1 | no, says so | `NoFunction:dd2dms` |
-| `deg2dd` | function or variable | 1 | no, says so | `NoFunction:deg2dd` |
-| `geoLink` | function or variable | 1 | no, says so | `NoFunction:geoLink` |
-| `insider` | function or variable | 1 | no, says so | `NoFunction:insider` |
-| `isin` | function or variable | 1 | no, says so | `NoFunction:isin` |
-| `shortdesc` | function or variable | 1 | no, says so | `NoFunction:shortdesc` |
-| `rss` | tag | 1 | no, says so | `NoTag:rss` |
+| ukwiki | our own tools work there | – | – | stays: our own tools work there |
+| enwiki | scale | `shortdesc` | `shortdesc` | stays, by use |
+| dewiki | scale | `expectunusedtemplate`, `timefl` | – | stays, by use |
+| hewiki | right to left | – | – | **redundant** |
+| arwiki | right to left | `fullurle` | – | stays, by use |
+| fawiki | right to left, with digits of its own | – | – | stays, by language |
+| jawiki | no spaces between words | – | – | **redundant** by use; no case tests its reason yet |
+| zhwiki | no spaces between words; conversion between scripts, with many variants | – | – | stays, by language |
+| hiwiki | combining letters | – | – | **redundant** by use; no case tests its reason yet |
+| bnwiki | digits of its own | – | – | stays, by language |
+| thwiki | no spaces between words | – | – | **redundant** by use; no case tests its reason yet |
+| srwiki | conversion between Cyrillic and Latin | – | – | stays, by language |
+| trwiki | dotted and dotless i | – | – | **redundant** |
+| kawiki | capital letters that no title begins with | – | – | **redundant** |
+| crhwiki | the owner's wish: the letters of Turkish, and conversion between Cyrillic and Latin, on a very small wiki | `graph` | – | stays, by use and language |
+| ukwiktionary | our own tools work there | – | `mw.ext.TemplateStyles`, `notalk` | stays: our own tools work there |
+| plwiktionary | much Lua | `isbn` (also dewiktionary) | `isbn` | stays, by use |
+| jawiktionary | much Lua | – | – | **redundant** |
+| dewiktionary | much Lua | – | – | **redundant** |
+| zhwiktionary | much Lua | – | – | **redundant** |
+| frwiktionary | much Lua | – | – | **redundant** |
+| enwiktionary | much Lua | – | – | **redundant** |
+| ukwikisource | our own tools work there | – | – | stays: our own tools work there |
+| arwikisource | scanned pages, and texts transcluded from them | – | `dir`, `mw.ext.proofreadPage` | stays, by use |
+| bnwikisource | scanned pages, and texts transcluded from them | `rel2abs` (also frwikisource) | – | stays, by use |
+| hewikisource | scanned pages, and texts transcluded from them | `קטע`, `lstx` | `קטע`, `grammar` | stays, by use |
+| dewikisource | scanned pages, and texts transcluded from them | `revisionyear` (also jawiki), `revisionday2`, `revisionmonth` (also frwikisource, jawiki), `currenttime`, `subjectpagenamee` | `revisionday2`, `currenttime`, `subjectpagenamee` | stays, by use |
+| frwikisource | scanned pages, and texts transcluded from them | – | – | **redundant** |
+| enwikisource | scanned pages, and texts transcluded from them | – | – | **redundant** |
+| enwikivoyage | maps and listings | `isin`, `assessment`, `related` | `isin`, `assessment`, `related`, `insider` | stays, by use |
+
+113 of 229 names are used noticeably on no wiki that is counted: `abschnitt`, `article-guidance`, `categorytree`, `ce`, `charinsert`, `chem`, `dynamicpagelist`, `hiero`, `langconvert`, `languages`, `page-collection`, `pagelist`, `pagequality`, `quiz`, `rss`, `PAGEBANNER`, `articlepath`, `babel`, `basepagenamee`, `bcp47`, `bidi`, `calendar`, `canonicalurle`, `cascadingsources`, `categorysort`, `chart`, `commaSeparatedList`, `contentmodel`, `currentdayname`, `currentdow`, `currenthour`, `currentmonth1`, `currentmonthabbrev`, `currentmonthnamegen`, `currentversion`, `currentweek`, `dd2dms`, `deg2dd`, `dir`, `directionmark`, `formal`, `gender`, `geoLink`, `grammar`, `insider`, `interlanguagelink`, `interwikilink`, `localdayname`, `localdow`, `localhour`, `localmonth1`, `localmonthabbrev`, `localmonthname`, `localmonthnamegen`, `localtime`, `localtimestamp`, `localurle`, `localweek`, `lqtpagelimit`, `lsth`, `mentor`, `noexternallanglinks`, `nse`, `numberingroup`, `numberofactiveusers`, `numberofadmins`, `numberofarticles`, `numberofedits`, `numberoffiles`, `numberofpages`, `numberofusers`, `numberofwikis`, `pageid`, `pagelanguage`, `pendingchangelevel`, `protectionexpiry`, `revisionday`, `revisionmonth1`, `revisiontimestamp`, `revisionuser`, `rootpagenamee`, `scriptpath`, `sitename`, `special`, `speciale`, `stylepath`, `subjectspacee`, `subpagenamee`, `talkpagenamee`, `talkspacee`, `target`, `timef`, `translatablepage`, `translation`, `uic`, `useliquidthreads`, `userlanguage`, `wbreponame`, `archivedtalk`, `expectedUnconnectedPage`, `expectunusedcategory`, `forcetoc`, `hiddencat`, `index`, `newsectionlink`, `nocontentconvert`, `nogallery`, `noglobal`, `noindex`, `nomediaviewercarousel`, `nonewsectionlink`, `notalk`, `staticredirect`.
 
 ## By language
 
@@ -280,294 +397,294 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 
 ### Tags
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `abschnitt` | 3 | lacks it | lacks it | no, says so |
-| `article-guidance` | 15 | lacks it | lacks it | no, says so |
-| `categorytree` | 33 | judge | same text 1/3 | no |
-| `ce` | 33 | judge | same | no |
-| `charinsert` | 33 | lacks it | lacks it | no, says so |
-| `chem` | 33 | judge | same | no |
-| `dynamicpagelist` | 7 | lacks it | lacks it | no, says so |
-| `gallery` | 33 | judge | same | yes |
-| `graph` | 33 | lacks it | lacks it | no, says so |
-| `hiero` | 33 | lacks it | lacks it | no, says so |
-| `imagemap` | 33 | judge | same text 3/3 | no |
-| `indicator` | 33 | judge | same text 1/3 | no |
-| `inputbox` | 33 | judge | same | no |
-| `langconvert` | 33 | judge | same | no |
-| `languages` | 4 | lacks it | lacks it | no, says so |
-| `mapframe` | 33 | lacks it | lacks it | no, says so |
-| `maplink` | 33 | lacks it | lacks it | no, says so |
-| `math` | 33 | judge | same | no |
-| `nowiki` | 33 | judge | same | yes |
-| `page-collection` | 33 | lacks it | lacks it | no, says so |
-| `pagelist` | 7 | lacks it | lacks it | no, says so |
-| `pagequality` | 7 | lacks it | lacks it | no, says so |
-| `pages` | 7 | lacks it | lacks it | no, says so |
-| `phonos` | 33 | lacks it | lacks it | no, says so |
-| `poem` | 33 | judge | same | no |
-| `pre` | 33 | judge | same | yes |
-| `quiz` | 3 | lacks it | lacks it | no, says so |
-| `ref` | 33 | judge | differs 1/4 | yes |
-| `references` | 33 | judge | same text 3/3 | yes |
-| `rss` | 1 | lacks it | lacks it | no, says so |
-| `score` | 33 | lacks it | lacks it | no, says so |
-| `section` | 33 | lacks it | lacks it | no, says so |
-| `source` | 33 | judge | same | no |
-| `syntaxhighlight` | 33 | judge | same | no |
-| `templatedata` | 33 | judge | same | no |
-| `templatestyles` | 33 | judge | same | yes |
-| `timeline` | 33 | lacks it | lacks it | no, says so |
-| `קטע` | 2 | lacks it | lacks it | no, says so |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `abschnitt` | 3 | 0.1% (334, dewikisource) | lacks it | lacks it | no, says so |
+| `article-guidance` | 15 | – | lacks it | lacks it | no, says so |
+| `categorytree` | 33 | 0.5% (1,491, hewikisource) | judge | same text 1/3 | no |
+| `ce` | 33 | <0.1% (7, kawiki) | judge | same | no |
+| `charinsert` | 33 | – | lacks it | lacks it | no, says so |
+| `chem` | 33 | 0.2% (366, kawiki) | judge | same | no |
+| `dynamicpagelist` | 7 | <0.1% (1, enwikisource) | lacks it | lacks it | no, says so |
+| `gallery` | 33 | 5.7% (23,290, hewiki) | judge | same | yes |
+| `graph` | 33 | 5.8% (1,731, crhwiki) | lacks it | lacks it | no, says so |
+| `hiero` | 33 | 0.5% (864, thwiki) | lacks it | lacks it | no, says so |
+| `imagemap` | 33 | 67% (20,024, crhwiki) | judge | same text 3/3 | no |
+| `indicator` | 33 | >99.9% (34,967, enwikivoyage) | judge | same text 1/3 | no |
+| `inputbox` | 33 | 3.0% (691, bnwikisource) | judge | same | no |
+| `langconvert` | 33 | – | judge | same | no |
+| `languages` | 4 | – | lacks it | lacks it | no, says so |
+| `mapframe` | 33 | 23% (163,816, trwiki) | lacks it | lacks it | no, says so |
+| `maplink` | 33 | 84% (29,551, enwikivoyage) | lacks it | lacks it | no, says so |
+| `math` | 33 | 88% (1,180,961, arwiki) | judge | same | no |
+| `nowiki` | 33 | 99.4% (7,226,350, enwiki) | judge | same | yes |
+| `page-collection` | 33 | – | lacks it | lacks it | no, says so |
+| `pagelist` | 7 | – | lacks it | lacks it | no, says so |
+| `pagequality` | 7 | – | lacks it | lacks it | no, says so |
+| `pages` | 7 | 95% (533,506, frwikisource) | lacks it | lacks it | no, says so |
+| `phonos` | 33 | 39% (329,400, plwiktionary) | lacks it | lacks it | no, says so |
+| `poem` | 33 | 49% (11,542, bnwikisource) | judge | same | no |
+| `pre` | 33 | 32% (3,305,373, enwiktionary) | judge | same | yes |
+| `quiz` | 3 | – | lacks it | lacks it | no, says so |
+| `ref` | 33 | >99.9% (34,966, enwikivoyage) | judge | differs 1/4 | yes |
+| `references` | 33 | 95% (1,273,393, arwiki) | judge | same text 3/3 | yes |
+| `rss` | 1 | – | lacks it | lacks it | no, says so |
+| `score` | 33 | 3.8% (51,169, arwiki) | lacks it | lacks it | no, says so |
+| `section` | 33 | 63% (355,147, frwikisource) | lacks it | lacks it | no, says so |
+| `source` | 33 | 85% (1,137,919, arwiki) | judge | same | no |
+| `syntaxhighlight` | 33 | 34% (177,236, jawiktionary) | judge | same | no |
+| `templatedata` | 33 | 71% (292,538, hewiki) | judge | same | no |
+| `templatestyles` | 33 | 100% (23,378, bnwikisource) | judge | same | yes |
+| `timeline` | 33 | 4.9% (70,394, ukwiki) | lacks it | lacks it | no, says so |
+| `קטע` | 2 | 62% (171,641, hewikisource) | lacks it | lacks it | no, says so |
 
 ### Text
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `!` | 33 | judge | same | yes |
-| `=` | 33 | judge | same | yes |
-| `anchorencode` | 33 | judge | same | yes |
-| `bidi` | 33 | judge | same | no |
-| `formal` | 33 | judge | same | no |
-| `isbn` | 33 | judge | same | no |
-| `lc` | 33 | judge | same | yes |
-| `lcfirst` | 33 | judge | same | yes |
-| `padleft` | 33 | judge | same | yes |
-| `padright` | 33 | judge | same | yes |
-| `rel2abs` | 33 | judge | same | yes |
-| `special` | 33 | judge | same | no |
-| `speciale` | 33 | judge | same | no |
-| `tag` | 33 | judge | same | yes |
-| `titleparts` | 33 | judge | same | yes |
-| `uc` | 33 | judge | same | yes |
-| `ucfirst` | 33 | judge | same | yes |
-| `urlencode` | 33 | judge | same | yes |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `!` | 33 | >99.9% (34,950, enwikivoyage) | judge | same | yes |
+| `=` | 33 | 84% (1,124,314, arwiki) | judge | same | yes |
+| `anchorencode` | 33 | 54% (830,834, jawiki) | judge | same | yes |
+| `bidi` | 33 | – | judge | same | no |
+| `formal` | 33 | – | judge | same | no |
+| `isbn` | 33 | 24% (200,453, plwiktionary) | judge | same | no |
+| `lc` | 33 | >99.9% (711,678, srwiki) | judge | same | yes |
+| `lcfirst` | 33 | 69% (43,570, ukwiktionary) | judge | same | yes |
+| `padleft` | 33 | 74% (1,126,804, jawiki) | judge | same | yes |
+| `padright` | 33 | 4.3% (58,316, arwiki) | judge | same | yes |
+| `rel2abs` | 33 | 92% (515,565, frwikisource) | judge | same | yes |
+| `special` | 33 | <0.1% (65, enwiktionary) | judge | same | no |
+| `speciale` | 33 | – | judge | same | no |
+| `tag` | 33 | 99% (1,326,067, arwiki) | judge | same | yes |
+| `titleparts` | 33 | >99.9% (1,276,784, dewiktionary) | judge | same | yes |
+| `uc` | 33 | 58% (834,223, ukwiki) | judge | same | yes |
+| `ucfirst` | 33 | 98% (826,606, plwiktionary) | judge | same | yes |
+| `urlencode` | 33 | >99.9% (23,370, bnwikisource) | judge | same | yes |
 
 ### Other
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `PAGEBANNER` | 2 | lacks it | lacks it | no, says so |
-| `assessment` | 5 | lacks it | lacks it | no, says so |
-| `babel` | 33 | lacks it | lacks it | no, says so |
-| `categorytree` | 33 | judge | same | no |
-| `chart` | 33 | lacks it | lacks it | no, says so |
-| `coordinates` | 18 | lacks it | lacks it | no, says so |
-| `dd2dms` | 1 | lacks it | lacks it | no, says so |
-| `deg2dd` | 1 | lacks it | lacks it | no, says so |
-| `geoLink` | 1 | lacks it | lacks it | no, says so |
-| `insider` | 1 | lacks it | lacks it | no, says so |
-| `lqtpagelimit` | 2 | lacks it | lacks it | no, says so |
-| `mentor` | 17 | lacks it | lacks it | no, says so |
-| `related` | 16 | lacks it | lacks it | no, says so |
-| `target` | 33 | lacks it | lacks it | no, says so |
-| `useliquidthreads` | 2 | lacks it | lacks it | no, says so |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `PAGEBANNER` | 2 | – | lacks it | lacks it | no, says so |
+| `assessment` | 5 | 92% (32,333, enwikivoyage) | lacks it | lacks it | no, says so |
+| `babel` | 33 | – | lacks it | lacks it | no, says so |
+| `categorytree` | 33 | 2.5% (13,113, jawiktionary) | judge | same | no |
+| `chart` | 33 | 0.1% (4,232, dewiki) | lacks it | lacks it | no, says so |
+| `coordinates` | 18 | 87% (30,496, enwikivoyage) | lacks it | lacks it | no, says so |
+| `dd2dms` | 1 | – | lacks it | lacks it | no, says so |
+| `deg2dd` | 1 | – | lacks it | lacks it | no, says so |
+| `geoLink` | 1 | – | lacks it | lacks it | no, says so |
+| `insider` | 1 | 0.2% (86, enwikivoyage) | lacks it | lacks it | no, says so |
+| `lqtpagelimit` | 2 | – | lacks it | lacks it | no, says so |
+| `mentor` | 17 | – | lacks it | lacks it | no, says so |
+| `related` | 16 | 2.5% (874, enwikivoyage) | lacks it | lacks it | no, says so |
+| `target` | 33 | – | lacks it | lacks it | no, says so |
+| `useliquidthreads` | 2 | – | lacks it | lacks it | no, says so |
 
 ### Addresses and links
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `articlepath` | 33 | judge | same | yes |
-| `canonicalurl` | 33 | judge | same | yes |
-| `canonicalurle` | 33 | judge | same | yes |
-| `filepath` | 33 | judge | same | no |
-| `fullurl` | 33 | judge | same | yes |
-| `fullurle` | 33 | judge | same | yes |
-| `interlanguagelink` | 33 | judge | same | no |
-| `interwikilink` | 33 | judge | same | no |
-| `localurl` | 33 | judge | same | yes |
-| `localurle` | 33 | judge | same | yes |
-| `noexternallanglinks` | 33 | lacks it | lacks it | no, says so |
-| `scriptpath` | 33 | judge | same | yes |
-| `server` | 33 | judge | differs 1/5 | yes |
-| `servername` | 33 | judge | same | yes |
-| `stylepath` | 33 | judge | same | no |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `articlepath` | 33 | – | judge | same | yes |
+| `canonicalurl` | 33 | 54% (168,945, dewikisource) | judge | same | yes |
+| `canonicalurle` | 33 | <0.1% (5, jawiki) | judge | same | yes |
+| `filepath` | 33 | 39% (276,722, trwiki) | judge | same | no |
+| `fullurl` | 33 | 85% (1,145,052, arwiki) | judge | same | yes |
+| `fullurle` | 33 | 2.6% (35,429, arwiki) | judge | same | yes |
+| `interlanguagelink` | 33 | <0.1% (752, enwiki) | judge | same | no |
+| `interwikilink` | 33 | <0.1% (839, dewiki) | judge | same | no |
+| `localurl` | 33 | 23% (72,937, dewikisource) | judge | same | yes |
+| `localurle` | 33 | <0.1% (8, bnwiki) | judge | same | yes |
+| `noexternallanglinks` | 33 | <0.1% (9, jawiki) | lacks it | lacks it | no, says so |
+| `scriptpath` | 33 | <0.1% (80, jawiki) | judge | same | yes |
+| `server` | 33 | 23% (72,937, dewikisource) | judge | differs 1/5 | yes |
+| `servername` | 33 | 6.4% (26,272, hewiki) | judge | same | yes |
+| `stylepath` | 33 | – | judge | same | no |
 
 ### Titles and namespaces
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `basepagename` | 33 | judge | same | partly 10/11, **silent** |
-| `basepagenamee` | 33 | judge | same | partly 8/9, **silent** |
-| `fullpagename` | 33 | judge | same | partly 15/16, **silent** |
-| `fullpagenamee` | 33 | judge | same | partly 10/11, **silent** |
-| `namespace` | 33 | judge | same | yes |
-| `namespacee` | 33 | judge | same | yes |
-| `namespacenumber` | 33 | judge | same | yes |
-| `ns` | 33 | judge | same | yes |
-| `nse` | 33 | judge | same | yes |
-| `pagename` | 33 | judge | same | partly 22/23, **silent** |
-| `pagenamee` | 33 | judge | same | partly 11/12, **silent** |
-| `rootpagename` | 33 | judge | same | partly 7/8, **silent** |
-| `rootpagenamee` | 33 | judge | same | partly 8/9, **silent** |
-| `subjectpagename` | 33 | judge | same | partly 10/11, **silent** |
-| `subjectpagenamee` | 33 | judge | same | partly 8/9, **silent** |
-| `subjectspace` | 33 | judge | same | yes |
-| `subjectspacee` | 33 | judge | same | yes |
-| `subpagename` | 33 | judge | same | partly 12/13, **silent** |
-| `subpagenamee` | 33 | judge | same | partly 9/10, **silent** |
-| `talkpagename` | 33 | judge | same | partly 10/11, **silent** |
-| `talkpagenamee` | 33 | judge | same | partly 8/9, **silent** |
-| `talkspace` | 33 | judge | same | yes |
-| `talkspacee` | 33 | judge | same | yes |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `basepagename` | 33 | 90% (357,453, ukwikisource) | judge | same | partly 10/11, **silent** |
+| `basepagenamee` | 33 | <0.1% (289, jawiki) | judge | same | partly 8/9, **silent** |
+| `fullpagename` | 33 | 82% (1,095,847, arwiki) | judge | same | partly 15/16, **silent** |
+| `fullpagenamee` | 33 | >99.9% (34,967, enwikivoyage) | judge | same | partly 10/11, **silent** |
+| `namespace` | 33 | >99.9% (34,979, enwikivoyage) | judge | same | yes |
+| `namespacee` | 33 | 8.3% (130,624, zhwiki) | judge | same | yes |
+| `namespacenumber` | 33 | >99.9% (1,276,787, dewiktionary) | judge | same | yes |
+| `ns` | 33 | >99.9% (34,979, enwikivoyage) | judge | same | yes |
+| `nse` | 33 | – | judge | same | yes |
+| `pagename` | 33 | >99.9% (1,277,125, dewiktionary) | judge | same | partly 22/23, **silent** |
+| `pagenamee` | 33 | 29% (924,764, dewiki) | judge | same | partly 11/12, **silent** |
+| `rootpagename` | 33 | 35% (138,552, ukwikisource) | judge | same | partly 7/8, **silent** |
+| `rootpagenamee` | 33 | <0.1% (24, hiwiki) | judge | same | partly 8/9, **silent** |
+| `subjectpagename` | 33 | 5.7% (182,016, dewiki) | judge | same | partly 10/11, **silent** |
+| `subjectpagenamee` | 33 | 9.8% (30,763, dewikisource) | judge | same | partly 8/9, **silent** |
+| `subjectspace` | 33 | 18% (31,280, hiwiki) | judge | same | yes |
+| `subjectspacee` | 33 | <0.1% (6, ukwiki) | judge | same | yes |
+| `subpagename` | 33 | 99.8% (23,321, bnwikisource) | judge | same | partly 12/13, **silent** |
+| `subpagenamee` | 33 | <0.1% (9, bnwiki) | judge | same | partly 9/10, **silent** |
+| `talkpagename` | 33 | 17% (30,516, hiwiki) | judge | same | partly 10/11, **silent** |
+| `talkpagenamee` | 33 | <0.1% (457, enwiki) | judge | same | partly 8/9, **silent** |
+| `talkspace` | 33 | 18% (31,250, hiwiki) | judge | same | yes |
+| `talkspacee` | 33 | – | judge | same | yes |
 
 ### Languages
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `bcp47` | 33 | judge | same | no |
-| `commaSeparatedList` | 33 | lacks it | lacks it | no, says so |
-| `contentlanguage` | 33 | judge | same | yes |
-| `dir` | 33 | judge | same | no |
-| `directionmark` | 33 | judge | same | no |
-| `formatnum` | 33 | judge | same | yes |
-| `gender` | 33 | judge | same | partly 40/72 |
-| `grammar` | 33 | judge | same | yes |
-| `int` | 33 | judge | same | partly 1/6 |
-| `isin` | 1 | lacks it | lacks it | no, says so |
-| `language` | 33 | judge | same | no |
-| `numberofwikis` | 33 | lacks it | lacks it | no, says so |
-| `pagelanguage` | 33 | judge | same | no |
-| `plural` | 33 | judge | same | yes |
-| `uic` | 33 | lacks it | lacks it | no, says so |
-| `userlanguage` | 33 | judge | same | no |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `bcp47` | 33 | – | judge | same | no |
+| `commaSeparatedList` | 33 | – | lacks it | lacks it | no, says so |
+| `contentlanguage` | 33 | >99.9% (34,967, enwikivoyage) | judge | same | yes |
+| `dir` | 33 | 0.6% (570, arwikisource) | judge | same | no |
+| `directionmark` | 33 | <0.1% (1, jawiki) | judge | same | no |
+| `formatnum` | 33 | 96% (1,075,819, fawiki) | judge | same | yes |
+| `gender` | 33 | <0.1% (966, ukwiki) | judge | same | partly 40/72 |
+| `grammar` | 33 | 1.0% (2,648, hewikisource) | judge | same | yes |
+| `int` | 33 | >99.9% (846,716, plwiktionary) | judge | same | partly 1/6 |
+| `isin` | 1 | 93% (32,674, enwikivoyage) | lacks it | lacks it | no, says so |
+| `language` | 33 | 44% (595,207, arwiki) | judge | same | no |
+| `numberofwikis` | 33 | – | lacks it | lacks it | no, says so |
+| `pagelanguage` | 33 | 0.4% (1,819, hewiki) | judge | same | no |
+| `plural` | 33 | 67% (20,011, crhwiki) | judge | same | yes |
+| `uic` | 33 | <0.1% (1, hewiki) | lacks it | lacks it | no, says so |
+| `userlanguage` | 33 | <0.1% (600, dewiki) | judge | same | no |
 
 ### Dates and times
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `calendar` | 1 | lacks it | lacks it | no, says so |
-| `currentday` | 33 | judge | same | yes |
-| `currentday2` | 33 | judge | same | yes |
-| `currentdayname` | 33 | judge | same | yes |
-| `currentdow` | 33 | judge | same | yes |
-| `currenthour` | 33 | judge | same | yes |
-| `currentmonth` | 33 | judge | same | yes |
-| `currentmonth1` | 33 | judge | same | yes |
-| `currentmonthabbrev` | 33 | judge | same | yes |
-| `currentmonthname` | 33 | judge | same | yes |
-| `currentmonthnamegen` | 33 | judge | same | yes |
-| `currenttime` | 33 | judge | same | yes |
-| `currenttimestamp` | 33 | judge | same | yes |
-| `currentweek` | 33 | judge | same | yes |
-| `currentyear` | 33 | judge | same | yes |
-| `formatdate` | 33 | judge | same | no |
-| `localday` | 33 | judge | same | yes |
-| `localday2` | 33 | judge | same | yes |
-| `localdayname` | 33 | judge | same | yes |
-| `localdow` | 33 | judge | same | yes |
-| `localhour` | 33 | judge | same | yes |
-| `localmonth` | 33 | judge | same | yes |
-| `localmonth1` | 33 | judge | same | yes |
-| `localmonthabbrev` | 33 | judge | same | yes |
-| `localmonthname` | 33 | judge | same | yes |
-| `localmonthnamegen` | 33 | judge | same | yes |
-| `localtime` | 33 | judge | same | yes |
-| `localtimestamp` | 33 | judge | same | yes |
-| `localweek` | 33 | judge | same | yes |
-| `localyear` | 33 | judge | same | yes |
-| `time` | 33 | judge | same | partly 86/96 |
-| `timef` | 33 | judge | same | yes |
-| `timefl` | 33 | judge | same | yes |
-| `timel` | 33 | judge | same | yes |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `calendar` | 1 | – | lacks it | lacks it | no, says so |
+| `currentday` | 33 | 21% (275,892, arwiki) | judge | same | yes |
+| `currentday2` | 33 | 3.8% (27,090, srwiki) | judge | same | yes |
+| `currentdayname` | 33 | <0.1% (15, bnwiki) | judge | same | yes |
+| `currentdow` | 33 | <0.1% (92, ukwiki) | judge | same | yes |
+| `currenthour` | 33 | 0.5% (1,014, bnwiki) | judge | same | yes |
+| `currentmonth` | 33 | 21% (284,690, arwiki) | judge | same | yes |
+| `currentmonth1` | 33 | 0.4% (11,626, dewiki) | judge | same | yes |
+| `currentmonthabbrev` | 33 | <0.1% (18, zhwiki) | judge | same | yes |
+| `currentmonthname` | 33 | 17% (29,879, hiwiki) | judge | same | yes |
+| `currentmonthnamegen` | 33 | 0.1% (1,567, ukwiki) | judge | same | yes |
+| `currenttime` | 33 | 9.8% (30,769, dewikisource) | judge | same | yes |
+| `currenttimestamp` | 33 | 2.3% (166,512, enwiki) | judge | same | yes |
+| `currentweek` | 33 | <0.1% (133, enwiki) | judge | same | yes |
+| `currentyear` | 33 | 33% (1,051,664, dewiki) | judge | same | yes |
+| `formatdate` | 33 | 15% (1,537,580, enwiktionary) | judge | same | no |
+| `localday` | 33 | 1.7% (53,000, dewiki) | judge | same | yes |
+| `localday2` | 33 | 8.1% (57,786, srwiki) | judge | same | yes |
+| `localdayname` | 33 | <0.1% (10, hewikisource) | judge | same | yes |
+| `localdow` | 33 | – | judge | same | yes |
+| `localhour` | 33 | <0.1% (1, thwiki) | judge | same | yes |
+| `localmonth` | 33 | 8.1% (57,793, srwiki) | judge | same | yes |
+| `localmonth1` | 33 | 0.9% (6,579, srwiki) | judge | same | yes |
+| `localmonthabbrev` | 33 | – | judge | same | yes |
+| `localmonthname` | 33 | 0.2% (6,464, dewiki) | judge | same | yes |
+| `localmonthnamegen` | 33 | <0.1% (7, ukwiki) | judge | same | yes |
+| `localtime` | 33 | <0.1% (3, dewiki) | judge | same | yes |
+| `localtimestamp` | 33 | <0.1% (610, dewiki) | judge | same | yes |
+| `localweek` | 33 | <0.1% (73, enwiki) | judge | same | yes |
+| `localyear` | 33 | 8.7% (61,950, srwiki) | judge | same | yes |
+| `time` | 33 | 68% (1,037,697, jawiki) | judge | same | partly 86/96 |
+| `timef` | 33 | <0.1% (1, thwiki) | judge | same | yes |
+| `timefl` | 33 | 1.3% (41,329, dewiki) | judge | same | yes |
+| `timel` | 33 | 44% (1,398,868, dewiki) | judge | same | yes |
 
 ### The page and its revision
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `cascadingsources` | 33 | judge | same | no |
-| `categorysort` | 33 | judge | same | no |
-| `contentmodel` | 33 | judge | same | no |
-| `defaultsort` | 33 | judge | differs 1/3 | yes |
-| `displaytitle` | 33 | judge | same | yes |
-| `pageid` | 33 | judge | same | no |
-| `pagesize` | 33 | judge | same | no |
-| `pendingchangelevel` | 4 | lacks it | lacks it | no, says so |
-| `protectionexpiry` | 33 | judge | same | no |
-| `protectionlevel` | 33 | judge | same | no |
-| `revisionday` | 33 | judge | same | no |
-| `revisionday2` | 33 | judge | same | no |
-| `revisionid` | 33 | judge | same | partly 3/4 |
-| `revisionmonth` | 33 | judge | same | no |
-| `revisionmonth1` | 33 | judge | same | no |
-| `revisionsize` | 33 | judge | differs 3/5 | no |
-| `revisiontimestamp` | 33 | judge | same | no |
-| `revisionuser` | 33 | judge | same | no |
-| `revisionyear` | 33 | judge | same | no |
-| `shortdesc` | 1 | lacks it | lacks it | no, says so |
-| `translatablepage` | 4 | lacks it | lacks it | no, says so |
-| `translation` | 4 | lacks it | lacks it | no, says so |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `cascadingsources` | 33 | – | judge | same | no |
+| `categorysort` | 33 | – | judge | same | no |
+| `contentmodel` | 33 | – | judge | same | no |
+| `defaultsort` | 33 | >99.9% (10,486,159, enwiktionary) | judge | differs 1/3 | yes |
+| `displaytitle` | 33 | >99.9% (10,483,094, enwiktionary) | judge | same | yes |
+| `pageid` | 33 | 0.8% (24,124, dewiki) | judge | same | no |
+| `pagesize` | 33 | 29% (456,270, zhwiki) | judge | same | no |
+| `pendingchangelevel` | 4 | <0.1% (60, hiwiki) | lacks it | lacks it | no, says so |
+| `protectionexpiry` | 33 | 0.9% (13,932, jawiki) | judge | same | no |
+| `protectionlevel` | 33 | 90% (356,062, ukwikisource) | judge | same | no |
+| `revisionday` | 33 | 0.3% (4,640, jawiki) | judge | same | no |
+| `revisionday2` | 33 | 13% (39,333, dewikisource) | judge | same | no |
+| `revisionid` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 3/4 |
+| `revisionmonth` | 33 | 13% (39,333, dewikisource) | judge | same | no |
+| `revisionmonth1` | 33 | <0.1% (5, dewikisource) | judge | same | no |
+| `revisionsize` | 33 | 67% (20,007, crhwiki) | judge | differs 3/5 | no |
+| `revisiontimestamp` | 33 | 0.8% (3,370, hewiki) | judge | same | no |
+| `revisionuser` | 33 | 0.2% (308, bnwiki) | judge | same | no |
+| `revisionyear` | 33 | 13% (39,338, dewikisource) | judge | same | no |
+| `shortdesc` | 1 | 94% (6,861,566, enwiki) | lacks it | lacks it | no, says so |
+| `translatablepage` | 4 | – | lacks it | lacks it | no, says so |
+| `translation` | 4 | – | lacks it | lacks it | no, says so |
 
 ### The wiki
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `currentversion` | 33 | judge | same | no |
-| `numberingroup` | 33 | judge | same | no |
-| `numberofactiveusers` | 33 | judge | same | no |
-| `numberofadmins` | 33 | judge | same | no |
-| `numberofarticles` | 33 | judge | same | no |
-| `numberofedits` | 33 | judge | same | no |
-| `numberoffiles` | 33 | judge | same | no |
-| `numberofpages` | 33 | judge | same | no |
-| `numberofusers` | 33 | judge | same | no |
-| `pagesincategory` | 33 | judge | same | no |
-| `sitename` | 33 | judge | same | yes |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `currentversion` | 33 | <0.1% (1, bnwiki) | judge | same | no |
+| `numberingroup` | 33 | <0.1% (1, arwiki) | judge | same | no |
+| `numberofactiveusers` | 33 | <0.1% (3, bnwiki) | judge | same | no |
+| `numberofadmins` | 33 | <0.1% (3, bnwiki) | judge | same | no |
+| `numberofarticles` | 33 | <0.1% (142, fawiki) | judge | same | no |
+| `numberofedits` | 33 | <0.1% (2, bnwiki) | judge | same | no |
+| `numberoffiles` | 33 | <0.1% (141, fawiki) | judge | same | no |
+| `numberofpages` | 33 | <0.1% (5,595, enwiki) | judge | same | no |
+| `numberofusers` | 33 | <0.1% (141, fawiki) | judge | same | no |
+| `pagesincategory` | 33 | 92% (32,333, enwikivoyage) | judge | same | no |
+| `sitename` | 33 | 0.8% (55,928, enwiki) | judge | same | yes |
 
 ### Conditions and calculation
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `expr` | 33 | judge | same | yes |
-| `if` | 33 | judge | same | yes |
-| `ifeq` | 33 | judge | same | yes |
-| `iferror` | 33 | judge | same | yes |
-| `ifexist` | 33 | judge | same | yes |
-| `ifexpr` | 33 | judge | same | yes |
-| `switch` | 33 | judge | same | yes |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `expr` | 33 | 93% (290,385, dewikisource) | judge | same | yes |
+| `if` | 33 | 100% (1,277,130, dewiktionary) | judge | same | yes |
+| `ifeq` | 33 | >99.9% (846,748, plwiktionary) | judge | same | yes |
+| `iferror` | 33 | 96% (1,289,793, arwiki) | judge | same | yes |
+| `ifexist` | 33 | >99.9% (846,748, plwiktionary) | judge | same | yes |
+| `ifexpr` | 33 | 99.4% (7,225,017, enwiki) | judge | same | yes |
+| `switch` | 33 | >99.9% (846,748, plwiktionary) | judge | same | yes |
 
 ### Modules and Wikidata
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `invoke` | 33 | judge | same | partly 852/870, **silent** |
-| `property` | 33 | lacks it | lacks it | no, says so |
-| `statements` | 33 | lacks it | lacks it | no, says so |
-| `wbreponame` | 33 | lacks it | lacks it | no, says so |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `invoke` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 852/870, **silent** |
+| `property` | 33 | >99.9% (34,967, enwikivoyage) | judge | not measured | yes |
+| `statements` | 33 | 36% (516,275, ukwiki) | judge | not measured | yes |
+| `wbreponame` | 33 | – | judge | not measured | not measured |
 
 ### Parts of other pages
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `lst` | 33 | lacks it | lacks it | no, says so |
-| `lsth` | 33 | lacks it | lacks it | no, says so |
-| `lstx` | 33 | lacks it | lacks it | no, says so |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `lst` | 33 | 50% (138,628, hewikisource) | lacks it | lacks it | no, says so |
+| `lsth` | 33 | 0.2% (16,851, enwiktionary) | lacks it | lacks it | no, says so |
+| `lstx` | 33 | 1.4% (3,955, hewikisource) | lacks it | lacks it | no, says so |
 
 ### Switches
 
-| Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
-| --- | --- | --- | --- | --- |
-| `archivedtalk` | 33 | lacks it | lacks it | not measured |
-| `disambiguation` | 33 | lacks it | lacks it | not measured |
-| `expectedUnconnectedPage` | 33 | lacks it | lacks it | not measured |
-| `expectshortpage` | 33 | judge | same | yes |
-| `expectunusedcategory` | 33 | judge | same | yes |
-| `expectunusedtemplate` | 33 | judge | same | yes |
-| `expectwithoutscans` | 7 | lacks it | lacks it | not measured |
-| `forcetoc` | 33 | judge | same | yes |
-| `hiddencat` | 33 | judge | same | yes |
-| `index` | 33 | judge | same | yes |
-| `newsectionlink` | 33 | judge | same | yes |
-| `nocontentconvert` | 33 | judge | same | yes |
-| `noeditsection` | 33 | judge | same | yes |
-| `nogallery` | 33 | judge | same | yes |
-| `noglobal` | 33 | lacks it | lacks it | not measured |
-| `noindex` | 33 | judge | same | yes |
-| `nomediaviewercarousel` | 33 | lacks it | lacks it | not measured |
-| `nonewsectionlink` | 33 | judge | same | yes |
-| `notalk` | 33 | lacks it | lacks it | not measured |
-| `notitleconvert` | 33 | judge | same | yes |
-| `notoc` | 33 | judge | same | yes |
-| `staticredirect` | 33 | judge | same | yes |
-| `toc` | 33 | judge | same text 1/3 | yes |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| --- | --- | --- | --- | --- | --- |
+| `archivedtalk` | 33 | – | lacks it | lacks it | not measured |
+| `disambiguation` | 33 | 12% (374,273, dewiki) | lacks it | lacks it | not measured |
+| `expectedUnconnectedPage` | 33 | 0.2% (2,765, jawiki) | lacks it | lacks it | not measured |
+| `expectshortpage` | 33 | 12% (377,842, dewiki) | judge | same | yes |
+| `expectunusedcategory` | 33 | – | judge | same | yes |
+| `expectunusedtemplate` | 33 | 1.8% (55,656, dewiki) | judge | same | yes |
+| `expectwithoutscans` | 7 | 2.8% (8,831, dewikisource) | lacks it | lacks it | not measured |
+| `forcetoc` | 33 | <0.1% (4,566, enwiktionary) | judge | same | yes |
+| `hiddencat` | 33 | <0.1% (67, hewikisource) | judge | same | yes |
+| `index` | 33 | <0.1% (231, trwiki) | judge | same | yes |
+| `newsectionlink` | 33 | <0.1% (606, dewiki) | judge | same | yes |
+| `nocontentconvert` | 33 | <0.1% (2, crhwiki) | judge | same | yes |
+| `noeditsection` | 33 | 96% (89,632, arwikisource) | judge | same | yes |
+| `nogallery` | 33 | <0.1% (4, trwiki) | judge | same | yes |
+| `noglobal` | 33 | – | lacks it | lacks it | not measured |
+| `noindex` | 33 | 0.3% (506, hiwiki) | judge | same | yes |
+| `nomediaviewercarousel` | 33 | <0.1% (2,156, enwiki) | lacks it | lacks it | not measured |
+| `nonewsectionlink` | 33 | <0.1% (600, dewiki) | judge | same | yes |
+| `notalk` | 33 | <0.1% (2, ukwiktionary) | lacks it | lacks it | not measured |
+| `notitleconvert` | 33 | 6.0% (178,029, zhwiktionary) | judge | same | yes |
+| `notoc` | 33 | 12% (33,969, hewikisource) | judge | same | yes |
+| `staticredirect` | 33 | <0.1% (3, thwiki) | judge | same | yes |
+| `toc` | 33 | 11% (2,479, bnwikisource) | judge | same text 1/3 | yes |

@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlCases
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaModules, SavedModules}
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.SavedWikidata
 import ua.org.wikimedia.mediawiki4s.wikitext.{MarkupUse, WikiSyntax, Wikitext}
 
 /** How many saved pages of a module's tests call the name `name` and no other: those that come out
@@ -14,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{MarkupUse, WikiSyntax, Wikitext}
   * @param from
   *   which pages
   * @param kind
-  *   as in `names.json`: `tag`, `call` or `switch`
+  *   as in `names.json`: `tag`, `call` or `switch`; `library` for one of Lua
   */
 final case class SavedCount(
     from: String,
@@ -62,6 +63,9 @@ final case class Saved(counts: Vector[SavedCount], others: LeftOut)
   */
 object SavedCases:
 
+  /** The library of Lua that reads the items of Wikidata. */
+  private val ItemLibrary = "mw.wikibase"
+
   /** A page that was compared. */
   final private case class Seen(
       id: String,
@@ -74,7 +78,8 @@ object SavedCases:
     Vector(
       of("expansions", Answers.saved),
       of("expansions in English", Answers.savedInEnglish),
-      modules
+      modules,
+      items
     ) ++ Vector(
       "pages" -> HtmlCases.saved,
       "footnotes" -> HtmlCases.footnotes,
@@ -107,6 +112,24 @@ object SavedCases:
         ours.problems
       )
     byName("modules", seen)
+
+  /** The pages that read items of Wikidata. Those that call a module and nothing else are about its
+    * library `mw.wikibase`, and count for it.
+    */
+  def items: Saved =
+    val wiki = SavedWikidata.answers
+    val seen = wiki.pages.map: answer =>
+      val ours = SavedWikidata.compared(answer).ours
+      Seen(
+        answer.page.id,
+        usesOf(answer.page, ours.used, wiki.site.syntax),
+        SavedWikidata.difference(answer).isEmpty,
+        ours.problems
+      )
+    val saved = byName("items", seen)
+    saved.copy(counts = saved.counts.map: count =>
+      if count.name == "invoke" then count.copy(kind = "library", name = ItemLibrary)
+      else count)
 
   private def of(from: String, cases: HtmlCases): Saved =
     val seen = cases.pages.map: one =>

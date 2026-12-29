@@ -31,3 +31,4 @@ parsoid switch	toc	The place of the contents box ends a paragraph in the classic
 parsoid tag	imagemap	Another name of the map, `shape` written out, and an error in a `<span>`.
 parsoid tag	indicator	An error has its language and direction with it.
 parsoid tag	categorytree	An empty paragraph where the classic page has nothing.
+library	mw.wikibase	A statement whose own datatype is not that of its property: we believe the statement, Wikibase asks the property.
