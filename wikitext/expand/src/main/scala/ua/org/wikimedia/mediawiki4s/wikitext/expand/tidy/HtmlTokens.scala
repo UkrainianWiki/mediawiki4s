@@ -76,7 +76,8 @@ final private[tidy] class HtmlTokens(html: String, reader: Reader):
         after
       else if name == "style" then style(values, after)
       else
-        reader.start(name, values)
+        if html.startsWith("/>", closing) then reader.startClosed(name, values)
+        else reader.start(name, values)
         after
 
   /** The text of a `<style>` is no HTML, up to its end tag. */
@@ -134,6 +135,10 @@ private[tidy] object HtmlTokens:
     def comment(text: String): Unit
     def start(name: String, attributes: Vector[Attribute]): Unit
     def end(name: String): Unit
+
+    /** A tag `<…/>`, which HTML 5 reads as any other. */
+    def startClosed(name: String, attributes: Vector[Attribute]): Unit = start(name, attributes)
+
     def style(attributes: Vector[Attribute], text: String): Unit
 
   private def isBlankInTag(character: Char) = character != '\r' && isBlank(character)

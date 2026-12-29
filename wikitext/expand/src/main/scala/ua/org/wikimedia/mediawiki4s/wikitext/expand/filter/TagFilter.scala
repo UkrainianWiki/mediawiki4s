@@ -41,9 +41,8 @@ final private[wikitext] class TagFilter(protocols: Vector[String]):
         val isClosed = shut > nameEnd && plain.charAt(shut - 1) == '/'
         val written = unmarked(plain.substring(nameEnd, if isClosed then shut - 1 else shut))
         val read = Attributes.read(written)
-        val isWhole =
-          Needed.getOrElse(name, Vector.empty).forall(need => read.exists(_.name == need))
-        if isWhole then
+        val isAllowed = isWhole(name, read)
+        if isAllowed then
           out.append(if isEnd then "</" else "<").append(name)
           out.append(attributes.written(attributes.allowed(read, name)))
           out.append(
@@ -51,7 +50,7 @@ final private[wikitext] class TagFilter(protocols: Vector[String]):
             else if Empty(name) then "/>"
             else s"></$name>"
           ): Unit
-        isWhole
+        isAllowed
 
     def writeText(start: Int, end: Int): Unit =
       val shut = plain.indexOf('>', start, end)
@@ -81,11 +80,17 @@ private[wikitext] object TagFilter:
   /** Elements for which `<li/>` is an empty one; for any other it is `<li>`. */
   private val Closable = Empty ++ Set("li", "dt", "dd")
 
-  private val Allowed = Closable ++
+  val Allowed: Set[String] = Closable ++
     """b bdi del i ins u font big small sub sup h1 h2 h3 h4 h5 h6 cite code em s strike strong tt var
       |div center blockquote ol ul dl table caption pre ruby rb rp rt rtc p span abbr dfn kbd samp
       |data time mark tr td th q bdo""".stripMargin.split("\\s+")
 
-  /** What a tag must say, or it stays text. */
+  /** Whether `<{name}/>` is an element with nothing in it, and has an end. */
+  def isPair(name: String): Boolean = Closable(name) && !Empty(name)
+
+  /** Whether a tag has the attributes without which it stays text. */
+  def isWhole(name: String, attributes: Vector[Attribute]): Boolean =
+    Needed.getOrElse(name, Vector.empty).forall(need => attributes.exists(_.name == need))
+
   private val Needed =
     Map("meta" -> Vector("itemprop", "content"), "link" -> Vector("itemprop", "href"))

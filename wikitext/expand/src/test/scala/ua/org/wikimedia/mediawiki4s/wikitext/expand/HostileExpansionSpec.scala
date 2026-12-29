@@ -170,3 +170,13 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
   "What an expander keeps" should "be small" in {
     heapFor(soon("{{X|{{X|{{X|aaaaaaaaaa}}}}}}", "X" -> "{{{1}}}" * 1000)) should be < 256L
   }
+
+  "A title of its own" should "not take long with many tags, closed badly or not at all" in {
+    val formats = (1 to 5_000).map(n => s"<b id=$n>").mkString
+    for title <- Vector(
+        "<b>" * 100_000,
+        formats + "<dt>a" * 5_000,
+        "<b><dt>" * 5_000 + "</b>" * 5_000
+      )
+    do soon(s"{{DISPLAYTITLE:$title}}").displayTitle shouldBe None
+  }

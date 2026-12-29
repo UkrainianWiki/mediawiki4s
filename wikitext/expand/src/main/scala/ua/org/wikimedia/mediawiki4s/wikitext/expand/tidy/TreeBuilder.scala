@@ -7,10 +7,11 @@ import Paragraphs.{Place, isBlank}
 /** What the rules of HTML 5 do to the tree and to the open elements, whatever tag asks for it
   * (https://html.spec.whatwg.org/multipage/parsing.html, as `RemexHtml` has them).
   */
-final private[tidy] class TreeBuilder(copies: Copies):
+final private[tidy] class TreeBuilder(copies: Copies, wrapsText: Boolean = true):
 
+  /** Loose text in it gets paragraphs only where `wrapsText`. */
   val root: Element = Element(Tag("html"), Vector.empty)
-  root.wrapping.wantsParagraphs = true
+  root.wrapping.wantsParagraphs = wrapsText
 
   val open: OpenElements = OpenElements(root)
   val formatting: FormattingElements = FormattingElements()

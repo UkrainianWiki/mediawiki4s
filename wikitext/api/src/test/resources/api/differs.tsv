@@ -10,9 +10,6 @@ parse-prop-categorieshtml	parse.categorieshtml	the same categories
 parse-oldid	parse.text	MediaWiki tells its own cache in a comment
 parse-signature	*	nobody is logged in who could sign
 parse-style-twice	*	a style sheet always stands once in a page
-parse-displaytitle	parse.displaytitle	a title with markup is not read by the expander yet
-parse-displaytitle	parse.properties	a title with markup is not read by the expander yet
-parse-displaytitle	warnings.parse	the warning that tells so
 parse-effective	parse.langlinks	MediaWiki sorts them for `effectivelanglinks`, which is deprecated
 parse-english	parse.langlinks	texts of the interface are in the wiki's language only
 parse-english	parse.text	texts of the interface are in the wiki's language only

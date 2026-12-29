@@ -5,6 +5,7 @@ import java.time.Instant
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.TitleTags
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Span}
 
 import Problem.Kind
@@ -36,6 +37,9 @@ private[expand] final class Run(
 
   /** The protocols of the wiki's addresses. */
   lazy val protocols: Protocols = Protocols(site.syntax.words.protocols)
+
+  /** Reads the titles that the page gives itself. */
+  lazy val titleTags: TitleTags = TitleTags(site.syntax.words.protocols)
 
   /** The rules of the language that the page is written in. */
   lazy val language: LanguageRules =

@@ -35,6 +35,9 @@ object Answers:
   /** Those of the English one. */
   lazy val savedInEnglish: Answers = savedIn("/expansions/mediawiki-1.47-en.jsonl")
 
+  /** Of the Ukrainian wiki too: pages that give themselves a title. */
+  lazy val savedTitles: Answers = savedIn("/expansions/display-titles.jsonl")
+
   def savedIn(file: String): Answers =
     Using.resource(getClass.getResourceAsStream(file)): in =>
       read(Source.fromInputStream(in, UTF_8.name).getLines())
