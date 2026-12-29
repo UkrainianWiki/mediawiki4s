@@ -384,9 +384,6 @@ def to_come(wikis, counts):
 
 def why_counted(places, counts):
     """What each wiki shows that the others do not, by the rule of `use.needed`."""
-    def names(keys, also=()):
-        return ", ".join(code(name) + (f" (also {', '.join(also[name])})" if name in also else "")
-                         for _, name in keys) or "–"
 
     def verdict(place):
         if place["kept"]:
@@ -412,8 +409,8 @@ def why_counted(places, counts):
         f"By this rule {leaves} of {len(places)} are redundant and can be left out of the next "
         "count.",
         table(["Wiki", "Why it was chosen", "Noticeable there alone", "Much higher there", ""], [
-            [wiki, places[wiki]["reason"], names(places[wiki]["only"], places[wiki]["also"]),
-             names(places[wiki]["high"]), verdict(places[wiki])]
+            [wiki, places[wiki]["reason"], names_with(places[wiki]["only"], places[wiki]["also"]),
+             names_with(places[wiki]["high"], {}), verdict(places[wiki])]
             for wiki in counts]),
     ]
 
@@ -443,11 +440,21 @@ def how_counted(wikis, counts):
         "the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does "
         "not. Nor does a name inside a tag that holds no wikitext for us (`<gallery>`).",
         "On a Wikisource the works, authors and other content pages are counted and not the "
-        "scanned pages; a work uses what the scans have that it shows.",
+        "scanned pages, nor the pages that list them (`Index:`); a work uses what the scans have "
+        "that it shows.",
         lacking(counts),
         "Each share stands with its number of pages and its wiki, and it is the largest of any "
         "wiki of the project. Shares are never added up.",
     ]
+
+
+def names_with(keys, also):
+    """The names of `keys`, each with the redundant wikis that have it as well."""
+    def others(key):
+        wikis = also.get(" ".join(key))
+        return f" (also {', '.join(wikis)})" if wikis else ""
+
+    return ", ".join(code(key[1]) + others(key) for key in keys) or "–"
 
 
 def lacking(counts):

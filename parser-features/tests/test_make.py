@@ -348,6 +348,11 @@ class Documents(unittest.TestCase):
         self.assertEqual(make.short(found["mw.x"]), "partly 4/6, **silent**")
         self.assertEqual(found["mw.y"]["problems"], ["NoLuaLibrary:mw.y"])
 
+    def test_a_tag_and_a_function_of_one_name_have_wikis_of_their_own(self):
+        also = {"tag x": ["a"], "call x": ["b"]}
+        self.assertEqual(make.names_with([("tag", "x"), ("call", "x")], also),
+                         "`x` (also a), `x` (also b)")
+
     def test_a_name_that_only_scans_have_is_not_used_on_the_wiki(self):
         counts = {"a": {"names": {("call", "x"): {"all": 0, "scans": 5}}},
                   "b": {"names": {("call", "x"): {"all": 1, "scans": 0}}}}

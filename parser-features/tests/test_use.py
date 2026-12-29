@@ -136,7 +136,7 @@ class Needed(unittest.TestCase):
         self.assertEqual([found[wiki]["stays"] for wiki in ("bigwiki", "smallwiki")],
                          [False, True])
         self.assertEqual(found["smallwiki"]["only"], [("call", "a")])
-        self.assertEqual(found["smallwiki"]["also"], {"a": ["bigwiki"]})
+        self.assertEqual(found["smallwiki"]["also"], {"call a": ["bigwiki"]})
         self.assertEqual(found["bigwiki"]["also"], {})
 
     def test_one_that_is_kept_or_shown_by_its_language_stays_and_is_compared_with(self):

@@ -108,7 +108,7 @@ How much the names are used is counted over whole dumps, of the run 20261201: ev
 
 A page uses a name when its own text has it, or the text of a template or module that it transcludes, which the wiki's table `templatelinks` tells. **A share can be too high**: a template may never reach the branch in which the name stands. **It can be too low**: a template or a module may put a name together. Of a module's text only the names count that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does not. Nor does a name inside a tag that holds no wikitext for us (`<gallery>`).
 
-On a Wikisource the works, authors and other content pages are counted and not the scanned pages; a work uses what the scans have that it shows.
+On a Wikisource the works, authors and other content pages are counted and not the scanned pages, nor the pages that list them (`Index:`); a work uses what the scans have that it shows.
 
 What a page transcludes but the files of pages do not have adds nothing: templates that were deleted or never written, and modules that a page only looked for. The most such links are on enwiktionary 4,822,177, zhwiktionary 671,089, frwikisource 161,445, enwiki 161,204, kawiki 102,636.
 

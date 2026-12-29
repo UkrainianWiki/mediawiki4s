@@ -91,10 +91,10 @@ def needed(counts, kept, shown):
         found[wiki] = {"only": only, "high": high, "stays": stays}
     redundant = [wiki for wiki in counts if wiki not in still_in]
     for wiki, place in found.items():
-        have = {key[1]: [other for other in redundant if other != wiki and
+        have = {" ".join(key): [other for other in redundant if other != wiki and
                          (largest({other: counts[other]}, key) or (0,))[0] >= ELSEWHERE]
                 for key in place["only"]}
-        place["also"] = {name: others for name, others in have.items() if others}
+        place["also"] = {key: others for key, others in have.items() if others}
     return found
 
 
