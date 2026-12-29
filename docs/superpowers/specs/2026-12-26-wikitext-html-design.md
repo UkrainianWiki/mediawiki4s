@@ -20,8 +20,8 @@ templates anyway; and that other tools may use it in place of MediaWiki, through
 - **Useful in steps.** The expanded text of a page is worth having without HTML: categories that templates add, for example.
 - **No network of its own.** Pages, templates and facts of files come from what the caller gives: a dump, a cache, the API or memory.
 
-Not goals: a wiki. It saves nothing, knows no accounts, runs no jobs. Every extension of Wikimedia's wikis is no goal either: maps, formulas and scores stay
-named as not supported until somebody needs one.
+Not goals: a wiki. It saves nothing, knows no accounts, runs no jobs. Every extension of Wikimedia's wikis is no goal either: formulas and scores stay
+named as not supported until somebody needs one, as maps did until [their plan](../plans/2026-12-29-wikitext-maps.md).
 
 ## What the lists need
 

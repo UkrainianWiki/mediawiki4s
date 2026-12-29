@@ -77,3 +77,11 @@
 {"from":"styles","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"templatestyles","same":158,"told":0,"silent":[],"problems":[]}
+{"from":"maps","kind":"tag","name":"gallery","same":2,"told":0,"silent":[],"problems":[]}
+{"from":"maps","kind":"tag","name":"mapframe","same":380,"told":11,"silent":[],"problems":["MapErrors"]}
+{"from":"maps","kind":"tag","name":"maplink","same":85,"told":4,"silent":["counter-29"],"problems":["MapErrors"]}
+{"from":"maps","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"maps","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"maps","kind":"tag","name":"references","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"maps in English","kind":"tag","name":"mapframe","same":5,"told":0,"silent":[],"problems":[]}
+{"from":"maps in English","kind":"tag","name":"maplink","same":6,"told":1,"silent":[],"problems":["MapErrors"]}

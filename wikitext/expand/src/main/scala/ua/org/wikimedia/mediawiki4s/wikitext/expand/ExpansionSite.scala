@@ -63,4 +63,5 @@ object ExpansionSite:
     * and days.
     */
   val MessageKeys: Vector[String] =
-    (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys :+ "blanknamespace").sorted
+    (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
+      :+ "blanknamespace").sorted

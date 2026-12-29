@@ -201,8 +201,14 @@ private[expand] final class Frame private (
   /** Keeps `tag`, tells its reader and gives its mark. */
   def markOf(tag: Tag): String =
     val added = run.marks.added(tag)
-    if run.reads(added.tag) then setVolatile()
+    if run.reads(added.tag, placeOf(tag)) then setVolatile()
     added.mark
+
+  /** That of `tag`, whose attributes have marks. */
+  private def placeOf(tag: Tag): TagPlace = new TagPlace:
+    def attributes: Vector[(String, String)] = tag.attributes
+    def expanded(text: String, tagAt: Int => Option[Tag]): TagPage.Expanded =
+      TagPage.expanded(run, text, tagAt)(reading)
 
   private def setVolatile(): Unit =
     known.isVolatile = true

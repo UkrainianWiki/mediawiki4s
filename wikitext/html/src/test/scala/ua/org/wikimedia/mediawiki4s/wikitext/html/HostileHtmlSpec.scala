@@ -57,6 +57,22 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
         HtmlCheck.faults(made) shouldBe empty
   }
 
+  "No page of maps, footnotes and pictures" should "have one either" in {
+    for page <- RandomPages.maps(seed = 13L, count = 2_000) if !page.text.contains("<h") do
+      withClue(s"${page.text}\n"):
+        val made = HtmlCases.maps
+          .ours(
+            page,
+            hasMagicLinks = true,
+            ReferenceRules.Default,
+            StyleRules.Default,
+            Some(HtmlCases.Maps),
+            None
+          )
+          .html
+        HtmlCheck.faults(made) shouldBe empty
+  }
+
   "The name of an attribute of #tag" should "be a name, whatever stands in it" in {
     def pre(name: String) = html(s"{{#tag:pre|x|$name=1}}")
     pre("data-<nowiki> onmouseover=alert(1) x</nowiki>") shouldBe "<pre>x</pre>"

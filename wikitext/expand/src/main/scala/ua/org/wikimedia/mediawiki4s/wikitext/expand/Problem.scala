@@ -70,6 +70,11 @@ object Problem:
       */
     case NoTag(name: String)
 
+    /** The data of a map are no GeoJSON. The page tells so as the wiki does, but without the list
+      * of the rules that they do not follow.
+      */
+    case MapErrors
+
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)
 

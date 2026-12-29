@@ -208,10 +208,12 @@ private[expand] final class Run(
         false
     finally isInCall = wasInCall
 
-  /** Tells the reader of `tag`, and whether it must be made again at each call. */
-  def reads(tag: Tag): Boolean =
+  /** Tells the reader of `tag`, which stands at `place`, and whether it must be made again at each
+    * call.
+    */
+  def reads(tag: Tag, place: TagPlace): Boolean =
     places.put(tag, call)
-    tags.read(tag)
+    tags.read(tag, place)
 
   /** Runs `body` for a text that is not written where the page is read now, which it is given. */
   def elsewhere[A](body: Span => A): A =
@@ -330,7 +332,8 @@ private[expand] object Run:
   private val LongKept = 8
 
   /** The English messages of the extensions whose tags are read or whose modules are here. */
-  private val OfTags = CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English
+  private val OfTags =
+    CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English ++ MapMessages.English
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255

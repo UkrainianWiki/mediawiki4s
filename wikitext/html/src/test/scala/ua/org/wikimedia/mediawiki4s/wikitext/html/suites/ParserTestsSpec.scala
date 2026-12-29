@@ -9,9 +9,9 @@ import scala.util.matching.Regex
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Runs MediaWiki's own tests of its parser and of its extension Cite, all that show a page of an
-  * English wiki with the usual settings. Those that do not pass are in `suites/parser-tests.tsv`
-  * with the reason.
+/** Runs MediaWiki's own tests of its parser and of its extensions Cite and Kartographer, all that
+  * show a page of an English wiki with the usual settings. Those that do not pass are in
+  * `suites/parser-tests.tsv` with the reason.
   */
 class ParserTestsSpec extends AnyFlatSpec with Matchers:
   import ParserTestsSpec.*
@@ -40,16 +40,27 @@ class ParserTestsSpec extends AnyFlatSpec with Matchers:
 
 object ParserTestsSpec:
 
-  private val Cases = 2159
-  private val Viewed = 1735
+  private val Cases = 2181
+  private val Viewed = 1755
 
   /** `images`: a gallery is shown, or a file as `DECISIONS.md` tells. `tags`: a tag whose text only
     * its extension reads, or `<pre format="wikitext">`. `calls`: a call that needs the wiki.
     * `special pages`: which there are. `anchors`: only the older form of an anchor is written.
-    * `magic links`: the name of a page holds one.
+    * `magic links`: the name of a page holds one. `map settings`: those of Wikivoyage.
+    * `map errors`: the list of what is wrong with the data of a map, which `MapErrors` tells
+    * instead.
     */
   private val Reasons =
-    Set("images", "tags", "calls", "special pages", "anchors", "magic links")
+    Set(
+      "images",
+      "tags",
+      "calls",
+      "special pages",
+      "anchors",
+      "magic links",
+      "map settings",
+      "map errors"
+    )
 
   final case class Key(file: String, name: String)
 
@@ -79,6 +90,7 @@ object ParserTestsSpec:
   )
 
   private val Anchors = "wgFragmentMode"
+  private val OfMaps = "wgKartographer"
 
   /** Those that a caller can say here, those that are as usual, and those of MediaWiki's other
     * parser alone.
@@ -89,7 +101,7 @@ object ParserTestsSpec:
       true
     case "wgCiteSubReferencing" => value == "false"
     case Anchors                => value == "[\"html5\",\"legacy\"]"
-    case _                      => false
+    case name                   => name.startsWith(OfMaps)
 
   def isOfViewedPage(one: ParserTestCase): Boolean =
     val isEnglish = !one.options.exists(_.startsWith("language=")) || one.options("language=en")

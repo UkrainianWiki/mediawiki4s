@@ -89,13 +89,13 @@ final private[html] class LinkHolders(
     replaced(putBack(words(text))): link =>
       if link.isApart then link.inside else ""
 
-  /** `text` with its links and with what `putBack` puts in, and what could not be told of them. A
-    * link that comes back so is one only when its text was parsed apart from the page.
+  /** `text` with its links and with what `putBack` puts in, and what could not be told of the links
+    * filled in so far. A link that comes back so is one only when its text was parsed apart from
+    * the page. The first call asks about the pages of all links, so all texts are read before it.
     */
   def filled(text: String)(putBack: String => String): (String, Vector[Met]) =
     if held.isEmpty then (putBack(text), Vector.empty)
     else
-      val known = Known.ask()
       def written(link: Held): String =
         link.title.interwiki match
           case Some(prefix) => html.toWiki(prefix, link.title, link.inside)
@@ -169,6 +169,8 @@ final private[html] class LinkHolders(
     private def plain(problem: Kind, link: Held): Look =
       problems += Met(problem, link.number)
       Look.Plain
+
+  private lazy val known: Known = Known.ask()
 
   private object Known:
     def ask(): Known =

@@ -30,6 +30,8 @@
 //            the page uses
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
+//            With maps (`html`, `wikidata`) also "maps": the modules, the styles and the data that a
+//            browser is given for them
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
 //            anonymous reader of a GET gets it, and the code in its header `MediaWiki-API-Error`,
 //            null without one. The report of limits is left out of the HTML: it has times. A line
@@ -220,6 +222,16 @@ class Truth extends Maintenance {
         'templatestyles-error-unrecognized-property', 'templatestyles-error-unrecognized-rule',
         'content-model-sanitized-css', 'content-model-wikitext', 'size-kilobytes',
     ];
+    private const OF_MAPS = [
+        'kartographer-error-context', 'kartographer-error-context-multi',
+        'kartographer-error-json', 'kartographer-error-json-object', 'kartographer-error-json-type',
+        'kartographer-error-missing-attr', 'kartographer-error-bad_attr',
+        'kartographer-error-bad_data', 'kartographer-error-latlon', 'kartographer-error-title',
+        'kartographer-static-mapframe-alt', 'kartographer-coord-lat-pos-lon-pos',
+        'kartographer-coord-lat-pos-lon-neg', 'kartographer-coord-lat-neg-lon-pos',
+        'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
+    ];
+
     // The steps of the parser that `passes` runs, with `blocks` and `rules`.
     private const PASSES = [
         'tables' => 'handleTables', 'switches' => 'handleDoubleUnderscore',
@@ -621,17 +633,37 @@ class Truth extends Maintenance {
         // Each page has a wiki of its own, whose revisions have the same numbers.
         $styles = MediaWikiServices::getInstance()->get('TemplateStyles.ContentProvider');
         (new ReflectionProperty($styles, 'cache'))->getValue($styles)->clear();
-        $output = $this->parser->parse($case['text'], $title, $options);
+        $output = $this->parser->parse(
+            $case['text'], $title, $options, true, true, $case['revision'] ?? null
+        );
         $headings = [];
         foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
             $headings[] = [$one->hLevel, $one->line, $one->anchor];
         }
-        $html = $output->runOutputPipeline($options, [
+        $viewed = $output->runOutputPipeline($options, [
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
-        ])->getContentHolderText();
+        ]);
+        $html = $viewed->getContentHolderText();
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
-            + ($hasItems ? ['usage' => $this->usage($output)] : []);
+            + ($hasItems ? ['usage' => $this->usage($output)] : [])
+            + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : []);
+    }
+
+    private function hasMaps() {
+        return ExtensionRegistry::getInstance()->isLoaded('Kartographer');
+    }
+
+    // What a browser is told of the maps of a page.
+    private function maps($output) {
+        $ofMaps = static fn($name) => str_starts_with($name, 'ext.kartographer');
+        $data = $output->getJsConfigVars()['wgKartographerLiveData'] ?? null;
+        return [
+            'modules' => array_values(array_filter($output->getModules(), $ofMaps)),
+            'modulestyles' => array_values(array_filter($output->getModuleStyles(), $ofMaps)),
+            // A number without an end, 1e400, cannot be written.
+            'wgKartographerLiveData' => json_encode($data) === false ? null : $data,
+        ];
     }
 
     // What a name gives on the page of a case: "text" is the page expanded, "html" and "view" its
@@ -919,7 +951,8 @@ class Truth extends Maintenance {
         );
         $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
         $messages = [];
-        $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : []);
+        $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
+            $this->hasMaps() ? self::OF_MAPS : []);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

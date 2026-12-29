@@ -16,6 +16,12 @@ class TagsOfPageSpec extends AnyFlatSpec with Matchers:
     expansion(reader, page, templates*): Unit
     reader.heard
 
+  /** The texts of the `<ref>`s, each read where they stand. */
+  private def read(page: String, templates: (String, String)*): Vector[String] =
+    val reader = Placed(_.expanded(_, _ => None).text)
+    expansion(_ => reader, page, templates*): Unit
+    reader.texts
+
   "A reader of tags" should "hear a tag that the page drops" in {
     heard("{{#if:<ref>a</ref>||}}<ref>b</ref>") shouldBe Vector("a", "b")
   }
@@ -62,7 +68,26 @@ class TagsOfPageSpec extends AnyFlatSpec with Matchers:
     reader.lists shouldBe Vector(Vector("none c"))
   }
 
-  it should "leave only the call that is not supported in the text of a tag" in {
+  "The place of a tag" should "give the arguments of the template in which the tag stands" in {
+    val templates =
+      Vector("A" -> "<ref>{{{1|none}}} {{{2|none}}} {{B|{{{1}}}}}</ref>", "B" -> "b{{{1}}}")
+    read("{{A|x}}", templates*) shouldBe Vector("x none bx")
+    read("<ref>{{{1|none}}}</ref>") shouldBe Vector("none")
+    read("{{A|x}}", "A" -> "{{B|<ref>{{{1}}}</ref>}}", "B" -> "{{{1}}}") shouldBe Vector("x")
+  }
+
+  it should "not let a template call itself" in {
+    read("{{A}}", "A" -> "<ref>a{{A}}</ref>").map(_.contains("error")) shouldBe Vector(true)
+  }
+
+  it should "have marks for the tags in the attributes that #tag gave" in {
+    val reader = Placed((place, _) => place.attributes.map((_, value) => value).mkString)
+    val made = expansion(_ => reader, "{{#tag:ref||text=a<nowiki>b</nowiki>}}")
+    made.tags.map(_.attributes) should contain(Vector("text" -> "a<nowiki>b</nowiki>"))
+    reader.texts shouldBe Vector(s"a${Marks.Prefix}-nowiki-00000000${Marks.Suffix}")
+  }
+
+  "A reader of a text" should "leave only the call that is not supported in it" in {
     val reader = Recorded(readsList = true)
     val page = "{{R}}, <ref>b{{B}}</ref> {{L}}"
     val made = expansion(
@@ -98,13 +123,19 @@ object TagsOfPageSpec:
       reader: Recorded,
       page: String,
       templates: (String, String)*
+  ): Expansion = expansion(reader.begin, page, templates*)
+
+  private def expansion(
+      reader: TagPage => TagsOfPage,
+      page: String,
+      templates: (String, String)*
   ): Expansion =
     val (made, _) = Expander(
       Expanding.site,
       Expanding.templates(templates*),
       Limits.Default,
       Scripting.None
-    ).expand(Expanding.Page, page, Answers.saved.at, None, Purpose.Html, reader.begin)
+    ).expand(Expanding.Page, page, Answers.saved.at, None, Purpose.Html, reader)
     made
 
   /** Counts the tags that are read, and those that anything still holds at the end of the page. */
@@ -119,14 +150,24 @@ object TagsOfPageSpec:
     def begin(page: TagPage): TagsOfPage =
       val inner = reader(page)
       new TagsOfPage:
-        def read(tag: Tag): Boolean =
+        def read(tag: Tag, place: TagPlace): Boolean =
           tags :+= WeakReference(tag)
-          inner.read(tag)
+          inner.read(tag, place)
         def undo(): () => Unit = inner.undo()
         def ended(): Unit =
           System.gc()
           atEnd = tags.count(one => Option(one.get).isDefined)
           inner.ended()
+
+  /** Notes what `text` gives for each `<ref>` where it stands. */
+  private final class Placed(text: (TagPlace, String) => String) extends TagsOfPage:
+    var texts: Vector[String] = Vector.empty // scalafix:ok DisableSyntax.var
+
+    def read(tag: Tag, place: TagPlace): Boolean =
+      if tag.name == "ref" then texts :+= text(place, tag.content.getOrElse(""))
+      false
+    def undo(): () => Unit = () => ()
+    def ended(): Unit = ()
 
   /** Notes the `<ref>`s, and expands their texts at a `<references>` or at the page's end. */
   private final class Recorded(
@@ -147,7 +188,7 @@ object TagsOfPageSpec:
         waiting = Vector.empty
         lists :+= tags.map(tag => page.expanded(tag.content.getOrElse(""), _ => Some(tag)).text)
 
-      def read(tag: Tag): Boolean =
+      def read(tag: Tag, place: TagPlace): Boolean =
         if tag.name == "ref" then waiting :+= tag
         else if readsList then list()
         isVolatile
