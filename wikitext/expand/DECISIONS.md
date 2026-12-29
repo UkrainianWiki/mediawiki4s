@@ -97,6 +97,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - The notices of `unstripDepth` and `unstripBytes` have the number without the language's blanks or commas (`5000000`).
 - `{{#ifexist:Media:a.jpg}}` asks `PageSource.filesExist`, since a file of a shared repository has no page on the wiki. A source that does not tell leaves
   the call as it is written.
+  A source that has `files` alone gives such a call the problem too, unless a module has read the file (`mw.title.new('File:…').file`) before it on the page: then it is known.
 - No redirect leads to `Special:Mypage` and the five like it (`$wgInvalidRedirectTargets`): such a page is put in as text. They are known by their English
   names only.
 - A page of a namespace that the wiki does not let be transcluded (`$wgNonincludableNamespaces`) is put in, where MediaWiki writes a link.

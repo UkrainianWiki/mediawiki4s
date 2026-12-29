@@ -248,6 +248,8 @@ private[apidocs] object TypedBindings:
         Selection.of("url", ImageInfo.url),
         Selection.of("thumb", ImageInfo.thumb),
         Selection.of("size", ImageInfo.size),
+        Selection.of("pagecount", ImageInfo.pagecount),
+        Selection.of("duration", ImageInfo.duration),
         Selection.of("sha1", ImageInfo.sha1),
         Selection.of("mime", ImageInfo.mime),
         Selection.of("thumbmime", ImageInfo.thumbmime),

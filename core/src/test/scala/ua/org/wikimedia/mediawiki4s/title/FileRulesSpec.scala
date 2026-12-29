@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.title
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 
 /** The addresses are those that uk.wikipedia gave on 2026-12-28, without what it adds to count
   * where they are used. The rest is worked out by MediaWiki 1.47's `ImageHandler`.
@@ -24,11 +24,11 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
     wikimedia.repositories.map((name, place) => name -> place.copy(widths = Vector.empty))
   )
 
-  private def file(name: String, width: Int, height: Int, kind: FileKind): FileFacts =
-    FileFacts(FileName(name), "shared", width, height, kind, Set.empty)
+  private def file(name: String, width: Int, height: Int, mime: String): FileFacts =
+    FileFacts(FileName(name), "shared", width, height, mime, 1000, 0, None, Set.empty)
 
-  private val flag = file("Flag of Ukraine.svg", 1200, 800, FileKind.Svg)
-  private val example = file("Example.jpg", 172, 178, FileKind.Jpeg)
+  private val flag = file("Flag of Ukraine.svg", 1200, 800, "image/svg+xml")
+  private val example = file("Example.jpg", 172, 178, "image/jpeg")
 
   private def thumbnail(
       file: FileFacts,
@@ -66,7 +66,7 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
     thumbnail(flag, 9000, rules = anyWidth).get.url should endWith(
       "/6144px-Flag_of_Ukraine.svg.png"
     )
-    val tall = file("Tall.svg", 100, 200, FileKind.Svg)
+    val tall = file("Tall.svg", 100, 200, "image/svg+xml")
     thumbnail(tall, 9000, rules = anyWidth).get.url should endWith("/4096px-Tall.svg.png")
   }
 
@@ -111,20 +111,20 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
   "A size" should "give no picture when there is nothing to show" in {
     thumbnail(example, 0) shouldBe None
     thumbnail(example, -5) shouldBe None
-    thumbnail(file("Empty.png", 0, 0, FileKind.Png), 100) shouldBe None
-    thumbnail(file("Sound.ogg", 100, 100, FileKind.Other), 100) shouldBe None
+    thumbnail(file("Empty.png", 0, 0, "image/png"), 100) shouldBe None
+    thumbnail(file("Sound.ogg", 100, 100, "audio/ogg"), 100) shouldBe None
     thumbnail(example.copy(repository = "elsewhere"), 100) shouldBe None
   }
 
   it should "be one pixel at least for a narrow picture" in {
-    val line = file("Line.png", 1, 30_000, FileKind.Png)
+    val line = file("Line.png", 1, 30_000, "image/png")
     thumbnail(line, 100, Some(100)).map(made => (made.width, made.height)) shouldBe Some((1, 100))
-    thumbnail(file("Bar.png", 30_000, 1, FileKind.Png), 100).map(_.height) shouldBe Some(0)
+    thumbnail(file("Bar.png", 30_000, 1, "image/png"), 100).map(_.height) shouldBe Some(0)
   }
 
   it should "be taken as a thousand million at most" in {
     thumbnail(
-      file("Line.svg", 1, Int.MaxValue, FileKind.Svg),
+      file("Line.svg", 1, Int.MaxValue, "image/svg+xml"),
       Long.MaxValue,
       Some(Long.MaxValue)
     ).get.height shouldBe 1_000_000_000L
@@ -132,14 +132,14 @@ class FileRulesSpec extends AnyFlatSpec with Matchers:
 
   "An address" should "have the name in codes" in {
     val name = "Київ \"100%\" d'été?.jpg"
-    thumbnail(file(name, 1000, 500, FileKind.Jpeg), 100).get.url shouldBe
+    thumbnail(file(name, 1000, 500, "image/jpeg"), 100).get.url shouldBe
       s"$Thumbs/c/c4/%D0%9A%D0%B8%D1%97%D0%B2_%22100%25%22_d%27%C3%A9t%C3%A9%3F.jpg/" +
       "120px-%D0%9A%D0%B8%D1%97%D0%B2_%22100%25%22_d%27%C3%A9t%C3%A9%3F.jpg"
   }
 
   it should "have a short name for the picture of a file with a long one" in {
     val name = s"${"а" * 90}.JPG"
-    thumbnail(file(name, 1000, 500, FileKind.Jpeg), 100).get.url should
+    thumbnail(file(name, 1000, 500, "image/jpeg"), 100).get.url should
       endWith("/120px-thumbnail.jpg")
   }
 

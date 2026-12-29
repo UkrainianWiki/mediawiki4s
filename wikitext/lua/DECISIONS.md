@@ -123,9 +123,14 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 - **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
   Each title costs one of the page's expensive questions, once, as there.
-- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), what is known of a file that exists,
-  categories and protection of a page and `mw.site.stats`. Whether a special page exists is the problem `SpecialPage`, and the address of a page of
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), categories and protection of a page and `mw.site.stats`. Whether a special page exists is the problem `SpecialPage`, and the address of a page of
   another wiki `OtherWiki`.
+- **What a module asks of a file** (`mw.title.new('File:…').file`) is what `PageSource.files` tells: `exists`, `width`, `height`, `mimeType`, `size` and
+  `length`. When that does not know the file, `filesExist` is asked: a file that is missing by either is missing. Any other is the problem
+  `PageNotKnown` with the name `Media:…`. The source is asked once a page, and each new title object costs one of the page's expensive questions, as there.
+- **A file with pages** (PDF, DjVu, TIFF) is the problem `NoLuaFunction` with `mw.title.file.pages`, for its width too: MediaWiki's table has the size of each
+  page, which the API does not tell, and Scribunto's Lua leaves no way to notice later that a module reads it. So are `metadata` and `languages`
+  of a file that is there.
 - `mw.site.interwikiMap` gives the prefixes that the caller gave (`ExpansionSite.interwiki`, from `meta=siteinfo`), in their order; without them it is
   the problem `NoLuaFunction`. The words for an extra language (`displayText`, `tooltip`) are those of `meta=siteinfo` too.
 - The content of a page in one of `$wgNonincludableNamespaces` is given, where MediaWiki gives `nil`, and `isIncludable` is true of every namespace: the

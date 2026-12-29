@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 import scala.collection.immutable.VectorMap
 import scala.util.Random
 
-import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.FileName
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.PageCase
 
@@ -216,14 +216,24 @@ object RandomPages:
       ++ Vector.fill(2)(Vector("{{Styled|a}}", "{{Styled}}", "{{Boxed}}", "{{Boxed|a|.x}}")).flatten
 
   private val Files: Map[FileName, FileFacts] = Vector(
-    ("Example.jpg", "shared", 4000, 3000, FileKind.Jpeg),
-    ("Small.jpg", "local", 100, 80, FileKind.Jpeg),
-    ("Tall.png", "local", 600, 2400, FileKind.Png),
-    ("Flag.svg", "shared", 900, 600, FileKind.Svg),
-    ("Map.svg", "shared", 1000, 500, FileKind.Svg)
-  ).map: (name, repository, width, height, kind) =>
+    ("Example.jpg", "shared", 4000, 3000, "image/jpeg"),
+    ("Small.jpg", "local", 100, 80, "image/jpeg"),
+    ("Tall.png", "local", 600, 2400, "image/png"),
+    ("Flag.svg", "shared", 900, 600, "image/svg+xml"),
+    ("Map.svg", "shared", 1000, 500, "image/svg+xml")
+  ).map: (name, repository, width, height, mime) =>
     val languages = if name == "Map.svg" then Set("uk", "de") else Set.empty[String]
-    FileName(name) -> FileFacts(FileName(name), repository, width, height, kind, languages)
+    FileName(name) -> FileFacts(
+      FileName(name),
+      repository,
+      width,
+      height,
+      mime,
+      1000,
+      0,
+      None,
+      languages
+    )
   .toMap
 
   private val OfPictures =

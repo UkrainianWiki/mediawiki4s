@@ -17,13 +17,14 @@ final private[html] class FirstSteps(
     source: PageSource,
     limits: Limits,
     title: PageTitle,
-    marks: Marks,
+    expansion: Expansion,
     tags: PageTags,
     length: Int
 ):
 
   import FirstSteps.*
 
+  private val marks = expansion.marks
   private val filter = TagFilter(site.syntax.words.protocols)
   val aside: SetAside =
     SetAside(
@@ -42,7 +43,7 @@ final private[html] class FirstSteps(
   private val web = WebLinks(page, site, rules.links)
   private val external =
     ExternalLinks(protocols, web, Numbers.onPage(page, site.general.lang, _))
-  private val files = PageFiles(source, titles)
+  private val files = PageFiles(source, titles, expansion.files)
   private val links = LinkHtml(site, rules.links, titles, holders.notices)
   private val words = FileWords(site.syntax.words)
   private val pictures =

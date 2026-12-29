@@ -6,6 +6,7 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Stretch, WikiSyntax, Wikitext}
 
@@ -41,6 +42,7 @@ private[expand] final class Templates(
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
   private val ids = mutable.Map.empty[PageTitle, PageId]
+  private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
 
@@ -90,6 +92,28 @@ private[expand] final class Templates(
         isThere
       }
     )
+
+  /** What is known of the file that `title` names, one of `Media:`; `None` when it is missing. */
+  def file(title: Title): Option[FileFacts] =
+    val file = FileName(title.text.value)
+    told.getOrElseUpdate(file, tellOf(title, file)) match
+      case FileAnswer.Found(facts) => Some(facts)
+      case FileAnswer.Missing      => None
+
+  /** A source may tell only whether a file is there: then a missing one is known all the same. */
+  private def tellOf(title: Title, file: FileName): FileAnswer =
+    val name = titles.pageTitle(title)
+    val answer =
+      if asked.get(name).contains(false) then FileAnswer.Missing
+      else
+        source
+          .files(Vector(file))
+          .getOrElse(file, if askForFile(title) then notKnownTo(name) else FileAnswer.Missing)
+    asked(name) = answer != FileAnswer.Missing
+    answer
+
+  /** The files that [[file]] was asked about, in that order. */
+  def files: Vector[(FileName, FileAnswer)] = told.toVector
 
   /** The JSON of the table `title` of Commons, `None` when there is none. */
   def data(title: TitleText): Option[String] =

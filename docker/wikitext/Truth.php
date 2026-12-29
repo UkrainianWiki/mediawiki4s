@@ -24,8 +24,9 @@
 //            contents box, the links that edit a section and the element around it; of each heading
 //            [level, line, anchor], the line as the contents box has it; "files" of a line has the
 //            wiki's files by their names, any other is missing: {"width","height","mime",
-//            "repository":"local"|"shared"}, "languages" those of a drawing, "name" that of the
-//            file to which a redirect of this name leads; "shown" of the answer has the files that
+//            "repository":"local"|"shared"}, "languages" those of a drawing, "size" its
+//            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
+//            of this name leads; "shown" of the answer has the files that
 //            the page uses
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
@@ -70,6 +71,15 @@ class TablesOfCase extends MapCacheLRU {
             return null;
         }
         return parent::get($key, $maxAge, $default);
+    }
+}
+
+// A sound or a video, whose length the wiki has no extension to read.
+class TimedFile extends LocalFile {
+    public $length = 0;
+
+    public function getLength() {
+        return $this->length;
     }
 }
 
@@ -595,7 +605,13 @@ class Truth extends Maintenance {
         $store->clear();
         foreach ($files as $name => $one) {
             $target = Title::makeTitle(NS_FILE, $one['name'] ?? $name);
-            $file = LocalFile::newFromRow($this->fileRow($target, $one), $this->repository($one));
+            $row = $this->fileRow($target, $one);
+            $file = isset($one['length'])
+                ? TimedFile::newFromRow($row, $this->repository($one))
+                : LocalFile::newFromRow($row, $this->repository($one));
+            if ($file instanceof TimedFile) {
+                $file->length = $one['length'];
+            }
             $key = Title::makeTitle(NS_FILE, $name)->getDBkey();
             if ($key !== $target->getDBkey()) {
                 $file->redirectedFrom($key);
@@ -621,7 +637,7 @@ class Truth extends Maintenance {
         $languages = array_fill_keys($file['languages'] ?? [], 2);
         $isDrawing = $minor === 'svg+xml';
         $data = $isDrawing ? ['version' => 2, 'translations' => $languages] : [];
-        return (object)['img_name' => $title->getDBkey(), 'img_size' => 1000,
+        return (object)['img_name' => $title->getDBkey(), 'img_size' => $file['size'] ?? 1000,
             'img_width' => $file['width'], 'img_height' => $file['height'], 'img_bits' => 8,
             'img_media_type' => $isDrawing ? 'DRAWING' : 'BITMAP',
             'img_major_mime' => $major, 'img_minor_mime' => $minor,

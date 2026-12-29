@@ -36,8 +36,9 @@ trait PageSource:
     */
   def filesExist(@unused names: Vector[FileName]): Map[FileName, Boolean] = Map.empty
 
-  /** What is known of each file of `names`, for the pictures of a page. One the source does not
-    * know about is left out, and so is every one unless a source says otherwise.
+  /** What is known of each file of `names`, for the pictures of a page and for modules that ask how
+    * large a file is (`mw.title.new(…).file`). One the source does not know about is left out, and
+    * so is every one unless a source says otherwise.
     */
   def files(@unused names: Vector[FileName]): Map[FileName, FileAnswer] = Map.empty
 

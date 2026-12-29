@@ -97,6 +97,18 @@ has was left out.
 | 2 | lack the class `mw-disambig` |
 | 1 | has another class of a notice of an error, as above |
 
+## Pages whose modules read the size of a file
+
+Modules such as those of `{{Multiple image}}` and `{{Wide image}}` read the width and height of a file (`mw.title.new('File:…').file`,
+[plan](../superpowers/plans/2026-12-29-wikitext-module-files.md)). The same 23,563 pages were compared again with the answers that MediaWiki 1.47 gave for the comparison of citations, with the same
+made-up sizes on both sides.
+
+**The 10 pages that differed for want of these sizes are now the same, and no other page changed.** Without the 128 that differ in the class of a notice, 180 of 23,563 pages still differ, by the causes
+told above.
+
+The 47 calls of such templates on 38 articles went to `action=parse` of the Ukrainian Wikipedia too, one article at a time, with the real facts of the files from the API. Compared as trees, **37 of 38 are the
+same**. The other one shows two videos, which stand here as they are written.
+
 ## Real lists whole, the wiki itself
 
 100 lists from `action=parse` of the Ukrainian Wikipedia, one at a time, with nothing left out of the pages: their footnotes, pictures and 2,182 `<templatestyles>`. They were compared as trees.
