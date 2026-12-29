@@ -52,6 +52,17 @@ With 200 articles a share near 70% is right to about 6 points, one near 5% to ab
 - **The time**, one page after another on one thread of a warm JVM (Intel Core i7-8700K, Java 21): the median page takes 66 ms with the items and 49 ms without, the mean 93 and 61 ms, the slowest 0.67 and 0.64 s. The 4,664 entities as JSON take
   about 260 MB of memory.
 
+**With values written as text and with links (step 3, the same day):** no article waits for Wikidata any more. On the same 200 articles:
+
+| | Articles |
+| --- | ---: |
+| have no problem at all | 64 |
+| have another problem: links to special pages (over 97, nearly all the edit link of a navigation box), maps (58), pages of other wikis (10), `{{DISPLAYTITLE:}}` as a function (8), image maps (5), timelines (5) and others | 136 |
+
+- 63 of the 64 have the same words as MediaWiki's answers above and took the same from each item. The other is the article that the local wiki had not linked to its item.
+- Of the 136, 134 took the same from each item, and in the other two a whole template waits for a page of another wiki, so what it takes from the item is missing.
+- **The time**, measured as in step 2: the median page takes 94 ms, the mean 117 ms, the slowest 0.70 s.
+
 ## What follows
 
 - **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.

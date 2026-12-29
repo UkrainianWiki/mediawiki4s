@@ -50,7 +50,10 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
     val pages = PageCase("", "Сторінка", "", VectorMap("Модуль:M" -> module)).source
     val lua = LuaModules(limits)
       .having(
-        Wikidata(from, WikidataSettings("ukwiki", most, "https://wiki.example.org", "Example"))
+        Wikidata(
+          from,
+          WikidataSettings("ukwiki", most, "https://wiki.example.org", "Example", hasMaps = true)
+        )
       )
     Expander(saved.site, pages, Limits.Default, lua).expand(PageTitle("Сторінка"), text, saved.at)
 
@@ -123,6 +126,64 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
     Wikidata.MessageKeys should contain("wikibase-repo-name")
   }
 
+  "A value with a map, a formula or notes" should "be a tag, as on Wikimedia's wikis" in {
+    def item(value: String, datatype: String): EntitySource = EntitySource.of(
+      Vector(
+        s"""{"id":"Q1","type":"item","claims":{"P1":[{"type":"statement","id":"Q1-1",
+        |"rank":"normal","mainsnak":{"snaktype":"value","property":"P1","datatype":"$datatype",
+        |"datavalue":$value}}]}}""".stripMargin,
+        """{"id":"P1","type":"property","datatype":"string"}"""
+      ),
+      "ukwiki"
+    )
+    def shown(value: String, datatype: String): String =
+      expanded("", "{{#statements:P1|from=Q1}}", item(value, datatype)).text
+    def place(
+        globe: String,
+        latitude: String = "48.85666666666667",
+        longitude: String = "2.352222222222222"
+    ): String =
+      s"""{"type":"globecoordinate","value":{"latitude":$latitude,
+         |"longitude":$longitude,"precision":0.0002777777777777778,
+         |"globe":"http://www.wikidata.org/entity/$globe"}}""".stripMargin
+    shown(place("Q2"), "globe-coordinate") shouldBe
+      """<span><span><maplink latitude="48.856666666667" longitude="2.3522222222222">""" +
+      """{"type":"Feature","geometry":{"type":"Point",""" +
+      """"coordinates":[2.352222222222222,48.85666666666667]}}</maplink></span></span>"""
+    shown(place("Q405"), "globe-coordinate") shouldBe
+      "<span><span>48°51&#39;24&#34;N, 2°21&#39;8&#34;E</span></span>"
+    def onMap(latitude: String, longitude: String): String =
+      shown(place("Q2", latitude, longitude), "globe-coordinate")
+        .replaceAll(""".*<maplink (.*?)>.*"coordinates":(.*?)}.*""", "$1 $2")
+    onMap("0", "-50") shouldBe """latitude="0" longitude="-50" [-50,0]"""
+    onMap("50.0", "-1e-7") shouldBe """latitude="50" longitude="-1.0E-7" [-1.0e-7,50]"""
+    val text = """{"type":"string","value":"E = m c^2"}"""
+    shown(text, "math") shouldBe "<span><span><math>E = m c^2</math></span></span>"
+    shown(text, "musical-notation") shouldBe "<span><span><score>E = m c^2</score></span></span>"
+  }
+
+  "The wiki's words for no value" should "be wikitext where links are" in {
+    val words = "wikibase-snakview-snaktypeselector-novalue" -> "''нема''"
+    val site = saved.site.copy(messages = saved.site.messages + words)
+    val none = EntitySource.of(
+      Vector(
+        """{"id":"Q1","type":"item","claims":{"P1":[{"type":"statement","id":"Q1-1",
+          |"rank":"normal","mainsnak":{"snaktype":"novalue","property":"P1"}}]}}""".stripMargin,
+        """{"id":"P1","type":"property","datatype":"string"}"""
+      ),
+      "ukwiki"
+    )
+    val settings = WikidataSettings.wikimedia("ukwiki")
+    val pages = PageCase("", "Сторінка", "", VectorMap.empty).source
+    Expander(site, pages, Limits.Default, LuaModules().having(Wikidata(none, settings)))
+      .expand(
+        PageTitle("Сторінка"),
+        "{{#property:P1|from=Q1}} {{#statements:P1|from=Q1}}",
+        saved.at
+      )
+      .text shouldBe "&#39;&#39;нема&#39;&#39; <span><span>''нема''</span></span>"
+  }
+
   "An item" should "be asked for and read once a page" in {
     val asked = AtomicInteger()
     val counted = new EntitySource:
@@ -164,7 +225,11 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
         end
         return table.concat(all, ' ')
       end
-      function p.show() return mw.wikibase.formatValue(mw.wikibase.getBestStatements('Q1', 'P1')[1].mainsnak) end
+      function p.show()
+        local snak = mw.wikibase.getBestStatements('Q1', 'P1')[1].mainsnak
+        snak.datatype = 'wikibase-lexeme'
+        return mw.wikibase.formatValue(snak)
+      end
       return p"""
     expanded(module, "{{#invoke:M|look}} {{#invoke:M|show}} {{#invoke:M|look}}").text shouldBe
       "nil nil nil {{#invoke:M|show}} too many too many too many"
