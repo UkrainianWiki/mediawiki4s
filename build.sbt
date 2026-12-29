@@ -132,7 +132,7 @@ lazy val wikitextApi = project
   .in(file("wikitext/api"))
   .dependsOn(
     wikitextExpand % "compile->compile;test->test",
-    wikitextHtml,
+    wikitextHtml % "compile->compile;test->test",
     wikitextLua,
     apidocs
   )

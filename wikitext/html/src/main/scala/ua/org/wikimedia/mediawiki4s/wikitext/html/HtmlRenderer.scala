@@ -71,7 +71,7 @@ final class HtmlRenderer(
         written,
         at,
         state,
-        marksHeadings = true,
+        Purpose.Html,
         PageTags(_, expander.site, rules.references, sheets)
       )
     val page = PageRun(expander.site, rules, source, limits, name, expansion, tags, written.length)

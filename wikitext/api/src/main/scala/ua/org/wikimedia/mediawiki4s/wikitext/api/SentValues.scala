@@ -41,14 +41,17 @@ private[api] object SentValues:
   extension (so: SentValues)
 
     private def withValue(param: ParamDoc, sent: Option[String]): SentValues =
-      sent.orElse(param.default).fold(missing(param)) { text =>
-        param.kind match
-          case ParamKind.Bool    => if sent.isEmpty then so else kept(param, Vector("")).told(param)
-          case ParamKind.Integer => number(param, text)
-          case ParamKind.Enumeration if param.multi => several(param, text)
-          case ParamKind.Enumeration                => one(param, text)
-          case _                                    => anyText(param, text)
-      }
+      if sent.isEmpty && param.multi && param.default.isDefined then
+        so.kept(param, param.default.fold(Vector.empty)(apart))
+      else
+        sent.orElse(param.default).fold(missing(param)) { text =>
+          param.kind match
+            case ParamKind.Bool => if sent.isEmpty then so else kept(param, Vector("")).told(param)
+            case ParamKind.Integer                    => number(param, text)
+            case ParamKind.Enumeration if param.multi => several(param, text)
+            case ParamKind.Enumeration                => one(param, text)
+            case _                                    => anyText(param, text)
+        }
 
     private def missing(param: ParamDoc): SentValues =
       if param.required then

@@ -1,0 +1,3 @@
+# The parts of our answers that differ from MediaWiki 1.47 for good (case, part, reason); a line no longer needed fails.
+expand-sort-keys	expandtemplates.categories	categories that only find pages with something in them are not told
+expand-time	expandtemplates.ttl	how long an answer lives is the shortest that any word of the time has

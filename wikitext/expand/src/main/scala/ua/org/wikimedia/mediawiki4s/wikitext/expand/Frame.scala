@@ -30,7 +30,7 @@ private[expand] final class Frame private (
     val title: PageTitle,
     startsLine: Boolean,
     val depth: Int,
-    kept: Kept
+    known: Kept
 ):
 
   /** Expands the page itself; each of its calls apart from the others. */
@@ -39,8 +39,8 @@ private[expand] final class Frame private (
       val out = StringBuilder()
       outsideHeadings(nodes).foreach:
         case call: (Node.Template | Node.Parameter) =>
-          val before = kept.bare
-          if !run.outermost(call, source, out)(walk(Iterator(call), out)) then kept.bare = before
+          val before = known.bare
+          if !run.outermost(call, source, out)(walk(Iterator(call), out)) then known.bare = before
         case text: String => out ++= text
         case node: Node   =>
           run.outside(node)
@@ -61,9 +61,9 @@ private[expand] final class Frame private (
           val belongsTo = callOf(node)
           val isExpanded = node match
             case call: (Node.Template | Node.Parameter) =>
-              val before = kept.bare
+              val before = known.bare
               val isWhole = run.attempt(call, source, out)(walk(Iterator(call), out))
-              if !isWhole then kept.bare = before
+              if !isWhole then known.bare = before
               isWhole
             case _ =>
               walk(Iterator(node), out)
@@ -98,6 +98,10 @@ private[expand] final class Frame private (
 
   def expand(part: Part): String = expand(part.nodes.iterator)
 
+  /** The same without its comments, whatever the purpose. */
+  private def bare(part: Part): String =
+    expand(part.nodes.iterator.filter { case _: Node.Comment => false; case _ => true })
+
   /** An argument with its name. */
   def expand(argument: Passed): String = argument match
     case written: Argument           => expand(items(written))
@@ -119,20 +123,33 @@ private[expand] final class Frame private (
       if !waiting.top.hasNext then waiting.pop(): Unit
       else
         waiting.top.next() match
-          case text: String                     => add(out, text)
-          case Node.Text(span)                  => add(out, span.in(source))
-          case _: (Node.Comment | Node.Ignored) => ()
-          case call: Node.Template              => put(Substitution.of(call, this))
-          case parameter: Node.Parameter        => put(Substitution.of(parameter, this))
-          case tag: Node.Extension              => add(out, mark(tag))
-          case heading: Node.Heading            => waiting.push(marked(heading))
-          case node: Node                       => add(out, node.span.in(source))
+          case text: String          => add(out, text)
+          case Node.Text(span)       => add(out, span.in(source))
+          case comment: Node.Comment => add(out, kept(comment))
+          case ignored: Node.Ignored =>
+            if run.purpose == Purpose.Saving && isPage then add(out, ignored.span.in(source))
+          case call: Node.Template       => put(Substitution.of(call, this))
+          case parameter: Node.Parameter => put(Substitution.of(parameter, this))
+          case tag: Node.Extension       => add(out, mark(tag))
+          case heading: Node.Heading     => waiting.push(marked(heading))
+          case node: Node                => add(out, node.span.in(source))
+
+  /** What stands for `comment`: MediaWiki sets those of a text to be saved aside, so that nothing
+    * is changed in them.
+    */
+  private def kept(comment: Node.Comment): String = run.purpose match
+    case Purpose.Text(true)                 => comment.span.in(source)
+    case Purpose.Saving                     => run.marks.item(comment.span.in(source))
+    case Purpose.Html | Purpose.Text(false) => ""
+
+  /** Whether this is the frame of the page itself. */
+  def isPage: Boolean = caller.isEmpty
 
   /** The line of `heading`, with a mark after its `=`s when it begins a section and the marks are
     * wanted (`PPFrame_Hash::expand`).
     */
   private def marked(heading: Node.Heading): Iterator[Item] =
-    heading.number.filter(_ => run.marksHeadings) match
+    heading.number.filter(_ => (run.purpose == Purpose.Html)) match
       case None         => heading.children.iterator
       case Some(number) =>
         val at = heading.span.start + heading.level
@@ -176,7 +193,7 @@ private[expand] final class Frame private (
     added.mark
 
   private def setVolatile(): Unit =
-    kept.isVolatile = true
+    known.isVolatile = true
     caller.foreach(_.setVolatile())
 
   private def piece(text: String): String = run.counted(text)
@@ -186,13 +203,13 @@ private[expand] final class Frame private (
     arguments
       .get(name)
       .map: written =>
-        kept.values.getOrElse(
+        known.values.getOrElse(
           name, {
             val expanded = written.value match
               case text: String => text
-              case part: Part   => caller.fold("")(_.expand(part))
+              case part: Part   => caller.fold("")(_.bare(part))
             val value = if written.isNamed then Php.trimmed(expanded) else expanded
-            kept.values(name) = value
+            known.values(name) = value
             value
           }
         )
@@ -219,7 +236,7 @@ private[expand] final class Frame private (
     val unnamed = Iterator.from(1)
     val passed = arguments.map:
       case Ready(name, value, isNamed) => Php.trimmed(name) -> Given(value, isNamed)
-      case Argument(Some(name), value) => Php.trimmed(expand(name)) -> Given(value, isNamed = true)
+      case Argument(Some(name), value) => Php.trimmed(bare(name)) -> Given(value, isNamed = true)
       case Argument(None, value)       => unnamed.next().toString -> Given(value, isNamed = false)
     Frame(
       run,
@@ -244,7 +261,7 @@ private[expand] final class Frame private (
       title,
       startsLine = false,
       depth,
-      kept
+      known
     )
 
   /** Expands `document`, which this frame was opened for. When it was called by `name` without
@@ -255,14 +272,14 @@ private[expand] final class Frame private (
     caller.filter(_ => arguments.isEmpty) match
       case None        => text
       case Some(frame) =>
-        frame.keptBare(name)(text)(isOnce = kept.isVolatile)
+        frame.keptBare(name)(text)(isOnce = known.isVolatile)
 
   /** The text that `name` gives here without arguments. */
   private def keptBare(name: PageTitle)(text: => String)(isOnce: => Boolean): String =
-    kept.bare.getOrElse(
+    known.bare.getOrElse(
       name, {
         val expanded = text
-        if !isOnce then kept.bare += name -> expanded
+        if !isOnce then known.bare += name -> expanded
         expanded
       }
     )

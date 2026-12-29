@@ -94,7 +94,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
         "{{G}}" * 50 + "<ref>e</ref>",
         saved.at,
         None,
-        marksHeadings = true,
+        Purpose.Html,
         held.begin
       ): Unit
     held.read should be > 100

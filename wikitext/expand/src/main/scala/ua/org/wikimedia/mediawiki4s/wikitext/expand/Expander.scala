@@ -42,33 +42,39 @@ final class Expander(
     * for its `{{REVISIONID}}` gets a [[Problem]]: the other form tells it.
     */
   def expand(title: PageTitle, text: String, at: Instant): Expansion =
-    expansionOf(title, text, at, None)
+    expansionOf(title, text, at, None, Purpose.Text(keepsComments = false))
 
   /** The same, of a text that is saved or not. */
   def expand(title: PageTitle, text: String, at: Instant, state: PageState): Expansion =
-    expansionOf(title, text, at, Some(state))
+    expansionOf(title, text, at, Some(state), Purpose.Text(keepsComments = false))
 
-  private def expansionOf(title: PageTitle, text: String, at: Instant, state: Option[PageState]) =
+  /** The same for `purpose`. */
+  private[wikitext] def expansionOf(
+      title: PageTitle,
+      text: String,
+      at: Instant,
+      state: Option[PageState],
+      purpose: Purpose
+  ): Expansion =
     val (expansion, _) =
-      expand(title, text, at, state, marksHeadings = false, _ => TagsOfPage.Ignored)
+      expand(title, text, at, state, purpose, _ => TagsOfPage.Ignored)
     expansion
 
-  /** The same, with marks in the headings if `marksHeadings`; what `begin` makes for the page is
-    * told of its tags, and given back.
+  /** The same; what `begin` makes for the page is told of its tags, and given back.
     */
   private[wikitext] def expand[Tags <: TagsOfPage](
       title: PageTitle,
       text: String,
       at: Instant,
       state: Option[PageState],
-      marksHeadings: Boolean,
+      purpose: Purpose,
       begin: TagPage => Tags
   ): (Expansion, Tags) =
     val page = titles
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
     val pages = Templates(source, templates, site, titles)
-    val run = Run(site, page, titles, pages, limits, at, state, scripting, marksHeadings)
+    val run = Run(site, page, titles, pages, limits, at, state, scripting, purpose)
     val tags = begin(TagPage(run))
     val document = Wikitext.parse(Siblings.readFrom(text), site.syntax)
     (scripting.expanding(run.expansion(document, tags)), tags)
