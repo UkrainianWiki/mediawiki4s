@@ -36,8 +36,9 @@ private[lua] final class ScriptRun(
   )
 
   /** The libraries of extensions, which stay when the machine is another one. */
-  private lazy val others = extensions.flatMap: extension =>
-    val onPage = extension.begin(page)
+  private lazy val others = extensions.map(extension => extension -> extension.begin(page))
+
+  private def libraries = others.flatMap: (extension, onPage) =>
     extension.libraries.map(_ -> onPage)
 
   // scalafix:off DisableSyntax.var
@@ -56,7 +57,7 @@ private[lua] final class ScriptRun(
       meter.check()
       val machine = Machine(meter)
       Libraries.open(machine, () => page.now)
-      val made = (machine, Host(page, machine, pages, absent, others))
+      val made = (machine, Host(page, machine, pages, absent, libraries))
       running = Some(made)
       made
 
@@ -83,6 +84,26 @@ private[lua] final class ScriptRun(
       case stopped: Meter.Stopped      => ended(stopped.limit)
 
   def withoutFunction: String = failed(notice("scribunto-common-nofunction"))
+
+  // Parser functions and variables of extensions
+
+  def function(id: String, call: ExtensionCall): String =
+    val onPage = having(id, _.parserFunctions)
+    try
+      meter.check()
+      onPage.parserFunction(id, call, ParserCalls(meter))
+    catch
+      case error: LuaError             => failed(messageOf(error.value))
+      case error: LuaExtension.Stopped => failed(notice(error.key, error.values*))
+      case stopped: Meter.Stopped      =>
+        throw Unsupported(Kind.OverLimit(s"lua${stopped.limit}"))
+
+  def variable(id: String): String = having(id, _.variables).variable(id)
+
+  private def having(id: String, names: LuaExtension => Set[String]): LuaExtension.OnPage =
+    others
+      .collectFirst { case (extension, onPage) if names(extension)(id) => onPage }
+      .getOrElse(sys.error(id))
 
   private def run(machine: Machine, host: Host, chunk: Chunk, function: String): Array[Value] =
     machine.call(host.execute, Array(machine.load(chunk, machine.globals), host.text(function)))
@@ -140,4 +161,15 @@ private[lua] final class ScriptRun(
     text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 private[lua] object ScriptRun:
+
+  /** What a parser function may do, for which no machine of Lua is made. */
+  private final class ParserCalls(meter: Meter) extends LuaExtension.Calls:
+    def fail(message: String): Nothing = throw LuaError(LuaString.of(message))
+    def stop(key: String, values: String*): Nothing = throw LuaExtension.Stopped(key, values)
+    def steps(count: Long): Unit = meter.steps(count)
+    def json(text: String): Option[Php] =
+      val source = LuaString.of(text)
+      meter.steps(source.length.toLong * Meter.StepsOfParsing)
+      Json.read(source, Exchange.Holding(meter)).toOption
+
   private val IdLength = 8

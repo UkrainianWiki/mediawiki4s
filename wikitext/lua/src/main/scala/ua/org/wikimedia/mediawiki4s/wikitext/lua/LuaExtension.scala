@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.ScriptPage
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExtensionCall, ScriptPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
 
@@ -14,7 +14,13 @@ trait LuaExtension:
 
   private[mediawiki4s] def libraries: Vector[Library]
 
-  /** What the libraries are for one page. */
+  /** The parser functions that the extension has too, by MediaWiki's ids. */
+  private[mediawiki4s] def parserFunctions: Set[String] = Set.empty
+
+  /** Its variables, by MediaWiki's ids. */
+  private[mediawiki4s] def variables: Set[String] = Set.empty
+
+  /** What the extension is for one page, whose libraries and parser functions share it. */
   private[mediawiki4s] def begin(page: ScriptPage): OnPage
 
 private[mediawiki4s] object LuaExtension:
@@ -37,6 +43,12 @@ private[mediawiki4s] object LuaExtension:
       * modules then begin anew.
       */
     def functions(library: Library, calls: Calls): Functions
+
+    /** The wikitext that one of [[LuaExtension.parserFunctions]] gives. */
+    def parserFunction(id: String, call: ExtensionCall, calls: Calls): String = sys.error(id)
+
+    /** The text of one of [[LuaExtension.variables]]. */
+    def variable(id: String): String = sys.error(id)
 
   /** The functions of `mw_interface`, and what `setupInterface` gets. */
   final case class Functions(all: Vector[(String, Vector[Php] => Vector[Php])], options: Php)

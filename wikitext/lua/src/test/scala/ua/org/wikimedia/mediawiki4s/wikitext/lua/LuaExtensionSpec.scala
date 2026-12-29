@@ -5,7 +5,8 @@ import java.util.concurrent.atomic.AtomicLong
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, PageTitle}
+import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.*
@@ -75,6 +76,71 @@ class LuaExtensionSpec extends AnyFlatSpec with Matchers:
     endless.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("luaWork"))
   }
 
+  private val words =
+    saved.site.syntax.words.copy(
+      functions = saved.site.syntax.words.functions + ("property" -> Set(
+        MarkupWords.Word("#property", caseSensitive = false)
+      )),
+      variables = saved.site.syntax.words.variables + ("wbreponame" -> Set(
+        MarkupWords.Word("wbreponame", caseSensitive = false)
+      ))
+    )
+
+  private def page(text: String, lua: LuaModules = LuaModules().having(Example)): Expansion =
+    val module = """return { count = function() return mw.example.count() end,
+      stop = function() return mw.wikibase.x end,
+      call = function(frame) return frame:callParserFunction('#property', {'P1', from = 'Q1'}) end }"""
+    val pages = Map(PageTitle("Модуль:M") -> module, PageTitle("Шаблон:T") -> "<{{{1|}}}>")
+    val site = saved.site.copy(syntax = WikiSyntax.of(saved.site.syntax.titles, words))
+    Expander(site, PageSource.of(pages), Limits.Default, lua)
+      .expand(Expanding.Page, text, saved.at)
+
+  "A parser function of an extension" should "get its arguments expanded" in {
+    val done = page("{{#property: {{T|a}} | from = {{T|b}} | other}} {{#property:x}}")
+    done.text shouldBe "<a> from <b> x from none"
+    done.problems shouldBe empty
+  }
+
+  it should "expand no argument that it does not ask for" in {
+    page("{{#property:x|unused={{#invoke:M|stop}}}}").problems shouldBe empty
+  }
+
+  it should "give wikitext, which is read again" in {
+    page("{{#property:wiki}}").text shouldBe "<read>"
+  }
+
+  it should "be there for a module" in {
+    page("{{#invoke:M|call}}").text shouldBe "P1 from Q1"
+  }
+
+  it should "have one state with the library, also after a call was given up" in {
+    page(
+      "{{#invoke:M|count}}{{#property:count}}{{#invoke:M|stop}}{{#invoke:M|count}}"
+    ).text shouldBe
+      "12{{#invoke:M|stop}}3"
+  }
+
+  it should "show a notice when it stops" in {
+    page("{{#property:stop}}").text should include("so it is")
+  }
+
+  it should "leave the call when its work is over the limit" in {
+    val done = page("{{#property:work}}", LuaModules(LuaLimits(1000, 10000000)).having(Example))
+    done.text shouldBe "{{#property:work}}"
+    done.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("luaWork"))
+  }
+
+  it should "not be there without the extension" in {
+    page("{{#property:x}}", LuaModules()).problems.map(_.kind) shouldBe
+      Vector(Kind.NoFunction("property"))
+  }
+
+  "A variable of an extension" should "be there with it alone" in {
+    page("{{WBREPONAME}}").text shouldBe "Example"
+    page("{{WBREPONAME}}", LuaModules()).problems.map(_.kind) shouldBe
+      Vector(Kind.NoVariable("wbreponame"))
+  }
+
   it should "leave other libraries as they are" in {
     expand("return tostring(mw.example)", LuaModules()).text shouldBe "nil"
     expand("return mw.wikibase.x", LuaModules().having(Example)).problems.map(_.kind) shouldBe
@@ -121,8 +187,20 @@ private object LuaExtensionSpec:
 
   private object Example extends LuaExtension:
     private[mediawiki4s] def libraries: Vector[Library] = Vector(Main, More)
+    override private[mediawiki4s] def parserFunctions: Set[String] = Set("property")
+    override private[mediawiki4s] def variables: Set[String] = Set("wbreponame")
     private[mediawiki4s] def begin(page: ScriptPage): OnPage = new OnPage:
       private val counted = AtomicLong()
+      override def variable(id: String): String = "Example"
+      override def parserFunction(id: String, call: ExtensionCall, calls: Calls): String =
+        call.first match
+          case "wiki"  => "{{T|read}}"
+          case "count" => counted.incrementAndGet().toString
+          case "stop"  => calls.stop("scribunto-lua-error", "so it is")
+          case "work"  =>
+            calls.steps(10_000_000)
+            ""
+          case first => s"$first from ${call.argument("from").getOrElse("none")}"
       def functions(library: Library, calls: Calls): Functions =
         if library == More then Functions(Vector.empty, Php.Null)
         else

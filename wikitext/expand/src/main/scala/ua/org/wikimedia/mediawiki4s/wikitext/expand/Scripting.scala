@@ -14,7 +14,15 @@ import Problem.Kind
   */
 trait Scripting:
 
-  /** What runs the modules of `page`; asked at its first call of one. */
+  /** The parser functions beside `#invoke` that this has, by MediaWiki's ids. */
+  private[mediawiki4s] def functions: Set[String]
+
+  /** The variables that this has, by MediaWiki's ids. */
+  private[mediawiki4s] def variables: Set[String]
+
+  /** What runs the modules of `page`; asked at its first call of one, or of one of [[functions]] or
+    * [[variables]].
+    */
   private[mediawiki4s] def begin(page: ScriptPage): Scripts
 
   /** Runs `expand`, the expansion of a page, where there is room for calls in one another. */
@@ -24,6 +32,8 @@ object Scripting:
 
   /** No modules: `{{#invoke:…}}` stays as it is written, with a [[Problem.Kind.NoFunction]]. */
   val None: Scripting = new Scripting:
+    private[mediawiki4s] def functions: Set[String] = Set.empty
+    private[mediawiki4s] def variables: Set[String] = Set.empty
     private[mediawiki4s] def begin(page: ScriptPage): Scripts =
       throw Unsupported(Kind.NoFunction(Functions.Invoke))
     private[mediawiki4s] def expanding[A](expand: => A): A = expand
@@ -41,11 +51,25 @@ private[mediawiki4s] trait Scripts:
       caller: ScriptFrame
   ): String
 
+  /** The wikitext that the function `id`, one of [[Scripting.functions]], gives. */
+  def function(id: String, call: ExtensionCall): String
+
+  /** The text of the variable `id`, one of [[Scripting.variables]]. */
+  def variable(id: String): String
+
   /** Tells that an outermost call was given up, whose tags are forgotten. */
   def giveUp(): Unit
 
   /** The notice for `{{#invoke:module}}`. */
   def withoutFunction: String
+
+/** A call of a parser function that an extension has: `first` is what stands after the `:`. */
+private[mediawiki4s] final class ExtensionCall private[expand] (
+    val first: String,
+    frame: ScriptFrame
+):
+  /** The argument `name`, expanded when it is first asked for. */
+  def argument(name: String): Option[String] = frame.argument(name)
 
 /** An argument of a call: as it is written, or a text that is ready. */
 private[mediawiki4s] type Passed = Argument | Ready

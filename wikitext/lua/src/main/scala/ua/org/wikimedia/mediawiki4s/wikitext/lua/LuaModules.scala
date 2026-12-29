@@ -46,6 +46,9 @@ final class LuaModules private (
 
   private val chunks = ConcurrentHashMap[String, Written]()
 
+  private[mediawiki4s] def functions: Set[String] = extensions.flatMap(_.parserFunctions).toSet
+  private[mediawiki4s] def variables: Set[String] = extensions.flatMap(_.variables).toSet
+
   private[mediawiki4s] def begin(page: ScriptPage): Scripts =
     ScriptRun(page, limits, absent, extensions, read)
 

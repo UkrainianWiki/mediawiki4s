@@ -23,7 +23,7 @@ private[expand] final class Run(
     val limits: Limits,
     at: Instant,
     val state: Option[PageState],
-    scripting: Scripting,
+    val scripting: Scripting,
     val purpose: Purpose
 ):
   private val notices = Notices(site.messages)
