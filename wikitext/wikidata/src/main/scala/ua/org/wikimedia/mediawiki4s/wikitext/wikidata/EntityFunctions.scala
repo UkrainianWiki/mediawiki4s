@@ -165,7 +165,7 @@ private[wikidata] final class EntityFunctions(
   /** A label in another writing of the language `code` would be converted, which is not here. */
   private def converted(id: EntityId, code: String, kind: TermKind): Option[Nothing] =
     val others = TermLanguages.otherWritings(code)
-    if others.nonEmpty && kind.of(kept.terms(id, others, calls.steps)).nonEmpty then
+    if others.nonEmpty && kind.of(kept.names(id, others, calls.steps)).nonEmpty then
       throw Unsupported(Kind.NoLanguage(code))
     None
 
@@ -195,6 +195,7 @@ private[wikidata] final class EntityFunctions(
       .flatMap(EntityId.parse)
       .filter(_.isProperty)
       .getOrElse(calls.stop("wikibase-error-serialize-error"))
+    if kept.mayOpen(id) then kept.expectWhole(id)
     reads.uses(id, s"C.${property.value}")
     val areBest = textAt(all, Third).contains("best")
     opened(id).fold(Php.Null)(EntityTables.statements(_, property.value, areBest))
@@ -306,6 +307,7 @@ private[wikidata] final class EntityFunctions(
 
   private def badges(all: Vector[Php]): Vector[Php] =
     item(all)
+      .map(_.tap(kept.expectWhole))
       .map(current(_, "S"))
       .flatMap(kept.whole(_, calls.json))
       .fold(Vector.empty)(EntityTables.badges(_, siteOf(all)))

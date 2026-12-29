@@ -6,8 +6,6 @@ import scala.util.Try
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
-import KeptEntities.Head
-
 /** What an [[EntitySource]] knows about an item or a property. */
 enum EntityAnswer:
 
@@ -23,19 +21,30 @@ enum EntityAnswer:
   /** There is no such entity. */
   case Missing
 
-/** The labels and descriptions of an entity by the codes of their languages.
+/** What pages ask of far more entities than they read whole.
   *
+  * @param labels
+  *   by the codes of their languages, as `descriptions` are
+  * @param pages
+  *   by what Wikidata calls their wikis, `ukwiki`
   * @param mergedInto
-  *   the entity whose they are, when the one asked for was merged into another
+  *   the entity whose all this is, when the one asked for was merged into another
+  * @param isThere
+  *   whether there is such an entity, or one that it was merged into. An entity merged into one
+  *   that was merged itself is not there.
   */
-final case class Terms(
+final case class Summary(
     labels: Map[String, String],
     descriptions: Map[String, String],
-    mergedInto: Option[EntityId]
+    pages: Map[String, String],
+    mergedInto: Option[EntityId],
+    isThere: Boolean
 )
 
-object Terms:
-  val Empty: Terms = Terms(Map.empty, Map.empty, None)
+object Summary:
+
+  /** That of an entity which is not there. */
+  val Missing: Summary = Summary(Map.empty, Map.empty, Map.empty, None, isThere = false)
 
 /** Where the items and properties of Wikidata come from that a page needs: a dump, a database, the
   * wiki or a map. What an implementation throws ends the expansion and passes to its caller. It is
@@ -51,16 +60,17 @@ trait EntitySource:
   /** The entities `ids`, whole. */
   def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer]
 
-  /** The labels and descriptions of `ids` in `languages`, and maybe in others, of a source that has
-    * them apart from the whole entities, which is worth having: a page asks for the names of far
-    * more entities than it reads. Those of a merged entity are of the one that it leads to;
-    * [[Terms.Empty]] is for one that is not there. For an entity that is left out, as all are
-    * unless the source says otherwise, the names are read from [[entities]].
+  /** The labels and descriptions of `ids` in `languages` and their pages on the wikis `sites`, and
+    * maybe others, of a source that has them apart from the whole entities, which is worth having:
+    * a page asks for the names of far more entities than it reads. Those of a merged entity are of
+    * the one that it leads to; [[Summary.Missing]] is for one that is not there. An entity that is
+    * left out, as all are unless the source says otherwise, is read whole from [[entities]].
     */
-  def terms(
+  def summaries(
       @unused ids: Vector[EntityId],
-      @unused languages: Vector[String]
-  ): Map[EntityId, Terms] = Map.empty
+      @unused languages: Vector[String],
+      @unused sites: Vector[String]
+  ): Map[EntityId, Summary] = Map.empty
 
   /** The item that each of `titles`, pages of the wiki `site` (`enwiki`), has; `None` for a page
     * without one. The source knows about none unless it says otherwise.
@@ -133,13 +143,16 @@ private[wikidata] object EntityJson:
     yield id -> answer
 
   /** The names of an entity in every language, and its pages. */
-  def head(json: String): Option[Head] =
+  def summary(json: String): Option[Summary] =
     for
       entity <- objectOf(json)
       _ <- entity.get("id").flatMap(_.strOpt).flatMap(EntityId.parse)
-    yield Head(
-      Terms(texts(entity, "labels", "value"), texts(entity, "descriptions", "value"), None),
-      texts(entity, "sitelinks", "title")
+    yield Summary(
+      texts(entity, "labels", "value"),
+      texts(entity, "descriptions", "value"),
+      texts(entity, "sitelinks", "title"),
+      None,
+      isThere = true
     )
 
   /** The pages of an item with their wikis. */
