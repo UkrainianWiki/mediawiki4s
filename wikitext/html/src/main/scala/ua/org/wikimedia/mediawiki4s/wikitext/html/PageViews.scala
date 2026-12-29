@@ -17,13 +17,13 @@ final private[html] class PageViews(site: ExpansionSite):
       case PageView.Contents.Box     => box.written(withLinks, page.sections)
       case PageView.Contents.Place   => withLinks
       case PageView.Contents.Nothing => ContentsBox.removed(withLinks)
-    view.wrapper
-      .filter(_.nonEmpty)
-      .fold(whole): name =>
-        val direction = Direction.of(site.general.lang)
-        val attributes = Vector(
-          Attribute("class", s"mw-content-$direction $name"),
-          Attribute("lang", site.general.lang),
-          Attribute("dir", direction)
-        )
-        s"<div${HtmlAttributes.written(attributes)}>$whole</div>"
+    view.wrapper.filter(_.nonEmpty).fold(whole)(wrapped(whole, _))
+
+  def wrapped(html: String, name: String): String =
+    val direction = Direction.of(site.general.lang)
+    val attributes = Vector(
+      Attribute("class", s"mw-content-$direction $name"),
+      Attribute("lang", site.general.lang),
+      Attribute("dir", direction)
+    )
+    s"<div${HtmlAttributes.written(attributes)}>$html</div>"

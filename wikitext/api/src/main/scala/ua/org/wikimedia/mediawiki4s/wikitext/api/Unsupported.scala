@@ -24,6 +24,12 @@ private[api] object Unsupported:
     Parameter("parse", "parsoid", Vector.empty, ParserOnly),
     Parameter("parse", "parser", Vector("parsoid"), ParserOnly),
     Parameter("parse", "generatexml", Vector.empty, "there is no parse tree"),
+    Parameter(
+      "parse",
+      "disablestylededuplication",
+      Vector.empty,
+      "a style sheet stands once in a page"
+    ),
     Parameter("parse", "useskin", Vector.empty, NoSkins),
     Parameter("parse", "prop", Vector("parsetree"), "there is no parse tree"),
     Parameter("parse", "prop", Vector("headhtml"), NoSkins),

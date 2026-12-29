@@ -26,8 +26,23 @@ object Differs:
     * holds no others.
     */
   def between(theirs: ujson.Value, ours: ujson.Value): Vector[String] =
-    val (left, right) = (partsOf(theirs), partsOf(ours))
+    val (left, right) = (partsOf(ordered(theirs)), partsOf(ordered(ours)))
     (left.keySet ++ right.keySet).toVector.sorted.filter(key => left.get(key) != right.get(key))
+
+  /** MediaWiki gives links in the order in which it finds out about the pages. */
+  private val WithoutOrder = Set("links", "templates")
+
+  private def ordered(answer: ujson.Value): ujson.Value =
+    val copy = ujson.copy(answer)
+    for
+      parse <- copy.obj.get("parse")
+      name <- WithoutOrder
+      rows <- parse.obj.get(name)
+    do
+      parse(name) = ujson.Arr.from(
+        rows.arr.sortBy(row => row.obj.get("title").orElse(row.obj.get("*")).map(_.str))
+      )
+    copy
 
   private def partsOf(answer: ujson.Value): Map[String, ujson.Value] =
     answer.obj.toMap.flatMap: (key, value) =>

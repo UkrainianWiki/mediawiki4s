@@ -22,11 +22,12 @@ abstract class AnswerCases(kind: String) extends AnyFlatSpec with Matchers:
         part <- Differs.between(one.answer, ours.json) ++
           Option.when(ours.errorCode != one.error)("code")
       yield (one, part, ours)
-    val unexpected = found.filterNot((one, part, _) => known((one.id, part)))
+    val unexpected =
+      found.filterNot((one, part, _) => known((one.id, part)) || known((one.id, "*")))
     val shown = unexpected.map: (one, part, ours) =>
       s"${one.id} $part\n  ${one.query.take(200)}\n  ${at(one.answer, part)}\n  ${at(ours.json, part)}"
     withClue(shown.mkString("\n", "\n", "\n"))(unexpected shouldBe empty)
-    val stale = known -- found.map((one, part, _) => (one.id, part))
+    val stale = known -- found.flatMap((one, part, _) => Vector((one.id, part), (one.id, "*")))
     withClue("differs.tsv has what is the same: ")(stale shouldBe empty)
 
   private def at(answer: ujson.Value, part: String): String =

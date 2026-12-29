@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlCases, PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
@@ -10,7 +10,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 final class CasesWiki(cases: ApiCases) extends ServedWiki:
 
   private val revisions = cases.pages.map: one =>
-    SavedPage(PageId(one.page), RevisionId(one.revision), PageTitle(one.title), one.text)
+    // The page of the project is saved by its canonical name.
+    val titles = cases.wiki.site.syntax.titles
+    val name = titles.parse(one.title).fold(_ => one.title, titles.format)
+    SavedPage(PageId(one.page), RevisionId(one.revision), PageTitle(name), one.text)
   private val latest = revisions.map(one => one.title -> one).toMap
 
   val site: ExpansionSite = cases.wiki.site
@@ -26,6 +29,12 @@ final class CasesWiki(cases: ApiCases) extends ServedWiki:
         texts.linked(titles)
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
         titles.flatMap(title => latest.get(title).map(title -> _.id)).toMap
+
+      /** The wiki has no file. */
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+        names.map(_ -> FileAnswer.Missing).toMap
+      override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
+        names.map(_ -> false).toMap
       override def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
         titles
           .map: title =>
@@ -42,6 +51,7 @@ final class CasesWiki(cases: ApiCases) extends ServedWiki:
 object CasesWiki:
 
   /** The API of the cases' wiki, at their time. */
-  lazy val api: WikitextApi =
-    val cases = ApiCase.saved
-    WikitextApi(CasesWiki(cases), LuaModules(), Limits.Default, () => cases.wiki.at)
+  lazy val api: WikitextApi = apiOf(CasesWiki(ApiCase.saved))
+
+  def apiOf(wiki: CasesWiki): WikitextApi =
+    WikitextApi(wiki, LuaModules(), Limits.Default, () => ApiCase.saved.wiki.at)

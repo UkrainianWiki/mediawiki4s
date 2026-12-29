@@ -39,6 +39,7 @@ final class HtmlRenderer(
 
   private val expander = Expander(site, source, limits, scripting)
 
+  private val switches = Switches(site.syntax.words)
   private val views = PageViews(expander.site)
 
   private val sheets = StyleSheets(rules.styles, StyleSheets.Most)
@@ -53,6 +54,12 @@ final class HtmlRenderer(
   /** The same, of a text that is saved or not. */
   def render(title: PageTitle, text: String, at: Instant, state: PageState): Rendered =
     rendered(title, text, at, Some(state))
+
+  /** MediaWiki's ids of the switches in `text`, one that is expanded. */
+  private[wikitext] def switchesOf(text: String): Set[String] = switches.read(text).ids
+
+  /** `html` in the `<div>` that a page has around it, of the class `name`. */
+  private[wikitext] def wrapped(html: String, name: String): String = views.wrapped(html, name)
 
   /** The HTML of `page` with what `view` asks for of all that a skin adds. */
   def viewed(page: Rendered, view: PageView): String = views.html(page, view)
@@ -84,6 +91,7 @@ final class HtmlRenderer(
       led.categories,
       led.pages,
       led.languages,
+      led.wikis,
       led.web,
       led.files,
       page.switches,

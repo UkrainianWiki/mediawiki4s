@@ -39,8 +39,6 @@ private[api] enum SectionOf:
   *   whether the text is to be shown as it would be saved (`pst`)
   * @param isOnlyTransformed
   *   whether nothing but that text is asked for (`onlypst`)
-  * @param isPreview
-  *   whether the text counts as not saved
   */
 final private[api] case class ParseAsked(
     of: PageOf,
@@ -49,10 +47,8 @@ final private[api] case class ParseAsked(
     summary: Option[String],
     isTransformed: Boolean,
     isOnlyTransformed: Boolean,
-    isPreview: Boolean,
     hasContents: Boolean,
     hasEditLinks: Boolean,
-    joinsStyles: Boolean,
     wrapper: Option[String]
 )
 
@@ -254,10 +250,8 @@ private[api] object Question:
         values.text("summary"),
         values.flag("pst"),
         values.flag("onlypst"),
-        values.flag("preview") || values.flag("sectionpreview"),
         hasContents = !values.flag("disabletoc"),
         hasEditLinks = !values.flag("disableeditsection"),
-        joinsStyles = !values.flag("disablestylededuplication"),
         values.text("wrapoutputclass").filter(_.nonEmpty)
       )
     )

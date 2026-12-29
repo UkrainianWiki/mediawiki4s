@@ -118,6 +118,8 @@ class Truth extends Maintenance {
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
         'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
+        'autocomment-top',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
         'pfunc_time_too_small', 'pfunc_timef_bad_format', 'january', 'february', 'march', 'april',
         'may_long', 'june', 'july', 'august', 'september', 'october', 'november', 'december',

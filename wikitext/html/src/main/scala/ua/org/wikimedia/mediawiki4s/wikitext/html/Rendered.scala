@@ -21,6 +21,8 @@ final class Rendered private[html] (
     val links: Vector[PageTitle],
     /** The pages in other languages that the wiki shows beside the page. */
     val languageLinks: Vector[LanguageLink],
+    /** The pages of other wikis that the page has links to, each once. */
+    val wikiLinks: Vector[WikiLink],
     /** The addresses outside the wiki, each once, as MediaWiki records them. */
     val webLinks: Vector[String],
     /** The files that the page's modules asked about and found, by the names under which they lie,
@@ -40,5 +42,8 @@ final class Rendered private[html] (
     * box and no links for editing, which are the skin's: [[HtmlRenderer.viewed]] puts them in.
     */
   val html: String = ContentsBox.without(EditLinks.removed(withPlaces))
+
+  /** Whether the page has a place for a contents box. */
+  private[wikitext] def hasContents: Boolean = withPlaces.contains(Switches.PlaceOfContents)
 
   def headings: Vector[Heading] = sections.map(one => Heading(one.level, one.line, one.anchor))

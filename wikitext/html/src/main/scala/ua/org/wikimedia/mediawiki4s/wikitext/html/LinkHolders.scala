@@ -24,6 +24,7 @@ final private[html] class LinkHolders(
   val notices: Notices = Notices(site.messages)
   private val html = LinkHtml(site, rules, titles, notices)
   private val named = mutable.LinkedHashSet.empty[PageTitle]
+  private val elsewhere = mutable.LinkedHashSet.empty[WikiLink]
   private val held = mutable.ArrayBuffer.empty[Held]
   private var isApart = false // scalafix:ok DisableSyntax.var
   private val problems = mutable.LinkedHashSet.empty[Met]
@@ -36,8 +37,9 @@ final private[html] class LinkHolders(
     held += Held(title, inside, number, isApart)
     s"<!--LINK'\" ${held.size - 1}-->"
 
-  /** Counts `title` among the pages that the page leads to, when it is one of this wiki. */
+  /** Counts `title` among the pages that the page leads to, of this wiki or of another. */
   def record(title: Title): Unit =
+    title.interwiki.foreach(prefix => elsewhere += WikiLink(prefix, title.text))
     if isHere(title) && title.text.value.nonEmpty then
       // `[[Media:A.jpg]]` leads to a file.
       val page = if title.ns == Namespace.Media then title.copy(ns = Namespace.File) else title
@@ -46,15 +48,20 @@ final private[html] class LinkHolders(
   /** What `read` gives, whose links do not count among those of the page. */
   def apart[A](read: => A): A =
     val before = named.size
+    val others = elsewhere.size
     isApart = true
     val made =
       try read
       finally isApart = false
     named.drop(before).foreach(named.remove)
+    elsewhere.drop(others).foreach(elsewhere.remove)
     made
 
   /** The pages of this wiki that the links lead to. */
   def pages: Vector[PageTitle] = named.toVector
+
+  /** The pages of other wikis that they lead to. */
+  def wikis: Vector[WikiLink] = elsewhere.toVector
 
   /** `text` with the words of each link in its place. */
   def words(text: String): String = replaced(text)(_.inside)

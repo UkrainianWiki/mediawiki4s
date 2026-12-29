@@ -2,12 +2,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Limits, Problem, Scripting}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
 
-/** Answers `action=expandtemplates` as the API of `wiki` would, without asking it: with the same
-  * names, warnings and errors as MediaWiki 1.47. A request for anything else gets an error of
-  * MediaWiki's form, and so does a parameter that is known and not supported, with the code
-  * `mediawiki4s-unsupported`; nothing fails but what `wiki` throws.
+/** Answers `action=parse` and `action=expandtemplates` as the API of `wiki` would, without asking
+  * it: with the same names, warnings and errors as MediaWiki 1.47. A request for anything else gets
+  * an error of MediaWiki's form, and so does a parameter that is known and not supported, with the
+  * code `mediawiki4s-unsupported`; nothing fails but what `wiki` throws.
   *
   * What of a page is not as MediaWiki has it is told by warnings with the code
   * `mediawiki4s-notrendered`. Use one for all requests to a wiki; several threads may.
@@ -25,7 +26,14 @@ final class WikitextApi(
 ):
 
   private val asked = AskedPages(wiki)
-  private val expansions = ExpandAnswer(asked, Expander(wiki.site, wiki.source, limits, scripting))
+  private val expander = Expander(wiki.site, wiki.source, limits, scripting)
+  private val expansions = ExpandAnswer(asked, expander)
+  private val pages = ParseAnswer(
+    wiki,
+    asked,
+    expander,
+    HtmlRenderer(wiki.site, wiki.rules, wiki.source, limits, scripting)
+  )
   private val answers = AnswerJson(wiki.site.general)
 
   /** The answer to a request with the parameters `params`, in the order in which they came. Of a
@@ -36,11 +44,11 @@ final class WikitextApi(
     val read = Question.read(params)
     val made = read.outcome.flatMap:
       case Question.Expand(asked) => expansions.of(asked, now)
-      case Question.Parse(_) => Left(ApiFailure("parse", Unsupported.Code, ApiText("Not yet.")))
+      case Question.Parse(asked)  => pages.of(asked, now)
     val warnings = made.fold(
       _ => read.warnings,
       one =>
-        read.warnings ++ one.warnings ++ read.later ++
+        read.warnings ++ inOwnLanguage(read.extras) ++ one.warnings ++ read.later ++
           AnswerJson.notRendered(one.action, one.problems)
     )
     ApiAnswer(
@@ -48,6 +56,26 @@ final class WikitextApi(
       made.left.toOption.map(_.code),
       made.fold(_ => Vector.empty, _.problems)
     )
+
+  /** Texts of the interface are here in no language but the wiki's. */
+  private def inOwnLanguage(extras: Extras): Option[ApiWarning] =
+    val own = wiki.site.general.lang
+    extras.language
+      .filterNot(asked => asked == own || asked == "content" || asked == "user")
+      .map: _ =>
+        ApiWarning(
+          Main,
+          "mediawiki4s-uselang",
+          ApiText("Texts of the interface are in the wiki's language here, $1.", own)
+        )
+
+object WikitextApi:
+
+  /** The messages of a wiki that answers show, for [[ExpansionSite.messages]]; one that is not
+    * there is in English.
+    */
+  val MessageKeys: Vector[String] =
+    (ExpansionSite.MessageKeys ++ ApiMessages.English.keys).distinct.sorted
 
 /** An answer of a [[WikitextApi]].
   *

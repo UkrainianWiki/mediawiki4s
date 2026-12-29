@@ -39,7 +39,7 @@ private[wikitext] object Anchors:
 
   /** `{{anchorencode:}}`: the place in a page of a heading that is written as `text`. */
   private[expand] def inAttribute(text: String, run: Run): String =
-    val stripped = Blanks.replaceAllIn(plain(Marks.removed(text), run.protocols), " ")
+    val stripped = Blanks.replaceAllIn(withoutMarkup(Marks.removed(text), run.protocols), " ")
     val attribute = InAttribute.in(Escaping.htmlWithApostrophe(id(read(Php.trimmed(stripped)))))
     run.protocols.withCodes(attribute)
 
@@ -68,7 +68,7 @@ private[wikitext] object Anchors:
   )
 
   /** `text` without its links, its bold and italic, and its tags (`Parser::stripSectionName`). */
-  private def plain(text: String, protocols: Protocols): String =
+  def withoutMarkup(text: String, protocols: Protocols): String =
     val withoutLinks = Link.replaceAllIn(Piped.replaceAllIn(text, "$2"), "$1")
     withoutTags(Quotes.html(protocols.withoutLinks(withoutLinks)))
 

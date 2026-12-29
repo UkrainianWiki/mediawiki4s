@@ -25,7 +25,7 @@ private[expand] object Substitution:
           frame.run.purpose == Purpose.Saving && frame.isPage
         fallback match
           case Some(default) => Replacement.Items(Frame.items(default))
-          case None          => asWritten("{{{", written, Vector.empty, "}}}")
+          case None          => asWritten("{{{", written, parameter.defaults, "}}}")
 
   private val ArgumentOmitted =
     "<!-- WARNING: argument omitted, expansion size too large -->"
