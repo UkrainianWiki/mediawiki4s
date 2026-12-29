@@ -32,7 +32,7 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
 /** A consumer's view of the published artifacts: public API only. */
@@ -214,7 +214,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
   // mediawiki4s-wikitext-html: a page made
   val files = FileRules(Map.empty, 250, FileRules.LargestDrawing, None)
-  val made = HtmlRenderer(site, PageRules(LinkRules.English, ReferenceRules.Default, files), PageSource.of(Map.empty))
+  val made = HtmlRenderer(site, PageRules(LinkRules.English, ReferenceRules.Default, files, StyleRules.Default), PageSource.of(Map.empty))
     .render(PageTitle("Example page"), "'''a''' {{SITENAME}}", Instant.EPOCH)
   require(made.html.contains("<b>a</b> Example"), s"wikitext-html: ${made.html}")
 

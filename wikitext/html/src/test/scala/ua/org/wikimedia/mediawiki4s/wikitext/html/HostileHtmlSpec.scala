@@ -11,7 +11,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
 class HostileHtmlSpec extends AnyFlatSpec with Matchers:
 
   private def html(text: String): String =
-    HtmlCases.saved.ours(PageCase("", "Приклад", text, Map.empty), hasMagicLinks = true).html
+    HtmlCases.saved
+      .ours(PageCase("", "Приклад", text, HostilePages.Sheets), hasMagicLinks = true)
+      .html
 
   "The check" should "find what must not be there" in {
     for bad <- Vector(
@@ -28,6 +30,10 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
         "<b style=\"background:u\\rl(a)\">b</b>",
         "<b a=b>c</b>",
         "a < b",
+        "<style>a{}</style>",
+        "<style data-mw-deduplicate=\"TemplateStyles:r1\">a{}</script></style>",
+        "<style data-mw-deduplicate=\"TemplateStyles:r1\">a{background:url(\"//a.b\")}</style>",
+        "<link rel=\"stylesheet\" href=\"mw-data:TemplateStyles:r1\" />",
         "<b title=\"a\"b\">c</b>",
         "<b>a",
         "<b><i>a</b></i>",
@@ -40,6 +46,15 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
   "No page" should "have a tag, an attribute or an address that the filter does not allow" in {
     for text <- HostilePages.texts(seed = 9L, count = 10_000) do
       withClue(s"$text\n")(HtmlCheck.faults(html(text)) shouldBe empty)
+  }
+
+  "No page of styles, footnotes and pictures" should "have one either" in {
+    // MediaWiki does not close a heading of wikitext in one of HTML rightly, and ours is the same.
+    val pages = RandomPages.styles(seed = 11L, count = 2_000)
+    for page <- pages if !page.text.contains("<h") do
+      withClue(s"${page.text}\n"):
+        val made = HtmlCases.styles.ours(page, hasMagicLinks = true).html
+        HtmlCheck.faults(made) shouldBe empty
   }
 
   "The name of an attribute of #tag" should "be a name, whatever stands in it" in {

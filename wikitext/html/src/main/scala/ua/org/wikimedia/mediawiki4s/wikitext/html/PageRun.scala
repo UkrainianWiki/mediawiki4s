@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.TemplateStyles
 import ua.org.wikimedia.mediawiki4s.wikitext.html.tidy.{Repaired, Tidy}
 
 /** Makes the HTML of one expanded page, which had `length` characters, step by step in MediaWiki's
@@ -33,16 +34,18 @@ final private[html] class PageRun(
 
   private lazy val (linked: String, unknown: Vector[Met]) =
     val whole = body.anchored.text + steps.htmlOf(tags.atEnd)
-    steps.holders.filled(Blocks.read(steps.aside.general(whole)))
+    val aside = steps.aside
+    // The words of links come last, so what a <pre> in them holds is put back once more.
+    steps.holders.filled(Blocks.read(aside.general(whole))): text =>
+      aside.nowiki(aside.general(aside.nowiki(text)))
 
   private lazy val repaired: Repaired =
-    // The words of links came last, so what a <pre> in them holds is put back once more.
-    val aside = steps.aside
-    Tidy.repaired(aside.nowiki(aside.general(aside.nowiki(linked))), FrenchSpaces.armoured)
+    Tidy.repaired(linked, FrenchSpaces.armoured)
 
   /** The page without a contents box. */
   lazy val html: String =
-    HeadingTags.read(repaired.html).replace(Switches.PlaceOfContents, "")
+    val whole = HeadingTags.read(TemplateStyles.withoutRepeated(repaired.html))
+    whole.replace(Switches.PlaceOfContents, "")
 
   /** What is not as MediaWiki has it in the page once it is expanded. */
   lazy val problems: Vector[Problem] =

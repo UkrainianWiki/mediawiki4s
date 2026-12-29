@@ -25,6 +25,7 @@ final private[html] class LinkHolders(
   private val html = LinkHtml(site, rules, titles, notices)
   private val named = mutable.LinkedHashSet.empty[PageTitle]
   private val held = mutable.ArrayBuffer.empty[Held]
+  private var isApart = false // scalafix:ok DisableSyntax.var
   private val problems = mutable.LinkedHashSet.empty[Met]
   private val asked = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
@@ -32,7 +33,7 @@ final private[html] class LinkHolders(
   /** What stands for a link to `title` with `inside` in it, the page's one of number `number`. */
   def add(title: Title, inside: String, number: Int): String =
     record(title)
-    held += Held(title, inside, number)
+    held += Held(title, inside, number, isApart)
     s"<!--LINK'\" ${held.size - 1}-->"
 
   /** Counts `title` among the pages that the page leads to, when it is one of this wiki. */
@@ -42,22 +43,44 @@ final private[html] class LinkHolders(
       val page = if title.ns == Namespace.Media then title.copy(ns = Namespace.File) else title
       named += titles.pageTitle(page): Unit
 
+  /** What `read` gives, whose links do not count among those of the page. */
+  def apart[A](read: => A): A =
+    val before = named.size
+    isApart = true
+    val made =
+      try read
+      finally isApart = false
+    named.drop(before).foreach(named.remove)
+    made
+
   /** The pages of this wiki that the links lead to. */
   def pages: Vector[PageTitle] = named.toVector
 
   /** `text` with the words of each link in its place. */
   def words(text: String): String = replaced(text)(_.inside)
 
-  /** `text` with its links, and what could not be told of them. */
-  def filled(text: String): (String, Vector[Met]) =
-    if held.isEmpty then (text, Vector.empty)
+  /** `text` for an attribute, where a link is no more than its words. `putBack` puts in what is
+    * kept aside, of which MediaWiki leaves the links out, but for those of a text that it parses
+    * apart from the page.
+    */
+  def wordsWith(text: String)(putBack: String => String): String =
+    replaced(putBack(words(text))): link =>
+      if link.isApart then link.inside else ""
+
+  /** `text` with its links and with what `putBack` puts in, and what could not be told of them. A
+    * link that comes back so is one only when its text was parsed apart from the page.
+    */
+  def filled(text: String)(putBack: String => String): (String, Vector[Met]) =
+    if held.isEmpty then (putBack(text), Vector.empty)
     else
       val known = Known.ask()
-      val written = replaced(text): link =>
+      def written(link: Held): String =
         link.title.interwiki match
           case Some(prefix) => html.toWiki(prefix, link.title, link.inside)
           case None         => html.toPage(link.title, link.inside, known.look(link))
-      (written, problems.toVector)
+      val whole = replaced(putBack(replaced(text)(written))): link =>
+        if link.isApart then written(link) else ""
+      (whole, problems.toVector)
 
   /** `used` and what the source was asked for the links. */
   def withUsed(used: Used): Used =
@@ -140,7 +163,7 @@ final private[html] class LinkHolders(
 
 private[html] object LinkHolders:
 
-  final private case class Held(title: Title, inside: String, number: Int)
+  final private case class Held(title: Title, inside: String, number: Int, isApart: Boolean)
 
   private val Start = "<!--LINK'\" "
   private val Holder = Pattern.compile(s"$Start([0-9]++)-->")

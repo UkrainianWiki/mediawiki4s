@@ -6,13 +6,18 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery
+import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
-  * extension Cite does, and its galleries. What it makes is wikitext again, which [[PageRun]] turns
-  * into HTML.
+  * extension Cite does, its galleries and the styles of its templates. What it makes is wikitext
+  * again, which [[PageRun]] turns into HTML.
   */
-final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: ReferenceRules)
-    extends TagsOfPage:
+final private[html] class PageTags(
+    page: TagPage,
+    site: ExpansionSite,
+    rules: ReferenceRules,
+    sheets: StyleSheets
+) extends TagsOfPage:
 
   private val core = CoreTags(
     AttributeFilter(site.syntax.words.protocols),
@@ -21,6 +26,7 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
   )
   private val texts = ReferenceTexts(page, site)
   private val titles = Titles(site.syntax.titles)
+  private val styles = TemplateStyles(page, titles, sheets)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
 
   /** What stands for each tag in the page. */
@@ -51,10 +57,12 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
 
   def undo(): () => Unit =
     val (known, read, printed) = (state, results.size, prints.size)
+    val forgetStyles = styles.undo()
     () =>
       state = known
       results.cutTo(read)
       prints.cutTo(printed)
+      forgetStyles()
 
   def read(tag: Tag): Boolean = Attributes.lowered(tag.name) match
     case Ref =>
@@ -75,7 +83,21 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
       state = state.copy(made = state.made :+ gallery)
       results.put(tag, Vector(Part.Of(gallery)))
       false
+    case Styles =>
+      results.put(tag, styled(tag))
+      false
     case _ => false
+
+  private def styled(tag: Tag): Vector[Part] = styles.read(tag) match
+    case TemplateStyles.Shown.Style(opening, css) =>
+      Vector(Part.Html(s"$opening${page.aside(css)}</style>"))
+    case TemplateStyles.Shown.Error(message) =>
+      // MediaWiki parses the message apart from the page, whose links have none of its.
+      val inside = passage(TagText.of(tag, message), isOfPage = false)
+      Vector(Part.Html("<strong class=\"error\">"), inside, Part.Html("</strong>"))
+    case TemplateStyles.Shown.NotKnown(title) =>
+      page.tell(Problem.Kind.PageNotKnown(title))
+      Vector.empty
 
   /** Shows a tag that stands in another one of Cite, where it means nothing. */
   private def asText(tag: Tag, written: String): Boolean =
@@ -168,10 +190,11 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
         Vector(Part.Html(opening), inside, Part.Html(closing))
 
   /** Expands `text`, whose HTML is made later. */
-  private def passage(text: TagText, isShown: Boolean = true): Part = Part.Of(made(text, isShown))
+  private def passage(text: TagText, isShown: Boolean = true, isOfPage: Boolean = true): Part =
+    Part.Of(made(text, isShown, isOfPage))
 
-  private def made(text: TagText, isShown: Boolean = true): Passage =
-    val one = Passage(page.expanded(text.text, text.tagAt), isShown)
+  private def made(text: TagText, isShown: Boolean = true, isOfPage: Boolean = true): Passage =
+    val one = Passage(page.expanded(text.text, text.tagAt), isShown, isOfPage)
     state = state.copy(made = state.made :+ one)
     one
 
@@ -192,8 +215,8 @@ final private[html] class PageTags(page: TagPage, site: ExpansionSite, rules: Re
           before ++ part.fold(TextPrint.of, printOf(_, _))
 
   private def printOf(mark: String, held: Marks.Held): TextPrint = held match
-    case Marks.Held.OfItem(html) => kept(html)(TextPrint.of(html))
-    case Marks.Held.OfTag(tag) if Attributes.lowered(tag.name) == Shown =>
+    case Marks.Held.OfItem(html, _) => kept(html)(TextPrint.of(html))
+    case Marks.Held.OfTag(tag) if BySource(Attributes.lowered(tag.name)) =>
       kept(tag)(TextPrint.of(page.source(tag)))
     case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)
     case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
@@ -221,15 +244,25 @@ private[html] object PageTags:
   private val Ref = "ref"
   private val List = "references"
   private val Shown = "gallery"
+  private val Styles = "templatestyles"
+
+  /** Tags that show the same when they are written so. */
+  private val BySource = Set(Shown, Styles)
 
   /** Whether the tag `name` is read here. */
-  def isRead(name: String): Boolean = name == Ref || name == List || name == Shown
+  def isRead(name: String): Boolean = name == Ref || name == List || BySource(name)
 
   /** What a tag has made, read after what was made before it. */
   type Made = Passage | Gallery
 
-  /** A text. One that is not shown still counts for its links. */
-  final class Passage(val expanded: TagPage.Expanded, val isShown: Boolean)
+  /** A text. One that is not shown still counts for its links, and one that is not of the page, a
+    * message, does not.
+    */
+  final class Passage(
+      val expanded: TagPage.Expanded,
+      val isShown: Boolean,
+      val isOfPage: Boolean
+  )
 
   /** A part of what stands for a tag. */
   enum Part:

@@ -86,7 +86,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - The class `mw-scribunto-error-…` of a notice is MediaWiki's only for an error without a place in a module: else MediaWiki makes it of the whole trace. So
   two notices with the same words may be the same text here and not there, which a page that compares them (`{{#ifeq:}}`) shows.
 - MediaWiki numbers the marks of tags (`UNIQ…QINU`) of a page with modules from 1, here from 0. Only a module that takes a mark apart shows it.
-- A module and data on a page of JSON are known by the page's name, as MediaWiki knows them by default; a page whose content model was changed by hand is
+- A module, a style sheet (`Module:A/styles.css`, as a wiki with TemplateStyles has it) and data on a page of JSON are known by the page's name, as MediaWiki knows them by default; a page whose content model was changed by hand is
   read by its name here too.
 - A **text that a module gives** loses what is not UTF-8, as there: half a letter of `string.sub` becomes U+FFFD.
 

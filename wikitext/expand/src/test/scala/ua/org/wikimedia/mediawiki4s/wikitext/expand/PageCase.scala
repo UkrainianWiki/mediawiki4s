@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import scala.collection.immutable.VectorMap
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
@@ -18,7 +18,9 @@ final case class PageCase(
     files: Map[FileName, FileFacts] = Map.empty
 ):
 
-  /** Its pages, which have their numbers in their order, as `Truth.php` gives them. */
+  /** Its pages, which have their numbers and those of their revisions in their order, as
+    * `Truth.php` gives them.
+    */
   def source: PageSource = sourceOf(PageSource.of(_))
 
   /** The same, which knows the redirects of a wiki with `syntax`. */
@@ -29,7 +31,14 @@ final case class PageCase(
     val numbers = texts.keys.zipWithIndex.map((title, n) => title -> PageId(n + 1L)).toMap
     val source = make(texts)
     new PageSource:
-      export source.{exist, pages}
+      export source.exist
+      override def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+        source
+          .pages(titles)
+          .map:
+            case (title, PageAnswer.Found(text, _)) =>
+              title -> PageAnswer.Found(text, numbers.get(title).map(id => RevisionId(id.value)))
+            case other => other
       override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
         source.linked(titles)
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =

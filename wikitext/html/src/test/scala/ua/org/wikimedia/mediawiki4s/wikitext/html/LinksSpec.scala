@@ -39,7 +39,11 @@ class LinksSpec extends AnyFlatSpec with Matchers:
       source: PageSource = Knowing(),
       site: ExpansionSite = wiki.site
   ): Rendered =
-    HtmlRenderer(site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), source)
+    HtmlRenderer(
+      site,
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+      source
+    )
       .render(PageTitle("Приклад"), text, wiki.at)
 
   private def kinds(page: Rendered): Vector[Problem.Kind] = page.problems.map(_.kind)
@@ -150,7 +154,11 @@ class LinksSpec extends AnyFlatSpec with Matchers:
   "An ISBN" should "lead to the wiki's page of sources of books, by its English name" in {
     val rules = wiki.links.copy(magicLinks = Set("ISBN"))
     val page =
-      HtmlRenderer(wiki.site, PageRules(rules, ReferenceRules.Default, HtmlCases.Files), Knowing())
+      HtmlRenderer(
+        wiki.site,
+        PageRules(rules, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+        Knowing()
+      )
         .render(PageTitle("Приклад"), "ISBN 0-306&nbsp;40615x a", wiki.at)
     page.html should include("BookSources/030640615X\" class=\"internal mw-magiclink-isbn\">")
     page.html should include(">ISBN 0-306 40615x</a> a")
@@ -158,7 +166,11 @@ class LinksSpec extends AnyFlatSpec with Matchers:
 
   "A wiki that lets search engines follow its links" should "write no rel" in {
     def html(rules: LinkRules) =
-      HtmlRenderer(wiki.site, PageRules(rules, ReferenceRules.Default, HtmlCases.Files), Knowing())
+      HtmlRenderer(
+        wiki.site,
+        PageRules(rules, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+        Knowing()
+      )
         .render(PageTitle("Приклад"), "[http://example.org a]", wiki.at)
         .html
     html(wiki.links.copy(noFollow = false)) should not include "rel="

@@ -15,6 +15,13 @@ final private[html] class PageFiles(source: PageSource, titles: Titles):
   /** The files that the page shows or leads to, each once, a redirect before its target. */
   def shown: Vector[FileName] = met.toVector
 
+  /** What `read` gives, whose files do not count among those of the page. */
+  def apart[A](read: => A): A =
+    val before = met.size
+    val made = read
+    met.drop(before).foreach(met.remove)
+    made
+
   /** Asks about `names` in one question. */
   def ask(names: Vector[FileName]): Unit =
     val unknown = names.distinct.filterNot(answers.contains)

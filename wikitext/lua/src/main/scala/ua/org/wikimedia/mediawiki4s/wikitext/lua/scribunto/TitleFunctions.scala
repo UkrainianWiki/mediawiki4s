@@ -208,11 +208,11 @@ private[lua] final class TitleFunctions(
     val isOfInterface = title.ns == Namespace.MediaWiki ||
       title.ns == Namespace.User && name.contains('/')
     if title.interwiki.isDefined then Wikitext
+    else if pages.isStyles(title) then "sanitized-css"
     else if pages.isModule(title) then Module
     else if pages.isJson(title) then "json"
     else if isOfInterface && name.endsWith(".css") then Css
     else if isOfInterface && name.endsWith(".js") then Script
-    else if title.ns == Namespace.Template && name.endsWith(".css") then "sanitized-css"
     else Wikitext
 
   // Files, addresses and many titles at once

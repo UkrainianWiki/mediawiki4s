@@ -5,6 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.Siblings
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.StyleSheets
 
 /** Makes the HTML of a wiki's pages as MediaWiki 1.47 does, without the wiki: the templates and
   * what is known of the pages behind links come from `source`. No page makes it fail: what is not
@@ -38,12 +39,14 @@ final class HtmlRenderer(
 
   private val expander = Expander(site, source, limits, scripting)
 
+  private val sheets = StyleSheets(rules.styles, StyleSheets.Most)
+
   /** The HTML of `text`, the wikitext of the page `title`, as it is at the time `at`. */
   def render(title: PageTitle, text: String, at: Instant): Rendered =
     val written = text.replace("\u0000", "")
     val name = PageTitle(Siblings.readFrom(title.value))
     val (expansion, tags) =
-      expander.expand(name, written, at, PageTags(_, expander.site, rules.references))
+      expander.expand(name, written, at, PageTags(_, expander.site, rules.references, sheets))
     val page = PageRun(expander.site, rules, source, limits, name, expansion, tags, written.length)
     val led = page.links
     Rendered(

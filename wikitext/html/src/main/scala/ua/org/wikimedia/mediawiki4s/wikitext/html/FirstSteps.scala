@@ -107,7 +107,7 @@ final private[html] class FirstSteps(
     // That one of them forbids a contents box, or has the place for it, is not forgotten.
     val switches = before.flatMap(_.switches).filter(OfContents).toSet
     val first = before.lastOption.fold(0)(_.end)
-    read(expansion.marked, expansion.pieces, first, own => own ++ switches, isShown = true)
+    readText(expansion.marked, expansion.pieces, first, own => own ++ switches, isShown = true)
 
   /** Reads `all` in their order, since what stands for a tag in one was made before, and gives the
     * texts among them.
@@ -118,7 +118,9 @@ final private[html] class FirstSteps(
         case passage: Passage =>
           val from = before.lastOption.fold(first)(_.end)
           val whole = passage.expanded
-          val one = read(whole.text, whole.pieces, from, _ => WithoutContents, passage.isShown)
+          def read() =
+            readText(whole.text, whole.pieces, from, _ => WithoutContents, passage.isShown)
+          val one = if passage.isOfPage then read() else holders.apart(files.apart(read()))
           htmlOfMade.put(passage, one.anchored.text): Unit
           before :+ one
         case gallery: Gallery =>
@@ -128,7 +130,7 @@ final private[html] class FirstSteps(
           before
 
   /** `ofHeadings` gives the switches by which the contents box goes, by those of the text. */
-  private def read(
+  private def readText(
       text: String,
       parts: Vector[Piece],
       first: Int,
@@ -142,7 +144,7 @@ final private[html] class FirstSteps(
     val linked = Quotes.inLines(internal.read(withHeadings, first))
     val whole = free.read(Protocols.bare(external.read(linked)))
     val anchored =
-      HeadingAnchors(ofHeadings(switched.ids), inside => aside.all(holders.words(inside)))
+      HeadingAnchors(ofHeadings(switched.ids), holders.wordsWith(_)(aside.all))
         .read(whole)
     HalfParsed(places, switched.ids, withHeadings, anchored, first, isShown)
 

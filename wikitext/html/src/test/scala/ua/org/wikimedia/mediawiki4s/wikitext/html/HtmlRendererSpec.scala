@@ -38,7 +38,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   private def render(text: String, limits: Limits = Limits.Default): Rendered =
     HtmlRenderer(
       wiki.site,
-      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
       Source,
       limits
     )
@@ -144,7 +144,11 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       Map(PageTitle("Шаблон:Twice") -> "{{#tag:gallery|A.jpg{{!}}{{{1}}}{{{1}}}}}")
     )
     val renderer =
-      HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), pages)
+      HtmlRenderer(
+        wiki.site,
+        PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+        pages
+      )
     Soon.within(20.seconds)(renderer.render(Title, deep, wiki.at).problems.size) should be > 0
   }
 
@@ -155,7 +159,11 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       Map(PageTitle("Шаблон:Twice") -> "{{#tag:pre|{{{1}}}{{{1}}}}}")
     )
     val renderer =
-      HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), pages)
+      HtmlRenderer(
+        wiki.site,
+        PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+        pages
+      )
     Soon.within(20.seconds)(renderer.render(Title, deep, wiki.at).problems.size) should be > 0
   }
 
@@ -186,7 +194,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
       Map(PageTitle("Шаблон:T13") -> "a" * 1000)
     val renderer = HtmlRenderer(
       wiki.site,
-      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
       PageSource.of(pages),
       Limits.Large
     )
@@ -213,7 +221,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     val source = PageSource.of(Map.empty)
     val used = HtmlRenderer(
       wiki.site,
-      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
       source
     )
       .render(Title, "[[:Файл:D.jpg]]", wiki.at)
@@ -251,7 +259,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     val page =
       HtmlRenderer(
         message,
-        PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files),
+        PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
         PageSource.of(Map.empty)
       )
         .render(Title, "[[a]]<nowiki><b></nowiki>", wiki.at)
@@ -259,7 +267,11 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   "A title that no page can have" should "still give a page" in {
-    HtmlRenderer(wiki.site, PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files), Source)
+    HtmlRenderer(
+      wiki.site,
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+      Source
+    )
       .render(PageTitle("[<b>"), "{{PAGENAME}} [[/a]]", wiki.at)
       .html should startWith("<p>")
   }

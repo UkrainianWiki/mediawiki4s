@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.TagsOfPageSpec.Held
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
+import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.StyleSheets
 
 /** What the saved pages of footnotes do not show: what is told of a page, and long and hostile
   * ones.
@@ -71,7 +72,8 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
 
   "A footnote in parts" should "be told as a problem where the wiki has them" in {
     val one = PageCase("", "Приклад", "<ref name=a>b</ref><ref name=a details='p. 5'/>", Map.empty)
-    def of(rules: ReferenceRules) = HtmlCases.footnotes.ours(one, hasMagicLinks = false, rules)
+    def of(rules: ReferenceRules) =
+      HtmlCases.footnotes.ours(one, hasMagicLinks = false, rules, StyleRules.Default)
     of(ReferenceRules.Wikimedia).problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("ref"))
     of(ReferenceRules.Wikimedia).html should not include "mw-ext-cite-error"
     of(ReferenceRules.Default).problems shouldBe empty
@@ -83,7 +85,8 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       "<ref>a</ref>{{#tag:ref|<nowiki>b</nowiki>|name=c}}{{#tag:ref|<nowiki>d</nowiki>|name=c}}"
     val template = s"$lost{{NUMBEROFARTICLES}}"
     val saved = HtmlCases.footnotes.wiki
-    val held = Held(PageTags(_, saved.site, ReferenceRules.Default))
+    val held =
+      Held(PageTags(_, saved.site, ReferenceRules.Default, StyleSheets(StyleRules.Default, 1)))
     val source = PageCase("", "Приклад", "", Map("Шаблон:G" -> template)).source(saved.site.syntax)
     Expander(saved.site, source, Limits.Default, Scripting.None)
       .expand(PageTitle("Приклад"), "{{G}}" * 50 + "<ref>e</ref>", saved.at, held.begin): Unit
@@ -99,7 +102,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val made = PageCase("", "Приклад", text, Map("Шаблон:G" -> "<ref>a</ref>{{NUMBEROFARTICLES}}"))
     val page = HtmlRenderer(
       site,
-      PageRules(saved.links, ReferenceRules.Default, HtmlCases.Files),
+      PageRules(saved.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
       made.source(site.syntax)
     ).render(PageTitle("Приклад"), text, saved.at)
     page.problems.map(_.kind) should contain(Problem.Kind.MessageNotKnown(key))

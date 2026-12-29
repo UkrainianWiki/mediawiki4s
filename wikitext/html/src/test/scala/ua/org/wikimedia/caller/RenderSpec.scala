@@ -9,7 +9,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{
   HtmlCases,
   HtmlRenderer,
   PageRules,
-  ReferenceRules
+  ReferenceRules,
+  StyleRules
 }
 
 /** Renders a page as a user of the library does, who sees only what is public. */
@@ -20,7 +21,7 @@ class RenderSpec extends AnyFlatSpec with Matchers:
     val pages = PageSource.of(Map(PageTitle("Шаблон:A") -> "'''{{{1}}}''' [[B]]"))
     val page = HtmlRenderer(
       answers.site,
-      PageRules(answers.links, ReferenceRules.Default, HtmlCases.Files),
+      PageRules(answers.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
       pages
     )
       .render(

@@ -27,11 +27,16 @@
 //            "repository":"local"|"shared"}, "languages" those of a drawing, "name" that of the
 //            file to which a redirect of this name leads; "shown" of the answer has the files that
 //            the page uses
+//   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
+//            for one that it refuses whole, and what it finds wrong, each the key of its message
+//            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
+use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\FileRepo\RepoGroup;
@@ -47,6 +52,7 @@ use MediaWiki\Request\FauxRequest;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
+use Wikimedia\Message\MessageParam;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
 
@@ -105,11 +111,53 @@ class Truth extends Maintenance {
         'cite_link_label_group-lower-alpha', 'cite_link_label_group-upper-alpha',
         'cite_link_label_group-decimal', 'cite_link_label_group-lower-roman',
         'cite_link_label_group-upper-roman', 'cite_link_label_group-lower-greek',
+        'templatestyles-missing-src', 'templatestyles-invalid-src',
+        'templatestyles-invalid-wrapper', 'templatestyles-bad-src-missing',
+        'templatestyles-bad-src', 'templatestyles-errorcomment', 'templatestyles-size-exceeded',
+        'templatestyles-tag-injection', 'templatestyles-error-at-rule-block-not-allowed',
+        'templatestyles-error-at-rule-block-required', 'templatestyles-error-bad-character-in-url',
+        'templatestyles-error-bad-escape', 'templatestyles-error-bad-value-for-property',
+        'templatestyles-error-expected-at-rule', 'templatestyles-error-expected-colon',
+        'templatestyles-error-expected-declaration',
+        'templatestyles-error-expected-declaration-list', 'templatestyles-error-expected-eof',
+        'templatestyles-error-expected-ident', 'templatestyles-error-expected-page-margin-at-rule',
+        'templatestyles-error-expected-qualified-rule', 'templatestyles-error-expected-stylesheet',
+        'templatestyles-error-invalid-font-face-at-rule',
+        'templatestyles-error-invalid-font-feature-value',
+        'templatestyles-error-invalid-font-feature-value-declaration',
+        'templatestyles-error-invalid-font-feature-values-font-list',
+        'templatestyles-error-invalid-import-value', 'templatestyles-error-invalid-keyframe-name',
+        'templatestyles-error-invalid-media-query', 'templatestyles-error-invalid-namespace-value',
+        'templatestyles-error-invalid-page-margin-at-rule',
+        'templatestyles-error-invalid-page-rule-content',
+        'templatestyles-error-invalid-page-selector', 'templatestyles-error-invalid-selector-list',
+        'templatestyles-error-invalid-supports-condition', 'templatestyles-error-misordered-rule',
+        'templatestyles-error-missing-font-feature-values-font-list',
+        'templatestyles-error-missing-import-source', 'templatestyles-error-missing-keyframe-name',
+        'templatestyles-error-missing-namespace-value',
+        'templatestyles-error-missing-selector-list',
+        'templatestyles-error-missing-supports-condition',
+        'templatestyles-error-missing-value-for-property', 'templatestyles-error-newline-in-string',
+        'templatestyles-error-recursion-depth-exceeded', 'templatestyles-error-unclosed-comment',
+        'templatestyles-error-unclosed-string', 'templatestyles-error-unclosed-url',
+        'templatestyles-error-unexpected-eof', 'templatestyles-error-unexpected-eof-in-block',
+        'templatestyles-error-unexpected-eof-in-function',
+        'templatestyles-error-unexpected-eof-in-rule',
+        'templatestyles-error-unexpected-token-in-declaration-list',
+        'templatestyles-error-unrecognized-property', 'templatestyles-error-unrecognized-rule',
+        'content-model-sanitized-css', 'content-model-wikitext', 'size-kilobytes',
     ];
     // The steps of the parser that `passes` runs, with `blocks` and `rules`.
     private const PASSES = [
         'tables' => 'handleTables', 'switches' => 'handleDoubleUnderscore',
         'quotes' => 'handleAllQuotes', 'headings' => 'handleHeadings',
+    ];
+    // $wgTemplateStylesAllowedUrls of Wikimedia's wikis, without the kinds that allow nothing.
+    private const WIKIMEDIA_STYLE_URLS = [
+        'audio' => ['<^(?:https:)?//(?:upload|thumb)\\.wikimedia\\.org/wikipedia/commons/(?:(?:thumb/)?[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*))?>'],
+        'image' => ['<^(?:https:)?//(?:upload|thumb)\\.wikimedia\\.org/wikipedia/commons/(?:(?:thumb/)?[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*))?>'],
+        'svg' => ['<^(?:https:)?//upload\\.wikimedia\\.org/wikipedia/commons/[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*\\.svg)(?:[?#]|$)>'],
+        'namespace' => ['<.>'],
     ];
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.
@@ -128,6 +176,8 @@ class Truth extends Maintenance {
         $mode = getenv('MODE');
         if ($mode === 'version') {
             $this->write(MW_VERSION);
+        } elseif ($mode === 'css') {
+            $this->read($mode);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
@@ -183,6 +233,10 @@ class Truth extends Maintenance {
                 continue;
             }
             $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
+            if ($mode === 'css') {
+                $this->write($this->json(array_replace($case, $this->styles($case))));
+                continue;
+            }
             if ($mode === 'passes') {
                 $given = $this->pass($case['pass'], $case['text']);
                 $this->write($this->json(['id' => $case['id'], 'pass' => $case['pass'],
@@ -229,6 +283,37 @@ class Truth extends Maintenance {
                     + $this->links($text, $tracking)));
             }
         }
+    }
+
+    // The addresses are chosen once in a process, so a line of the other kind has a new matcher.
+    private function useStyleUrls($isWikimedia) {
+        global $wgTemplateStylesAllowedUrls;
+        static $standard = null;
+        $standard ??= $wgTemplateStylesAllowedUrls;
+        $urls = $isWikimedia ? self::WIKIMEDIA_STYLE_URLS : $standard;
+        if ($urls !== $wgTemplateStylesAllowedUrls) {
+            $wgTemplateStylesAllowedUrls = $urls;
+            $hooks = new ReflectionClass(TemplateStylesHooks::class);
+            $hooks->setStaticPropertyValue('matcherFactory', null);
+            $hooks->setStaticPropertyValue('sanitizers', []);
+        }
+    }
+
+    private function styles($case) {
+        $this->useStyleUrls(!empty($case['wikimedia']));
+        $handler = MediaWikiServices::getInstance()->getContentHandlerFactory()
+            ->getContentHandler('sanitized-css');
+        try {
+            $status = $handler->sanitize(new TemplateStylesContent($case['css']));
+        } catch (InvalidArgumentException | UnexpectedValueException $thrown) {
+            // The page cannot be viewed then.
+            return ['filtered' => null, 'errors' => [['thrown', $thrown->getMessage()]]];
+        }
+        $errors = array_map(static fn($found) => [$found->getKey(), ...array_map(
+            static fn($value) => $value instanceof MessageParam ? $value->getValue() : $value,
+            $found->getParams()
+        )], $status->getMessages());
+        return ['filtered' => $status->isOK() ? $status->getValue() : null, 'errors' => $errors];
     }
 
     private function tree($text, $flag = 0) {
@@ -380,6 +465,10 @@ class Truth extends Maintenance {
             $options->setOption($kind, $case['magicLinks'] ?? false);
         }
         $GLOBALS['wgCiteResponsiveReferences'] = !($case['wikimedia'] ?? false);
+        $this->useStyleUrls($case['wikimedia'] ?? false);
+        // Each page has a wiki of its own, whose revisions have the same numbers.
+        $styles = MediaWikiServices::getInstance()->get('TemplateStyles.ContentProvider');
+        (new ReflectionProperty($styles, 'cache'))->getValue($styles)->clear();
         $output = $this->parser->parse($case['text'], $title, $options);
         $headings = [];
         foreach ($output->getTOCData()?->getSections() ?? [] as $one) {

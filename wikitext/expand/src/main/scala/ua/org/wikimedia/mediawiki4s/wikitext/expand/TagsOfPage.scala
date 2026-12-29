@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import ua.org.wikimedia.mediawiki4s.title.Title
 import ua.org.wikimedia.mediawiki4s.wikitext.Wikitext
 
 /** What is told of each tag of a page at the moment at which MediaWiki would run its extension, so
@@ -60,14 +61,31 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   /** `text` with what `put` gives in place of the mark of each tag; without that the mark stays. */
   def unmarked(text: String)(put: Tag => Option[String]): String =
     run.marks.replaced(text):
-      case Marks.Held.OfTag(tag)   => put(tag)
-      case Marks.Held.OfItem(html) => Some(html)
+      case Marks.Held.OfTag(tag)      => put(tag)
+      case Marks.Held.OfItem(html, _) => Some(html)
 
   /** `text` cut at its marks: what stands between them, and each mark with what it stands for. */
   def partsOf(text: String): Vector[Either[String, (String, Marks.Held)]] = run.marks.partsOf(text)
 
+  /** A mark that stands for `html`, which no step of the page reads. */
+  def aside(html: String): String = run.marks.lastItem(html)
+
+  /** How many bytes all tags of the page together may have. */
+  def mostBytes: Long = run.limits.unstripBytes
+
+  /** What stands for a tag that is too much with those before it, told as a problem too. */
+  def tooMuch(): String = run.marks.tooLong
+
   /** Tells `kind` of the call or the tag that is read now. */
   def tell(kind: Problem.Kind): Unit = run.note(kind)
+
+  /** What is known of the page `title`, which counts for what the page was made of; `None` when the
+    * source does not know about it.
+    */
+  def source(title: Title): Option[PageAnswer] = run.pages.answer(title)
+
+  /** `text` so that a page shows it as it is. */
+  def escaped(text: String): String = run.escaped(text)
 
   /** `tag` as a page writes it. */
   def source(tag: Tag): String = run.marks.source(tag)

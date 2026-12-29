@@ -141,9 +141,27 @@ object HostilePages:
     "<link itemprop=\"a\" href=\"javascript:a\">",
     "<b itemid=\"javascript:a\">",
     "<blockquote cite=\"javascript:a\">",
-    "<b itemscope itemtype=a>"
+    "<b itemscope itemtype=a>",
+    "<templatestyles src=\"S/a.css\"/>",
+    "<templatestyles src=\"S/b.css\"/>",
+    "<templatestyles src=\"S/c.css\" wrapper='[a=\"</style><script>\"]'/>",
+    "<templatestyles src=\"S/c.css\" wrapper=\"&lt;/style&gt;\"/>",
+    "<templatestyles src='\"><script>.css'/>",
+    "<templatestyles src=\"S/a.css\" onclick=a>",
+    "</templatestyles>",
+    "{{#tag:templatestyles|<script>|src=S/b.css|wrapper=[a='\"><b>']}}",
+    "<style data-mw-deduplicate=\"a\">",
+    "<style data-mw-deduplicate=\"TemplateStyles:r1\">",
+    "&lt;style data-mw-deduplicate=\""
   )
   // format: on
+
+  /** Style sheets that such a page has. */
+  val Sheets: Map[String, String] = Map(
+    "Шаблон:S/a.css" -> "a{content:'</style><script>alert(1)</script>';background:url(//a.b/c)}",
+    "Шаблон:S/b.css" -> "</style><script>a</script>{a:b}@\\3c/style\\3e a{}@import '//a.b';",
+    "Шаблон:S/c.css" -> "a[b='</STYLE>'],\\3c\\2fstyle\\3e{width:expression(a);-moz-binding:url(a)}"
+  )
 
   def texts(seed: Long, count: Int): Iterator[String] =
     val random = Random(seed)

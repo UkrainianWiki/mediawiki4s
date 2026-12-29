@@ -8,8 +8,15 @@ import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules}
   *   its rules of links (`wiki.site.linkRules`)
   * @param files
   *   where its files are and in which sizes it shows them (`wiki.site.fileRules`)
+  * @param styles
+  *   what the style sheets of its templates may ask for
   */
-final case class PageRules(links: LinkRules, references: ReferenceRules, files: FileRules)
+final case class PageRules(
+    links: LinkRules,
+    references: ReferenceRules,
+    files: FileRules,
+    styles: StyleRules
+)
 
 /** How a wiki shows footnotes, the settings of its extension Cite.
   *
