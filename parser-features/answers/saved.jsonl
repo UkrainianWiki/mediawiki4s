@@ -51,6 +51,10 @@
 {"from":"expansions in English","kind":"call","name":"timefl","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"expansions in English","kind":"call","name":"timel","same":2,"told":0,"silent":[],"problems":[]}
 {"from":"modules","kind":"call","name":"invoke","same":808,"told":16,"silent":["table-of-commons-88","table-of-commons-89"],"problems":["MessageNotKnown:x{{C}}","MessageNotKnown:zz-nothing","NoLanguage:en","NoLuaFunction:mw.language:formatDuration","NoLuaFunction:mw.title.new(id)","SpecialPage:Нема"]}
+{"from":"items","kind":"library","name":"mw.wikibase","same":542,"told":1,"silent":["plain wrong snak-6","rich wrong snak-6"],"problems":["NoLanguage:zh"]}
+{"from":"items","kind":"call","name":"property","same":87,"told":0,"silent":[],"problems":[]}
+{"from":"items","kind":"call","name":"statements","same":87,"told":0,"silent":[],"problems":[]}
+{"from":"items","kind":"call","name":"wbreponame","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"pages","kind":"call","name":"!","same":3,"told":0,"silent":[],"problems":[]}
 {"from":"pages","kind":"call","name":"defaultsort","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"pages","kind":"switch","name":"forcetoc","same":16,"told":0,"silent":[],"problems":[]}
