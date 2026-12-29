@@ -68,6 +68,18 @@ private[wikidata] object EntityTables:
     if asked.isEmpty then Php.Entries(Vector.empty)
     else made(property -> list(asked.map(one => fromOne(statement(one)))))
 
+  /** What the best statements of `entity` about `property` say, or those with one of `ranks`: 0 is
+    * deprecated, 1 normal, 2 preferred.
+    */
+  def mainSnaks(entity: Php, property: String, ranks: Option[Set[Long]]): Vector[Php] =
+    val all = field(entity, "claims").flatMap(field(_, property)).fold(Vector.empty)(values)
+    val wanted = ranks.fold(best(all)): ranks =>
+      val names = Ranks.zipWithIndex.collect { case (name, rank) if ranks(rank) => name }
+      all.filter(textIn(_, "rank").exists(names.contains))
+    wanted.flatMap(field(_, "mainsnak"))
+
+  private val Ranks = Vector("deprecated", "normal", "preferred")
+
   private def best(statements: Vector[Php]): Vector[Php] =
     def ranked(rank: String) = statements.filter(textIn(_, "rank").contains(rank))
     val preferred = ranked("preferred")

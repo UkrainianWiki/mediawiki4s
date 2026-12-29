@@ -42,7 +42,8 @@ object SavedWikidata:
     .toMap
 
   /** The settings of the wiki that answered. */
-  val Settings: WikidataSettings = WikidataSettings("ukwiki", 20, "https://wiki.example.org")
+  val Settings: WikidataSettings =
+    WikidataSettings("ukwiki", 20, "https://wiki.example.org", "ExampleWiki")
 
   val source: EntitySource = EntitySource.of(entities, Settings.site)
 
@@ -69,39 +70,40 @@ class SavedWikidataSpec extends AnyFlatSpec with Matchers:
   /** Answers that we do not give, with the reason. */
   private val Others = Map(
     "label by language-29" -> "a label in another script of Chinese is converted",
-    "limit-1" -> "the notice has {{WBREPONAME}}, which is not here",
-    "limit-3" -> "the same"
-  )
-
-  /** The pages that have a value written as text, by the problem of each. */
-  private val Written = Vector(
-    "mw.wikibase.renderSnak",
-    "mw.wikibase.formatValue",
-    "mw.wikibase.renderSnaks",
-    "mw.wikibase.formatValues",
-    "mw.wikibase.entity:formatStatements",
-    "mw.wikibase.entity:formatPropertyValues"
+    "plain wrong snak-6" -> "a statement's own datatype is believed, where Wikibase asks its property"
   )
 
   private val byGroup =
     SavedWikidata.answers.pages.groupBy(_.page.id.replaceFirst("-\\d+$", ""))
 
-  for group <- (byGroup.keySet - "text").toVector.sorted do
+  /** The rich form of values, wikitext with links, is not here yet. */
+  private def isRich(group: String): Boolean = group.startsWith("rich ") || group == "text"
+
+  for group <- byGroup.keySet.filterNot(isRich).toVector.sorted do
     s"The pages $group" should "be as MediaWiki has them" in {
       val wrong = byGroup(group).flatMap: answer =>
         SavedWikidata.difference(answer).map(answer.page.id -> _)
       val (known, others) = wrong.partition((id, _) => Others.contains(id))
       withClue(others.map((_, text) => text).take(5).mkString("\n", "\n", "\n")):
         others.map((id, _) => id) shouldBe empty
-      known.map((id, _) => id).toSet shouldBe Others.keySet.filter(_.startsWith(s"$group-"))
+      known.map((id, _) => id).toSet shouldBe Others.keySet.filter(
+        _.replaceFirst("-\\d+$", "") == group
+      )
     }
 
-  "A value to be written as text" should "leave the call as it is, with its problem" in {
-    byGroup("text")
-      .zip(Written)
-      .foreach: (answer, name) =>
-        val ours = SavedWikidata.compared(answer).ours
-        ours.text shouldBe answer.page.text
-        ours.problems.map(_.kind) shouldBe Vector(Kind.NoLuaFunction(name))
-    byGroup("text") should have size Written.size
+  "A value in the rich form" should "never be given otherwise than MediaWiki gives it" in {
+    val waiting = Set[Kind](
+      Kind.NoFunction("statements"),
+      Kind.NoLuaFunction("mw.wikibase.formatValue"),
+      Kind.NoLuaFunction("mw.wikibase.formatValues"),
+      Kind.NoLuaFunction("mw.wikibase.entity:formatStatements")
+    )
+    val silent = byGroup.keySet
+      .filter(isRich)
+      .toVector
+      .flatMap(byGroup)
+      .filter: answer =>
+        val told = SavedWikidata.compared(answer).ours.problems.map(_.kind)
+        !told.exists(waiting) && SavedWikidata.difference(answer).isDefined
+    silent.map(_.page.id) shouldBe empty
   }
