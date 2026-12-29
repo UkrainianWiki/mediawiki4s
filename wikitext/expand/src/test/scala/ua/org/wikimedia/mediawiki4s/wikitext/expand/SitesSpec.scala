@@ -5,7 +5,7 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, SiteInfo}
 
 import Expanding.{Page, site, templates}
 import Problem.Kind
@@ -70,4 +70,14 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     val halves = "\ud83d|10|\ude00\ud83d"
     expand(site, s"{{padleft:$halves}}{{padright:$halves}}{{uc:$halves}}{{urlencode:$halves}}").text
       .should(not be empty)
+  }
+
+  "A query" should "stand before the place in an address of another wiki" in {
+    val url = "https://other.example.org/wiki#$1"
+    val other = SiteInfo.Interwiki("meatball", url, local = false, language = None)
+    // `wfAppendQuery` puts it there.
+    expand(
+      site.copy(interwiki = Some(Vector(other))),
+      "{{fullurl:meatball:A|x=1}}"
+    ).text shouldBe "https://other.example.org/wiki?x=1#A"
   }

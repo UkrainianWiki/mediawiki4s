@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Repaired, Tidy}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.TemplateStyles
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tidy.{Repaired, Tidy}
 
 /** Makes the HTML of one expanded page, which had `length` characters, step by step in MediaWiki's
   * order (`Parser::parse`). `tags` has the texts that its footnotes have made.

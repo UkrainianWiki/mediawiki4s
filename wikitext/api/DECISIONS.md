@@ -26,7 +26,6 @@ in `src/test/resources/api/differs.tsv`.
 
 - **Errors and warnings are in English**, whatever `errorlang` says, and `errorformat=raw` is refused, since the keys of the messages are not kept with their values.
 - **Texts of the interface are in the wiki's language**: `uselang` with another gives them all the same, with the warning `mediawiki4s-uselang`.
-- **Links to special pages**, that of the box of categories and of a redirect, have the names as written or in English, which every wiki knows, not the wiki's own.
 
 ## What an answer tells
 

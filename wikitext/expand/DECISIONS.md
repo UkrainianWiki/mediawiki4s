@@ -113,10 +113,20 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   not: the page is taken for missing, and the problem `Variants` tells so.
 - The page of a user without an account is written with the address in one form, as in MediaWiki: `User:2001:db8::1` is `User:2001:DB8:0:0:0:0:0:1`.
 - Addresses are those of a wiki whose script is `{scriptpath}/index.php` and whose `$wgFragmentMode` begins with `html5`, without `$wgActionPaths`,
-  `$wgVariantArticlePath` or `$wgMainPageIsDomainRoot`. An address of a page of another wiki is a problem.
+  `$wgVariantArticlePath` or `$wgMainPageIsDomainRoot`. The address of a page of another wiki is the one that the wiki's map of
+  prefixes gives (`ExpansionSite.interwiki`); a prefix that is not there is the problem `OtherWiki`.
+- **The wiki's own prefixes mean nothing in a title** (`w:en:A` on the wiki that calls itself `w` and `en` is `A`), as in MediaWiki, and one alone is the main page. After such a
+  prefix a name of over 255 bytes with its namespace counted in is refused; MediaWiki counts without the namespace, and gives special pages 512.
+- **Special pages** are known by the wiki's own list of their names (`ExpansionSite.specialPages`, from `wiki.site.specialPages`). A name that two pages have
+  goes to the last one that has it, unless it is the first name of another, as MediaWiki decides it. Whether one that is not listed exists is the problem
+  `SpecialPage`: a site made without the list knows none. `siteinfo` gives the pages in the order of the software's own list, while MediaWiki decides by the
+  order of the names in the wiki's language, so a name that two pages have further on in their lists may lead to the other of them here.
 - `{{CURRENTYEAR}}` and its like are given for the languages that write them with the digits 0 to 9, and `{{CURRENTTIME}}` for those that write `03:04`; for
   the others the variable is a problem, as it is in a year without four digits. The two lists in `Clock` were measured with 1.47.
-- `{{DISPLAYTITLE:}}` with markup or `&`, `<`, `>` in it is a problem: it is read when the page's HTML is made.
+- A title that a page gives itself (`{{DISPLAYTITLE:}}`) is **HTML**, with the bold and italic, the tags and the styles that MediaWiki lets a title have, all of them
+  closed (`TitleTags`). One that is not the page's own, or has a tag that no title may have (`<div>`, `<br>`), is dropped without a problem; MediaWiki
+  warns the editor and puts the page into a category, which `Expansion.categories` does not have. It was compared with MediaWiki on 20,000 random titles, with no difference.
+  Once formatting has begun again 10,000 times in it, the rest is written without, with the problem `OverLimit("formatting")`.
 - The notice of a second sort key, and `{{anchorencode:}}` of such a notice, show nothing where a tag stood. MediaWiki shows its own mark there
   (`UNIQ--ref-…-QINU`).
 - `{{#tag:syntaxhighlight|<nowiki>…</nowiki>}}` loses its `<nowiki>`, as on a wiki with the extension SyntaxHighlight.
@@ -124,3 +134,22 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `$wgRestrictDisplayTitle` is taken to be on, and the server's address to have no IPv6 address in it.
 - A counter of a limit does not go back when a call is left as it is written, and a mark that MediaWiki numbers through all pages of one process begins at 0 for
   each page here. A page that passes `includeBytes` can so end a call earlier or later than on a wiki.
+
+## The repair of badly nested tags (`expand.tidy`)
+
+- **It is ours, not a library's.** MediaWiki leaves codes of characters as they are written, and wraps loose text in paragraphs while the tree is still being
+  changed. A library that gives a finished tree offers neither.
+- **It knows the tags that a page can have.** Left out are forms, frames, scripts, `<template>`, `<select>`, `<col>` and `<colgroup>`, which the filter of
+  tags does not let through, and the insides of `<svg>` and `<math>`, which only extensions write. They are read as unknown tags.
+- **Whether an element of some name is open** is known by counts and not by a search, so that no page can make the repair slow by opening many.
+- **Formatted text that is never closed begins again in every paragraph**, by the rules of HTML 5, so a page of 1 MB can ask for hundreds of millions of
+  elements. The repair makes 200,000 of them by itself at most, and then leaves the text unformatted and tells the problem `OverLimit("formatting")`. MediaWiki has no such limit and runs out of memory.
+
+## The filter of tags (`expand.filter.TagFilter`)
+
+- **Its lists are copied from MediaWiki 1.47**: the tags and attributes that `Sanitizer` lets through. A wiki cannot add to them here, as an extension can
+  in MediaWiki.
+- **An attribute `data-…` with a Cyrillic `м` or `п` in its name is taken out**, as in MediaWiki, which looks for the wide `＿` (U+FF3F) byte by byte and
+  so meets its bytes in other letters.
+- **`attr(` many times in one style** is looked at in one pass. MediaWiki's search gives up on such a style and calls it insecure; here it is insecure only
+  when it holds what is looked for.

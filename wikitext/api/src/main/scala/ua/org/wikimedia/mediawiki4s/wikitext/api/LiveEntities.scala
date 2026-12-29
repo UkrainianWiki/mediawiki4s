@@ -145,11 +145,32 @@ final class LiveEntities private[api] (
       languages: Vector[String],
       sites: Vector[String]
   ): Map[EntityId, Summary] =
-    def told = names.here(ids).filter((_, one) => one.covers(languages, sites))
     val whole = wholes.here(ids).view.mapValues(_.summary).toMap
-    val here = told
-    ids.distinct
-      .filterNot(id => whole.contains(id) || here.contains(id))
+    val left = ids.distinct.filterNot(whole.contains)
+    val here = named(left, languages, sites)
+    val told =
+      if here.size == left.size then here else inTurn(namedAnew(left, languages, sites))
+    told.collect { case (id, Named(Some(summary), _, _)) => id -> summary } ++ whole
+
+  /** What is known of the names of `ids`, where it is in all of `languages` and `sites`. */
+  private def named(
+      ids: Vector[EntityId],
+      languages: Vector[String],
+      sites: Vector[String]
+  ): Map[EntityId, Named] = names.here(ids).filter((_, one) => one.covers(languages, sites))
+
+  /** The same after asking for what is not known. Only for the thread whose turn it is: what
+    * another was told while this one waited is not asked for again, and is not lost either, as an
+    * entity is asked for in the languages in which it is known too.
+    */
+  private def namedAnew(
+      ids: Vector[EntityId],
+      languages: Vector[String],
+      sites: Vector[String]
+  ): Map[EntityId, Named] =
+    val here = named(ids, languages, sites)
+    ids
+      .filterNot(here.contains)
       .groupBy: id =>
         val before = names.here(Vector(id)).get(id)
         Wanted(
@@ -158,7 +179,7 @@ final class LiveEntities private[api] (
         )
       .foreach: (wanted, some) =>
         some.grouped(repository.multiValueLimit).foreach(group => tried(ask(group, wanted)))
-    told.collect { case (id, Named(Some(summary), _, _)) => id -> summary } ++ whole
+    named(ids, languages, sites)
 
   /** Asks for the names and pages of `ids` that are `wanted`, and keeps them. */
   private def ask(ids: Vector[EntityId], wanted: Wanted): Unit =
@@ -232,14 +253,19 @@ final class LiveEntities private[api] (
     * do not each wait for theirs.
     */
   private def tried[A](question: => A): Option[A] =
+    inTurn:
+      try if isWithout.get || clock().isBefore(silentUntil.get) then None else Some(question)
+      catch
+        // it answers, though not this
+        case _: ApiError  => None
+        case _: WikiError =>
+          silentUntil.set(clock().plus(Pause))
+          None
+
+  /** `body` when no other thread asks; a body may take its turn again. */
+  private def inTurn[A](body: => A): A =
     turn.lockInterruptibly()
-    try if isWithout.get || clock().isBefore(silentUntil.get) then None else Some(question)
-    catch
-      // it answers, though not this
-      case _: ApiError  => None
-      case _: WikiError =>
-        silentUntil.set(clock().plus(Pause))
-        None
+    try body
     finally turn.unlock()
 
   /** The answers of `question` to all of `ids`. For one that it refuses, such as an item merged

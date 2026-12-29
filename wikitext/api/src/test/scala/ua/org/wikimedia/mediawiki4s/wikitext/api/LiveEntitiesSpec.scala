@@ -288,6 +288,50 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     first.join()
     slow.asked.get shouldBe 1
 
+  /** What two threads are told that ask for the first item, each in its language and with its page
+    * on its wiki: the second begins while the first waits for its answer.
+    */
+  private def toldTwo(there: ScriptedBackend[Identity])(
+      first: (String, String),
+      second: (String, String)
+  ): (LiveEntities, Vector[Option[Summary]]) =
+    val slow = SlowBackend(Some(there))
+    val live = liveOver(slow)
+    val told = Vector.fill(2)(AtomicReference[Option[Summary]](None))
+    val threads =
+      for ((language, site), place) <- Vector(first, second).zip(told)
+      yield Thread
+        .ofPlatform()
+        .unstarted: () =>
+          place.set(live.summaries(Vector(id(1)), Vector(language), Vector(site)).get(id(1)))
+    try
+      threads.head.start()
+      slow.isAsked.await()
+      threads.last.start()
+      untilWaiting(threads)
+    finally slow.end.countDown()
+    threads.foreach(_.join(Soon.toMillis))
+    live -> told.map(_.get)
+
+  private def namesOn(languages: String, sites: String): Step =
+    val asked = Vector("ids" -> "Q1", "languages" -> languages, "sitefilter" -> sites)
+    Step.api(Names ++ asked*)(entities(item(1)))
+
+  "Two pages that ask for one item in other languages" should "both be told, now and later" in:
+    val there =
+      ScriptedBackend.sync(namesOn("uk", "ukwiki"), namesOn("de|uk", "dewiki|ukwiki"))
+    val (live, told) = toldTwo(there)("uk" -> "ukwiki", "de" -> "dewiki")
+    told shouldBe Vector.fill(2)(Some(summaryOf(1)))
+    for (language, site) <- Vector("uk" -> "ukwiki", "de" -> "dewiki") do
+      live.summaries(Vector(id(1)), Vector(language), Vector(site)) should have size 1
+    there.assertExhausted()
+
+  "Two pages that ask for the same of an item" should "ask once" in:
+    val there = ScriptedBackend.sync(namesOn("uk", "ukwiki"))
+    val (_, told) = toldTwo(there)("uk" -> "ukwiki", "uk" -> "ukwiki")
+    told shouldBe Vector.fill(2)(Some(summaryOf(1)))
+    there.assertExhausted()
+
   "When the wiki does not tell what a page takes" should "it be asked for as it is needed" in:
     val failure = Step.api(usageAsked("Приклад")*)(Reply.status(503))
     val asked = Asked(failure, usageOf("Приклад")("Q1" -> "X"), Site)(wholeOf("Q1")(item(1)))
@@ -463,8 +507,10 @@ private object LiveEntitiesSpec:
 
   private val Soon = 10.seconds
 
-  /** Wikidata that keeps each question waiting till the `end`, and then does not answer it. */
-  final class SlowBackend extends Backend[Identity]:
+  /** Wikidata that keeps each question waiting till the `end`, and then answers as `there`, or not
+    * at all.
+    */
+  final class SlowBackend(there: Option[Backend[Identity]] = None) extends Backend[Identity]:
     val asked: AtomicInteger = AtomicInteger()
     val isAsked: CountDownLatch = CountDownLatch(1)
     val end: CountDownLatch = CountDownLatch(1)
@@ -472,7 +518,8 @@ private object LiveEntitiesSpec:
       asked.incrementAndGet(): Unit
       isAsked.countDown()
       end.await()
-      throw SttpClientException.TimeoutException(request, SocketTimeoutException())
+      there.fold(throw SttpClientException.TimeoutException(request, SocketTimeoutException())):
+        _.send(request)
     def close(): Unit = ()
     def monad: MonadError[Identity] = IdentityMonad
 

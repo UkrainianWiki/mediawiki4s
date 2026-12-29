@@ -4,6 +4,8 @@ import java.util.regex.Pattern
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
+
 /** A line of nothing but `<style>…</style>` and `<link>`, which stands in no paragraph and ends
   * none.
   */

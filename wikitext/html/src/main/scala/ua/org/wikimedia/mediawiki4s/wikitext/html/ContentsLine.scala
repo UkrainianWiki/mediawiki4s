@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tidy.{Comment, Element, Node, Text, Tidy}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Codes
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Comment, Element, Node, Text, Tidy}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Blanks, Escapes}
 
 /** A heading as a contents box has it: `html` with only a few tags, and its `text` alone. */

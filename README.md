@@ -271,14 +271,20 @@ Templates are found, not expanded: that is for the [next section](#expanding-tem
 
 ```scala
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.Wiki
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expander
 
 val wiki = Wiki("en.wikipedia.org")
 val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-val wikidata = Wiki("www.wikidata.org") // has the items that pages take something from
+// has the items of pages, which wait neither for the lag of its query service nor for long
+val ofItems = WikiConfig
+  .forHost("www.wikidata.org")
+  .copy(maxLag = None, retry = RetryPolicy(maxAttempts = 2))
+val wikidata = Wiki(ofItems, DefaultSyncBackend())
 val live = LiveWiki(wiki, commons, wikidata)
 val expander = Expander(live.site, live.source)
 
@@ -289,7 +295,7 @@ println(page.categories.map(_.name)) // those that templates add too
 println(page.problems.map(_.kind)) // what could not be expanded, as NoFunction(invoke)
 ```
 
-No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), which [another module](#running-lua-modules) runs, Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, which `LiveWiki` loads, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
+No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), which [another module](#running-lua-modules) runs, Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. The addresses of pages of other wikis and the names of special pages come from the `ExpansionSite` too (`interwiki` and `specialPages`, which `LiveWiki` loads): a prefix or a special page that it does not have is a problem. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, which `LiveWiki` loads, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
 
 ### Running Lua modules
 

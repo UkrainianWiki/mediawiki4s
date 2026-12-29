@@ -102,7 +102,9 @@ final class Expansion private[expand] (
       * mark, as [[marked]] has, where the page gave a tag in it.
       */
     val defaultSort: Option[String],
-    /** The title that the page shows for its own, `{{DISPLAYTITLE:…}}`. */
+    /** The title that the page shows for its own, `{{DISPLAYTITLE:…}}`, as HTML: its tags closed,
+      * and only those that a title may have.
+      */
     val displayTitle: Option[String],
     /** The page's outermost calls, in its order. */
     val pieces: Vector[Piece],

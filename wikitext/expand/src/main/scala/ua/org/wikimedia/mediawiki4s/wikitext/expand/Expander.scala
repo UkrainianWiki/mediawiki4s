@@ -35,7 +35,7 @@ final class Expander(
     general = wiki.general.copy(sitename = Siblings.readFrom(wiki.general.sitename)),
     messages = wiki.messages.view.mapValues(Siblings.readFrom).toMap
   )
-  private val titles = Titles(site.syntax.titles)
+  private val titles = Titles.of(site)
   private val templates = TemplateCache(site.syntax)
 
   /** Expands `text`, the wikitext of the page `title`, as it is at the time `at`. A page that asks
