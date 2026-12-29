@@ -71,30 +71,25 @@ object OracleTable:
     ) ++ unread("paraminfo", NoField)("paraminfo.modules[].parameters[].info")
 
   private val parse: Vector[Accepted] =
-    Vector(NoneByValue("parse", "pageid", "parse.pageid", "ApiParse::execute")) ++ unread(
+    val links = "parse.langlinks[]"
+    Vector(
+      NoneByValue("parse", "pageid", "parse.pageid", "ApiParse::execute"),
+      OmissionNotSeeded(
+        "parse",
+        "langlinks",
+        s"$links.url",
+        "a language link whose title is not valid",
+        "ApiParse::formatLangLinks"
+      )
+    ) ++ Vector("autonym", "langname").map { key =>
+      NoneByValue("parse", "langlinks", s"$links.$key", "ApiParse::formatLangLinks")
+    } ++ unread("parse", NoField)("parse.tocdata.extensionData") ++ unread(
       "parse",
       PropWithoutFields
     )(
-      "parse.categorieshtml",
-      "parse.encodedjsconfigvars",
-      "parse.headhtml",
       "parse.headitems",
-      "parse.indicators",
-      "parse.iwlinks",
-      "parse.jsconfigvars",
-      "parse.langlinks",
       "parse.limitreportdata",
-      "parse.limitreporthtml",
-      "parse.modules",
-      "parse.modulescripts",
-      "parse.modulestyles",
-      "parse.parsetree",
-      "parse.parsewarningshtml",
-      "parse.properties",
-      "parse.sections",
-      "parse.showtoc",
-      "parse.subtitle",
-      "parse.tocdata"
+      "parse.modulescripts"
     )
 
   /** The keys of a revision row that `Revisions` and the modules sharing its rows leave unread: the
@@ -383,7 +378,6 @@ object OracleTable:
       "query.general.thumblimits",
       "query.general.time",
       "query.general.timeoffset",
-      "query.general.timezone",
       "query.general.titleconversion",
       "query.general.uploadsenabled",
       "query.general.variantarticlepath",
@@ -395,7 +389,6 @@ object OracleTable:
       "query.extensions[].namemsg",
       "query.interwikimap[].api",
       "query.interwikimap[].bcp47",
-      "query.interwikimap[].protorel",
       "query.namespaces{}.namespaceprotection",
       "query.namespaces{}.nonincludable"
     )
@@ -448,7 +441,9 @@ object OracleTable:
         s"query.userinfo.$key",
         "ApiQueryUserInfo::getCurrentUserInfo"
       )
-    } ++ Vector("hits", "seconds").map { key =>
+    } ++ Vector(
+      PresenceNotSeeded("query+userinfo", "row", "query.userinfo.temp", TemporaryAccount)
+    ) ++ Vector("hits", "seconds").map { key =>
       Lenient(
         "query+userinfo",
         "row",
@@ -496,5 +491,8 @@ object OracleTable:
       fileRepoInfo,
       userContribs,
       userInfo,
-      users
+      users,
+      unread("query+images", "the namespace is always that of files")(
+        "query.pages[].images[].ns"
+      )
     ).flatten

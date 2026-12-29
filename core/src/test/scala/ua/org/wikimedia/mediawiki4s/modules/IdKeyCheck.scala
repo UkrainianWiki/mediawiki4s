@@ -209,7 +209,8 @@ object IdKeyCheck:
       ("wbgetentities", "id", "a Wikibase entity id, a string"),
       ("query+info", "displaytitle", "HTML the page shows as its title, not a title"),
       ("query+search", "sectiontitle", "a section heading, not a page's title"),
-      ("parse", "displaytitle", "HTML the page shows as its title, not a title")
+      ("parse", "displaytitle", "HTML the page shows as its title, not a title"),
+      ("parse", "subtitle", "HTML of the line under the title, not a title")
     )
 
   /** The nested key paths of id-keys.tsv, each read by a model's own reader inside one selection,

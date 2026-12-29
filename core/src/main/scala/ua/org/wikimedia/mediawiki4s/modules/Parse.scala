@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.model.{ParsedCategory, ParsedLink}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optionalId, required}
+import ua.org.wikimedia.mediawiki4s.model.*
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, keyed, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
@@ -26,10 +26,10 @@ export generated.ParseParams
   * `parse` object. Parse a page with [[page]], a text as it would render at a title with
   * [[fromWikitext]], anything else (`oldid`, `pageid`, `section`, `pst`, ...) with `apply`.
   *
-  * The props without a field here (`langlinks`, `sections`, `tocdata`, `iwlinks`, `properties`,
-  * `modules`, `headhtml`, ...) and `parsedsummary` are read with `wiki.request`, the raw tier.
-  * `onlypst` is refused inside `F`, before anything is sent: its answer holds only the transformed
-  * text, without the title every selection reads.
+  * `headitems` (deprecated for `headhtml`), `limitreportdata`, `redirects` and, with `pst`,
+  * `psttext` have no field here: read them with `wiki.request`, the raw tier. `onlypst` is refused
+  * inside `F`, before anything is sent: its answer holds only the transformed text, without the
+  * title every selection reads.
   *
   * Failures are `ApiError`s: `missingtitle` (no such page), `nosuchrevid` (no such revision),
   * `nosuchsection`, `permissiondenied` (a revision whose text is hidden from this reader, asked by
@@ -96,6 +96,108 @@ object Parse:
   val parsewarnings: Fields["parsewarnings" *: EmptyTuple, Vector[String] *: EmptyTuple] =
     required[Vector[String]]("parsewarnings", Gate.anyOf("parsewarnings"))
 
+  /** `prop=langlinks`: the language links, empty when there are none.
+    */
+  val langlinks: Fields["langlinks" *: EmptyTuple, Vector[ParsedLanguageLink] *: EmptyTuple] =
+    required[Vector[ParsedLanguageLink]]("langlinks", Gate.anyOf("langlinks"))
+
+  /** `prop=iwlinks`: the links to pages of other wikis, language links not among them; empty when
+    * there are none.
+    */
+  val iwlinks: Fields["iwlinks" *: EmptyTuple, Vector[ParsedWikiLink] *: EmptyTuple] =
+    required[Vector[ParsedWikiLink]]("iwlinks", Gate.anyOf("iwlinks"))
+
+  /** `prop=tocdata`: the sections, empty when there are none. A MediaWiki that does not know this
+    * prop yet (it warns, and the field fails) has [[sections]].
+    */
+  val tocdata: Fields["tocdata" *: EmptyTuple, Vector[ParsedSection] *: EmptyTuple] =
+    keyed("tocdata", Gate.anyOf("tocdata"), Vector("tocdata"))(obj =>
+      ParsedSection.ofContents(obj("tocdata"))
+    )
+
+  /** `prop=sections`: the same in its older form, which MediaWiki has deprecated for [[tocdata]].
+    */
+  val sections: Fields["sections" *: EmptyTuple, Vector[ParsedSection] *: EmptyTuple] =
+    keyed("sections", Gate.anyOf("sections"), Vector("sections"))(obj =>
+      ParsedSection.ofSections(obj("sections"))
+    )
+
+  /** `prop=tocdata` or `prop=sections`: whether the page shows its table of contents.
+    */
+  val showtoc: Fields["showtoc" *: EmptyTuple, Boolean *: EmptyTuple] =
+    required[Boolean]("showtoc", Gate.anyOf("tocdata", "sections"))
+
+  /** `prop=properties`: the page properties that the text sets, by their names (`defaultsort`,
+    * `notoc`), a number written out; empty when there are none.
+    */
+  val properties: Fields["properties" *: EmptyTuple, Map[String, String] *: EmptyTuple] =
+    keyed("properties", Gate.anyOf("properties"), Vector("properties"))(textsOf(_, "properties"))
+
+  /** `prop=indicators`: the HTML of the page status indicators, by their names; empty when there
+    * are none.
+    */
+  val indicators: Fields["indicators" *: EmptyTuple, Map[String, String] *: EmptyTuple] =
+    keyed("indicators", Gate.anyOf("indicators"), Vector("indicators"))(textsOf(_, "indicators"))
+
+  /** `prop=modules`: the ResourceLoader modules that the page needs, and those that are only
+    * styles; each empty when there are none. The server warns when [[jsconfigvars]] or
+    * [[encodedjsconfigvars]] is not selected too, since the modules may need them. Its
+    * `modulescripts` is always empty and has no field.
+    */
+  val modules: Fields[
+    "modules" *: "modulestyles" *: EmptyTuple,
+    Vector[String] *: Vector[String] *: EmptyTuple
+  ] =
+    required[Vector[String]]("modules", Gate.anyOf("modules")) ++
+      required[Vector[String]]("modulestyles", Gate.anyOf("modules"))
+
+  /** `prop=jsconfigvars`: the variables that the page gives to its scripts, an object of whatever
+    * the extensions put there (an empty one may come as an empty array).
+    */
+  val jsconfigvars: Fields["jsconfigvars" *: EmptyTuple, ujson.Value *: EmptyTuple] =
+    required[ujson.Value]("jsconfigvars", Gate.anyOf("jsconfigvars"))
+
+  /** `prop=encodedjsconfigvars`: the same as JSON in a text.
+    */
+  val encodedjsconfigvars: Fields["encodedjsconfigvars" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("encodedjsconfigvars", Gate.anyOf("encodedjsconfigvars"))
+
+  /** `prop=headhtml`: the HTML from the doctype to the opening `<body>`.
+    */
+  val headhtml: Fields["headhtml" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("headhtml", Gate.anyOf("headhtml"))
+
+  /** `prop=categorieshtml`: the HTML of the box of categories, `""` for none.
+    */
+  val categorieshtml: Fields["categorieshtml" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("categorieshtml", Gate.anyOf("categorieshtml"))
+
+  /** `prop=subtitle`: the HTML of the line under the title, `""` for none.
+    */
+  val subtitle: Fields["subtitle" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("subtitle", Gate.anyOf("subtitle"))
+
+  /** `prop=parsewarningshtml`: the warnings of [[parsewarnings]] as HTML.
+    */
+  val parsewarningshtml: Fields["parsewarningshtml" *: EmptyTuple, Vector[String] *: EmptyTuple] =
+    required[Vector[String]]("parsewarningshtml", Gate.anyOf("parsewarningshtml"))
+
+  /** `prop=limitreporthtml`: the HTML of the report on the parser's limits.
+    */
+  val limitreporthtml: Fields["limitreporthtml" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("limitreporthtml", Gate.anyOf("limitreporthtml"))
+
+  /** `prop=parsetree`: the XML of the preprocessor's tree. The server refuses it for a page that is
+    * not wikitext (`notwikitext`).
+    */
+  val parsetree: Fields["parsetree" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("parsetree", Gate.anyOf("parsetree"))
+
+  /** The HTML of the parameter `summary`; `None` when `params` set none.
+    */
+  val parsedsummary: Fields["parsedsummary" *: EmptyTuple, Option[String] *: EmptyTuple] =
+    optional[String]("parsedsummary", Gate.Always)
+
   /** Always sent when they apply: the revision parsed (by `oldid`, by a reader allowed to see it)
     * has its text hidden (`textdeleted`), from administrators too (`textsuppressed`). The server
     * reads both from the revision itself, whatever the props.
@@ -140,3 +242,8 @@ object Parse:
         )
       meta.request(propParameter(meta, fields, params.toParams))
     }(response => fields.decode(objectOf(response.body("parse"), meta.name)))
+
+  /** The texts by name under `key`, which PHP writes as an array when there are none. */
+  private def textsOf(obj: ujson.Obj, key: String): Map[String, String] =
+    obj(key).objOpt.fold(Map.empty): texts =>
+      texts.iterator.map((name, text) => name -> text.strOpt.getOrElse(text.render())).toMap

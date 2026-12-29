@@ -28,11 +28,14 @@ class BindingsReadSpec extends AnyFlatSpec with Matchers:
   "Answers" should "be read by Parse, every field of them" in:
     val fields = Parse.title ++ Parse.revid ++ Parse.text ++ Parse.wikitext ++
       Parse.categories ++ Parse.links ++ Parse.templates ++ Parse.images ++ Parse.externallinks ++
-      Parse.displaytitle
+      Parse.displaytitle ++ Parse.langlinks ++ Parse.iwlinks ++ Parse.tocdata ++ Parse.sections ++
+      Parse.showtoc ++ Parse.properties ++ Parse.modules ++ Parse.jsconfigvars
     val call = Parse.page(PageTitle("Приклад"), fields)
     val row = call.decode(answered(call.request))
     row.title shouldBe PageTitle("Приклад")
     row.categories.map(_.category.value) should contain("Перша")
+    row.sections shouldBe row.tocdata
+    row.sections should not be empty
 
   it should "be read by ExpandTemplates" in:
     val call = ExpandTemplates("{{Рядок|1}}")
