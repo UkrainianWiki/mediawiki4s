@@ -15,8 +15,8 @@
 
 - 8 MiB for a request (a client that sends far more may see the connection closed instead of the 413), 128 MiB for all that are held at the same time (then 503), 32 KiB for an address with its headers, 1,000 connections, 30 s of silence of a client. As many pages at once as there are processors, 16 times as many waiting, then `concurrency-limit`; 60 s for a request with its waiting. A page that is given up is interrupted, and its place is free only when it has really ended.
 - The wiki is tried three times at most, a few seconds apart. Requests that are passed on take the places of pages while they wait, so a slow wiki slows pages too.
-- What the wiki told is kept for 5 minutes: 20,000 texts at most, and as many states of links, files and tables each. Its settings and messages are asked for once, so a change of them needs a restart.
-- Wikidata is given 10 s for a whole answer, to its last byte, and is tried twice; pages made at the same time wait for the same answer, so that a page is there within its time when Wikidata is not; it then lacks what comes from there and says so ([how](../api/DECISIONS.md#the-items-of-wikidata-liveentities)). Its whole items may take 64 MB.
+- What the wiki told is kept for 5 minutes, and what Wikidata told of its properties for a day: 20,000 texts at most, and as many states of links, files and tables each. Its settings and messages are asked for once, so a change of them needs a restart.
+- Wikidata is given 10 s for a whole answer, to its last byte, and is tried twice; pages made at the same time wait for the same answer, so that a page is there within its time when Wikidata is not; it then lacks what comes from there and says so ([how](../api/DECISIONS.md#the-items-of-wikidata-liveentities)). Its whole items may take 64 MB, more only while one page takes more, and its whole properties another 64 MB.
 - Pages are made within MediaWiki's limits (`Limits.Default`).
 
 ## What is asked of the wiki

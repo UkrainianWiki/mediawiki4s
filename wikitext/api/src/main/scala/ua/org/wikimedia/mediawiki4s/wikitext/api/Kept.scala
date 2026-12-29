@@ -1,19 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
-import java.time.Instant
+import java.time.{Duration, Instant}
 
 import scala.collection.concurrent.TrieMap
 
-/** Answers of `ask` that are used again for [[LiveWiki.KeptFor]], by the time that `clock` tells;
-  * `ask` leaves out what it does not know, and may tell more than it was asked. What is held weighs
-  * no more than `most`, the oldest going first; by itself each value weighs 1. Only what was asked
-  * for together may weigh more, and stays until something newer needs the room. Two threads that
-  * need the same at once may both ask.
+/** Answers of `ask` that are used again for as long as their shelf says, by the time that `clock`
+  * tells; `ask` leaves out what it does not know, and may tell more than it was asked. Each shelf
+  * holds no more than it may, the oldest going first. Only what was asked for together may weigh
+  * more, and stays until something newer needs the room. Two threads that need the same at once may
+  * both ask.
   */
-final private[api] class Kept[K, V](
+final private[api] class Kept[K, V] private (
     clock: () => Instant,
-    most: Long = Kept.Most,
-    weight: V => Long = (_: V) => 1L
+    shelfOf: K => Kept.Shelf[V],
+    weight: V => Long
 )(
     ask: Vector[K] => Map[K, V]
 ):
@@ -51,29 +51,65 @@ final private[api] class Kept[K, V](
     put(answers.view.mapValues(Some(_)).toVector, clock(), Set.empty)
 
   private def fresh(key: K, now: Instant): Option[Option[V]] =
-    known.get(key).filter(one => isFresh(one.at, now)).map(_.value)
-
-  private def isFresh(at: Instant, now: Instant): Boolean = now.isBefore(at.plus(LiveWiki.KeptFor))
+    known.get(key).filter(told => now.isBefore(told.until)).map(_.value)
 
   /** What is too old goes, so that no more is held than was asked for lately. */
   private def put(answers: Vector[(K, Option[V])], now: Instant, together: Set[K]): Unit =
-    known.filterInPlace((_, value) => isFresh(value.at, now)): Unit
-    known ++= answers.map((key, value) => key -> Kept.Told(now, value, value.fold(1L)(weight)))
-    val tooMuch = known.valuesIterator.map(_.weight).sum - most
-    if tooMuch > 0 then
-      val stay = together ++ answers.map((key, _) => key)
-      val needed = tooMuch.min(answers.map((_, value) => value.fold(1L)(weight)).sum)
-      val byAge = known.toVector.filterNot((key, _) => stay(key)).sortBy((_, told) => told.at)
-      val before = byAge.scanLeft(0L)((sum, one) => sum + one.last.weight)
-      byAge
-        .zip(before)
-        .takeWhile((_, gone) => gone < needed)
-        .foreach { case ((key, _), _) => known.remove(key) }
+    known.filterInPlace((_, told) => now.isBefore(told.until)): Unit
+    val told = answers.map: (key, value) =>
+      val shelf = shelfOf(key)
+      val until = now.plus(value.fold(LiveWiki.KeptFor)(shelf.keptFor))
+      key -> Kept.Told(now, until, value, value.fold(1L)(weight), shelf)
+    known ++= told
+    val stay = together ++ answers.map((key, _) => key)
+    told
+      .map(_.last)
+      .groupMapReduce(_.shelf)(_.weight)(_ + _)
+      .foreach((shelf, added) => makeRoom(shelf, added, stay))
 
-private object Kept:
+  /** What is on `shelf` too much for the `added` goes, but for those that `stay`. */
+  private def makeRoom(shelf: Kept.Shelf[V], added: Long, stay: Set[K]): Unit =
+    val held = known.toVector.filter((_, told) => told.shelf == shelf)
+    val needed = (held.map(_.last.weight).sum - shelf.most).min(added)
+    val byAge = held.filterNot((key, _) => stay(key)).sortBy((_, told) => told.at)
+    val before = byAge.scanLeft(0L)((sum, one) => sum + one.last.weight)
+    byAge
+      .zip(before)
+      .takeWhile((_, gone) => gone < needed)
+      .foreach { case ((key, _), _) => known.remove(key) }
+
+private[api] object Kept:
 
   /** Far more than the templates of any page, and still little beside the pages themselves. */
   val Most: Long = 20000
 
+  /** All on one shelf, for [[LiveWiki.KeptFor]]. */
+  def apply[K, V](clock: () => Instant, most: Long = Most, weight: V => Long = (_: V) => 1L)(
+      ask: Vector[K] => Map[K, V]
+  ): Kept[K, V] =
+    val shelf = Shelf[V](most, _ => LiveWiki.KeptFor)
+    new Kept(clock, (_: K) => shelf, weight)(ask)
+
+  def onShelves[K, V](
+      clock: () => Instant,
+      shelfOf: K => Shelf[V],
+      weight: V => Long = (_: V) => 1L
+  )(ask: Vector[K] => Map[K, V]): Kept[K, V] = new Kept(clock, shelfOf, weight)(ask)
+
+  /** A room of its own, of which no other shelf takes any.
+    *
+    * @param most
+    *   how much all on it may weigh
+    * @param keptFor
+    *   how long a value is used again; that nothing is known is so for [[LiveWiki.KeptFor]]
+    */
+  final class Shelf[V](val most: Long, val keptFor: V => Duration)
+
   /** `None` for what is not known. */
-  final case class Told[V](at: Instant, value: Option[V], weight: Long)
+  private final case class Told[V](
+      at: Instant,
+      until: Instant,
+      value: Option[V],
+      weight: Long,
+      shelf: Shelf[V]
+  )

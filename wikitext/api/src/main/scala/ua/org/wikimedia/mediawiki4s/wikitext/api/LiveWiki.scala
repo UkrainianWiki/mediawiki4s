@@ -175,7 +175,9 @@ final class LiveWiki private (
 
 object LiveWiki:
 
-  /** How long what a wiki told of templates, links and files is used again. */
+  /** How long what a wiki told of templates, links, files and Wikidata's items is used again; what
+    * was told of properties is for [[LiveEntities.PropertiesKeptFor]].
+    */
   val KeptFor: Duration = Duration.ofMinutes(5)
 
   /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`),

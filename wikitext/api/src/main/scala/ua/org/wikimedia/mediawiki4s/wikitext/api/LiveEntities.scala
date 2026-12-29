@@ -15,7 +15,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.*
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
 
 /** The items and properties that the pages of `wiki` need, asked of Wikidata, `repository`, through
-  * its API and kept for [[LiveWiki.KeptFor]].
+  * its API. Items are kept for [[LiveWiki.KeptFor]], properties for
+  * [[LiveEntities.PropertiesKeptFor]]: they are few, change little and are needed by most pages, so
+  * a change of one shows that much later. That there is no such property is known for as short as
+  * an item.
   *
   * [[expect]] asks at once for all that a saved page takes; what it does not foresee is asked for
   * when it is needed. When Wikidata does not answer, nothing is thrown: what is not known is left
@@ -43,14 +46,20 @@ final class LiveEntities private[api] (
       clock: () => Instant
   ) = this(wiki, repository, site, clock, LiveEntities.MostWhole)
 
-  private val wholes = Kept[EntityId, Whole](clock, room, _.weight)(wholesOf)
+  private val wholes =
+    val shelves = shelvesOf[Whole](room, MostProperties)(_.summary.isThere)
+    Kept.onShelves[EntityId, Whole](clock, shelves, _.weight)(wholesOf)
   // What is kept of an entity depends on the languages asked for, so [[ask]] fills it
-  private val names = Kept[EntityId, Named](clock)(_ => Map.empty)
+  private val names =
+    val shelves = shelvesOf[Named](Kept.Most, Kept.Most)(_.summary.exists(_.isThere))
+    Kept.onShelves[EntityId, Named](clock, shelves)(_ => Map.empty)
   // By a property whose statements a page reads the others of the page: modules read the property
   // itself too, one after another, for its type or for the address to which identifiers lead
   private val companions = Kept[EntityId, Vector[EntityId]](clock)(_ => Map.empty)
   private val items = Kept[(String, String), Option[EntityId]](clock)(itemsAt)
-  private val labelled = Kept[(String, String), Option[EntityId]](clock)(propertiesCalled)
+  private val labelled =
+    val shelf = Kept.Shelf[Option[EntityId]](Kept.Most, propertiesKeptIf(_.isDefined))
+    Kept.onShelves[(String, String), Option[EntityId]](clock, _ => shelf)(propertiesCalled)
   private val usages = Kept[PageTitle, Vector[UsedEntity]](clock)(usagesOf)
 
   private val turn = ReentrantLock()
@@ -341,6 +350,14 @@ object LiveEntities:
     */
   val Pause: Duration = Duration.ofSeconds(10)
 
+  /** How long what was told of a property is used again. */
+  val PropertiesKeptFor: Duration = Duration.ofDays(1)
+
+  /** How much of whole properties is held, in bytes: a common one is 90,000 letters of JSON, so
+    * some 350 of them, more than the pages of a wiki commonly take, and no item pushes them out.
+    */
+  private val MostProperties: Long = 64L * 1024 * 1024
+
   /** How much of whole items is held, in bytes, unless one page takes more. */
   private[api] val MostWhole: Long = 64L * 1024 * 1024
 
@@ -349,6 +366,19 @@ object LiveEntities:
 
   /** The hits of one answer of the search. */
   private val MostHits = 50
+
+  /** Items and properties each in a room of their own; `isThere` tells what is not known to be
+    * missing.
+    */
+  private def shelvesOf[V](items: Long, properties: Long)(
+      isThere: V => Boolean
+  ): EntityId => Kept.Shelf[V] =
+    val ofItems = Kept.Shelf[V](items, _ => LiveWiki.KeptFor)
+    val ofProperties = Kept.Shelf[V](properties, propertiesKeptIf(isThere))
+    id => if id.isProperty then ofProperties else ofItems
+
+  private def propertiesKeptIf[V](isThere: V => Boolean)(value: V): Duration =
+    if isThere(value) then PropertiesKeptFor else LiveWiki.KeptFor
 
   private val LabelMatch = "label"
   private val Identifier = "external-id"

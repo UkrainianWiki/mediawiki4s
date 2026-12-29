@@ -388,6 +388,77 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     many.foreach(asked.answer(_) shouldBe a[EntityAnswer.Found])
     asked.isWhole()
 
+  private def property(number: Int): (String, String) =
+    s"P$number" -> s"""{"type":"property","id":"P$number","labels":{},"descriptions":{}}"""
+
+  private def propertyId(number: Int): EntityId = EntityId.parse(s"P$number").get
+
+  "A property" should "be asked for again after a day, and an item after minutes" in:
+    val asked = Asked()(
+      wholeOf("Q1", "P1")(item(1), property(1)),
+      namesOf("uk", "Q2", "P2")(item(2), property(2)),
+      search("рід")(hit("P3", "рід")),
+      wholeOf("Q1")(item(1)),
+      namesOf("uk", "Q2")(item(2)),
+      wholeOf("P1")(property(1)),
+      namesOf("uk", "P2")(property(2)),
+      search("рід")(hit("P3", "рід"))
+    )
+    val start = asked.now.get
+    def items() =
+      asked.live.entities(Vector(id(1), propertyId(1))) should have size 2
+      asked.live
+        .summaries(Vector(id(2), propertyId(2)), Vector("uk"), Vector("ukwiki")) should have size 2
+    def properties() =
+      asked.live.entities(Vector(propertyId(1))) should have size 1
+      asked.live
+        .summaries(Vector(propertyId(2)), Vector("uk"), Vector("ukwiki")) should have size 1
+      asked.live.properties(Vector("рід"), "uk") shouldBe Map("рід" -> Some(propertyId(3)))
+    items()
+    properties()
+    asked.now.set(start.plusSeconds(6 * 60))
+    items()
+    asked.now.set(start.plusSeconds(23 * 60 * 60))
+    properties()
+    asked.now.set(start.plusSeconds(25 * 60 * 60))
+    properties()
+    asked.isWhole()
+
+  it should "be asked for again after minutes when there was none" in:
+    val none = """{"id":"P1","missing":""}"""
+    val refused = Reply.json("""{"errors":[{"code":"no-such-entity","text":"x"}]}""")
+    val asked = Asked()(
+      wholeOf("P1")("P1" -> none),
+      namesOf("uk", "P2")("P2" -> none.replace("P1", "P2")),
+      wholeOf("P4")(refused),
+      search("рід")(),
+      wholeOf("P1")(property(1)),
+      namesOf("uk", "P2")(property(2)),
+      wholeOf("P4")(property(4)),
+      search("рід")(hit("P3", "рід"))
+    )
+    def found =
+      asked.live.entities(Vector(propertyId(1))).values.toVector ++
+        asked.live.summaries(Vector(propertyId(2)), Vector("uk"), Vector("ukwiki")).values ++
+        asked.live.entities(Vector(propertyId(4))).values ++
+        asked.live.properties(Vector("рід"), "uk").values
+    found shouldBe Vector(EntityAnswer.Missing, Summary.Missing, None)
+    asked.now.updateAndGet(_.plusSeconds(6 * 60)): Unit
+    found.last shouldBe Some(propertyId(3))
+    asked.isWhole()
+
+  it should "stay when items need the room" in:
+    val asked = Asked.withRoom(4000)()(
+      wholeOf("P1")(property(1)),
+      wholeOf("Q1")(item(1, "а" * 1500)),
+      wholeOf("Q2")(item(2, "а" * 1500)),
+      wholeOf("Q1")(item(1))
+    )
+    for entity <- Vector(propertyId(1), id(1), id(2), propertyId(1), id(1)) do
+      asked.now.updateAndGet(_.plusSeconds(1)): Unit
+      asked.live.entities(Vector(entity)) should have size 1
+    asked.isWhole()
+
 private object LiveEntitiesSpec:
 
   private val Soon = 10.seconds
