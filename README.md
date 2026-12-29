@@ -348,6 +348,16 @@ println(answer.problems.map(_.kind)) // what is not as the wiki would show it
 
 Every parameter that MediaWiki knows is read by its rules. One that is not supported is refused with the code `mediawiki4s-unsupported`, and not left out in silence, but for a few that the list below names: Parsoid's HTML, skins, parse trees, reports of limits, and signatures in a text that is to be saved are refused. What of a page is not as the wiki would show it is told in the answer too, by a warning with the code `mediawiki4s-notrendered`. A `ServedWiki` of your own should load the messages of `WikitextApi.MessageKeys` instead of those of `ExpansionSite.MessageKeys`, so that the box of categories and the page of a redirect are in the wiki's language. Whoever sends a request can have any page rendered that the `ServedWiki` gives, so give it only what they may read. Where the answers differ from MediaWiki's is in [the module's list of decisions](wikitext/api/DECISIONS.md).
 
+The same over HTTP is a program of its own, for tools that know only the address of an API ([its decisions and gaps](wikitext/server/DECISIONS.md)):
+
+```bash
+sbt wikitextServer/assembly
+java -jar wikitext/server/target/mediawiki4s-wikitext-server.jar --wiki uk.wikipedia.org
+curl 'http://127.0.0.1:8100/w/api.php?action=expandtemplates&format=json&prop=wikitext&text=%7B%7Blc:ABC%7D%7D'
+```
+
+It listens for this computer alone unless `--listen` says otherwise, makes the pages itself with the templates of the wiki, and passes `action=query` and `action=paraminfo` on to the wiki without anything about who asks. Pages of other sites may ask it only when `--allow-origin` names them. `--ask-wiki` gives the wiki's own answer where a page cannot be made whole here. An address must have its special characters encoded, `|` as `%7C` too.
+
 ## Page views
 
 `mediawiki4s-pageviews` reads how often the pages of a Wikimedia wiki were viewed, from both of Wikimedia's sources. `PageviewsApi` asks the [analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for a page's or a wiki's views over some days, or a month's or a day's 1,000 most viewed pages. `Dumps` reads the [`pageview_complete` dumps](https://dumps.wikimedia.org/other/pageview_complete/readme.html), which count every page, not only the first 1,000: a file holds every wiki (4 to 5 GB for a month), so `Dumps` downloads only the wiki's part of it, by byte ranges, and keeps those lines and their counts in a folder (`SliceStore`), reading the network again only when Wikimedia publishes the file anew. With `DumpSource.fromEnv()`, as here, the same program reads the mounted files on Toolforge where they lie; `DumpSource.site(sys.env)` always takes the site ([more](#the-site-or-a-folder)). It is blocking code, on a synchronous sttp backend.
