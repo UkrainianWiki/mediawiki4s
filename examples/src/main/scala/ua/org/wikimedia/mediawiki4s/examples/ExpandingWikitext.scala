@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
+import java.time.Instant
+
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
@@ -36,6 +38,23 @@ object ExpandingWikitext:
     val withLua = Expander(live.site, live.source, Limits.Default, LuaModules())
     val whole = withLua.expand(title, text, Instant.now())
     println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
+
+  def withItems(
+      live: LiveWiki,
+      title: PageTitle,
+      text: String,
+      at: Instant,
+      entities: Vector[String]
+  ): Unit =
+    import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Limits}
+    import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+    import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntitySource, Wikidata, WikidataSettings}
+
+    val items = EntitySource.of(entities, "enwiki") // each as wbgetentities writes it in JSON
+    val wikidata = Wikidata(items, WikidataSettings.wikimedia("enwiki"))
+    val lua = LuaModules().having(wikidata)
+    val described = Expander(live.site, live.source, Limits.Default, lua).expand(title, text, at)
+    println(described.used.entities) // the items that the page took, and what of each
 
   def html(wiki: Wiki[Identity], live: LiveWiki, title: PageTitle): Unit =
     import java.time.Instant
