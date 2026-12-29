@@ -9,6 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.suites.SuiteFiles
@@ -187,7 +188,12 @@ object WikibaseSuiteSpec:
 
   private val site =
     val saved = SavedWikidata.answers.site
-    saved.copy(general = saved.general.copy(lang = "de"))
+    val words = saved.syntax.words
+    val withMaps = words.copy(extensionTags = words.extensionTags + "maplink")
+    saved.copy(
+      general = saved.general.copy(lang = "de"),
+      syntax = WikiSyntax.of(saved.syntax.titles, withMaps)
+    )
 
   private lazy val pages: PageSource =
     val modules = (SuiteFiles.load(SuiteFiles.Wikibase) ++ SuiteFiles.load(SuiteFiles.Scribunto))
@@ -201,7 +207,8 @@ object WikibaseSuiteSpec:
     PageCase("", Linked.value, "", own ++ modules).source
 
   private def expanded(suite: SuiteOf, call: String): String =
-    val settings = WikidataSettings(Site, suite.entities, "https://wiki.example.org", "Example")
+    val settings =
+      WikidataSettings(Site, suite.entities, "https://wiki.example.org", "Example", hasMaps = true)
     val lua = LuaModules().having(Wikidata(source, settings))
     val done = Expander(site, pages, Limits.Default, lua)
       .expand(suite.page, s"{{#invoke:Driver|$call}}", SavedWikidata.answers.at)

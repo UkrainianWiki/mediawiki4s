@@ -524,6 +524,10 @@ save_expansions() {
   LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most=1000000 \
     '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/expanded" >> "$WORK/out" ||
     fail "the saved expansions could not be put together"
+  # Random pages may be fewer, those of a file by hand may not
+  if [ "$COMMAND" = save-wikidata ] && ! tail -n 1 "$WORK/expanded" | cmp -s - <(tail -n 1 "$WORK/out"); then
+    fail "the answers are more than a file of saved answers may hold"
+  fi
   publish
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/expanded") pages to $OUT" >&2
 }
