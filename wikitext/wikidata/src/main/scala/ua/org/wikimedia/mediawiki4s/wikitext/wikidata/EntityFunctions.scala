@@ -29,11 +29,7 @@ private[wikidata] final class EntityFunctions(
 
   private val kept = reads.kept
   private val language = reads.language
-<<<<<<< HEAD
   private val values = ValueText(page, reads, settings.hasMaps, page.empty.preprocess)
-=======
-  private val values = ValueText(page, reads)
->>>>>>> origin/main
   private val statementText = StatementText(reads, values)
 
   /** Those of `mw.wikibase`. */
@@ -60,18 +56,11 @@ private[wikidata] final class EntityFunctions(
       "incrementStatsKey" -> (_ => Vector.empty),
       "getEntityModuleName" -> (_ => one(text("mw.wikibase.entity")))
     ) ++ Vector[(String, Function)](
-<<<<<<< HEAD
       "renderSnak" -> value(Form.Plain),
       "renderSnaks" -> listed(Form.Plain),
       "formatValue" -> value(Form.Rich),
       "formatValues" -> listed(Form.Rich)
     ),
-=======
-      "renderSnak" -> (all => one(text(values.plain(snak(all.headOption.getOrElse(Php.Null)))))),
-      "renderSnaks" -> (all => one(text(listed(all))))
-    ) ++ Vector("formatValue", "formatValues")
-      .map(name => name -> notHere(s"mw.wikibase.$name")),
->>>>>>> origin/main
     options("allowArbitraryDataAccess" -> Php.Truth(true), "siteGlobalID" -> text(settings.site))
   )
 
@@ -86,14 +75,9 @@ private[wikidata] final class EntityFunctions(
       "addTitleOrSiteLinksUsage" -> (all => usesLink(all)),
       "addOtherUsage" -> ofText(id => used(id, "O")),
       "incrementStatsKey" -> (_ => Vector.empty),
-<<<<<<< HEAD
       "formatPropertyValues" -> ofStatements(Form.Plain),
       "formatStatements" -> ofStatements(Form.Rich)
     ),
-=======
-      "formatPropertyValues" -> (all => one(ofStatements(all)))
-    ) :+ "formatStatements" -> notHere("mw.wikibase.entity:formatStatements"),
->>>>>>> origin/main
     options("languageCode" -> text(language), "globalSiteId" -> text(settings.site))
   )
 
@@ -247,39 +231,23 @@ private[wikidata] final class EntityFunctions(
   private def snak(value: Php): Snak =
     Snak.of(value).getOrElse(notASnak)
 
-<<<<<<< HEAD
   private def value(form: Form): Function = all =>
     one(text(values.written(snak(all.headOption.getOrElse(Php.Null)), form)))
 
-=======
->>>>>>> origin/main
   private def notASnak: Nothing = calls.stop("wikibase-error-deserialize-error")
 
   /** Snaks as an entity has them, by their properties, or one after another; equal ones once
     * (`SnakListDeserializer.php`).
     */
-<<<<<<< HEAD
   private def listed(form: Form): Function = all =>
-=======
-  private def listed(all: Vector[Php]): String =
->>>>>>> origin/main
     val snaks = all.headOption
       .fold(Vector.empty)(EntityTables.entries)
       .flatMap:
         case (_: Long, one)                => Vector(one)
         case (_, several @ Php.Entries(_)) => EntityTables.values(several)
         case _                             => notASnak
-<<<<<<< HEAD
     val read = snaks.map(one => one -> snak(one)).distinctBy(partsOf)
     one(text(values.list(read.map((_, snak) => values.written(snak, form)), form)))
-=======
-    values.list(
-      snaks
-        .map(one => one -> snak(one))
-        .distinctBy(partsOf)
-        .map((_, read) => values.plain(read))
-    )
->>>>>>> origin/main
 
   /** What makes a snak another one: a value may be written in several ways. */
   private def partsOf(snak: Php, read: Snak): Vector[Option[Php | DataValue]] =
@@ -291,23 +259,15 @@ private[wikidata] final class EntityFunctions(
       case _                       => None
     Vector("property", "snaktype").map(EntityTables.field(snak, _)) :+ value
 
-<<<<<<< HEAD
   private def ofStatements(form: Form): Function = all =>
-=======
-  private def ofStatements(all: Vector[Php]): Php =
->>>>>>> origin/main
     val asked = textAt(all, 0).getOrElse("")
     val id = EntityId.parse(asked).getOrElse(notAnId(asked))
     val ranks = all
       .lift(Third)
       .filterNot(_ == Php.Null)
       .map(EntityTables.values(_).collect { case Php.Whole(rank) => rank }.toSet)
-<<<<<<< HEAD
     val written = statementText.written(id, textAt(all, 1).getOrElse(""), ranks, form)(beyond)
     one(written.fold(Php.Null)(text))
-=======
-    statementText.plain(id, textAt(all, 1).getOrElse(""), ranks)(beyond).fold(Php.Null)(text)
->>>>>>> origin/main
 
   private def address(id: EntityId): Php =
     text(s"${settings.repository}/wiki/Special:EntityPage/${id.value}")

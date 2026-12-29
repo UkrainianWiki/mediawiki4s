@@ -3,15 +3,10 @@ package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExtensionCall, ScriptPage}
 
-<<<<<<< HEAD
 import ValueText.Form
 
 /** `{{#property:P31}}`, `{{#property:P31|from=Q42}}` and the same with links, `{{#statements:}}`
   * (`Runner.php`, `LanguageAwareRenderer.php`).
-=======
-/** `{{#property:P31}}` and `{{#property:P31|from=Q42}}` (`Runner.php`,
-  * `LanguageAwareRenderer.php`).
->>>>>>> origin/main
   */
 private[wikidata] final class PropertyFunction(
     page: ScriptPage,
@@ -20,7 +15,6 @@ private[wikidata] final class PropertyFunction(
 ):
   import PropertyFunction.*
 
-<<<<<<< HEAD
   private val statements = StatementText(reads, ValueText(page, reads, settings.hasMaps, identity))
 
   def written(call: ExtensionCall, form: Form): String =
@@ -30,17 +24,6 @@ private[wikidata] final class PropertyFunction(
     try
       statements
         .written(id, name, None, form)(throw TooMany)
-=======
-  private val statements = StatementText(reads, ValueText(page, reads))
-
-  def plain(call: ExtensionCall): String =
-    entityOf(call).fold("")(plain(_, call.first))
-
-  private def plain(id: EntityId, name: String): String =
-    try
-      statements
-        .plain(id, name, None)(throw TooMany)
->>>>>>> origin/main
         .getOrElse(failed(name, page.notice("wikibase-property-notfound", name)))
     catch
       case TooMany =>
