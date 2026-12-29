@@ -165,8 +165,10 @@ private[wikidata] final class EntityFunctions(
   /** A label in another writing of the language `code` would be converted, which is not here. */
   private def converted(id: EntityId, code: String, kind: TermKind): Option[Nothing] =
     val others = TermLanguages.otherWritings(code)
-    if others.nonEmpty && kind.of(kept.names(id, others, calls.steps)).nonEmpty then
-      throw Unsupported(Kind.NoLanguage(code))
+    if others.nonEmpty then
+      // Names in the languages of the wiki are told too, and are not converted
+      val names = kind.of(kept.names(id, others, calls.steps))
+      if others.exists(names.contains) then throw Unsupported(Kind.NoLanguage(code))
     None
 
   // Entities

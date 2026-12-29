@@ -240,6 +240,45 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
     apart.askedWhole shouldBe Vector("Q1", "Q2", "Q11").map(id)
   }
 
+  "A label or a description in a language written in several ways" should
+    "be none when no other way to write it has one" in {
+      val terms = """"uk":{"language":"uk","value":"назва"},"de":{"language":"de","value":"Name"}"""
+      val named = EntitySource.of(
+        Vector(s"""{"id":"Q1","type":"item","labels":{$terms},"descriptions":{$terms}}"""),
+        "ukwiki"
+      )
+      for
+        from <- Vector(named, Apart(named))
+        read <- Vector("getLabelByLang", "getDescriptionByLang")
+        code <- Vector("zh-hans", "sr")
+      do
+        val module = s"""return { read = function()
+          return mw.wikibase.$read('Q1', 'uk') .. tostring(mw.wikibase.$read('Q1', '$code'))
+        end }"""
+        val done = expanded(module, "{{#invoke:M|read}}", from)
+        withClue(s"$read in $code: "):
+          done.text shouldBe "назваnil"
+          done.problems shouldBe empty
+    }
+
+  it should "leave the call as it is when another way to write it has one" in {
+    val terms =
+      """"uk":{"language":"uk","value":"назва"},"zh-hant":{"language":"zh-hant","value":"名"}"""
+    val named = EntitySource.of(
+      Vector(s"""{"id":"Q1","type":"item","labels":{$terms},"descriptions":{$terms}}"""),
+      "ukwiki"
+    )
+    for
+      from <- Vector(named, Apart(named))
+      read <- Vector("getLabelByLang", "getDescriptionByLang")
+    do
+      val module =
+        s"return { read = function() return tostring(mw.wikibase.$read('Q1', 'zh-hans')) end }"
+      val done = expanded(module, "{{#invoke:M|read}}", from)
+      done.text shouldBe "{{#invoke:M|read}}"
+      done.problems.map(_.kind) shouldBe Vector(Kind.NoLanguage("zh-hans"))
+  }
+
   "An item merged twice" should "have no name and no page, also apart" in {
     val module = """return { read = function()
       return tostring(mw.wikibase.getLabel('Q3')) .. tostring(mw.wikibase.getSitelink('Q3')) ..
