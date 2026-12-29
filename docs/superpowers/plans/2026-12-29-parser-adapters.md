@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The table of wikitext features has columns for six other parsers, each cell made by running that parser on our cases and comparing with MediaWiki.
+**Goal:** The table of wikitext features has columns for seven other parsers, each cell made by running that parser on our cases and comparing with MediaWiki.
 
 **Architecture:** An adapter for each parser reads cases as JSON lines and writes answers as JSON lines, in a container without network. One script compares the answers with those of MediaWiki that we have, and `make.py` makes the columns.
 
 **Tech Stack:** Python 3.11+ (standard library outside the adapters), Node, Java, Docker. No sbt module.
 
-**Spec:** [the design of the table](../specs/2026-12-29-parser-features-design.md), its steps 3 and 4 without Pandoc, wtf_wikipedia and the weekly job. By the owner's wish of 2026-12-29 XOWA is added, which the rule "a release or a commit within two years" would leave out.
+**Spec:** [the design of the table](../specs/2026-12-29-parser-features-design.md), its steps 3 and 4 without Pandoc, wtf_wikipedia and the weekly job. By the owner's wish of 2026-12-29 XOWA, which the rule "a release or a commit within two years" would leave out, and Bliki are added.
 
 ## Global Constraints
 
@@ -49,13 +49,14 @@
 | --- | --- | --- |
 | [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor) | commit `76598f8` | expansion |
 | [Sweble](https://central.sonatype.com/artifact/io.github.rzo1.org.sweble.wikitext/swc-parser-lazy) | 4.1.0 | trees, expansion |
+| [Bliki](https://github.com/axkr/info.bliki.wikipedia_parser) | `bliki-core` 3.1.0 of 2016, or the newest commit when it builds; the heading says which | expansion |
 | [XOWA](https://github.com/gnosygnu/xowa/releases) | 4.6.15.2101, of January 2021 | HTML; its heading says the year |
 | [mwparserfromhell](https://pypi.org/project/mwparserfromhell/) | 0.7.3 | trees |
 | [wikitextparser](https://pypi.org/project/wikitextparser/) | 4.0.7 | trees |
 | [wikiparser-node](https://www.npmjs.com/package/wikiparser-node) | 2.4.0 | trees |
 
 2. **The parsers that the [wiki's list](https://www.mediawiki.org/wiki/Alternative_parsers) calls almost complete and that we had not judged:** [wikiapi](https://github.com/kanasimi/wikiapi) is worked on (October 2026) and goes to the second round, beside mwlib, wikitext2html and wikrs. Out are [mediawiki-parser in Haskell](https://github.com/bgamari/mediawiki-parser) (last commit in 2023), WikiTaxi (no source) and libmwparser (listed as abandoned; its host is gone).
-   Looked for beyond that list (GitHub, npm, crates.io, Packagist, 2026-12-29), by what their own pages say, none run: for the second round, since they expand templates, [wikioxide](https://github.com/newmcpe/wikioxide), [rWikiText](https://github.com/librewiki/rWikiText) and [wikitexthtml](https://github.com/TrueBrain/wikitexthtml), and [scatter-wikitext-expand](https://github.com/scatterbase/triplespace), which has no parser functions yet; all four had a commit or release in the last two months. [Bliki](https://github.com/axkr/info.bliki.wikipedia_parser), which is on the list, expands templates and runs Lua (Luaj 3.0.1); its last release is of 2016 and since 2022 it had one or two commits a year.
+   Looked for beyond that list (GitHub, npm, crates.io, Packagist, 2026-12-29), by what their own pages say, none run: for the second round, since they expand templates, [wikioxide](https://github.com/newmcpe/wikioxide), [rWikiText](https://github.com/librewiki/rWikiText) and [wikitexthtml](https://github.com/TrueBrain/wikitexthtml), and [scatter-wikitext-expand](https://github.com/scatterbase/triplespace), which has no parser functions yet; all four had a commit or release in the last two months.
 3. **Everybody is asked in the language that they can.** Of 617 cases 224 have Cyrillic letters or names. wikitextprocessor is given the wiki's language; Sweble and wikiparser-node get the namespaces and words of the Ukrainian wiki from `siteinfo`. What a parser cannot be told counts as it comes out, and the page says what it was told.
 4. **Three tables, never one score.** *Expansion*: names by parsers. *Trees*: elements by parsers. *HTML*: Parsoid, ours, XOWA.
 5. **The rows of trees** are those whose truth MediaWiki gives. From its preprocessor's tree: template calls, their names and arguments (by name, by place, empty, repeated), template parameters with defaults, extension tags, comments, headings with their level, `<includeonly>`, `<noinclude>`, `<onlyinclude>`, `<nowiki>`. From its parser: links, categories, files, language links. Tables, bold and lists have no such truth, so they are left out until the syntax rows. A test of nesting and a test of broken markup for each row.
@@ -102,6 +103,13 @@
 **Files:** Create `parser-features/parsers/sweble/{Adapter.java,pom.xml,Dockerfile}`
 
 - [ ] **Step 1:** Its engine with an `ExpansionCallback` that gives the case's pages, and a `WikiConfigImpl` from `siteinfo` (namespaces, words). Which parser functions it has is its own list. No Lua: "no" for what calls a module.
+- [ ] **Step 2: Ten wrong answers read by hand; run; commit.**
+
+### Task 3b: Bliki, expansion
+
+**Files:** Create `parser-features/parsers/bliki/{Adapter.java,pom.xml,Dockerfile}`
+
+- [ ] **Step 1:** A `WikiModel` of its own that gives the case's pages (`getRawWikiContent`) and the wiki's namespaces, and the text after templates, not its HTML. It runs modules with Luaj 3.0.1 and Scribunto files of its own; whether the release of 2016 has that is looked at first, and the newest commit is built when it has not. Wikidata: nothing found in its source, so "no" by the run.
 - [ ] **Step 2: Ten wrong answers read by hand; run; commit.**
 
 ### Task 4: The page
