@@ -36,7 +36,7 @@ final private[html] class InternalLinks(
   private val isTalk = page.subject.ns != page.ns
   private val languages = mutable.LinkedHashMap.empty[String, LanguageLink]
   private val categories = mutable.LinkedHashMap.empty[CategoryName, PageCategory]
-  private val files = mutable.LinkedHashSet.empty[Met]
+  private val ofPictures = mutable.LinkedHashSet.empty[Met]
 
   /** Where the page leads to, `web` the addresses outside the wiki. */
   def linksWith(web: Vector[String]): PageLinks =
@@ -49,8 +49,10 @@ final private[html] class InternalLinks(
       pictures.shown
     )
 
-  /** The files that the page shows and that are not known. */
-  def problems: Vector[Met] = files.toVector
+  /** The files that the page shows and that are not known, and what is not known of the pages that
+    * pictures lead to.
+    */
+  def problems: Vector[Met] = ofPictures.toVector
 
   /** The files that `text` seems to show, by a look at what follows each `[[`: a file that is not
     * closed there has its other options after the links in its caption.
@@ -195,9 +197,10 @@ final private[html] class InternalLinks(
       out += trail
     else if isPicture(link) then
       out += fileOf(link, number).fold {
-        files += Met(Kind.NoFile(FileName(title.text.value)), number)
+        ofPictures += Met(Kind.NoFile(FileName(title.text.value)), number)
         setAside(CoreTags.unsupported(s"$Open$written"))
       }(protocols.shielded)
+      ofPictures ++= holders.takeNotListed().map(Met(_, number))
       out += trail
     else placed(link, trail, number, out)
 

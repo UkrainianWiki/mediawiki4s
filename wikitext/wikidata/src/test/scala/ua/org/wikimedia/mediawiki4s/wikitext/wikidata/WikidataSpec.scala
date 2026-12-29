@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import scala.collection.immutable.VectorMap
 
@@ -184,6 +184,110 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
       .text shouldBe "&#39;&#39;нема&#39;&#39; <span><span>''нема''</span></span>"
   }
 
+  "The name and the page of an item" should "be asked for apart from the whole item" in {
+    def linked(number: Int, text: String): String =
+      s"""{"id":"Q$number","type":"item","labels":{"uk":{"language":"uk","value":"$text"}},
+         |"sitelinks":{"ukwiki":{"site":"ukwiki","title":"Друга","badges":[]}}}""".stripMargin
+    val first =
+      """{"id":"Q1","type":"item","claims":{"P1":[{"type":"statement","id":"Q1-1","rank":"normal",
+        |"mainsnak":{"snaktype":"value","property":"P1","datatype":"wikibase-item",
+        |"datavalue":{"value":{"id":"Q2"},"type":"wikibase-entityid"}}}]},
+        |"sitelinks":{"ukwiki":{"site":"ukwiki","title":"Сторінка","badges":[]}}}""".stripMargin
+    val property = """{"id":"P1","type":"property","datatype":"wikibase-item"}"""
+    val module = """return { read = function()
+      return mw.wikibase.getLabel('Q2') .. ' ' .. tostring(mw.wikibase.getSitelink('Q2')) .. ' ' ..
+        tostring(mw.wikibase.entityExists('Q2')) .. ' ' ..
+        tostring(mw.wikibase.getLabelByLang('Q2', 'de')) .. ' ' ..
+        tostring(mw.wikibase.getSitelink('Q2', 'dewiki')) .. ' ' ..
+        tostring(mw.wikibase.entityExists('Q9'))
+    end }"""
+    val text = "{{#statements:P1}} {{#invoke:M|read}}"
+    val own = Vector(first, linked(2, "друга"), property)
+    val merged = Vector(first, """{"id":"Q2","redirect":"Q3"}""", linked(3, "друга"), property)
+    for (entities, link) <- Vector(own -> "[[Друга|друга]]", merged -> "друга") do
+      val whole = EntitySource.of(entities, "ukwiki")
+      val apart = Apart(whole)
+      val done = expanded(module, text, apart)
+      done.text shouldBe s"<span><span>$link</span></span> друга Друга true nil nil false"
+      done.problems shouldBe empty
+      val same = expanded(module, text, whole)
+      done.text shouldBe same.text
+      done.used.entities shouldBe same.used.entities
+      apart.askedWhole shouldBe Vector(id("Q1"))
+      // at first, for German and for the German wiki
+      apart.asked.count(Set("Q2", "Q3").map(id)) shouldBe 3
+      done.used.entities.map(_.entity.value) should contain allElementsOf
+        (if entities == merged then Vector("Q2", "Q3") else Vector("Q2"))
+  }
+
+  it should "be those of the whole item when that is here" in {
+    val module = """return { read = function()
+      return mw.wikibase.getEntity('Q10').id .. mw.wikibase.getLabel('Q10')
+    end }"""
+    val apart = Apart(source)
+    expanded(module, "{{#invoke:M|read}}", apart).text shouldBe "Q10назва 10"
+    apart.asked shouldBe empty
+  }
+
+  "An item whose statements or badges are read" should "be asked for only whole" in {
+    val module = """return { read = function()
+      return #mw.wikibase.getAllStatements('Q1', 'P1') .. #mw.wikibase.getBadges('Q2') ..
+        tostring(mw.wikibase.getReferencedEntityId('Q11', 'P1', {'Q1'}))
+    end }"""
+    val apart = Apart(source)
+    expanded(module, "{{#invoke:M|read}}", apart).text shouldBe "10nil"
+    apart.asked shouldBe empty
+    apart.askedWhole shouldBe Vector("Q1", "Q2", "Q11").map(id)
+  }
+
+  "A label or a description in a language written in several ways" should
+    "be none when no other way to write it has one" in {
+      val terms = """"uk":{"language":"uk","value":"назва"},"de":{"language":"de","value":"Name"}"""
+      val named = EntitySource.of(
+        Vector(s"""{"id":"Q1","type":"item","labels":{$terms},"descriptions":{$terms}}"""),
+        "ukwiki"
+      )
+      for
+        from <- Vector(named, Apart(named))
+        read <- Vector("getLabelByLang", "getDescriptionByLang")
+        code <- Vector("zh-hans", "sr")
+      do
+        val module = s"""return { read = function()
+          return mw.wikibase.$read('Q1', 'uk') .. tostring(mw.wikibase.$read('Q1', '$code'))
+        end }"""
+        val done = expanded(module, "{{#invoke:M|read}}", from)
+        withClue(s"$read in $code: "):
+          done.text shouldBe "назваnil"
+          done.problems shouldBe empty
+    }
+
+  it should "leave the call as it is when another way to write it has one" in {
+    val terms =
+      """"uk":{"language":"uk","value":"назва"},"zh-hant":{"language":"zh-hant","value":"名"}"""
+    val named = EntitySource.of(
+      Vector(s"""{"id":"Q1","type":"item","labels":{$terms},"descriptions":{$terms}}"""),
+      "ukwiki"
+    )
+    for
+      from <- Vector(named, Apart(named))
+      read <- Vector("getLabelByLang", "getDescriptionByLang")
+    do
+      val module =
+        s"return { read = function() return tostring(mw.wikibase.$read('Q1', 'zh-hans')) end }"
+      val done = expanded(module, "{{#invoke:M|read}}", from)
+      done.text shouldBe "{{#invoke:M|read}}"
+      done.problems.map(_.kind) shouldBe Vector(Kind.NoLanguage("zh-hans"))
+  }
+
+  "An item merged twice" should "have no name and no page, also apart" in {
+    val module = """return { read = function()
+      return tostring(mw.wikibase.getLabel('Q3')) .. tostring(mw.wikibase.getSitelink('Q3')) ..
+        tostring(mw.wikibase.entityExists('Q3')) .. tostring(mw.wikibase.entityExists('Q2'))
+    end }"""
+    for from <- Vector(source, Apart(source)) do
+      expanded(module, "{{#invoke:M|read}}", from).text shouldBe "nilnilfalsetrue"
+  }
+
   "An item" should "be asked for and read once a page" in {
     val asked = AtomicInteger()
     val counted = new EntitySource:
@@ -192,7 +296,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
       def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
         asked.incrementAndGet()
         source.entities(ids)
-    val kept = KeptEntities(counted, 1)
+    val kept = KeptEntities(counted, 1, Vector("uk"), "ukwiki")
     val parsed = AtomicInteger()
     val parse: String => Option[Php] = _ =>
       parsed.incrementAndGet()
@@ -304,3 +408,43 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
       .problems
       .map(_.kind) shouldBe Vector(Kind.NoLuaLibrary("mw.wikibase"))
   }
+
+/** `whole` with the names and pages of entities apart, and what was asked of it. */
+final private class Apart(whole: EntitySource) extends EntitySource:
+
+  private val apart = AtomicReference(Vector.empty[EntityId])
+  private val entire = AtomicReference(Vector.empty[EntityId])
+
+  /** The entities whose summaries were asked for, one after another. */
+  def asked: Vector[EntityId] = apart.get
+
+  def askedWhole: Vector[EntityId] = entire.get
+
+  def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] = whole.itemsOf(titles)
+
+  def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
+    entire.updateAndGet(_ ++ ids): Unit
+    whole.entities(ids)
+
+  override def summaries(
+      ids: Vector[EntityId],
+      languages: Vector[String],
+      sites: Vector[String]
+  ): Map[EntityId, Summary] =
+    apart.updateAndGet(_ ++ ids): Unit
+    ids.map(id => id -> summary(id, languages.toSet, sites.toSet)).toMap
+
+  private def summary(id: EntityId, languages: Set[String], sites: Set[String]): Summary =
+    whole.entities(Vector(id))(id) match
+      case EntityAnswer.Found(json) =>
+        val all = EntityJson.summary(json).get
+        all.copy(
+          labels = all.labels.filter((code, _) => languages(code)),
+          descriptions = all.descriptions.filter((code, _) => languages(code)),
+          pages = all.pages.filter((site, _) => sites(site))
+        )
+      case EntityAnswer.Missing      => Summary.Missing
+      case EntityAnswer.Redirect(to) =>
+        val next = summary(to, languages, sites)
+        val shown = if next.mergedInto.isDefined then Summary.Missing else next
+        shown.copy(mergedInto = Some(to))

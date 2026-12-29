@@ -2,8 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
 import ua.org.wikimedia.mediawiki4s.record.{FileFacts, FileKind}
 import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, ExpansionSite, Notices, Titles, Urls}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, HtmlAttributes, LinkHtml, WebLinks}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{LinkHtml, WebLinks}
 
 /** Writes the files of a page (`Linker::makeImageLink` and `makeThumbLink2`). */
 final private[html] class FileHtml(
@@ -86,10 +87,9 @@ final private[html] class FileHtml(
   private def uploadLink(name: FileName, title: String, inside: String): String =
     val file = s"wpDestFile=${Urls.ofPage(name.value)}"
     val address = rules.uploadPage match
-      case Some(page) => s"$page${if page.contains('?') then "&" else "?"}$file"
+      case Some(page) => Urls.withQuery(page, file)
       case None       =>
-        val special = Title(Namespace.Special, TitleText("Upload"))
-        Urls.local(titles.format(special), file, site.general)
+        Urls.local(titles.format(site.specialPage("Upload")), file, site.general)
     element("a", Vector("href" -> address, "class" -> "new", "title" -> title), inside)
 
   private def failed(name: FileName, size: AskedSize, options: FileOptions, label: String): String =
@@ -207,8 +207,7 @@ final private[html] class FileHtml(
 
   /** The page of the file, with `query` put after its usual address (`wfAppendQuery`). */
   private def pageFor(name: FileName, query: String): String =
-    val page = Urls.local(titleOf(name), "", site.general)
-    if query.isEmpty then page else s"$page${if page.contains('?') then "&" else "?"}$query"
+    Urls.withQuery(Urls.local(titleOf(name), "", site.general), query)
 
   private def pageOf(name: FileName): Title = Title(Namespace.File, TitleText(name.value))
   private def titleOf(name: FileName): String = titles.format(pageOf(name))

@@ -154,7 +154,7 @@ private[lua] final class TitleFunctions(
   /** What has to be asked, and only when a module reads it: a source may not know all of it. */
   private def later(title: Title, field: String): Value = field match
     case "isLocal" =>
-      title.interwiki.fold[Value](Bool.True)(name => throw Unsupported(Kind.OtherWiki(name)))
+      Bool(title.interwiki.forall(page.isLocal))
     case "exists" =>
       if title.ns != Namespace.Special then ask(title)
       Bool(page.exists(title))

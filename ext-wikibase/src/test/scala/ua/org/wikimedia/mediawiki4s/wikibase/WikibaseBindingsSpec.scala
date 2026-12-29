@@ -401,6 +401,17 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       ).request.params
     )
     check("wbsearchentities", WbSearchEntities("example", "en").request.params)
+    check("query+wbentityusage", WbEntityUsage().params)
+    check(
+      "query+wbentityusage",
+      WbEntityUsage(
+        WbEntityUsageParams()
+          .aspect(WbEntityUsageParams.Aspect.C)
+          .entities("Q101")
+          .limit(2)
+          .prop(WbEntityUsageParams.Prop.Url)
+      ).params
+    )
   }
 
   // The binding style, as BindingStyleSpec checks it for core
@@ -414,6 +425,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
 
   "Each binding of the pack" should "state its response tier once, on a line of its own" in {
     BindingStyle.statedTiers(files) shouldBe Map(
+      "WbEntityUsage" -> "fixed",
       "WbGetEntities" -> "selected",
       "WbSearchEntities" -> "fixed"
     )
@@ -424,6 +436,9 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
   }
 
   private val limitForms: Map[String, () => Vector[(String, ParamValue)]] = Map(
+    "WbEntityUsage.apply()" -> (() => WbEntityUsage().params),
+    "WbEntityUsage.apply(WbEntityUsageParams)" ->
+      (() => WbEntityUsage(WbEntityUsageParams().entities("Q101")).params),
     "WbSearchEntities.apply(String, String)" ->
       (() => WbSearchEntities("example", "en").request.params),
     "WbSearchEntities.apply(WbSearchEntitiesParams)" ->

@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
+
 /** Finds the `:` of `; term : text`, which stands in no tag, in no element and in no text for
   * variants, `-{…}-` (`BlockLevelPass::findColonNoLinks`).
   */

@@ -3,16 +3,15 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
+  Attribute,
+  AttributeFilter,
+  HtmlAttributes
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Php, PhpNumber}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.Passage
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Galleries.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{
-  Attribute,
-  AttributeFilter,
-  CoreTags,
-  HtmlAttributes,
-  LinkHtml
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{CoreTags, LinkHtml}
 
 /** Writes the galleries of a page (`TraditionalImageGallery::toHTML` and those made of it). */
 final private[html] class Galleries(

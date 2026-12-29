@@ -7,6 +7,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Quotes}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.FilterCase
 
 /** A text and what one step of MediaWiki's parser makes of it, as `scripts/wikitext-truth.sh
   * passes` writes it.

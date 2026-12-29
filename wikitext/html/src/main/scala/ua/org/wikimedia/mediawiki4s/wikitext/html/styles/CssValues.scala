@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.styles
 
-import ua.org.wikimedia.mediawiki4s.wikitext.html.Attributes.lowered
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes.lowered
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.CssGrammar.{Part, Properties}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.ValueMatcher.How
 

@@ -10,8 +10,8 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, Attributes, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.TemplateStyles.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.{Attribute, Attributes, HtmlAttributes}
 
 /** Reads the tags `<templatestyles>` of one page, as MediaWiki's extension TemplateStyles does. */
 final private[html] class TemplateStyles(page: TagPage, titles: Titles, sheets: StyleSheets):

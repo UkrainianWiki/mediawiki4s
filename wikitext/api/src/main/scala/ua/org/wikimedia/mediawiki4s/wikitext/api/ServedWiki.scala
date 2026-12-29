@@ -25,9 +25,9 @@ trait ServedWiki:
     */
   def saved(page: PageAsked): Option[SavedPage]
 
-  /** Told before a text of `page` is rendered or expanded, with the pages that the text itself
-    * calls, so that a wiki which is far away can ask for all that is needed together: the renderer
-    * asks [[source]] for them one by one. Nothing has to be done.
+  /** Told before a text of `page` that calls something (`{{…}}`) is rendered or expanded, with the
+    * pages that the text itself calls, so that a wiki which is far away can ask for all that is
+    * needed together: the renderer asks [[source]] for them one by one. Nothing has to be done.
     */
   def expect(@unused page: PageTitle, @unused called: Vector[PageTitle]): Unit = ()
 
