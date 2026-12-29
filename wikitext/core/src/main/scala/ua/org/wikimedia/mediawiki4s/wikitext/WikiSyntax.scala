@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, TitleCodec}
 
@@ -21,6 +22,19 @@ final class WikiSyntax private (val titles: TitleCodec, val words: MarkupWords):
   /** Whether `written` is one of the words of `id`, one of the wiki's `others`. */
   private[wikitext] def isWord(id: String, written: String): Boolean =
     other(id).exists(_.matches(written))
+
+  private val lastSwitches = AtomicReference(SwitchWords(words, Set.empty))
+
+  /** Finds the switches of the names `ids`. The last are kept, as one reads many pages for the
+    * same.
+    */
+  private[wikitext] def switches(ids: Set[String]): SwitchWords =
+    val last = lastSwitches.get
+    if last.ids == ids then last
+    else
+      val made = SwitchWords(words, ids)
+      lastSwitches.set(made)
+      made
 
   /** What follows the word of `id` that `text` begins with, the longest of them. */
   private[wikitext] def afterWord(id: String, text: String): Option[String] =

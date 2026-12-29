@@ -61,6 +61,54 @@ final class Document private[wikitext] (
       .title(name, syntax)
       .fold(Vector.empty[TemplateCall])(asked => templates.filter(_.title.contains(asked)))
 
+  /** What the page uses of the wiki's markup, at any depth: its tags, functions and variables, and
+    * its switches of the names `switches` (`notoc`), since the wiki's words do not tell which of
+    * them are switches. The words are those of [[syntax]], so [[WikiSyntax.wikimedia]] finds
+    * English ones only, and no switches.
+    *
+    * It is what the page's own text has; what the templates that it calls have is found by reading
+    * them with [[Wikitext.parseTranscluded]]. It may use less when it is shown: a call in the
+    * branch of an `{{#if:}}` that is not taken counts too. Not found is a name that a template or a
+    * parameter makes, and what stands in a tag that holds no wikitext here, such as `<gallery>`.
+    * Nor is a call with `subst:`, which a page that is shown leaves as written.
+    */
+  def markupUsed(switches: Set[String]): MarkupUse =
+    MarkupUse.of(this, syntax.switches(switches))
+
+  /** Every node at any depth that MediaWiki may look at when it shows the page, the links still
+    * text: all but the defaults of a parameter after its first.
+    */
+  private[wikitext] def readNodes: Iterator[Node] = Walk(
+    nodesWithoutLinks,
+    {
+      case Node.Parameter(_, name, defaults) => ofCall(name, defaults.take(1))
+      case node                              => inside(node)
+    }
+  )
+
+  /** The texts of the page that may be shown: not the name of a template or of a parameter, and not
+    * what names a template's argument. In a function what stands after its `:` and before the `=`
+    * in an argument are values too.
+    */
+  private[wikitext] def shownTexts: Iterator[Span] =
+    (nodesWithoutLinks.iterator ++ readNodes.flatMap(shownBy)).collect:
+      case Node.Text(span) => span
+
+  private def shownBy(node: Node): Iterator[Node] = node match
+    case call: Node.Template =>
+      val isFunction = TemplateNames.isFunction(source, call, syntax)
+      val first = if isFunction then call.name.nodes else Vector.empty
+      first.iterator ++ call.arguments.iterator.flatMap(shownIn(_, isFunction))
+    case Node.Parameter(_, _, defaults) =>
+      defaults.headOption.iterator.flatMap(shownIn(_, withName = true))
+    case Node.Extension(_, _, _, children) => children.iterator
+    case Node.Heading(_, _, _, children)   => children.iterator
+    case _                                 => Iterator.empty
+
+  private def shownIn(argument: Argument, withName: Boolean): Iterator[Node] =
+    val name = if withName then argument.name.fold(Vector.empty)(_.nodes) else Vector.empty
+    name.iterator ++ argument.value.nodes
+
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
