@@ -696,6 +696,11 @@ some texts differ for known reasons, listed with their kinds in
 [the research note](docs/research/2026-12-26-wikitext-parsers.md#9-the-parser-of-stage-1). Pages of a wiki name
 accounts: keep them, and what is made of them, out of the repository.
 
+**What we support** of the tags, functions, variables and switches that Wikimedia's wikis have is on
+[docs/parser-features.md](docs/parser-features.md), made from cases that MediaWiki answered. A change of what a module
+supports changes our answers there, and `OurAnswersSpec` fails until they are written again
+([parser-features/README.md](parser-features/README.md#making-it-again)).
+
 The saved trees are written again, after a change to `Generated` or for a new MediaWiki, with
 
 ```bash

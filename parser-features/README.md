@@ -10,6 +10,11 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `wikis.tsv` | the wikis, and why each is there | hand |
 | `siteinfo/{wiki}.json` | what a wiki tells of itself: its names, their words, its namespaces | `names.py` |
 | `names.json` | the names of all of them, and which wikis have each | `names.py` |
+| `cases/names.jsonl` | made-up pages, three or more for a name that MediaWiki's image has, one for each other | hand |
+| `cases/languages.jsonl` | pages whose answer goes by the language of the wiki | hand |
+| `answers/mediawiki-1.47.jsonl`, `answers/languages/{language}.jsonl` | MediaWiki's answers to them; the first line has the names that it has itself (`judged`) | `scripts/wikitext-truth.sh names` |
+| `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
+| `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
 
 ## Making it again
 
@@ -18,8 +23,22 @@ The scripts need Python 3.9 or newer and no package. `-I` keeps Python from load
 ```bash
 python3 -I parser-features/names.py            # asks the wikis, 5 s apart: new names
 python3 -I parser-features/names.py --check    # no network: is names.json that of siteinfo/?
+python3 -I parser-features/make.py             # writes docs/parser-features.md and .json
+python3 -I parser-features/make.py --check     # are they up to date?
 python3 -I -m unittest discover parser-features/tests
 ```
+
+A new case, or a new MediaWiki, needs its answers (Docker), then ours, then the page:
+
+```bash
+A=parser-features/answers
+scripts/wikitext-truth.sh names parser-features/cases/names.jsonl $A/mediawiki-1.47.jsonl
+scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languages/{language}.jsonl {language}
+sbt "wikitextTools/run answers parser-features"
+python3 -I parser-features/make.py
+```
+
+A change of our modules that changes an answer fails `OurAnswersSpec` until the last two are run.
 
 A wiki that does not answer stops `names.py`, and nothing is written.
 

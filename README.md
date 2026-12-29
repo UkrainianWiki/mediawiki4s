@@ -223,6 +223,8 @@ Only answers to reads are kept: no error, no write, no login, and nothing sent w
 
 ## Reading wikitext
 
+Which tags, functions, variables and switches the wikitext modules have is on [a page of its own](docs/parser-features.md).
+
 `mediawiki4s-wikitext` finds the template calls, the links and the categories of a wikitext as MediaWiki reads them, inside other templates too. The text is read as its own page shows it, so a call inside `<includeonly>` is not found. Nor are calls through a redirect to a template: ask for each redirect's name too. A wiki is asked only for the names of its namespaces, once. `value` gives a parameter of a call as the template gets it, its text not expanded, and `values` gives all of them:
 
 ```scala
