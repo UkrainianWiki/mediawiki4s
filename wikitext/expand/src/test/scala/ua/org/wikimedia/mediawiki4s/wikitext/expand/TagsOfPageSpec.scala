@@ -50,7 +50,7 @@ class TagsOfPageSpec extends AnyFlatSpec with Matchers:
       Expanding.templates("G" -> "<ref>a</ref>{{NUMBEROFARTICLES}}"),
       Limits.Default,
       Scripting.None
-    ).expand(Expanding.Page, page, Answers.saved.at, None, held.begin): Unit
+    ).expand(Expanding.Page, page, Answers.saved.at, None, marksHeadings = true, held.begin): Unit
     held.read shouldBe 51
     held.atEnd should be <= 2
   }
@@ -104,7 +104,7 @@ object TagsOfPageSpec:
       Expanding.templates(templates*),
       Limits.Default,
       Scripting.None
-    ).expand(Expanding.Page, page, Answers.saved.at, None, reader.begin)
+    ).expand(Expanding.Page, page, Answers.saved.at, None, marksHeadings = true, reader.begin)
     made
 
   /** Counts the tags that are read, and those that anything still holds at the end of the page. */

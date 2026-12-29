@@ -216,6 +216,7 @@ final private[html] class PageTags(
 
   private def printOf(mark: String, held: Marks.Held): TextPrint = held match
     case Marks.Held.OfItem(html, _) => kept(html)(TextPrint.of(html))
+    case Marks.Held.OfHeading(_)    => TextPrint.Empty
     case Marks.Held.OfTag(tag) if BySource(Attributes.lowered(tag.name)) =>
       kept(tag)(TextPrint.of(page.source(tag)))
     case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)

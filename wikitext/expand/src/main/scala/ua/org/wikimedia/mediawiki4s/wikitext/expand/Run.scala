@@ -12,6 +12,8 @@ import Run.Facts
 
 /** One expansion of one page: what it has counted, made and asked for so far. One thread uses it.
   *
+  * @param marksHeadings
+  *   whether the headings get their marks, which are wanted only for the HTML of a page
   * @param page
   *   the page that is expanded, by which `{{/x}}` and `{{PAGENAME}}` go in its templates too
   */
@@ -23,7 +25,8 @@ private[expand] final class Run(
     val limits: Limits,
     at: Instant,
     val state: Option[PageState],
-    scripting: Scripting
+    scripting: Scripting,
+    val marksHeadings: Boolean
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -107,7 +110,8 @@ private[expand] final class Run(
       facts.displayTitle,
       pieces.toVector,
       marks.kept,
-      pages.files
+      pages.files,
+      SectionStarts.of(document)
     )
 
   /** Whether `title` is a page, for `#ifexist`. */

@@ -9,7 +9,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Escaping
 import ua.org.wikimedia.mediawiki4s.wikitext.html.tidy.{Element, Tidy}
 
 /** Writes the headings of a page whose tags are repaired as a reader gets them: one that was
-  * wikitext in a `<div>`, one that was HTML with a class (`HandleSectionLinks`).
+  * wikitext in a `<div>`, with the place of its link for editing after it, one that was HTML with a
+  * class (`HandleSectionLinks`).
   */
 private[html] object HeadingTags:
 
@@ -81,7 +82,8 @@ private[html] object HeadingTags:
     val old = valueOf(HeadingAnchors.OldAnchor)
       .fold("")(name => s"<span${id(name)}></span>")
     val all = anchor.fold("")(id) + HtmlAttributes.written(shown)
-    val heading = s"<h$level$all>$old$inside</h$level>"
+    val (text, link) = EditLinks.apart(inside)
+    val heading = s"<h$level$all>$old$text</h$level>$link"
     if isWikitext && !isInDiv then s"""<div class="mw-heading mw-heading$level">$heading</div>"""
     else heading
 

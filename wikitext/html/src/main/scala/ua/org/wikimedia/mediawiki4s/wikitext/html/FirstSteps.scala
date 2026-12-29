@@ -141,12 +141,16 @@ final private[html] class FirstSteps(
     val places = Places(marks, text, parts, length)
     val filtered = filter.filtered(places.text, aside.all)
     val switched = switches.read(Rules.read(tables.read(filtered)))
-    val withHeadings = Headings.ofPage(switched.text)
+    val withHeadings = Headings.read(switched.text)
     val linked = Quotes.inLines(internal.read(withHeadings, first))
     val whole = free.read(Protocols.bare(external.read(linked)))
     val anchored =
-      HeadingAnchors(ofHeadings(switched.ids), holders.wordsWith(_)(aside.all))
-        .read(whole)
+      HeadingAnchors(
+        ofHeadings(switched.ids),
+        Option.unless(switched.ids("noeditsection"))(EditLinks.Places(title)),
+        marks.headingAt,
+        holders.wordsWith(_)(aside.all)
+      ).read(whole)
     HalfParsed(places, switched.ids, withHeadings, anchored, first, isShown)
 
 private[html] object FirstSteps:

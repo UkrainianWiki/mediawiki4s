@@ -49,22 +49,26 @@ final class Expander(
     expansionOf(title, text, at, Some(state))
 
   private def expansionOf(title: PageTitle, text: String, at: Instant, state: Option[PageState]) =
-    val (expansion, _) = expand(title, text, at, state, _ => TagsOfPage.Ignored)
+    val (expansion, _) =
+      expand(title, text, at, state, marksHeadings = false, _ => TagsOfPage.Ignored)
     expansion
 
-  /** The same; what `begin` makes for the page is told of its tags, and given back. */
+  /** The same, with marks in the headings if `marksHeadings`; what `begin` makes for the page is
+    * told of its tags, and given back.
+    */
   private[wikitext] def expand[Tags <: TagsOfPage](
       title: PageTitle,
       text: String,
       at: Instant,
       state: Option[PageState],
+      marksHeadings: Boolean,
       begin: TagPage => Tags
   ): (Expansion, Tags) =
     val page = titles
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
     val pages = Templates(source, templates, site, titles)
-    val run = Run(site, page, titles, pages, limits, at, state, scripting)
+    val run = Run(site, page, titles, pages, limits, at, state, scripting, marksHeadings)
     val tags = begin(TagPage(run))
     val document = Wikitext.parse(Siblings.readFrom(text), site.syntax)
     (scripting.expanding(run.expansion(document, tags)), tags)

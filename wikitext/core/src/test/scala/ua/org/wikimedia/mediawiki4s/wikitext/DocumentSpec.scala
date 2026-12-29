@@ -55,8 +55,15 @@ class DocumentSpec extends AnyFlatSpec with Matchers:
 
   it should "read a heading at the start of a <ref>" in {
     val children = extensions(parse("<ref>== a ==</ref>")).flatMap(_.children)
-    children.collect { case Heading(span, level, _) => (span, level) } shouldBe
+    children.collect { case Heading(span, level, _, _) => (span, level) } shouldBe
       Vector(Span(5, 12) -> 2)
+  }
+
+  it should "number the headings that begin sections, and count those in calls" in {
+    val page = parse("== a ==\n{{T|\n== b ==\n}}\n=== c ===\n{{T|\n== d ==\n<ref>\n== e ==\n</ref>")
+    def numbers(nodes: Iterator[Node]) = nodes.collect { case Heading(_, _, number, _) => number }
+    numbers(page.nodes.iterator).toVector shouldBe Vector(Some(1), Some(3), Some(4))
+    numbers(page.all).toVector shouldBe Vector(Some(1), None, Some(3), Some(4), Some(1))
   }
 
   it should "read a tag inside a tag that holds wikitext" in {

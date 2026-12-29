@@ -802,6 +802,15 @@ scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes`, `pictures` or `galleries` after WritePages' file gives pages of those
 ```
 
+What a skin adds to a page, the contents box and the links for editing, and the sections are compared by `PageViewSpec` with `html/boxes.jsonl`, which the
+script's mode `boxes` writes in the same way (`"wrapper"` beside a page is the class of the `<div>` around it), and on random pages by `CompareViews`:
+
+```bash
+scripts/wikitext-truth.sh boxes wikitext/html/src/test/resources/html/boxes.jsonl wikitext/html/src/test/resources/html/boxes.jsonl
+scripts/wikitext-truth.sh boxes target/pages.jsonl target/boxes.jsonl
+sbt "wikitextHtml/Test/runMain $H.CompareViews $PWD/target/boxes.jsonl $PWD/target/differences.txt"           # about 1 in 1,000 differs, by DECISIONS.md
+```
+
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 

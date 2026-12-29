@@ -28,7 +28,8 @@ final private[html] class PageRun(
   /** The switches that the page has. */
   def switches: Set[String] = (body +: (before ++ after)).flatMap(_.switches).toSet
 
-  def headings: Vector[Heading] = body.anchored.headings
+  lazy val sections: Vector[Section] =
+    Sections.of(body.anchored.headings, title, expansion.sections)
 
   def links: PageLinks = steps.pageLinks
 
@@ -42,10 +43,8 @@ final private[html] class PageRun(
   private lazy val repaired: Repaired =
     Tidy.repaired(linked, FrenchSpaces.armoured)
 
-  /** The page without a contents box. */
-  lazy val html: String =
-    val whole = HeadingTags.read(TemplateStyles.withoutRepeated(repaired.html))
-    whole.replace(Switches.PlaceOfContents, "")
+  /** The page with the places of its contents box and of the links for editing. */
+  lazy val html: String = HeadingTags.read(TemplateStyles.withoutRepeated(repaired.html))
 
   /** What is not as MediaWiki has it in the page once it is expanded. */
   lazy val problems: Vector[Problem] =

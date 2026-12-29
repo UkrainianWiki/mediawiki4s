@@ -188,7 +188,7 @@ object Document:
     case Node.Template(_, name, arguments)            => ofCall(name, arguments)
     case Node.Parameter(_, name, defaults)            => ofCall(name, defaults)
     case Node.Extension(_, _, _, children)            => children.iterator
-    case Node.Heading(_, _, children)                 => children.iterator
+    case Node.Heading(_, _, _, children)              => children.iterator
     case Node.Link(_, target, parts)                  => (target +: parts).iterator.flatMap(_.nodes)
     case _: (Node.Text | Node.Comment | Node.Ignored) => Iterator.empty
 

@@ -36,6 +36,7 @@
 
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\JsonConfig\JCContentHandler;
 use MediaWiki\Extension\JsonConfig\JCSingleton;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
@@ -122,7 +123,7 @@ class Truth extends Maintenance {
         'comma-separator', 'and', 'word-separator', 'ellipsis', 'json-error-depth',
         'json-error-state-mismatch', 'json-error-ctrl-char', 'json-error-syntax',
         'json-error-utf8', 'json-error-utf16', 'red-link-title', 'rfcurl', 'thumbnail_error',
-        'thumbnail_invalid_params', 'pubmedurl',
+        'thumbnail_invalid_params', 'pubmedurl', 'toc', 'editsection', 'editsectionhint',
         'jsonconfig-license-name-CC0-1.0', 'jsonconfig-license-url-CC0-1.0',
         'scribunto-lua-error-location', 'scribunto-lua-notarrayreturn', 'scribunto-line',
         'scribunto-module-line', 'scribunto-doc-page-name',
@@ -211,7 +212,7 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html'])) {
+            'passes', 'html', 'boxes'])) {
             $this->prepare();
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
@@ -275,6 +276,12 @@ class Truth extends Maintenance {
             }
             if ($mode === 'html') {
                 $given = $this->html($case);
+                $case['pages'] = (object)$case['pages'];
+                $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'boxes') {
+                $given = $this->boxes($case);
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
                 continue;
@@ -509,6 +516,26 @@ class Truth extends Maintenance {
         ])->getContentHolderText();
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
+    }
+
+    // The sections of a page, and its HTML with and without what a skin adds: "box" with the
+    // contents box, "place" with its place only.
+    private function boxes($case) {
+        [$title, $options] = $this->wikiOf($case);
+        $output = $this->parser->parse($case['text'], $title, $options);
+        $sections = $output->getTOCData()?->toLegacy() ?? [];
+        $views = [];
+        foreach (['box', 'place', 'none'] as $contents) {
+            foreach ([true, false] as $links) {
+                $name = $contents . ($links ? '-links' : '');
+                $views[$name] = $output->runOutputPipeline($options, [
+                    'allowTOC' => $contents !== 'none', 'injectTOC' => $contents === 'box',
+                    'enableSectionEditLinks' => $links, 'wrapperDivClass' => $case['wrapper'] ?? '',
+                    'skin' => RequestContext::getMain()->getSkin(),
+                ])->getContentHolderText();
+            }
+        }
+        return ['sections' => $sections, 'views' => $views];
     }
 
     // The pages, languages, categories and addresses that a page leads to, and the files that it

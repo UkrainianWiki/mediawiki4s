@@ -39,6 +39,8 @@ final class HtmlRenderer(
 
   private val expander = Expander(site, source, limits, scripting)
 
+  private val views = PageViews(expander.site)
+
   private val sheets = StyleSheets(rules.styles, StyleSheets.Most)
 
   /** The HTML of `text`, the wikitext of the page `title`, as it is at the time `at`. A page that
@@ -51,6 +53,9 @@ final class HtmlRenderer(
   /** The same, of a text that is saved or not. */
   def render(title: PageTitle, text: String, at: Instant, state: PageState): Rendered =
     rendered(title, text, at, Some(state))
+
+  /** The HTML of `page` with what `view` asks for of all that a skin adds. */
+  def viewed(page: Rendered, view: PageView): String = views.html(page, view)
 
   private def rendered(
       title: PageTitle,
@@ -66,6 +71,7 @@ final class HtmlRenderer(
         written,
         at,
         state,
+        marksHeadings = true,
         PageTags(_, expander.site, rules.references, sheets)
       )
     val page = PageRun(expander.site, rules, source, limits, name, expansion, tags, written.length)
@@ -74,7 +80,7 @@ final class HtmlRenderer(
       page.html,
       (expansion.problems ++ page.problems).distinct.sortBy(_.call.start),
       page.used,
-      page.headings,
+      page.sections,
       led.categories,
       led.pages,
       led.languages,

@@ -41,7 +41,8 @@ private[expand] final class Frame private (
         case call: (Node.Template | Node.Parameter) =>
           val before = kept.bare
           if !run.outermost(call, source, out)(walk(Iterator(call), out)) then kept.bare = before
-        case node =>
+        case text: String => out ++= text
+        case node: Node   =>
           run.outside(node)
           walk(Iterator(node), out)
       out.toString
@@ -53,19 +54,21 @@ private[expand] final class Frame private (
   def apart(nodes: Vector[Node], callOf: Node => Span)(made: Piece => Unit): String =
     run.counted:
       val out = StringBuilder()
-      outsideHeadings(nodes).foreach: node =>
-        val from = out.length
-        val belongsTo = callOf(node)
-        val isExpanded = node match
-          case call: (Node.Template | Node.Parameter) =>
-            val before = kept.bare
-            val isWhole = run.attempt(call, source, out)(walk(Iterator(call), out))
-            if !isWhole then kept.bare = before
-            isWhole
-          case _ =>
-            walk(Iterator(node), out)
-            true
-        made(Piece(belongsTo, Span(from, out.length), isExpanded))
+      outsideHeadings(nodes).foreach:
+        case text: String => out ++= text
+        case node: Node   =>
+          val from = out.length
+          val belongsTo = callOf(node)
+          val isExpanded = node match
+            case call: (Node.Template | Node.Parameter) =>
+              val before = kept.bare
+              val isWhole = run.attempt(call, source, out)(walk(Iterator(call), out))
+              if !isWhole then kept.bare = before
+              isWhole
+            case _ =>
+              walk(Iterator(node), out)
+              true
+          made(Piece(belongsTo, Span(from, out.length), isExpanded))
       out.toString
 
   def expand(nodes: Iterator[Item]): String =
@@ -122,8 +125,31 @@ private[expand] final class Frame private (
           case call: Node.Template              => put(Substitution.of(call, this))
           case parameter: Node.Parameter        => put(Substitution.of(parameter, this))
           case tag: Node.Extension              => add(out, mark(tag))
-          case Node.Heading(_, _, children)     => waiting.push(children.iterator)
+          case heading: Node.Heading            => waiting.push(marked(heading))
           case node: Node                       => add(out, node.span.in(source))
+
+  /** The line of `heading`, with a mark after its `=`s when it begins a section and the marks are
+    * wanted (`PPFrame_Hash::expand`).
+    */
+  private def marked(heading: Node.Heading): Iterator[Item] =
+    heading.number.filter(_ => run.marksHeadings) match
+      case None         => heading.children.iterator
+      case Some(number) =>
+        val at = heading.span.start + heading.level
+        heading.children.iterator.zipWithIndex.flatMap:
+          case (Node.Text(span), 0) =>
+            Iterator(
+              Node.Text(Span(span.start, at)),
+              run.marks.heading(title, number),
+              Node.Text(Span(at, span.end))
+            )
+          case (node, _) => Iterator(node)
+
+  /** The nodes of a page, those of its headings' lines in place of the headings. */
+  private def outsideHeadings(nodes: Vector[Node]): Iterator[Item] =
+    nodes.iterator.flatMap:
+      case heading: Node.Heading => marked(heading)
+      case node                  => Iterator(node)
 
   /** Whether `call` stands first in its line. */
   def isAtLineStart(call: Node): Boolean =
@@ -298,19 +324,3 @@ private[expand] object Frame:
   def items(argument: Argument): Iterator[Item] =
     argument.name.fold(Iterator.empty[Item])(_.nodes.iterator ++ Iterator("=")) ++
       argument.value.nodes.iterator
-
-  /** The nodes of a page, those of its headings' lines in place of the headings. */
-  private def outsideHeadings(nodes: Vector[Node]): Iterator[Node] =
-    val waiting = mutable.Stack(nodes.iterator)
-    def next(): Option[Node] =
-      while waiting.nonEmpty && !waiting.top.hasNext do waiting.pop(): Unit
-      Option.when(waiting.nonEmpty)(waiting.top.next())
-    Iterator
-      .continually(next())
-      .takeWhile(_.isDefined)
-      .flatten
-      .flatMap:
-        case Node.Heading(_, _, children) =>
-          waiting.push(children.iterator)
-          None
-        case node => Some(node)

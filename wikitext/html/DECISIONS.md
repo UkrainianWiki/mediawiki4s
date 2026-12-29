@@ -41,11 +41,16 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 ## Tables, lists, headings and the rest of a page
 
 - **Each step is a class of its own, in MediaWiki's order**, and can be compared alone (`PassSpec`). `PageRun` puts them together.
-- **A heading is found in the expanded text.** MediaWiki also marks, before templates are put in, the headings that it sees there, and goes by the mark in
-  a few pages that nobody writes on purpose: `={{A}}=`, where the template itself begins with `=`, gets another level here; and a heading inside an
-  `<h2>` that was never closed keeps a blank before its text that MediaWiki leaves out when a template or an open `-{` hid the heading from it. Of 100,000
-  random pages 18 differ, all by this.
-- **The place of the contents box is left out of the HTML**, as is the box; the headings are given as data, with their names.
+- **A heading that the page or a template writes at the start of a line, outside every call, has a mark** (`Marks.heading`), as in MediaWiki: by it the
+  section has its number and its link for editing, and the template's page where it is one of a template (`T-1`). A heading written as HTML, or in a call,
+  has neither. `Node.Heading.number` has the numbers; headings in calls are counted too.
+- **What a skin adds is put in by a call of its own**, `HtmlRenderer.viewed`: the contents box, the links for editing and the `<div>` around the page.
+  `Rendered.html` has none of them. The words are the wiki's, in its language: a reader's own language cannot be chosen.
+- **The links for editing are those of MediaWiki's plain skins**: `[edit]`, with no link of an extension (VisualEditor's "edit source") beside it.
+- **MediaWiki reads and writes the whole page once more to put the box in**, or to take its place out. Here only the characters that this changes are
+  changed (`ContentsBox`). So an element in which the box's place was the only thing has no class `mw-empty-elt`, a `<pre>` where the place stood has one
+  empty line less, and the wrong end tag of a heading inside another that was never closed (`<h2>…</h3>`) stays. Of 20,000 random pages 22 differ in their
+  views, all by these three.
 - **Tags set aside are put back 20 deep and up to 5,000,000 bytes**, as in MediaWiki; beyond that its error message stands there. So whole
   galleries are missing at the end of a page of some 4,500 pictures. `Limits.Large` shows them, and longer lists of rows, where a page need not be cut as the wiki cuts it.
 
