@@ -90,10 +90,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # testOthers is of build.sbt: the tests of every project that is not one of the bots
+        # testOthers is of build.sbt: the tests of every project outside bots and wikitext
         include:
           - part: bots
             task: bots/test
+          - part: wikitext
+            task: wikitext/test
           - part: others
             task: testOthers
     steps:
