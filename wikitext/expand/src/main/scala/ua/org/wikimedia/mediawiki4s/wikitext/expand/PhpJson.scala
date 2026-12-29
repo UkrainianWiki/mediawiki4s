@@ -29,7 +29,7 @@ private[wikitext] object PhpJson:
     case PropertyName extends Fault("json-error-invalid-property-name")
 
   /** So many brackets in one another are too many for PHP. */
-  val MostDepth = 512
+  val MostDepth: Int = 512
 
   def read(text: String): Either[Fault, PhpJson] = Reader(text).read()
 

@@ -10,13 +10,26 @@ import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules}
   *   where its files are and in which sizes it shows them (`wiki.site.fileRules`)
   * @param styles
   *   what the style sheets of its templates may ask for
+  * @param maps
+  *   how it shows maps, `None` for a wiki without them
   */
 final case class PageRules(
     links: LinkRules,
     references: ReferenceRules,
     files: FileRules,
-    styles: StyleRules
+    styles: StyleRules,
+    maps: Option[MapRules]
 )
+
+object PageRules:
+
+  /** Those of a wiki without maps. */
+  def apply(
+      links: LinkRules,
+      references: ReferenceRules,
+      files: FileRules,
+      styles: StyleRules
+  ): PageRules = PageRules(links, references, files, styles, None)
 
 /** How a wiki shows footnotes, the settings of its extension Cite.
   *
