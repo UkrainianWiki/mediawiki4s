@@ -197,6 +197,65 @@ object RandomPages:
     pages(seed, count, WithStyles, Pieces ++ ofStyles ++ OfFootnotes ++ OfPictures)
       .map(_.copy(files = Files))
 
+  /** Pages of which most pieces are maps and what stands in them. */
+  def maps(seed: Long, count: Int): Vector[PageCase] =
+    val ofMaps = Vector.fill(8)(OfMaps).flatten
+    pages(seed, count, WithFootnotes, Pieces ++ ofMaps ++ OfFootnotes ++ OfPictures)
+      .map(_.copy(files = Files))
+
+  private val Titles = Vector(
+    "[[Є]]",
+    "[[Немає|''b'']]",
+    "[https://a.example c]",
+    "a\\n\\n* b",
+    "<b>x",
+    "<ref>b</ref>",
+    "{{Bold|a}}",
+    "&nbsp;",
+    "a",
+    "\\\"><i>",
+    "{{lc:C}}"
+  )
+
+  private val OfMaps: Vector[String] =
+    val point = "\"geometry\":{\"type\":\"Point\",\"coordinates\":[1.5,-2]}"
+    val features = Titles
+      .zip(Iterator.continually(Vector("-number", "-letter", "bar", "-number-a")).flatten)
+      .map: (title, symbol) =>
+        s"{\"type\":\"Feature\",$point,\"properties\":{\"title\":\"$title\",\"marker-symbol\":\"$symbol\"}}"
+    val data = features ++ Vector(
+      features.take(3).mkString("[", ",", "]"),
+      features.takeRight(4).mkString("{\"type\":\"FeatureCollection\",\"features\":[", ",", ",]}"),
+      "{\"type\":\"ExternalData\",\"service\":\"geomask\",\"ids\":\"Q1, Q2\"}",
+      "{\"type\":\"Point\"}",
+      "{",
+      " "
+    )
+    val attributes = Vector(
+      "",
+      "latitude=50.45 longitude=30.52",
+      "latitude=-1.5 longitude=2 zoom=7 lang=de",
+      "text='a [[Є]] b'",
+      "text=\"''a''\"",
+      "zoom=x",
+      "class=\"a\" text='&lt;b>x'",
+      "text=''"
+    )
+    val frames =
+      Vector("width=300 height=200", "width=100% height=9 frameless", "width=9 height=9 align=left")
+    val opened = "maplink" +: frames.map(frame => s"mapframe $frame")
+    val tags =
+      for
+        tag <- opened
+        one <- attributes
+        end <- Vector("/>", ">")
+      yield s"<$tag $one$end"
+    tags ++ Vector.fill(6)(data).flatten ++
+      Vector.fill(24)(Vector("</maplink>", "</mapframe>")).flatten ++
+      data.flatMap(one =>
+        Vector(s"<maplink>$one</maplink>", s"<mapframe width=9 height=9>$one</mapframe>")
+      )
+
   private val WithStyles = WithFootnotes
     ++ Vector(
       "Шаблон:S/a.css" -> ".a{color:red}\n.b>.c{margin:0 1px}",

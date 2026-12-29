@@ -30,23 +30,26 @@ final private[html] case class MapReader(
   private val titles = Titles(TitleCodec(Vector.empty).forLanguage(language))
 
   /** What `text` has, the text of a tag, or what is wrong with it. */
-  def read(text: String): Either[Vector[MapError], MapData] =
+  def read(text: String): Either[MapFault, MapData] =
     if text == "0" || Php.trimmed(text).isEmpty then Right(MapData(Vector.empty, isPlain))
     else
       for
         json <- PhpJson
           .readFixing(PhpJson.withoutComments(text))
           .left
-          .map(fault => Vector(BadJson(fault.message)))
+          .map(fault => MapFault(BadJson(fault.message)))
         items = json match
           case Items(all) => all
           case one        => Vector(one)
-        _ <- items.iterator.flatMap(wrongIn).nextOption().map(Vector(_)).toLeft(())
-        _ <- Either.cond(MapSchema.isValid(items), (), Vector(NotGeoJson))
+        _ <- items.iterator.flatMap(wrongIn).nextOption().map(MapFault(_)).toLeft(())
+        _ <- Either.cond(MapSchema.isValid(items), (), MapFault(NotGeoJson))
         addressed = items.map(ofElsewhere)
         wrong = addressed.flatMap(_.left.toOption)
-        whole <- Either.cond(wrong.isEmpty, addressed.flatMap(_.toOption), wrong)
-      yield MapData(whole.map(MapData.sanitized(_, identity)), isPlain)
+        whole = addressed.zip(items).map((found, item) => found.getOrElse(item))
+        data = MapData(whole.map(MapData.sanitized(_, identity)), isPlain)
+        // MediaWiki reads the titles before it looks whether something is wrong
+        read <- Either.cond(wrong.isEmpty, data, MapFault(wrong, data.titles))
+      yield read
 
   private def isPlain(title: String): Boolean =
     Escaping.bytes(title) < LongTitle && Escaping.wikitext(title, protocols) == title
@@ -94,6 +97,13 @@ final private[html] case class MapReader(
           "uselang" -> pageLanguage
         )
         s"$scriptPath/api.php?${MapQuery.of(query)}"
+
+/** What is wrong with the data of a map, and the titles in them that are read nevertheless. */
+final private[html] case class MapFault(errors: Vector[MapError], titles: Vector[String])
+
+private[html] object MapFault:
+
+  def apply(error: MapError): MapFault = MapFault(Vector(error), Vector.empty)
 
 private[html] object MapReader:
 

@@ -17,7 +17,7 @@ class MapDataSpec extends AnyFlatSpec with Matchers:
     Protocols(Vector("https://"))
   )
 
-  private def read(text: String) = reader.read(text)
+  private def read(text: String) = reader.read(text).left.map(_.errors)
 
   private def right(text: String) =
     read(text).fold(errors => fail(errors.toString), identity)
@@ -69,6 +69,15 @@ class MapDataSpec extends AnyFlatSpec with Matchers:
     def page(title: String) = s"""{"type":"ExternalData","service":"page","title":"$title"}"""
     read(s"[${page("a.tab")},${page("b.map")},${page("c")}]") shouldBe
       Left(Vector(BadTitle("a.tab"), BadTitle("c")))
+
+  it should "have its titles read though a page is wrong" in:
+    reader
+      .read(
+        """[{"type":"Feature","geometry":null,"properties":{"title":"[1]"}},
+          |{"type":"ExternalData","service":"page","title":"x"}]""".stripMargin
+      )
+      .left
+      .map(_.titles) shouldBe Left(Vector("[1]"))
 
   "Titles" should "come from within, by languages too" in:
     val data = right(

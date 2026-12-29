@@ -20,10 +20,13 @@ class MessageKeysSpec extends AnyFlatSpec with Matchers:
     val text = answer.page.text + answer.page.pages.values.mkString
     "(?i)int:|mediawiki:".r.findFirstIn(text).isDefined
 
+  /** Without those of maps, which these wikis lack: the pages with maps show them. */
+  private val keys = ExpansionSite.MessageKeys.filterNot(MapMessages.Keys.contains)
+
   "The keys of messages" should "be all that an expansion asks for by itself" in {
     for answers <- Vector(Answers.saved, Answers.savedInEnglish) do
-      val known = answers.site.messages.filter((key, _) => ExpansionSite.MessageKeys.contains(key))
-      known.keySet shouldBe ExpansionSite.MessageKeys.toSet
+      val known = answers.site.messages.filter((key, _) => keys.contains(key))
+      known.keySet shouldBe keys.toSet
       lacking(answers, known) shouldBe empty
   }
 

@@ -11,10 +11,18 @@ final private[html] class WebLinks(page: Title, site: ExpansionSite, rules: Link
   private val found = mutable.LinkedHashSet.empty[String]
 
   /** The addresses that were counted, as they were given: a page repeats them. */
-  private val counted = mutable.HashSet.empty[String]
+  private val counted = mutable.LinkedHashSet.empty[String]
 
   /** The addresses outside the wiki, each once. */
   def addresses: Vector[String] = found.toVector
+
+  /** What `read` gives, whose addresses do not count among those of the page. */
+  def apart[A](read: => A): A =
+    val (before, asGiven) = (found.size, counted.size)
+    val made = read
+    found.drop(before).foreach(found.remove)
+    counted.drop(asGiven).foreach(counted.remove)
+    made
 
   /** The link of the class `kind` with `inside`, HTML, to `address`, a clean one. */
   def recorded(address: String, inside: String, kind: String): String =

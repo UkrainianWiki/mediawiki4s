@@ -16,8 +16,11 @@ final private[html] case class Met(kind: Problem.Kind, link: Int)
 
 /** An expanded text as the steps begin to read it: `marked`, made of `parts`, in which `marks`
   * stand for tags. It tells where each part of it comes from in the page of `length` characters.
+  * `isRead` tells whether a tag was read while the page was expanded, by its name.
   */
-final private[html] class Places(marks: Marks, marked: String, parts: Vector[Piece], length: Int):
+final private[html] class Places(marks: Marks, marked: String, parts: Vector[Piece], length: Int)(
+    isRead: String => Boolean
+):
 
   import Places.*
 
@@ -98,10 +101,10 @@ final private[html] class Places(marks: Marks, marked: String, parts: Vector[Pie
       case Held.OfTag(tag)                   =>
         val name = Attributes.lowered(tag.name)
         val own =
-          if PageTags.isRead(name) then ofRead(tag)
+          if isRead(name) then ofRead(tag)
           else Option.unless(CoreTags.isRead(name))(Problem.Kind.NoTag(name)).toVector
         // What is read of such a tag is a text of its own.
-        val inside = if PageTags.isRead(name) then None else tag.content
+        val inside = if isRead(name) then None else tag.content
         inside.filter(_.contains(Marks.Prefix)) match
           case None          => own
           case Some(content) =>

@@ -7,9 +7,10 @@ import scala.io.Source
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Limits, Marks, PageCase}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Limits, Marks, PageCase, PageState}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
 /** A page, and its HTML and its headings as MediaWiki gives them. */
@@ -20,7 +21,9 @@ final case class HtmlCase(
     links: Recorded,
     hasMagicLinks: Boolean,
     references: ReferenceRules,
-    styles: StyleRules
+    styles: StyleRules,
+    maps: Option[MapRules],
+    revision: Option[RevisionId]
 )
 
 /** Where a page leads to: other pages, by their names in the order of the alphabet, pages in other
@@ -41,7 +44,14 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
   /** One for each set of templates and the wiki's settings. */
   private val renderers =
     mutable.HashMap.empty[
-      (Map[String, String], Map[FileName, FileFacts], Boolean, ReferenceRules, StyleRules),
+      (
+          Map[String, String],
+          Map[FileName, FileFacts],
+          Boolean,
+          ReferenceRules,
+          StyleRules,
+          Option[MapRules]
+      ),
       HtmlRenderer
     ]
 
@@ -54,24 +64,43 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
       hasMagicLinks: Boolean,
       references: ReferenceRules,
       styles: StyleRules
+  ): Rendered = ours(page, hasMagicLinks, references, styles, None, None)
+
+  def ours(
+      page: PageCase,
+      hasMagicLinks: Boolean,
+      references: ReferenceRules,
+      styles: StyleRules,
+      maps: Option[MapRules],
+      revision: Option[RevisionId]
   ): Rendered =
     val renderer = renderers.getOrElseUpdate(
-      (page.pages, page.files, hasMagicLinks, references, styles), {
+      (page.pages, page.files, hasMagicLinks, references, styles, maps), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
           wiki.site,
-          PageRules(rules, references, HtmlCases.Files, styles),
+          PageRules(rules, references, HtmlCases.Files, styles, maps),
           page.source(wiki.site.syntax),
           Limits.Default,
           LuaModules()
         )
       }
     )
-    renderer.render(PageTitle(page.title), page.text, wiki.at)
+    revision match
+      case None           => renderer.render(PageTitle(page.title), page.text, wiki.at)
+      case Some(revision) =>
+        renderer.render(PageTitle(page.title), page.text, wiki.at, PageState.Saved(revision))
 
   def difference(one: HtmlCase): Option[String] =
-    val run = ours(one.page, one.hasMagicLinks, one.references, one.styles)
+    val run = ours(
+      one.page,
+      one.hasMagicLinks,
+      one.references,
+      one.styles,
+      one.maps,
+      one.revision
+    )
     if run.html != one.html then
       Some(s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n${one.html}\n--- ours\n${run.html}")
     else
@@ -107,11 +136,22 @@ object HtmlCases:
     )
   )
 
+  /** The wiki of `scripts/wikitext-truth.sh` with maps, `Map` as it calls that page. */
+  val Maps: MapRules = MapRules(
+    "https://maps.example.org",
+    Vector("osm-intl", "osm"),
+    "wiki.example.org",
+    "Спеціальна:Map"
+  )
+
+  /** The list of what is wrong with the data of a map, which ours leaves out. */
+  private val MapErrors = "(?s)<ul class=\"mw-kartographer-error-log.*?</ul>".r
+
   /** The categories by which MediaWiki finds the pages with `RFC 1` and its like, and with errors
     * in footnotes.
     */
   private val OfTracking =
-    "Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -131,16 +171,21 @@ object HtmlCases:
   /** Pages with modules that place pictures by their sizes. */
   lazy val moduleFiles: HtmlCases = savedIn("html/module-files.jsonl")
 
+  /** Pages with maps. */
+  lazy val maps: HtmlCases = savedIn("html/maps.jsonl")
+
+  /** Those of an English wiki. */
+  lazy val englishMaps: HtmlCases = savedIn("html/maps-en.jsonl")
+
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
 
   def read(lines: Iterator[String]): HtmlCases =
-    HtmlCases(
-      Answers.read(Iterator(lines.next())),
-      lines.map(line => one(ujson.read(line))).toVector
-    )
+    val wiki = Answers.read(Iterator(lines.next()))
+    val map = if wiki.site.general.lang == "en" then "Special:Map" else Maps.specialPage
+    HtmlCases(wiki, lines.map(line => one(ujson.read(line), map)).toVector)
 
-  private def one(json: ujson.Value): HtmlCase =
+  private def one(json: ujson.Value, specialMap: String): HtmlCase =
     val headings = json("headings").arr.toVector.map: heading =>
       Heading(heading(0).num.toInt, heading(1).str, heading(2).str)
     val languages = json("languages").arr.toVector.map(one => (one(0).str, one(1).str, one(2).str))
@@ -165,16 +210,18 @@ object HtmlCases:
     )
     HtmlCase(
       PageCase.of(json),
-      json("html").str,
+      MapErrors.replaceAllIn(json("html").str, ""),
       headings,
       links,
       hasMagicLinks,
       references,
-      styles
+      styles,
+      Option.when(json.obj.contains("maps"))(Maps.copy(specialPage = specialMap)),
+      json.obj.get("revision").map(one => RevisionId(one.num.toLong))
     )
 
-/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries]`: writes random pages for
-  * `scripts/wikitext-truth.sh html`.
+/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries|styles|maps]`: writes random
+  * pages for `scripts/wikitext-truth.sh html`.
   */
 object WritePages:
 
@@ -186,8 +233,14 @@ object WritePages:
         case Some("pictures")  => RandomPages.pictures(seed, count)
         case Some("galleries") => RandomPages.galleries(seed, count)
         case Some("styles")    => RandomPages.styles(seed, count)
+        case Some("maps")      => RandomPages.maps(seed, count)
         case _                 => RandomPages.pages(seed, count)
-    val lines = pages.map(page => ujson.write(page.toJson))
+    // By that the script knows that the wiki is to have maps.
+    val isOfMaps = args.lift(3).contains("maps")
+    val lines = pages.map: page =>
+      val json = page.toJson
+      if isOfMaps then json("maps") = true
+      ujson.write(json)
     Files.write(Path.of(args(2)), lines.asJava): Unit
 
 /** `ComparePages {answers} {differences}`: compares ours with MediaWiki's answers. */
