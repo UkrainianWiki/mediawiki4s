@@ -63,3 +63,16 @@ in `src/test/resources/api/differs.tsv`.
 - **The settings are those of most Wikipedias** (`ReferenceRules.ofWikimedia`, `StyleRules.Wikimedia`): a wiki does not tell its own. The 19 wikis of Wikimedia that number in the digits of English, not in those of their language, are known by their ids.
 - **Not known**: in which languages a drawing has texts, messages that a page asks for by `{{int:…}}` beyond `WikitextApi.MessageKeys`, and a template whose text the reader may not see. Each of the last two is told as a problem.
 - **Links to pages of disambiguation** have no class `mw-disambig`, which the extension Disambiguator adds.
+
+## The items of Wikidata (`LiveEntities`)
+
+- **All that a saved page takes is asked for before it is rendered.** The wiki tells which items the page used when it last rendered it, and what of each (`prop=wbentityusage`). Those of which statements were read come whole, 10 a request, the rest with their names and their page here, 50 a request (500 for an account that may). With them comes whether the properties exist whose statements the page reads.
+- **What the usage lacks is asked for when it is needed**, item by item: for a text that was changed, a page that is not saved, and what the wiki leaves out. The page is whole all the same, only slower.
+- **A property is read whole** for its type, or for the address to which its identifiers lead, and modules do that one after another. When the first is needed, up to nine others whose statements the page takes are asked for with it, identifiers with identifiers.
+- **A property by its label** (`{{#property:occupation}}`) is looked for in Wikidata's search, in the wiki's language alone, and taken only when the text is its very label. When the search gives as many hits as fit and none is it, the call stays as it is written, with a problem. The search may not know a label of the last minutes.
+- **One bad item does not spoil the others:** for an item merged into a merged one Wikidata refuses the whole request (`unresolved-redirect`). Then each is asked for alone, and the bad one is a problem of the page.
+- **When Wikidata does not answer the page is still made**, with the problem `ItemNotKnown` where something is missing. Nothing more is asked of it for 30 s, or until the next page is about to be rendered, so a page does not wait for each of its items. An item that another page needs in that time is a problem there too.
+- **Whole items are kept for 5 minutes, 64 MB of them at most**, the oldest going first; names are counted as pages are. So a change of an item shows up to 5 minutes later.
+- **A wiki that does not show Wikidata's items** is known by its list of extensions (`WikibaseClient`): its modules find no `mw.wikibase` (`LiveWiki.scripting`). Without that extension the wiki does not know `prop=wbentityusage`, and nothing is asked of Wikidata.
+- **More than 50 languages or wikis of one item** are asked for by naming none, which gives all.
+- **`maxlag` should be off** in the `WikiConfig` of Wikidata: there it also tells how far the query service is behind.

@@ -63,6 +63,21 @@ With 200 articles a share near 70% is right to about 6 points, one near 5% to ab
 - Of the 136, 134 took the same from each item, and in the other two a whole template waits for a page of another wiki, so what it takes from the item is missing.
 - **The time**, measured as in step 2: the median page takes 94 ms, the mean 117 ms, the slowest 0.70 s.
 
+**Over the live wiki, with the items asked of Wikidata's API (step 4, the same day):** the first 30 of the 200 articles, by our server (`wikitext-server`, with nothing kept at its start) and by uk.wikipedia.org itself, one after another with a second between them.
+
+| | Median | Slowest or most |
+| --- | ---: | ---: |
+| Our first answer | 4.0 s | 19.9 s |
+| – requests to Wikidata for it | 2 | 29 |
+| – requests to the wiki for it | 7 | 29 |
+| Our second answer (one request to the wiki, none to Wikidata) | 0.4 s | 2.1 s |
+| The wiki's own answer | 0.6 s | 1.1 s |
+
+- **No article lacks anything of Wikidata**: none has the problem `ItemNotKnown`. In 19 articles no template or tag stayed as written, and 18 of them have the same words and the same links to other sites as the wiki's answer; the 19th lacks a video. In the other 11 a template or a tag waits for something else (`{{DISPLAYTITLE:}}` as a function, coordinates, image maps), and what it would take from Wikidata was not compared.
+- **25 of the 30 need at most 5 requests to Wikidata**, the other five 6, 9, 11, 17 and 29. The one with 29 uses 302 entities. The rest of the requests are for properties that a module reads one after another and that the wiki does not name in what the page uses.
+- Asking for the properties of a page together took the requests of all 30 from 160 to 123.
+- The times are of one run over a home connection, and most of a first answer is waiting for the two wikis. The first article's includes the wiki's settings (13.4 s).
+
 ## What follows
 
 - **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.

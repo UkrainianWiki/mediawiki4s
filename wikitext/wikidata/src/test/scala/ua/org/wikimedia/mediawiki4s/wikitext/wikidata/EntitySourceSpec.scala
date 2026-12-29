@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -50,27 +50,45 @@ class EntitySourceSpec extends AnyFlatSpec with Matchers:
 
   "The names of entities" should "be read from the whole entities, once each" in {
     val counted = AtomicLong()
-    val kept = KeptEntities(source, 1)
-    def terms(of: String, languages: String*) =
-      kept.terms(id(of), languages.toVector, length => counted.addAndGet(length): Unit)
-    val names = Terms(Map("uk" -> "Зразок"), Map("en" -> "made up"), None)
-    terms("Q2", "uk", "de") shouldBe names
-    terms("Q2", "en") shouldBe names
-    terms("Q5", "uk") shouldBe names.copy(mergedInto = Some(id("Q2")))
-    terms("P31", "uk") shouldBe Terms.Empty
-    terms("Q9", "uk") shouldBe Terms.Empty
+    val kept = KeptEntities(source, 1, Vector("uk"), "ukwiki")
+    def names(of: String, languages: String*) =
+      kept.names(id(of), languages.toVector, length => counted.addAndGet(length): Unit)
+    val pages = Map("ukwiki" -> "Зразок", "enwiki" -> "Example")
+    val all = Summary(Map("uk" -> "Зразок"), Map("en" -> "made up"), pages, None, isThere = true)
+    names("Q2", "uk", "de") shouldBe all
+    names("Q2", "en") shouldBe all
+    names("Q5", "uk") shouldBe all.copy(mergedInto = Some(id("Q2")))
+    names("P31", "uk") shouldBe Summary.Missing.copy(isThere = true)
+    names("Q9", "uk") shouldBe Summary.Missing
     counted.get shouldBe (example.length + bare.length).toLong
   }
 
-  it should "be those that the source has apart" in {
+  it should "be those that the source has apart, each asked for once" in {
+    val asked = AtomicReference(Vector.empty[(Vector[String], Vector[String])])
     val apart = new EntitySource:
       def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] = Map.empty
       def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] = Map.empty
-      override def terms(ids: Vector[EntityId], languages: Vector[String]): Map[EntityId, Terms] =
-        ids.map(_ -> Terms(languages.map(code => code -> code).toMap, Map.empty, None)).toMap
-    val kept = KeptEntities(apart, 1)
-    kept.terms(id("Q2"), Vector("uk"), _ => ()).labels shouldBe Map("uk" -> "uk")
-    kept.terms(id("Q2"), Vector("en"), _ => ()).labels shouldBe Map("uk" -> "uk", "en" -> "en")
+      override def summaries(
+          ids: Vector[EntityId],
+          languages: Vector[String],
+          sites: Vector[String]
+      ): Map[EntityId, Summary] =
+        asked.updateAndGet(_ :+ (languages -> sites)): Unit
+        def named(all: Vector[String]) = all.map(code => code -> code).toMap
+        ids
+          .map(_ -> Summary(named(languages), Map.empty, named(sites), None, isThere = true))
+          .toMap
+    val kept = KeptEntities(apart, 1, Vector("uk", "mul"), "ukwiki")
+    kept.exists(id("Q2")) shouldBe true
+    kept.names(id("Q2"), Vector("uk"), _ => ()).labels shouldBe Map("uk" -> "uk", "mul" -> "mul")
+    kept.names(id("Q2"), Vector("en"), _ => ()).labels.keySet shouldBe Set("uk", "mul", "en")
+    kept.pageOf(id("Q2"), "ukwiki", _ => ()) shouldBe Some("ukwiki")
+    kept.pageOf(id("Q2"), "dewiki", _ => ()) shouldBe Some("dewiki")
+    asked.get shouldBe Vector(
+      Vector("uk", "mul") -> Vector("ukwiki"),
+      Vector("en") -> Vector.empty,
+      Vector.empty -> Vector("dewiki")
+    )
   }
 
   "A source" should "leave out what it does not know" in {
@@ -78,7 +96,7 @@ class EntitySourceSpec extends AnyFlatSpec with Matchers:
       def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] = Map.empty
       def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
         ids.collect { case one if one == id("Q5") => one -> EntityAnswer.Redirect(id("Q2")) }.toMap
-    partial.terms(Vector(id("Q5"), id("Q2")), Vector("uk")) shouldBe empty
+    partial.summaries(Vector(id("Q5"), id("Q2")), Vector("uk"), Vector("ukwiki")) shouldBe empty
     partial.properties(Vector("kind"), "en") shouldBe empty
     partial.itemsWith("enwiki", Vector("Example")) shouldBe empty
   }
