@@ -77,7 +77,7 @@ private[wikitext] object TemplateNames:
     * MediaWiki looks for them. A call with `subst:` is none there: it stays as written.
     */
   def wordOf(source: String, call: Node.Template, syntax: WikiSyntax): Option[CalledWord] =
-    val nodes = withoutOptionalSubst(source, call.name.nodes, syntax)
+    val nodes = withoutParameters(source, call.name.nodes, syntax)
     val written = textBeforeCalls(source, nodes)
     if syntax.afterWord("subst", written).isDefined then None
     else
@@ -106,24 +106,27 @@ private[wikitext] object TemplateNames:
       .flatten
       .map(CalledWord.Function(_, Option.when(isWhole)(trimmed(name.substring(colon + 1)))))
 
-  /** `name` without the `{{{|safesubst:}}}` that it begins with. Templates that may be substituted
-    * have it so: where they are called it is `safesubst:`, since nobody gives a parameter without a
-    * name.
+  /** `name` without the parameters that say nothing where nobody gives them, `{{{subst|}}}`, and
+    * without the `{{{|safesubst:}}}` that it begins with, whatever that parameter is called.
+    * Templates that may be substituted have one of these before a word.
     */
-  private def withoutOptionalSubst(
+  private def withoutParameters(
       source: String,
       name: Vector[Node],
       syntax: WikiSyntax
   ): Vector[Node] =
+    def defaultOf(node: Node) = node match
+      case Node.Parameter(_, _, Argument(None, default) +: _) if isText(default) =>
+        Some(textBeforeCalls(source, default.nodes))
+      case _ => None
     def isBlank(node: Node) = node match
       case Node.Text(span) => trimmed(span.in(source)).isEmpty
       case _               => isPlain(node)
-    name.dropWhile(isBlank) match
-      case Node.Parameter(_, unnamed, Vector(Argument(None, default))) +: rest
-          if unnamed.nodes.forall(isBlank) && isText(default) &&
-            syntax.afterWord("safesubst", textBeforeCalls(source, default.nodes)).contains("") =>
+    name.filterNot(defaultOf(_).contains("")).dropWhile(isBlank) match
+      case first +: rest
+          if defaultOf(first).flatMap(syntax.afterWord("safesubst", _)).contains("") =>
         rest
-      case _ => name
+      case others => others
 
   /** The text before the first node that is not text: the whole name, when there is none. */
   private def startOf(source: String, name: Part, syntax: WikiSyntax): String =

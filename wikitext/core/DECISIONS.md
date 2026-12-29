@@ -58,13 +58,24 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 
 ### What a text uses (`Document.markupUsed`)
 
-- **On a page that is shown:** a call with `subst:` stays as written there, so it uses nothing. `safesubst:` and the `{{{|safesubst:}}}` that templates begin a call with are passed
-  over, though `TemplateCall.title` and `isFunction` do not read a name that begins so.
-- **All branches count.** Nothing is expanded, so a call in the branch of an `{{#if:}}` that is not taken is told too.
-- **Not found:** a name that a call or a parameter makes (`{{ {{{1}}}: }}`, `{{#tag:{{{1}}}}}`), what stands in a tag that holds no wikitext here (`<gallery>`), and a switch with a comment
-  in it.
+Looked up in MediaWiki 1.47 (`scripts/wikitext-truth.sh names`).
+
+- **On a page that is shown:** a call with `subst:` stays as written there, so it uses nothing. `safesubst:` is passed over, and so is a parameter whose first default is blank
+  (`{{{subst|}}}`) or, before a call's word, `safesubst:` (`{{{|safesubst:}}}`), whatever the parameter is called. `TemplateCall.title` and `isFunction` do not read a name that begins so.
+- **All branches count.** Nothing is expanded, so a call in the branch of an `{{#if:}}` that is not taken is told too. A default of a parameter after its first is never looked at, so nothing in
+  it counts.
+- **Not found:** a name that a call or a parameter makes (`{{ {{{1}}}: }}`, `{{#tag:{{{1}}}}}`, a default with another parameter in it, `{{{a|{{{b|}}}}}}`), what stands in a tag that holds no
+  wikitext here (`<gallery>`), and a switch with a comment in it.
 - **Switches** are given by their names, since a wiki lists its switches (`siprop=doubleunderscores`) apart from its words. One is found in a text that may be shown, so not in the
-  name of a call, of a parameter or of a template's argument. In the value of a template's argument it counts, whether the template shows that value or not.
+  name of a template or of a parameter, nor in the name of a template's argument. In the value of a template's argument it counts, whether the template shows that value or not. Of two with
+  the same underscores the one counts that MediaWiki takes first: `__TOC__`, then those in any case, then those whose case matters. Switches that are not asked for are text there.
+
+Known gaps:
+
+- Switches in the name of a call that MediaWiki leaves as text are missed: `{{subst:A__NOTOC__}}`, `{{#nosuch:__NOTOC__}}`.
+- A switch in the attribute of an HTML tag, `<span title="__NOTOC__">`, counts, though MediaWiki does not take it: HTML tags are not read yet.
+- `{{{{{|safesubst:}}}safesubst:lc:A}}`, a template for MediaWiki, is told as `lc`.
+- `{{#tag:ref<nowiki/>|x}}` is told as `tag` alone, without the tag that it makes.
 
 ### Not read yet
 

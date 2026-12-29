@@ -16,10 +16,6 @@ final class TemplateCall private[wikitext] (
     private[wikitext] val plain: Node.Template
 ):
 
-  /** The parser function or the variable that is called, when a page that is shown calls one. */
-  private[wikitext] def word: Option[CalledWord] =
-    TemplateNames.wordOf(document.source, plain, document.syntax)
-
   /** The call as it is among the nodes of the document. */
   lazy val node: Node.Template = document.withLinks(plain)
 

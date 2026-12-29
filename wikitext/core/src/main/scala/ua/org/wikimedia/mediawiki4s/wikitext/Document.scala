@@ -75,18 +75,30 @@ final class Document private[wikitext] (
   def markupUsed(switches: Set[String]): MarkupUse =
     MarkupUse.of(this, syntax.switches(switches))
 
-  /** The texts of the page that may be shown: not the name of a call or of a parameter, and not
-    * what names a template's argument. Before the `=` in an argument of a function is a value too.
+  /** Every node at any depth that MediaWiki may look at when it shows the page, the links still
+    * text: all but the defaults of a parameter after its first.
+    */
+  private[wikitext] def readNodes: Iterator[Node] = Walk(
+    nodesWithoutLinks,
+    {
+      case Node.Parameter(_, name, defaults) => ofCall(name, defaults.take(1))
+      case node                              => inside(node)
+    }
+  )
+
+  /** The texts of the page that may be shown: not the name of a template or of a parameter, and not
+    * what names a template's argument. In a function what stands after its `:` and before the `=`
+    * in an argument are values too.
     */
   private[wikitext] def shownTexts: Iterator[Span] =
-    (nodesWithoutLinks.iterator ++ allWithoutLinks.flatMap(shownBy)).collect:
+    (nodesWithoutLinks.iterator ++ readNodes.flatMap(shownBy)).collect:
       case Node.Text(span) => span
 
   private def shownBy(node: Node): Iterator[Node] = node match
     case call: Node.Template =>
-      val isNamed = call.arguments.exists(_.name.isDefined)
-      val isFunction = isNamed && TemplateNames.isFunction(source, call, syntax)
-      call.arguments.iterator.flatMap(shownIn(_, isFunction))
+      val isFunction = TemplateNames.isFunction(source, call, syntax)
+      val first = if isFunction then call.name.nodes else Vector.empty
+      first.iterator ++ call.arguments.iterator.flatMap(shownIn(_, isFunction))
     case Node.Parameter(_, _, defaults) =>
       defaults.headOption.iterator.flatMap(shownIn(_, withName = true))
     case Node.Extension(_, _, _, children) => children.iterator
