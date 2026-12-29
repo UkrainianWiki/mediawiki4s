@@ -31,23 +31,24 @@
 - A list with 239 markers takes at most 250 ms warm from its expanded text to HTML, the limit that lists have already.
 - CONTRIBUTING.md's code style; warnings are fatal. Decisions and gaps go in `wikitext/html/DECISIONS.md`. No wiki's page in the repository. Never merge without the owner's word.
 
-## Facts read in the PHP, to be confirmed by the judge
+## Facts read in the PHP and confirmed by the judge
 
 | | what | where |
 | --- | --- | --- |
 | `width` | `/^(\d+\|([1-9]\d?\|100)%\|full)$/`; `100%` is `full`, any other share 300; 1 to 65535 | `MapTagArgumentValidator` |
 | `height` | a whole number, 1 to 65535; with `width` required for `<mapframe>` | " |
-| `latitude`, `longitude` | `/^-?[0-9]*\.?[0-9]+$/`; over 90 or 360 read as not given; one without the other is an error | " |
+| `latitude`, `longitude` | `/^-?[0-9]*\.?[0-9]+$/`; over 90 or 360 read as not given, without an error when both are; one without the other is an error | " |
 | `zoom` | a whole number to 100 either way | " |
 | `align` | `left`, `center`, `right`; else the end side of the language, `none` for `full` | " |
-| `mapstyle`, `lang`, `class`, `alt`, `text`, `frameless` | a style of the wiki; an unknown language is left out; `class` only on `<maplink>`; `frameless` only without `text` | " |
-| JSON | comments out, then read; on an error of syntax once more without last commas | `FormatJson::parse` |
+| `mapstyle`, `lang`, `class`, `alt`, `text`, `frameless` | a style of the wiki; an unknown language is left out; `class` is checked on both and shown only on `<maplink>`; `frameless` only without `text` | " |
+| JSON | nothing or `0` is no data; comments out, then read, at most 511 brackets deep; on an error of syntax once more without last commas | `FormatJson::parse` |
 | Order | attributes, JSON, `type` of each item, schema, outside data, keys with `_` out, titles parsed, markers numbered, id | `LegacyTagHandler::handle` |
 | Titles | parsed only when `wfEscapeWikiText` would change them; then the whole parser, without the outer `<p>`, trimmed | `WikitextParser` |
-| Id | `_` and SHA-1 of `json_encode` with `/` and Unicode plain; U+2028 and U+2029 stay escaped; `2.0` is `2`; how `-0` is written the judge tells | `updateState` |
+| Id | `_` and SHA-1 of `json_encode` with `/` and Unicode plain; U+2028 and U+2029 stay escaped; `2.0` is `2`, `-0` is `0`, `-0.0` is `-0`; a number without an end (`1e400`) cannot be written, so its id is that of an empty text | `updateState` |
+| Markers | inside a collection only until the first marker of its level is known, so the second of two collections is not numbered | `updateMarkerSymbolCounters` |
 
 - An attribute that does not fit its form is an error for the whole tag; attributes that Kartographer does not know (`style`) are passed over in silence.
-- Outside data inside a `FeatureCollection` stays as it is written; only that at the top or in the outer list becomes an address. `geomask` is asked as `geoshape`.
+- Outside data inside a `FeatureCollection` stays as it is written; only that at the top or in the outer list becomes an address. `geomask` is asked as `geoshape`. The address of a page of `Data:` is one of the wiki itself, `/w/api.php?…`, without a host.
 - A text that is not saved has no `revid` in its picture's address, and a real preview puts the picture in `<noscript>`. Ours are the first form: `PageState.Saved` with `revid`, `Unsaved` without.
 
 ## Review Focus
