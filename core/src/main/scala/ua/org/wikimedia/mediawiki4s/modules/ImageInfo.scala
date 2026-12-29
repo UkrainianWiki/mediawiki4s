@@ -117,8 +117,8 @@ object ImageInfo:
   val pagecount: Fields["pagecount" *: EmptyTuple, Option[Int] *: EmptyTuple] =
     optional[Int]("pagecount", Gate.anyOf("size"))
 
-  /** How many seconds a sound, a video or an animated GIF plays. `ApiQueryImageInfo::getInfo` leaves it out when it
-    * is 0, as for a picture that does not move. Not part of [[all]].
+  /** How many seconds a sound, a video or an animated GIF plays. `ApiQueryImageInfo::getInfo`
+    * leaves it out when it is 0, as for a picture that does not move. Not part of [[all]].
     */
   val duration: Fields["duration" *: EmptyTuple, Option[Double] *: EmptyTuple] =
     optional[Double]("duration", Gate.anyOf("size"))

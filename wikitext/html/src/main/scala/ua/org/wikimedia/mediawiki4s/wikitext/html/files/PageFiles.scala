@@ -25,8 +25,9 @@ final private[html] class PageFiles(
   )
   private val asked = mutable.LinkedHashSet.empty[FileName]
 
-  /** The files that the page shows or leads to, each once: those of `before`
-    * first, then a redirect before its target. */
+  /** The files that the page shows or leads to, each once: those of `before` first, then a redirect
+    * before its target.
+    */
   def shown: Vector[FileName] = met.toVector
 
   /** What `read` gives, whose files do not count among those of the page. */
