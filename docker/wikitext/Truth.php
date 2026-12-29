@@ -28,6 +28,8 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
+//            {item}#{aspect}
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
 //            anonymous reader of a GET gets it, and the code in its header `MediaWiki-API-Error`,
 //            null without one. The report of limits is left out of the HTML: it has times. A line
@@ -227,11 +229,13 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'boxes', 'api', 'save', 'names'])) {
+            'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
-            $this->write($this->json($this->expandSite()));
+            $leftOut = @file_get_contents('/tmp/left-out.json');
+            $this->write($this->json($this->expandSite()
+                + ($leftOut ? ['leftOut' => json_decode($leftOut)] : [])));
         } elseif ($mode === 'names-site') {
             $this->prepare($mode);
             $this->write($this->json($this->expandSite()
@@ -347,8 +351,8 @@ class Truth extends Maintenance {
                 $this->write($this->json(array_replace($case, $given)));
                 continue;
             }
-            if ($mode === 'html') {
-                $given = $this->html($case);
+            if ($mode === 'html' || $mode === 'wikidata') {
+                $given = $this->html($case, $mode === 'wikidata');
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
                 continue;
@@ -569,7 +573,7 @@ class Truth extends Maintenance {
         ];
     }
 
-    private function html($case) {
+    private function html($case, $hasItems = false) {
         [$title, $options] = $this->wikiOf($case);
         foreach (['magicISBNLinks', 'magicPMIDLinks', 'magicRFCLinks'] as $kind) {
             $options->setOption($kind, $case['magicLinks'] ?? false);
@@ -588,7 +592,10 @@ class Truth extends Maintenance {
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
-        return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
+        $usage = $hasItems ? array_keys($output->getExtensionData('wikibase-entity-usage') ?? []) : [];
+        sort($usage);
+        return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
+            + ($hasItems ? ['usage' => $usage] : []);
     }
 
     // What a name gives on the page of a case: "text" is the page expanded, "html" and "view" its
