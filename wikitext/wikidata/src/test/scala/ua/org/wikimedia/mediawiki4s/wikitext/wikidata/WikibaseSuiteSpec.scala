@@ -201,7 +201,7 @@ object WikibaseSuiteSpec:
     PageCase("", Linked.value, "", own ++ modules).source
 
   private def expanded(suite: SuiteOf, call: String): String =
-    val settings = WikidataSettings(Site, suite.entities, "https://wiki.example.org")
+    val settings = WikidataSettings(Site, suite.entities, "https://wiki.example.org", "Example")
     val lua = LuaModules().having(Wikidata(source, settings))
     val done = Expander(site, pages, Limits.Default, lua)
       .expand(suite.page, s"{{#invoke:Driver|$call}}", SavedWikidata.answers.at)

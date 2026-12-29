@@ -215,6 +215,16 @@ private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules
     if name == "@metadata" then throw Unsupported(Kind.NoLuaFunction("mw.language:convertGrammar"))
     rules.inCase(word, name)
 
+  /** The name of the month `number`, from 1. */
+  def month(number: Int): String = inMonth("F", number)
+
+  /** Day `number` of `month`, as a date has it before the year. */
+  def day(number: Int, month: Int): String =
+    s"$number ${inMonth(rules.time.formats("date").stripPrefix("j ").stripSuffix(" Y"), month)}"
+
+  private def inMonth(format: String, month: Int): String =
+    time(format, f"2001-$month%02d-01", isLocal = false).getOrElse("")
+
   /** `date` as `format` has it, or why it cannot be written. An empty one is the time of the
     * expansion.
     */

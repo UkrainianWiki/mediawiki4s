@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ItemMessages, ScriptPage}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExtensionCall, ItemMessages, ScriptPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
@@ -20,12 +20,18 @@ final class Wikidata(source: EntitySource, settings: WikidataSettings) extends L
 
   private[mediawiki4s] def libraries: Vector[Library] = Vector(Wikidata.Main, Wikidata.OfEntity)
 
+  override private[mediawiki4s] def parserFunctions: Set[String] = Set("property")
+  override private[mediawiki4s] def variables: Set[String] = Set("wbreponame")
+
   private[mediawiki4s] def begin(page: ScriptPage): OnPage =
     val kept = KeptEntities(source, settings.entitiesOfPage)
     new OnPage:
       def functions(library: Library, calls: Calls): Functions =
-        val made = EntityFunctions(page, kept, settings, calls)
+        val made = EntityFunctions(page, EntityReads(page, kept, calls), settings, calls)
         if library == Wikidata.Main then made.main else made.ofEntity
+      override def parserFunction(id: String, call: ExtensionCall, calls: Calls): String =
+        PropertyFunction(page, EntityReads(page, kept, calls), settings).plain(call)
+      override def variable(id: String): String = settings.repositoryName
 
 object Wikidata:
 

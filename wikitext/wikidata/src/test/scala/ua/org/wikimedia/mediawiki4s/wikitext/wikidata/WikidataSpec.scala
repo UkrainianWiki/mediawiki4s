@@ -49,7 +49,9 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
   ): Expansion =
     val pages = PageCase("", "Сторінка", "", VectorMap("Модуль:M" -> module)).source
     val lua = LuaModules(limits)
-      .having(Wikidata(from, WikidataSettings("ukwiki", most, "https://wiki.example.org")))
+      .having(
+        Wikidata(from, WikidataSettings("ukwiki", most, "https://wiki.example.org", "Example"))
+      )
     Expander(saved.site, pages, Limits.Default, lua).expand(PageTitle("Сторінка"), text, saved.at)
 
   "An item that a module changed" should "be whole for the next module and the next call" in {
@@ -101,8 +103,11 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
       return 'read'
     end }"""
     expanded(module, "{{#invoke:M|read|12}}", most = 3).text shouldBe "read"
-    // The notice has {{WBREPONAME}}, which is not here
-    expanded(module, "{{#invoke:M|read|13}}", most = 3).problems should have size 1
+    val stopped = expanded(module, "{{#invoke:M|read|13}}", most = 3)
+    stopped.problems shouldBe empty
+    stopped.text should (include("class=\"error\"") and include(
+      "Example"
+    ) and not include "WBREPONAME")
   }
 
   "An item" should "be asked for and read once a page" in {

@@ -8,15 +8,22 @@ package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
   *   how many entities the modules of one page may read whole; asking for a label is not reading
   * @param repository
   *   where the wiki with the items is, `https://www.wikidata.org`
+  * @param repositoryName
+  *   what it is called, for `{{WBREPONAME}}`
   */
-final case class WikidataSettings(site: String, entitiesOfPage: Int, repository: String)
+final case class WikidataSettings(
+    site: String,
+    entitiesOfPage: Int,
+    repository: String,
+    repositoryName: String
+)
 
 object WikidataSettings:
 
   /** Those of Wikimedia's wiki `site`. */
   def wikimedia(site: String): WikidataSettings =
     val most = if site == Commons then MostOnCommons else MostOfPage
-    WikidataSettings(site, most, "https://www.wikidata.org")
+    WikidataSettings(site, most, "https://www.wikidata.org", "Wikidata")
 
   private val Commons = "commonswiki"
   private val MostOfPage = 500
