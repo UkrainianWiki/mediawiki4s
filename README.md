@@ -30,6 +30,7 @@ Twenty-seven artifacts, all under the organization `ua.org.wikimedia` and all at
 | `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | `mediawiki4s-wikitext-lua` | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
+| `mediawiki4s-wikitext-wikidata` | what the Lua modules of a page take from Wikidata, from entities that you give |
 | `mediawiki4s-wikitext-html` | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
 | `mediawiki4s-wikitext-api` | answers to `action=parse` and `action=expandtemplates` in the form of MediaWiki's API, without asking a wiki |
 | `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
