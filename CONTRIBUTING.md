@@ -21,11 +21,13 @@ The default `sbt test` runs the container scripts in their trace mode (`Containe
 Six jobs run on every pull request and on every push to `main`:
 
 - `private-strings` refuses personal data and local paths; see [Private strings](#private-strings).
-- `build` runs the commands a contributor runs locally, one step each, so the failing stage is
-  visible: `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build files), `sbt Test/compile`,
-  `sbt test`; also the bots' jars, which it starts. It
-  uses no secrets, so it also runs for a pull request from a fork. A newer push to a pull request
-  replaces its run; every push to `main` is verified.
+- `build` passes when these four have passed, which run the commands a contributor runs locally:
+  `compile` (`sbt Test/compile`) compiles everything once and hands the classes to the three after
+  it, which run side by side; `style` runs `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build
+  files) and `sbt "scalafixAll --check"`; `test` is `sbt test` in three parts on three machines,
+  `sbt bots/test`, `sbt wikitext/test` and `sbt testOthers` (every other project); `jars` makes the bots' and the wikitext
+  server's jars and starts them. They use no secrets, so they also run for a pull request from a fork.
+  A newer push to a pull request replaces its run; every push to `main` is verified.
 - `web` runs the checks and tests of [the metrics bot's page](bots/metrics/web/README.md)
   (`npm ci --ignore-scripts`, `npm run check`, `npm test`) and of the monument lists editor
   (`apps/monument-lists`, the same commands, and the build of its files for a wiki's page). It needs
