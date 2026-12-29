@@ -113,7 +113,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   not: the page is taken for missing, and the problem `Variants` tells so.
 - The page of a user without an account is written with the address in one form, as in MediaWiki: `User:2001:db8::1` is `User:2001:DB8:0:0:0:0:0:1`.
 - Addresses are those of a wiki whose script is `{scriptpath}/index.php` and whose `$wgFragmentMode` begins with `html5`, without `$wgActionPaths`,
-  `$wgVariantArticlePath` or `$wgMainPageIsDomainRoot`. An address of a page of another wiki is a problem.
+  `$wgVariantArticlePath` or `$wgMainPageIsDomainRoot`. The address of a page of another wiki is the one that the wiki's map of
+  prefixes gives (`ExpansionSite.interwiki`); a prefix that is not there is the problem `OtherWiki`.
+- **The wiki's own prefixes mean nothing in a title** (`w:en:A` on the wiki that calls itself `w` and `en` is `A`), as in MediaWiki.
+- **Special pages** are known by the wiki's own list of their names (`ExpansionSite.specialPages`, from `wiki.site.specialPages`). A name that two pages have
+  goes to the last one that has it, unless it is the first name of another, as MediaWiki decides it. Whether one that is not listed exists is the problem
+  `SpecialPage`: a site made without the list knows none.
 - `{{CURRENTYEAR}}` and its like are given for the languages that write them with the digits 0 to 9, and `{{CURRENTTIME}}` for those that write `03:04`; for
   the others the variable is a problem, as it is in a year without four digits. The two lists in `Clock` were measured with 1.47.
 - A title that a page gives itself (`{{DISPLAYTITLE:}}`) is **HTML**, with the bold and italic, the tags and the styles that MediaWiki lets a title have, all of them
