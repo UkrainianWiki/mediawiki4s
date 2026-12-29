@@ -1,0 +1,14 @@
+{
+  "name": "Sweble",
+  "version": "4.1.0",
+  "about": "of 2026-09, from Maven Central",
+  "url": "https://github.com/rzo1/sweble-wikitext",
+  "told": [
+    "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), read by its own `LanguageConfigGenerator`",
+    "the pages of the case, and the addresses of its file, through its `ExpansionCallback`"
+  ],
+  "notes": [
+    "It has a list of the functions and variables that it knows. One that the list lacks is taken for a template; here it counts as said to be lacking."
+  ],
+  "not_aim": []
+}
