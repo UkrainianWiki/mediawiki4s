@@ -44,6 +44,9 @@ final class LiveEntities private[api] (
   private val wholes = Kept[EntityId, Whole](clock, room, _.weight)(wholesOf)
   // What is kept of an entity depends on the languages asked for, so [[ask]] fills it
   private val names = Kept[EntityId, Named](clock)(_ => Map.empty)
+  // By a property whose statements a page reads the others of the page: modules read the property
+  // itself too, one after another, for its type or for the address to which identifiers lead
+  private val companions = Kept[EntityId, Vector[EntityId]](clock)(_ => Map.empty)
   private val items = Kept[(String, String), Option[EntityId]](clock)(itemsAt)
   private val labelled = Kept[(String, String), Option[EntityId]](clock)(propertiesCalled)
   private val usages = Kept[PageTitle, Vector[UsedEntity]](clock)(usagesOf)
@@ -71,11 +74,44 @@ final class LiveEntities private[api] (
         aspect <- aspects
         language <- languageOf(aspect)
       yield language
+    val properties =
+      for
+        (_, aspects) <- whole
+        aspect <- aspects
+        property <- propertyOf(aspect)
+      yield property
     entities(whole.map((id, _) => id)): Unit
+    keepCompanions(whole)
     val languages = TermLanguages.chain(wiki.site.info.general.lang) ++ ofNames
-    summaries(named.map((id, _) => id), languages.distinct, Vector(site)): Unit
+    // Whether there is a property is asked before its statements are read
+    val ids = named.map((id, _) => id) ++ properties
+    summaries(ids.distinct, languages.distinct, Vector(site)): Unit
     val own = known.map((id, _) => id).find(pageOf(_).contains(page.value))
     own.foreach(id => items.keep(Map((site, page.value) -> Some(id))))
+
+  private def keepCompanions(used: Vector[(EntityId, Vector[String])]): Unit =
+    val ofItems =
+      for
+        (id, aspects) <- used
+        one <- wholes.here(Vector(id)).get(id).toVector
+        named = aspects.flatMap(propertyOf).toSet
+        // The wiki names no property when there are many
+        isAny = aspects.exists(aspect => isOfWhole(aspect) && propertyOf(aspect).isEmpty)
+        property <- one.properties
+        if isAny || named(property.id)
+      yield property
+    val known = ofItems.map(_.id).toSet
+    // A module reads a property also where the item has no statements of it
+    val others =
+      for
+        (_, aspects) <- used
+        id <- aspects.flatMap(propertyOf)
+        if !known(id)
+      yield ReadProperty(id, isOfIdentifiers = false)
+    val read = ofItems ++ others
+    // A page that shows one identifier shows most of them, and one with an infobox may show none
+    for group <- read.distinct.groupMap(_.isOfIdentifiers)(_.id).values do
+      companions.keep(group.map(_ -> group).toMap)
 
   /** The page here of an entity that was asked for. */
   private def pageOf(id: EntityId): Option[String] =
@@ -86,7 +122,13 @@ final class LiveEntities private[api] (
       .flatMap(_.pages.get(site))
 
   def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
-    asked(wholes, ids, WholeAtOnce).view.mapValues(_.answer).toMap
+    val left = wholes.lacks(ids)
+    val beside = companions.here(left).valuesIterator.flatten.toVector.distinct.diff(ids)
+    val room = WholeAtOnce - left.size
+    asked(wholes, ids ++ wholes.lacks(beside).take(room), WholeAtOnce).view
+      .filterKeys(ids.contains)
+      .mapValues(_.answer)
+      .toMap
 
   override def summaries(
       ids: Vector[EntityId],
@@ -218,12 +260,17 @@ final class LiveEntities private[api] (
                 )
             )
             val summary = EntityJson.summaryOf(json.value)
-            val itself = Whole(EntityAnswer.Found(ujson.write(json)), summary)
+            val itself =
+              Whole(EntityAnswer.Found(ujson.write(json)), summary, propertiesIn(row.claims))
             withMerged(row.id, row.redirectedFrom, itself):
               _.fold(itself): into =>
-                Whole(EntityAnswer.Redirect(into), summary.copy(mergedInto = Some(into)))
+                Whole(
+                  EntityAnswer.Redirect(into),
+                  summary.copy(mergedInto = Some(into)),
+                  Vector.empty
+                )
           case EntityLookup.MissingId(id) =>
-            EntityId.parse(id).map(_ -> Whole(EntityAnswer.Missing, Summary.Missing))
+            EntityId.parse(id).map(_ -> Whole(EntityAnswer.Missing, Summary.Missing, Vector.empty))
           case EntityLookup.MissingTitle(_, _) => None
         .toMap
 
@@ -297,6 +344,7 @@ object LiveEntities:
   private val MostHits = 50
 
   private val LabelMatch = "label"
+  private val Identifier = "external-id"
 
   /** The codes with which one entity makes Wikidata refuse all that were asked for with it. */
   private val Refusals = Set("unresolved-redirect", "no-such-entity")
@@ -317,6 +365,11 @@ object LiveEntities:
   private def isOfWhole(aspect: String): Boolean =
     aspect.startsWith("C") || aspect == "O" || aspect == "X"
 
+  /** The property whose statements a page reads (`C.P31`). */
+  private def propertyOf(aspect: String): Option[EntityId] = aspect match
+    case s"C.$property" => EntityId.parse(property)
+    case _              => None
+
   /** The language of a label (`L.uk`) or a description (`D.uk`). */
   private def languageOf(aspect: String): Option[String] = aspect match
     case s"L.$language" => Some(language)
@@ -335,8 +388,26 @@ object LiveEntities:
     val own = EntityId.parse(id)
     (own.map(_ -> itself) ++ from.flatMap(EntityId.parse).map(_ -> of(own))).toVector
 
-  /** An entity that was asked for whole. */
-  private final case class Whole(answer: EntityAnswer, summary: Summary):
+  /** The properties of which `claims` has statements. */
+  private def propertiesIn(claims: Option[ujson.Value]): Vector[ReadProperty] =
+    for
+      (property, statements) <- claims.flatMap(_.objOpt).toVector.flatten
+      statement <- statements.arrOpt.flatMap(_.headOption)
+      snak <- statement.objOpt.flatMap(_.get("mainsnak")).flatMap(_.objOpt)
+      id <- EntityId.parse(property)
+    yield ReadProperty(id, snak.get("datatype").flatMap(_.strOpt).contains(Identifier))
+
+  /** @param isOfIdentifiers
+    *   whether its values are identifiers in some catalogue
+    */
+  private final case class ReadProperty(id: EntityId, isOfIdentifiers: Boolean)
+
+  /** An entity that was asked for whole, with the properties of its statements. */
+  private final case class Whole(
+      answer: EntityAnswer,
+      summary: Summary,
+      properties: Vector[ReadProperty]
+  ):
 
     /** The bytes of it, roughly. */
     def weight: Long =

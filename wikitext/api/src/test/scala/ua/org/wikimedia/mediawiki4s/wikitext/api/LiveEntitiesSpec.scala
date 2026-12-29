@@ -33,7 +33,9 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
       wholeOf(ids(whole.take(10))*)(whole.take(10).map(item)*),
       wholeOf(ids(whole.drop(10))*)(whole.drop(10).map(item)*),
       namesOf("uk|mul|en|de", ids(named.take(50))*)(named.take(50).map(item)*),
-      namesOf("uk|mul|en|de", ids(named.drop(50))*)(named.drop(50).map(item)*)
+      namesOf("uk|mul|en|de", (ids(named.drop(50)) :+ "P31")*)(
+        (named.drop(50).map(item) :+ ("P31" -> """{"type":"property","id":"P31"}"""))*
+      )
     )
     asked.live.expect(page)
     asked.live.expect(page)
@@ -50,6 +52,55 @@ class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
     )
     asked.live.expect(page)
     asked.live.itemsOf(Vector(page)) shouldBe Map(page -> Some(id(1)))
+    asked.isWhole()
+
+  "The properties whose statements a page reads" should "be asked for together, once one is" in:
+    val all = (1 to 12).toVector.map(number => s"P$number")
+    def claims(kind: String)(id: String) =
+      s""""$id":[{"mainsnak":{"snaktype":"value","property":"$id","datatype":"$kind"}}]"""
+    val statements = all.map(claims("external-id")) :+ claims("string")("P20")
+    val whole = s"""{"type":"item","id":"Q1","claims":{${statements.mkString(",")}}}"""
+    def property(id: String) = id -> s"""{"type":"property","id":"$id"}"""
+    val asked = Asked(usageOf("Приклад")((all :+ "P20").map(id => "Q1" -> s"C.$id")*), Site)(
+      wholeOf("Q1")("Q1" -> whole),
+      namesOf("uk|mul|en", (all :+ "P20")*)((all :+ "P20").map(property)*),
+      wholeOf(("P2" +: all.filter(_ != "P2").take(9))*)((all.take(10)).map(property)*),
+      wholeOf("P20")(property("P20")),
+      wholeOf("P12", "P11")(property("P12"), property("P11"))
+    )
+    asked.live.expect(page)
+    for id <- Vector("P2", "P1", "P20", "P12", "P11") do
+      val one = EntityId.parse(id).get
+      asked.live.entities(Vector(one)).keySet shouldBe Set(one)
+    asked.isWhole()
+
+  it should "be all that an item has when the wiki does not tell which" in:
+    val snaks = Vector("P1" -> "string", "P2" -> "external-id", "P3" -> "time").map: (id, kind) =>
+      s""""$id":[{"mainsnak":{"snaktype":"value","property":"$id","datatype":"$kind"}}]"""
+    val whole = s"""{"type":"item","id":"Q1","claims":{${snaks.mkString(",")}}}"""
+    def property(id: String) = id -> s"""{"type":"property","id":"$id"}"""
+    val asked = Asked(usageOf("Приклад")("Q1" -> "C"), Site)(
+      wholeOf("Q1")("Q1" -> whole),
+      wholeOf("P3", "P1")(property("P3"), property("P1"))
+    )
+    asked.live.expect(page)
+    for id <- Vector("P3", "P1") do
+      val one = EntityId.parse(id).get
+      asked.live.entities(Vector(one)).keySet shouldBe Set(one)
+    asked.isWhole()
+
+  it should "be asked for together too when the item has no statements of them" in:
+    val whole = """{"type":"item","id":"Q1","claims":{}}"""
+    def property(id: String) = id -> s"""{"type":"property","id":"$id"}"""
+    val asked = Asked(usageOf("Приклад")("Q1" -> "C.P1", "Q1" -> "C.P2"), Site)(
+      wholeOf("Q1")("Q1" -> whole),
+      namesOf("uk|mul|en", "P1", "P2")(property("P1"), property("P2")),
+      wholeOf("P2", "P1")(property("P2"), property("P1"))
+    )
+    asked.live.expect(page)
+    for id <- Vector("P2", "P1") do
+      val one = EntityId.parse(id).get
+      asked.live.entities(Vector(one)).keySet shouldBe Set(one)
     asked.isWhole()
 
   "An item that was not expected" should "be asked for alone, and once" in:
