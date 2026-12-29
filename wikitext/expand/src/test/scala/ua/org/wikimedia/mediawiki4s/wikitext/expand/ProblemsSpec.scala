@@ -58,6 +58,14 @@ class ProblemsSpec extends AnyFlatSpec with Matchers:
       )
   }
 
+  it should "name another wiki of whose address nothing is known" in {
+    val without = Expander(site.copy(interwiki = None), templates())
+    for call <- Vector("{{fullurl:de:A}}", "{{localurl:de:A|x=1}}") do
+      val expansion = without.expand(Page, call, Answers.saved.at)
+      expansion.text shouldBe call
+      expansion.problems.map(_.kind) shouldBe Vector(Kind.OtherWiki("de"))
+  }
+
   it should "write a notice in English when the wiki's own is not known" in {
     val english = Expander(site.copy(messages = Map.empty), templates("A" -> "{{A}}"))
     val expansion = english.expand(Page, "{{A}}", Answers.saved.at)

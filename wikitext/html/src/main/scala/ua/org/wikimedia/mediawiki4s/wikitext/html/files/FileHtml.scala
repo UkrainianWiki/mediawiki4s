@@ -86,7 +86,7 @@ final private[html] class FileHtml(
   private def uploadLink(name: FileName, title: String, inside: String): String =
     val file = s"wpDestFile=${Urls.ofPage(name.value)}"
     val address = rules.uploadPage match
-      case Some(page) => s"$page${if page.contains('?') then "&" else "?"}$file"
+      case Some(page) => Urls.withQuery(page, file)
       case None       =>
         Urls.local(titles.format(site.specialPage("Upload")), file, site.general)
     element("a", Vector("href" -> address, "class" -> "new", "title" -> title), inside)
@@ -206,8 +206,7 @@ final private[html] class FileHtml(
 
   /** The page of the file, with `query` put after its usual address (`wfAppendQuery`). */
   private def pageFor(name: FileName, query: String): String =
-    val page = Urls.local(titleOf(name), "", site.general)
-    if query.isEmpty then page else s"$page${if page.contains('?') then "&" else "?"}$query"
+    Urls.withQuery(Urls.local(titleOf(name), "", site.general), query)
 
   private def pageOf(name: FileName): Title = Title(Namespace.File, TitleText(name.value))
   private def titleOf(name: FileName): String = titles.format(pageOf(name))

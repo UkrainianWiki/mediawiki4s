@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.text.Normalizer
 
+import scala.annotation.tailrec
+
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
 
@@ -10,8 +12,18 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
   */
 private[wikitext] final case class LinkOnPage(name: String, words: Option[String])
 
-/** Reads the titles that a text of a page names (`Title::newFromText`). */
-private[wikitext] final class Titles(codec: TitleCodec):
+/** Reads the titles that a text of a page names (`Title::newFromText`). `ofThisWiki` are the
+  * prefixes that lead to this wiki itself, which are no part of a title, and `mainPage` what one of
+  * them alone names.
+  */
+private[wikitext] final class Titles private (
+    codec: TitleCodec,
+    ofThisWiki: Set[String],
+    mainPage: PageTitle
+):
+
+  /** One that gives the titles with the prefixes of this wiki as they are written. */
+  def this(codec: TitleCodec) = this(codec, Set.empty, PageTitle(""))
 
   /** The title that `text` names, in the main namespace unless it says otherwise. */
   def read(text: String): Option[Title] = read(text, Namespace.Main)
@@ -31,7 +43,7 @@ private[wikitext] final class Titles(codec: TitleCodec):
       titled(name)
         .flatMap: title =>
           if namespace == Namespace.Main || !isBare(title) || beginsWithColon(name) then Some(title)
-          else titled(s"${prefix(namespace)}$name")
+          else titled(s"${prefix(namespace)}${withoutOwnPrefix(name)}")
 
   /** The title that `name` is, in which `&#97;` is no letter. */
   def readPlain(name: String): Option[Title] =
@@ -43,8 +55,26 @@ private[wikitext] final class Titles(codec: TitleCodec):
   /** Stands for bytes that are no character. */
   private val NoCharacter = '\ufffd'
 
-  private def titled(name: String): Option[Title] =
-    LinkTarget.titleOf(name, codec).map(withAddress).orElse(ofAddress(name))
+  @tailrec private def titled(name: String): Option[Title] =
+    val title = LinkTarget.titleOf(name, codec)
+    if !title.exists(isOfThisWiki) then title.map(withAddress).orElse(ofAddress(name))
+    else
+      val rest = title.fold("")(written)
+      if rest.isEmpty then parsed(mainPage)
+      else if rest.startsWith(":") then None
+      else titled(rest)
+
+  /** `name` without the prefixes of this wiki before it. */
+  @tailrec private def withoutOwnPrefix(name: String): String =
+    LinkTarget.titleOf(name, codec).filter(isOfThisWiki) match
+      case None        => name
+      case Some(title) => withoutOwnPrefix(written(title))
+
+  private def isOfThisWiki(title: Title): Boolean = title.interwiki.exists(ofThisWiki)
+
+  /** What `title` has after its prefix. */
+  private def written(title: Title): String =
+    title.text.value + title.fragment.fold("")(part => s"#$part")
 
   /** The page of a user whose address begins with `::`, as no other name may. */
   private def ofAddress(name: String): Option[Title] =
@@ -158,3 +188,10 @@ private[wikitext] final class Titles(codec: TitleCodec):
 
   private def withoutLast(text: String, char: Char): String =
     text.substring(0, text.lastIndexWhere(_ != char) + 1)
+
+private[wikitext] object Titles:
+
+  /** One that reads the prefixes of the wiki itself as MediaWiki does. */
+  def of(site: ExpansionSite): Titles =
+    val own = site.interwiki.getOrElse(Vector.empty).filter(_.currentWiki).map(_.prefix)
+    Titles(site.syntax.titles, own.toSet, site.general.mainpage)

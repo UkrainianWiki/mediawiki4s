@@ -50,6 +50,13 @@ final case class ExpansionSite(
     val title = Title(Namespace.Special, TitleText(name))
     specialPage(title).getOrElse(title)
 
+  private lazy val otherWikis: Map[String, SiteInfo.Interwiki] =
+    interwiki.getOrElse(Vector.empty).map(wiki => wiki.prefix -> wiki).toMap
+
+  /** The wiki that `prefix` leads to, a [[Problem]] where nothing tells of it. */
+  private[wikitext] def otherWiki(prefix: String): SiteInfo.Interwiki =
+    otherWikis.getOrElse(prefix, throw Unsupported(Problem.Kind.OtherWiki(prefix)))
+
 object ExpansionSite:
 
   /** The messages that an expansion asks for by itself: notices of errors, and the names of months

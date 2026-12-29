@@ -6,8 +6,8 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 92 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 26 | n of m answers are |
+| yes | 98 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| partly n/m | 20 | n of m answers are |
 | no | 54 | none is |
 | no, says so | 50 | the judge lacks the name, so nothing was compared; we tell that we lack it |
 | not measured | 7 | no judge and we tell nothing, or fewer than 3 cases |
@@ -28,7 +28,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 
 ### The pages of our tests
 
-The tests of our modules have 5169 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 2291 do. The 2878 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
+The tests of our modules have 5193 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 2303 do. The 2890 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -61,7 +61,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 | `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `fullpagenamee` | partly 10/11, **silent** | `call-fullpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `invoke` | partly 839/857, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
+| `invoke` | partly 848/866, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
 | `pagename` | partly 22/23, **silent** | `call-pagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `pagenamee` | partly 11/12, **silent** | `call-pagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `rootpagename` | partly 7/8, **silent** | `call-rootpagename-2` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
@@ -109,8 +109,6 @@ Every name that is not a "yes", those that most wikis have first. A wiki may hav
 | `basepagenamee` | function or variable | 33 | partly 8/9, **silent** | – |
 | `bcp47` | function or variable | 33 | no | `NoFunction:bcp47` |
 | `bidi` | function or variable | 33 | no | `NoFunction:bidi` |
-| `canonicalurl` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
-| `canonicalurle` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
 | `cascadingsources` | function or variable | 33 | no | `NoFunction:cascadingsources`, `NoVariable:cascadingsources` |
 | `categorysort` | function or variable | 33 | no | `NoFunction:categorysort` |
 | `categorytree` | function or variable | 33 | no | `NoFunction:categorytree` |
@@ -126,17 +124,13 @@ Every name that is not a "yes", those that most wikis have first. A wiki may hav
 | `formatdate` | function or variable | 33 | no | `NoFunction:formatdate` |
 | `fullpagename` | function or variable | 33 | partly 15/16, **silent** | – |
 | `fullpagenamee` | function or variable | 33 | partly 10/11, **silent** | – |
-| `fullurl` | function or variable | 33 | partly 6/8 | `OtherWiki:de`, `OtherWiki:near` |
-| `fullurle` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
 | `gender` | function or variable | 33 | partly 40/72 | `NoFunction:gender` |
 | `int` | function or variable | 33 | partly 1/6 | `MessageNotKnown:edit`, `MessageNotKnown:немає_такого` |
 | `interlanguagelink` | function or variable | 33 | no | `NoFunction:interlanguagelink` |
 | `interwikilink` | function or variable | 33 | no | `NoFunction:interwikilink` |
-| `invoke` | function or variable | 33 | partly 839/857, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
+| `invoke` | function or variable | 33 | partly 848/866, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
 | `isbn` | function or variable | 33 | no | `NoFunction:isbn` |
 | `language` | function or variable | 33 | no | `NoFunction:language` |
-| `localurl` | function or variable | 33 | partly 8/10 | `OtherWiki:de`, `OtherWiki:near` |
-| `localurle` | function or variable | 33 | partly 4/6 | `OtherWiki:de`, `OtherWiki:near` |
 | `lst` | function or variable | 33 | no, says so | `NoFunction:lst` |
 | `lsth` | function or variable | 33 | no, says so | `NoFunction:lsth` |
 | `lstx` | function or variable | 33 | no, says so | `NoFunction:lstx` |
@@ -376,15 +370,15 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
 | --- | --- | --- | --- | --- |
 | `articlepath` | 33 | judge | same | yes |
-| `canonicalurl` | 33 | judge | same | partly 4/6 |
-| `canonicalurle` | 33 | judge | same | partly 4/6 |
+| `canonicalurl` | 33 | judge | same | yes |
+| `canonicalurle` | 33 | judge | same | yes |
 | `filepath` | 33 | judge | same | no |
-| `fullurl` | 33 | judge | same | partly 6/8 |
-| `fullurle` | 33 | judge | same | partly 4/6 |
+| `fullurl` | 33 | judge | same | yes |
+| `fullurle` | 33 | judge | same | yes |
 | `interlanguagelink` | 33 | judge | same | no |
 | `interwikilink` | 33 | judge | same | no |
-| `localurl` | 33 | judge | same | partly 8/10 |
-| `localurle` | 33 | judge | same | partly 4/6 |
+| `localurl` | 33 | judge | same | yes |
+| `localurle` | 33 | judge | same | yes |
 | `noexternallanglinks` | 33 | lacks it | lacks it | no, says so |
 | `scriptpath` | 33 | judge | same | yes |
 | `server` | 33 | judge | differs 1/5 | yes |
@@ -538,7 +532,7 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 
 | Name | Wikis | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
 | --- | --- | --- | --- | --- |
-| `invoke` | 33 | judge | same | partly 839/857, **silent** |
+| `invoke` | 33 | judge | same | partly 848/866, **silent** |
 | `property` | 33 | lacks it | lacks it | no, says so |
 | `statements` | 33 | lacks it | lacks it | no, says so |
 | `wbreponame` | 33 | lacks it | lacks it | no, says so |
