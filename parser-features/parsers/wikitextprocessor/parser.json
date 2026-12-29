@@ -1,0 +1,19 @@
+{
+  "name": "wikitextprocessor",
+  "version": "76598f8",
+  "about": "of 2026-12, the newest commit",
+  "url": "https://github.com/tatuylonen/wikitextprocessor",
+  "host": "{language}.wikipedia.org",
+  "told": [
+    "the language of the wiki",
+    "the wiki's names of namespaces, tags of extensions and prefixes of other wikis",
+    "the wiki's names of functions with a `#`, as aliases; it takes none for other functions and for variables",
+    "the pages of the case, as from a dump",
+    "the items and properties of the case, in the tables where it keeps what Wikidata has answered"
+  ],
+  "notes": [
+    "It has the addresses of Wikimedia's wikis built in: `uk.wikipedia.org` in its answers is read as the address of our wiki.",
+    "It asks Wikidata over the network for what its tables lack. Here the network says at once that Wikidata has nothing."
+  ],
+  "not_aim": []
+}

@@ -156,6 +156,27 @@ class States(unittest.TestCase):
         self.assertEqual(self.state(mark, "xy"), "other")
 
 
+class Addresses(unittest.TestCase):
+    SITE = {"query": {"general": {"lang": "uk", "server": "https://wiki.example.org",
+                                  "servername": "wiki.example.org"}}}
+
+    def text(self, text, host="{language}.wikipedia.org"):
+        return run.at_our_address({"id": "a", "text": text}, self.SITE, host)["text"]
+
+    def test_the_address_that_a_parser_has_built_in_is_read_as_the_wiki_s(self):
+        self.assertEqual(self.text("//uk.wikipedia.org/wiki/A uk.wikipedia.org"),
+                         "https://wiki.example.org/wiki/A wiki.example.org")
+        self.assertEqual(self.text("https://uk.wikipedia.org/w"), "https://wiki.example.org/w")
+
+    def test_other_addresses_stay(self):
+        self.assertEqual(self.text("//de.wikipedia.org uk.wikipedia.org.example"),
+                         "//de.wikipedia.org uk.wikipedia.org.example")
+        self.assertEqual(self.text("//uk.wikipedia.org", None), "//uk.wikipedia.org")
+
+    def test_an_answer_without_a_text_stays(self):
+        self.assertEqual(run.at_our_address({"failed": "x"}, self.SITE, "a.org"), {"failed": "x"})
+
+
 class Results(unittest.TestCase):
     def test_a_line_a_case(self):
         cases = [case(1), case(2, name="tag")]
@@ -189,6 +210,17 @@ class Cases(unittest.TestCase):
             self.assertTrue(all(one["kind"] in ("call", "library") for one in some.cases))
         self.assertGreater(len(self.sets["items"].entities), 100)
         self.assertEqual(self.sets["names"].entities, [])
+
+    def test_a_title_is_given_as_the_wiki_writes_it(self):
+        """A dump has no page `istanbul`, and MediaWiki itself has made it `Istanbul`."""
+        titles = {one["title"] for some in self.sets.values() for one in some.cases}
+        self.assertIn("Istanbul", titles)
+        self.assertIn("Isparta", titles)
+        self.assertIn("ქართული", titles)
+        self.assertIn("Категорія:Istanbul", titles)
+        self.assertIn("Category:Istanbul", titles)
+        self.assertIn("ExampleWiki:Зразок сторінки/Частина один", titles)
+        self.assertNotIn("istanbul", titles)
 
     def test_an_id_is_there_once(self):
         ids = [one["id"] for some in self.sets.values() for one in some.cases]

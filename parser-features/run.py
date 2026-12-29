@@ -216,6 +216,18 @@ def is_same(expected, text):
     return re.fullmatch(pattern, text, re.DOTALL) is not None
 
 
+def at_our_address(answer, site, host):
+    """The answer of a parser that has the addresses of Wikimedia's wikis built in (`host`, with
+    `{language}`), as if it had been told the address of the wiki that MediaWiki answered."""
+    if host is None or "text" not in answer:
+        return answer
+    general = site["query"]["general"]
+    own = re.escape(host.replace("{language}", general["lang"])) + r"(?![\w-]|\.\w)"
+    text = re.sub(rf"(?:https?:)?//{own}", lambda _: general["server"], answer["text"])
+    text = re.sub(rf"(?<![\w./-]){own}", lambda _: general["servername"], text)
+    return {**answer, "text": text}
+
+
 def state_of(case, answer):
     if answer.get("slow"):
         return SLOW
@@ -239,12 +251,25 @@ def result(cases, answers):
         for case in cases for answer in [answers[case["id"]]])]
 
 
+def title_of(title, site):
+    """The title of a page as the wiki has it: its namespace by its name, its first letter a
+    capital."""
+    prefix, colon, name = title.partition(":")
+    spaces = site["query"]["namespaces"]
+    ids = {one[key].lower(): id_ for id_, one in spaces.items() for key in ("name", "canonical")
+           if one.get(key)}
+    id_ = ids.get(prefix.lower()) if colon else None
+    if id_ is None:
+        return title[:1].title() + title[1:]
+    return f"{spaces[id_]['name']}:{name[:1].title()}{name[1:]}"
+
+
 def made_up(file, prefix):
     """The cases for a function or a variable that MediaWiki answered with a text."""
     site, *answers = lines(file)
     return Cases(site, [], [
         {"id": f"{prefix}/{one['id']}", "kind": one["kind"], "name": one["name"],
-         "title": one["title"], "text": one["text"], "pages": one["pages"],
+         "title": title_of(one["title"], site), "text": one["text"], "pages": one["pages"],
          "expected": one["given"]["text"], "control": is_left(one)}
         for one in answers if one["judged"] and one["kind"] == "call" and one["as"] == "text"])
 
@@ -265,7 +290,7 @@ def saved(prefix, source, file, counting):
     by_id = once(answers)
     return Cases(site, entities, [
         {"id": f"{prefix}/{id_}", "kind": page["kind"], "name": page["name"],
-         "title": by_id[id_]["title"], "text": by_id[id_]["text"],
+         "title": title_of(by_id[id_]["title"], site), "text": by_id[id_]["text"],
          "pages": {**by_id[id_]["pages"], **more}, "expected": by_id[id_]["expanded"],
          "control": is_left({"text": by_id[id_]["text"],
                              "given": {"text": by_id[id_]["expanded"]}}),
@@ -373,14 +398,16 @@ def main(arguments):
             start = container(built(folder, version, log), log)
             for some in sets.values():
                 site = {"site": some.site, "entities": some.entities}
-                answers.update(answers_of(start, site, some.cases, LIMITS, version))
+                found = answers_of(start, site, some.cases, LIMITS, version)
+                answers.update({id_: at_our_address(answer, some.site, about.get("host"))
+                                for id_, answer in found.items()})
     except Broken as broken:
         print(f"run.py: {folder.name} is not measured: {broken}", file=sys.stderr)
         return 1
     cases = [case for some in sets.values() for case in some.cases]
     if "--only" in asked:
         for case in cases:
-            print(json.dumps({**case, **answers[case["id"]]}, ensure_ascii=False, indent=1))
+            print(json.dumps({**case, "answer": answers[case["id"]]}, ensure_ascii=False, indent=1))
         return 0
     report(sets, answers)
     part = f".{asked['--cases']}" if "--cases" in asked else ""
@@ -388,7 +415,7 @@ def main(arguments):
               encoding="utf-8") as file:
         for case in cases:
             answer = answers[case["id"]]
-            file.write(json.dumps({"state": state_of(case, answer), **case, **answer},
+            file.write(json.dumps({"state": state_of(case, answer), **case, "answer": answer},
                                   ensure_ascii=False) + "\n")
     if not part:
         RESULTS.mkdir(exist_ok=True)
