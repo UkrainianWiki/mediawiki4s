@@ -254,4 +254,4 @@ The names, the split into files, how kept results are found and dropped, and the
 
 - The classic HTML comes first, and a trial before everything else (the owner, 2026-12-26).
 - Lua 5.1 of our own in Scala, in the place of Cobalt (the owner, 2026-12-27).
-- **Open: which tools is the API for?** It decides which parameters of `action=parse` come first, and is needed only for step 7.
+- **Which tools is the API for?** The monument lists editor first, then mwoffliner, once Wikidata is there; MediaWiki's own tests are a goal too (the owner, 2026-12-29). [Who asks what](../../research/2026-12-29-wikitext-api-clients.md).
