@@ -78,8 +78,10 @@ private[expand] object PageFacts:
     val run = call.run
     run.titleTags
       .filtered(Marks.removed(Quotes.html(call.first)))
-      .filter(html => run.titles.read(TitleTags.plain(html)).exists(isPage(run, _)))
-      .fold(""): html =>
+      .filter(title => run.titles.read(TitleTags.plain(title.html)).exists(isPage(run, _)))
+      .fold(""): title =>
+        val html = title.html
+        if !title.isWhole then run.note(Problem.Kind.OverLimit("formatting"))
         put(call, "displaytitle", run.facts.displayTitle, TitleTags.shown(html))(
           run.facts.copy(displayTitle = Some(html))
         )(_ == html)

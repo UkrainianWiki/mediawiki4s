@@ -24,13 +24,15 @@ final private[wikitext] class TitleTags(protocols: Vector[String]):
   /** `text` as HTML with all its tags closed; `None` with a tag that no title may have. MediaWiki
     * writes such a tag as text, which no title of a page has.
     */
-  def filtered(text: String): Option[String] =
-    val builder = TreeBuilder(Copies(MostCopies), wrapsText = false)
+  def filtered(text: String): Option[Repaired] =
+    val copies = Copies(MostCopies)
+    val builder = TreeBuilder(copies, wrapsText = false)
     val tables = Tables(builder, BodyTags(builder))
     val reader = Reader(tables)
     HtmlTokens(Codes.normal(text), reader).read()
     tables.finished()
-    Option.unless(reader.isRefused)(HtmlWriter(builder.root, identity).written)
+    Option.unless(reader.isRefused):
+      Repaired(HtmlWriter(builder.root, identity).written, !copies.isExhausted)
 
   /** Tells `next` what a title may have, its codes read. */
   final private class Reader(next: HtmlTokens.Reader) extends HtmlTokens.Reader:

@@ -180,3 +180,14 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
       )
     do soon(s"{{DISPLAYTITLE:$title}}").displayTitle shouldBe None
   }
+
+  "Formatting that begins again too often in a title" should "be told" in {
+    val formats = (1 to 5_000).map(n => s"<b id=$n>").mkString
+    def title(spans: Int) =
+      val (first, rest) = Page.value.splitAt(spans)
+      "<span>" * spans + formats + first.map(char => s"$char</span>").mkString + rest
+    limitsOf(soon(s"{{DISPLAYTITLE:${title(1)}}}")) shouldBe empty
+    val over = soon(s"{{DISPLAYTITLE:${title(3)}}}")
+    over.displayTitle should not be empty
+    limitsOf(over) shouldBe Set("formatting")
+  }

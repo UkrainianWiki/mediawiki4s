@@ -32,7 +32,9 @@ final class Rendered private[html] (
     val files: Vector[FileName],
     /** MediaWiki's ids of the switches in the page: `notoc` for `__NOTOC__`. */
     val switches: Set[String],
-    /** The title that the page shows for its own, `{{DISPLAYTITLE:…}}`. */
+    /** The title that the page shows for its own, `{{DISPLAYTITLE:…}}`, as HTML: its tags closed,
+      * and only those that a title may have.
+      */
     val displayTitle: Option[String],
     /** The key by which categories sort the page, `{{DEFAULTSORT:…}}`. */
     val defaultSort: Option[String]
