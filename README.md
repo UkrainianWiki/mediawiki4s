@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty-eight artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-nine artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -24,6 +24,7 @@ Twenty-eight artifacts, all under the organization `ua.org.wikimedia` and all at
 | `mediawiki4s-dumps-categories` | the category graph of a wiki, read from a run of its database dumps |
 | `mediawiki4s-dumps-history` | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
 | `mediawiki4s-dumps-pages` | the text of every page of a wiki with its newest revision, read from Wikimedia's content file exports |
+| `mediawiki4s-dumps-wikidata` | the items of Wikidata that chosen wikis use, taken from its dump into a store on the disk |
 | `mediawiki4s-replicas` | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | `mediawiki4s-cache` | a wiki's answers kept in a folder, so that the same read is not sent twice |
@@ -317,7 +318,7 @@ val described = Expander(live.site, live.source, Limits.Default, lua).expand(tit
 println(described.used.entities) // the items that the page took, and what of each
 ```
 
-`EntityTexts.of` is for items that you have; `live.entities` asks Wikidata for them; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text, `{{#statements:…}}` and `mw.wikibase.formatValue` with links and pictures. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
+`EntityTexts.of` is for items that you have; `live.entities` asks Wikidata for them; [a store](#wikidatas-items) has them on the disk; implement `EntitySource` to take them from elsewhere. An item that the source does not know leaves the call as it is written, with the problem `ItemNotKnown`; one that it tells is missing is `nil` to the module. `{{#property:…}}` and `mw.wikibase.renderSnak` write values as text, `{{#statements:…}}` and `mw.wikibase.formatValue` with links and pictures. More is in [its list of decisions](wikitext/wikidata/DECISIONS.md).
 
 ## Rendering pages
 
@@ -554,6 +555,33 @@ println(s"${file.foreach(page => println(page.title))} pages")
 - **Threads.** `foreach` gives the pages in the file's order on your thread. `fold` reads them on as many threads as you say and joins the results in the file's order, so the function that adds a page must not touch shared state. Memory is a few MB for each thread and the longest page ([measured on whole wikis](docs/research/2026-12-26-dumps-page-text.md)).
 - **Damage.** A file cut short, or one that does not read, fails with `DumpError.Damaged`, which names the file and the last whole page; the count that `foreach` gives is always of the whole file. `PageFile` compares no checksum: check a download against the list beside it.
 - **Texts that are not there.** A hidden text is `""` and `visibility.contentHidden` tells it. In rare cases the wiki could not give a text when the file was written: that is `""` too, and `textMissing` tells it from an empty page. A temporary account cannot be told from a named one in these files.
+
+### Wikidata's items
+
+`mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a store of the items and properties that chosen wikis use, in one pass over [Wikidata's dump](https://dumps.wikimedia.org/wikidatawiki/entities/), so that pages with what they take from Wikidata are rendered [without asking it](#running-lua-modules):
+
+```scala
+import java.nio.file.Path
+import java.time.LocalDate
+import ua.org.wikimedia.mediawiki4s.dumps.tables.*
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.{ItemDump, ItemExtract, ItemStore}
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
+
+val dump = ItemDump.in(Path.of("dumps"), LocalDate.of(2026, 12, 21))
+val folder = Path.of("items")
+for
+  wiki <- dumps.latest("uk.wikipedia", Set(WbcEntityUsageTable))
+  // tells which items were merged, which the dump leaves out
+  wikidata <- dumps.latest("www.wikidata", Set(PageTable, RedirectTable))
+do
+  val extract = ItemExtract(dump, Vector(wiki), Vector("ukwiki"), Some(wikidata))
+  println(extract.write(folder, Vector("uk", "mul", "en"), 8, println(_)))
+
+val items = ItemStore.open(folder).of("ukwiki") // an EntitySource
+val wikidata = Wikidata(items, WikidataSettings.wikimedia("ukwiki")) // for the Lua modules
+```
+
+The dump has over 100 GB, and you download it yourself. How, which languages to name and what a store cannot tell is in [the module's own page](dumps/wikidata/README.md).
 
 ## The wiki replicas
 

@@ -16,32 +16,12 @@ these wikis are then rendered with what they take from Wikidata and without any 
 
    On Toolforge the dumps are mounted: `DumpSource.Mounted`.
 2. **The table `wbc_entity_usage` of each wiki**, which names the items that its pages use, and **Wikidata's own tables `page` and `redirect`**, which tell the
-   merged items: the dump leaves them out. `mediawiki4s-dumps` finds and downloads all three.
+   merged items: the dump leaves them out. `DatabaseDumps` of `mediawiki4s-dumps` finds and downloads all three.
 
 ## Making a store
 
-```scala
-import java.nio.file.Path
-import java.time.LocalDate
-
-import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.dumps.tables.*
-import ua.org.wikimedia.mediawiki4s.dumps.wikidata.{ItemDump, ItemExtract, ItemStore}
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource, Http}
-
-val dumps = DatabaseDumps(Http(DefaultSyncBackend()), DumpSource.fromEnv())
-val wiki = dumps.latest("crh.wikipedia", Vector(WbcEntityUsageTable))
-val wikidata = dumps.latest("www.wikidata", Vector(PageTable, RedirectTable))
-
-val dump = ItemDump.in(Path.of("/data/dumps"), LocalDate.of(2026, 12, 21))
-val extract = ItemExtract(dump, Vector(wiki), Vector("crhwiki"), Some(wikidata))
-val languages = Vector("crh", "crh-latn", "tr", "mul", "en")
-extract.write(Path.of("/data/items"), languages, threads = 8, println(_))
-
-val store = ItemStore.open(Path.of("/data/items"))
-println(store.about)
-val items = store.of("crhwiki") // an EntitySource, for the renderer
-```
+The code is in [the README of the library](../../README.md#wikidatas-items). `ItemExtract.write` makes the store and tells how far it is; `ItemStore.open` opens it, and
+`store.about` tells what it has.
 
 - **Several wikis** go into one store, in one pass over the dump; `store.of` gives the pages of each.
 - **The languages** are those in which names can be read without the whole item: the wiki's own, those that it falls back to
