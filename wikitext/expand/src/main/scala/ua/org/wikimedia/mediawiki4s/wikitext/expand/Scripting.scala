@@ -62,12 +62,21 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** A frame of the page without arguments, which data is made in. */
   def empty: ScriptFrame = ScriptFrame(Frame.root(run, ""), None)
 
-  /** The text of the page `title`, `None` when there is no such page. */
+  /** The text of the page `title`, which the page depends on from then on; `None` when there is no
+    * such page.
+    */
   def source(title: Title): Option[String] =
     val name = titles.pageTitle(title)
     val text = run.pages.source(title, name)
     if text.isEmpty then run.missing(name)
     text
+
+  /** The text of the page `title` for a module that asks what a page has: that of the page itself
+    * makes it no template of its own.
+    */
+  def content(title: Title): Option[String] =
+    val name = titles.pageTitle(title)
+    if name == titles.pageTitle(run.page) then run.pages.ownSource(name) else source(title)
 
   /** The JSON of the table `title` of Commons, `None` when there is none. */
   def data(title: TitleText): Option[String] = run.pages.data(title)

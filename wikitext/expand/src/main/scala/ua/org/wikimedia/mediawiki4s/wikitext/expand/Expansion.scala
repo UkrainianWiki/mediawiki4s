@@ -45,6 +45,9 @@ final case class Tag(
   *   the tables of Commons that modules read, by their names there, with their revisions there
   * @param missingTables
   *   the tables that modules asked for and Commons does not have
+  * @param readsItself
+  *   whether a module read the page's own text as the source has it, which is not among `pages`, as
+  *   MediaWiki does not count it among the page's templates
   */
 final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
@@ -53,7 +56,8 @@ final case class Used(
     notKnown: Set[PageTitle],
     readsTime: Boolean,
     tables: Map[TitleText, Option[RevisionId]],
-    missingTables: Set[TitleText]
+    missingTables: Set[TitleText],
+    readsItself: Boolean
 )
 
 /** An outermost call or parameter of a page: `call` where it stands in the page, `result` where the

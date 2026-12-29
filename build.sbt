@@ -28,6 +28,8 @@ val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
+// Only the core of Jetty, without servlets, for the server of the wikitext API.
+val JettyVersion = "12.1.16"
 val MariadbVersion = "3.5.3"
 // The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
 val Slf4jVersion = "2.0.18"
@@ -134,14 +136,37 @@ lazy val wikitextApi = project
     wikitextExpand % "compile->compile;test->test",
     wikitextHtml % "compile->compile;test->test",
     wikitextLua,
-    apidocs
+    apidocs,
+    core % "compile->compile;test->test"
   )
   .settings(
     compatSettings,
+    integrationSettings,
     styleChecks,
     name := "mediawiki4s-wikitext-api",
     description := "Answers to the requests of MediaWiki's API that render wikitext, made without a wiki, for mediawiki4s",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// The API above behind HTTP, for one wiki whose templates it asks for: a program to run.
+lazy val wikitextServer = project
+  .in(file("wikitext/server"))
+  .dependsOn(wikitextApi % "compile->compile;test->test", cli)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-server",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.wikitext.server.Main"),
+    botJar,
+    assembly / assemblyJarName := "mediawiki4s-wikitext-server.jar",
+    libraryDependencies ++= Seq(
+      "org.eclipse.jetty" % "jetty-server" % JettyVersion,
+      // Jetty logs through slf4j: what fails is told by the server itself.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // What parser-features/ asks of the modules above: their answers to its cases. Not published, so it
@@ -169,6 +194,7 @@ lazy val wikitext = project
     wikitextLua,
     wikitextHtml,
     wikitextApi,
+    wikitextServer,
     wikitextTools
   )
   .settings(compatNotPublished, publish / skip := true)
