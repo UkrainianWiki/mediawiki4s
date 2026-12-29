@@ -95,28 +95,30 @@ final private[server] class Requests(
     yield params
 
   private def answered(params: Params): Reply =
-    val made = workers
-      .run(() => answers.answer(params))
-      .left
-      .map:
-        case NotDone.TooMany =>
-          val text = "A concurrency limit has been exceeded. Please wait for each request to " +
-            "return before submitting the next."
-          answers.refusal(params, "concurrency-limit", text)
-        case NotDone.TooLong =>
-          val text = s"The page was not made within ${options.within.toSeconds} seconds."
-          answers.refusal(params, "mediawiki4s-timeout", text)
-        case NotDone.Failed(error) =>
-          tell(error)
-          error match
-            case _: WikiError =>
-              val text = "The wiki that has the pages did not answer as expected."
-              answers.refusal(params, "mediawiki4s-wiki-failed", text)
-            case _ =>
-              val name = error.getClass.getSimpleName
-              answers.refusal(params, s"internal_api_error_$name", s"Exception caught: $name")
-      .merge
-    replyOf(made)
+    try replyOf(workers.run(() => answers.answer(params)).fold(notDone(params, _), identity))
+    catch
+      // An error in the form of the API needs what the wiki tells of itself.
+      case NonFatal(error) =>
+        tell(error)
+        refused(BadGateway, "the wiki that has the pages did not answer")
+
+  private def notDone(params: Params, why: NotDone): ApiAnswer = why match
+    case NotDone.TooMany =>
+      val text = "A concurrency limit has been exceeded. Please wait for each request to " +
+        "return before submitting the next."
+      answers.refusal(params, "concurrency-limit", text)
+    case NotDone.TooLong =>
+      val text = s"The page was not made within ${options.within.toSeconds} seconds."
+      answers.refusal(params, "mediawiki4s-timeout", text)
+    case NotDone.Failed(error) =>
+      tell(error)
+      error match
+        case _: WikiError =>
+          val text = "The wiki that has the pages did not answer as expected."
+          answers.refusal(params, "mediawiki4s-wiki-failed", text)
+        case _ =>
+          val name = error.getClass.getSimpleName
+          answers.refusal(params, s"internal_api_error_$name", s"Exception caught: $name")
 
   private def tell(error: Throwable): Unit =
     try failed(error)
@@ -160,6 +162,7 @@ private[server] object Requests:
   private val TooLarge = 413
   private val OtherType = 415
   private val Misdirected = 421
+  private val BadGateway = 502
 
   private val Methods = "POST, GET, HEAD"
   private val Forms = Vector("application/x-www-form-urlencoded", "multipart/form-data")

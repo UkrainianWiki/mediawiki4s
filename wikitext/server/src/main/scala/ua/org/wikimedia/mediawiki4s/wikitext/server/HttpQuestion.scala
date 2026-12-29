@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.server
 
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
+import java.util.regex.Pattern
 
 import scala.util.Try
 
@@ -36,7 +37,7 @@ private[server] object HttpQuestion:
       case "multipart/form-data"               =>
         Boundary
           .findFirstMatchIn(contentType)
-          .map(found => Option(found.group(1)).getOrElse(found.group(2)))
+          .flatMap(_.subgroups.find(Option(_).isDefined))
           .flatMap(parts(_, String(bytes, ISO_8859_1)))
       case _ => None
 
@@ -48,7 +49,7 @@ private[server] object HttpQuestion:
   private def parts(boundary: String, text: String): Option[Params] =
     val mark = s"--$boundary"
     // The first part's mark may stand at the very beginning, the others stand on lines of their own.
-    val pieces = (Line + text).split(java.util.regex.Pattern.quote(Line + mark), -1).toVector
+    val pieces = (Line + text).split(Pattern.quote(Line + mark), -1).toVector
     Option
       .when(pieces.sizeIs > 1 && pieces.last.startsWith("--"))(pieces.drop(1).dropRight(1))
       .flatMap: found =>
@@ -61,7 +62,7 @@ private[server] object HttpQuestion:
       .when(end >= 0)(piece.substring(0, end))
       .flatMap(_.split(Line).iterator.flatMap(Name.findFirstMatchIn(_)).nextOption())
       .map: name =>
-        val value = piece.substring(end + 2 * Line.length)
+        val value = piece.substring(end + (Line + Line).length)
         String(name.group(1).getBytes(ISO_8859_1), UTF_8) -> String(
           value.getBytes(ISO_8859_1),
           UTF_8

@@ -1,17 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.server
 
-import java.util.concurrent.{
-  ArrayBlockingQueue,
-  BlockingQueue,
-  Callable,
-  ExecutionException,
-  RejectedExecutionException,
-  SynchronousQueue,
-  ThreadFactory,
-  ThreadPoolExecutor,
-  TimeUnit,
-  TimeoutException
-}
+import java.util.concurrent.*
 
 import scala.concurrent.duration.FiniteDuration
 

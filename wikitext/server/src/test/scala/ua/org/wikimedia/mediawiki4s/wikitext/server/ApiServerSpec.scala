@@ -164,6 +164,15 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
       answer.body should not include "ExampleUser"
       told.get shouldBe true
 
+  it should "tell that the wiki is not there when not even an error can be written" in:
+    val gone = new Answers:
+      def answer(params: Vector[(String, String)]) = throw IllegalStateException("ExampleUser")
+      def refusal(params: Vector[(String, String)], code: String, text: String) = answer(params)
+    served(identity, gone): server =>
+      val answer = sent(asked(server, "action=parse"))
+      answer.statusCode shouldBe 502
+      answer.body should not include "ExampleUser"
+
 private object ApiServerSpec:
 
   private val api = CasesWiki.api
