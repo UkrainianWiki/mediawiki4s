@@ -114,7 +114,7 @@ So 2.7 million items for the Ukrainian Wikipedia come to 12 to 20 GB, and those 
 ### Task 5: Real wikis
 
 - [ ] **Step 1: A store from the part of the dump that is there,** for the Crimean Tatar Wikipedia: size, time, memory; 200 random items of it equal to the lines of the dump, byte for byte.
-- [ ] **Step 2: When the dump is whole and its SHA-1 right:** one store for the Crimean Tatar and the Ukrainian Wikipedia, in `/mnt/data`, by at most 8 threads at the lowest priority. Expected: under 3 hours and 25 GB. How many items the usage names that neither the dump nor the merged ones have is told.
+- [ ] **Step 2: When the dump is whole and its SHA-1 right:** one store for the Crimean Tatar and the Ukrainian Wikipedia, on the disk of the dumps, by at most 8 threads at the lowest priority. Expected: under 3 hours and 25 GB. How many items the usage names that neither the dump nor the merged ones have is told.
 - [ ] **Step 3: The 200 articles from this store** in place of their saved items, against the saved answers of MediaWiki: the same words but for what changed in the items between the two days, each difference looked at and counted by its reason. The time of a page and how much of it is reading.
 - [ ] **Step 4: 2,000 random articles of the Crimean Tatar Wikipedia** by the store alone: what is lacking, by its reason. No request is sent (the run has no network).
 - [ ] **Step 5: The figures** go in `docs/research/2026-12-29-wikitext-wikidata.md`.
