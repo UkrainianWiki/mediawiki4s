@@ -1,6 +1,6 @@
 # Wikidata in our wikitext renderer
 
-Status: **draft for the owner's review**, 2026-12-29. Nothing of it is built. It is the rest of step 6 of [the renderer's design](2026-12-26-wikitext-html-design.md).
+Status: approved by the owner, 2026-12-29, with [the decisions](#decided) at the end. Nothing of it is built. Step 1 has [its plan](../plans/2026-12-29-wikitext-wikidata-judge.md). It is the rest of step 6 of [the renderer's design](2026-12-26-wikitext-html-design.md).
 
 ## Why
 
@@ -129,8 +129,10 @@ Page indicators, the second gap, are small and apart from this.
 - **Many labels a page:** one article in ten has hundreds of rows. Without batches the API as a source would be slow. Which labels are needed is not known before the module runs, so a page may be rendered again with what the first run missed.
 - **Coordinates** in the rich form are a `<maplink>` on Wikimedia's wikis, and Commons' tables and maps need other extensions: told as problems until those exist.
 
-## For the owner to decide
+## Decided
 
-1. **Wikibase's two Lua files in the repository.** Their notices of authorship name people with their addresses. The licence is compatible with ours, but the privacy rule in `CLAUDE.md` excepts only Scribunto's files. Proposed: extend the
-   exception to these two files, included unchanged, with their notices.
-2. **The API before the extract** (steps 4 and 5). Proposed so, since the monument lists' preview comes first; the extract is needed by mwoffliner.
+By the owner, 2026-12-29:
+
+1. **Wikibase's two Lua files go in the repository**, unchanged and with their notices of authorship. The exception of the privacy rule in `CLAUDE.md`, until now for Scribunto's files alone, is extended to these two in the pull request
+   that adds them (step 2).
+2. **The API comes before the extract** (steps 4 and 5): the monument lists' preview needs it first, and the extract is for mwoffliner.
