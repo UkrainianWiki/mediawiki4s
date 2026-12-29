@@ -369,11 +369,15 @@ $wgWBRepoSettings['entitySources'] = [ 'local' => [
 ] ];
 $wgWBRepoSettings['enableMulLanguageCode'] = $wgWBClientSettings['enableMulLanguageCode'] = true;
 $wgWBRepoSettings['siteLinkGroups'] = [ 'wikipedia' ];
+$wgWBRepoSettings['formatterUrlProperty'] = 'P1630';
 $wgWBClientSettings['siteGlobalID'] = "{$wgLanguageCode}wiki";
 $wgWBClientSettings['siteGroup'] = 'wikipedia';
 $wgWBClientSettings['entityAccessLimit'] = 500;
 END
     fail "the wiki could not be set up"
+  # Wikimedia's PHP has it, by which the margins of quantities are exact: 0.1 and not 0.09999999999.
+  docker exec "$NAME" docker-php-ext-install -j4 bcmath > /dev/null 2>&1 ||
+    fail "PHP could not be given bcmath"
   docker exec -w /var/www/html "$NAME" php maintenance/run.php update --quick \
     --skip-external-dependencies > /dev/null || fail "the tables for items could not be made"
   docker cp -q docker/wikitext/Items.php "$NAME:/tmp/Items.php" ||

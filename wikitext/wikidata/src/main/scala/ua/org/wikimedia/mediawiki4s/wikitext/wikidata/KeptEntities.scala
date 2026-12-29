@@ -63,6 +63,9 @@ private[wikidata] final class KeptEntities(source: EntitySource, most: Int):
   def mayOpen(id: EntityId): Boolean =
     opened(id) || (opened.size < most && opened.add(id))
 
+  /** Whether `id` is counted already. */
+  def isOpened(id: EntityId): Boolean = opened(id)
+
   /** Whether the page may look for one more referenced entity. */
   def maySearch(): Boolean = searches.incrementAndGet() <= MostSearches
 

@@ -20,11 +20,11 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 
 ## What modules get
 
-- **Values as text** (`renderSnak`, `formatValue`, `renderSnaks`, `formatValues`, `formatPropertyValues`, `formatStatements`) are not here yet: the call
-  stays as it is written with the problem `NoLuaFunction`, which names the function. `suites/wikibase.tsv` lists Wikibase's own tests that wait for them.
+- **Values in the rich form** (`{{#statements:}}`, `formatValue`, `formatValues`, `formatStatements`: with links and `<span>` elements) are not here yet: the
+  call stays as it is written with the problem `NoFunction` or `NoLuaFunction`. `suites/wikibase.tsv` lists Wikibase's own tests that wait for them.
 - **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis and 400 on Commons. One more ends the module, and no `pcall`
-  catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. The notice of it has `{{WBREPONAME}}`, which is not
-  here, so such a call stays as it is written, with that problem.
+  catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. `{{#property:}}`
+  of one more shows Wikibase's error in its place.
 - **A merged item** is read where it was merged into, one step only: of an item merged into a merged one there is nothing. The page uses both.
 - **Languages with several scripts** (Chinese, Serbian, Kazakh): MediaWiki makes a label in one script of that in another. Here such a call stays as it is
   written with the problem `NoLanguage`; a label that is there in the very language asked is given.
@@ -33,3 +33,22 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   not asked for here: the order is `nil`, with the problem `MessageNotKnown`.
 - The counting of calls for Wikimedia's statistics does nothing.
 - A wiki whose modules may read the item of their own page alone (`allowArbitraryDataAccess` off) is not there: on Wikimedia's wikis they may read all.
+
+## Values as text
+
+- **The type of a value** is the one that its statement has (`datatype`), and only without it that of the property. Wikibase always asks the property. The two
+  differ only in a snak that a module has changed.
+- **A type that is not known here** (lexemes, forms, senses, entity schemas) leaves the call as it is written with the problem `NoValueType`, which names it.
+- **Dates** are written without their calendar, as there: a Julian date looks as a Gregorian one. A year of our era of one or two digits is told by the message
+  `wikibase-time-precision-CE`, whose Ukrainian text in Wikibase 1.47 says "до н. е." (before our era). That is a mistake of the translation, and it is copied.
+- **Numbers** are in the wiki's language, unless they would lose digits by it: then they are as the item has them, as there.
+- **Margins** of quantities are exact, as PHP with `bcmath` has them, which Wikimedia's wikis run.
+- **Units** are known by the addresses of Wikidata's items (`http://www.wikidata.org/entity/`), and the item `Q199` stands for none. Another address is shown as
+  it is.
+- **Snaks that a module makes itself**, which no item has: a value without `value`, a unit that is a property or an empty text, a time with an hour and no day,
+  and an address with a value of another type may be shown where Wikibase refuses them, or the other way round.
+- **`{{#property:}}` works on** when the modules of the page have done all that they may, as there. It has as much work of its own.
+- **`{{WBREPONAME}}`** is the wiki's message `wikibase-repo-name`, which is one of `Wikidata.MessageKeys`, else `WikidataSettings.repositoryName`.
+- **Languages:** the texts are in the wiki's language, also on a page that is in another one.
+- **The category of pages with an unknown property** (`unresolved-property-category`) is not told, as no other category that MediaWiki keeps for its own
+  checks.

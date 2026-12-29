@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
 
 import EntityFunctions.*
+import EntityReads.{Descriptions, Labels, TermKind}
 import EntityTables.{list, text, textOf}
 import KeptEntities.MostSearches
 
@@ -20,12 +21,15 @@ import KeptEntities.MostSearches
   */
 private[wikidata] final class EntityFunctions(
     page: ScriptPage,
-    kept: KeptEntities,
+    reads: EntityReads,
     settings: WikidataSettings,
     calls: Calls
 ):
 
-  private val language = page.site.general.lang
+  private val kept = reads.kept
+  private val language = reads.language
+  private val values = ValueText(page, reads)
+  private val statementText = StatementText(reads, values)
 
   /** Those of `mw.wikibase`. */
   def main: Functions = Functions(
@@ -42,7 +46,7 @@ private[wikidata] final class EntityFunctions(
       "getEntityUrl" -> ofText(id => one(EntityId.parse(id).fold(Php.Null)(address))),
       "getEntityId" -> (all => one(idOf(itemOf(all)))),
       "getReferencedEntityId" -> (all => one(referenced(all))),
-      "resolvePropertyId" -> ofText(name => one(idOf(property(name)))),
+      "resolvePropertyId" -> ofText(name => one(idOf(reads.property(name)))),
       "getSiteLinkPageName" -> (all => one(pageName(all))),
       "incrementExpensiveFunctionCount" -> (_ => countExpensive()),
       "isValidEntityId" -> ofText(id => one(Php.Truth(EntityId.parse(id).isDefined))),
@@ -50,7 +54,10 @@ private[wikidata] final class EntityFunctions(
       "orderProperties" -> (all => one(all.headOption.fold(Php.Null)(ordered))),
       "incrementStatsKey" -> (_ => Vector.empty),
       "getEntityModuleName" -> (_ => one(text("mw.wikibase.entity")))
-    ) ++ Vector("renderSnak", "formatValue", "renderSnaks", "formatValues")
+    ) ++ Vector[(String, Function)](
+      "renderSnak" -> (all => one(text(values.plain(snak(all.headOption.getOrElse(Php.Null)))))),
+      "renderSnaks" -> (all => one(text(listed(all))))
+    ) ++ Vector("formatValue", "formatValues")
       .map(name => name -> notHere(s"mw.wikibase.$name")),
     options("allowArbitraryDataAccess" -> Php.Truth(true), "siteGlobalID" -> text(settings.site))
   )
@@ -65,9 +72,9 @@ private[wikidata] final class EntityFunctions(
       "addAliasUsage" -> usesTerm("A"),
       "addTitleOrSiteLinksUsage" -> (all => usesLink(all)),
       "addOtherUsage" -> ofText(id => used(id, "O")),
-      "incrementStatsKey" -> (_ => Vector.empty)
-    ) ++ Vector("formatStatements", "formatPropertyValues")
-      .map(name => name -> notHere(s"mw.wikibase.entity:$name")),
+      "incrementStatsKey" -> (_ => Vector.empty),
+      "formatPropertyValues" -> (all => one(ofStatements(all)))
+    ) :+ "formatStatements" -> notHere("mw.wikibase.entity:formatStatements"),
     options("languageCode" -> text(language), "globalSiteId" -> text(settings.site))
   )
 
@@ -114,17 +121,8 @@ private[wikidata] final class EntityFunctions(
 
   // What the page takes
 
-  /** The page takes `aspect` of `id`. Of one merged into another it is taken there, and the page
-    * depends on the merged one too.
-    */
-  private def uses(id: EntityId, aspect: String): Unit = uses(id, kept.mergedInto(id), aspect)
-
-  private def uses(id: EntityId, mergedInto: Option[EntityId], aspect: String): Unit =
-    page.uses(mergedInto.getOrElse(id), aspect)
-    if mergedInto.isDefined then page.uses(id, "O")
-
   private def used(id: String, aspect: String): Vector[Php] =
-    EntityId.parse(id.trim).foreach(uses(_, aspect))
+    EntityId.parse(id.trim).foreach(reads.uses(_, aspect))
     Vector.empty
 
   private def usesProperty(aspect: String): Function = all =>
@@ -148,24 +146,17 @@ private[wikidata] final class EntityFunctions(
 
   /** The text for the wiki's language, and the language it is in. */
   private def term(id: String, kind: TermKind): Vector[Php] =
-    val found =
-      for
-        id <- EntityId.parse(id)
-        terms = kept.terms(id, TermLanguages.chain(language), calls.steps)
-        (asked, text) = TermLanguages.first(language)(kind.of(terms).get)
-        _ = asked.foreach(code => uses(id, terms.mergedInto, s"${kind.aspect}.$code"))
-        text <- text
-      yield Vector(EntityTables.text(text), EntityTables.text(asked.last))
-    found.getOrElse(Vector(Php.Null, Php.Null))
+    EntityId
+      .parse(id)
+      .flatMap(reads.term(_, kind))
+      .fold(Vector(Php.Null, Php.Null))((term, code) => Vector(text(term), text(code)))
 
   private def termIn(kind: TermKind): Function = all =>
     val found =
       for
         id <- textAt(all, 0).flatMap(EntityId.parse)
         code <- textAt(all, 1).filter(TermLanguages.isKnown)
-        terms = kept.terms(id, Vector(code), calls.steps)
-        _ = uses(id, terms.mergedInto, s"${kind.aspect}.$code")
-        text <- kind.of(terms).get(code).orElse(converted(id, code, kind))
+        text <- reads.termIn(id, code, kind).orElse(converted(id, code, kind))
         if !TermLanguages.isReplaced(code)
       yield text
     one(found.fold(Php.Null)(text))
@@ -181,20 +172,20 @@ private[wikidata] final class EntityFunctions(
 
   /** Counts `id` among those the page reads whole. */
   private def opened(id: EntityId): Option[Php] =
-    if !kept.mayOpen(id) then
-      calls.stop(
-        "wikibase-error-exceeded-entity-access-limit",
-        kept.count.toString,
-        settings.entitiesOfPage.toString
-      )
-    kept.whole(id, calls.json)
+    reads.opened(id)(beyond)
+
+  private def beyond: Nothing = calls.stop(
+    "wikibase-error-exceeded-entity-access-limit",
+    kept.count.toString,
+    settings.entitiesOfPage.toString
+  )
 
   private def entity(id: String): Php =
     opened(entityId(id)).fold(Php.Null)(EntityTables.whole(_, language))
 
   private def exists(id: String): Boolean =
     val known = entityId(id)
-    uses(known, "O")
+    reads.uses(known, "O")
     kept.exists(known)
 
   private def statements(all: Vector[Php]): Php =
@@ -203,7 +194,7 @@ private[wikidata] final class EntityFunctions(
       .flatMap(EntityId.parse)
       .filter(_.isProperty)
       .getOrElse(calls.stop("wikibase-error-serialize-error"))
-    uses(id, s"C.${property.value}")
+    reads.uses(id, s"C.${property.value}")
     val areBest = textAt(all, Third).contains("best")
     opened(id).fold(Php.Null)(EntityTables.statements(_, property.value, areBest))
 
@@ -234,6 +225,49 @@ private[wikidata] final class EntityFunctions(
         case References.Found.Nothing    => Php.Null
         case References.Found.GivenUp    => Php.Truth(false)
 
+  // Values as text
+
+  private def snak(value: Php): Snak =
+    Snak.of(value).getOrElse(notASnak)
+
+  private def notASnak: Nothing = calls.stop("wikibase-error-deserialize-error")
+
+  /** Snaks as an entity has them, by their properties, or one after another; equal ones once
+    * (`SnakListDeserializer.php`).
+    */
+  private def listed(all: Vector[Php]): String =
+    val snaks = all.headOption
+      .fold(Vector.empty)(EntityTables.entries)
+      .flatMap:
+        case (_: Long, one)                => Vector(one)
+        case (_, several @ Php.Entries(_)) => EntityTables.values(several)
+        case _                             => notASnak
+    values.list(
+      snaks
+        .map(one => one -> snak(one))
+        .distinctBy(partsOf)
+        .map((_, read) => values.plain(read))
+    )
+
+  /** What makes a snak another one: a value may be written in several ways. */
+  private def partsOf(snak: Php, read: Snak): Vector[Option[Php | DataValue]] =
+    val value = read match
+      // Of a time not everything is read
+      case Snak.Known(_, _, DataValue.Time(_, _) | DataValue.Entity(None) | DataValue.Broken) =>
+        EntityTables.field(snak, "datavalue")
+      case Snak.Known(_, _, value) => Some(value)
+      case _                       => None
+    Vector("property", "snaktype").map(EntityTables.field(snak, _)) :+ value
+
+  private def ofStatements(all: Vector[Php]): Php =
+    val asked = textAt(all, 0).getOrElse("")
+    val id = EntityId.parse(asked).getOrElse(notAnId(asked))
+    val ranks = all
+      .lift(Third)
+      .filterNot(_ == Php.Null)
+      .map(EntityTables.values(_).collect { case Php.Whole(rank) => rank }.toSet)
+    statementText.plain(id, textAt(all, 1).getOrElse(""), ranks)(beyond).fold(Php.Null)(text)
+
   private def address(id: EntityId): Php =
     text(s"${settings.repository}/wiki/Special:EntityPage/${id.value}")
 
@@ -250,7 +284,7 @@ private[wikidata] final class EntityFunctions(
         kept
           .itemWith(site, name)
           .orElse(title.map(_.value).filter(_ != name).flatMap(kept.itemWith(site, _)))
-    found.foreach(uses(_, linkTo(site)))
+    found.foreach(reads.uses(_, linkTo(site)))
     found
 
   /** The item `id`, or the one it was merged into, of which the page takes `aspect`. */
@@ -258,9 +292,9 @@ private[wikidata] final class EntityFunctions(
     kept
       .mergedInto(id)
       .fold(id): to =>
-        uses(id, "X")
+        reads.uses(id, "X")
         to
-      .tap(uses(_, aspect))
+      .tap(reads.uses(_, aspect))
 
   private def pageName(all: Vector[Php]): Php =
     val site = siteOf(all)
@@ -276,14 +310,6 @@ private[wikidata] final class EntityFunctions(
       .fold(Vector.empty)(EntityTables.badges(_, siteOf(all)))
 
   // Properties
-
-  private def property(name: String): Option[EntityId] =
-    EntityId.parse(name).filter(_.isProperty) match
-      case Some(id) => Option.when(kept.exists(id))(id)
-      case None     =>
-        val found = kept.property(name, language)
-        found.foreach(uses(_, s"L.$language"))
-        found
 
   /** The places of properties by the wiki's own page. */
   private lazy val places: Option[VectorMap[String, Int]] =
@@ -321,8 +347,3 @@ private[wikidata] object EntityFunctions:
   private val Third = 2
 
   private type Function = Vector[Php] => Vector[Php]
-
-  /** Labels or descriptions, and what taking one is called. */
-  private final case class TermKind(aspect: String, of: Terms => Map[String, String])
-  private val Labels = TermKind("L", _.labels)
-  private val Descriptions = TermKind("D", _.descriptions)

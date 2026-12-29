@@ -52,6 +52,11 @@ object Problem:
       */
     case ItemNotKnown(id: String)
 
+    /** A value of Wikidata of the type `name` (`wikibase-lexeme`), which this library cannot write
+      * as text.
+      */
+    case NoValueType(name: String)
+
     /** A page of another wiki, which has the prefix `name`. */
     case OtherWiki(name: String)
 
