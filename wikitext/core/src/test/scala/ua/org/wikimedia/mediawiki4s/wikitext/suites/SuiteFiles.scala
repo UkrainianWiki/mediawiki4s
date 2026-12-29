@@ -115,6 +115,15 @@ object SuiteFiles:
     sha256 = "b535d388f9fe93ee9fb4891f5d2b2b6afb62b2cc109014d0b9485e3994268dc6"
   )
 
+  /** The tests of its extension Kartographer, at the commit of `scripts/extension-source.sh`. */
+  val Kartographer: Suite = Suite.gitHub(
+    name = "kartographer",
+    repository = "wikimedia/mediawiki-extensions-Kartographer",
+    commit = "f07cb83abaa84a4249204145085d597c3a790fa4",
+    folder = "tests/parser",
+    sha256 = "d5371341d66f99bfad5551a480f2439dd104d99b2d1bed109c4bddd959eb9a68"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

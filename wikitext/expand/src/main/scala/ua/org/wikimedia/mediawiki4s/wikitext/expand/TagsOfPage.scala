@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.title.Title
-import ua.org.wikimedia.mediawiki4s.wikitext.Wikitext
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Wikitext}
 
 /** What is told of each tag of a page at the moment at which MediaWiki would run its extension, so
   * that references are numbered in its order.
@@ -9,10 +9,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Wikitext
 private[mediawiki4s] trait TagsOfPage:
 
   /** Reads `tag`, whose mark was just made; it is the very object that [[Expansion.tags]] has.
-    * Tells whether a template that holds it must be expanded again at each call
-    * (`PPFrame::setVolatile`).
+    * `place` is where it stands, for as long as it is read. Tells whether a template that holds it
+    * must be expanded again at each call (`PPFrame::setVolatile`).
     */
-  def read(tag: Tag): Boolean
+  def read(tag: Tag, place: TagPlace): Boolean
 
   /** Gives what forgets all that is read after this moment. */
   def undo(): () => Unit
@@ -24,11 +24,25 @@ private[mediawiki4s] object TagsOfPage:
 
   /** Reads no tag. */
   object Ignored extends TagsOfPage:
-    def read(tag: Tag): Boolean = false
+    def read(tag: Tag, place: TagPlace): Boolean = false
     def undo(): () => Unit = Nothing
     def ended(): Unit = ()
 
   private val Nothing = () => ()
+
+/** Where a tag stands: in the page or in a template, whose arguments its texts may ask for. */
+private[mediawiki4s] trait TagPlace:
+
+  /** The attributes that `#tag` gave the tag, as [[Tag.attributes]], but with the marks of the tags
+    * in them: those were read already.
+    */
+  def attributes: Vector[(String, String)]
+
+  /** `text` with its calls expanded and marks for its tags, as [[TagPage.expanded]] has it, but
+    * with the arguments of the template in which the tag stands (`Parser::recursiveTagParse` with
+    * its frame).
+    */
+  def expanded(text: String, tagAt: Int => Option[Tag]): TagPage.Expanded
 
 /** What the tags of a page may ask of it. */
 private[mediawiki4s] final class TagPage private[expand] (run: Run):
@@ -41,16 +55,7 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     * that for a place in `text`, `None` for what no tag has.
     */
   def expanded(text: String, tagAt: Int => Option[Tag]): Expanded =
-    val pieces = Vector.newBuilder[Piece]
-    val document = Wikitext.parse(text, run.site.syntax)
-    val written = run.elsewhere: outer =>
-      Frame
-        .root(run, document.source)
-        .apart(
-          document.nodesWithoutLinks,
-          node => run.standsIn(tagAt(node.span.start), outer)
-        )(pieces += _)
-    Expanded(written, pieces.result())
+    TagPage.expanded(run, text, tagAt)(document => Frame.root(run, document.source))
 
   /** The message `key` as wikitext, in English when the wiki's own is not known. */
   def message(key: String, values: String*): String = run.message(key, values*)
@@ -97,3 +102,16 @@ private[mediawiki4s] object TagPage:
     * tag in which it is written. One that is not expanded stands there as it is written.
     */
   final case class Expanded(text: String, pieces: Vector[Piece])
+
+  /** `text`, which came up in a page, expanded in the frame that `frameOf` gives for it. */
+  private[expand] def expanded(run: Run, text: String, tagAt: Int => Option[Tag])(
+      frameOf: Document => Frame
+  ): Expanded =
+    val pieces = Vector.newBuilder[Piece]
+    val document = Wikitext.parse(text, run.site.syntax)
+    val written = run.elsewhere: outer =>
+      frameOf(document).apart(
+        document.nodesWithoutLinks,
+        node => run.standsIn(tagAt(node.span.start), outer)
+      )(pieces += _)
+    Expanded(written, pieces.result())

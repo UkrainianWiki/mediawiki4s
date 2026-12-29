@@ -114,7 +114,9 @@ object SavedCases:
       "footnotes" -> HtmlCases.footnotes,
       "pictures" -> HtmlCases.pictures,
       "pictures by modules" -> HtmlCases.moduleFiles,
-      "styles" -> HtmlCases.styles
+      "styles" -> HtmlCases.styles,
+      "maps" -> HtmlCases.maps,
+      "maps in English" -> HtmlCases.englishMaps
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */
@@ -172,7 +174,8 @@ object SavedCases:
 
   private def of(from: String, cases: HtmlCases): Saved =
     val seen = cases.pages.map: one =>
-      val ours = cases.ours(one.page, one.hasMagicLinks, one.references, one.styles)
+      val ours = cases
+        .ours(one.page, one.hasMagicLinks, one.references, one.styles, one.maps, one.revision)
       Seen(
         one.page.id,
         None,
@@ -205,7 +208,7 @@ object SavedCases:
       .map:
         case ((kind, name), pages) =>
           val (same, told, silent) =
-            split(pages, page => page.isSame && !page.problems.exists(isLack(_, name)))
+            split(pages, page => page.isSame && !page.problems.exists(isLackIn(_, name)))
           val problems = told.flatMap(_.problems).map(OurAnswers.told).distinct.sorted
           SavedCount(from, kind, name, same.size, told.size, silent.map(_.id), problems)
     val pages = alone.map:
@@ -223,11 +226,14 @@ object SavedCases:
     val (told, silent) = others.partition(_.problems.nonEmpty)
     (same, told, silent)
 
-  /** Whether `problem` tells that we lack `name` itself: MediaWiki may leave its call as we do. */
-  private def isLack(problem: Problem, name: String): Boolean = problem.kind match
+  /** Whether `problem` tells that we lack `name` itself, whose call MediaWiki may leave as we do,
+    * or a part of what it shows, which the tests leave out of MediaWiki's answer.
+    */
+  private def isLackIn(problem: Problem, name: String): Boolean = problem.kind match
     case Problem.Kind.NoFunction(lacked) => lacked == name
     case Problem.Kind.NoVariable(lacked) => lacked == name
     case Problem.Kind.NoTag(lacked)      => lacked == name
+    case Problem.Kind.MapErrors          => true
     case _                               => false
 
   /** The one name of `uses`, `None` when there are others or none. */

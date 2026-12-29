@@ -126,7 +126,16 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val template = s"$lost{{NUMBEROFARTICLES}}"
     val saved = HtmlCases.footnotes.wiki
     val held =
-      Held(PageTags(_, saved.site, ReferenceRules.Default, StyleSheets(StyleRules.Default, 1)))
+      Held(
+        PageTags(
+          _,
+          saved.site,
+          ReferenceRules.Default,
+          None,
+          "uk",
+          StyleSheets(StyleRules.Default, 1)
+        )
+      )
     val source = PageCase("", "Приклад", "", Map("Шаблон:G" -> template)).source(saved.site.syntax)
     Expander(saved.site, source, Limits.Default, Scripting.None)
       .expand(

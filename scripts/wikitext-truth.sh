@@ -25,6 +25,10 @@
 #                                 "magicLinks":true in a line has RFC, PMID and ISBN link,
 #                                 and "wikimedia":true Wikimedia's settings of Cite
 #                                 and of TemplateStyles
+#                                 With "maps":true in every line, which html and wikidata take, the
+#                                 wiki has maps too (Kartographer), and each line gets "maps", what a
+#                                 browser is told beside its HTML; "revision" of a line is the number
+#                                 of its saved text
 #   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
 #                                 tells them, and "views": the page's HTML with its contents box
 #                                 ("box"), with only the box's place ("place") and with neither
@@ -140,7 +144,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -210,6 +214,13 @@ if [ "$COMMAND" = wikidata ] &&
   ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
   fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
 fi
+# Cases with maps have a wiki of their own, so that the answers to all others stay as they are.
+if { [ "$COMMAND" = html ] || [ "$COMMAND" = wikidata ]; } && grep -q '"maps":true' "$IN"; then
+  MAPS=1
+  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv '"maps":true'; then
+    fail "some lines of $IN have \"maps\":true and others do not" "$NOT_STARTED"
+  fi
+fi
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
 
@@ -245,6 +256,10 @@ start() {
     WIKIBASE="$(scripts/wikibase-source.sh)" || fail "Wikibase could not be had"
     mounts+=(-v "$WIKIBASE:/var/www/html/extensions/Wikibase:ro")
   fi
+  if [ -n "$MAPS" ]; then
+    KARTOGRAPHER="$(scripts/extension-source.sh kartographer)" || fail "Kartographer could not be had"
+    mounts+=(-v "$KARTOGRAPHER:/var/www/html/extensions/Kartographer:ro")
+  fi
   STARTED=1
   docker run -d --rm --name "$NAME" --network none "${mounts[@]}" "$IMAGE" sleep infinity > /dev/null ||
     fail "the container could not be started"
@@ -258,6 +273,7 @@ start() {
     wikidata | save-wikidata) with_functions && with_wikidata ;;
     expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
+  if [ -n "$MAPS" ]; then with_maps; fi
   case "$COMMAND" in
     css | save-style-grammar)
       docker exec "$NAME" sh -c "echo \"wfLoadExtension('TemplateStyles');\" >> LocalSettings.php" ||
@@ -347,6 +363,17 @@ with_names() {
 foreach ( [ 'CategoryTree', 'ImageMap', 'InputBox', 'Math', 'Poem', 'TemplateData' ] as $one ) {
 	wfLoadExtension( $one );
 }
+END
+    fail "the wiki could not be set up"
+}
+
+# Loads the extension of maps. No server of maps is there, and none is asked while a page is read.
+with_maps() {
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+wfLoadExtension( 'Kartographer' );
+$wgKartographerMapServer = 'https://maps.example.org';
+$wgJsonConfigModels['Map.JsonConfig'] = 'MediaWiki\\Extension\\JsonConfig\\JCMapDataContent';
+$wgJsonConfigs['Map.JsonConfig'] = [ 'pattern' => '/.\.map$/' ] + $wgJsonConfigs['Tabular.JsonConfig'];
 END
     fail "the wiki could not be set up"
 }
