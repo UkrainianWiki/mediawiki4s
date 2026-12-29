@@ -15,6 +15,7 @@ import EntityFunctions.*
 import EntityReads.{Descriptions, Labels, TermKind}
 import EntityTables.{list, text, textOf}
 import KeptEntities.MostSearches
+import ValueText.Form
 
 /** What Wikibase's Lua files ask of the host (`WikibaseLibrary.php`, `WikibaseEntityLibrary.php`).
   * The files check the types of what modules give.
@@ -28,7 +29,7 @@ private[wikidata] final class EntityFunctions(
 
   private val kept = reads.kept
   private val language = reads.language
-  private val values = ValueText(page, reads)
+  private val values = ValueText(page, reads, settings.hasMaps, page.empty.preprocess)
   private val statementText = StatementText(reads, values)
 
   /** Those of `mw.wikibase`. */
@@ -55,10 +56,11 @@ private[wikidata] final class EntityFunctions(
       "incrementStatsKey" -> (_ => Vector.empty),
       "getEntityModuleName" -> (_ => one(text("mw.wikibase.entity")))
     ) ++ Vector[(String, Function)](
-      "renderSnak" -> (all => one(text(values.plain(snak(all.headOption.getOrElse(Php.Null)))))),
-      "renderSnaks" -> (all => one(text(listed(all))))
-    ) ++ Vector("formatValue", "formatValues")
-      .map(name => name -> notHere(s"mw.wikibase.$name")),
+      "renderSnak" -> value(Form.Plain),
+      "renderSnaks" -> listed(Form.Plain),
+      "formatValue" -> value(Form.Rich),
+      "formatValues" -> listed(Form.Rich)
+    ),
     options("allowArbitraryDataAccess" -> Php.Truth(true), "siteGlobalID" -> text(settings.site))
   )
 
@@ -73,8 +75,9 @@ private[wikidata] final class EntityFunctions(
       "addTitleOrSiteLinksUsage" -> (all => usesLink(all)),
       "addOtherUsage" -> ofText(id => used(id, "O")),
       "incrementStatsKey" -> (_ => Vector.empty),
-      "formatPropertyValues" -> (all => one(ofStatements(all)))
-    ) :+ "formatStatements" -> notHere("mw.wikibase.entity:formatStatements"),
+      "formatPropertyValues" -> ofStatements(Form.Plain),
+      "formatStatements" -> ofStatements(Form.Rich)
+    ),
     options("languageCode" -> text(language), "globalSiteId" -> text(settings.site))
   )
 
@@ -97,8 +100,6 @@ private[wikidata] final class EntityFunctions(
     _.headOption.flatMap(textOf).fold(one(Php.Null))(answer)
 
   private def textAt(all: Vector[Php], at: Int): Option[String] = all.lift(at).flatMap(textOf)
-
-  private def notHere(name: String): Function = _ => throw Unsupported(Kind.NoLuaFunction(name))
 
   /** The entity that a module calls `id`, with blanks around it or not; what is no id ends the
     * module.
@@ -230,37 +231,37 @@ private[wikidata] final class EntityFunctions(
   private def snak(value: Php): Snak =
     Snak.of(value).getOrElse(notASnak)
 
+  private def value(form: Form): Function = all =>
+    one(text(values.written(snak(all.headOption.getOrElse(Php.Null)), form)))
+
   private def notASnak: Nothing = calls.stop("wikibase-error-deserialize-error")
 
   /** Snaks as an entity has them, by their properties, or one after another; equal ones once
     * (`SnakListDeserializer.php`).
     */
-  private def listed(all: Vector[Php]): String =
+  private def listed(form: Form): Function = all =>
     val snaks = all.headOption
       .fold(Vector.empty)(EntityTables.entries)
       .flatMap:
         case (_: Long, one)                => Vector(one)
         case (_, several @ Php.Entries(_)) => EntityTables.values(several)
         case _                             => notASnak
-    values.list(
-      snaks
-        .map(one => one -> snak(one))
-        .distinctBy((one, _) => partsOf(one))
-        .map((_, read) => values.plain(read))
-    )
+    val read = snaks.map(one => one -> snak(one)).distinctBy((one, _) => partsOf(one))
+    one(text(values.list(read.map((_, snak) => values.written(snak, form)), form)))
 
   /** What makes a snak another one. */
   private def partsOf(snak: Php): Vector[Option[Php]] =
     Vector("property", "snaktype", "datavalue").map(EntityTables.field(snak, _))
 
-  private def ofStatements(all: Vector[Php]): Php =
+  private def ofStatements(form: Form): Function = all =>
     val asked = textAt(all, 0).getOrElse("")
     val id = EntityId.parse(asked).getOrElse(notAnId(asked))
     val ranks = all
       .lift(Third)
       .filterNot(_ == Php.Null)
       .map(EntityTables.values(_).collect { case Php.Whole(rank) => rank }.toSet)
-    statementText.plain(id, textAt(all, 1).getOrElse(""), ranks)(beyond).fold(Php.Null)(text)
+    val written = statementText.written(id, textAt(all, 1).getOrElse(""), ranks, form)(beyond)
+    one(written.fold(Php.Null)(text))
 
   private def address(id: EntityId): Php =
     text(s"${settings.repository}/wiki/Special:EntityPage/${id.value}")

@@ -20,8 +20,6 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 
 ## What modules get
 
-- **Values in the rich form** (`{{#statements:}}`, `formatValue`, `formatValues`, `formatStatements`: with links and `<span>` elements) are not here yet: the
-  call stays as it is written with the problem `NoFunction` or `NoLuaFunction`. `suites/wikibase.tsv` lists Wikibase's own tests that wait for them.
 - **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis and 400 on Commons. One more ends the module, and no `pcall`
   catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. `{{#property:}}`
   of one more shows Wikibase's error in its place.
@@ -43,6 +41,10 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   `wikibase-time-precision-CE`, whose Ukrainian text in Wikibase 1.47 says "до н. е." (before our era). That is a mistake of the translation, and it is copied.
 - **Numbers** are in the wiki's language, unless they would lose digits by it: then they are as the item has them, as there.
 - **Margins** of quantities are exact, as PHP with `bcmath` has them, which Wikimedia's wikis run.
+- **Places on Earth** are a `<maplink>` in the form with links where `WikidataSettings.hasMaps` says so, as on Wikimedia's wikis. The renderer does not know that tag
+  and tells `NoTag`. Without maps they are written as in plain text.
+- **Formulas and musical notes** are `<math>` and `<score>` in the form with links, their text not escaped, as in the extensions Math and Score.
+- **Addresses of identifiers** come from the property's `P1630`, maps and tables from Commons, as on Wikimedia's wikis.
 - **Units** are known by the addresses of Wikidata's items (`http://www.wikidata.org/entity/`), and the item `Q199` stands for none. Another address is shown as
   it is.
 - **Snaks that a module makes itself**, which no item has: a value without `value`, a unit that is a property or an empty text, a time with an hour and no day,

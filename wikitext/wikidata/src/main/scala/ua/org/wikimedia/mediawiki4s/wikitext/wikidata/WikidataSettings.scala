@@ -11,12 +11,15 @@ package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
   *   where the wiki with the items is, `https://www.wikidata.org`
   * @param repositoryName
   *   what it is called, for `{{WBREPONAME}}`, where the wiki has no message `wikibase-repo-name`
+  * @param hasMaps
+  *   whether places on Earth are written with a link to a map (`<maplink>`) where links are
   */
 final case class WikidataSettings(
     site: String,
     entitiesOfPage: Int,
     repository: String,
-    repositoryName: String
+    repositoryName: String,
+    hasMaps: Boolean
 )
 
 object WikidataSettings:
@@ -24,7 +27,7 @@ object WikidataSettings:
   /** Those of Wikimedia's wiki `site`. */
   def wikimedia(site: String): WikidataSettings =
     val most = if site == Commons then MostOnCommons else MostOfPage
-    WikidataSettings(site, most, "https://www.wikidata.org", "Wikidata")
+    WikidataSettings(site, most, "https://www.wikidata.org", "Wikidata", hasMaps = true)
 
   private val Commons = "commonswiki"
   private val MostOfPage = 500
