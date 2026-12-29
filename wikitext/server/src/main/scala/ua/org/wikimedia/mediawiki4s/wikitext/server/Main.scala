@@ -3,11 +3,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext.server
 import java.net.BindException
 import java.time.Instant
 
+import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.wikitext.api.{LiveWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
-import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
+import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig, WikiError}
 
 /** The command `wikitext-server`. */
 object Main:
@@ -39,9 +40,12 @@ object Main:
     */
   def start(command: Command, failed: Throwable => Unit): ApiServer =
     val wiki = LiveWiki(Wiki(command.wiki), Wiki(Commons))
-    val answers = new Answers:
+    val asked =
+      AskedWiki(WikiConfig.forHost(command.wiki).endpoint, DefaultSyncBackend(), UserAgent.fromEnv)
+    val pages = new Answers:
       private lazy val api = WikitextApi(wiki, LuaModules(), Limits.Default, () => Instant.now())
       export api.{answer, refusal}
+    val answers = PassOn(asked, if command.asksWiki then AskWiki(asked, pages) else pages)
     ApiServer.start(answers, command.server, failed)
 
   /** Tells a failure by its class, and the wiki's own errors by what they say: never by what was

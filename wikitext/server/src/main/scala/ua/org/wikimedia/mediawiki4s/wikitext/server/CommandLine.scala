@@ -12,8 +12,10 @@ import com.monovore.decline.{Command as Line, Opts}
   *
   * @param wiki
   *   the host of the wiki whose pages and templates are used
+  * @param asksWiki
+  *   whether the wiki is asked for a page that cannot be made whole here
   */
-final case class Command(wiki: String, server: ServerOptions)
+final case class Command(wiki: String, server: ServerOptions, asksWiki: Boolean)
 
 object CommandLine:
 
@@ -90,6 +92,11 @@ object CommandLine:
       .withDefault(Runtime.getRuntime.availableProcessors)
       .validate("--at-once is at least 1")(_ > 0)
 
+  private val asksWiki: Opts[Boolean] =
+    Opts
+      .flag("ask-wiki", "ask the wiki for the pages that cannot be made whole here")
+      .orFalse
+
   private val server: Opts[ServerOptions] =
     (listen, port, hosts, origins, atOnce).mapN: (address, port, names, origins, atOnce) =>
       ServerOptions(
@@ -102,4 +109,4 @@ object CommandLine:
         Within
       )
 
-  private val command: Opts[Command] = (wiki, server).mapN(Command(_, _))
+  private val command: Opts[Command] = (wiki, server, asksWiki).mapN(Command(_, _, _))

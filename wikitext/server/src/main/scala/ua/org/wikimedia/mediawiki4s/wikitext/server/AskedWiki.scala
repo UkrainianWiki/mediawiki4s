@@ -1,0 +1,60 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.server
+
+import java.util.concurrent.Semaphore
+
+import scala.concurrent.duration.*
+import scala.util.Try
+
+import sttp.client4.*
+import sttp.model.Uri
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.wikitext.api.ApiAnswer
+import ua.org.wikimedia.mediawiki4s.{DecodeError, HttpError, UserAgent}
+
+/** A wiki that answers requests as they are, by its own API: anonymously, with nothing of the
+  * client's but the parameters.
+  */
+private[server] trait AskedWiki:
+
+  /** What the wiki answers, its own errors too. Another answer than one of the API throws a
+    * `WikiError`.
+    */
+  def answer(params: Vector[(String, String)]): ApiAnswer
+
+private[server] object AskedWiki:
+
+  /** How many requests one wiki is sent at the same time, as the library's own. */
+  private val AtOnce = 3
+  private val Timeout = 50.seconds
+
+  /** Parameters that are about the client's page and mean nothing for a request from here. */
+  private val OfClient = Set("origin", "crossorigin")
+
+  def apply(endpoint: Uri, backend: Backend[Identity], agent: UserAgent): AskedWiki =
+    new AskedWiki:
+      private val places = Semaphore(AtOnce, true)
+
+      def answer(params: Vector[(String, String)]): ApiAnswer =
+        val request = basicRequest
+          .post(endpoint)
+          .body(params.filterNot((name, _) => OfClient(name))*)
+          .header("User-Agent", agent.value)
+          .header("Promise-Non-Write-API-Action", "true")
+          .followRedirects(false)
+          .readTimeout(Timeout)
+          .response(asStringAlways)
+        places.acquire()
+        val response =
+          try request.send(backend)
+          finally places.release()
+        if !response.code.isSuccess then
+          val after = response.header("Retry-After").flatMap(_.toLongOption).map(_.seconds)
+          throw HttpError(response.code.code, after, "")
+        read(response.body)
+
+  private def read(body: String): ApiAnswer =
+    val json = Try(ujson.read(body).obj).toEither.left
+      .map(DecodeError("the wiki's answer is no JSON object", _))
+      .fold(throw _, identity)
+    val error = json.get("error").orElse(json.get("errors").flatMap(_.arr.headOption))
+    ApiAnswer(ujson.Obj(json), error.flatMap(_.obj.get("code")).map(_.str), Vector.empty)

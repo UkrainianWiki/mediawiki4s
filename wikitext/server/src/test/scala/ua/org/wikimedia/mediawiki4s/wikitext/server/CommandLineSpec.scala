@@ -23,6 +23,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     server.hosts shouldBe Set("127.0.0.1", "localhost")
     server.origins shouldBe Origins.Only(Set.empty)
     server.atOnce should be > 0
+    command.asksWiki shouldBe false
+    read("--wiki", "uk.wikipedia.org", "--ask-wiki").asksWiki shouldBe true
 
   it should "take the sites that are allowed, one by one or all" in:
     val sites = Vector("https://uk.wikipedia.org", "http://localhost:5173")
