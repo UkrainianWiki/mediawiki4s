@@ -39,6 +39,7 @@ final class HtmlRenderer(
 
   private val expander = Expander(site, source, limits, scripting)
 
+  private val titles = Titles(expander.site.syntax.titles)
   private val switches = Switches(site.syntax.words)
   private val views = PageViews(expander.site)
 
@@ -64,6 +65,11 @@ final class HtmlRenderer(
   /** The HTML of `page` with what `view` asks for of all that a skin adds. */
   def viewed(page: Rendered, view: PageView): String = views.html(page, view)
 
+  /** The one that the page `name` is written in. */
+  private def languageOf(name: PageTitle): String =
+    val language = expander.site.general.lang
+    titles.parsed(name).fold(language)(LanguageRules.codeOf(_, language))
+
   private def rendered(
       title: PageTitle,
       text: String,
@@ -79,9 +85,20 @@ final class HtmlRenderer(
         at,
         state,
         Purpose.Html,
-        PageTags(_, expander.site, rules.references, sheets)
+        PageTags(_, expander.site, rules.references, rules.maps, languageOf(name), sheets)
       )
-    val page = PageRun(expander.site, rules, source, limits, name, expansion, tags, written.length)
+    val revision = state.collect { case PageState.Saved(revision) => revision }
+    val page = PageRun(
+      expander.site,
+      rules,
+      source,
+      limits,
+      name,
+      revision,
+      expansion,
+      tags,
+      written.length
+    )
     val led = page.links
     Rendered(
       page.html,

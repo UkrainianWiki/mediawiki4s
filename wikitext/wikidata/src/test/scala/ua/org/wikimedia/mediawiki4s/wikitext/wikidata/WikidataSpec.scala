@@ -244,7 +244,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
   "A label or a description in a language written in several ways" should
     "be none when no other way to write it has one" in {
       val terms = """"uk":{"language":"uk","value":"назва"},"de":{"language":"de","value":"Name"}"""
-      val named = EntitySource.of(
+      val named = EntityTexts.of(
         Vector(s"""{"id":"Q1","type":"item","labels":{$terms},"descriptions":{$terms}}"""),
         "ukwiki"
       )
@@ -265,7 +265,7 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
   it should "leave the call as it is when another way to write it has one" in {
     val terms =
       """"uk":{"language":"uk","value":"назва"},"zh-hant":{"language":"zh-hant","value":"名"}"""
-    val named = EntitySource.of(
+    val named = EntityTexts.of(
       Vector(s"""{"id":"Q1","type":"item","labels":{$terms},"descriptions":{$terms}}"""),
       "ukwiki"
     )

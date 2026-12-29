@@ -7,9 +7,9 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 | State | Names | Meaning |
 | --- | --- | --- |
 | yes | 101 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 19 | n of m answers are |
+| partly n/m | 21 | n of m answers are |
 | no | 54 | none is |
-| no, says so | 47 | the judge lacks the name, so nothing was compared; we tell that we lack it |
+| no, says so | 45 | the judge lacks the name, so nothing was compared; we tell that we lack it |
 | not measured | 8 | no judge and we tell nothing, or fewer than 3 cases |
 
 **Silent** is an answer that is not MediaWiki's while we tell no problem. All others that differ are told (`Problem`), so a caller knows of them.
@@ -29,7 +29,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 
 ### The pages of our tests
 
-The tests of our modules have 5938 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 3026 do. The 2912 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
+The tests of our modules have 6519 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 3524 do. The 2995 others use several names or none. How many of these differ from MediaWiki's: 2, of which 1 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -58,6 +58,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 
 | Name | State | Cases | Why |
 | --- | --- | --- | --- |
+| `maplink` | partly 91/97, **silent** | `counter-29` | An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which we do not. |
 | `basepagename` | partly 10/11, **silent** | `call-basepagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
 | `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
@@ -145,7 +146,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `math` | tag | 88% (1,180,961, arwiki) | <0.1% (449, jawiktionary) | 39% (120,570, dewikisource) | 1.2% (428, enwikivoyage) | 30 | no | `NoTag:math` |
 | `coordinates` | function or variable | 71% (21,148, crhwiki) | – | – | 87% (30,496, enwikivoyage) | 15 | no, says so | `NoFunction:coordinates` |
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
-| `maplink` | tag | 72% (2,296,619, dewiki) | – | 30% (94,820, dewikisource) | 84% (29,551, enwikivoyage) | 15 | no, says so | `NoTag:maplink` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
 | `imagemap` | tag | 67% (20,024, crhwiki) | <0.1% (2,881, enwiktionary) | <0.1% (231, dewikisource) | <0.1% (14, enwikivoyage) | 25 | no | `NoTag:imagemap` |
 | `revisionsize` | function or variable | 67% (20,007, crhwiki) | – | – | – | 2 | no | `NoVariable:revisionsize` |
@@ -159,7 +159,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
 | `pagesize` | function or variable | 29% (456,270, zhwiki) | 0.3% (1,449, jawiktionary) | – | – | 12 | no | `NoFunction:pagesize` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
-| `mapframe` | tag | 23% (163,816, trwiki) | <0.1% (377, enwiktionary) | 11% (2,475, bnwikisource) | 0.2% (53, enwikivoyage) | 21 | no, says so | `NoTag:mapframe` |
 | `formatdate` | function or variable | 0.4% (4,037, fawiki) | 15% (1,537,580, enwiktionary) | <0.1% (6, enwikisource) | <0.1% (1, enwikivoyage) | 18 | no | `NoFunction:formatdate` |
 | `revisionyear` | function or variable | 0.3% (4,642, jawiki) | <0.1% (48, enwiktionary) | 13% (39,338, dewikisource) | <0.1% (6, enwikivoyage) | 14 | no | `NoFunction:revisionyear`, `NoVariable:revisionyear` |
 | `revisionday2` | function or variable | <0.1% (125, dewiki) | – | 13% (39,333, dewikisource) | – | 8 | no | `NoFunction:revisionday2`, `NoVariable:revisionday2` |
@@ -261,10 +260,12 @@ So for a switch the count is near the truth, and for a function in a template it
 | `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
 | `subpagename` | function or variable | 78% (1,045,380, arwiki) | 18% (1,303,538, frwiktionary) | 99.8% (23,321, bnwikisource) | 67% (23,375, enwikivoyage) | 27 | partly 12/13, **silent** | – |
 | `basepagename` | function or variable | 54% (381,451, srwiki) | 0.5% (36,479, frwiktionary) | 90% (357,453, ukwikisource) | 2.1% (733, enwikivoyage) | 27 | partly 10/11, **silent** | – |
+| `maplink` | tag | 72% (2,296,619, dewiki) | – | 30% (94,820, dewikisource) | 84% (29,551, enwikivoyage) | 15 | partly 91/97, **silent** | `MapErrors`, `MessageNotKnown:kartographer-coord-lat-pos-lon-pos` |
 | `fullpagename` | function or variable | 82% (1,095,847, arwiki) | 14% (175,874, dewiktionary) | 69% (487,090, enwikisource) | <0.1% (8, enwikivoyage) | 30 | partly 15/16, **silent** | – |
 | `time` | function or variable | 68% (1,037,697, jawiki) | 1.8% (9,302, jawiktionary) | 13% (3,070, bnwikisource) | 2.9% (1,013, enwikivoyage) | 28 | partly 86/96 | `NoFunction:time` |
 | `rootpagename` | function or variable | 22% (710,906, dewiki) | <0.1% (2,418, frwiktionary) | 35% (138,552, ukwikisource) | – | 21 | partly 7/8, **silent** | – |
 | `pagenamee` | function or variable | 29% (924,764, dewiki) | 0.3% (22,749, frwiktionary) | <0.1% (1, arwikisource) | – | 20 | partly 11/12, **silent** | – |
+| `mapframe` | tag | 23% (163,816, trwiki) | <0.1% (377, enwiktionary) | 11% (2,475, bnwikisource) | 0.2% (53, enwikivoyage) | 21 | partly 385/396 | `MapErrors`, `MessageNotKnown:kartographer-static-mapframe-alt` |
 | `talkpagename` | function or variable | 17% (30,516, hiwiki) | <0.1% (241, jawiktionary) | 0.9% (6,306, enwikisource) | – | 27 | partly 10/11, **silent** | – |
 | `subjectpagenamee` | function or variable | <0.1% (212, enwiki) | – | 9.8% (30,763, dewikisource) | – | 5 | partly 8/9, **silent** | – |
 | `subjectpagename` | function or variable | 5.7% (182,016, dewiki) | – | – | – | 14 | partly 10/11, **silent** | – |
@@ -282,7 +283,7 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | --- | --- | --- |
 | ukwiki | 1,444,946 | `math` 72%, `pagesincategory` 31%, `indicator` 30%, `coordinates` 30%, `disambiguation` 6.1% |
 | enwiki | 7,272,048 | `shortdesc` 94%, `indicator` 28%, `math` 26%, `coordinates` 19%, `disambiguation` 7.1% |
-| dewiki | 3,168,425 | `maplink` 72%, `coordinates` 22%, `disambiguation` 12%, `indicator` 2.5%, `phonos` 1.2% |
+| dewiki | 3,168,425 | `coordinates` 22%, `disambiguation` 12%, `indicator` 2.5%, `phonos` 1.2%, `math` 0.8% |
 | hewiki | 409,911 | `templatedata` 71%, `indicator` 13%, `coordinates` 12%, `pagesize` 10%, `language` 6.5% |
 | arwiki | 1,341,135 | `math` 88%, `source` 85%, `indicator` 53%, `language` 44%, `coordinates` 13% |
 | fawiki | 1,116,964 | `indicator` 24%, `coordinates` 24%, `math` 5.0%, `filepath` 4.4%, `disambiguation` 2.4% |
@@ -292,21 +293,21 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | bnwiki | 193,381 | `filepath` 18%, `indicator` 13%, `coordinates` 13%, `math` 6.0%, `disambiguation` 1.4% |
 | thwiki | 190,447 | `indicator` 21%, `math` 14%, `coordinates` 11%, `disambiguation` 2.7%, `imagemap` 2.4% |
 | srwiki | 711,758 | `indicator` 54%, `coordinates` 53%, `math` 39%, `pagesize` 27%, `disambiguation` 6.3% |
-| trwiki | 711,859 | `filepath` 39%, `indicator` 25%, `mapframe` 23%, `coordinates` 23%, `math` 7.3% |
+| trwiki | 711,859 | `filepath` 39%, `indicator` 25%, `coordinates` 23%, `math` 7.3%, `disambiguation` 2.7% |
 | kawiki | 202,490 | `disambiguation` 2.8%, `imagemap` 0.8%, `math` 0.4%, `hiero` 0.2%, `chem` 0.2% |
-| crhwiki | 29,977 | `math` 87%, `indicator` 71%, `coordinates` 71%, `maplink` 71%, `imagemap` 67% |
+| crhwiki | 29,977 | `math` 87%, `indicator` 71%, `coordinates` 71%, `imagemap` 67%, `revisionsize` 67% |
 | ukwiktionary | 63,593 | `language` 29%, `mw.ext.TemplateStyles` <0.1%, `imagemap` <0.1%, `syntaxhighlight` <0.1%, `inputbox` <0.1% |
 | plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `math` <0.1%, `inputbox` <0.1%, `pagesincategory` <0.1% |
 | jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `pagesize` 0.3% |
-| dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1%, `mapframe` <0.1%, `imagemap` <0.1% |
+| dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1%, `imagemap` <0.1%, `language` <0.1% |
 | zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `formatdate` 3.0%, `categorytree` <0.1%, `math` <0.1%, `imagemap` <0.1% |
 | frwiktionary | 7,062,584 | `pagesincategory` 0.3%, `inputbox` <0.1%, `math` <0.1%, `hiero` <0.1%, `disambiguation` <0.1% |
 | enwiktionary | 10,486,259 | `formatdate` 15%, `syntaxhighlight` 4.5%, `source` 0.2%, `lsth` 0.2%, `categorytree` 0.2% |
-| ukwikisource | 397,513 | `protectionlevel` 90%, `pages` 35%, `section` 34%, `mapframe` 3.8%, `poem` 2.6% |
+| ukwikisource | 397,513 | `protectionlevel` 90%, `pages` 35%, `section` 34%, `poem` 2.6%, `disambiguation` 0.7% |
 | arwikisource | 93,375 | `pages` 11%, `section` 9.6%, `indicator` 7.6%, `dir` 0.6%, `protectionlevel` 0.5% |
-| bnwikisource | 23,378 | `pages` 87%, `indicator` 66%, `poem` 49%, `section` 45%, `mapframe` 11% |
+| bnwikisource | 23,378 | `pages` 87%, `indicator` 66%, `poem` 49%, `section` 45%, `pagesincategory` 11% |
 | hewikisource | 277,841 | `קטע` 62%, `lst` 50%, `indicator` 2.2%, `lstx` 1.4%, `poem` 1.3% |
-| dewikisource | 312,742 | `math` 39%, `lst` 33%, `maplink` 30%, `section` 30%, `revisionyear` 13% |
+| dewikisource | 312,742 | `math` 39%, `lst` 33%, `section` 30%, `revisionyear` 13%, `revisionday2` 13% |
 | frwikisource | 561,665 | `pages` 95%, `section` 63%, `indicator` 32%, `poem` 19%, `math` 1.8% |
 | enwikisource | 704,429 | `pages` 68%, `section` 45%, `poem` 6.1%, `indicator` 2.3%, `disambiguation` 1.2% |
 | enwikivoyage | 34,980 | `indicator` >99.9%, `isin` 93%, `assessment` 92%, `pagesincategory` 92%, `coordinates` 87% |
@@ -414,8 +415,8 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | `inputbox` | 33 | 3.0% (691, bnwikisource) | judge | same | no |
 | `langconvert` | 33 | – | judge | same | no |
 | `languages` | 4 | – | lacks it | lacks it | no, says so |
-| `mapframe` | 33 | 23% (163,816, trwiki) | lacks it | lacks it | no, says so |
-| `maplink` | 33 | 84% (29,551, enwikivoyage) | lacks it | lacks it | no, says so |
+| `mapframe` | 33 | 23% (163,816, trwiki) | judge | not measured | partly 385/396 |
+| `maplink` | 33 | 84% (29,551, enwikivoyage) | judge | not measured | partly 91/97, **silent** |
 | `math` | 33 | 88% (1,180,961, arwiki) | judge | same | no |
 | `nowiki` | 33 | 99.4% (7,226,350, enwiki) | judge | same | yes |
 | `page-collection` | 33 | – | lacks it | lacks it | no, says so |

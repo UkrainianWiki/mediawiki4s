@@ -62,6 +62,18 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
     (one.same, one.told, one.silent) shouldBe (0, 1, Vector.empty)
   }
 
+  it should "never count a map as right without the list of what is wrong with its data" in {
+    val names = Vector("mapframe", "maplink")
+    val maps = SavedCases.all
+      .flatMap(_.counts)
+      .filter(one => one.from == "maps" && names.contains(one.name))
+    maps.map(_.name) shouldBe names
+    maps.foreach: one =>
+      one.same should be > 50
+      one.told should be > 0
+      one.problems should contain("MapErrors")
+  }
+
   it should "tell how many pages it leaves out, and which of them differ" in {
     val two = "{{uc:{{lc:b}}}}"
     val left = Answers.saved.copy(pages =

@@ -4,6 +4,7 @@ import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.PhpJson
 
 /** What Scribunto and MediaWiki do by regular expressions that take long on some texts. */
 class LinearScansSpec extends AnyFlatSpec with Matchers:
@@ -21,7 +22,7 @@ class LinearScansSpec extends AnyFlatSpec with Matchers:
 
   "The commas before a bracket" should "go as MediaWiki has them go" in {
     texts(",,,]]} \"\n\r\ta")
-      .filter(text => Json.withoutLastCommas(text) != LastComma.replaceAllIn(text, "$1"))
+      .filter(text => PhpJson.withoutLastCommas(text) != LastComma.replaceAllIn(text, "$1"))
       .toVector shouldBe Vector.empty
   }
 

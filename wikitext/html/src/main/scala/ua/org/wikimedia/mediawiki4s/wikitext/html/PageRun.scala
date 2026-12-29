@@ -1,12 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Repaired, Tidy}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.TemplateStyles
 
 /** Makes the HTML of one expanded page, which had `length` characters, step by step in MediaWiki's
-  * order (`Parser::parse`). `tags` has the texts that its footnotes have made.
+  * order (`Parser::parse`). `tags` has the texts that its footnotes have made; `revision` is that
+  * of a text that is saved.
   */
 final private[html] class PageRun(
     site: ExpansionSite,
@@ -14,12 +16,16 @@ final private[html] class PageRun(
     source: PageSource,
     limits: Limits,
     title: PageTitle,
+    revision: Option[RevisionId],
     expansion: Expansion,
     tags: PageTags,
     length: Int
 ):
 
-  private val steps = FirstSteps(site, rules, source, limits, title, expansion, tags, length)
+  import PageRun.*
+
+  private val steps =
+    FirstSteps(site, rules, source, limits, title, revision, expansion, tags, length)
   steps.askForFiles(expansion.marked, tags.before ++ tags.after)
   private val before = steps.passages(tags.before, 0)
   private val body = steps.page(expansion, before)
@@ -34,10 +40,20 @@ final private[html] class PageRun(
   def links: PageLinks = steps.pageLinks
 
   private lazy val (linked: String, unknown: Vector[Met]) =
-    val whole = body.anchored.text + steps.htmlOf(tags.atEnd)
+    // The titles come first, so that what their links lack is told with that of the page's.
+    val withMapIds = steps.mapIds: title =>
+      val (whole, _) = afterFirst(title)
+      withoutParagraph(Tidy.repaired(whole, FrenchSpaces.armoured).html)
+    val (whole, unknown) = afterFirst(body.anchored.text + steps.htmlOf(tags.atEnd))
+    (withMapIds(whole), unknown)
+
+  /** `text`, which the first steps have read, with its blocks and its links
+    * (`Parser::internalParseHalfParsed`).
+    */
+  private def afterFirst(text: String): (String, Vector[Met]) =
     val aside = steps.aside
     // The words of links come last, so what a <pre> in them holds is put back once more.
-    steps.holders.filled(Blocks.read(aside.general(whole))): text =>
+    steps.holders.filled(Blocks.read(aside.general(text))): text =>
       aside.nowiki(aside.general(aside.nowiki(text)))
 
   private lazy val repaired: Repaired =
@@ -60,3 +76,17 @@ final private[html] class PageRun(
   lazy val used: Used =
     problems: Unit
     steps.withUsed(expansion.used)
+
+private object PageRun:
+
+  /** `html` without a paragraph around the whole of it (`Parser::stripOuterParagraph`), and without
+    * blanks around it.
+    */
+  private def withoutParagraph(html: String): String =
+    val end = html.stripSuffix("\n")
+    val inside = Option.when(end.startsWith(Opening) && end.endsWith(Closing)):
+      end.substring(Opening.length, end.length - Closing.length).stripSuffix("\n")
+    Php.trimmed(inside.filterNot(_.contains(Closing)).getOrElse(html))
+
+  private val Opening = "<p>"
+  private val Closing = "</p>"

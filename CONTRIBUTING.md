@@ -873,7 +873,7 @@ A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both o
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
-`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extension Cite, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
+`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite and Kartographer, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
 kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
 that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 
