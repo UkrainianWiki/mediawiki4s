@@ -144,7 +144,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **Only tables** (`….tab`): a map or a chart is the problem `NoLuaFunction`. Any other name is Lua's error, as there.
 - **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` may have for the wiki's
   own language (`jsonconfig-license-name-CC0-1.0`, `jsonconfig-license-url-CC0-1.0`). One that is not known stops only a module that reads it, with the
-  problem `MessageNotKnown`; `pairs` over the licence passes it by. `getmetatable` does not tell that the licence is watched so, since `mw.loadData` takes no table
+  problem `MessageNotKnown`; `pairs` over the licence passes it by. `mw.clone` keeps that but where a table in the copy has a metamethod for
+  it (`__newindex`, `__pairs`, `__metatable`): there a licence that is not known reads as `nil`. `getmetatable` does not tell that the licence is watched so, since `mw.loadData` takes no table
   that has a metatable.
 - Commons checks a table before it is saved, so only such tables are read as MediaWiki reads them. One with comments is `nil` here, and one whose rows
   have another number of cells than there are columns, for which MediaWiki fails, is given as it is.

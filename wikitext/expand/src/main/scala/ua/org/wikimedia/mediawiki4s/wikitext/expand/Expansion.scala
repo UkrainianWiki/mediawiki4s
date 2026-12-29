@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{CategoryLink, Span, WikiSyntax, Wikitext}
 
 /** An extension's tag, `<ref name="a">…</ref>`, written in a page or made by `#tag`.
@@ -41,13 +41,19 @@ final case class Tag(
   *   looks as one to a page that is there
   * @param readsTime
   *   whether the time was read
+  * @param tables
+  *   the tables of Commons that modules read, by their names there, with their revisions there
+  * @param missingTables
+  *   the tables that modules asked for and Commons does not have
   */
 final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
     missing: Set[PageTitle],
     askedFor: Set[PageTitle],
     notKnown: Set[PageTitle],
-    readsTime: Boolean
+    readsTime: Boolean,
+    tables: Map[TitleText, Option[RevisionId]],
+    missingTables: Set[TitleText]
 )
 
 /** An outermost call or parameter of a page: `call` where it stands in the page, `result` where the
