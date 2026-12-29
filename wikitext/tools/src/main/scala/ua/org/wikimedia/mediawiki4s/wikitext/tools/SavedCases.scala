@@ -78,7 +78,9 @@ object SavedCases:
     Vector(
       of("expansions", Answers.saved),
       of("expansions in English", Answers.savedInEnglish),
-      modules,
+      withModules("coordinates", Answers.savedCoordinates),
+      withModules("coordinates in English", Answers.savedCoordinatesInEnglish),
+      withModules("modules", SavedModules.answers),
       items
     ) ++ Vector(
       "pages" -> HtmlCases.saved,
@@ -87,7 +89,8 @@ object SavedCases:
       "pictures by modules" -> HtmlCases.moduleFiles,
       "styles" -> HtmlCases.styles,
       "maps" -> HtmlCases.maps,
-      "maps in English" -> HtmlCases.englishMaps
+      "maps in English" -> HtmlCases.englishMaps,
+      "indicators" -> HtmlCases.indicators
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */
@@ -103,17 +106,17 @@ object SavedCases:
       )
     byName(from, seen)
 
-  private def modules: Saved =
-    val wiki = SavedModules.answers
+  /** Those among the pages of `wiki`, as the tests of the modules of Lua compare them. */
+  private def withModules(from: String, wiki: Answers): Saved =
     val seen = wiki.pages.map: answer =>
       val ours = Compared.of(answer, wiki, LuaModules()).ours
       Seen(
         answer.page.id,
         usesOf(answer.page, ours.used, wiki.site.syntax),
-        SavedModules.difference(answer).isEmpty,
+        SavedModules.difference(answer, wiki).isEmpty,
         ours.problems
       )
-    byName("modules", seen)
+    byName(from, seen)
 
   /** The pages that read items of Wikidata. Those that call a module and nothing else are about its
     * library `mw.wikibase`, and count for it.

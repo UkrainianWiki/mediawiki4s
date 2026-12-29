@@ -77,6 +77,22 @@ compared by address, tooltip and class.
 - **On a wiki that tells `#coordinates` the figure is 131**: 57 articles wait for it, 53 of them with a map too. It is the next thing to do together with maps.
 - With the 281 names of special pages of Ukrainian Wikipedia itself, in place of the local wiki's 161, the figure is 133 as well.
 
+**With maps, coordinates and page indicators (the same day):** the same 200 articles, against a local wiki that has Kartographer and GeoData too, both of the branch REL1_47. Links to special pages, maps and indicators were no longer left out on either side.
+
+| | Without a problem |
+| --- | ---: |
+| before, on a wiki that has `#coordinates` | 131 |
+| with maps | 136 |
+| **with coordinates and indicators** | **187** |
+
+- **183 of the 187 are MediaWiki's page to the byte**: the HTML, the indicators (45 articles have one), the coordinates (51 have some) and what is taken of which item. The other four differ by the number in the class of an
+  error of Lua alone, a known gap.
+- **The other 13** have an image map (5), a timeline (5), the size of a page or a revision, which only the wiki knows (2), and a list of the order of Wikidata's properties that was not among the given messages (1). Their coordinates and
+  indicators are MediaWiki's too but in one, whose infobox waits for `{{PAGESIZE:}}`.
+- **Against Ukrainian Wikipedia itself** (`prop=coordinates`, 4 requests): of the 191 articles not edited since 2026-12-01, 190 have the same places, 53 of them at least one. The other is the one with `{{PAGESIZE:}}`. The 9 edited since are the same as well. The wiki does not keep a
+  place that is the primary one's again, as most infoboxes of settlements give it: 72 in these articles, which we have and which were left out here.
+- **The longest monument list** (282,000 characters, 984,000 of HTML) takes as long as before: the medians of three warm runs in turn are 0.73, 0.95 and 1.09 s, before 0.70, 0.88 and 1.27 s, with other work on the computer.
+
 **Over the live wiki, with the items asked of Wikidata's API (step 4, the same day):** the first 30 of the 200 articles, by our server (`wikitext-server`) and by uk.wikipedia.org itself, one after another with a second between them. The server made all 30 twice, with six minutes between: at first with nothing kept, then with the items forgotten (they are kept for 5 minutes) and the properties not (a day). Each article was also asked for again at once.
 
 | | Median | Slowest or most | All 30 |

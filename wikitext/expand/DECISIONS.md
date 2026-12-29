@@ -87,6 +87,19 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
   wiki that turns it off gives one empty line more there.
 
+## Coordinates (`{{#coordinates:}}`)
+
+- **They are as the extension GeoData makes them** on the branch REL1_47, for a wiki that has the function. `Expansion.coordinates` has them, the primary ones first; the text has only the
+  errors. The sizes of a place by its type (10 km for a `city`) and the 1,000 m of any other are those of the extension itself, which no `siteinfo` tells.
+- **A page may have `Limits.coordinates` of them**, 2,000 as on Wikimedia's wikis, where the extension has 500 by itself. The next one shows the error, those after it nothing, with
+  the problem `OverLimit("coordinates")`.
+- **An argument is the word for the primary place when it has that word anywhere in it** (`primary school`), in any case, as in MediaWiki.
+- **A size past the end of whole numbers** (`dim:99999999999999999km`) is what PHP leaves of it in 64 bits, a negative number too.
+- **`prop=coordinates` of a wiki lacks some of them**: when a page is saved, another place that is the primary one's to six digits is not kept. `coordinates` has it, as MediaWiki's own answer for a
+  page has. A picture's place that its file tells is not there either.
+- **The category of pages with wrong coordinates** is not in `Expansion.categories`, as none is that only finds pages with something in them.
+- **A dotless `ı` counts as an `i`** in the word for the primary place, by Java's rules for case; in MediaWiki it does not.
+
 ## Limits, files and redirects
 
 - A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may

@@ -72,7 +72,7 @@ The renderer's maps against MediaWiki 1.47 with Kartographer at the commit above
   pages, which this comparison had cut out of MediaWiki's source. Of the 14 others 13 differ by properties of Wikidata that this wiki lacked or had without the addresses of identifiers, and one by the number in the class of an error of
   Lua, a known gap.
   The function `{{#coordinates:}}` itself was given to both sides as one that prints nothing. **The renderer does not have it, so on a live wiki only 5 of the 58 articles
-  show their map today:** in the other 53 the template that holds the map also calls `{{#coordinates:}}`, and is shown whole as it is written, with the problem `NoFunction(coordinates)`. That function is needed next for these articles.
+  show their map today:** in the other 53 the template that holds the map also calls `{{#coordinates:}}`, and is shown whole as it is written, with the problem `NoFunction(coordinates)`. That function is needed next for these articles. It came the same day, with `<indicator>`: [what the 200 articles then gave](2026-12-29-wikitext-wikidata.md).
 - **Made-up pages:** of 581 saved cases 580 are equal, and of 5,000 random pages with maps 4,999. The one case is in [the list of decisions](../../wikitext/html/DECISIONS.md), the one page has only the list of errors otherwise.
 - **The schema:** for 4,000 random data the same is right and wrong as in MediaWiki.
 - **Time:** a list with 239 markers (107 kB of expanded text) becomes HTML in 77 to 88 ms, 54 to 61 ms without its maps; warm, the medians of 40 in each of three runs,

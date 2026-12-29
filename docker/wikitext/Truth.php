@@ -20,10 +20,10 @@
 //            taken out or escaped (Sanitizer)
 //   passes   {"id","pass","text","given"}: what one step of the parser makes of a text, by its name
 //            in PASSES
-//   html     {"id","title","text","pages","html","headings"}: a page as it is viewed, without its
+//   html     {"id","title","text","pages","html","headings","indicators"}: a page as it is viewed, without its
 //            contents box, the links that edit a section and the element around it; of each heading
-//            [level, line, anchor], the line as the contents box has it; "files" of a line has the
-//            wiki's files by their names, any other is missing: {"width","height","mime",
+//            [level, line, anchor], the line as the contents box has it; the indicators as [name, HTML];
+//            "files" of a line has the wiki's files by their names, any other is missing: {"width","height","mime",
 //            "repository":"local"|"shared"}, "languages" those of a drawing, "size" its
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that

@@ -206,9 +206,10 @@ private[expand] object CoordinatesFunction:
 
   private val MostLatitude = 90.0
 
-  /** How many texts make a latitude and a longitude at most, and how many of one are numbers. */
   /** A latitude and a longitude have the same number of parts. */
   private val Axes = 2
+
+  /** How many texts make a latitude and a longitude at most, and how many of one are numbers. */
   private val MostParts = 8
   private val MostNumbers = 3
 

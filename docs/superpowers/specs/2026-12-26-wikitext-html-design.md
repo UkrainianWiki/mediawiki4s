@@ -21,7 +21,8 @@ templates anyway; and that other tools may use it in place of MediaWiki, through
 - **No network of its own.** Pages, templates and facts of files come from what the caller gives: a dump, a cache, the API or memory.
 
 Not goals: a wiki. It saves nothing, knows no accounts, runs no jobs. Every extension of Wikimedia's wikis is no goal either: formulas and scores stay
-named as not supported until somebody needs one, as maps did until [their plan](../plans/2026-12-29-wikitext-maps.md).
+named as not supported until somebody needs one, as maps did until [their plan](../plans/2026-12-29-wikitext-maps.md), and coordinates and
+page indicators until [theirs](../plans/2026-12-29-wikitext-coordinates-indicators.md).
 
 ## What the lists need
 

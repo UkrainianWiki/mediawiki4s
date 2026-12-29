@@ -39,7 +39,8 @@ final class Rendered private[html] (
     /** The key by which categories sort the page, `{{DEFAULTSORT:…}}`. */
     val defaultSort: Option[String],
     /** The places that the page tells of (`{{#coordinates:}}`), the primary one first, then the
-      * others in the order of the page. Nothing in the HTML has them.
+      * others in the order of the page. Nothing in the HTML has them. A wiki keeps those that are
+      * elsewhere than the primary one, so its `prop=coordinates` may have fewer.
       */
     val coordinates: Vector[Coordinates],
     /** What the page shows beside its title, which is not in its HTML: those of one name are one,
