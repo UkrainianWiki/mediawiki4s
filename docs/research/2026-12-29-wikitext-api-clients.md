@@ -42,9 +42,29 @@ Version 2.1.2-dev0. It has [only this renderer](https://github.com/openzim/mwoff
 
 By default one worker waits 100 ms between pages, which is 2.8 hours of waiting alone for 100,000 pages, before any answer's own time. A failed request is asked again up to ten times, for about 6 minutes.
 
-What its issues tell of failures: rate limits on pictures ([#1750](https://github.com/openzim/mwoffliner/issues/1750)), a wait between pictures that grew to about ten hours ([#2572](https://github.com/openzim/mwoffliner/issues/2572)), limits that come as an answer of status 200 ([#2151](https://github.com/openzim/mwoffliner/issues/2151)). How long a whole Wikipedia takes, and whether pages or pictures take longer, none of the pages read says.
+### Why Kiwix's files are old
 
-So a server of ours would take the pages off the wiki: their text from a dump, no limits, as many at once as the computer has cores. It would do nothing for the pictures. Kiwix's own idea to take Wikimedia's HTML dumps [was closed](https://phabricator.wikimedia.org/T329779); the comments there miss styles, scripts and media in them.
+- **Each wiki is made once a quarter**, not once a month, [since November 2025](https://github.com/openzim/zim-requests/issues/1586): the 46 longest builds, the Ukrainian Wikipedia among them, needed 5.1 machines, and there are 4 for Wikimedia's wikis.
+- **A build takes days, and one that fails begins anew.** The Ukrainian Wikipedia in 2026, by [the farm's own record](https://farm.openzim.org/recipes/wikipedia_uk_all):
+
+| begun | ended |
+| --- | --- |
+| 23 April | done after 6 days |
+| 22 July | cancelled after 8 days |
+| 30 July | cancelled after 14 days |
+| 28 October | failed after 5 days |
+
+- [The full Russian one](https://github.com/openzim/zim-requests/issues/1881) had not been made for a year by August 2026. The shortest version of the English one took [6 days and 20 hours](https://github.com/openzim/mwoffliner/issues/2393).
+
+**The text is the slow part.** [The October build](https://api.farm.openzim.org/v2/tasks/7a92f55a-3c19-4af1-930a-5e47cc47c2d9) makes three files, one after another: introductions, articles without pictures, articles with pictures. The first two took 4 days and 19 hours, for 1,838,971 pages. Then it began to download the same pages again for the third. It used 17% of one core on average, so it mostly waited. In April [all three](https://api.farm.openzim.org/v2/tasks/f5c379a4-8e6f-447d-936b-b8b0de72252a) took 6 days and 6 hours, with 1,418,534 pages and 2,294,396 other files.
+
+**Not every failure is the wiki's.** The October build ended because a call on the build machine itself timed out. The file without pictures, 12.8 GB, was ready and was not uploaded. Other failures in the issues are about pictures: rate limits ([#1750](https://github.com/openzim/mwoffliner/issues/1750)), and a wait between them that grew to about ten hours ([#2572](https://github.com/openzim/mwoffliner/issues/2572)).
+
+### What a server of ours would change
+
+- Pages come from a dump: no limits, no waiting, as many at once as the computer has cores. How long 1.8 million pages would take us is not measured yet.
+- Nothing changes for pictures, the search index, the upload or a machine that fails. **So the version without pictures is where to begin.**
+- Kiwix has another way in sight: Wikimedia Enterprise's HTML, which needs no rendering. [A study was agreed in May 2025](https://github.com/openzim/mwoffliner/issues/1777) and no result is told there; [Wikimedia's task for it](https://phabricator.wikimedia.org/T329779) was closed. They should be asked before much is built for them.
 
 **It has to wait for Wikidata.** Of 23,563 Ukrainian pages [17,484 have a module that asks Wikidata](2026-12-27-wikitext-lua.md#what-real-pages-need-that-is-not-here), and 5,612 are whole without it. Until then only pages without a problem could be ours, and the others would have to be asked of the wiki.
 

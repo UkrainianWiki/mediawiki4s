@@ -170,4 +170,4 @@ Agreed with the session that works on the editor before it begins, since its sec
 ## After this plan
 
 1. **Wikidata** (`mw.wikibase`, `{{#property:}}`), the second part of the design's step 6, a plan of its own.
-2. **mwoffliner**, a plan of its own once Wikidata is there: pages from a dump (`mediawiki4s-dumps-pages`) in place of the live wiki, `headhtml`, `useskin` and `load.php`, and a whole export of a small wiki timed with and without us. Pictures still come from Wikimedia.
+2. **mwoffliner**, a plan of its own once Wikidata is there: pages from a dump (`mediawiki4s-dumps-pages`) in place of the live wiki, `headhtml`, `useskin` and `load.php`. It begins with the version without pictures, since [the text is what takes days](../../research/2026-12-29-wikitext-api-clients.md#why-kiwixs-files-are-old). First a small wiki, timed with and without us, then the Ukrainian Wikipedia. Kiwix's developers are asked before that, as they may get finished HTML from Wikimedia; the owner writes to them.
