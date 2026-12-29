@@ -69,8 +69,8 @@ class SavedWikidataSpec extends AnyFlatSpec with Matchers:
   /** Answers that we do not give, with the reason. */
   private val Others = Map(
     "label by language-29" -> "a label in another script of Chinese is converted",
-    "rich wrong snak-6" -> "the same",
-    "plain wrong snak-6" -> "a statement's own datatype is believed, where Wikibase asks its property"
+    "plain wrong snak-6" -> "a statement's own datatype is believed, where Wikibase asks its property",
+    "rich wrong snak-6" -> "the same"
   )
 
   private val byGroup =

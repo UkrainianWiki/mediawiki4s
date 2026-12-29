@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
-import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 
@@ -30,7 +30,7 @@ private[wikidata] final class ValueText(
     */
   def written(snak: Snak, form: Form): String = form match
     case Form.Plain => plain(snak)
-    case Form.Rich  => inSpan(ready(rich(snak)))
+    case Form.Rich  => ready(inSpan(rich(snak)))
 
   /** Those of `texts` that are not empty, as a list. */
   def list(texts: Vector[String], form: Form): String =
@@ -45,7 +45,7 @@ private[wikidata] final class ValueText(
         case Right("url")  => text(known.value)
         case Right(_)      => escaped(text(known.value))
         case Left(warning) => escaped(warned(text(known.value), s"($warning)"))
-    case _ => withoutValue(snak)
+    case _ => escaped(withoutValue(snak))
 
   private def rich(snak: Snak): String = snak match
     case known: Snak.Known =>
@@ -57,7 +57,7 @@ private[wikidata] final class ValueText(
 
   private def withoutValue(snak: Snak): String =
     val kind = if snak == Snak.Unknown then "somevalue" else "novalue"
-    escaped(message(s"wikibase-snakview-snaktypeselector-$kind"))
+    message(s"wikibase-snakview-snaktypeselector-$kind")
 
   /** The type of the property, or why the value is not of it. */
   private def typeOf(snak: Snak.Known): Either[String, String] =
@@ -108,14 +108,17 @@ private[wikidata] final class ValueText(
   private def linkTo(id: EntityId): String =
     val label = reads.term(id, Labels).map((label, _) => escaped(label)).filter(_.nonEmpty)
     reads.uses(id, "T")
-    val name = if id.isProperty then None else reads.pageOf(id)
+    val name = if id.isProperty then None else reads.pageOf(id).flatMap(page.titles.read)
     name match
-      case Some(name) => s"[[$name${label.fold("")("|" + _)}]]"
+      case Some(name) => s"[[${full(name)}${label.fold("")("|" + _)}]]"
       case None       => label.getOrElse(id.value)
 
   private def picture(name: String): String = page.titles
     .read(name, Namespace.File)
-    .fold(escaped(name))(file => s"[[${page.titles.pageTitle(file).value}|frameless]]")
+    .fold(escaped(name))(file => s"[[${full(file)}|frameless]]")
+
+  private def full(title: Title): String =
+    page.titles.pageTitle(title).value + title.fragment.fold("")("#" + _)
 
   /** With the address that the property has for its identifiers, if that is one for the web
     * (`PropertyInfoSnakUrlExpander.php`).
@@ -196,7 +199,10 @@ private[wikidata] object ValueText:
   /** The property that has the address of identifiers, with `$1` for one. */
   private val AddressOfIdentifiers = "P1630"
 
-  private val OnWeb = "(?is)https?://[^/?#].*|tel:.+".r
+  /** What PHP takes for an address with a scheme that may be in a link: up to five digits after the
+    * first `:` are a port to it.
+    */
+  private val OnWeb = "(?is)(?:https?:(?://[^/?#]|(?!//)).*|tel:.+)(?<!^\\w{3,5}:\\d{1,5})".r
 
   /** What the addresses of units begin with. */
   private val Concepts = "http://www.wikidata.org/entity/"

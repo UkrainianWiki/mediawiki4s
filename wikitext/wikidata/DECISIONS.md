@@ -21,8 +21,8 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 ## What modules get
 
 - **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis and 400 on Commons. One more ends the module, and no `pcall`
-  catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. `{{#property:}}`
-  of one more shows Wikibase's error in its place.
+  catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. `{{#property:}}` or
+  `{{#statements:}}` of one more shows Wikibase's error in its place.
 - **A merged item** is read where it was merged into, one step only: of an item merged into a merged one there is nothing. The page uses both.
 - **Languages with several scripts** (Chinese, Serbian, Kazakh): MediaWiki makes a label in one script of that in another. Here such a call stays as it is
   written with the problem `NoLanguage`; a label that is there in the very language asked is given.
@@ -49,7 +49,7 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   it is.
 - **Snaks that a module makes itself**, which no item has: a value without `value`, a unit that is a property or an empty text, a time with an hour and no day,
   and an address with a value of another type may be shown where Wikibase refuses them, or the other way round.
-- **`{{#property:}}` works on** when the modules of the page have done all that they may, as there. It has as much work of its own.
+- **`{{#property:}}` and `{{#statements:}}` work on** when the modules of the page have done all that they may, as there. They have as much work of their own.
 - **`{{WBREPONAME}}`** is the wiki's message `wikibase-repo-name`, which is one of `Wikidata.MessageKeys`, else `WikidataSettings.repositoryName`.
 - **Languages:** the texts are in the wiki's language, also on a page that is in another one.
 - **The category of pages with an unknown property** (`unresolved-property-category`) is not told, as no other category that MediaWiki keeps for its own

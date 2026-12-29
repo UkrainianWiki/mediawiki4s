@@ -138,9 +138,13 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
     )
     def shown(value: String, datatype: String): String =
       expanded("", "{{#statements:P1|from=Q1}}", item(value, datatype)).text
-    def place(globe: String): String =
-      s"""{"type":"globecoordinate","value":{"latitude":48.85666666666667,
-         |"longitude":2.352222222222222,"precision":0.0002777777777777778,
+    def place(
+        globe: String,
+        latitude: String = "48.85666666666667",
+        longitude: String = "2.352222222222222"
+    ): String =
+      s"""{"type":"globecoordinate","value":{"latitude":$latitude,
+         |"longitude":$longitude,"precision":0.0002777777777777778,
          |"globe":"http://www.wikidata.org/entity/$globe"}}""".stripMargin
     shown(place("Q2"), "globe-coordinate") shouldBe
       """<span><span><maplink latitude="48.856666666667" longitude="2.3522222222222">""" +
@@ -148,9 +152,36 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
       """"coordinates":[2.352222222222222,48.85666666666667]}}</maplink></span></span>"""
     shown(place("Q405"), "globe-coordinate") shouldBe
       "<span><span>48°51&#39;24&#34;N, 2°21&#39;8&#34;E</span></span>"
+    def onMap(latitude: String, longitude: String): String =
+      shown(place("Q2", latitude, longitude), "globe-coordinate")
+        .replaceAll(""".*<maplink (.*?)>.*"coordinates":(.*?)}.*""", "$1 $2")
+    onMap("0", "-50") shouldBe """latitude="0" longitude="-50" [-50,0]"""
+    onMap("50.0", "-1e-7") shouldBe """latitude="50" longitude="-1.0E-7" [-1.0e-7,50]"""
     val text = """{"type":"string","value":"E = m c^2"}"""
     shown(text, "math") shouldBe "<span><span><math>E = m c^2</math></span></span>"
     shown(text, "musical-notation") shouldBe "<span><span><score>E = m c^2</score></span></span>"
+  }
+
+  "The wiki's words for no value" should "be wikitext where links are" in {
+    val words = "wikibase-snakview-snaktypeselector-novalue" -> "''нема''"
+    val site = saved.site.copy(messages = saved.site.messages + words)
+    val none = EntitySource.of(
+      Vector(
+        """{"id":"Q1","type":"item","claims":{"P1":[{"type":"statement","id":"Q1-1",
+          |"rank":"normal","mainsnak":{"snaktype":"novalue","property":"P1"}}]}}""".stripMargin,
+        """{"id":"P1","type":"property","datatype":"string"}"""
+      ),
+      "ukwiki"
+    )
+    val settings = WikidataSettings.wikimedia("ukwiki")
+    val pages = PageCase("", "Сторінка", "", VectorMap.empty).source
+    Expander(site, pages, Limits.Default, LuaModules().having(Wikidata(none, settings)))
+      .expand(
+        PageTitle("Сторінка"),
+        "{{#property:P1|from=Q1}} {{#statements:P1|from=Q1}}",
+        saved.at
+      )
+      .text shouldBe "&#39;&#39;нема&#39;&#39; <span><span>''нема''</span></span>"
   }
 
   "An item" should "be asked for and read once a page" in {
