@@ -1,11 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.server
 
 import java.net.URI
+import java.util.Locale
+import java.util.concurrent.{FutureTask, Semaphore, TimeUnit}
 
+import scala.concurrent.duration.*
 import scala.util.Try
 import scala.util.control.NonFatal
 
-import com.sun.net.httpserver.HttpExchange
+import org.eclipse.jetty.server.Request
 import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.wikitext.api.ApiAnswer
 
@@ -24,14 +27,13 @@ final private[server] class Asked(
 )
 
 private[server] object Asked:
-  def of(exchange: HttpExchange): Asked =
-    val address = exchange.getRequestURI
+  def of(request: Request): Asked =
     Asked(
-      exchange.getRequestMethod,
-      address.getPath,
-      Option(address.getRawQuery),
-      name => Option(exchange.getRequestHeaders.getFirst(name)),
-      () => exchange.getRequestBody.readNBytes(ApiServer.MostBody + 1)
+      request.getMethod,
+      Request.getPathInContext(request),
+      Option(request.getHttpURI.getQuery),
+      name => Option(request.getHeaders.get(name)),
+      () => Request.asInputStream(request).readNBytes(ApiServer.MostBody + 1)
     )
 
 final private[server] case class Reply(
@@ -51,6 +53,11 @@ final private[server] class Requests(
 
   import Requests.*
 
+  private val hosts = options.hosts.map(nameOf)
+
+  /** A permit for each byte of a body that is held. */
+  private val room = Semaphore(options.room)
+
   def answer(asked: Asked): Reply =
     val origin = asked.header("Origin")
     val checked =
@@ -59,8 +66,9 @@ final private[server] class Requests(
         _ <- Either.cond(asked.path.endsWith("/api.php"), (), refused(NotFound, "not found"))
         _ <- origin
           .filterNot(isAllowed)
-          .map(_ => refused(Forbidden, "pages of this site are not answered"))
+          .map(_ => refused(Forbidden, NotThisSite))
           .toLeft(())
+        _ <- Either.cond(origin.isDefined || !isOfOther(asked), (), refused(Forbidden, NotThisSite))
         reply <- byMethod(asked)
       yield reply.copy(headers = reply.headers ++ origin.fold(Vector.empty)(toOther(asked, _)))
     val reply = checked.merge
@@ -69,19 +77,40 @@ final private[server] class Requests(
   private def byMethod(asked: Asked): Either[Reply, Reply] = asked.method match
     case "GET" | "HEAD" => paramsOf(asked).map(answered)
     case "POST"         =>
-      for
-        ofQuery <- paramsOf(asked)
-        ofBody <- bodyOf(asked)
-      // PHP lets those of the body win, and of several the last counts.
-      yield answered(ofQuery ++ ofBody)
+      holding(sizeOf(asked)):
+        for
+          ofQuery <- paramsOf(asked)
+          ofBody <- bodyOf(asked)
+        // PHP lets those of the body win, and of several the last counts.
+        yield answered(ofQuery ++ ofBody)
     case "OPTIONS" => Right(Reply(NoContent, Vector("Allow" -> Methods), ""))
     case _ => Left(refused(NotAllowed, "not allowed").copy(headers = Vector("Allow" -> Methods)))
+
+  /** The most bytes that the body of `asked` may have. */
+  private def sizeOf(asked: Asked): Int =
+    val most = ApiServer.MostBody + 1
+    asked
+      .header("Content-Length")
+      .flatMap(_.toLongOption)
+      .fold(if asked.header("Transfer-Encoding").isEmpty then 0 else most)(_.min(most).toInt)
+
+  /** Does `work` while it holds room for `size` bytes, or refuses it when there is none. */
+  private def holding(size: Int)(work: => Either[Reply, Reply]): Either[Reply, Reply] =
+    val taken = size.min(options.room)
+    if room.tryAcquire(taken) then
+      try work
+      finally room.release(taken)
+    else Left(refused(Busy, "too much is being answered"))
 
   private def paramsOf(asked: Asked): Either[Reply, Params] =
     HttpQuestion.form(asked.query.getOrElse("")).toRight(refused(BadRequest, "bad address"))
 
   private def bodyOf(asked: Asked): Either[Reply, Params] =
-    val kind = asked.header("Content-Type").getOrElse("")
+    asked.header("Content-Type") match
+      case None if sizeOf(asked) == 0 => Right(Vector.empty)
+      case kind                       => formOf(asked, kind.getOrElse(""))
+
+  private def formOf(asked: Asked, kind: String): Either[Reply, Params] =
     val isForm = Forms.exists(kind.trim.toLowerCase.startsWith)
     for
       _ <- Either.cond(isForm, (), refused(OtherType, "a form is expected"))
@@ -95,12 +124,18 @@ final private[server] class Requests(
     yield params
 
   private def answered(params: Params): Reply =
-    try replyOf(workers.run(() => answers.answer(params)).fold(notDone(params, _), identity))
-    catch
-      // An error in the form of the API needs what the wiki tells of itself.
-      case NonFatal(error) =>
-        tell(error)
-        refused(BadGateway, "the wiki that has the pages did not answer")
+    workers.run(answers.answer(params, _)) match
+      case Right(answer) => replyOf(answer)
+      case Left(why)     =>
+        // An error in the form of the API needs what the wiki tells of itself, which may not come.
+        val written = FutureTask[ApiAnswer](() => notDone(params, why))
+        val thread = Thread.startVirtualThread(written)
+        try replyOf(written.get(RefusalWithin.toMillis, TimeUnit.MILLISECONDS))
+        catch
+          case NonFatal(error) =>
+            thread.interrupt()
+            tell(error)
+            refused(BadGateway, "the wiki that has the pages did not answer")
 
   private def notDone(params: Params, why: NotDone): ApiAnswer = why match
     case NotDone.TooMany =>
@@ -125,7 +160,13 @@ final private[server] class Requests(
     catch case NonFatal(_) => ()
 
   private def isOwn(host: Option[String]): Boolean =
-    host.exists(name => options.hosts(nameOf(name)))
+    host.exists(name => hosts(nameOf(name)))
+
+  /** Whether a browser says that a page of another site asks, which it does also where it sends no
+    * `Origin`, such as for a picture.
+    */
+  private def isOfOther(asked: Asked): Boolean =
+    options.origins != Origins.All && asked.header("Sec-Fetch-Site").exists(OfOthers)
 
   private def isAllowed(origin: String): Boolean =
     options.origins.allow(origin) || isSame(origin)
@@ -133,7 +174,9 @@ final private[server] class Requests(
   /** Whether `origin` is this server itself. */
   private def isSame(origin: String): Boolean =
     Try(URI(origin)).toOption.exists: from =>
-      from.getScheme == "http" && from.getPort == port && Option(from.getHost).exists(options.hosts)
+      from.getScheme == "http" && from.getPort == port && Option(from.getHost)
+        .map(nameOf)
+        .exists(hosts)
 
   /** What tells a browser that a page of `origin` may read the answer. */
   private def toOther(asked: Asked, origin: String): Vector[(String, String)] =
@@ -163,6 +206,13 @@ private[server] object Requests:
   private val OtherType = 415
   private val Misdirected = 421
   private val BadGateway = 502
+  private val Busy = 503
+
+  /** How long an error in the form of the API may take to be written. */
+  private val RefusalWithin = 2.seconds
+
+  private val NotThisSite = "pages of this site are not answered"
+  private val OfOthers = Set("cross-site", "same-site")
 
   private val Methods = "POST, GET, HEAD"
   private val Forms = Vector("application/x-www-form-urlencoded", "multipart/form-data")
@@ -180,6 +230,12 @@ private[server] object Requests:
   private def refused(status: Int, why: String): Reply =
     Reply(status, Vector("Content-Type" -> "text/plain; charset=utf-8"), s"$why\n")
 
-  /** A `Host` without its port. */
+  /** A `Host` without its port, or a name of the server's own, both in one form: `[::1]` for an
+    * address of six.
+    */
   private def nameOf(host: String): String =
-    if host.startsWith("[") then host.takeWhile(_ != ']') + "]" else host.takeWhile(_ != ':')
+    val name =
+      if host.startsWith("[") then host.takeWhile(_ != ']') + "]"
+      else if host.count(_ == ':') > 1 then s"[$host]"
+      else host.takeWhile(_ != ':')
+    name.toLowerCase(Locale.ROOT)

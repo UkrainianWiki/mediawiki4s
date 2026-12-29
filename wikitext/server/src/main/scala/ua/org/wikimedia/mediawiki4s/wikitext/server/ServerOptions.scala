@@ -19,6 +19,11 @@ import scala.concurrent.duration.FiniteDuration
   *   how many more may wait for that
   * @param within
   *   how long a request may take, its waiting included
+  * @param idle
+  *   how long a client may send and take nothing while a request or an answer is under way
+  * @param room
+  *   how many bytes of bodies are held at the same time; a request for which there is no room left
+  *   is refused
   */
 final case class ServerOptions(
     address: String,
@@ -27,7 +32,9 @@ final case class ServerOptions(
     origins: Origins,
     atOnce: Int,
     waiting: Int,
-    within: FiniteDuration
+    within: FiniteDuration,
+    idle: FiniteDuration,
+    room: Int
 )
 
 /** The sites whose pages a browser lets read the answers. */

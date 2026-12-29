@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.server
 
 import java.net.URI
+import java.util.Locale
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -31,6 +32,12 @@ object CommandLine:
 
   /** How long a page may take. */
   private val Within = 1.minute
+
+  /** How long a client may be silent. */
+  private val Idle = 30.seconds
+
+  /** How many bytes of requests are held at the same time. */
+  private val Room = 128 << 20
 
   private val Loopback = "127.0.0.1"
 
@@ -80,11 +87,18 @@ object CommandLine:
       )
       .orEmpty
       .validate("--allow-origin is a scheme and a host, without a path, or *")(_.forall(isOrigin))
-      .map(sites => if sites.contains("*") then Origins.All else Origins.Only(sites.toSet))
+      .map(sites =>
+        if sites.contains("*") then Origins.All else Origins.Only(sites.map(asSent).toSet)
+      )
 
   private def isOrigin(text: String): Boolean =
     text == "*" || Try(URI(text)).toOption.exists: site =>
       Option(site.getHost).isDefined && text == s"${site.getScheme}://${site.getRawAuthority}"
+
+  /** `site` as a browser writes it: in small letters, without the port that its scheme has. */
+  private def asSent(site: String): String =
+    val small = site.toLowerCase(Locale.ROOT)
+    if small.startsWith("https:") then small.stripSuffix(":443") else small.stripSuffix(":80")
 
   private val atOnce: Opts[Int] =
     Opts
@@ -106,7 +120,9 @@ object CommandLine:
         origins,
         atOnce,
         atOnce * WaitingForEach,
-        Within
+        Within,
+        Idle,
+        Room
       )
 
   private val command: Opts[Command] = (wiki, server, asksWiki).mapN(Command(_, _, _))

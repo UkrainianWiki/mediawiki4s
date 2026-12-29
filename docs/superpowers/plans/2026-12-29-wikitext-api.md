@@ -6,7 +6,7 @@
 
 **Architecture:** A module `wikitext/api` answers `action=parse` and `action=expandtemplates` as a function from parameters to JSON, without HTTP. An unpublished `wikitext/server` puts it behind the JDK's HTTP server, takes templates from the live wiki and passes other reads on to that wiki. The editor gets a preview that asks either address.
 
-**Tech Stack:** Scala 3, ujson, `mediawiki4s-apidocs` (the recorded parameters), `mediawiki4s-cache`, `com.sun.net.httpserver`, decline; Vue and TypeScript in the editor; Node 26 with MediaWiki's package `api-testing` for its tests.
+**Tech Stack:** Scala 3, ujson, `mediawiki4s-apidocs` (the recorded parameters), `mediawiki4s-cache`, Jetty 12.1 (first `com.sun.net.httpserver`), decline; Vue and TypeScript in the editor; Node 26 with MediaWiki's package `api-testing` for its tests.
 
 **Spec:** [the renderer's design](../specs/2026-12-26-wikitext-html-design.md), "An API like MediaWiki's". Who asks what: [the note](../../research/2026-12-29-wikitext-api-clients.md).
 

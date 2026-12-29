@@ -3,12 +3,15 @@ package ua.org.wikimedia.mediawiki4s.wikitext.server
 import java.net.BindException
 import java.time.Instant
 
+import scala.concurrent.duration.*
+
 import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
-import ua.org.wikimedia.mediawiki4s.wikitext.api.{LiveWiki, WikitextApi}
+import ua.org.wikimedia.mediawiki4s.wikitext.api.{ApiAnswer, LiveWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
-import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig, WikiError}
+import ua.org.wikimedia.mediawiki4s.{ApiError, HttpError, UserAgent, Wiki, WikiConfig}
 
 /** The command `wikitext-server`. */
 object Main:
@@ -35,26 +38,31 @@ object Main:
             ) // scalafix:ok DisableSyntax.println
             sys.exit(ExitStatus.Failed.code)
 
+  /** Somebody waits for each answer, so the wiki is not tried for long. */
+  private val Retry =
+    RetryPolicy(maxAttempts = 3, initialDelay = 1.second, maxDelay = 5.seconds, lagFloor = 1.second)
+
   /** Starts a server for the wiki of `command`, which is asked for nothing before the first
     * request.
     */
   def start(command: Command, failed: Throwable => Unit): ApiServer =
-    val wiki = LiveWiki(Wiki(command.wiki), Wiki(Commons))
-    val asked =
-      AskedWiki(WikiConfig.forHost(command.wiki).endpoint, DefaultSyncBackend(), UserAgent.fromEnv)
+    val backend = DefaultSyncBackend()
+    def wikiAt(host: String) = Wiki(WikiConfig.forHost(host).copy(retry = Retry), backend)
+    val wiki = LiveWiki(wikiAt(command.wiki), wikiAt(Commons))
+    val asked = AskedWiki(WikiConfig.forHost(command.wiki).endpoint, backend, UserAgent.fromEnv)
     val pages = new Answers:
       private lazy val api = WikitextApi(wiki, LuaModules(), Limits.Default, () => Instant.now())
-      export api.{answer, refusal}
+      export api.refusal
+      def answer(params: Vector[(String, String)], until: Deadline): ApiAnswer = api.answer(params)
     val answers = PassOn(asked, if command.asksWiki then AskWiki(asked, pages) else pages)
     ApiServer.start(answers, command.server, failed)
 
-  /** Tells a failure by its class, and the wiki's own errors by what they say: never by what was
-    * asked.
-    */
+  /** Tells a failure by its class and the code of the wiki, never by what was asked. */
   private def told(error: Throwable): Unit =
     val said = error match
-      case wiki: WikiError => s": ${wiki.getMessage}"
-      case _               => ""
+      case ApiError(code, _, _, _, _) => s": $code"
+      case HttpError(status, _, _)    => s": $status"
+      case _                          => ""
     Console.err.println(
       s"failed: ${error.getClass.getSimpleName}$said"
     ) // scalafix:ok DisableSyntax.println

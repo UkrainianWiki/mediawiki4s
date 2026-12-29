@@ -85,7 +85,10 @@ final class LiveWiki private (
       case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
       case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
       case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
-    savedPages(asked).collectFirst { case (_, Some(page)) => page }
+    val found = savedPages(asked)
+    // A module that reads the page finds the same text.
+    if !page.isInstanceOf[PageAsked.Revision] then texts.keep(answers(found))
+    found.collectFirst { case (_, Some(page)) => page }
 
   /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
     * not among them, with their own.

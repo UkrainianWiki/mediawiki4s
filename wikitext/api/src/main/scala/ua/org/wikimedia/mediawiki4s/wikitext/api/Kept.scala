@@ -5,9 +5,12 @@ import java.time.Instant
 import scala.collection.concurrent.TrieMap
 
 /** Answers of `ask` that are used again for [[LiveWiki.KeptFor]], by the time that `clock` tells;
-  * `ask` leaves out what it does not know. Two threads that need the same at once may both ask.
+  * `ask` leaves out what it does not know. No more than `most` are held. Two threads that need the
+  * same at once may both ask.
   */
-final private[api] class Kept[K, V](clock: () => Instant)(ask: Vector[K] => Map[K, V]):
+final private[api] class Kept[K, V](clock: () => Instant, most: Int = Kept.Most)(
+    ask: Vector[K] => Map[K, V]
+):
 
   private val known = TrieMap.empty[K, Kept.Told[V]]
 
@@ -42,8 +45,14 @@ final private[api] class Kept[K, V](clock: () => Instant)(ask: Vector[K] => Map[
   private def put(answers: Vector[(K, Option[V])], now: Instant): Unit =
     known.filterInPlace((_, value) => isFresh(value.at, now)): Unit
     known ++= answers.map((key, value) => key -> Kept.Told(now, value))
+    if known.size > most then
+      val byAge = known.view.mapValues(_.at).toVector.sortBy((_, at) => at)
+      byAge.take(byAge.size - most).foreach((key, _) => known.remove(key))
 
 private object Kept:
+
+  /** Far more than the templates of any page, and still little beside the pages themselves. */
+  val Most: Int = 20000
 
   /** `None` for what is not known. */
   final case class Told[V](at: Instant, value: Option[V])

@@ -32,6 +32,12 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     read(args*).server.origins shouldBe Origins.Only(sites.toSet)
     read("--wiki", "uk.wikipedia.org", "--allow-origin", "*").server.origins shouldBe Origins.All
 
+  it should "read a site as a browser writes it" in:
+    val sites = Vector("https://UK.wikipedia.org", "https://a.example.org:443", "http://b.org:80")
+    val args = "--wiki" +: "uk.wikipedia.org" +: sites.flatMap(Vector("--allow-origin", _))
+    read(args*).server.origins shouldBe
+      Origins.Only(Set("https://uk.wikipedia.org", "https://a.example.org", "http://b.org"))
+
   it should "add the names by which the server is called" in:
     val command =
       read("--wiki", "x.example.org", "--listen", "192.0.2.1", "--host", "Render.example")

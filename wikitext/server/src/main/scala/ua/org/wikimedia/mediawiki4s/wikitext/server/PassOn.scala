@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.server
 
+import scala.concurrent.duration.Deadline
+
 import ua.org.wikimedia.mediawiki4s.wikitext.api.ApiAnswer
 
 import HttpQuestion.Params
@@ -15,26 +17,38 @@ final private[server] class PassOn(wiki: AskedWiki, own: Answers) extends Answer
 
   export own.refusal
 
-  def answer(params: Params): ApiAnswer =
+  def answer(params: Params, until: Deadline): ApiAnswer =
     if !Passed.last(params, "action").exists(Reads) || !Passed.isJson(params) then
-      own.answer(params)
+      own.answer(params, until)
     else
-      Passed.secret(params) match
-        case Some(name) =>
-          refusal(params, Passed.Unsupported, s"$name is not supported here: nobody logs in.")
-        case None => read(params)
+      whyNot(params) match
+        case Some(why) => refusal(params, Passed.Unsupported, why)
+        case None      => read(params, until)
 
-  private def read(params: Params): ApiAnswer =
+  /** Why the wiki may not be sent `params`. */
+  private def whyNot(params: Params): Option[String] =
+    Passed
+      .secret(params)
+      .map(name => s"$name is not supported here: nobody logs in.")
+      .orElse:
+        Option.when(!Passed.hasPlainNames(params)):
+          "Names of parameters are of letters, digits, _ and - here."
+      .orElse:
+        val metas = Passed.values(Passed.last(params, "meta").getOrElse(""))
+        Option.when(metas.contains(GlobalUser) && !params.exists((name, _) => WhoseGlobal(name))):
+          s"$GlobalUser is not supported here without guiuser: nobody logs in."
+
+  private def read(params: Params, until: Deadline): ApiAnswer =
     val metas = Passed.values(Passed.last(params, "meta").getOrElse(""))
     val (here, there) = metas.partition(OfUser.contains)
-    if here.isEmpty then wiki.answer(params)
+    if here.isEmpty then wiki.answer(params, until)
     else
       val rest = params.flatMap: (name, value) =>
         if name == "meta" then Option.when(there.nonEmpty)(name -> there.mkString("|"))
         else Option.unless(here.exists(OfUser(_)(name)))(name -> value)
       val isNew = Passed.last(params, "formatversion").exists(NewVersions)
       val answered =
-        if rest.exists((name, _) => Asking(name)) then wiki.answer(rest)
+        if rest.exists((name, _) => Asking(name)) then wiki.answer(rest, until)
         else ApiAnswer(ujson.Obj("batchcomplete" -> flag(isNew)), None, Vector.empty)
       if answered.errorCode.isEmpty then
         val query = answered.json.value.getOrElseUpdate("query", ujson.Obj())
@@ -54,7 +68,25 @@ private[server] object PassOn:
     Map(UserInfo -> Set("uiprop", "uiattachedwiki"), Tokens -> Set("type"))
 
   /** Parameters each of which asks a wiki for something. */
-  private val Asking = Set("meta", "list", "prop", "generator", "titles", "pageids", "revids")
+  private val Asking = Set(
+    "meta",
+    "list",
+    "prop",
+    "generator",
+    "titles",
+    "pageids",
+    "revids",
+    "assert",
+    "assertuser"
+  )
+
+  /** Tells of the reader, the server's address among it, unless it is told of whom. */
+  private val GlobalUser = "globaluserinfo"
+  private val WhoseGlobal = Set("guiuser", "guiid")
+
+  /** MediaWiki's own types of tokens. */
+  private val TokenTypes =
+    Vector("createaccount", "csrf", "login", "patrol", "rollback", "userrights", "watch")
 
   private val NewVersions = Set("2", "latest")
 
@@ -71,4 +103,5 @@ private[server] object PassOn:
   /** The token of everybody who is not logged in, with which nothing can be done here. */
   private def tokens(params: Params): ujson.Obj =
     val types = Passed.values(Passed.last(params, "type").getOrElse("csrf"))
-    ujson.Obj.from(types.map(name => s"${name}token" -> ujson.Str("+\\")))
+    val known = if types.contains("*") then TokenTypes else types.filter(TokenTypes.contains)
+    ujson.Obj.from(known.map(name => s"${name}token" -> ujson.Str("+\\")))

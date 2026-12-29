@@ -21,6 +21,15 @@ private[server] object Passed:
   def secret(params: Params): Option[String] =
     params.collectFirst { case (name, _) if ApiRequest.isSecret(name) => name }
 
+  /** Whether PHP reads every name as it stands here. It drops spaces before a name, cuts it at a
+    * NUL and changes others, so that a wiki would find a parameter that was not seen here.
+    */
+  def hasPlainNames(params: Params): Boolean =
+    params.forall((name, _) => name.nonEmpty && name.forall(isPlain))
+
+  private def isPlain(char: Char): Boolean =
+    char < '\u0080' && char.isLetterOrDigit || char == '_' || char == '-'
+
   private val Separator = "\u001f"
 
   /** The values of a parameter that takes several. */

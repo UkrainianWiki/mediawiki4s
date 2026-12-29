@@ -3,19 +3,20 @@ package ua.org.wikimedia.mediawiki4s.wikitext.server
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
-import java.net.{Socket, URI}
+import java.net.{BindException, Socket, URI}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.{CompletableFuture, CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.concurrent.duration.*
+import scala.jdk.DurationConverters.*
 import scala.jdk.OptionConverters.*
 import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.wikitext.api.{ApiAnswer, CasesWiki}
+import ua.org.wikimedia.mediawiki4s.wikitext.api.{ApiAnswer, CasesWiki, WikitextApi}
 
 class ApiServerSpec extends AnyFlatSpec with Matchers:
 
@@ -67,6 +68,53 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
       statusOf(server, "example.org") shouldBe 421
       statusOf(server, s"example.org:${server.address.getPort}") shouldBe 421
       statusOf(server, s"localhost:${server.address.getPort}") shouldBe 200
+
+  it should "read its own name in any case" in:
+    served(): server =>
+      statusOf(server, "LOCALHOST") shouldBe 200
+
+  it should "answer by an address of six" in:
+    served(_.copy(address = "::1", hosts = Set("::1"))): server =>
+      server.address.getHost shouldBe "[::1]"
+      sent(asked(server, "format=json")).statusCode shouldBe 200
+
+  it should "take an address as it is typed, with bars, letters and percent signs" in:
+    served(): server =>
+      val query = "action=expandtemplates&format=json&formatversion=2&prop=wikitext|categories" +
+        "&text={{lc:КИЇВ}} 100%".replace(" ", "+")
+      val answer = raw(server, s"GET ${server.address.getPath}?$query HTTP/1.1", "localhost")
+      answer should startWith("HTTP/1.1 200")
+      answer should include("київ 100%")
+
+  it should "go on answering while many bodies do not come to their end" in:
+    served(): server =>
+      val held = Vector.fill(100)(Socket("127.0.0.1", server.address.getPort))
+      try
+        held.foreach: socket =>
+          val begun = s"POST ${server.address.getPath} HTTP/1.1\r\nHost: localhost\r\n" +
+            "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 100\r\n\r\nabc"
+          socket.getOutputStream.write(begun.getBytes(UTF_8))
+        sent(asked(server, "format=json").timeout(10.seconds.toJava)).statusCode shouldBe 200
+      finally held.foreach(_.close())
+
+  it should "take a POST without a body, its parameters in the address" in:
+    served(): server =>
+      val bare = asked(server, "action=parse&format=json&page=No+such+page")
+        .POST(BodyPublishers.noBody())
+      header(sent(bare), "MediaWiki-API-Error") shouldBe Some("missingtitle")
+
+  it should "refuse a page of another site that a browser tells by its other header" in:
+    val site = "https://wiki.example.org"
+    served(_.copy(origins = Origins.Only(Set(site)))): server =>
+      def from(where: String) = asked(server, Bold).header("Sec-Fetch-Site", where)
+      sent(from("cross-site")).statusCode shouldBe 403
+      sent(from("same-site")).statusCode shouldBe 403
+      sent(from("none")).statusCode shouldBe 200
+      sent(from("same-origin")).statusCode shouldBe 200
+      sent(from("cross-site").header("Origin", site)).statusCode shouldBe 200
+      sent(asked(server, Bold).header("Origin", "null")).statusCode shouldBe 403
+    served(_.copy(origins = Origins.All)): server =>
+      sent(asked(server, Bold).header("Sec-Fetch-Site", "cross-site")).statusCode shouldBe 200
 
   it should "answer the pages of the sites that are allowed, and no others" in:
     val site = "https://wiki.example.org"
@@ -166,24 +214,62 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
 
   it should "tell that the wiki is not there when not even an error can be written" in:
     val gone = new Answers:
-      def answer(params: Vector[(String, String)]) = throw IllegalStateException("ExampleUser")
-      def refusal(params: Vector[(String, String)], code: String, text: String) = answer(params)
+      def answer(params: Vector[(String, String)], until: Deadline) =
+        throw IllegalStateException("ExampleUser")
+      def refusal(params: Vector[(String, String)], code: String, text: String) =
+        throw IllegalStateException("ExampleUser")
     served(identity, gone): server =>
       val answer = sent(asked(server, "action=parse"))
       answer.statusCode shouldBe 502
       answer.body should not include "ExampleUser"
 
+  it should "let an answer take longer than a client may be silent" in:
+    val slow = answering(_ => Thread.sleep(600))
+    served(_.copy(idle = 200.millis), slow): server =>
+      sent(asked(server, "format=json")).statusCode shouldBe 200
+
+  it should "refuse a body for which there is no room, until another is answered" in:
+    val begun = CountDownLatch(1)
+    val goOn = CountDownLatch(1)
+    val slow = answering: _ =>
+      begun.countDown()
+      goOn.await()
+    def post(server: ApiServer) = asked(server, "")
+      .header("Content-Type", "application/x-www-form-urlencoded")
+      .POST(BodyPublishers.ofString("a=12345678"))
+    served(_.copy(room = 15), slow): server =>
+      val first = client.sendAsync(post(server).build(), BodyHandlers.ofString)
+      begun.await()
+      sent(post(server)).statusCode shouldBe 503
+      goOn.countDown()
+      first.get(10, TimeUnit.SECONDS).statusCode shouldBe 200
+      sent(post(server)).statusCode shouldBe 200
+
+  it should "not wait for a wiki that does not come to tell even an error" in:
+    val silent = new Answers:
+      def answer(params: Vector[(String, String)], until: Deadline) =
+        throw IllegalStateException("ExampleUser")
+      def refusal(params: Vector[(String, String)], code: String, text: String) =
+        CountDownLatch(1).await()
+        api.refusal(params, code, text)
+    served(identity, silent): server =>
+      sent(asked(server, "action=parse").timeout(10.seconds.toJava)).statusCode shouldBe 502
+
+  it should "tell that a port is taken" in:
+    served(): server =>
+      a[BindException] should be thrownBy
+        served(_.copy(port = server.address.getPort))(_ => fail("two on one port"))
+
 private object ApiServerSpec:
 
-  private val api = CasesWiki.api
+  val api: WikitextApi = CasesWiki.api
 
-  val Whole: Answers = new Answers:
-    export api.{answer, refusal}
+  val Whole: Answers = RecordedWiki.ofApi(api)
 
   /** Does `first`, then answers with an empty object. */
   def answering(first: Vector[(String, String)] => Unit): Answers = new Answers:
     export api.refusal
-    def answer(params: Vector[(String, String)]): ApiAnswer =
+    def answer(params: Vector[(String, String)], until: Deadline): ApiAnswer =
       first(params)
       ApiAnswer(ujson.Obj(), None, Vector.empty)
 
@@ -194,7 +280,9 @@ private object ApiServerSpec:
     origins = Origins.Only(Set.empty),
     atOnce = 2,
     waiting = 4,
-    within = 1.minute
+    within = 1.minute,
+    idle = 30.seconds,
+    room = 64 << 20
   )
 
   def served(
@@ -209,8 +297,11 @@ private object ApiServerSpec:
   /** The status for a request with the `Host` that is given, which the JDK's client does not send.
     */
   def statusOf(server: ApiServer, host: String): Int =
+    raw(server, s"GET ${server.address.getPath}?format=json HTTP/1.1", host).split(' ')(1).toInt
+
+  /** The whole answer to a request whose first line is `line`, sent as it is. */
+  def raw(server: ApiServer, line: String, host: String): String =
     Using.resource(Socket("127.0.0.1", server.address.getPort)): socket =>
-      val request = s"GET ${server.address.getPath}?format=json HTTP/1.1\r\nHost: $host\r\n" +
-        "Connection: close\r\n\r\n"
+      val request = s"$line\r\nHost: $host\r\nConnection: close\r\n\r\n"
       socket.getOutputStream.write(request.getBytes(UTF_8))
-      String(socket.getInputStream.readAllBytes(), UTF_8).split(' ')(1).toInt
+      String(socket.getInputStream.readAllBytes(), UTF_8)

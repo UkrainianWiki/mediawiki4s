@@ -356,7 +356,7 @@ java -jar wikitext/server/target/mediawiki4s-wikitext-server.jar --wiki uk.wikip
 curl 'http://127.0.0.1:8100/w/api.php?action=expandtemplates&format=json&prop=wikitext&text=%7B%7Blc:ABC%7D%7D'
 ```
 
-It listens for this computer alone unless `--listen` says otherwise, makes the pages itself with the templates of the wiki, and passes `action=query` and `action=paraminfo` on to the wiki without anything about who asks. Pages of other sites may ask it only when `--allow-origin` names them. `--ask-wiki` gives the wiki's own answer where a page cannot be made whole here. An address must have its special characters encoded, `|` as `%7C` too.
+It listens for this computer alone unless `--listen` says otherwise, makes the pages itself with the templates of the wiki, and passes `action=query` and `action=paraminfo` on to the wiki without anything about who asks. A page of another site that a browser shows may ask it only when `--allow-origin` names that site. `--ask-wiki` gives the wiki's own answer where a page cannot be made whole here.
 
 ## Page views
 

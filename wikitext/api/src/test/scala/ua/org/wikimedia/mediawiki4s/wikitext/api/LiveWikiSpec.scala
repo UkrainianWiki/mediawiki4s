@@ -124,6 +124,18 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
     asked.isWhole()
 
+  it should "show a module the text of a page that a request named, not an older one" in:
+    val asked = Asked(
+      textsOf("Example")(page(101, 0, "Example", "old")),
+      textsOf("Example")(page(101, 0, "Example", "new"))
+    )
+    val title = PageTitle("Example")
+    asked.live.source.pages(Vector(title)): Unit
+    asked.live.saved(PageAsked.Title(title)): Unit
+    asked.live.source.pages(Vector(title)) shouldBe
+      Map(title -> PageAnswer.Found("new", Some(RevisionId(7101))))
+    asked.isWhole()
+
 private object LiveWikiSpec:
 
   val Start: Instant = Instant.parse("2026-01-01T00:00:00Z")

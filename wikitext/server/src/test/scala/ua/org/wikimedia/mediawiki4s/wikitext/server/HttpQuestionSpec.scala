@@ -11,7 +11,20 @@ class HttpQuestionSpec extends AnyFlatSpec with Matchers:
     HttpQuestion.form("b=%D0%90+1&a=&c&b=2%2B") shouldBe
       Some(Vector("b" -> "А 1", "a" -> "", "c" -> "", "b" -> "2+"))
     HttpQuestion.form("") shouldBe Some(Vector.empty)
-    HttpQuestion.form("a=%zz") shouldBe None
+
+  it should "keep a percent sign that stands for itself, as PHP does" in:
+    HttpQuestion.form("a=100%&b=%zz%4&c=%25%D0%90") shouldBe
+      Some(Vector("a" -> "100%", "b" -> "%zz%4", "c" -> "%А"))
+
+  it should "be read with letters that are not encoded" in:
+    HttpQuestion.form("a=Київ|Львів") shouldBe Some(Vector("a" -> "Київ|Львів"))
+
+  it should "not be read when it has more parameters than PHP takes" in:
+    HttpQuestion.form(Vector.fill(1000)("a").mkString("&")).map(_.size) shouldBe Some(1000)
+    HttpQuestion.form(Vector.fill(1001)("a").mkString("&")) shouldBe None
+    val part = "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nb\r\n"
+    several("x", part * 1000 + "--x--").map(_.size) shouldBe Some(1000)
+    several("x", part * 1001 + "--x--") shouldBe None
 
   private def several(boundary: String, text: String) =
     HttpQuestion.body(s"multipart/form-data; boundary=$boundary", text.getBytes(UTF_8))
@@ -38,6 +51,15 @@ class HttpQuestionSpec extends AnyFlatSpec with Matchers:
     several("x", "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nb") shouldBe None
     several("x", "--x\r\nContent-Type: text/plain\r\n\r\nb\r\n--x--") shouldBe None
     several("x", "") shouldBe None
+
+  it should "leave out files, which are no parameters" in:
+    val file =
+      "--x\r\nContent-Disposition: form-data; name=\"text\"; filename=\"a.txt\"\r\n\r\nb\r\n"
+    several(
+      "x",
+      file + "--x\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nc\r\n--x--"
+    ) shouldBe
+      Some(Vector("a" -> "c"))
 
   "A body" should "not be read when it is of another type" in:
     HttpQuestion.body("application/json", "{}".getBytes(UTF_8)) shouldBe None
