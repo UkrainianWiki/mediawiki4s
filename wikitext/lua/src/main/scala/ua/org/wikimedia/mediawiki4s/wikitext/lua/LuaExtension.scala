@@ -41,11 +41,20 @@ private[mediawiki4s] object LuaExtension:
   /** The functions of `mw_interface`, and what `setupInterface` gets. */
   final case class Functions(all: Vector[(String, Vector[Php] => Vector[Php])], options: Php)
 
+  /** What [[Calls.stop]] throws. */
+  private[lua] final class Stopped(val key: String, val values: Seq[String])
+      extends RuntimeException(key, None.orNull, false, false)
+
   /** What a function may do beside giving values. */
   trait Calls:
 
     /** Ends the function with an error of Lua, which a module can catch. */
     def fail(message: String): Nothing
+
+    /** Ends the module with the notice `key`, which none can catch: a `ScribuntoException`. The
+      * first value of such a notice is a place, which is not known; `values` come after it.
+      */
+    def stop(key: String, values: String*): Nothing
 
     /** Counts the work of `count` steps. */
     def steps(count: Long): Unit

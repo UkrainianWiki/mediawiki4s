@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{EntityId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{CategoryLink, Span, WikiSyntax, Wikitext}
 
@@ -48,6 +48,8 @@ final case class Tag(
   * @param readsItself
   *   whether a module read the page's own text as the source has it, which is not among `pages`, as
   *   MediaWiki does not count it among the page's templates
+  * @param entities
+  *   what the page took of Wikidata
   */
 final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
@@ -57,8 +59,19 @@ final case class Used(
     readsTime: Boolean,
     tables: Map[TitleText, Option[RevisionId]],
     missingTables: Set[TitleText],
-    readsItself: Boolean
+    readsItself: Boolean,
+    entities: Set[EntityUse]
 )
+
+/** What a page took of an item or a property of Wikidata, as Wikibase records it.
+  *
+  * @param aspect
+  *   `L.uk` the label in Ukrainian, `D.uk` the description, `C.P31` the statements of a property,
+  *   `CQR.P31` those with their qualifiers or references, `S` the links to other wikis, `T` the
+  *   link to this one, `O` anything else, as whether it is there, and `X` all; without a language
+  *   or a property, all of them
+  */
+final case class EntityUse(entity: EntityId, aspect: String)
 
 /** An outermost call or parameter of a page: `call` where it stands in the page, `result` where the
   * text that it gave stands in [[Expansion.marked]]. One that is not `isExpanded` stands there as

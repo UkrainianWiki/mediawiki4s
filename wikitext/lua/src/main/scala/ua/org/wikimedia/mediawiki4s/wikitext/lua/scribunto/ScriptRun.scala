@@ -77,9 +77,10 @@ private[lua] final class ScriptRun(
           host.frames.within(caller.child(Some(title), arguments)):
             result(name, chunk.fold(throw _, run(machine, host, _, name)))
     catch
-      case error: LuaError           => failed(messageOf(error.value))
-      case error: LuaError.InHandler => failed(told(error.getMessage))
-      case stopped: Meter.Stopped    => ended(stopped.limit)
+      case error: LuaError             => failed(messageOf(error.value))
+      case error: LuaError.InHandler   => failed(told(error.getMessage))
+      case error: LuaExtension.Stopped => failed(notice(error.key, error.values*))
+      case stopped: Meter.Stopped      => ended(stopped.limit)
 
   def withoutFunction: String = failed(notice("scribunto-common-nofunction"))
 

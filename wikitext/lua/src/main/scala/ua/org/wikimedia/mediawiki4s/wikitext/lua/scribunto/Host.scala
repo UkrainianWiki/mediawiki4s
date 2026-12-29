@@ -4,7 +4,7 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.{Calls, Library, OnPage}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.{Calls, Library, OnPage, Stopped}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.*
 
@@ -202,6 +202,7 @@ private[lua] final class Host(
   /** Made when it is first needed, while the files are loaded. */
   private lazy val calls: Calls = new Calls:
     def fail(message: String): Nothing = exchange.fail(message)
+    def stop(key: String, values: String*): Nothing = throw Stopped(key, values)
     def steps(count: Long): Unit = machine.meter.steps(count)
     def json(text: String): Option[Php] =
       val source = LuaString.of(text)

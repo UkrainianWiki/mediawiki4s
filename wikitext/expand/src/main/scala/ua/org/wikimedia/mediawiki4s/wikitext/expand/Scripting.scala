@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.Instant
 
+import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
@@ -80,6 +81,9 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
 
   /** The JSON of the table `title` of Commons, `None` when there is none. */
   def data(title: TitleText): Option[String] = run.pages.data(title)
+
+  /** Keeps that the page took `aspect` of `entity`, as [[EntityUse]] has it. */
+  def uses(entity: EntityId, aspect: String): Unit = run.pages.uses(EntityUse(entity, aspect))
 
   /** Counts a question that costs a wiki much, and tells whether it may be asked. */
   def expensive(): Boolean = run.mayAsk()

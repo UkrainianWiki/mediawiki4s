@@ -41,6 +41,16 @@ class LuaExtensionSpec extends AnyFlatSpec with Matchers:
     shown(caught) shouldBe "false it is so"
   }
 
+  it should "stop a module with a notice that no module can catch" in {
+    val stopped = shown("pcall(mw.example.stops) return 'went past'")
+    stopped should include("scribunto-error")
+    stopped should include("so it is")
+    stopped should not include "went past"
+    val both =
+      expand("mw.example.count() return pcall(mw.example.stops)", LuaModules().having(Example))
+    both.text should include("so it is")
+  }
+
   it should "read JSON" in {
     shown("return mw.example.json('[5,6]')[1]") shouldBe "6"
     shown("return tostring(mw.example.json('[5'))") shouldBe "nil"
@@ -122,6 +132,7 @@ private object LuaExtensionSpec:
               "list" -> (_ => Vector(Letters)),
               "two" -> (_ => Vector(Php.Null, Php.Whole(2))),
               "fails" -> (_ => calls.fail("it is so")),
+              "stops" -> (_ => calls.stop("scribunto-lua-error", "so it is")),
               "json" -> json(calls),
               "count" -> (_ => Vector(Php.Whole(counted.incrementAndGet()))),
               "works" -> works(calls)
