@@ -39,14 +39,17 @@ object Main:
       Files.write(Path.of(out), counted(Path.of(dumps), Path.of(siteInfo), files).asJava): Unit
     case _ =>
       System.err.println(
-        "usage: answers {folder} | count {folder of dumps} {siteinfo} {out}"
+        "usage: answers {folder} | count {folder of dumps} {siteinfo} {out} [{folder of pages}]"
       ) // scalafix:ok DisableSyntax.println
       sys.exit(Usage)
 
   /** The count of the run in `folder`. */
   def counted(folder: Path, siteInfo: Path): Vector[String] =
     val status = ujson.read(Files.readString(folder.resolve("dumpstatus.json")))
-    val names = status("jobs")("articlesdump")("files").obj.keys.toVector.sorted
+    val job = status("jobs")("articlesdump")
+    val state = job("status").str
+    require(state == "done", s"the job articlesdump of this run is not done: $state")
+    val names = job("files").obj.keys.toVector.sorted
     counted(folder, siteInfo, names.map(folder.resolve))
 
   /** The count by the tables in `folder` and the pages of `files`. */

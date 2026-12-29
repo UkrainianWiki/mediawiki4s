@@ -32,27 +32,36 @@ class MarkupCountSpec extends AnyFlatSpec with Matchers:
   private def line(kind: String, name: String, own: Long, all: Long, scans: Long = 0) =
     NameCount(UsedName(kind, name), own, all, scans)
 
-  /** 1 and 2 are articles, 3 a redirect, 4 a talk page. */
+  /** 1 and 2 are articles, each in a file of its own, 3 a redirect, 4 a talk page. */
   private def small(threads: Int): Counted = count(
     threads,
-    templateLinks((1, 11, 0), (1, 12, 0), (2, 13, 0), (2, 11, 0), (2, 99, 0), (4, 14, 1)),
+    templateLinks(
+      (1, 11, 0),
+      (1, 12, 0),
+      (2, 13, 0),
+      (2, 11, 0),
+      (2, 99, 0),
+      (4, 14, 1),
+      (4, 98, 1)
+    ),
     linkTargets(
       (11, 10, "Перший"),
       (12, 10, "Другий_шаблон"),
       (13, 10, "Старий"),
       (14, 10, "Лише_в_обговоренні"),
       (15, 0, "Стаття"),
+      (98, 10, "Нема_в_обговоренні"),
       (99, 10, "Нема")
     )
   )(
     page(1, "Стаття", "{{Перший}} {{Другий шаблон}} {{НР:A}} <!-- {{ВР:a}} --> __NOTOC__"),
-    page(2, "Друга", "{{Старий}} <nowiki>{{НР:A}}</nowiki>"),
     redirect(3, "Третя", "Стаття"),
     page(4, "Обговорення:Стаття", "{{Лише в обговоренні}} <poem>x</poem>"),
     page(5, "Шаблон:Перший", "{{lc:A}}<noinclude>{{uc:a}}</noinclude>"),
     page(6, "Шаблон:Другий шаблон", "<includeonly>{{#якщо:x|<ref>y</ref>}}</includeonly>"),
     redirect(7, "Шаблон:Старий", "Шаблон:Перший"),
-    page(8, "Шаблон:Лише в обговоренні", "<poem>x</poem>")
+    page(8, "Шаблон:Лише в обговоренні", "<poem>x</poem>"),
+    page(2, "Друга", "{{Старий}} <nowiki>{{НР:A}}</nowiki>")
   )
 
   private val expected = Vector(
@@ -84,8 +93,8 @@ class MarkupCountSpec extends AnyFlatSpec with Matchers:
       linkTargets((21, 250, "Книга.djvu/1"), (22, 250, "Книга.djvu/2"), (23, 10, "Перший"))
     )(
       page(1, "Книга", "<poem/>"),
-      page(21, "Сторінка:Книга.djvu/1", "<noinclude><ref/></noinclude>{{lc:A}}"),
-      page(22, "Сторінка:Книга.djvu/2", "{{lc:A}}"),
+      scan(21, "Сторінка:Книга.djvu/1", "<noinclude><ref/></noinclude>{{lc:A}}"),
+      scan(22, "Сторінка:Книга.djvu/2", "{{lc:A}}"),
       page(23, "Індекс:Книга.djvu", "{{uc:a}}")
     )
     counted.pages shouldBe 1
@@ -106,6 +115,22 @@ class MarkupCountSpec extends AnyFlatSpec with Matchers:
       page(1, "Стаття", "{{#invoke:A|b}}"),
       module(2, "Модуль:A", "return mw.wikibase.getEntity(), '{{lc:A}}'")
     ).names shouldBe Vector(line("library", "mw.wikibase", own = 0, all = 1))
+  }
+
+  "A run of the dumps" should "be refused while its pages are not all there" in {
+    val folder = Files.createTempDirectory("made-run")
+    val status = folder.resolve("dumpstatus.json")
+    Files.writeString(
+      status,
+      """{"jobs":{"articlesdump":{"status":"in-progress","files":{"a.xml.bz2":{}}}}}"""
+    )
+    try
+      the[IllegalArgumentException] thrownBy
+        Main.counted(folder, folder.resolve("none.json")) should have message
+        "requirement failed: the job articlesdump of this run is not done: in-progress"
+    finally
+      Files.delete(status)
+      Files.delete(folder)
   }
 
   "Its lines" should "have the wiki, the numbers and a line for each name" in {

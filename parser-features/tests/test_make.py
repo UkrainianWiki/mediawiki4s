@@ -348,6 +348,11 @@ class Documents(unittest.TestCase):
         self.assertEqual(make.short(found["mw.x"]), "partly 4/6, **silent**")
         self.assertEqual(found["mw.y"]["problems"], ["NoLuaLibrary:mw.y"])
 
+    def test_a_name_that_only_scans_have_is_not_used_on_the_wiki(self):
+        counts = {"a": {"names": {("call", "x"): {"all": 0, "scans": 5}}},
+                  "b": {"names": {("call", "x"): {"all": 1, "scans": 0}}}}
+        self.assertEqual(make.used_on({"kind": "call", "name": "x"}, counts), "1")
+
     def test_a_wiki_that_is_still_to_be_counted_is_told(self):
         left = make.to_come({"a": "Wikipedias", "b": "Wikisources"}, {"a": {}})
         self.assertIn("1 of 2", left)

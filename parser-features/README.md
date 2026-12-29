@@ -20,6 +20,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
+| `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
 | `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
 
 ## Making it again
@@ -51,7 +52,7 @@ python3 -I parser-features/make.py
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
 
 **The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The English Wikipedia (7.3 million pages) took 36 minutes and 3.4 GB of memory
-on 12 threads, beside other work, the 29 others from 8 seconds to 13 minutes; the English Wiktionary took the most memory, 7.3 GB. Remove the wiki's older file: `make.py` refuses two counts of one wiki.
+on 12 threads, beside other work, the 29 others from 8 seconds to 13 minutes; the English Wiktionary took the most memory, 7.3 GB. A wiki's pages may come from another export of the same day instead: a fourth argument names the folder of its files (so was the Ukrainian Wikipedia counted, from the content export of 2026-12-01). Remove the wiki's older file: `make.py` refuses two counts of one wiki.
 
 ```bash
 sbt "wikitextTools/run count {dumps}/{wiki}/{date} parser-features/siteinfo/{wiki}.json parser-features/use/{wiki}-{date}.tsv"

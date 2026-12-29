@@ -70,7 +70,8 @@ def is_noticeable_on(count, key):
 
 def needed(counts, kept, shown):
     """What each wiki shows that the others do not: the names noticeable there alone (`only`),
-    those ranked much higher there (`high`), and whether it stays. The wikis are tried one at a
+    those ranked much higher there (`high`), and whether it stays; and which redundant wikis have a
+    name of `only` too, on no smaller share than `ELSEWHERE` (`also`). The wikis are tried one at a
     time, the largest first, each against those still in. Those of `kept` and `shown` always stay:
     our own tools work there, or their language shows something (`shown_by_language`)."""
     places = {wiki: {key: place for place, key in enumerate(ranked({wiki: count}, [
@@ -88,6 +89,12 @@ def needed(counts, kept, shown):
         if not stays:
             still_in.remove(wiki)
         found[wiki] = {"only": only, "high": high, "stays": stays}
+    redundant = [wiki for wiki in counts if wiki not in still_in]
+    for wiki, place in found.items():
+        have = {key[1]: [other for other in redundant if other != wiki and
+                         (largest({other: counts[other]}, key) or (0,))[0] >= ELSEWHERE]
+                for key in place["only"]}
+        place["also"] = {name: others for name, others in have.items() if others}
     return found
 
 

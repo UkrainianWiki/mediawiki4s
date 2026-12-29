@@ -384,8 +384,9 @@ def to_come(wikis, counts):
 
 def why_counted(places, counts):
     """What each wiki shows that the others do not, by the rule of `use.needed`."""
-    def names(keys):
-        return ", ".join(code(name) for _, name in keys) or "–"
+    def names(keys, also=()):
+        return ", ".join(code(name) + (f" (also {', '.join(also[name])})" if name in also else "")
+                         for _, name in keys) or "–"
 
     def verdict(place):
         if place["kept"]:
@@ -401,16 +402,17 @@ def why_counted(places, counts):
         "Each wiki was chosen for a reason, written before its count. It earns its place by a name "
         f"that is **noticeable there alone** (on at least {use.NOTICEABLE_SHARE:.0%} of "
         f"its pages and {use.NOTICEABLE_PAGES} of them, and on under "
-        f"{use.percent(use.ELSEWHERE)} of any other's), by one that is **much higher there** "
+        f"{use.percent(use.ELSEWHERE)} of any other wiki's that is still in), by one that is **much higher there** "
         f"(among its {use.HIGH_THERE} most used and among the {use.HIGH_ELSEWHERE} most used of no "
-        "other), or by its language, when MediaWiki answers the case that stands for the reason as "
+        "other still in), or by its language, when MediaWiki answers the case that stands for the reason as "
         "in no other language here. The wikis are tried one at a time, the largest first, each "
         "against those still in: of two that show the same the smaller stays. So a redundant wiki "
-        "is one whose names the others show as well, not one that nobody needs.",
+        "is one whose names the others show as well, not one that nobody needs, and a name may be on "
+        "redundant wikis too (\"also\").",
         f"By this rule {leaves} of {len(places)} are redundant and can be left out of the next "
         "count.",
         table(["Wiki", "Why it was chosen", "Noticeable there alone", "Much higher there", ""], [
-            [wiki, places[wiki]["reason"], names(places[wiki]["only"]),
+            [wiki, places[wiki]["reason"], names(places[wiki]["only"], places[wiki]["also"]),
              names(places[wiki]["high"]), verdict(places[wiki])]
             for wiki in counts]),
     ]
@@ -424,7 +426,7 @@ def hardly_used(rows, counts):
 
 
 def used_on(row, counts):
-    number = sum(1 for count in counts.values() if key_of(row) in count["names"])
+    number = sum(1 for count in counts.values() if count["names"].get(key_of(row), {"all": 0})["all"])
     return str(number) if number else "–"
 
 
@@ -434,14 +436,43 @@ def how_counted(wikis, counts):
         f"How much the names are used is counted over whole dumps, of the run {dates}: every page "
         "of a wiki's content namespaces that is no redirect. " + to_come(wikis, counts),
         "A page uses a name when its own text has it, or the text of a template or module that it "
-        "transcludes, which the wiki's table `templatelinks` tells. So a share is **the most that "
-        "can be**: a template may never reach the branch in which the name stands. It is too low "
-        "for a name that a template or a module puts together. Of a module's text the names count "
-        "that stand there as plain strings, and the libraries of extensions (`mw.wikibase`).",
-        "On a Wikisource the works are counted and not their scanned pages; a work uses what the "
-        "scans have that it shows.",
+        "transcludes, which the wiki's table `templatelinks` tells. **A share can be too high**: a "
+        "template may never reach the branch in which the name stands. **It can be too low**: a "
+        "template or a module may put a name together. Of a module's text only the names count "
+        "that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and "
+        "the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does "
+        "not. Nor does a name inside a tag that holds no wikitext for us (`<gallery>`).",
+        "On a Wikisource the works, authors and other content pages are counted and not the "
+        "scanned pages; a work uses what the scans have that it shows.",
+        lacking(counts),
         "Each share stands with its number of pages and its wiki, and it is the largest of any "
         "wiki of the project. Shares are never added up.",
+    ]
+
+
+def lacking(counts):
+    """The templates and modules that the files do not have, where they are many."""
+    most = sorted(counts, key=lambda wiki: -counts[wiki]["lacking"])[:MOST_USED]
+    told = ", ".join(f"{wiki} {counts[wiki]['lacking']:,}" for wiki in most)
+    return ("What a page transcludes but the files of pages do not have adds nothing: templates "
+            "that were deleted or never written, and modules that a page only looked for. The most "
+            f"such links are on {told}.")
+
+
+def checked(rows):
+    """How our counts stand beside MediaWiki's own, by the rows of checked.tsv."""
+    names = list(dict.fromkeys(name for _, name, *_ in rows))
+    by_wiki = {}
+    for wiki, name, theirs, ours in rows:
+        by_wiki.setdefault(wiki, {})[name] = f"{int(theirs):,} → {int(ours):,}"
+    return [
+        "MediaWiki keeps for each page whether some of the names took effect there (the table "
+        "`page_props`). Its number of pages beside ours, on ten wikis:",
+        table(["Wiki", *map(code, names)], [
+            [wiki, *(some.get(name, "–") for name in names)] for wiki, some in by_wiki.items()]),
+        "So for a switch the count is near the truth, and for a function in a template it may be "
+        "several times too high (`displaytitle` on jawiktionary). Too low is arwikisource: one "
+        "module there returns the switch and the key of 922 author pages.",
     ]
 
 
@@ -551,6 +582,7 @@ def page(rows, of_lua, by_language, about, others, notes, counts):
         "Every name that is not a \"yes\", and the libraries of Lua that we lack, the most used "
         "first: by the largest share of pages on any wiki.",
         *how_counted(wikis, counts),
+        *checked(table_of(HERE / "checked.tsv")),
         "### Lacking or not measured",
         gap_table([row for row in gaps if row["state"] != PARTLY]),
         "### Right in part",

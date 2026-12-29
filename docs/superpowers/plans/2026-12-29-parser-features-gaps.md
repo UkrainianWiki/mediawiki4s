@@ -325,7 +325,7 @@ It works in three passes: the pages (names of each counted page's own text, and 
 
 **Files:** Create `parser-features/use.sh`, `parser-features/use/{wiki}-{date}.tsv`. Modify `make.py` and its test, both documents, `parser-features/README.md`.
 
-- [ ] **Step 1: `use.sh {wiki} {date}`** looks for each file in the folder of dumps, downloads what is missing, checks it, runs the jar. Run it for all but the German and English Wikipedias, one after another, on a quiet machine. Write the time and memory of each into the README, in place of the estimates here.
+- [ ] **Step 1** (as built: the README's command by hand, without a script): **`use.sh {wiki} {date}`** looks for each file in the folder of dumps, downloads what is missing, checks it, runs the jar. Run it for all but the German and English Wikipedias, one after another, on a quiet machine. Write the time and memory of each into the README, in place of the estimates here.
 - [ ] **Step 2: Check the count against MediaWiki's own.** `page_props` (at hand for the Ukrainian Wikipedia) lists the pages that have `notoc`, `noindex`, `displaytitle` and `defaultsort`. Each page there must be among ours, but for those changed between the two files and those whose name comes from Lua: explain
   each kind that is missing. The surplus tells how loose the upper bound is; it goes on the page.
 - [ ] **Step 3: Rank.** By the largest share, `all` by pages counted, on any wiki; equal ones by name; both tables as decided above. Test: a name at 40% on a small wiki stands before one at 30% on a large one, and nothing is added up.

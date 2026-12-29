@@ -106,11 +106,30 @@ Every name that is not a "yes", and the libraries of Lua that we lack, the most 
 
 How much the names are used is counted over whole dumps, of the run 20261201: every page of a wiki's content namespaces that is no redirect. Counted are 30 of 30 wikis.
 
-A page uses a name when its own text has it, or the text of a template or module that it transcludes, which the wiki's table `templatelinks` tells. So a share is **the most that can be**: a template may never reach the branch in which the name stands. It is too low for a name that a template or a module puts together. Of a module's text the names count that stand there as plain strings, and the libraries of extensions (`mw.wikibase`).
+A page uses a name when its own text has it, or the text of a template or module that it transcludes, which the wiki's table `templatelinks` tells. **A share can be too high**: a template may never reach the branch in which the name stands. **It can be too low**: a template or a module may put a name together. Of a module's text only the names count that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does not. Nor does a name inside a tag that holds no wikitext for us (`<gallery>`).
 
-On a Wikisource the works are counted and not their scanned pages; a work uses what the scans have that it shows.
+On a Wikisource the works, authors and other content pages are counted and not the scanned pages; a work uses what the scans have that it shows.
+
+What a page transcludes but the files of pages do not have adds nothing: templates that were deleted or never written, and modules that a page only looked for. The most such links are on enwiktionary 4,822,177, zhwiktionary 671,089, frwikisource 161,445, enwiki 161,204, kawiki 102,636.
 
 Each share stands with its number of pages and its wiki, and it is the largest of any wiki of the project. Shares are never added up.
+
+MediaWiki keeps for each page whether some of the names took effect there (the table `page_props`). Its number of pages beside ours, on ten wikis:
+
+| Wiki | `notoc` | `defaultsort` | `noeditsection` | `disambiguation` | `displaytitle` |
+| --- | --- | --- | --- | --- | --- |
+| arwikisource | 2,135 → 1,213 | 941 → 32 | 89,632 → 89,632 | – | – |
+| bnwikisource | 58 → 58 | 1,631 → 3,146 | 58 → 58 | 671 → 671 | – |
+| crhwiki | 2 → 2 | 869 → 869 | 2 → 2 | 56 → 56 | 1 → 2 |
+| enwikivoyage | 1,016 → 1,016 | 134 → 134 | 3 → 3 | 2,268 → 2,268 | 9 → 9 |
+| hewikisource | 32,981 → 33,969 | 82 → 83 | 86,681 → 86,682 | 172 → 172 | 6,211 → 6,209 |
+| jawiktionary | – | 227,912 → 228,338 | 747 → 747 | – | 55,796 → 351,195 |
+| kawiki | 116 → 116 | 32,243 → 32,256 | 2 → 2 | 5,735 → 5,735 | 14,293 → 14,294 |
+| plwiktionary | 37 → 37 | – | 5 → 5 | – | – |
+| thwiki | 1,422 → 1,434 | 10,139 → 20,517 | 3 → 2 | 5,066 → 5,113 | 19,014 → 19,817 |
+| ukwiktionary | 19 → 19 | 619 → 619 | 2 → 2 | – | 1 → 1 |
+
+So for a switch the count is near the truth, and for a function in a template it may be several times too high (`displaytitle` on jawiktionary). Too low is arwikisource: one module there returns the switch and the key of 922 author pages.
 
 ### Lacking or not measured
 
@@ -128,7 +147,7 @@ Each share stands with its number of pages and its wiki, and it is the largest o
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
 | `maplink` | tag | 72% (2,296,619, dewiki) | – | 30% (94,820, dewikisource) | 84% (29,551, enwikivoyage) | 15 | no, says so | `NoTag:maplink` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
-| `imagemap` | tag | 67% (20,024, crhwiki) | <0.1% (2,881, enwiktionary) | <0.1% (231, dewikisource) | <0.1% (14, enwikivoyage) | 26 | no | `NoTag:imagemap` |
+| `imagemap` | tag | 67% (20,024, crhwiki) | <0.1% (2,881, enwiktionary) | <0.1% (231, dewikisource) | <0.1% (14, enwikivoyage) | 25 | no | `NoTag:imagemap` |
 | `revisionsize` | function or variable | 67% (20,007, crhwiki) | – | – | – | 2 | no | `NoVariable:revisionsize` |
 | `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
 | `קטע` | tag | <0.1% (3, hewiki) | – | 62% (171,641, hewikisource) | – | 2 | no, says so | `NoTag:קטע` |
@@ -137,7 +156,7 @@ Each share stands with its number of pages and its wiki, and it is the largest o
 | `language` | function or variable | 44% (595,207, arwiki) | 29% (18,144, ukwiktionary) | <0.1% (198, frwikisource) | – | 22 | no | `NoFunction:language` |
 | `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
 | `filepath` | function or variable | 39% (276,722, trwiki) | – | – | – | 14 | no | `NoFunction:filepath` |
-| `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 22 | no | `NoTag:syntaxhighlight` |
+| `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
 | `pagesize` | function or variable | 29% (456,270, zhwiki) | 0.3% (1,449, jawiktionary) | – | – | 12 | no | `NoFunction:pagesize` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
 | `mapframe` | tag | 23% (163,816, trwiki) | <0.1% (377, enwiktionary) | 11% (2,475, bnwikisource) | 0.2% (53, enwikivoyage) | 21 | no, says so | `NoTag:mapframe` |
@@ -192,7 +211,7 @@ Each share stands with its number of pages and its wiki, and it is the largest o
 | `noexternallanglinks` | function or variable | <0.1% (9, jawiki) | – | – | – | 7 | no, says so | `NoVariable:noexternallanglinks` |
 | `currentversion` | function or variable | <0.1% (1, bnwiki) | – | – | – | 3 | no | `NoVariable:currentversion` |
 | `uic` | function or variable | <0.1% (1, hewiki) | – | – | – | 2 | no, says so | `NoFunction:uic` |
-| `dynamicpagelist` | tag | – | – | <0.1% (1, enwikisource) | – | 2 | no, says so | `NoTag:dynamicpagelist` |
+| `dynamicpagelist` | tag | – | – | <0.1% (1, enwikisource) | – | 1 | no, says so | `NoTag:dynamicpagelist` |
 | `numberingroup` | function or variable | <0.1% (1, arwiki) | – | – | – | 3 | no | `NoFunction:numberingroup` |
 | `directionmark` | function or variable | <0.1% (1, jawiki) | – | – | – | 1 | no | `NoVariable:directionmark` |
 | `PAGEBANNER` | function or variable | – | – | – | – | – | no, says so | `NoFunction:PAGEBANNER` |
@@ -218,8 +237,8 @@ Each share stands with its number of pages and its wiki, and it is the largest o
 | `noglobal` | switch | – | – | – | – | – | not measured | – |
 | `numberofwikis` | function or variable | – | – | – | – | – | no, says so | `NoVariable:numberofwikis` |
 | `page-collection` | tag | – | – | – | – | – | no, says so | `NoTag:page-collection` |
-| `pagelist` | tag | – | – | – | – | 2 | no, says so | `NoTag:pagelist` |
-| `pagequality` | tag | – | – | – | – | 7 | no, says so | `NoTag:pagequality` |
+| `pagelist` | tag | – | – | – | – | – | no, says so | `NoTag:pagelist` |
+| `pagequality` | tag | – | – | – | – | – | no, says so | `NoTag:pagequality` |
 | `quiz` | tag | – | – | – | – | – | no, says so | `NoTag:quiz` |
 | `rss` | tag | – | – | – | – | – | no, says so | `NoTag:rss` |
 | `speciale` | function or variable | – | – | – | – | – | no | `NoFunction:speciale` |
@@ -302,7 +321,7 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 
 ### Why these wikis
 
-Each wiki was chosen for a reason, written before its count. It earns its place by a name that is **noticeable there alone** (on at least 1% of its pages and 100 of them, and on under 0.1% of any other's), by one that is **much higher there** (among its 50 most used and among the 100 most used of no other), or by its language, when MediaWiki answers the case that stands for the reason as in no other language here. The wikis are tried one at a time, the largest first, each against those still in: of two that show the same the smaller stays. So a redundant wiki is one whose names the others show as well, not one that nobody needs.
+Each wiki was chosen for a reason, written before its count. It earns its place by a name that is **noticeable there alone** (on at least 1% of its pages and 100 of them, and on under 0.1% of any other wiki's that is still in), by one that is **much higher there** (among its 50 most used and among the 100 most used of no other still in), or by its language, when MediaWiki answers the case that stands for the reason as in no other language here. The wikis are tried one at a time, the largest first, each against those still in: of two that show the same the smaller stays. So a redundant wiki is one whose names the others show as well, not one that nobody needs, and a name may be on redundant wikis too ("also").
 
 By this rule 13 of 30 are redundant and can be left out of the next count.
 
@@ -324,7 +343,7 @@ By this rule 13 of 30 are redundant and can be left out of the next count.
 | kawiki | capital letters that no title begins with | – | – | **redundant** |
 | crhwiki | the owner's wish: the letters of Turkish, and conversion between Cyrillic and Latin, on a very small wiki | `graph` | – | stays, by use and language |
 | ukwiktionary | our own tools work there | – | `mw.ext.TemplateStyles`, `notalk` | stays: our own tools work there |
-| plwiktionary | much Lua | `isbn` | `isbn` | stays, by use |
+| plwiktionary | much Lua | `isbn` (also dewiktionary) | `isbn` | stays, by use |
 | jawiktionary | much Lua | – | – | **redundant** |
 | dewiktionary | much Lua | – | – | **redundant** |
 | zhwiktionary | much Lua | – | – | **redundant** |
@@ -332,9 +351,9 @@ By this rule 13 of 30 are redundant and can be left out of the next count.
 | enwiktionary | much Lua | – | – | **redundant** |
 | ukwikisource | our own tools work there | – | – | stays: our own tools work there |
 | arwikisource | scanned pages, and texts transcluded from them | – | `dir`, `mw.ext.proofreadPage` | stays, by use |
-| bnwikisource | scanned pages, and texts transcluded from them | `rel2abs` | – | stays, by use |
+| bnwikisource | scanned pages, and texts transcluded from them | `rel2abs` (also frwikisource) | – | stays, by use |
 | hewikisource | scanned pages, and texts transcluded from them | `קטע`, `lstx` | `קטע`, `grammar` | stays, by use |
-| dewikisource | scanned pages, and texts transcluded from them | `revisionyear`, `revisionday2`, `revisionmonth`, `currenttime`, `subjectpagenamee` | `revisionday2`, `currenttime`, `subjectpagenamee` | stays, by use |
+| dewikisource | scanned pages, and texts transcluded from them | `revisionyear` (also jawiki), `revisionday2`, `revisionmonth` (also frwikisource, jawiki), `currenttime`, `subjectpagenamee` | `revisionday2`, `currenttime`, `subjectpagenamee` | stays, by use |
 | frwikisource | scanned pages, and texts transcluded from them | – | – | **redundant** |
 | enwikisource | scanned pages, and texts transcluded from them | – | – | **redundant** |
 | enwikivoyage | maps and listings | `isin`, `assessment`, `related` | `isin`, `assessment`, `related`, `insider` | stays, by use |

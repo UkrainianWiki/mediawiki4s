@@ -70,6 +70,10 @@ object MadeWiki:
   def module(id: Long, title: String, source: String): String =
     page(id, title, source).replace("<model>wikitext</model>", "<model>Scribunto</model>")
 
+  /** A scanned page of a book. */
+  def scan(id: Long, title: String, text: String): String =
+    page(id, title, text).replace("<model>wikitext</model>", "<model>proofread-page</model>")
+
   /** A whole file with `pages`. */
   def file(pages: String*): Array[Byte] =
     val more = Namespaces
