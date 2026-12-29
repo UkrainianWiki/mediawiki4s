@@ -5,7 +5,7 @@ import java.text.Normalizer
 import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.id.UserId
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, PageTitle}
 
 /** The name of an account, registered or temporary (MediaWiki's `User::getName()`, the `name` of a
   * `user` parameter). An underscore and a space are the same character to the wiki, so the name is
@@ -29,10 +29,16 @@ object UserName:
     * it, in any case. `None` when nothing is left. A prefix in a wiki's own language stays a part
     * of the name: only that wiki's `TitleCodec.userName` knows it.
     */
-  def typed(text: String): Option[UserName] = typed(text, _ => false)
+  def typed(text: String): Option[UserName] = typed(text, _ => false, "")
 
-  /** As the other, with every prefix that `isUser` knows taken off as `User:` is. */
-  private[mediawiki4s] def typed(text: String, isUser: String => Boolean): Option[UserName] =
+  /** As the other, with every prefix that `isUser` knows taken off as `User:` is, on a wiki in
+    * `language`.
+    */
+  private[mediawiki4s] def typed(
+      text: String,
+      isUser: String => Boolean,
+      language: String
+  ): Option[UserName] =
     val unmarked = DirectionMarks.replaceAllIn(text, "")
     val composed = Normalizer.normalize(unmarked, Normalizer.Form.NFC)
     val spaced = Blanks.replaceAllIn(composed, " ").trim
@@ -42,11 +48,7 @@ object UserName:
         val prefix = spaced.take(at).trim
         if prefix.equalsIgnoreCase(Canonical) || isUser(prefix) then spaced.drop(at + 1).trim
         else spaced
-    Option.when(bare.nonEmpty) {
-      val first = bare.codePointAt(0)
-      // The title case, since Georgian letters have capitals that no name begins with.
-      Character.toString(Character.toTitleCase(first)) + bare.substring(Character.charCount(first))
-    }
+    Option.when(bare.nonEmpty)(FirstLetter.ofTitle(bare, language))
 
   private val Canonical = "User"
   private val DirectionMarks: Regex =
