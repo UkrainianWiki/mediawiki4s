@@ -16,6 +16,7 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   whole. The first question about an entity asks for all that the wiki itself may need: the names in the languages in which it looks for them, and the page here. An entity that is read
   whole is asked for only whole. Without summaries all of it is read from the whole entity, once a page. This counts as work of the modules, a step a letter,
   where MediaWiki has tables for both: a page may take the names of about a thousand million letters of entities.
+- The source over Wikidata's API is `LiveEntities` of `mediawiki4s-wikitext-api` ([its decisions](../api/DECISIONS.md#the-items-of-wikidata-liveentities)). The badges of an item ask for it whole there.
 - A text that is no entity is as an entity that the source does not know about, and `entityExists` alone does not look into it.
 - A text given to `EntitySource.of` that is no entity is refused at once, and not taken for a missing one.
 
