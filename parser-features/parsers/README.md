@@ -54,7 +54,7 @@ A case that is not answered in 10 seconds, or at which the process dies, is aske
 
 | State | |
 | --- | --- |
-| `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does. In a control the call may be left as it was written or as the link to a template that is not there, and what a module writes by `pairs()` may stand in any order (`is_right` in `run.py`) |
+| `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does. In a control the call may be left as it was written or as the link to a template that is not there, and the entries that a module writes by `pairs()` may stand in any order (`is_right` in `run.py`) |
 | `other` | something else |
 | `failed` | the parser threw an error, or its process died |
 | `slow` | no answer in 10 seconds, twice |

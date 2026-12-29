@@ -3,6 +3,7 @@
 import pathlib
 import sys
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import summary  # noqa: E402
@@ -92,6 +93,29 @@ class ByUse(unittest.TestCase):
         self.assertEqual(found["shares"], [(1.0, 1.0, 1.0)])
         self.assertAlmostEqual(found["covered"], 0.75)
 
+    def test_a_wiki_whose_uses_no_case_covers_counts_for_the_coverage_alone(self):
+        cases = [*CASES, *some("few", 1)]
+        counts = {"a": used(10, lc=10), "b": used(10, few=10)}
+        found, = summary.by_use(cases, [parser("P", {"lc": 4}, cases)], counts,
+                                {"a": "P", "b": "P"}, "uk")
+        self.assertEqual((found["covered"], found["shares"]), (0.0, [(1.0, 1.0, 1.0)]))
+
+    def test_the_sums_are_the_same_on_every_python(self):
+        # Python adds floats exactly since 3.12, and one by one before.
+        names = [f"n{at}" for at in range(10)]
+        cases = [one for name in names for one in some(name, 10)]
+        one = parser("P", {name: 1 for name in names}, cases)
+        counts = {"a": used(10, **{name: 1 for name in names})}
+        with unittest.mock.patch("builtins.sum", one_by_one):
+            found, = summary.by_use(cases, [one], counts, {"a": "P"}, "uk")
+        self.assertEqual(found["shares"], [(0.1, 0.1, 0.1)])
+
+
+def one_by_one(values, start=0):
+    for value in values:
+        start = start + value
+    return start
+
 
 class Lua(unittest.TestCase):
     def test_the_pages_with_a_module_for_those_that_lack_it(self):
@@ -100,12 +124,16 @@ class Lua(unittest.TestCase):
                             {"a": "P1", "b": "P1", "c": "P2"})
         self.assertEqual(found, ([True, False], [("P1", 0.7, 0.9), ("P2", 0.0, 0.0)]))
 
+    def test_nothing_is_known_of_a_parser_without_a_result(self):
+        lacking, _ = summary.lua(CASES, [{**PARSER, "cells": None}], {}, {})
+        self.assertEqual(lacking, [None])
+
 
 class Page(unittest.TestCase):
     CASES = [*some("lc", 12), *some("time", 12), *some("invoke", 12), *some("lc", 9, language="en")]
 
-    def text(self, counts=None):
-        one = parser("P", {"lc": 12, "time": 3}, self.CASES, lacks=["invoke"])
+    def text(self, counts=None, **more):
+        one = {**parser("P", {"lc": 12, "time": 3}, self.CASES, lacks=["invoke"]), **more}
         ours = {**one, "name": "Ours", "version": ""}
         return "\n\n".join(summary.section(
             self.CASES, lambda case: GROUPS[case["name"]], [ours, one],
@@ -126,6 +154,10 @@ class Page(unittest.TestCase):
 
     def test_who_lacks_lua(self):
         self.assertIn("| Wikipedias | 1 | – | – | 90 % | 90 % | not run yet |", self.text())
+
+    def test_a_parser_without_a_result_is_not_said_to_run_modules(self):
+        self.assertIn("| Wikipedias | 1 | – | – | not measured | not measured | not run yet |",
+                      self.text(cells=None))
 
     def test_an_area_with_few_cases_has_no_share(self):
         page = self.text()

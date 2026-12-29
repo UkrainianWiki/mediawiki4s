@@ -4,6 +4,7 @@ import json
 import pathlib
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -95,6 +96,12 @@ class Telling(unittest.TestCase):
             self.assertFalse(expansion.is_telling(case("a/a-1", expected=expected)), expected)
         for expected in ("a", "10", "{a=1}", "true ; x"):
             self.assertTrue(expansion.is_telling(case("a/a-1", expected=expected)), expected)
+
+    def test_many_blanks_take_no_time(self):
+        began = time.monotonic()
+        self.assertTrue(expansion.is_telling(case("a/a-1", expected=" " * 27 + "x")))
+        self.assertFalse(expansion.is_telling(case("a/a-1", expected=" " * 2000 + "nil ;0 ")))
+        self.assertLess(time.monotonic() - began, 1)
 
     def test_the_text_beside_the_calls_is_not_the_answer(self):
         one = {**case("a/a-1", expected="а0б|0"), "text": "а{{PAGEID}}б|{{PAGEID|{{x}}}}"}

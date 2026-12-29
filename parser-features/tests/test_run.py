@@ -3,11 +3,14 @@
 import collections
 import json
 import pathlib
+import queue
 import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import make  # noqa: E402
@@ -119,6 +122,32 @@ class Adapters(unittest.TestCase):
             """, [case(1), case(2)])
         self.assertEqual(states, ["same", "same"])
 
+    def test_one_that_does_not_read(self):
+        def start():
+            return run.Program([sys.executable, "-I", "-c", "import time; time.sleep(60)"],
+                               subprocess.DEVNULL)
+        began = time.monotonic()
+        with self.assertRaisesRegex(run.Broken, "did not start"):
+            run.begun(start, {"site": "x" * 1_000_000}, run.Limits(start=0.2, case=0.2), "1.0")
+        self.assertLess(time.monotonic() - began, 10)
+
+    def test_one_that_stops_reading_before_a_long_case(self):
+        states, answers = self.asked("""
+            say(id=case["id"], text="B")
+            time.sleep(60 * (case["id"] == "a-1"))
+            """, [case(1), case(2, pages={"A": "x" * 1_000_000})], seconds=0.5)
+        self.assertEqual(states, ["same", "same"])
+        self.assertEqual(self.started, 2)
+
+    def test_what_is_queued_after_the_limit_is_not_read(self):
+        program = run.Program([sys.executable, "-I", "-c", ""], subprocess.DEVNULL)
+        self.addCleanup(program.stop)
+        program.reader.join()
+        program.said = queue.Queue()
+        for line in [*[b"talk\n"] * 60_000, b'{"id": "a-1"}\n']:
+            program.said.put(line)
+        self.assertIsNone(program.hear("id", 0.001))
+
     def test_an_object_without_an_id_is_no_answer_and_no_silence(self):
         for body in ('print("{}", flush=True)', 'say(text="B")'):
             with self.assertRaisesRegex(run.Broken, "id"):
@@ -222,9 +251,28 @@ class Unordered(unittest.TestCase):
     def test_a_list_that_a_module_makes_of_the_keys(self):
         module = "local t = {} for k in pairs(math) do t[#t+1] = k end return table.concat(t, ' ')"
         self.assertEqual(self.state("sin cos|sin cos", "cos sin|cos sin", module), "same")
+        self.assertEqual(self.state("sin cos|a", "cos a|sin", module), "other")
         self.assertEqual(self.state("sin cos", "sin tan", module), "other")
+        module = "for k, v in pairs(a) do t[#t+1] = '[' .. k .. '=' .. v .. ']' end " \
+            "return table.concat(t)"
         self.assertEqual(self.state("[1= a ][k=v]", "[k=v][1= a ]", module), "same")
         self.assertEqual(self.state("[1= a ][k=v]", "[1= a ][ k = v ]", module), "other")
+        module = "for p, q in pairs(a) do all = all .. w.renderSnaks(q) .. ';' end return all"
+        self.assertEqual(self.state("3 x;а, б;", "а, б;3 x;", module), "same")
+        self.assertEqual(self.state("3 x;а, б;", "x 3;а, б;", module), "other")
+
+    def test_what_stands_beside_such_a_list_keeps_its_place(self):
+        module = "for k, v in pairs(a.args) do t[#t+1] = k .. '=' .. v end " \
+            "return a:getTitle(), ';', table.concat(t, ';'), ';', tostring(a:getParent())"
+        self.assertEqual(self.state("A b;1=x;y=z;nil", "A b;y=z;1=x;nil", module), "same")
+        self.assertEqual(self.state("A b;;nil", "nil;;A b", module), "other")
+        self.assertEqual(self.state("A b;1=x;y=z;nil", "nil;1=x;y=z;A b", module), "other")
+        self.assertEqual(self.state("A b;1=x;y=z;nil", "A b;1=x;nil;y=z", module), "other")
+        self.assertEqual(self.state("a b;nil", "b a;nil", module), "other")
+
+    def test_a_loop_that_is_not_known_frees_no_order(self):
+        module = "for k in pairs(math) do say(k) end"
+        self.assertEqual(self.state("cos sin", "sin cos", module), "other")
 
     def test_a_list_that_a_module_sorts_keeps_its_order(self):
         module = "for k in pairs(math) do t[#t+1] = k end table.sort(t)"
@@ -342,6 +390,20 @@ class Cases(unittest.TestCase):
             if one["control"]:
                 self.assertTrue(one["expected"] == "" or "{{" in one["expected"]
                                 or "[[:" in one["expected"], one["id"])
+
+    def test_a_case_at_which_we_throw_is_failed(self):
+        read = run.lines
+
+        def with_a_failure(path):
+            found = read(path)
+            if path.name == "ours.jsonl":
+                at = next(at for at, one in enumerate(found) if one["id"] == self.first)
+                found[at] = {"id": self.first, "failed": "Error"}
+            return found
+        self.first = run.case_sets()["names"].cases[0]["id"].partition("/")[2]
+        with unittest.mock.patch.object(run, "lines", with_a_failure):
+            answer = run.our_answers()[f"names/{self.first}"]
+        self.assertEqual((answer["failed"], answer["lacks"]), ("Error", []))
 
     def test_our_own_answers_come_out_as_on_the_page(self):
         """The harness finds as many of ours right for each name as the tests of our modules do,

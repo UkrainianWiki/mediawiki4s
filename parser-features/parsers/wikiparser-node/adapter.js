@@ -68,24 +68,31 @@ const settings = async query => {
 	}
 };
 
-/** The names that the parser works out before it comes to its table of functions, which therefore
- * says that it does not support them. */
-const elsewhere = new Set(['int']);
-
 /** The names of functions and variables that the parser itself says it does not support. */
 const unsupported = (query, config) => {
 	const {expandMagicWord} = require('wikiparser-node/dist/render/magicWords.js');
-	return new Set([...query.functionhooks, ...query.variables].filter(name => {
-		if (elsewhere.has(name.toLowerCase())) {
-			return false;
-		}
+	return [...query.functionhooks, ...query.variables].filter(name => {
 		try {
 			expandMagicWord(name.toLowerCase(), ['1', '1', '1'], 'Example', config);
 			return false;
 		} catch (error) {
 			return error instanceof RangeError && error.message.startsWith('Unsupported magic word');
 		}
-	}));
+	});
+};
+
+/** The names of the calls that the parser comes to while it expands a page, since the set was last
+ * cleared. It looks each up among the functions that a program added (here none) before it goes to
+ * its own table, so that is where they are heard. `int` it works out earlier. */
+const reachedCalls = () => {
+	const {functionHooks} = require('wikiparser-node/dist/util/constants.js');
+	const reached = new Set();
+	const get = functionHooks.get.bind(functionHooks);
+	functionHooks.get = name => {
+		reached.add(name.toLowerCase());
+		return get(name);
+	};
+	return reached;
 };
 
 const instant = time => new Date(time.replace(
@@ -94,6 +101,7 @@ const instant = time => new Date(time.replace(
 const answer = async lines => {
 	const Parser = require('wikiparser-node');
 	const {version} = require('wikiparser-node/package.json');
+	const reached = reachedCalls();
 	let config, lacking, messages;
 	for await (const line of lines) {
 		const asked = JSON.parse(line);
@@ -120,14 +128,9 @@ const answer = async lines => {
 				}
 			}
 			const page = Parser.parse(asked.text, false, undefined, config, asked.title);
-			const names = new Set(page.querySelectorAll('magic-word').map(({name}) => name));
-			for (const text of Object.values(asked.pages)) {
-				for (const {name} of Parser.parse(text, true).querySelectorAll('magic-word')) {
-					names.add(name);
-				}
-			}
-			const lacks = [...lacking].filter(name => names.has(name.toLowerCase()));
-			say({id: asked.id, text: page.expand().toString(), lacks});
+			reached.clear();
+			const text = page.expand().toString();
+			say({id: asked.id, text, lacks: lacking.filter(name => reached.has(name.toLowerCase()))});
 		} catch (error) {
 			say({id: asked.id, failed: error.name, told: [String(error.message).slice(0, 200)]});
 		}

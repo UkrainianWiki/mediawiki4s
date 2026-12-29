@@ -2,6 +2,7 @@
 the same cells as the tables by name. make.py calls it."""
 
 import collections
+import math
 
 from common import COUNTED, FEWEST_CASES, table
 from expansion import headed, is_telling
@@ -41,14 +42,18 @@ def by_area(cases, area_of, parsers, language):
 
 
 def spread(shares):
-    """The mean of some wikis' shares with the lowest and the highest."""
-    return None if None in shares else (sum(shares) / len(shares), min(shares), max(shares))
+    """The mean of some wikis' shares with the lowest and the highest. `math.fsum` gives the same on
+    every version of Python, where `sum` does not."""
+    if not shares or None in shares:
+        return None
+    return math.fsum(shares) / len(shares), min(shares), max(shares)
 
 
 def by_use(cases, parsers, counts, projects, language):
     """For each project the share of right cases, where a function or variable counts by how many
     pages of a wiki use it. Every wiki of a project counts the same. `covered` is the least that the
-    names with enough cases make of all uses on a wiki."""
+    names with enough cases make of all uses on a wiki, also on one where that is nothing and which
+    therefore has no share."""
     by_name = collections.defaultdict(list)
     for case in telling_in(cases, language):
         by_name[case["name"]].append(case)
@@ -59,21 +64,22 @@ def by_use(cases, parsers, counts, projects, language):
         used = {name: one["all"] for (kind, name), one in count["names"].items()
                 if kind == "call" and name != LUA}
         weight = sum(pages for name, pages in used.items() if name in right)
-        if weight:
-            found[projects[wiki]].append((weight / sum(used.values()), [
-                None if parser["cells"] is None else
-                sum(pages * right[name][at] for name, pages in used.items() if name in right)
-                / weight for at, parser in enumerate(parsers)]))
+        if any(used.values()):
+            shares = [None if parser["cells"] is None else math.fsum(
+                pages * right[name][at] for name, pages in used.items() if name in right) / weight
+                for at, parser in enumerate(parsers)] if weight else None
+            found[projects[wiki]].append((weight / sum(used.values()), shares))
     return [{"project": project, "wikis": len(some), "covered": min(part for part, _ in some),
-             "shares": [spread(list(shares)) for shares in zip(*(shares for _, shares in some))]}
+             "shares": [spread([shares[at] for _, shares in some if shares])
+                        for at in range(len(parsers))]}
             for project, some in found.items()]
 
 
 def lua(cases, parsers, counts, projects):
-    """Which parsers run no module of any case, and on how many pages of a project's wikis there is
-    one: the lowest and the highest share."""
+    """Which parsers run no module of any case, None for one without a result, and on how many
+    pages of a project's wikis there is one: the lowest and the highest share."""
     asked = [case for case in cases if case["name"] == LUA and is_telling(case)]
-    lacking = [parser["cells"] is not None and share_right(asked, parser) == 0
+    lacking = [None if parser["cells"] is None else share_right(asked, parser) == 0
                for parser in parsers]
     shares = collections.defaultdict(list)
     for wiki, count in counts.items():
@@ -185,6 +191,7 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
               "runs all of them.",
               table(["Pages of", "Wikis", *names], [
                   [project, str(wikis[project]), "–", "–",
-                   *(between(low, high) if lacks else "–" for lacks in lacking), NOT_RUN]
+                   *(percent(None) if lacks is None else between(low, high) if lacks else "–"
+                     for lacks in lacking), NOT_RUN]
                   for project, low, high in found["lua"]["pages"]])]
     return parts

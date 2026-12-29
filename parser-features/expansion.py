@@ -162,9 +162,9 @@ def rows(cases, names, groups, some):
 
 
 CALL = re.compile(r"\{\{(?:[^{}]|\{(?!\{)|\}(?!\}))*\}\}")
-PLAIN = r"(?:0|nil|true|false|\{\}|\(\)|)"
-# What one call may give without telling anything: such words, also several.
-SAYS_NOTHING = rf"{PLAIN}(?:[\s|;,]+{PLAIN})*"
+PLAIN = r"(?:0|nil|true|false|\{\}|\(\))"
+# What one call may give without telling anything: nothing, or such words, also several.
+SAYS_NOTHING = rf"(?:{PLAIN})?(?:[\s|;,]+{PLAIN})*[\s|;,]*"
 
 
 def is_telling(case):

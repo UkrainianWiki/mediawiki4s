@@ -12,6 +12,7 @@ Run it with python3 -I. It needs Docker; the parser runs without network.
 """
 
 import collections
+import contextlib
 import hashlib
 import json
 import os
@@ -71,27 +72,43 @@ class Program:
         self.beside = collections.deque(maxlen=KEPT)
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
+        self.told = queue.Queue()
+        self.writer = threading.Thread(target=self._write, daemon=True)
+        self.writer.start()
 
     def _read(self):
         for line in self.process.stdout:
             self.said.put(line)
         self.said.put(None)
 
-    def tell(self, value):
-        """Writes a line; a program that has ended is noticed when its answer is waited for."""
+    def _write(self):
+        """Writes what is to be told, until there is a None. It is a thread of its own, since a
+        program that does not read holds up who writes to it."""
         try:
-            self.process.stdin.write(json.dumps(value).encode("ascii") + b"\n")
-            self.process.stdin.flush()
+            for value in iter(self.told.get, None):
+                self.process.stdin.write(json.dumps(value).encode("ascii") + b"\n")
+                self.process.stdin.flush()
         except OSError:
             pass
+        finally:
+            with contextlib.suppress(OSError):
+                self.process.stdin.close()
+
+    def tell(self, value):
+        """Has a line written. A program that has ended, or does not read, is noticed when its
+        answer is waited for."""
+        self.told.put(value)
 
     def hear(self, key, seconds):
         """The next line that is an object, which must have `key`; None when there is none in time,
         and an EOFError when the program has ended. Any other line is talk."""
         until = time.monotonic() + seconds
         while True:
+            left = until - time.monotonic()
+            if left <= 0:
+                return None
             try:
-                line = self.said.get(timeout=max(0.0, until - time.monotonic()))
+                line = self.said.get(timeout=left)
             except queue.Empty:
                 return None
             if line is None:
@@ -108,10 +125,7 @@ class Program:
 
     def end(self):
         """Lets it end by itself, and gives what it still said with an id."""
-        try:
-            self.process.stdin.close()
-        except OSError:
-            pass
+        self.told.put(None)
         try:
             return self.hear("id", LIMITS.case)
         except EOFError:
@@ -124,12 +138,10 @@ class Program:
             self.kill()
         self.process.kill()
         self.process.wait()
+        self.told.put(None)
+        self.writer.join()
         self.reader.join()
         self.process.stdout.close()
-        try:
-            self.process.stdin.close()
-        except OSError:
-            pass
 
 
 def begun(start, site, limits, version):
@@ -240,20 +252,42 @@ def as_left(text):
     return LEFT_LINK.sub(one, text)
 
 
-# A loop of Lua that writes what a table holds, and any loop over the keys of one.
+# A loop of Lua that writes what a table holds.
 DUMPS = re.compile(r"\bpairs\([^\n]*?'=' ?\.\. ?\w+\(\w+\) end")
-WALKS = re.compile(r"\bpairs\s*\(")
+# A loop that makes a list of the keys, `t[#t + 1] = k .. '=' .. v`, and one that adds to a text,
+# `all = all .. f(v) .. ';'`.
+LISTS = re.compile(r"\bpairs\([^\n]*?\) do (\w+)\[#\1 ?\+ ?1\] = ([^\n]*?) end\b")
+ADDS = re.compile(r"\bpairs\([^\n]*?\) do (\w+) = \1 \.\. ([^\n]*?) end\b")
+QUOTED = re.compile(r"""(?:'([^'\n]*)'|"([^"\n]*)")""")
+
+
+def entry_of(written, between):
+    """A pattern for what a loop writes for a key: the words that its Lua puts together, and
+    between them anything but what stands between two entries, or between two calls of a page."""
+    words = [(one[1] or one[2] or "") if one else None
+             for one in map(QUOTED.fullmatch, re.split(r" ?\.\. ?", written))]
+    ends = between or "".join(filter(None, words))
+    other = f"[^|{re.escape(ends)}]*"
+    return "".join(other if word is None else re.escape(word) for word in words)
 
 
 def walks(pages):
     """What the modules of a case write in the order of `pairs()`, which Lua does not define:
-    `tables`, whole tables with their keys; `list`, a list made of the keys that nothing sorts.
-    None when there is no such thing."""
+    `tables`, whether it is whole tables with their keys, and `lists`, for each list made of the
+    keys that nothing sorts a pattern of its entries and what stands between them. None when there
+    is no such thing; the order of a loop of another form counts."""
     code = "\n".join(text for title, text in pages.items()
                      if title.startswith(("Модуль:", "Module:")))
-    dumps = len(DUMPS.findall(code))
-    is_list = len(WALKS.findall(code)) > dumps and "table.sort(" not in code
-    return " ".join(["tables"] * (dumps > 0) + ["list"] * is_list) or None
+    rest = DUMPS.sub("", code)
+    lists = []
+    for name, written in LISTS.findall(rest):
+        joined = re.search(rf"\btable\.concat\({name}(?:, ?{QUOTED.pattern})?\)", rest)
+        if joined and "table.sort(" not in code:
+            between = joined[1] or joined[2] or ""
+            lists.append([entry_of(written, between), between])
+    lists += [[entry_of(written, ""), ""] for _, written in ADDS.findall(rest)]
+    found = {"tables": rest != code, "lists": lists}
+    return found if any(found.values()) else None
 
 
 PAIRED = {"{": "}", "(": ")"}
@@ -303,13 +337,15 @@ def without_order(text):
     return "".join(parts)
 
 
-def sorted_list(text):
-    """A list that a module made of keys, sorted; `|` stands between two of them."""
-    def one(part):
-        between = next((some for some in (";", "][") if some in part), " ")
-        words = part[1:-1].split(between) if between == "][" else part.split(between)
-        return between.join(sorted(words))
-    return "|".join(map(one, text.split("|")))
+def sorted_list(text, entry, between):
+    """A text in which each list of entries that stand one after another is sorted. What stands
+    beside a list stays where it is."""
+    whole = re.compile(f"{entry}(?:{re.escape(between)}{entry})*")
+
+    def one(found):
+        some = found[0].split(between) if between else re.findall(entry, found[0])
+        return between.join(sorted(some))
+    return whole.sub(one, text)
 
 
 def at_our_address(answer, site, host):
@@ -331,12 +367,14 @@ def is_right(case, text):
         return True
     if case["control"] and as_left(expected) == as_left(text):
         return True
-    walked = (case.get("walks") or "").split()
-    if "tables" in walked:
+    walked = case.get("walks")
+    if not walked:
+        return False
+    if walked["tables"]:
         expected, text = without_order(expected), without_order(text)
-    if "list" in walked:
-        expected, text = sorted_list(expected), sorted_list(text)
-    return bool(walked) and is_same(expected, text)
+    for entry, between in walked["lists"]:
+        expected, text = (sorted_list(one, entry, between) for one in (expected, text))
+    return is_same(expected, text)
 
 
 def state_of(case, answer):
@@ -461,8 +499,8 @@ def our_answers():
         by_id = {answer["id"]: answer for answer in answers}
         for case in cases:
             answer = by_id[case["id"].removeprefix(f"{prefix}/")]
-            text = {"text": case["expected"]} if answer["same"] else \
-                {"failed": answer["failed"]} if "failed" in answer else \
+            text = {"failed": answer["failed"]} if "failed" in answer else \
+                {"text": case["expected"]} if answer["same"] else \
                 {"text": answer["given"]["text"]}
             lacks = [case["name"]] if is_lacked(answer, case["name"]) else []
             found[case["id"]] = {"id": case["id"], **text, "lacks": lacks}

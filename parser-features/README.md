@@ -39,7 +39,7 @@ python3 -I parser-features/make.py --check     # are they up to date?
 python3 -I -m unittest discover parser-features/tests
 ```
 
-A new case, or a new MediaWiki, needs its answers (Docker), then ours, then the page:
+A new case, or a new MediaWiki, needs its answers (Docker), then ours, then those of the other parsers, then the page:
 
 ```bash
 A=parser-features/answers
@@ -48,14 +48,11 @@ cat parser-features/cases/{names,parsers}.jsonl > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} $A/parsers-1.47.jsonl
 scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languages/{language}.jsonl {language}
 sbt "wikitextTools/run answers parser-features"
+python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text changed
 python3 -I parser-features/make.py
 ```
 
-`make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has. So it does with the result of another parser: after a change of a case with an expanded text, each is asked again (Docker; [how](parsers/README.md)):
-
-```bash
-python3 -I parser-features/run.py {parser}
-```
+`make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has. So it does with the result of another parser ([how they are asked](parsers/README.md)).
 
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
 
@@ -70,7 +67,7 @@ sbt "wikitextTools/run count {dumps}/{wiki}/{date} parser-features/siteinfo/{wik
 
 The wikis may be counted one at a time: the page tells which are still to come, and a name's largest share only grows.
 
-A change of our modules that changes an answer fails `OurAnswersSpec` until the last two are run.
+A change of our modules that changes an answer fails `OurAnswersSpec` until `run answers` and `make.py` are run.
 
 A wiki that does not answer stops `names.py`, and nothing is written.
 
