@@ -466,6 +466,19 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 // sbt compatCheck compares the binary and TASTy interfaces with CompatBaseline (docs/compatibility.md).
 addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 
+// sbt testOthers runs the tests of every project that is in neither "bots/test" nor "wikitext/test": the
+// three parts of "test", for CI's three machines. A new project is in one of them by itself.
+lazy val testOthers = taskKey[Unit]("Runs the tests of the projects outside bots and wikitext")
+
+testOthers := (Test / test)
+  .all(
+    ScopeFilter(
+      inAggregates(LocalProject("root")) --
+        inAggregates(LocalProject("bots")) -- inAggregates(LocalProject("wikitext"))
+    )
+  )
+  .value
+
 // The API's own documentation of every generated module, read at run time from the docs resources
 // that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set), its text as
 // plain text or Markdown, a request as code over the generated classes, and the check of a request
