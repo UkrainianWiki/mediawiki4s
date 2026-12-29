@@ -1,0 +1,18 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 201,
+        "ns": 0,
+        "title": "Example A",
+        "wbentityusage": {
+          "Q101": { "aspects": ["C.P102", "O"] },
+          "Q102": { "aspects": ["L.en"] }
+        }
+      },
+      { "pageid": 202, "ns": 0, "title": "Example B" },
+      { "ns": 0, "title": "Example C", "missing": true }
+    ]
+  }
+}
