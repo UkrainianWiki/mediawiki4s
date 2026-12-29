@@ -720,7 +720,8 @@ lazy val dumpsPages = project
 
 lazy val dumpsWikidata = project
   .in(file("dumps/wikidata"))
-  .dependsOn(dumpsCore % "compile->compile;test->test")
+  // The renderer's module in the tests alone: the store must answer as its texts of entities do.
+  .dependsOn(dumpsCore % "compile->compile;test->test", wikitextWikidata % "test->compile")
   .settings(
     compatSettings,
     styleChecks,
