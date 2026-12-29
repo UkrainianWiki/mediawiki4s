@@ -12,16 +12,18 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 
 - A source that does not know about an entity leaves it out, and the call stays as it is written with the problem `ItemNotKnown`. It never looks as if there were
   none.
-- The labels and descriptions of many entities are one question (`EntitySource.terms`), apart from whole entities: a page reads the names of far more than
-  it reads whole.
+- A source may have the labels and descriptions of entities apart from the whole ones (`EntitySource.terms`): a page reads the names of far more than it reads
+  whole. Without that they are read from the whole entity, once a page, and so are the pages of an item. This counts as work of the modules, a step a letter,
+  where MediaWiki has tables for both: a page may take the names of about a thousand million letters of entities.
+- A text that is no entity is as an entity that the source does not know about, and `entityExists` alone does not look into it.
 - A text given to `EntitySource.of` that is no entity is refused at once, and not taken for a missing one.
 
 ## What modules get
 
 - **Values as text** (`renderSnak`, `formatValue`, `renderSnaks`, `formatValues`, `formatPropertyValues`, `formatStatements`) are not here yet: the call
   stays as it is written with the problem `NoLuaFunction`, which names the function. `suites/wikibase.tsv` lists Wikibase's own tests that wait for them.
-- **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis. One more ends the module, and no `pcall`
-  catches it. Labels, pages of an item and whether there is an item do not count, as in Wikibase. The notice of it has `{{WBREPONAME}}`, which is not
+- **A page may read so many entities whole** as `WikidataSettings.entitiesOfPage` says, 500 on Wikimedia's wikis and 400 on Commons. One more ends the module, and no `pcall`
+  catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. The notice of it has `{{WBREPONAME}}`, which is not
   here, so such a call stays as it is written, with that problem.
 - **A merged item** is read where it was merged into, one step only: of an item merged into a merged one there is nothing. The page uses both.
 - **Languages with several scripts** (Chinese, Serbian, Kazakh): MediaWiki makes a label in one script of that in another. Here such a call stays as it is

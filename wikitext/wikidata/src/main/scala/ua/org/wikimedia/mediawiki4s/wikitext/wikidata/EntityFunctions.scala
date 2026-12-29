@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
-import java.util.concurrent.atomic.AtomicInteger
-
 import scala.collection.immutable.{TreeMap, VectorMap}
 import scala.util.chaining.scalaUtilChainingOps
 
@@ -15,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
 
 import EntityFunctions.*
 import EntityTables.{list, text, textOf}
+import KeptEntities.MostSearches
 
 /** What Wikibase's Lua files ask of the host (`WikibaseLibrary.php`, `WikibaseEntityLibrary.php`).
   * The files check the types of what modules give.
@@ -27,7 +26,6 @@ private[wikidata] final class EntityFunctions(
 ):
 
   private val language = page.site.general.lang
-  private val searches = AtomicInteger()
 
   /** Those of `mw.wikibase`. */
   def main: Functions = Functions(
@@ -95,9 +93,13 @@ private[wikidata] final class EntityFunctions(
 
   private def notHere(name: String): Function = _ => throw Unsupported(Kind.NoLuaFunction(name))
 
-  /** The entity that a module calls `id`; what is no id ends the module. */
+  /** The entity that a module calls `id`, with blanks around it or not; what is no id ends the
+    * module.
+    */
   private def entityId(id: String): EntityId =
-    EntityId.parse(id.trim).getOrElse(calls.stop("wikibase-error-invalid-entity-id", id))
+    EntityId.parse(id.trim).getOrElse(notAnId(id))
+
+  private def notAnId(id: String): Nothing = calls.stop("wikibase-error-invalid-entity-id", id)
 
   /** The id of an item, not of a property. */
   private def item(all: Vector[Php]): Option[EntityId] =
@@ -149,7 +151,7 @@ private[wikidata] final class EntityFunctions(
     val found =
       for
         id <- EntityId.parse(id)
-        terms = kept.terms(id, TermLanguages.chain(language))
+        terms = kept.terms(id, TermLanguages.chain(language), calls.steps)
         (asked, text) = TermLanguages.first(language)(kind.of(terms).get)
         _ = asked.foreach(code => uses(id, terms.mergedInto, s"${kind.aspect}.$code"))
         text <- text
@@ -161,7 +163,7 @@ private[wikidata] final class EntityFunctions(
       for
         id <- textAt(all, 0).flatMap(EntityId.parse)
         code <- textAt(all, 1).filter(TermLanguages.isKnown)
-        terms = kept.terms(id, Vector(code))
+        terms = kept.terms(id, Vector(code), calls.steps)
         _ = uses(id, terms.mergedInto, s"${kind.aspect}.$code")
         text <- kind.of(terms).get(code).orElse(converted(id, code, kind))
         if !TermLanguages.isReplaced(code)
@@ -171,7 +173,7 @@ private[wikidata] final class EntityFunctions(
   /** A label in another writing of the language `code` would be converted, which is not here. */
   private def converted(id: EntityId, code: String, kind: TermKind): Option[Nothing] =
     val others = TermLanguages.otherWritings(code)
-    if others.nonEmpty && kind.of(kept.terms(id, others)).nonEmpty then
+    if others.nonEmpty && kind.of(kept.terms(id, others, calls.steps)).nonEmpty then
       throw Unsupported(Kind.NoLanguage(code))
     None
 
@@ -206,7 +208,7 @@ private[wikidata] final class EntityFunctions(
     opened(id).fold(Php.Null)(EntityTables.statements(_, property.value, areBest))
 
   private def referenced(all: Vector[Php]): Php =
-    if searches.incrementAndGet() > MostSearches then
+    if !kept.maySearch() then
       calls.fail(
         page.notice(
           "wikibase-error-exceeded-referenced-entity-id-limit",
@@ -214,14 +216,15 @@ private[wikidata] final class EntityFunctions(
           MostSearches.toString
         )
       )
-    val from = entityId(textAt(all, 0).getOrElse(""))
-    val property = entityId(textAt(all, 1).getOrElse(""))
+    def strictId(id: String): EntityId = EntityId.parse(id).getOrElse(notAnId(id))
+    val from = strictId(textAt(all, 0).getOrElse(""))
+    val property = strictId(textAt(all, 1).getOrElse(""))
     val targets =
-      all.lift(Third).fold(Vector.empty)(EntityTables.values).flatMap(textOf).map(entityId)
+      all.lift(Third).fold(Vector.empty)(EntityTables.values).flatMap(textOf).map(strictId)
     if !property.isProperty then Php.Null
     else
       val found = References.find(from, targets.toSet): id =>
-        Option.when(kept.mayOpen(id)):
+        Option.unless(kept.isMergedTwice(id)):
           kept
             .whole(id, calls.json)
             .fold(Vector.empty)(EntityTables.named(_, property.value))
@@ -257,30 +260,27 @@ private[wikidata] final class EntityFunctions(
       .fold(id): to =>
         uses(id, "X")
         to
-      .tap(page.uses(_, aspect))
+      .tap(uses(_, aspect))
 
   private def pageName(all: Vector[Php]): Php =
     val site = siteOf(all)
     item(all)
       .map(current(_, linkTo(site)))
-      .flatMap(kept.whole(_, calls.json))
-      .flatMap(EntityTables.page(_, site))
-      .fold(Php.Null)((title, _) => text(title))
+      .flatMap(kept.pageOf(_, site, calls.steps))
+      .fold(Php.Null)(text)
 
   private def badges(all: Vector[Php]): Vector[Php] =
     item(all)
       .map(current(_, "S"))
-      .flatMap(opened)
-      .flatMap(EntityTables.page(_, siteOf(all)))
-      .fold(Vector.empty)((_, badges) => badges)
+      .flatMap(kept.whole(_, calls.json))
+      .fold(Vector.empty)(EntityTables.badges(_, siteOf(all)))
 
   // Properties
 
   private def property(name: String): Option[EntityId] =
-    EntityId
-      .parse(name)
-      .filter(id => id.isProperty && kept.exists(id))
-      .orElse:
+    EntityId.parse(name).filter(_.isProperty) match
+      case Some(id) => Option.when(kept.exists(id))(id)
+      case None     =>
         val found = kept.property(name, language)
         found.foreach(uses(_, s"L.$language"))
         found
@@ -321,9 +321,6 @@ private[wikidata] object EntityFunctions:
   private val Third = 2
 
   private type Function = Vector[Php] => Vector[Php]
-
-  /** How often a page may look for a referenced entity (`referencedEntityIdAccessLimit`). */
-  private val MostSearches = 3
 
   /** Labels or descriptions, and what taking one is called. */
   private final case class TermKind(aspect: String, of: Terms => Map[String, String])

@@ -82,13 +82,12 @@ private[wikidata] object EntityTables:
       .flatMap(field(_, "value"))
       .flatMap(textIn(_, "id"))
 
-  /** The page of an item on the wiki `site`, and its badges. */
-  def page(entity: Php, site: String): Option[(String, Vector[Php])] =
-    for
-      links <- field(entity, "sitelinks")
-      link <- field(links, site)
-      title <- textIn(link, "title")
-    yield title -> field(link, "badges").fold(Vector.empty)(values)
+  /** The badges of an item's page on the wiki `site`. */
+  def badges(entity: Php, site: String): Vector[Php] =
+    field(entity, "sitelinks")
+      .flatMap(field(_, site))
+      .flatMap(field(_, "badges"))
+      .fold(Vector.empty)(values)
 
   /** With what the wiki shows in its language when an entity has nothing in it. */
   private def withOwn(terms: Php, own: String): Php =

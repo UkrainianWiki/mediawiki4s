@@ -15,6 +15,9 @@ object WikidataSettings:
 
   /** Those of Wikimedia's wiki `site`. */
   def wikimedia(site: String): WikidataSettings =
-    WikidataSettings(site, MostOfPage, "https://www.wikidata.org")
+    val most = if site == Commons then MostOnCommons else MostOfPage
+    WikidataSettings(site, most, "https://www.wikidata.org")
 
+  private val Commons = "commonswiki"
   private val MostOfPage = 500
+  private val MostOnCommons = 400

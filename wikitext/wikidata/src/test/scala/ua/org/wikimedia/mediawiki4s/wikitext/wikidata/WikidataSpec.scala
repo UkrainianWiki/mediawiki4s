@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
 /** What pages with modules do with the items, beside the answers of `SavedWikidataSpec`. */
@@ -114,9 +115,9 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
         source.entities(ids)
     val kept = KeptEntities(counted, 1)
     val parsed = AtomicInteger()
-    def parse(text: String): Option[Php] =
+    val parse: String => Option[Php] = _ =>
       parsed.incrementAndGet()
-      Some(Php.Whole(text.length.toLong))
+      Some(Php.Entries(Vector(LuaString.of("id") -> EntityTables.text("Q1"))))
     Vector.fill(3)(kept.whole(id("Q1"), parse)).distinct should have size 1
     parsed.get shouldBe 1
     asked.get shouldBe 1
@@ -132,6 +133,79 @@ class WikidataSpec extends AnyFlatSpec with Matchers:
     expanded(module, "{{#invoke:M|read}}", large).text shouldBe "2"
     val little = LuaLimits.Default.copy(bytes = 5000000)
     expanded(module, "{{#invoke:M|read}}", large, limits = little).text should not be "2"
+  }
+
+  "The searches of a page" should "be counted on after a call was given up" in {
+    val module = """
+      local p = {}
+      function p.look()
+        local all = {}
+        for i = 1, 3 do
+          local ok, found = pcall(mw.wikibase.getReferencedEntityId, 'Q1', 'P1', {'Q1'})
+          all[i] = ok and tostring(found) or 'too many'
+        end
+        return table.concat(all, ' ')
+      end
+      function p.show() return mw.wikibase.formatValue(mw.wikibase.getBestStatements('Q1', 'P1')[1].mainsnak) end
+      return p"""
+    expanded(module, "{{#invoke:M|look}} {{#invoke:M|show}} {{#invoke:M|look}}").text shouldBe
+      "nil nil nil {{#invoke:M|show}} too many too many too many"
+  }
+
+  "Labels and pages of items" should "cost what reading the items once does, however often asked" in {
+    val long = "а" * 150000
+    val large = EntitySource.of(
+      (1 to 20).toVector.map: number =>
+        s"""{"id":"Q$number","type":"item","labels":{"uk":{"language":"uk","value":"назва"},
+           |"de":{"language":"de","value":"$long"}},
+           |"sitelinks":{"ukwiki":{"site":"ukwiki","title":"Сторінка $number","badges":[]}}}""".stripMargin,
+      "ukwiki"
+    )
+    val module = """return { read = function()
+      local all = 0
+      for i = 1, 20 do
+        for _, code in ipairs({'uk', 'en', 'fr', 'pl', 'it', 'es'}) do
+          if mw.wikibase.getLabelByLang('Q' .. i, code) then all = all + 1 end
+        end
+        if mw.wikibase.getSitelink('Q' .. i) then all = all + 1 end
+      end
+      return all
+    end }"""
+    def within(work: Long) =
+      expanded(module, "{{#invoke:M|read}}", large, limits = LuaLimits.Default.copy(work = work))
+    within(12000000).text shouldBe "40"
+    within(3000000).problems.map(_.kind) shouldBe Vector(Kind.OverLimit("luaWork"))
+  }
+
+  "A property" should "not be looked for by its label when it is asked by its id" in {
+    val nameless = new EntitySource:
+      def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] = Map.empty
+      def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
+        ids.map(_ -> EntityAnswer.Missing).toMap
+    val module =
+      "return { read = function() return tostring(mw.wikibase.resolvePropertyId('P999')) end }"
+    expanded(module, "{{#invoke:M|read}}", nameless).text shouldBe "nil"
+  }
+
+  "A text that is no entity" should "leave the call as it is, and not look like a missing item" in {
+    val texts = Vector("{cut", """{"entities":{"Q1":{"id":"Q1","type":"item"}}}""", "[]")
+    val questions = Vector("getEntity('Q1')", "getLabel('Q1')", "getSitelink('Q1')")
+    for text <- texts; question <- questions do
+      val broken = new EntitySource:
+        def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] =
+          titles.map(_ -> None).toMap
+        def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
+          ids.map(_ -> EntityAnswer.Found(text)).toMap
+      val module = s"return { read = function() return tostring(mw.wikibase.$question) end }"
+      val done = expanded(module, "{{#invoke:M|read}}", broken)
+      withClue(s"$question of $text: "):
+        done.text shouldBe "{{#invoke:M|read}}"
+        done.problems.map(_.kind) shouldBe Vector(Kind.ItemNotKnown("Q1"))
+  }
+
+  "The settings of Wikimedia's wikis" should "be stricter for Commons" in {
+    WikidataSettings.wikimedia("ukwiki").entitiesOfPage shouldBe 500
+    WikidataSettings.wikimedia("commonswiki").entitiesOfPage shouldBe 400
   }
 
   "The items" should "not be there without the extension" in {

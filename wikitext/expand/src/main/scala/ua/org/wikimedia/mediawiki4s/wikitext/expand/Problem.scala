@@ -47,8 +47,8 @@ object Problem:
     case PageNotKnown(title: PageTitle)
 
     /** What pages take of Wikidata is asked of a source that does not know about the item or the
-      * property `id` (`Q42`), or that cannot tell what a page asks: then `id` is that, as the title
-      * of the page whose item is not known.
+      * property `id` (`Q42`), whose text of it is no entity, or that cannot tell what a page asks:
+      * then `id` is that, as the title of the page whose item is not known.
       */
     case ItemNotKnown(id: String)
 

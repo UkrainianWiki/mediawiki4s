@@ -21,7 +21,7 @@ private[wikidata] object References:
   private val MostVisits = 50
 
   /** @param next
-    *   the entities that one leads to, `None` when the page may read no more
+    *   the entities that one leads to, `None` when that cannot be told
     */
   def find(from: EntityId, targets: Set[EntityId])(
       next: EntityId => Option[Vector[EntityId]]

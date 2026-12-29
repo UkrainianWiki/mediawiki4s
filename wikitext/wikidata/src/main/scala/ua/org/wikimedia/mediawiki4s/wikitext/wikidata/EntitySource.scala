@@ -6,10 +6,15 @@ import scala.util.Try
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
+import KeptEntities.Head
+
 /** What an [[EntitySource]] knows about an item or a property. */
 enum EntityAnswer:
 
-  /** The entity as `wbgetentities` writes it in JSON with `formatversion=2`, with its own `id`. */
+  /** The entity as `wbgetentities` writes it in JSON with `formatversion=2`, with its own `id`: the
+    * entity alone, not the whole answer. A text that is no entity is the same as one that the
+    * source does not know about.
+    */
   case Found(json: String)
 
   /** The entity was merged into `to`. */
@@ -46,22 +51,16 @@ trait EntitySource:
   /** The entities `ids`, whole. */
   def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer]
 
-  /** The labels and descriptions of `ids` in `languages`, those of the entity that a merged one
-    * leads to; [[Terms.Empty]] for one that is not there. A source that has them apart from the
-    * whole entities should say so here: a page asks for the names of far more entities than it
-    * reads.
+  /** The labels and descriptions of `ids` in `languages`, and maybe in others, of a source that has
+    * them apart from the whole entities, which is worth having: a page asks for the names of far
+    * more entities than it reads. Those of a merged entity are of the one that it leads to;
+    * [[Terms.Empty]] is for one that is not there. For an entity that is left out, as all are
+    * unless the source says otherwise, the names are read from [[entities]].
     */
-  def terms(ids: Vector[EntityId], languages: Vector[String]): Map[EntityId, Terms] =
-    val told = entities(ids)
-    val merged = told.collect { case (_, EntityAnswer.Redirect(to)) => to }.toVector.distinct
-    val targets = told ++ entities(merged.filterNot(told.contains))
-    for
-      (id, answer) <- told
-      terms <- answer match
-        case EntityAnswer.Redirect(to) =>
-          targets.get(to).map(EntityJson.terms(_, languages).copy(mergedInto = Some(to)))
-        case itself => Some(EntityJson.terms(itself, languages))
-    yield id -> terms
+  def terms(
+      @unused ids: Vector[EntityId],
+      @unused languages: Vector[String]
+  ): Map[EntityId, Terms] = Map.empty
 
   /** The item that each of `titles`, pages of the wiki `site` (`enwiki`), has; `None` for a page
     * without one. The source knows about none unless it says otherwise.
@@ -133,21 +132,15 @@ private[wikidata] object EntityJson:
         case None     => Some(EntityAnswer.Found(text))
     yield id -> answer
 
-  def terms(answer: EntityAnswer, languages: Vector[String]): Terms = answer match
-    case EntityAnswer.Found(json) =>
-      val entity = objectOf(json).getOrElse(Map.empty)
-      Terms(texts(entity, "labels", languages), texts(entity, "descriptions", languages), None)
-    case _ => Terms.Empty
-
-  private def texts(
-      entity: collection.Map[String, ujson.Value],
-      field: String,
-      languages: Vector[String]
-  ): Map[String, String] =
-    val all = inner(entity, field)
-    languages
-      .flatMap(code => all.get(code).flatMap(fieldOf(_, "value")).map(code -> _))
-      .toMap
+  /** The names of an entity in every language, and its pages. */
+  def head(json: String): Option[Head] =
+    for
+      entity <- objectOf(json)
+      _ <- entity.get("id").flatMap(_.strOpt).flatMap(EntityId.parse)
+    yield Head(
+      Terms(texts(entity, "labels", "value"), texts(entity, "descriptions", "value"), None),
+      texts(entity, "sitelinks", "title")
+    )
 
   /** The pages of an item with their wikis. */
   def links(json: String): Vector[(String, String)] = pairs(json, "sitelinks", "title")
@@ -156,17 +149,21 @@ private[wikidata] object EntityJson:
   def labels(json: String): Vector[(String, String)] = pairs(json, "labels", "value")
 
   private def pairs(json: String, field: String, name: String): Vector[(String, String)] =
-    inner(objectOf(json).getOrElse(Map.empty), field).toVector
-      .flatMap((key, value) => fieldOf(value, name).map(key -> _))
+    texts(objectOf(json).getOrElse(Map.empty), field, name).toVector
+
+  /** What `name` is in each part of `field`. */
+  private def texts(
+      entity: collection.Map[String, ujson.Value],
+      field: String,
+      name: String
+  ): Map[String, String] =
+    entity
+      .get(field)
+      .flatMap(_.objOpt)
+      .fold(Map.empty)(_.flatMap((key, value) => fieldOf(value, name).map(key -> _)).toMap)
 
   private def fieldOf(value: ujson.Value, name: String): Option[String] =
     value.objOpt.flatMap(_.get(name)).flatMap(_.strOpt)
-
-  private def inner(
-      entity: collection.Map[String, ujson.Value],
-      field: String
-  ): collection.Map[String, ujson.Value] =
-    entity.get(field).flatMap(_.objOpt).getOrElse(Map.empty)
 
   private def objectOf(text: String): Option[collection.Map[String, ujson.Value]] =
     Try(ujson.read(text)).toOption.flatMap(_.objOpt)

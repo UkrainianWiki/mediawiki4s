@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
+import java.util.concurrent.atomic.AtomicLong
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -46,20 +48,32 @@ class EntitySourceSpec extends AnyFlatSpec with Matchers:
     source.properties(Vector("kind"), "uk") shouldBe Map("kind" -> None)
   }
 
-  "Terms" should "be read from the entities in the languages asked" in {
-    val asked = Vector(id("Q2"), id("Q5"), id("P31"), id("Q9"))
-    val terms = Terms(Map("uk" -> "Зразок"), Map.empty, None)
-    source.terms(asked, Vector("uk", "de")) shouldBe Map(
-      id("Q2") -> terms,
-      id("Q5") -> terms.copy(mergedInto = Some(id("Q2"))),
-      id("P31") -> Terms.Empty,
-      id("Q9") -> Terms.Empty
-    )
-    source.terms(Vector(id("Q2")), Vector("en")) shouldBe
-      Map(id("Q2") -> Terms(Map.empty, Map("en" -> "made up"), None))
+  "The names of entities" should "be read from the whole entities, once each" in {
+    val counted = AtomicLong()
+    val kept = KeptEntities(source, 1)
+    def terms(of: String, languages: String*) =
+      kept.terms(id(of), languages.toVector, length => counted.addAndGet(length): Unit)
+    val names = Terms(Map("uk" -> "Зразок"), Map("en" -> "made up"), None)
+    terms("Q2", "uk", "de") shouldBe names
+    terms("Q2", "en") shouldBe names
+    terms("Q5", "uk") shouldBe names.copy(mergedInto = Some(id("Q2")))
+    terms("P31", "uk") shouldBe Terms.Empty
+    terms("Q9", "uk") shouldBe Terms.Empty
+    counted.get shouldBe (example.length + bare.length).toLong
   }
 
-  it should "leave out what the source does not know" in {
+  it should "be those that the source has apart" in {
+    val apart = new EntitySource:
+      def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] = Map.empty
+      def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] = Map.empty
+      override def terms(ids: Vector[EntityId], languages: Vector[String]): Map[EntityId, Terms] =
+        ids.map(_ -> Terms(languages.map(code => code -> code).toMap, Map.empty, None)).toMap
+    val kept = KeptEntities(apart, 1)
+    kept.terms(id("Q2"), Vector("uk"), _ => ()).labels shouldBe Map("uk" -> "uk")
+    kept.terms(id("Q2"), Vector("en"), _ => ()).labels shouldBe Map("uk" -> "uk", "en" -> "en")
+  }
+
+  "A source" should "leave out what it does not know" in {
     val partial = new EntitySource:
       def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] = Map.empty
       def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
