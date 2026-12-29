@@ -30,16 +30,16 @@ private[wikidata] final class EntityReads(
 
   /** The label or description of `id` for the wiki's language, and the language it is in. */
   def term(id: EntityId, kind: TermKind): Option[(String, String)] =
-    val terms = kept.terms(id, TermLanguages.chain(language), calls.steps)
-    val (asked, text) = TermLanguages.first(language)(kind.of(terms).get)
-    asked.foreach(code => uses(id, terms.mergedInto, s"${kind.aspect}.$code"))
+    val names = kept.names(id, TermLanguages.chain(language), calls.steps)
+    val (asked, text) = TermLanguages.first(language)(kind.of(names).get)
+    asked.foreach(code => uses(id, names.mergedInto, s"${kind.aspect}.$code"))
     text.map(_ -> asked.last)
 
   /** The one in the language `code` alone. */
   def termIn(id: EntityId, code: String, kind: TermKind): Option[String] =
-    val terms = kept.terms(id, Vector(code), calls.steps)
-    uses(id, terms.mergedInto, s"${kind.aspect}.$code")
-    kind.of(terms).get(code)
+    val names = kept.names(id, Vector(code), calls.steps)
+    uses(id, names.mergedInto, s"${kind.aspect}.$code")
+    kind.of(names).get(code)
 
   /** The page of `id` on this wiki. */
   def pageOf(id: EntityId): Option[String] = kept.pageOf(id, site, calls.steps)
@@ -64,6 +64,6 @@ private[wikidata] final class EntityReads(
 private[wikidata] object EntityReads:
 
   /** Labels or descriptions, and what taking one is called. */
-  final case class TermKind(aspect: String, of: Terms => Map[String, String])
+  final case class TermKind(aspect: String, of: Summary => Map[String, String])
   val Labels: TermKind = TermKind("L", _.labels)
   val Descriptions: TermKind = TermKind("D", _.descriptions)

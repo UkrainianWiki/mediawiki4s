@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
@@ -18,7 +19,8 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
 
   "A live wiki" should "ask for the templates of a page in one request" in:
     val asked = Asked(
-      templatesOf("Example")(page(101, 10, "Template:A", "a"), page(102, 10, "Template:B", "b"))
+      templatesOf("Example")(page(101, 10, "Template:A", "a"), page(102, 10, "Template:B", "b")),
+      NothingUsed
     )
     asked.live.expect(PageTitle("Example"), Vector(PageTitle("Template:A")))
     asked.live.source.pages(Vector(PageTitle("Template:A"))) shouldBe
@@ -31,7 +33,8 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     val asked = Asked(
       templatesOf("Example")(page(101, 10, "Template:A", "a")),
       textsOf("Template:B")(page(102, 10, "Template:B", "{{C}}")),
-      templatesOf("Template:B")(page(103, 10, "Template:C", "c"))
+      templatesOf("Template:B")(page(103, 10, "Template:C", "c")),
+      NothingUsed
     )
     asked.live.expect(PageTitle("Example"), Vector("Template:A", "Template:B").map(PageTitle(_)))
     val names = Vector("Template:A", "Template:B", "Template:C").map(PageTitle(_))
@@ -43,7 +46,8 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       Step.api(
         ("action" -> "query") +: ("generator" -> "templates") +: ("gtllimit" -> "max") +:
           ("titles" -> "Example") +: Texts*
-      )(Reply.json("""{"errors":[{"code":"internal_api_error_Example"}]}"""))
+      )(Reply.json("""{"errors":[{"code":"internal_api_error_Example"}]}""")),
+      NothingUsed
     )
     asked.live.expect(PageTitle("Example"), Vector(PageTitle("Template:A")))
     asked.isWhole()
@@ -224,19 +228,35 @@ private object LiveWikiSpec:
   val Start: Instant = Instant.parse("2026-01-01T00:00:00Z")
 
   /** A live wiki that is asked for `steps`, at the time `now`. */
-  final class Asked(own: ScriptedBackend[Identity], commons: ScriptedBackend[Identity]):
+  final class Asked(
+      own: ScriptedBackend[Identity],
+      commons: ScriptedBackend[Identity],
+      wikidata: ScriptedBackend[Identity]
+  ):
     @volatile var now: Instant = Start // scalafix:ok DisableSyntax.var
     val live: LiveWiki = LiveWiki.at(
       Wiki(TestWiki.config, own),
       Wiki(TestWiki.config, commons),
+      Wiki(TestWiki.config.copy(retry = RetryPolicy(maxAttempts = 1)), wikidata),
       () => now
     )
-    def isWhole(): Unit = own.assertExhausted()
+    def isWhole(): Unit =
+      own.assertExhausted()
+      wikidata.assertExhausted()
 
   object Asked:
     def apply(steps: Step*): Asked = withCommons(ScriptedBackend.sync())(steps*)
     def withCommons(commons: ScriptedBackend[Identity])(steps: Step*): Asked =
-      new Asked(ScriptedBackend.sync(steps*), commons)
+      new Asked(ScriptedBackend.sync(steps*), commons, ScriptedBackend.sync())
+    def withWikidata(wikidata: Step*)(steps: Step*): Asked =
+      new Asked(
+        ScriptedBackend.sync(steps*),
+        ScriptedBackend.sync(),
+        ScriptedBackend.sync(wikidata*)
+      )
+
+  /** The page `Example` takes nothing from Wikidata. */
+  val NothingUsed: Step = LiveEntitiesSpec.usageOf("Example")()
 
   def pages(all: String*): Reply =
     Reply.json(s"""{"batchcomplete":true,"query":{"pages":[${all.mkString(",")}]}}""")

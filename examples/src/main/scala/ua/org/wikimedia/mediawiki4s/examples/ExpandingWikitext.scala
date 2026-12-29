@@ -14,14 +14,21 @@ object ExpandingWikitext:
 
   def categories(): Unit =
     import java.time.Instant
-    import ua.org.wikimedia.mediawiki4s.Wiki
+    import sttp.client4.DefaultSyncBackend
+    import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+    import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
     import ua.org.wikimedia.mediawiki4s.title.PageTitle
     import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
     import ua.org.wikimedia.mediawiki4s.wikitext.expand.Expander
 
     val wiki = Wiki("en.wikipedia.org")
     val commons = Wiki("commons.wikimedia.org") // has the tables that modules read
-    val live = LiveWiki(wiki, commons)
+    // has the items of pages, which wait neither for the lag of its query service nor for long
+    val ofItems = WikiConfig
+      .forHost("www.wikidata.org")
+      .copy(maxLag = None, retry = RetryPolicy(maxAttempts = 2))
+    val wikidata = Wiki(ofItems, DefaultSyncBackend())
+    val live = LiveWiki(wiki, commons, wikidata)
     val expander = Expander(live.site, live.source)
 
     val title = PageTitle("Example")
@@ -75,9 +82,8 @@ object ExpandingWikitext:
     import java.time.Instant
     import ua.org.wikimedia.mediawiki4s.wikitext.api.WikitextApi
     import ua.org.wikimedia.mediawiki4s.wikitext.expand.Limits
-    import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
-    val api = WikitextApi(live, LuaModules(), Limits.Default, () => Instant.now())
+    val api = WikitextApi(live, live.scripting, Limits.Default, () => Instant.now())
     val answer = api.answer(
       Vector(
         "action" -> "parse",

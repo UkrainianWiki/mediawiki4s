@@ -5,7 +5,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.Wikitext
 
 private[api] object CalledPages:
 
-  /** Tells `wiki` which pages `text`, one of `page`, calls. */
+  /** Tells `wiki` which pages `text`, one of `page`, calls; a text without any call needs nothing.
+    */
   def tell(wiki: ServedWiki, page: PageTitle, text: String): Unit =
-    val called = Wikitext.parse(text, wiki.site.syntax).templates.flatMap(_.title)
-    wiki.expect(page, called.distinct)
+    val calls = Wikitext.parse(text, wiki.site.syntax).templates
+    if calls.nonEmpty then wiki.expect(page, calls.flatMap(_.title).distinct)
