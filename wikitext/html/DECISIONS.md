@@ -44,8 +44,9 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
   about gets a plain link and the problem `PageNotKnown`, never a red one.
 - **What the wiki shows without a page** is asked about where it can be: a file of a shared repository by `filesExist`, a message of the software by the
   site's messages. When neither tells, the link is plain, with a problem.
-- **A special page** gets a plain link under the name that the page writes, and the problem `SpecialPage`. MediaWiki writes its name in the wiki's language, and
-  a link to one that does not exist in red.
+- **A link to a special page** has the wiki's own name for it, as MediaWiki writes it (`ExpansionSite.specialPages`). One that the list does not have gets a plain
+  link under the name that the page writes, and the problem `SpecialPage`; MediaWiki links it in red. It is not red here, since a list from another day or
+  another wiki would make a good link red without a word.
 - **The class `mw-disambig`** of links to pages of disambiguation is not there: an extension adds it.
 - **A sort key has none of MediaWiki's marks.** MediaWiki leaves its own in the key of a category whose text holds a `<nowiki>`, a `<pre>` or a heading.
 - **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
@@ -57,7 +58,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **An image by its address** (`$wgAllowExternalImages`) is a link here. MediaWiki does so too unless a wiki says otherwise, which `siteinfo` does not tell.
 - **`RFC`, `PMID` and `ISBN`** are links where the wiki says so (`LinkRules.magicLinks`). The categories by which MediaWiki finds such pages are not among the
   page's categories, as none is that only finds pages with something in them.
-- **`ISBN` leads to `Special:BookSources`**, the name that every wiki knows. MediaWiki writes the name in the wiki's own language.
+- **`ISBN` leads to `Special:BookSources`** by the wiki's own name for it, and by this one, which every wiki knows, where the site does not tell its names.
 - **The number of a link without words** is written as numbers of the page's language are, and as it is where the rules of that language are not here.
 - **The addresses of a page** are recorded as MediaWiki does (`Parser::normalizeLinkUrl`), without those of the wiki itself. Domains that a wiki leaves out by
   `$wgExternalLinksIgnoreDomains` are there, since `siteinfo` does not tell them.
@@ -70,7 +71,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **The files of a page are asked for in one question** (`PageSource.files`), before its links are read: the text is looked through for links to files first, so a few may be asked for
   that the page then does not show. A file that the source does not know about stands as it is written, with the problem `NoFile`; one that it says is missing is red.
 - **Drawings and photos are shown** (SVG, PNG, JPEG, GIF, WebP). Sound, video, books (`page=`) and every other kind stand as they are written, with `NoFile`.
-- **A red link leads to** `FileRules.uploadPage`, else to `Special:Upload` with the wiki's name of the namespace. MediaWiki writes the name of the page in the wiki's language too. A
+- **A red link leads to** `FileRules.uploadPage`, else to `Special:Upload` by the wiki's names, or by the English one where the site does not tell them. A
   wiki where nobody may upload has another link there, which `siteinfo` does not tell.
 - **A missing file whose page leads to another missing one** gets the red link here. MediaWiki links the page, with the class `mw-redirect`.
 - **The list of pictures that are not shown** (`MediaWiki:Bad image list`) is not read: such a picture is shown.
@@ -126,7 +127,6 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **What is wrong in a sheet** stands in a comment before it, as in MediaWiki. A `{{…}}` in a value of an error is not expanded there.
 - **A style in the words of a link to a page** stands there whole. MediaWiki leaves a mark of its own (`UNIQ…`) in its place.
 - **A style in the name of a footnote** stands there as the tag is written. MediaWiki has its own mark in the name.
-- **A sheet named by the wiki's own prefix** (`src="w:Template:A.css"` on that wiki) is refused as another wiki's. MediaWiki takes it.
 - **A renderer keeps the last 1,000 sheets**, or fewer when they are over 20 million characters together, by their revisions, or by their text when the source tells no revision.
 - **The styles of one page** have a bound that MediaWiki has only when it puts them in: once those read or written are over `Limits.unstripBytes` (5 MB), each one more is MediaWiki's notice of too
   much text, with the problem `OverLimit("unstripBytes")`. So is a sheet that its `wrapper` would make longer than 5 MB. The most that one of 21,000 real pages has is 18,000 characters.
