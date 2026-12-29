@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
-import java.io.{FilterOutputStream, IOException, OutputStream}
+import java.io.{FilterOutputStream, IOException, OutputStream, RandomAccessFile}
+import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{FileAlreadyExistsException, FileSystemException, Files, Path}
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.{Callable, CyclicBarrier, Executors, TimeUnit}
+import java.util.concurrent.{Callable, CountDownLatch, CyclicBarrier, Executors, TimeUnit}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Using}
@@ -70,6 +71,7 @@ class ItemStoreSpec extends AnyFlatSpec with Matchers:
           knowsMerged = told.knowsMerged,
           numbers = numbers,
           merged = EntityPairs.of(told.merged.toVector.map((from, to) => id(from) -> id(to))),
+          last = LastNumbers(200, 40),
           unsettled = told.unsettled.map(text => EntityCode.of(id(text))).toArray
         )
       )
@@ -122,6 +124,15 @@ class ItemStoreSpec extends AnyFlatSpec with Matchers:
       source.entities(ids("Q100", "Q60", "Q9")) shouldBe Map(id("Q9") -> EntityAnswer.Missing)
       source.summaries(ids("Q100", "Q60", "Q9"), Languages, Wikis) shouldBe
         Map(id("Q9") -> Summary.Missing)
+  }
+
+  it should "leave out what may be newer than Wikidata's tables" in {
+    withStore(): store =>
+      val source = store.of("ukwiki")
+      source.entities(ids("Q200", "Q201", "P40", "P41")) shouldBe
+        ids("Q200", "P40").map(_ -> EntityAnswer.Missing).toMap
+      source.summaries(ids("Q200", "Q201", "P40", "P41"), Languages, Wikis) shouldBe
+        ids("Q200", "P40").map(_ -> Summary.Missing).toMap
   }
 
   it should "leave out every number that it lacks when it is of a part, or knows no merged ones" in {
@@ -223,6 +234,16 @@ class ItemStoreSpec extends AnyFlatSpec with Matchers:
       store.about.kept shouldBe 2
   }
 
+  it should "keep half of a character in its names" in {
+    // As it stands in the dump, where it is written with a code
+    val half = item("Q2", Map("uk" -> "HALF")).replace("HALF", "\\ud83d!")
+    withStore(items = Vector(half)): store =>
+      val source = store.of("ukwiki")
+      source.entities(ids("Q2")) shouldBe Map(id("Q2") -> EntityAnswer.Found(half))
+      source.summaries(ids("Q2"), Languages, Wikis)(id("Q2")).labels shouldBe
+        Map("uk" -> "\ud83d!")
+  }
+
   "Many threads" should "write and read one store" in {
     val many = (1 to 2000).toVector.map: number =>
       item(s"Q$number", Map("uk" -> s"Зразок $number"), Map("ukwiki" -> s"Сторінка $number"))
@@ -235,7 +256,15 @@ class ItemStoreSpec extends AnyFlatSpec with Matchers:
             writer.add(idOf(text), text.getBytes(UTF_8))
             numbers.add(idOf(text)): Unit
         writer.finish(
-          ItemStoreWriter.Told(2000, true, true, numbers, EntityPairs.Empty, Array.empty[Int])
+          ItemStoreWriter.Told(
+            2000,
+            true,
+            true,
+            numbers,
+            EntityPairs.Empty,
+            LastNumbers.None,
+            Array.empty[Int]
+          )
         )
       Using.resource(ItemStore.open(folder)): store =>
         val source = store.of("ukwiki")
@@ -284,6 +313,15 @@ class ItemStoreSpec extends AnyFlatSpec with Matchers:
       a[DumpError.NoFile] should be thrownBy ItemStore.open(folder)
   }
 
+  it should "have the rights of any other" in {
+    temporary: root =>
+      val folder = root.resolve("store")
+      write(folder): Unit
+      val other = Files.createDirectory(root.resolve("other"))
+      assume(Files.getFileStore(root).supportsFileAttributeView("posix"))
+      Files.getPosixFilePermissions(folder) shouldBe Files.getPosixFilePermissions(other)
+  }
+
   it should "not be written over" in {
     temporary: root =>
       val folder = root.resolve("store")
@@ -316,6 +354,7 @@ class ItemStoreSpec extends AnyFlatSpec with Matchers:
               true,
               EntityNumbers(),
               EntityPairs.Empty,
+              LastNumbers.None,
               Array.empty[Int]
             )
           )
@@ -378,8 +417,52 @@ class ItemStoreSpec extends AnyFlatSpec with Matchers:
         (the[DumpError.NoFile] thrownBy ItemStore.open(folder)).getMessage should include(name)
   }
 
+  it should "be told by lengths that cannot be, and take no memory for them" in {
+    temporary: root =>
+      val folder = root.resolve("store")
+      write(folder, items = taken.take(1)): Unit
+      val file = folder.resolve("items.bin")
+      val items = Files.readAllBytes(file)
+      val most = Int.MaxValue
+      for (names, json) <- Vector((most, most), (100, most), (most, 100), (-1, 100), (100, -1)) do
+        val other = items.clone()
+        ByteBuffer.wrap(other).putInt(Integer.BYTES, names).putInt(2 * Integer.BYTES, json): Unit
+        Files.write(file, other): Unit
+        Using.resource(ItemStore.open(folder)): store =>
+          val source = store.of("ukwiki")
+          withClue(s"$names and $json: "):
+            a[DumpError.Damaged] should be thrownBy source.entities(ids("Q2"))
+            a[DumpError.Damaged] should be thrownBy
+              source.summaries(ids("Q2"), Languages, Wikis)
+  }
+
   private def flipped(bytes: Array[Byte], at: Int): Array[Byte] =
     bytes.updated(at, (bytes(at) ^ 1).toByte)
+
+  "A file" should "be closed after a read during which the store was closed" in {
+    temporary: root =>
+      val folder = root.resolve("store")
+      write(folder): Unit
+      val file = folder.resolve("items.bin")
+      val reading = CountDownLatch(1)
+      val go = CountDownLatch(1)
+
+      /** Waits in its first read. */
+      final class Slow extends RandomAccessFile(file.toFile, "r"):
+        override def read(bytes: Array[Byte], from: Int, length: Int): Int =
+          reading.countDown()
+          go.await(TimeoutSeconds, TimeUnit.SECONDS): Unit
+          super.read(bytes, from, length)
+      Using.resource(Slow()): slow =>
+        val items = ItemsFile(file, () => slow)
+        val reader = Thread.ofPlatform.start(() => items.json(0, 2): Unit)
+        reading.await(TimeoutSeconds, TimeUnit.SECONDS) shouldBe true
+        items.close()
+        slow.getChannel.isOpen shouldBe true
+        go.countDown()
+        reader.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds))
+        slow.getChannel.isOpen shouldBe false
+  }
 
   "A closed store" should "say so" in {
     temporary: root =>

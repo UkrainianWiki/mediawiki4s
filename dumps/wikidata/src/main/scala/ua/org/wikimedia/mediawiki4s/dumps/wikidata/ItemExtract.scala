@@ -5,8 +5,8 @@ import java.nio.file.{Files, Path}
 import scala.collection.mutable.ArrayBuilder
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.dumps.TableReader
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable, WbcEntityUsageTable}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpRun, TableReader}
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
@@ -18,12 +18,13 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
   *   the tables of each wiki
   * @param names
   *   what Wikidata calls each of them, `ukwiki`, in the same order. At least one, no two the same
-  *   and as many as `wikis`, else it is an `IllegalArgumentException`.
+  *   and as many as `wikis`, else it is an `IllegalArgumentException`, as it is when a [[DumpRun]]
+  *   among `wikis` is of a wiki with another name. Other tables do not tell whose they are.
   * @param merged
   *   Wikidata's own tables `page` and `redirect`, which tell what the dump leaves out: the merged
   *   entities. They may be older than the dump, whose word then goes before theirs. Without them
   *   the store cannot tell an entity that was merged from one that is not there, and leaves out
-  *   both.
+  *   both. A [[DumpRun]] of another wiki is an `IllegalArgumentException`.
   */
 final class ItemExtract(
     dump: ItemDump,
@@ -38,10 +39,18 @@ final class ItemExtract(
     throw IllegalArgumentException(
       s"${wikis.size} wikis with the names ${names.mkString(", ")}: each needs one of its own"
     )
+  for (wiki, name) <- wikis.zip(names) ++ merged.map(_ -> Wikidata) do requireOf(wiki, name)
 
   /** Makes the store `folder`, which must not be there yet, and gives what [[ItemStore.about]] of
     * it is. When it fails or is interrupted, nothing is left of it; a process that is killed leaves
     * a folder `.mediawiki4s-*` beside it, which is safe to delete.
+    *
+    * The dump's file is looked for before anything is read. Tables in `merged` that have no item
+    * and no property are not Wikidata's: an `IllegalArgumentException`, before the dump is read.
+    *
+    * All that is told in [[ItemStore]] to be in memory is there while the store is made, and more:
+    * for the usage of Ukrainian Wikipedia, Wikidata's 5 million merged entities and seven threads
+    * `-Xmx4g` was enough.
     *
     * A dump that is cut short, such as one that is still being downloaded, gives a store of what is
     * whole of it, which says so.
@@ -60,40 +69,51 @@ final class ItemExtract(
       threads: Int,
       told: Progress => Unit
   ): ItemStore.About =
+    dump.requireFile()
     Using.resource(ItemStoreWriter(folder, dump.date, names, languages)): writer =>
       val used = EntityNumbers()
       for (wiki, name) <- wikis.zip(names) do
         told(Progress.Used(name, readUsed(wiki, threads, used)))
       val tables = merged.map(MergedEntities.read(_, threads))
+      if tables.exists(_.last.isNone) then
+        throw IllegalArgumentException("the tables of the merged entities have no entity at all")
       tables.foreach(found => told(Progress.Merged(found.pairs.size)))
       val wanted = withTargets(used, tables.fold(EntityPairs.Empty)(_.pairs))
 
       val numbers = EntityNumbers()
       val progress = Reading(writer, told)
-      val read = dump.read(threads, progress.seen(_))(())(
-        (_, line) =>
+      val read = dump.read(threads, progress.seen(_))(0L)(
+        (count, line) =>
           val code = EntityCode.of(line.id)
-          numbers.add(code): Unit
           if line.id.isProperty || wanted.contains(code) || names.exists(line.hasPageOn) then
-            writer.add(line.id, line.json)
+            add(writer, line)
+          if numbers.add(code) then count + 1 else count
         ,
-        (_, _) => ()
+        _ + _
       )
       progress.tell()
+      val linked = writer.linked
       val about = writer.finish(
         ItemStoreWriter.Told(
-          read.entities,
+          read.value,
           read.isWhole,
           merged.isDefined,
           numbers,
           tables.fold(EntityPairs.Empty)(_.pairs),
+          tables.fold(LastNumbers.None)(_.last),
           // Of a part nothing that it lacks says anything
           if read.isWhole then tables.fold(Array.empty[Int])(_.others.without(numbers))
           else Array.empty[Int]
         )
       )
-      told(Progress.Lacking(lacking(used, numbers, tables)))
+      for (name, items) <- names.zip(linked) do told(Progress.Linked(name, items))
+      told(lacking(used, numbers, tables))
       about
+
+  /** Adds `line` to the store; what is no JSON is told with the name of the dump. */
+  private def add(writer: ItemStoreWriter, line: ItemLine): Unit =
+    try writer.add(line.id, line.json)
+    catch case DumpError.Damaged(what) => throw dump.damaged(what)
 
   /** Adds what `wiki` uses to `used`, and gives how many different ones that is. */
   private def readUsed(wiki: TableReader, threads: Int, used: EntityNumbers): Int =
@@ -115,13 +135,14 @@ final class ItemExtract(
     merged.foreach((from, to) => if used.contains(from) then all.add(to): Unit)
     all
 
-  /** How many of `used` neither the dump has nor the tables as merged. */
+  /** Which of `used` neither the dump has nor the tables as merged. */
   private def lacking(
       used: EntityNumbers,
       numbers: EntityNumbers,
       tables: Option[MergedEntities]
-  ): Int =
-    used.without(numbers).count(code => tables.flatMap(_.pairs.get(code)).isEmpty)
+  ): Progress.Lacking =
+    val codes = used.without(numbers).filter(code => tables.flatMap(_.pairs.get(code)).isEmpty)
+    Progress.Lacking(codes.length, codes.count(code => tables.exists(!_.last.reach(code))))
 
   /** Tells how far the reading of the dump is, now and then. The caller's thread alone uses it. */
   private final class Reading(writer: ItemStoreWriter, told: Progress => Unit):
@@ -155,13 +176,27 @@ object ItemExtract:
       */
     case Reading(bytes: Long, size: Long, kept: Int)
 
-    /** The store is there. The wikis use so many entities that neither the dump has nor Wikidata's
-      * tables as merged; of a part of a dump these are also those in the rest of it.
+    /** The store is there, and has so many items with a page on the wiki `name`. None of a whole
+      * dump is a sign that Wikidata calls the wiki otherwise.
       */
-    case Lacking(entities: Int)
+    case Linked(name: String, items: Int)
+
+    /** The wikis use so many entities that neither the dump has nor Wikidata's tables as merged; of
+      * a part of a dump these are also those in the rest of it. `newer` of them have a number above
+      * all in the tables, so that they were made later.
+      */
+    case Lacking(entities: Int, newer: Int)
 
   /** How many bytes of the dump are read before it is told again. */
   private val Step = 1L << 28
+
+  private val Wikidata = "wikidatawiki"
+
+  /** Fails when `tables` say that they are of another wiki than the one with this name. */
+  private def requireOf(tables: TableReader, name: String): Unit = tables match
+    case run: DumpRun if DatabaseDumps.database(run.wiki) != name =>
+      throw IllegalArgumentException(s"the tables of ${run.wiki} are not those of $name")
+    case _ => ()
 
 /** What Wikidata's own tables tell of its entities.
   *
@@ -170,7 +205,10 @@ object ItemExtract:
   * @param others
   *   all the others, also those that redirect without a row that tells where
   */
-private[wikidata] final case class MergedEntities(pairs: EntityPairs, others: EntityNumbers)
+private[wikidata] final case class MergedEntities(pairs: EntityPairs, others: EntityNumbers):
+
+  /** The highest numbers of all of them. */
+  val last: LastNumbers = others.last.max(pairs.last)
 
 private[wikidata] object MergedEntities:
 

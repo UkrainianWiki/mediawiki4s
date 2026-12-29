@@ -85,6 +85,9 @@ final class ItemDump(val file: Path, val date: LocalDate):
           all.exists(_.isAtEnd) && !pieces.endsEarly
         )
 
+  /** Fails as a read of the file would when it is not there or may not be read. */
+  private[wikidata] def requireFile(): Unit = open().close()
+
   /** How failures call the file. */
   private val name: String = file.getFileName.toString
 
@@ -92,7 +95,7 @@ final class ItemDump(val file: Path, val date: LocalDate):
     try Interruptible(FolderFiles.open(file))
     catch case _: NoSuchFileException => throw DumpError.NoFile(file.toString)
 
-  private def damaged(what: String): DumpError = TextParts.damaged(name, what)
+  private[wikidata] def damaged(what: String): DumpError = TextParts.damaged(name, what)
 
   /** The entities of a piece added to `zero`. */
   private def linesOf[A](piece: Array[Byte])(zero: A)(add: (A, ItemLine) => A): Part[A] =

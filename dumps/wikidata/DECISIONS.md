@@ -19,9 +19,19 @@ figures in [the note on real pages](../../docs/research/2026-12-29-wikitext-wiki
 - What the dump has and the wikis did not use on the day of their tables: a page changed since may ask for it.
 - **A number that the dump lacks and Wikidata's older tables have** as an entity of its own: it was merged or deleted in between. `About.unsettled` counts them. So
   is a page that redirects without a row that tells where.
+- **A number above the last of Wikidata's tables**, of an item or a property, merged ones counted, which the dump lacks: it may have been made since. Up to there
+  what neither has is missing, as numbers are given one after another.
 - Without Wikidata's tables, every number that the dump lacks.
 - **Of a dump that was cut short** every number, page and property that was not found.
 - The dump's word goes before that of the tables: what it has as an entity is not merged.
+- **A page without an item is told so as of the dump's day**: one that was linked since shows nothing of its item, and no problem tells it.
+- **Pages on wikis that the store is not for are not known**, while the live source asks Wikidata about any wiki.
+
+## Making a store
+
+- **What cannot be right is refused before the dump is read:** the dump's file not there, a run of tables of another wiki than its name says, and tables in the place of
+  Wikidata's without any entity. A `TableFile` does not say whose it is.
+- **A name that no item links to is told, not refused** (`Progress.Linked` with 0): a new wiki may have no item yet.
 
 ## Reading a dump
 
@@ -34,6 +44,9 @@ figures in [the note on real pages](../../docs/research/2026-12-29-wikitext-wiki
 
 - `items.bin` has the entities one after another, each packed apart from its names (`Deflater`); `index.bin` all else, and is held in memory: 12 bytes for each entity,
   title and label of a property, 8 for each merged entity, and a bit for each number.
+- The lengths of an entity have a checksum of their own, which is compared before memory is taken by them. `items.bin` and `index.bin` are forced to the disk before the
+  folder gets its name; its rights are those of any new folder.
+- JSON is parsed as text and not as bytes: of bytes ujson 4.4.1 drops, or refuses, half of a character that takes two, which a name may have.
 - Names are found by a hash of 64 bits and compared with the entity itself, so that two names with one hash are no mistake.
 - **A store is whole or not there:** it is written in a folder `.mediawiki4s-*` beside its place and renamed. A folder that is there is never written over. A process
   that is killed leaves the folder, which is safe to delete.

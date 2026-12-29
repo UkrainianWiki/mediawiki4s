@@ -17,6 +17,13 @@ private[wikidata] final class EntityPairs private (from: Array[Int], to: Array[I
 
   def size: Int = from.length
 
+  /** The highest numbers of those that were merged. */
+  def last: LastNumbers =
+    LastNumbers(
+      from.lastOption.fold(0)(_.max(0)),
+      from.headOption.fold(0)(code => (-code).max(0))
+    )
+
   def foreach(use: (Int, Int) => Unit): Unit = from.indices.foreach(at => use(from(at), to(at)))
 
   def write(out: BulkOutput): Unit =

@@ -29,7 +29,7 @@ final class ItemStore private (index: ItemIndex, items: ItemsFile, hash: String 
     *
     * An entity that Wikidata does not have is `Missing`; one that it has and the store has not is
     * left out of every answer, and so is one of which the store cannot know which of the two it is:
-    * see [[About]].
+    * see [[About]], and one with a number above all that Wikidata's tables had, which may be newer.
     */
   def of(site: String): EntitySource =
     if !about.wikis.contains(site) then
@@ -128,7 +128,7 @@ object ItemStore:
     * @param languages
     *   in which names are read without the whole entity
     * @param entities
-    *   how many items and properties the dump has
+    *   how many different items and properties the dump has
     * @param kept
     *   how many of them the store has
     * @param unsettled

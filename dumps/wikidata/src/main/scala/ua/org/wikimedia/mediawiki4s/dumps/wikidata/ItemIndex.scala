@@ -23,6 +23,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.{BulkInput, BulkOutput, DumpError, Fol
   *   the length of the file of the entities
   * @param numbers
   *   every entity of the dump
+  * @param last
+  *   how far Wikidata's tables, which tell the merged entities, know of any
   * @param unsettled
   *   the codes, sorted, of entities that the dump lacks and of which nothing tells why
   * @param titles
@@ -36,6 +38,7 @@ private[wikidata] final class ItemIndex(
     places: EntityPlaces,
     numbers: EntityNumbers,
     merged: EntityPairs,
+    last: LastNumbers,
     unsettled: Array[Int],
     titles: Vector[KeyedCodes],
     val labels: KeyedCodes
@@ -50,10 +53,12 @@ private[wikidata] final class ItemIndex(
   def mergedInto(code: Int): Option[Int] = merged.get(code).filterNot(_ => numbers.contains(code))
 
   /** Whether Wikidata has no such entity, as far as the store can know: of a dump that is not
-    * whole, or without the merged entities, that is of none.
+    * whole, or without the merged entities, that is of none. One with a number above all in
+    * Wikidata's tables may have been made, and merged, since.
     */
   def isMissing(code: Int): Boolean =
-    about.isWhole && about.knowsMerged && !numbers.contains(code) && merged.get(code).isEmpty &&
+    about.isWhole && about.knowsMerged && last.reach(code) && !numbers
+      .contains(code) && merged.get(code).isEmpty &&
       Arrays.binarySearch(unsettled, code) < 0
 
   /** The titles of the wiki `site`, `None` when the store is not for it. */
@@ -74,6 +79,8 @@ private[wikidata] final class ItemIndex(
       places.write(out)
       numbers.write(out)
       merged.write(out)
+      out.int(last.item)
+      out.int(last.property)
       out.int(unsettled.length)
       out.ints(unsettled)
       titles.foreach(_.write(out))
@@ -95,6 +102,7 @@ private[wikidata] final class ItemIndex(
   * numbers  of the dump's items: Int n, n times Int page and its Long words[1024];
   *          of its properties, the same
   * merged   Int n; Int from[n], ascending; Int to[n]
+  * Int, Int the highest number of an item and of a property in Wikidata's tables, 0 for none
   * Int n    the unsettled; Int codes[n], ascending
   * names    for each wiki, its titles: Int n; Long hashes[n], sorted; Int codes[n]
   * names    the labels of properties, the same
@@ -104,7 +112,7 @@ private[wikidata] final class ItemIndex(
 private[wikidata] object ItemIndex:
 
   /** Raised when the layout changes, that of `items.bin` too, or how a name is hashed. */
-  private val Version = 1
+  private val Version = 2
 
   private val SumLength = JLong.BYTES
 
@@ -135,6 +143,7 @@ private[wikidata] object ItemIndex:
     val places = EntityPlaces.read(in, itemsLength)
     val numbers = EntityNumbers.read(in)
     val merged = EntityPairs.read(in)
+    val last = LastNumbers(in.int(), in.int())
     val unsettled = SortedLists.ascending(in.ints(in.int()))
     ItemIndex(
       ItemStore.About(
@@ -151,6 +160,7 @@ private[wikidata] object ItemIndex:
       places,
       numbers,
       merged,
+      last,
       unsettled,
       wikis.map(_ => KeyedCodes.read(in)),
       KeyedCodes.read(in)

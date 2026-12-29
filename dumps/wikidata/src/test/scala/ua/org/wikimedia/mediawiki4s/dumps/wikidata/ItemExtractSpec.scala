@@ -77,7 +77,8 @@ class ItemExtractSpec extends AnyFlatSpec with Matchers:
 
   /** Q50 was merged into Q2, Q51 into Q50, Q52 into Q6, which nobody uses but by that name, and P6
     * into P5. Q60 was there when the tables were made; of Q61 no row tells what it was merged into.
-    * The talk page of Q70 is no item.
+    * The talk page of Q70 is no item, nor is one with a title of the other kind (Q72, P8). Q80 and
+    * P10 are the last, and were merged.
     */
   private val wikidata = Map(
     "page" -> Vector(
@@ -91,7 +92,11 @@ class ItemExtractSpec extends AnyFlatSpec with Matchers:
       "8,1,'Q70',1",
       "9,4,'Q71',0",
       "10,120,'P5',0",
-      "11,0,'Q5',1"
+      "11,0,'Q5',1",
+      "12,0,'Q80',1",
+      "13,120,'P10',1",
+      "14,120,'Q72',0",
+      "15,0,'P8',0"
     ),
     "redirect" -> Vector(
       "2,0,'Q2',''",
@@ -99,7 +104,9 @@ class ItemExtractSpec extends AnyFlatSpec with Matchers:
       "4,0,'Q6',''",
       "5,120,'P5',''",
       "8,0,'Q2',''",
-      "11,0,'Q2',''"
+      "11,0,'Q2',''",
+      "12,0,'Q2',''",
+      "13,120,'P5',''"
     )
   )
 
@@ -132,13 +139,19 @@ class ItemExtractSpec extends AnyFlatSpec with Matchers:
         val source = store.of("crhwiki")
         val kept = Map("Q2" -> used, "Q3" -> withPage, "Q4" -> strange, "Q6" -> target) +
           ("P5" -> property5)
-        val gone = Map("Q50" -> "Q2", "Q51" -> "Q50", "Q52" -> "Q6", "P6" -> "P5")
-        val asked = kept.keys ++ gone.keys ++ Vector("Q5", "Q60", "Q61", "Q70", "Q71", "Q99", "P9")
+        val gone = Map("Q50" -> "Q2", "Q51" -> "Q50", "Q52" -> "Q6", "P6" -> "P5") ++
+          Map("Q80" -> "Q2", "P10" -> "P5")
+        val missing = Vector("Q70", "Q71", "Q72", "Q79", "P8", "P9")
+        // The dump has Q5, Q60 and Q61 are not settled, and the tables end before the others
+        val left = Vector("Q5", "Q60", "Q61", "Q81", "Q99", "P11")
+        val asked = kept.keys ++ gone.keys ++ missing ++ left
         source.entities(asked.toVector.map(id)) shouldBe
           kept.map((number, json) => id(number) -> EntityAnswer.Found(json)) ++
           gone.map((number, to) => id(number) -> EntityAnswer.Redirect(id(to))) ++
-          // The dump has Q5, and Q60 and Q61 are not settled
-          Vector("Q70", "Q71", "Q99", "P9").map(id(_) -> EntityAnswer.Missing)
+          missing.map(id(_) -> EntityAnswer.Missing)
+        source
+          .summaries((missing ++ left).map(id), Vector("uk"), Vector.empty)
+          .keySet shouldBe missing.map(id).toSet
         source.itemsOf(Vector("Bir", "Example").map(PageTitle(_))) shouldBe
           Map(PageTitle("Bir") -> Some(id("Q3")), PageTitle("Example") -> None)
         source.summaries(Vector(id("Q52")), Vector("uk"), Vector.empty)(id("Q52")).labels shouldBe
@@ -150,10 +163,12 @@ class ItemExtractSpec extends AnyFlatSpec with Matchers:
       told.result() shouldBe Vector(
         ItemExtract.Progress.Used("ukwiki", 4),
         ItemExtract.Progress.Used("crhwiki", 1),
-        ItemExtract.Progress.Merged(5),
+        ItemExtract.Progress.Merged(7),
         ItemExtract.Progress.Reading(size, size, 5),
-        // Q99
-        ItemExtract.Progress.Lacking(1)
+        ItemExtract.Progress.Linked("ukwiki", 0),
+        ItemExtract.Progress.Linked("crhwiki", 1),
+        // Q99, which is above Q80
+        ItemExtract.Progress.Lacking(1, 1)
       )
   }
 
@@ -176,6 +191,74 @@ class ItemExtractSpec extends AnyFlatSpec with Matchers:
         ItemStore.About(Day, Names, Languages, 6, 4, 0, true, false)
       Using.resource(ItemStore.open(folder)):
         _.of("ukwiki").entities(Vector("Q50", "Q99").map(id)) shouldBe Map.empty
+  }
+
+  it should "know numbers up to the last of the tables, merged or not" in {
+    withParts(bzip2(dump)): (root, dump, wikis, _) =>
+      val tables = Map("page" -> Vector("1,0,'Q2',0", "2,0,'Q90',0"), "redirect" -> Vector.empty)
+      val wikidata = run(root.resolve("others"), "www.wikidata", "wikidatawiki", tables)
+      val folder = root.resolve("store")
+      ItemExtract(dump, wikis, Names, Some(wikidata)).write(folder, Languages, 2, _ => ()): Unit
+      Using.resource(ItemStore.open(folder)):
+        _.of("ukwiki").entities(Vector("Q89", "Q90", "Q91", "P1").map(id)) shouldBe
+          Map(id("Q89") -> EntityAnswer.Missing)
+  }
+
+  it should "count an entity once that the dump has twice" in {
+    withParts(bzip2(MadeItems.dump(Vector(used, withPage, used)))): (root, dump, wikis, merged) =>
+      val about = ItemExtract(dump, wikis, Names, Some(merged))
+        .write(root.resolve("store"), Languages, 2, _ => ())
+      about.entities shouldBe 2
+      about.kept shouldBe 2
+  }
+
+  "The dump's file" should "be looked for before any table is read" in {
+    withParts(bzip2(dump)): (root, _, wikis, merged) =>
+      val file = root.resolve("wikidata-20260103-all.json.bz2")
+      val before = listed(root)
+      the[DumpError.NoFile] thrownBy
+        ItemExtract(ItemDump(file), wikis, Names, Some(merged))
+          .write(root.resolve("store"), Languages, 2, _ => fail("it reads")) shouldBe
+        DumpError.NoFile(file.toString)
+      listed(root) shouldBe before
+  }
+
+  it should "be told when a line of it is no JSON" in {
+    withParts(bzip2(MadeItems.dump(Vector(withPage, """{"type":"item","id":"Q2",oh}""")))):
+      (root, dump, wikis, _) =>
+        (the[DumpError.Damaged] thrownBy
+          ItemExtract(dump, wikis, Names, None)
+            .write(
+              root.resolve("store"),
+              Languages,
+              2,
+              _ => ()
+            )).what shouldBe "wikidata-20260102-all.json.bz2: Q2 is no entity in JSON"
+  }
+
+  "Tables of another wiki" should "be refused by the name of their run" in {
+    withParts(bzip2(dump)): (_, dump, wikis, merged) =>
+      for names <- Vector(Vector("ukwikki", "crhwiki"), Names.reverse) do
+        an[IllegalArgumentException] should be thrownBy
+          ItemExtract(dump, wikis, names, Some(merged))
+      an[IllegalArgumentException] should be thrownBy
+        ItemExtract(dump, wikis, Names, wikis.headOption)
+  }
+
+  they should "be refused before the dump is read when they have no entity" in {
+    withParts(bzip2(dump)): (root, dump, wikis, _) =>
+      val others = root.resolve("others")
+      val tables = Map("page" -> Vector("1,0,'Example',0"), "redirect" -> Vector.empty)
+      val told = Vector.newBuilder[ItemExtract.Progress]
+      an[IllegalArgumentException] should be thrownBy
+        ItemExtract(
+          dump,
+          wikis,
+          Names,
+          Some(run(others, "www.wikidata", "wikidatawiki", tables))
+        ).write(root.resolve("store"), Languages, 2, told += _)
+      told.result() should have size 2
+      Files.exists(root.resolve("store")) shouldBe false
   }
 
   "The folder" should "have no store after a failure or an interrupt" in {

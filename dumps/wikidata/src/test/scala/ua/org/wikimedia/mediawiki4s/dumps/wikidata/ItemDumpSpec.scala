@@ -125,6 +125,12 @@ class ItemDumpSpec extends AnyFlatSpec with Matchers:
         withFile(file)(read => a[DumpError.Damaged] should be thrownBy textsOf(read, 2))
   }
 
+  it should "tell an entity after its end, in a later part of the file too" in {
+    withFile(bzip2(text) ++ bzip2(s"${lines.head}\n".getBytes(UTF_8))): file =>
+      the[DumpError.Damaged] thrownBy textsOf(file, 2) shouldBe
+        DumpError.Damaged(s"$Name: something after the end of the dump")
+  }
+
   it should "be NoFile when it is not there" in {
     temporary: folder =>
       val file = folder.resolve(Name)

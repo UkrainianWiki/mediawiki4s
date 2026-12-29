@@ -18,6 +18,9 @@ these wikis are then rendered with what they take from Wikidata and without any 
 2. **The table `wbc_entity_usage` of each wiki**, which names the items that its pages use, and **Wikidata's own tables `page` and `redirect`**, which tell the
    merged items: the dump leaves them out. `DatabaseDumps` of `mediawiki4s-dumps` finds and downloads all three.
 
+3. **Memory and room.** With the usage of Ukrainian Wikipedia (2.7 million entities) and 5 million merged ones, seven threads were enough with `-Xmx4g`; the process
+   took 3.4 GB at most. That was a part of the dump, 24 GB of it; the whole was not measured. An open store holds its index: 72 MB for that part.
+
 ## Making a store
 
 The code is in [the README of the library](../../README.md#wikidatas-items). `ItemExtract.write` makes the store and tells how far it is; `ItemStore.open` opens it, and
@@ -29,4 +32,5 @@ The code is in [the README of the library](../../README.md#wikidatas-items). `It
   read whole, so a language that is missing here costs time and no answer.
 - **A dump that is still being downloaded** can be read as well, for trying: `ItemDump(path)` takes any file with the day in its name. `store.about.isWhole` then
   says `false`.
+- **Look at what is told**: `Progress.Linked` with no items for a wiki is a sign that Wikidata calls it otherwise.
 - What a page asks and the store cannot know is never told as missing: the call stays as it is written, with the problem `ItemNotKnown`.

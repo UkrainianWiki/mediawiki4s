@@ -1,13 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
 import java.io.OutputStream
+import java.nio.channels.FileChannel
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
 import java.nio.file.{FileAlreadyExistsException, Files, Path}
 import java.time.LocalDate
+import java.util.UUID
 
 import scala.collection.mutable.ArrayBuilder
-import scala.util.Try
+import scala.util.{Try, Using}
 
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, FolderFiles}
 import ua.org.wikimedia.mediawiki4s.id.EntityId
@@ -53,7 +56,8 @@ private[wikidata] final class ItemStoreWriter(
 
   private val partial =
     Files.createDirectories(target.getParent)
-    Files.createTempDirectory(target.getParent, PartialPrefix)
+    // With the rights of any new folder: that of createTempDirectory is its owner's alone
+    Files.createDirectory(target.resolveSibling(s"$PartialPrefix${UUID.randomUUID}"))
 
   private val file = partial.resolve(ItemStore.ItemsName)
   private val out = guarded(Files.newOutputStream(file, WRITE, CREATE_NEW))
@@ -97,11 +101,16 @@ private[wikidata] final class ItemStoreWriter(
         for case (all, Some(title)) <- titles.zip(pages) do all.add(title, code)
         called.foreach(labels.add(_, code))
 
+  /** How many entities with a page on each of the wikis are written, in their order. */
+  def linked: Vector[Int] = synchronized(titles.map(_.size))
+
   /** Ends the store, which is then at its place. */
   def finish(told: Told): ItemStore.About = synchronized:
     FolderFiles.naming(file):
       out.flush()
       out.close()
+      // On the disk before the folder gets its name, as the index is
+      Using.resource(FileChannel.open(file, WRITE))(_.force(true))
     val all = codes.result()
     val about = ItemStore.About(
       dump,
@@ -119,6 +128,7 @@ private[wikidata] final class ItemStoreWriter(
       EntityPlaces.of(all, places.result()),
       told.numbers,
       told.merged,
+      told.last,
       told.unsettled,
       titles.map(_.sorted),
       labels.sorted
@@ -150,6 +160,8 @@ private[wikidata] object ItemStoreWriter:
     *   how many the dump has
     * @param numbers
     *   which
+    * @param last
+    *   the highest numbers in Wikidata's tables
     * @param unsettled
     *   the codes, sorted, of those that the dump lacks though an older table has them as entities
     *   of their own
@@ -160,6 +172,7 @@ private[wikidata] object ItemStoreWriter:
       knowsMerged: Boolean,
       numbers: EntityNumbers,
       merged: EntityPairs,
+      last: LastNumbers,
       unsettled: Array[Int]
   )
 
@@ -171,6 +184,8 @@ private[wikidata] object ItemStoreWriter:
     def add(hash: Long, code: Int): Unit =
       hashes += hash
       codes += code
+
+    def size: Int = codes.length
 
     def sorted: KeyedCodes = KeyedCodes.of(hashes.result(), codes.result())
 
@@ -185,7 +200,8 @@ private[wikidata] object EntityNames:
 
   /** Fails when `json` is no object. */
   def read(json: Array[Byte]): EntityNames =
-    val entity = ujson.read(json).obj
+    // Of bytes ujson would refuse, or drop, half of a character that takes two
+    val entity = ujson.read(String(json, UTF_8)).obj
 
     // An empty object may be written as a list
     def texts(field: String, name: String): Map[String, String] =

@@ -27,6 +27,22 @@ private[wikidata] object EntityCode:
   /** Whether `code` is one of an entity. */
   def isOne(code: Int): Boolean = code != 0 && code != Int.MinValue
 
+/** The highest number of an item and of a property, 0 where there is none. Numbers are given one
+  * after another, so whatever is above them may have been made later.
+  */
+private[wikidata] final case class LastNumbers(item: Int, property: Int):
+
+  /** Whether the number of `code` was given by then. */
+  def reach(code: Int): Boolean = if code < 0 then -code <= property else code <= item
+
+  def max(other: LastNumbers): LastNumbers =
+    LastNumbers(item.max(other.item), property.max(other.property))
+
+  def isNone: Boolean = item == 0 && property == 0
+
+private[wikidata] object LastNumbers:
+  val None: LastNumbers = LastNumbers(0, 0)
+
 /** A set of entities by their numbers, a bit for each, which many threads may fill and ask. */
 private[wikidata] final class EntityNumbers:
 
@@ -45,6 +61,8 @@ private[wikidata] final class EntityNumbers:
   def write(out: BulkOutput): Unit =
     items.write(out)
     properties.write(out)
+
+  def last: LastNumbers = LastNumbers(items.last, properties.last)
 
   /** The codes that `other` has not, sorted. */
   def without(other: EntityNumbers): Array[Int] =
@@ -101,6 +119,20 @@ private[wikidata] object EntityNumbers:
             add(left & (left - 1))
         add(words.get(number) & ~others)
       found.result()
+
+    /** The highest number, 0 when there is none. */
+    def last: Int =
+      val numbers =
+        for
+          at <- (0 until PageCount).reverseIterator
+          words <- page(at).iterator
+          number <- (0 until WordsInPage).reverseIterator
+          bits = words.get(number)
+          if bits != 0
+        yield
+          val highest = JLong.SIZE - 1 - JLong.numberOfLeadingZeros(bits)
+          (at << PageBits) | (number << WordBits) | highest
+      numbers.nextOption().getOrElse(0)
 
     /** The page `at`, this thread's or another's. */
     private def made(at: Int): AtomicLongArray =
