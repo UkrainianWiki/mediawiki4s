@@ -144,6 +144,36 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
       endWith(";<ref>right</ref>;<ref>from data</ref>")
   }
 
+  "Data that is not in order" should "be refused in Scribunto's words, and other data not" in {
+    val module = f("""
+      local told = {}
+      for _, name in ipairs{'Function', 'Key', 'Function', 'Deep', 'Metatable', 'Good'} do
+        local ok, data = pcall(mw.loadData, 'Module:' .. name)
+        told[#told + 1] = ok and 'good' or data
+      end
+      return table.concat(told, '; ')""")
+    val text = expand(
+      "{{#invoke:M|f}}",
+      Map(
+        "M" -> module,
+        "Function" -> "return {{{tostring}}}",
+        "Key" -> "return {1, {[{}] = 2}}",
+        "Deep" -> "local t = {} for i = 1, 150 do t = {t} end return t",
+        "Metatable" -> "return {setmetatable({}, {})}",
+        "Good" -> "local t = {a = 1, b = {true, 'x'}} t.b.a = t return t"
+      ),
+      LuaModules()
+    ).text
+    text shouldBe Vector(
+      "data for mw.loadData contains unsupported data type 'function'",
+      "data for mw.loadData contains a table as a key",
+      "data for mw.loadData contains unsupported data type 'function'",
+      "good",
+      "data for mw.loadData contains a table with a metatable",
+      "good"
+    ).mkString("; ")
+  }
+
   "A part of a library that is missing" should "be a problem as the library is" in {
     val module = f("return tostring(pcall(require, 'mw.wikibase.entity'))")
     kinds(expand("{{#invoke:M|f}}", module)) shouldBe Vector(

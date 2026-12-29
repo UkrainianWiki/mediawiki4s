@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
 
 /** A value as PHP has it, where Scribunto's functions are. A list and an object are the same array.
   */
-private[lua] enum Php:
+private[mediawiki4s] enum Php:
   case Null
   case Truth(value: Boolean)
   case Whole(value: Long)
@@ -24,7 +24,7 @@ private[lua] enum Php:
     case Entries(_)         => "table"
     case Callable           => "function"
 
-private[lua] object Php:
+private[mediawiki4s] object Php:
 
   /** What an array has for a key: a text that is written as a whole number is one. */
   type Key = Long | LuaString

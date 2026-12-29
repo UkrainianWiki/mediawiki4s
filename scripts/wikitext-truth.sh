@@ -30,6 +30,17 @@
 #                                 ("box"), with only the box's place ("place") and with neither
 #                                 ("none"), each also with its links for editing ("box-links");
 #                                 "wrapper" of a line is the class of a <div> around it
+#   wikidata {in.jsonl} {out.jsonl} [en]  from the same lines, after a first line {"entities":[…]} with
+#                                 items and properties as wbgetentities writes them (formatversion=2),
+#                                 a redirect as {"id":"Q5","redirect":"Q6"}, to the same with "html" and
+#                                 its kin, and "usage", what the page took from which item
+#                                 ("Q2#L.uk"). A page belongs to the item that has its title as the link to
+#                                 ukwiki (with `en`, enwiki). The wiki's line tells the
+#                                 values that it could not have, by type ("leftOut"). Without items the
+#                                 first line is {"entities":[]}. Every property that a statement names
+#                                 has to be there: a page shows an error for one that is not, and
+#                                 stderr tells which are not. "usage" has every property of an item that
+#                                 a page read, where Wikimedia's tables have at most ten and then `C`
 #   names {in.jsonl} {out.jsonl} [{language}]
 #                                 from lines {"id","kind","name","as","title","text","pages"}, cases of
 #                                 parser-features/, to the same with "judged", whether this wiki has
@@ -69,6 +80,10 @@
 #                                 cases-en.jsonl alone, in an English wiki
 #   save-modules {out.jsonl}      writes the file of SavedModulesSpec: the same for the pages with Lua
 #                                 modules of the cases.jsonl beside it
+#   save-wikidata {out.jsonl}     writes the file of SavedWikidataSpec: the pages of cases.jsonl beside
+#                                 it expanded, with "usage", what each took from the items that the
+#                                 file begins with; a page may read 20 of them there. "order" beside
+#                                 "entities" is the text of the wiki's page with the order of properties
 #   save-languages {out.tsv}      writes the table of languages of mediawiki4s-wikitext-lua: what
 #                                 MediaWiki, with the extension cldr, knows of each (Languages.php)
 #   css {in.jsonl} {out.jsonl}    from lines {"id","css"} to the same with "filtered", the style sheet
@@ -95,12 +110,13 @@ NOT_STARTED=3
 
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh expand|html|boxes|api {in.jsonl} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh expand|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh save-wikidata {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save-languages {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-numbers {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-link-rules {out.jsonl}" >&2
@@ -131,7 +147,7 @@ if [ "$COMMAND" = parsers ]; then
   if [ "$#" -ne 3 ]; then usage; fi
 fi
 case "$COMMAND" in
-  expand | html | boxes | api | save-expansions)
+  expand | html | boxes | api | wikidata | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
       WIKI=en
       set -- "$1" "$2" "$3"
@@ -146,7 +162,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -178,12 +194,22 @@ case "$COMMAND" in
     MORE="$PWD/wikitext/lua/src/test/resources/modules/cases.jsonl"
     readable "$MORE"
     ;;
+  save-wikidata)
+    if [ "$#" -ne 2 ]; then usage; fi
+    OUT="$(absolute "$2")"
+    MORE="$PWD/wikitext/wikidata/src/test/resources/wikidata/cases.jsonl"
+    readable "$MORE"
+    ;;
   save-languages | save-numbers | save-link-rules | save-style-grammar)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
     ;;
   *) usage ;;
 esac
+if [ "$COMMAND" = wikidata ] &&
+  ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
+  fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
+fi
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
 
@@ -203,7 +229,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | boxes | names | api | save-expansions | save-modules | save-languages)
+    expand | html | boxes | names | api | wikidata | save-expansions | save-modules | save-wikidata | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -215,6 +241,10 @@ start() {
       )
       ;;
   esac
+  if [ "$COMMAND" = wikidata ] || [ "$COMMAND" = save-wikidata ]; then
+    WIKIBASE="$(scripts/wikibase-source.sh)" || fail "Wikibase could not be had"
+    mounts+=(-v "$WIKIBASE:/var/www/html/extensions/Wikibase:ro")
+  fi
   STARTED=1
   docker run -d --rm --name "$NAME" --network none "${mounts[@]}" "$IMAGE" sleep infinity > /dev/null ||
     fail "the container could not be started"
@@ -225,6 +255,7 @@ start() {
     fail "the wiki could not be installed"
   case "$COMMAND" in
     names) with_functions && with_names ;;
+    wikidata | save-wikidata) with_functions && with_wikidata ;;
     expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   case "$COMMAND" in
@@ -320,6 +351,51 @@ END
     fail "the wiki could not be set up"
 }
 
+# Makes the wiki one that has items and one that takes from them, with the settings of Wikimedia's wikis
+# that change what a page gets (https://noc.wikimedia.org/conf/InitialiseSettings.php.txt).
+with_wikidata() {
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+foreach ( [ 'ITEM', 'ITEM_TALK', 'PROPERTY', 'PROPERTY_TALK' ] as $n => $one ) {
+	define( "WB_NS_$one", 120 + $n );
+}
+wfLoadExtension( 'WikibaseRepository', "$IP/extensions/Wikibase/extension-repo.json" );
+wfLoadExtension( 'WikibaseClient', "$IP/extensions/Wikibase/extension-client.json" );
+$wgWBRepoSettings['entitySources'] = [ 'local' => [
+	'entityNamespaces' => [ 'item' => WB_NS_ITEM, 'property' => WB_NS_PROPERTY ],
+	'repoDatabase' => false,
+	// Units and calendars are named so in the values.
+	'baseUri' => 'http://www.wikidata.org/entity/',
+	'rdfNodeNamespacePrefix' => 'wd', 'rdfPredicateNamespacePrefix' => '', 'interwikiPrefix' => '',
+] ];
+$wgWBRepoSettings['enableMulLanguageCode'] = $wgWBClientSettings['enableMulLanguageCode'] = true;
+$wgWBRepoSettings['siteLinkGroups'] = [ 'wikipedia' ];
+$wgWBRepoSettings['formatterUrlProperty'] = 'P1630';
+$wgWBClientSettings['siteGlobalID'] = "{$wgLanguageCode}wiki";
+$wgWBClientSettings['siteGroup'] = 'wikipedia';
+$wgWBClientSettings['entityAccessLimit'] = 500;
+END
+    fail "the wiki could not be set up"
+  # Wikimedia's PHP has it, by which the margins of quantities are exact: 0.1 and not 0.09999999999.
+  docker exec "$NAME" docker-php-ext-install -j4 bcmath > /dev/null 2>&1 ||
+    fail "PHP could not be given bcmath"
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php update --quick \
+    --skip-external-dependencies > /dev/null || fail "the tables for items could not be made"
+  docker cp -q docker/wikitext/Items.php "$NAME:/tmp/Items.php" ||
+    fail "Items.php could not be copied into the container"
+  if [ "$COMMAND" = save-wikidata ]; then
+    docker exec "$NAME" sh -c \
+      "echo \"\\\$wgWBClientSettings['entityAccessLimit'] = 20;\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
+}
+
+# save_items {in}: saves the items of its first line.
+save_items() {
+  { grep '^{"entities":' "$1" || true; } | docker exec -i -w /var/www/html "$NAME" \
+    php -d memory_limit=4G maintenance/run.php /tmp/Items.php >&2 ||
+    fail "the items could not be saved"
+}
+
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
   docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" \
@@ -360,7 +436,7 @@ publish() {
 trees_or_links() {
   local expected
   if [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] || [ "$COMMAND" = names ] ||
-    [ "$COMMAND" = api ]; then
+    [ "$COMMAND" = api ] || [ "$COMMAND" = wikidata ]; then
     # The first line of a file of answers is the site, which is asked for anew.
     { grep -v '^{"query":{' "$IN" || true; } > "$WORK/pages"
     IN="$WORK/pages"
@@ -377,9 +453,18 @@ trees_or_links() {
     truth names-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
   elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
-    [ "$COMMAND" = api ]; then
+    [ "$COMMAND" = api ] || [ "$COMMAND" = wikidata ]; then
+    if [ "$COMMAND" = wikidata ]; then
+      save_items "$IN"
+      { grep -v '^{"entities":' "$IN" || true; } > "$WORK/asked"
+    fi
     truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
+    if [ "$COMMAND" = wikidata ]; then
+      # The items stay in the file, so that it can be asked about again.
+      grep '^{"entities":' "$IN" >> "$WORK/out" || fail "the items could not be written"
+      IN="$WORK/asked"
+    fi
   fi
   if [ "$COMMAND" = api ]; then
     { grep '^{"saved":' "$IN" || true; } | truth save 0 1 > "$WORK/asked" ||
@@ -426,13 +511,23 @@ save_expansions() {
   fi
   cat "$MORE" "$WORK/random" > "$WORK/in" || fail "the pages could not be put together"
   start
+  if [ "$COMMAND" = save-wikidata ]; then save_items "$WORK/in"; fi
   truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
+  if [ "$COMMAND" = save-wikidata ]; then
+    grep '^{"entities":' "$WORK/in" >> "$WORK/out" || fail "the items could not be written"
+    { grep -v '^{"entities":' "$WORK/in" || true; } > "$WORK/asked"
+    mv "$WORK/asked" "$WORK/in" || fail "the pages could not be put together"
+  fi
   : > "$WORK/expanded"
   in_parts expand "$WORK/in" "$WORK/expanded"
   check_count "$WORK/expanded" "$(texts "$WORK/in")"
   LC_ALL=C awk -v size="$(wc -c < "$WORK/out")" -v most=1000000 \
     '{ size += length($0) + 1; if (size > most) exit; print }' "$WORK/expanded" >> "$WORK/out" ||
     fail "the saved expansions could not be put together"
+  # Random pages may be fewer, those of a file by hand may not
+  if [ "$COMMAND" = save-wikidata ] && ! tail -n 1 "$WORK/expanded" | cmp -s - <(tail -n 1 "$WORK/out"); then
+    fail "the answers are more than a file of saved answers may hold"
+  fi
   publish
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/expanded") pages to $OUT" >&2
 }
@@ -482,7 +577,7 @@ save_link_rules() {
 case "$COMMAND" in
   save-link-rules) save_link_rules ;;
   save-style-grammar) save_style_grammar ;;
-  save-expansions | save-modules) save_expansions ;;
+  save-expansions | save-modules | save-wikidata) save_expansions ;;
   save-languages) save_languages ;;
   save-numbers) save_numbers ;;
   save) save trees 3000 2000000 ;;

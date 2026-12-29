@@ -28,6 +28,8 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
+//            {item}#{aspect}
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
 //            anonymous reader of a GET gets it, and the code in its header `MediaWiki-API-Error`,
 //            null without one. The report of limits is left out of the HTML: it has times. A line
@@ -110,6 +112,33 @@ class Truth extends Maintenance {
     // How many tables JsonConfig keeps.
     private const TABLES = 10;
     // The messages that the functions of an expansion show, and two for `int:`.
+    private const OF_ITEMS = [
+        'wikibase-error-invalid-entity-id', 'wikibase-error-exceeded-entity-access-limit',
+        'wikibase-error-exceeded-referenced-entity-id-limit', 'wikibase-error-serialize-error',
+        'wikibase-error-deserialize-error',
+        'wikibase-property-render-error',
+        'wikibase-property-notfound',
+        'wikibase-snakview-snaktypeselector-somevalue',
+        'wikibase-snakview-snaktypeselector-novalue',
+        'wikibase-undeserializable-value',
+        'wikibase-snakformatter-valuetype-mismatch',
+        'wikibase-snakformatter-property-not-found',
+        'wikibase-time-precision-CE',
+        'wikibase-time-precision-Gannum',
+        'wikibase-time-precision-Mannum',
+        'wikibase-time-precision-annum',
+        'wikibase-time-precision-millennium',
+        'wikibase-time-precision-century',
+        'wikibase-time-precision-10annum',
+        'wikibase-time-precision-BCE',
+        'wikibase-time-precision-BCE-Gannum',
+        'wikibase-time-precision-BCE-Mannum',
+        'wikibase-time-precision-BCE-annum',
+        'wikibase-time-precision-BCE-millennium',
+        'wikibase-time-precision-BCE-century',
+        'wikibase-time-precision-BCE-10annum',
+    ];
+
     private const MESSAGES = [
         'parser-template-loop-warning', 'parser-template-recursion-depth-warning',
         'duplicate-defaultsort', 'duplicate-displaytitle', 'pfunc_rel2abs_invalid_depth',
@@ -227,11 +256,13 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'boxes', 'api', 'save', 'names'])) {
+            'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
         } elseif ($mode === 'expand-site') {
-            $this->write($this->json($this->expandSite()));
+            $leftOut = @file_get_contents('/tmp/left-out.json');
+            $this->write($this->json($this->expandSite()
+                + ($leftOut ? ['leftOut' => json_decode($leftOut)] : [])));
         } elseif ($mode === 'names-site') {
             $this->prepare($mode);
             $this->write($this->json($this->expandSite()
@@ -347,8 +378,8 @@ class Truth extends Maintenance {
                 $this->write($this->json(array_replace($case, $given)));
                 continue;
             }
-            if ($mode === 'html') {
-                $given = $this->html($case);
+            if ($mode === 'html' || $mode === 'wikidata') {
+                $given = $this->html($case, $mode === 'wikidata');
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
                 continue;
@@ -566,10 +597,21 @@ class Truth extends Maintenance {
             'expanded' => $text,
             'defaultSort' => $output->getPageProperty('defaultsort'),
             'displayTitle' => $output->getPageProperty('displaytitle'),
-        ];
+        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : []);
     }
 
-    private function html($case) {
+    private function hasItems() {
+        return ExtensionRegistry::getInstance()->isLoaded('WikibaseClient');
+    }
+
+    // What the page took from which item, "Q2#L.uk".
+    private function usage($output) {
+        $usage = array_keys($output->getExtensionData('wikibase-entity-usage') ?? []);
+        sort($usage);
+        return $usage;
+    }
+
+    private function html($case, $hasItems = false) {
         [$title, $options] = $this->wikiOf($case);
         foreach (['magicISBNLinks', 'magicPMIDLinks', 'magicRFCLinks'] as $kind) {
             $options->setOption($kind, $case['magicLinks'] ?? false);
@@ -588,7 +630,8 @@ class Truth extends Maintenance {
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
-        return ['html' => $html, 'headings' => $headings] + $this->recorded($output);
+        return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
+            + ($hasItems ? ['usage' => $this->usage($output)] : []);
     }
 
     // What a name gives on the page of a case: "text" is the page expanded, "html" and "view" its
@@ -876,7 +919,8 @@ class Truth extends Maintenance {
         );
         $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
         $messages = [];
-        foreach (self::MESSAGES as $key) {
+        $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : []);
+        foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }
         return ['query' => $query, 'messages' => $messages, 'time' => self::TIME,

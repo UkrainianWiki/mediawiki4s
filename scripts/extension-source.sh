@@ -4,8 +4,10 @@
 #   scribunto   Lua modules: the files of mediawiki4s-wikitext-lua (scripts/scribunto-files.sh)
 #   cldr        the names of languages: its table of them (scripts/wikitext-truth.sh save-languages)
 #   jsonconfig  tables of Commons, for modules
-# The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has them all. To
-# take another commit, change COMMIT and SHA256.
+#   wikibase    what pages take from Wikidata; it needs libraries too: scripts/wikibase-source.sh
+# The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
+# first three, and Wikibase only in its mode `wikidata`. To take another commit, change COMMIT and SHA256
+# (of Wikibase, its lock file too: scripts/wikibase-source.sh lock).
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
 set -euo pipefail
 
@@ -26,10 +28,15 @@ case "$NAME" in
     COMMIT=b75e250423fefdf6b9a8201b0243368611b36d4a
     SHA256=207d48bc34e2dc169282368ea127a87f45cf440cf06d04e060c2255684897e36
     ;;
+  wikibase)
+    REPOSITORY=mediawiki-extensions-Wikibase
+    COMMIT=551f71f0ea5a44eb83663fe24cb13761ca9db330
+    SHA256=d2ade739fbc28c81ca4fca1fc5b810dafb3dce5064b46d8d8cae7daa9f391946
+    ;;
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|wikibase" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"

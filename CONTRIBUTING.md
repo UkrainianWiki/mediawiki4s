@@ -21,11 +21,13 @@ The default `sbt test` runs the container scripts in their trace mode (`Containe
 Six jobs run on every pull request and on every push to `main`:
 
 - `private-strings` refuses personal data and local paths; see [Private strings](#private-strings).
-- `build` runs the commands a contributor runs locally, one step each, so the failing stage is
-  visible: `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build files), `sbt Test/compile`,
-  `sbt test`; also the bots' jars, which it starts. It
-  uses no secrets, so it also runs for a pull request from a fork. A newer push to a pull request
-  replaces its run; every push to `main` is verified.
+- `build` passes when these four have passed, which run the commands a contributor runs locally:
+  `compile` (`sbt Test/compile`) compiles everything once and hands the classes to the three after
+  it, which run side by side; `style` runs `sbt scalafmtCheckAll scalafmtSbtCheck` (sources and build
+  files) and `sbt "scalafixAll --check"`; `test` is `sbt test` in three parts on three machines,
+  `sbt bots/test`, `sbt wikitext/test` and `sbt testOthers` (every other project); `jars` makes the bots' and the wikitext
+  server's jars and starts them. They use no secrets, so they also run for a pull request from a fork.
+  A newer push to a pull request replaces its run; every push to `main` is verified.
 - `web` runs the checks and tests of [the metrics bot's page](bots/metrics/web/README.md)
   (`npm ci --ignore-scripts`, `npm run check`, `npm test`) and of the monument lists editor
   (`apps/monument-lists`, the same commands, and the build of its files for a wiki's page). It needs
@@ -756,6 +758,19 @@ scripts/scribunto-files.sh                                     # writes the Lua 
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv
 ```
 
+What modules take from Wikidata is compared with a wiki that has Wikibase, at the commit of `scripts/wikibase-files.sh`, and items of its own.
+The decisions and gaps are in [wikitext/wikidata/DECISIONS.md](wikitext/wikidata/DECISIONS.md). A new case, or an item, goes into
+`wikitext/wikidata/src/test/resources/wikidata/cases.jsonl` (made-up ones only; its first line has the items), and the answers beside it are written again,
+never by hand, with what each page took of which item:
+
+```bash
+scripts/wikitext-truth.sh save-wikidata wikitext/wikidata/src/test/resources/wikidata/mediawiki-1.47.jsonl
+scripts/wikibase-files.sh                                      # writes the Lua files again, after a new pin
+```
+
+`WikibaseSuiteSpec` runs Wikibase's own Lua tests, downloaded once as the suites below are; those that do not pass have a line in
+`suites/wikibase.tsv`, and a line that is not needed fails.
+
 A change to the patterns of `mw.ustring` is compared on random calls, 50 to a page:
 
 ```bash
@@ -830,6 +845,23 @@ reason in `api/differs.tsv`, and a line that is not needed fails:
 ```bash
 A=wikitext/api/src/test/resources/api/answers.jsonl; scripts/wikitext-truth.sh api $A $A
 ```
+
+What a page takes from Wikidata (`{{#property:}}`, `{{#statements:}}` and `mw.wikibase` of modules) is asked of the same
+wiki with Wikibase and the libraries that it needs, which `scripts/wikibase-source.sh` puts together once and keeps in the
+cache: the extension at the commit of `scripts/extension-source.sh`, its libraries by
+`docker/wikitext/wikibase/composer.lock`, Composer's own lock file for that commit without the people whom it names. The
+first line of the input has the items and the properties, each as `wbgetentities` gives it with `formatversion=2`; an
+answer has the HTML and `usage`, what the page took from which item. The items are written back, so a file of answers can
+be asked about again:
+
+```bash
+scripts/wikitext-truth.sh wikidata docker/wikitext/wikidata-cases.jsonl target/taken.jsonl
+```
+
+`docker/wikitext/wikidata-cases.jsonl` holds made-up items. Items of Wikidata may name people, so they are never copied
+into the repository. Saving takes a tenth of a second for each small item and up to a third for real ones, so many pages
+are asked about in one run. To take another commit of Wikibase, change its lines in `scripts/extension-source.sh`, then run
+`scripts/wikibase-source.sh lock`, which writes the lock file anew without names of people, and the cases above.
 
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.

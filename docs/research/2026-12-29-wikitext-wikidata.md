@@ -1,0 +1,78 @@
+# What readers see of Wikidata in Ukrainian Wikipedia's articles
+
+Measured on 2026-12-29 for [the design of Wikidata support](../superpowers/specs/2026-12-29-wikitext-wikidata-design.md). The table of use in the wiki's dumps tells what templates ask for. This tells what of it is seen.
+
+## How
+
+- **200 articles** of Ukrainian Wikipedia, taken at random from an earlier sample, with their templates and modules, from the dump of 2026-12-01.
+- **A local MediaWiki 1.47.1** with Wikibase, by `scripts/wikitext-truth.sh wikidata` and the harness of the experiment. It was given the 4,651 items and properties that the live wiki's table (`wbc_entity_usage`,
+  [the dumps](https://dumps.wikimedia.org/ukwiki/), 2026-12-01) names for these articles, or that their statements name, as [Wikidata's API](https://www.wikidata.org/w/api.php) gave them on 2026-12-29, with labels in 9 languages. Nine properties of types that this wiki lacks
+  (lexemes, formulas and the like) were left out.
+- Each article was rendered with everything, without any item (the properties stayed), and once for each type of value with the values of that type left out. The words shown and the pictures were compared.
+- **The control:** rendered twice with everything, all 200 pages were the same byte for byte.
+
+**Is it right?** The live table has 32,107 rows of use for these articles, without those for a page's title and links to other wikis, which the live wiki writes for a page's own item in any case. The local wiki made 31,985 of them (99.6%).
+Without regard to which property of an item was read, it is 28,075 of 28,126 (99.8%). The other way round the local wiki has 32,792 rows that the table lacks, nearly all of them single properties; without regard to the property, 147. The likely
+reason is a limit of Wikibase (`entityUsageModifierLimits`): of an item whose statements a page reads by more than ten properties the table keeps one row for all.
+One article lacks items that the live wiki used (4 of 510). A first run found much less: 43 of the texts were from an experiment that had cut calls out of them. With the whole texts the difference went away.
+
+## What is seen
+
+| Left out | Articles whose words change | Only a picture is missing | Only links or attributes | Words lost, all articles |
+| --- | ---: | ---: | ---: | ---: |
+| all items | 139 (69.5%) | 0 | 5 | 8,415 |
+| all statements | 137 (68.5%) | 0 | 2 | 8,348 |
+| external identifiers | 96 (48.0%) | 0 | 4 | 3,512 |
+| other items | 87 (43.5%) | 0 | 0 | 3,518 |
+| text | 69 (34.5%) | 0 | 3 | 415 |
+| time | 46 (23.0%) | 6 | 0 | 785 |
+| coordinates | 45 (22.5%) | 0 | 15 | 754 |
+| text in a named language | 35 (17.5%) | 0 | 1 | 271 |
+| addresses on the web | 19 (9.5%) | 0 | 7 | 144 |
+| quantity | 18 (9.0%) | 0 | 0 | 561 |
+| files of Commons | 8 (4.0%) | 46 | 0 | 21 |
+| property | 0 | 0 | 0 | 0 |
+| map shape | 0 | 0 | 0 | 0 |
+
+With 200 articles a share near 70% is right to about 6 points, one near 5% to about 3; "0" means under about 1.5%.
+
+**Our renderer as it is:** 156 of the 200 articles come to a module that needs `mw.wikibase`. Each of the 156 has the problem `NoLuaLibrary(mw.wikibase)`, and no article that uses Wikidata here goes without it: nothing is left out in silence.
+
+**With the items read (step 2, the same day):** no article lacks `mw.wikibase` any more. On the same 200 articles, with the same items and MediaWiki's answers above:
+
+| | Articles |
+| --- | ---: |
+| wait for `{{#property:…}}` in a template | 136 |
+| wait for a function of Lua that writes a value as text | 2 |
+| have no problem of Wikidata | 62 |
+
+- All 62 took from each item exactly what MediaWiki took. 24 of them have no problem at all, and the same words.
+- Of the other 138, one took more than the local wiki, which had not linked that article to its item. The live wiki's table has the item, as we do.
+- So of step 3 `{{#property:…}}` is the most urgent by far.
+- **The time**, one page after another on one thread of a warm JVM (Intel Core i7-8700K, Java 21): the median page takes 66 ms with the items and 49 ms without, the mean 93 and 61 ms, the slowest 0.67 and 0.64 s. The 4,664 entities as JSON take
+  about 260 MB of memory.
+
+**With values written as text and with links (step 3, the same day):** no article waits for Wikidata any more. On the same 200 articles:
+
+| | Articles |
+| --- | ---: |
+| have no problem at all | 64 |
+| have another problem: links to special pages (over 97, nearly all the edit link of a navigation box), maps (58), pages of other wikis (10), `{{DISPLAYTITLE:}}` as a function (8), image maps (5), timelines (5) and others | 136 |
+
+- 63 of the 64 have the same words as MediaWiki's answers above and took the same from each item. The other is the article that the local wiki had not linked to its item.
+- Of the 136, 134 took the same from each item, and in the other two a whole template waits for a page of another wiki, so what it takes from the item is missing.
+- **The time**, measured as in step 2: the median page takes 94 ms, the mean 117 ms, the slowest 0.70 s.
+
+## What follows
+
+- **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.
+- **The nine types of the design come together** in step 3: each shows in at least 4% of the articles, and files of Commons in 27% with the pictures.
+- **External identifiers are not a detail.** They change the most articles, by the lists of catalogues below an article.
+- **Values that are a property, and map shapes, go to the end of step 3**, by the plan's rule (under 1% of the pages). Tables, formulas and lexemes were not tried: the dumps' table has them in under 0.5% of articles.
+
+## Limits
+
+- One wiki and 200 articles. Crimean Tatar Wikipedia takes statements more often (87% of its articles).
+- The items are four weeks newer than the articles.
+- Whether files exist was made up, and `{{#coordinates:}}` showed nothing. The extensions for maps and for Commons' tables were not there, so what they show of Wikidata is not counted.
+- "Without a type" leaves out the values, while labels and the properties' own types stay.

@@ -77,6 +77,11 @@ private[expand] final class FunctionCall(
     if has(1) then run.scripts.invoke(first, apply(1), passed, caller)
     else run.scripts.withoutFunction
 
+  /** Runs the function `id` of an extension. */
+  def ofExtension(id: String): String =
+    val passed = ScriptFrame(frame, None).child(None, arguments)
+    run.scripts.function(id, ExtensionCall(first, passed))
+
 /** A call of a function that MediaWiki gives all its arguments ready, those too that it does not
   * use: `first` stands after the `:`, `rest` are the others.
   */
@@ -114,7 +119,10 @@ private[expand] object Functions:
     call => function(PlainCall(call.run, call.first, (1 until call.size).map(call(_)).toVector))
 
   def result(id: String, call: FunctionCall): Result =
-    ById.getOrElse(id, throw Unsupported(Problem.Kind.NoFunction(id)))(call)
+    ById.get(id) match
+      case Some(function)                           => function(call)
+      case None if call.run.scripting.functions(id) => Result.Wikitext(call.ofExtension(id))
+      case None => throw Unsupported(Problem.Kind.NoFunction(id))
 
 /** The variables by MediaWiki's ids. */
 private[expand] object Variables:
@@ -124,4 +132,7 @@ private[expand] object Variables:
       Times.Variables ++ PageFacts.Variables
 
   def text(id: String, run: Run): String =
-    ById.getOrElse(id, throw Unsupported(Problem.Kind.NoVariable(id)))(run)
+    ById.get(id) match
+      case Some(variable)                      => variable(run)
+      case None if run.scripting.variables(id) => run.scripts.variable(id)
+      case None                                => throw Unsupported(Problem.Kind.NoVariable(id))

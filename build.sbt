@@ -108,6 +108,21 @@ lazy val wikitextLua = project
     )
   )
 
+// What the Lua modules of a page take from Wikidata, from a source that the caller gives.
+lazy val wikitextWikidata = project
+  .in(file("wikitext/wikidata"))
+  .dependsOn(wikitextLua % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-wikidata",
+    description := "What the Lua modules of a wikitext page take from Wikidata, without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1",
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // The HTML of a page, made of its expanded text as MediaWiki's classic parser makes it; its specs
 // read cases in JSON.
 lazy val wikitextHtml = project
@@ -197,6 +212,7 @@ lazy val wikitext = project
     wikitextCore,
     wikitextExpand,
     wikitextLua,
+    wikitextWikidata,
     wikitextHtml,
     wikitextApi,
     wikitextServer,
@@ -455,6 +471,19 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 // sbt compatCheck compares the binary and TASTy interfaces with CompatBaseline (docs/compatibility.md).
 addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 
+// sbt testOthers runs the tests of every project that is in neither "bots/test" nor "wikitext/test": the
+// three parts of "test", for CI's three machines. A new project is in one of them by itself.
+lazy val testOthers = taskKey[Unit]("Runs the tests of the projects outside bots and wikitext")
+
+testOthers := (Test / test)
+  .all(
+    ScopeFilter(
+      inAggregates(LocalProject("root")) --
+        inAggregates(LocalProject("bots")) -- inAggregates(LocalProject("wikitext"))
+    )
+  )
+  .value
+
 // The API's own documentation of every generated module, read at run time from the docs resources
 // that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set), its text as
 // plain text or Markdown, a request as code over the generated classes, and the check of a request
@@ -507,6 +536,7 @@ lazy val examples = project
     wikitextCore,
     wikitextExpand,
     wikitextLua,
+    wikitextWikidata,
     wikitextHtml,
     wikitextApi,
     dumpsCategories,

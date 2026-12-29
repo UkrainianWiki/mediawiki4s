@@ -83,6 +83,15 @@ object SuiteFiles:
     sha256 = "b1e3af3830c0ed837d1ed67687f92fe824b018339b9421e11c9770f1802d2716"
   )
 
+  /** Wikibase's tests of what it gives to modules, at the commit of `scripts/wikibase-files.sh`. */
+  val Wikibase: Suite = Suite.gitHub(
+    name = "wikibase",
+    repository = "wikimedia/mediawiki-extensions-Wikibase",
+    commit = "551f71f0ea5a44eb83663fe24cb13761ca9db330",
+    folder = "client/tests/phpunit/integration/includes/DataAccess/Scribunto",
+    sha256 = "7b7e0577484848eed1cf8611ad3e60e3ba23841e6e8f28c53bfba3a890c25f56"
+  )
+
   /** MediaWiki's own tests of its parser, at the tag 1.47.1. */
   val MediaWiki: Suite = Suite(
     name = "mediawiki-parser-tests",

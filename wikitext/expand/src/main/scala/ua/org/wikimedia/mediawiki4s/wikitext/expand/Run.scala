@@ -23,7 +23,7 @@ private[expand] final class Run(
     val limits: Limits,
     at: Instant,
     val state: Option[PageState],
-    scripting: Scripting,
+    val scripting: Scripting,
     val purpose: Purpose
 ):
   private val notices = Notices(site.messages)
@@ -244,6 +244,9 @@ private[expand] final class Run(
       note(Kind.MessageNotKnown(key))
     Notices.filled(own.getOrElse(Run.OfTags(key)), values*)
 
+  /** Whether `key` is a message of an extension, for [[message]]. */
+  def isOfExtension(key: String): Boolean = Run.OfTags.contains(key)
+
   /** The wiki's own word for `key`, `other` when it is not known. */
   def word(key: String, other: String): String =
     if notices.isKnown(key) then notices.text(key)
@@ -318,8 +321,8 @@ private[expand] object Run:
   private val LongText = 10_000
   private val LongKept = 8
 
-  /** The English messages of the extensions whose tags are read. */
-  private val OfTags = CiteMessages.English ++ StyleMessages.English
+  /** The English messages of the extensions whose tags are read or whose modules are here. */
+  private val OfTags = CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255
