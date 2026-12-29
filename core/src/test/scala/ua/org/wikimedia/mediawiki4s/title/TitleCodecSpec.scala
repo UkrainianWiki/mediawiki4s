@@ -282,9 +282,26 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     written.foreach((asked, title) => codec.normalize(asked) shouldBe Right(title))
   }
 
+  it should "leave a letter whose capital is newer than MediaWiki's PHP, on every Java" in {
+    // U+019B, U+0264, U+1C8A, U+A7DB, U+10D70: Java 25 has capitals of theirs, Java 21 has none.
+    Seq(0x19b, 0x264, 0x1c8a, 0xa7db, 0x10d70).foreach: letter =>
+      val title = Character.toString(letter) + "x"
+      codec.normalize(title) shouldBe Right(title)
+  }
+
+  it should "measure a title before its first letter is raised, as MediaWiki does" in {
+    // The capital has a byte more, or one less.
+    val turkish = codec.forLanguage("tr")
+    turkish.parse("i" + "a" * 254).map(_.text.value) shouldBe Right("İ" + "a" * 254)
+    turkish.parse("ı" + "a" * 254) shouldBe Left(TitleError.TooLong(256))
+  }
+
   it should "raise it as the wiki's language does" in {
     def of(language: String) = TitleCodec(site.copy(general = site.general.copy(lang = language)))
     // As tr.wikipedia.org and az.wikipedia.org answered on 2026-12-29.
+    of("kaa").normalize("ıx") shouldBe Right("Íx")
+    Seq("crh", "crh-cyrl", "crh-latn", "gag", "kiu", "lzz").foreach: language =>
+      of(language).normalize("ix") shouldBe Right("İx")
     Seq("tr", "az").foreach: language =>
       of(language).normalize("ix") shouldBe Right("İx")
       of(language).normalize("ıx") shouldBe Right("Ix")

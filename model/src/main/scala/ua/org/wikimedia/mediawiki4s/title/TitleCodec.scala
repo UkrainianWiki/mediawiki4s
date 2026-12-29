@@ -41,7 +41,7 @@ final class TitleCodec private (
             if interwiki.isEmpty && rule == NamespaceInfo.Case.FirstLetter then
               FirstLetter.ofTitle(rest, language)
             else rest
-          val bytes = cased.getBytes(StandardCharsets.UTF_8).length
+          val bytes = rest.getBytes(StandardCharsets.UTF_8).length
           val max = if ns == Namespace.Special then MaxSpecialBytes else MaxBytes
           if bytes > max then Left(TitleError.TooLong(bytes))
           else Right(Title(ns, TitleText(cased), fragment, interwiki))

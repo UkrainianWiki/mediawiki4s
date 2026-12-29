@@ -21,8 +21,9 @@ private[mediawiki4s] object FirstLetter:
     first(text, Capitals.getOrElse(language, Map.empty))(titleCase)
 
   /** `text` with the capital with which a wiki in `language` writes a title or an account's name.
-    * Wikimedia's wikis leave `ß` as it is (`$wgOverrideUcfirstCharacters`), and so does this; a
-    * wiki without that setting writes `Ss`, and does not tell so.
+    * Wikimedia's wikis leave `ß` as it is (`$wgOverrideUcfirstCharacters`, which else holds back
+    * only letters whose capitals are newer than PHP 8.3), and so does this; a wiki without that
+    * setting writes `Ss`, and does not tell so.
     */
   def ofTitle(text: String, language: String): String =
     if text.startsWith(Eszett) then text else capitalised(text, language)
@@ -44,8 +45,20 @@ private[mediawiki4s] object FirstLetter:
           change(text.substring(0, end)) + text.substring(end)
         }(letter => s"$letter${text.substring(1)}")
 
+  /** Whether the letter's capital came with Unicode 16 or 17, which MediaWiki's PHP 8.3 does not
+    * know and Wikimedia's setting holds back for a newer PHP: a newer Java than 21 has it.
+    */
+  private def isNewer(letter: Int): Boolean = Newer.exists(_.contains(letter))
+
+  private val Newer: Vector[Range] =
+    Vector(0x019b, 0x0264, 0x1c8a, 0xa7cd, 0xa7cf, 0xa7d3, 0xa7d5, 0xa7db).map(one => one to one) ++
+      Vector(0x10d70 to 0x10d85, 0x16ebb to 0x16ed3)
+
   /** `character` as a word begins with it (`MB_CASE_TITLE`). */
   private def titleCase(character: String): String =
+    if isNewer(character.codePointAt(0)) then character else raised(character)
+
+  private def raised(character: String): String =
     val single = Character.toString(Character.toTitleCase(character.codePointAt(0)))
     val upper = character.toUpperCase(Locale.ROOT)
     val isWhole = single != character || Character.isTitleCase(character.codePointAt(0))
