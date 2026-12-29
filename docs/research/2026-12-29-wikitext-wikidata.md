@@ -38,6 +38,20 @@ With 200 articles a share near 70% is right to about 6 points, one near 5% to ab
 
 **Our renderer as it is:** 156 of the 200 articles come to a module that needs `mw.wikibase`. Each of the 156 has the problem `NoLuaLibrary(mw.wikibase)`, and no article that uses Wikidata here goes without it: nothing is left out in silence.
 
+**With the items read (step 2, the same day):** no article lacks `mw.wikibase` any more. On the same 200 articles, with the same items and MediaWiki's answers above:
+
+| | Articles |
+| --- | ---: |
+| wait for `{{#property:…}}` in a template | 136 |
+| wait for a function of Lua that writes a value as text | 2 |
+| have no problem of Wikidata | 62 |
+
+- All 62 took from each item exactly what MediaWiki took. 24 of them have no problem at all, and the same words.
+- Of the other 138, one took more than the local wiki, which had not linked that article to its item. The live wiki's table has the item, as we do.
+- So of step 3 `{{#property:…}}` is the most urgent by far.
+- **The time**, one page after another on one thread of a warm JVM (Intel Core i7-8700K, Java 21): the median page takes 66 ms with the items and 49 ms without, the mean 93 and 61 ms, the slowest 0.67 and 0.64 s. The 4,664 entities as JSON take
+  about 260 MB of memory.
+
 ## What follows
 
 - **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.

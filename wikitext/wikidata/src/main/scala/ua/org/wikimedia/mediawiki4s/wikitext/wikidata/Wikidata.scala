@@ -1,0 +1,48 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
+
+import scala.util.Using
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ItemMessages, ScriptPage}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.*
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
+
+/** What the modules of pages take from the items of Wikidata (`mw.wikibase`), as MediaWiki 1.47
+  * with Wikibase does it: `LuaModules().having(Wikidata(source, settings))`. The items come from
+  * `source`. Which of them a page took, and what of each, is in what the page used
+  * ([[ua.org.wikimedia.mediawiki4s.wikitext.expand.Used]]).
+  *
+  * It gives data only: a module that has a value written as text is left as it is written, with a
+  * problem that names the function.
+  */
+final class Wikidata(source: EntitySource, settings: WikidataSettings) extends LuaExtension:
+
+  private[mediawiki4s] def libraries: Vector[Library] = Vector(Wikidata.Main, Wikidata.OfEntity)
+
+  private[mediawiki4s] def begin(page: ScriptPage): OnPage =
+    val kept = KeptEntities(source, settings.entitiesOfPage)
+    new OnPage:
+      def functions(library: Library, calls: Calls): Functions =
+        val made = EntityFunctions(page, kept, settings, calls)
+        if library == Wikidata.Main then made.main else made.ofEntity
+
+object Wikidata:
+
+  /** The messages of a wiki that these modules show, for
+    * [[ua.org.wikimedia.mediawiki4s.wikitext.expand.ExpansionSite.messages]]; one that is not there
+    * is in English.
+    */
+  val MessageKeys: Vector[String] = ItemMessages.Keys
+
+  private val Main = library("mw.wikibase")
+  private val OfEntity = library("mw.wikibase.entity")
+
+  private def library(name: String): Library =
+    val text = Using.resource(classOf[Wikidata].getResourceAsStream(s"lua/$name.lua")): in =>
+      in.readAllBytes
+    Library(
+      name,
+      Chunk.read(LuaString(text), s"@$name.lua").fold(throw _, identity),
+      isLoaded = true
+    )

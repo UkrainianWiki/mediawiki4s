@@ -49,6 +49,7 @@ private[expand] final class Templates(
   /** The tables of Commons, by their names there: a page of the wiki may be called the same. */
   private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
   private val missingTables = mutable.Set.empty[TitleText]
+  private val entities = mutable.Set.empty[EntityUse]
   private var readsItself = false // scalafix:ok DisableSyntax.var
 
   def used(readsTime: Boolean): Used =
@@ -60,8 +61,12 @@ private[expand] final class Templates(
       readsTime,
       tables.toMap,
       missingTables.toSet,
-      readsItself
+      readsItself,
+      entities.toSet
     )
+
+  /** Keeps that the page took this of Wikidata. */
+  def uses(use: EntityUse): Unit = entities += use
 
   /** Whether `title` is there, when that is known already: also of one that was put in. */
   def known(title: Title): Option[Boolean] =

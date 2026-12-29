@@ -6,10 +6,10 @@ import java.util.HexFormat
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaLimits
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaError, LuaString, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Chunk, Machine, Meter}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaExtension, LuaLimits}
 
 import ScriptRun.*
 
@@ -22,6 +22,7 @@ private[lua] final class ScriptRun(
     page: ScriptPage,
     limits: LuaLimits,
     absent: Set[String],
+    extensions: Vector[LuaExtension],
     read: (String, String) => Either[LuaError, Chunk]
 ) extends Scripts:
 
@@ -33,6 +34,11 @@ private[lua] final class ScriptRun(
       meter.steps(text.length.toLong * Meter.StepsOfParsing)
       read(name, text)
   )
+
+  /** The libraries of extensions, which stay when the machine is another one. */
+  private lazy val others = extensions.flatMap: extension =>
+    val onPage = extension.begin(page)
+    extension.libraries.map(_ -> onPage)
 
   // scalafix:off DisableSyntax.var
   /** The machine of the modules, from the first call on. */
@@ -50,7 +56,7 @@ private[lua] final class ScriptRun(
       meter.check()
       val machine = Machine(meter)
       Libraries.open(machine, () => page.now)
-      val made = (machine, Host(page, machine, pages, absent))
+      val made = (machine, Host(page, machine, pages, absent, others))
       running = Some(made)
       made
 
@@ -71,9 +77,10 @@ private[lua] final class ScriptRun(
           host.frames.within(caller.child(Some(title), arguments)):
             result(name, chunk.fold(throw _, run(machine, host, _, name)))
     catch
-      case error: LuaError           => failed(messageOf(error.value))
-      case error: LuaError.InHandler => failed(told(error.getMessage))
-      case stopped: Meter.Stopped    => ended(stopped.limit)
+      case error: LuaError             => failed(messageOf(error.value))
+      case error: LuaError.InHandler   => failed(told(error.getMessage))
+      case error: LuaExtension.Stopped => failed(notice(error.key, error.values*))
+      case stopped: Meter.Stopped      => ended(stopped.limit)
 
   def withoutFunction: String = failed(notice("scribunto-common-nofunction"))
 

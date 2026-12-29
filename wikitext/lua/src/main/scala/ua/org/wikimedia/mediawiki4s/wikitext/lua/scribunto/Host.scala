@@ -4,6 +4,7 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.{Calls, Library, OnPage, Stopped}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.*
 
@@ -16,7 +17,8 @@ private[lua] final class Host(
     page: ScriptPage,
     machine: Machine,
     pages: ModulePages,
-    absent: Set[String]
+    absent: Set[String],
+    others: Vector[(Library, OnPage)]
 ):
 
   private val exchange = Exchange(machine)
@@ -50,7 +52,12 @@ private[lua] final class Host(
     copyHere()
     offer(
       "loadPackage" -> (call => Array(loadPackage(string(call, 1)))),
-      "loadPHPLibrary" -> (_ => none),
+      "loadPHPLibrary" -> (call =>
+        val name = string(call, 1)
+        others
+          .find((library, _) => library.name == name && !library.isLoaded)
+          .fold(none)((library, onPage) => Array(setUpOther(library, onPage)))
+      ),
       "frameExists" -> (call => Array(Bool(frames.isKnown(string(call, 1))))),
       "newChildFrame" -> newChildFrame,
       "getExpandedArgument" -> (call =>
@@ -115,12 +122,15 @@ private[lua] final class Host(
             case _                => ()
         case _ => ()
     set(mw, "ext", extensions)
+    others.foreach((library, onPage) => if library.isLoaded then setUpOther(library, onPage): Unit)
     watch(extensions, "mw.ext", _ => true)
     watch(mw, "mw", Elsewhere)
     field(mw, "executeModule")
 
   private def runFile(name: String): Value =
-    val chunk = LuaFiles.required(name).getOrElse(sys.error(name))
+    run(LuaFiles.required(name).getOrElse(sys.error(name)))
+
+  private def run(chunk: Chunk): Value =
     machine.call(machine.load(chunk, machine.globals), none).headOption.getOrElse(Nil)
 
   /** Puts [[TableCopy]] before `mw.clone`, which is left what that cannot do. */
@@ -170,10 +180,34 @@ private[lua] final class Host(
       options: LuaTable
   ): Unit =
     offer(functions*)
-    runFile(name) match
-      case library: LuaTable =>
-        machine.call(field(library, "setupInterface"), Array(options)): Unit
-      case other => sys.error(other.kind)
+    begin(runFile(name), options): Unit
+
+  /** `library` with its `setupInterface` called. */
+  private def begin(library: Value, options: Value): Value = library match
+    case table: LuaTable =>
+      machine.call(field(table, "setupInterface"), Array(options)): Unit
+      table
+    case other => sys.error(other.kind)
+
+  /** Runs the file of `library`, an extension's. */
+  private def setUpOther(library: Library, onPage: OnPage): Value =
+    val functions = onPage.functions(library, calls)
+    val offered = functions.all.map: (name, body) =>
+      name -> ((call: Arguments) =>
+        body(call.values.toVector.map(exchange.toPhp)).map(exchange.toLua).toArray
+      )
+    offer(offered*)
+    begin(run(library.file), exchange.toLua(functions.options))
+
+  /** Made when it is first needed, while the files are loaded. */
+  private lazy val calls: Calls = new Calls:
+    def fail(message: String): Nothing = exchange.fail(message)
+    def stop(key: String, values: String*): Nothing = throw Stopped(key, values)
+    def steps(count: Long): Unit = machine.meter.steps(count)
+    def json(text: String): Option[Php] =
+      val source = LuaString.of(text)
+      exchange.parsing(source)
+      Json.read(source, exchange.holding()).toOption
 
   /** Stops the module that asks `table`, called `name`, for a library that is only on a wiki. */
   private def watch(table: LuaTable, name: String, isMissing: String => Boolean): Unit =

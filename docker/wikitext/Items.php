@@ -1,7 +1,8 @@
 <?php
 // Saves items and properties of Wikidata in the throw-away wiki of scripts/wikitext-truth.sh, under
 // their own numbers. Run with maintenance/run.php. Stdin has {"entities":[…]}, each as
-// `wbgetentities` writes it with `formatversion=2`; a redirect is {"id":"Q5","redirect":"Q6"}, and one
+// `wbgetentities` writes it with `formatversion=2`, and may have "order", the text of the page with the
+// order of properties; a redirect is {"id":"Q5","redirect":"Q6"}, and one
 // that the wiki said is missing, {"id":…,"missing":…}, is passed over. What is of a type that this
 // wiki lacks, such as a table of Commons, is left out: LEFT_OUT gets the number of values by type.
 
@@ -23,7 +24,9 @@ class Items extends Maintenance {
         $this->types = array_fill_keys(WikibaseRepo::getDataTypeFactory()->getTypeIds(), true);
         $entities = [];
         while (($line = fgets(STDIN)) !== false) {
-            array_push($entities, ...json_decode($line, true, 64, JSON_THROW_ON_ERROR)['entities']);
+            $given = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
+            array_push($entities, ...$given['entities']);
+            $this->saveOrder($given['order'] ?? null);
         }
         // One that is there twice, as when a redirect and its target were asked for, is saved once.
         $entities = array_column($entities, null, 'id');
@@ -57,6 +60,22 @@ class Items extends Maintenance {
             fwrite(STDERR, count($absent) . " properties are named and not there, such as $some\n");
         }
         file_put_contents(self::LEFT_OUT, json_encode((object)$this->leftOut));
+    }
+
+    // The wiki's own order of properties, one for all pages.
+    private function saveOrder($text) {
+        if ($text === null) {
+            return;
+        }
+        $services = $this->getServiceContainer();
+        $title = $services->getTitleFactory()->makeTitle(NS_MEDIAWIKI, 'Wikibase-SortedProperties');
+        $page = $services->getWikiPageFactory()->newFromTitle($title);
+        $user = User::newSystemUser('ExampleBot', ['steal' => true]);
+        $content = new MediaWiki\Content\WikitextContent($text);
+        $status = $page->doUserEditContent($content, $user, 'x');
+        if (!$status->isOK()) {
+            $this->fatalError('the order of properties could not be saved');
+        }
     }
 
     private function has($type) {

@@ -21,6 +21,9 @@ wikitext/lua/src/main/resources/**/languages/languages.tsv linguist-generated
 # Written by `scripts/scribunto-files.sh` alone: the Lua files of Scribunto, unchanged.
 wikitext/lua/src/main/resources/**/scribunto/** linguist-vendored text eol=lf
 
+# Written by `scripts/wikibase-files.sh` alone: the Lua files of Wikibase, unchanged.
+wikitext/wikidata/src/main/resources/**/lua/** linguist-vendored text eol=lf
+
 # Golden files compared byte for byte: the same line ends on every checkout.
 bots/popular/core/src/test/resources/**/golden/*.svg text eol=lf
 bots/metrics/core/src/test/resources/**/whole-reports/*.txt text eol=lf
