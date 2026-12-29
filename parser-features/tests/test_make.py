@@ -313,6 +313,29 @@ class Documents(unittest.TestCase):
                      *(one["name"] for one in told["extensions"])]:
             self.assertIn(part, page)
 
+    def test_the_gaps_stand_by_their_use(self):
+        made = make.documents()
+        told = json.loads(made["parser-features.json"])
+        self.assertLessEqual(set(told["use"]), set(told["counted"]))
+        gaps = made["parser-features.md"].split("## Gaps")[1].split("## By language")[0]
+        table, by_wiki = gaps.split("### The most used gaps of each wiki")
+        names = [line.split("`")[1] for line in table.splitlines() if line.startswith("| `")]
+        self.assertEqual(names[0], "mw.wikibase")
+        in_part = table.split("### Right in part")[1]
+        self.assertIn("| `invoke` |", in_part)
+        self.assertNotIn("| `math` |", in_part)
+        self.assertNotIn("mw.ext.data", names)
+        lacked = {r["name"] for r in told["names"] if r["state"] != "yes"}
+        self.assertEqual(lacked - set(names), set())
+        for wiki, count in told["use"].items():
+            self.assertIn(f"| {wiki} | {count['pages']:,} |", by_wiki)
+
+    def test_a_wiki_that_is_still_to_be_counted_is_told(self):
+        left = make.to_come({"a": "Wikipedias", "b": "Wikisources"}, {"a": {}})
+        self.assertIn("1 of 2", left)
+        self.assertIn("b", left)
+        self.assertNotIn("still", make.to_come({"a": "Wikipedias"}, {"a": {}}))
+
     def test_a_bar_in_a_cell_does_not_end_it(self):
         self.assertEqual(make.cell("a|b"), "a\\|b")
 

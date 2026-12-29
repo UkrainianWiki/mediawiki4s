@@ -20,6 +20,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
+| `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
 
 ## Making it again
 
@@ -48,6 +49,15 @@ python3 -I parser-features/make.py
 `make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has.
 
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
+
+**The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The largest wiki so far (1.3 million pages) took a minute
+and 4 GB of memory, on 12 threads. Remove the wiki's older file: `make.py` refuses two counts of one wiki.
+
+```bash
+sbt "wikitextTools/run count {dumps}/{wiki}/{date} parser-features/siteinfo/{wiki}.json parser-features/use/{wiki}-{date}.tsv"
+```
+
+The wikis may be counted one at a time: the page tells which are still to come, and a name's largest share only grows.
 
 A change of our modules that changes an answer fails `OurAnswersSpec` until the last two are run.
 

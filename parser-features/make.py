@@ -15,6 +15,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import use  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -32,7 +33,10 @@ COUNTED = ("uk", "en")
 YES, PARTLY, NO = "yes", "partly", "no"
 SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
 
-KINDS = {"tag": "tag", "call": "function or variable", "switch": "switch"}
+KINDS = {"tag": "tag", "call": "function or variable", "switch": "switch", "library": "Lua library"}
+
+# How many gaps are shown of each wiki.
+MOST_USED = 5
 
 
 class Refused(Exception):
@@ -343,12 +347,74 @@ def how_saved(others):
     ]
 
 
-def page(rows, by_language, about, others, notes):
+def key_of(row):
+    return row["kind"], row["name"]
+
+
+def libraries(counts):
+    """A row for each library of Lua that a counted wiki uses."""
+    names = {name for count in counts.values() for kind, name in count["names"]
+             if kind == "library"}
+    return [{"kind": "library", "name": name, "silent": [],
+             "state": YES if name in use.OUR_LIBRARIES else SAYS_SO,
+             "problems": [] if name in use.OUR_LIBRARIES else [f"NoLuaLibrary:{name}"]}
+            for name in sorted(names)]
+
+
+def to_come(wikis, counts):
+    """Which wikis are counted, `wikis` with their projects those that are to be."""
+    left = [wiki for wiki in wikis if wiki not in counts]
+    text = f"Counted are {len(counts)} of {len(wikis)} wikis"
+    return f"{text}; still to come: {', '.join(left)}." if left else f"{text}."
+
+
+def used_on(row, counts):
+    number = sum(1 for count in counts.values() if key_of(row) in count["names"])
+    return str(number) if number else "–"
+
+
+def how_counted(wikis, counts):
+    dates = " and ".join(sorted({count["date"] for count in counts.values()}))
+    return [
+        f"How much the names are used is counted over whole dumps, of the run {dates}: every page "
+        "of a wiki's content namespaces that is no redirect. " + to_come(wikis, counts),
+        "A page uses a name when its own text has it, or the text of a template or module that it "
+        "transcludes, which the wiki's table `templatelinks` tells. So a share is **the most that "
+        "can be**: a template may never reach the branch in which the name stands. It is too low "
+        "for a name that a template or a module puts together. Of a module's text the names count "
+        "that stand there as plain strings, and the libraries of extensions (`mw.wikibase`).",
+        "On a Wikisource the works are counted and not their scanned pages; a work uses what the "
+        "scans have that it shows.",
+        "Each share stands with its number of pages and its wiki, and it is the largest of any "
+        "wiki of the project. Shares are never added up.",
+    ]
+
+
+def page(rows, by_language, about, others, notes, counts):
     number = collections.Counter(row["state"] for row in rows)
     silent = [row for row in rows if row["silent"]]
     staying = [row for row in rows if row["stays"]]
-    gaps = sorted((row for row in rows if row["state"] != YES),
-                  key=lambda row: (-len(row["wikis"]), row["kind"], row["name"]))
+    wikis = about["counted"]
+    projects = list(dict.fromkeys(wikis.values()))
+    lacked = {key_of(row): row for row in [*rows, *libraries(counts)] if row["state"] != YES}
+    gaps = [lacked[key] for key in use.ranked(counts, lacked)]
+
+    def by_project(row):
+        return [use.cell(use.largest(counts, key_of(row), {
+            wiki for wiki in wikis if wikis[wiki] == project})) for project in projects]
+
+    def gap_table(some):
+        return table(["Name", "Kind", *projects, "Used on", "State", "What we tell"], [
+            [code(row["name"]), KINDS[row["kind"]], *by_project(row), used_on(row, counts),
+             short(row), reasons(row)] for row in some])
+
+    def most_used(wiki):
+        only = {wiki: counts[wiki]}
+        some = use.ranked(only, [key for key, row in lacked.items()
+                                 if row["state"] != PARTLY and key in counts[wiki]["names"]
+                                 and counts[wiki]["names"][key]["all"]])
+        return ", ".join(f"{code(name)} {use.percent(use.largest(only, (kind, name))[0])}"
+                         for kind, name in some[:MOST_USED]) or "–"
     codes = list(dict.fromkeys(code for of in by_language.values() for code in of))
     silent_languages = [
         [code(name), ", ".join(language for language in codes
@@ -384,7 +450,7 @@ def page(rows, by_language, about, others, notes):
         ]),
         "**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that "
         "differ are told (`Problem`), so a caller knows of them.",
-        "What the page does not say: how much each name is used (to come), and that a name is "
+        "What the page does not say is that a name is "
         f"right in every case. A \"yes\" stands for its cases, at least {FEWEST_CASES}, asked on a "
         "Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name "
         "and leaves its call in the text is a control: it counts only when we differ. The numbers "
@@ -427,11 +493,18 @@ def page(rows, by_language, about, others, notes):
         + table(["Page", "Of", "Why"], silent_others)
         if silent_others else "None among the pages of our tests that use several names or none.",
         "## Gaps",
-        "Every name that is not a \"yes\", those that most wikis have first. A wiki may have a "
-        "name and never use it.",
-        table(["Name", "Kind", "Wikis", "State", "What we tell"], [
-            [code(row["name"]), KINDS[row["kind"]], str(len(row["wikis"])), short(row),
-             reasons(row)] for row in gaps]),
+        "Every name that is not a \"yes\", and the libraries of Lua that we lack, the most used "
+        "first: by the largest share of pages on any wiki.",
+        *how_counted(wikis, counts),
+        "### Lacking or not measured",
+        gap_table([row for row in gaps if row["state"] != PARTLY]),
+        "### Right in part",
+        gap_table([row for row in gaps if row["state"] == PARTLY]),
+        "### The most used gaps of each wiki",
+        "Of what is lacking or not measured, the names that most pages of the wiki use.",
+        table(["Wiki", "Pages", "Gaps"], [
+            [wiki, f"{counts[wiki]['pages']:,}", most_used(wiki)]
+            for wiki in wikis if wiki in counts]),
         "## By language",
         "The same cases on wikis of several content languages, with MediaWiki's defaults, which a "
         "wiki may have changed. In Serbian, Chinese and Crimean Tatar MediaWiki converts pages "
@@ -446,8 +519,10 @@ def page(rows, by_language, about, others, notes):
     ]
     for group, some in groups.items():
         parts += [f"### {group}", table(
-            ["Name", "Wikis", "MediaWiki, classic", "MediaWiki, Parsoid", "Ours, as classic"],
-            [[code(row["name"]), str(len(row["wikis"])), classic(row), parsoid(row), short(row)]
+            ["Name", "Wikis", "Used most", "MediaWiki, classic", "MediaWiki, Parsoid",
+             "Ours, as classic"],
+            [[code(row["name"]), str(len(row["wikis"])),
+              use.cell(use.largest(counts, key_of(row))), classic(row), parsoid(row), short(row)]
              for row in some])]
     return "\n\n".join(parts) + "\n"
 
@@ -492,7 +567,11 @@ def documents():
     others = lines(ANSWERS / "saved-others.jsonl")
     wikis = [json.loads(file.read_text(encoding="utf-8"))["query"]["general"]["generator"]
              for file in sorted((HERE / "siteinfo").glob("*.json"))]
+    projects = {wiki: project for wiki, _, project, is_counted, *_ in table_of(HERE / "wikis.tsv")
+                if is_counted == "yes"}
+    counts = use.read(HERE / "use", names, projects)
     about = {
+        "counted": projects,
         "mediawiki": site["query"]["general"]["generator"],
         "extensions": site["extensions"],
         "asked": (HERE / "asked.txt").read_text(encoding="utf-8").strip(),
@@ -500,9 +579,13 @@ def documents():
         "wikis_have": sorted(set(wikis)),
     }
     notes = notes_of(table_of(HERE / "notes.tsv"), names, others)
-    told = {**about, "names": rows, "languages": by_language, "other_pages": others}
+    told = {**about, "names": rows, "languages": by_language, "other_pages": others,
+            "use": {wiki: {**count, "names": [
+                {"kind": kind, "name": name, **used}
+                for (kind, name), used in count["names"].items()]}
+                for wiki, count in counts.items()}}
     return {
-        "parser-features.md": page(rows, by_language, about, others, notes),
+        "parser-features.md": page(rows, by_language, about, others, notes, counts),
         "parser-features.json": one_a_line(told),
     }
 
@@ -525,7 +608,7 @@ def main(arguments):
         return 2
     try:
         made = documents()
-    except Refused as refusal:
+    except (Refused, use.Refused) as refusal:
         print(f"make.py: {refusal}", file=sys.stderr)
         return 1
     if arguments:
