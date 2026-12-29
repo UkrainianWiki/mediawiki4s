@@ -215,3 +215,22 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
         p.info shouldBe expected
       case other => fail(s"not one found page: $other")
   }
+
+  /** A module whose data is an object by names, each with a list, as `prop=wbentityusage` has it.
+    */
+  private object Named extends PropModule["named", String, String]:
+    def name: "named" = "named"
+    def params: Vector[(String, ParamValue)] = Vector.empty
+    def decode(page: ujson.Obj): String = ujson.write(page("named"))
+    def decodeSlice(page: ujson.Obj): String = decode(page)
+
+  "An object of names" should "have those of both answers, and all of a name cut in two" in {
+    val pages = joined(Named, "nmcontinue")(
+      page("named" -> obj("A" -> obj("all" -> Seq(1, 2)), "B" -> obj("all" -> Seq(3), "is" -> 1))),
+      page("named" -> obj("B" -> obj("all" -> Seq(4), "is" -> 1), "C" -> obj("all" -> Seq(5))))
+    )
+    pages match
+      case Vector(Found(PageId(1L), Namespace.Main, PageTitle(Title), p, _)) =>
+        p.named shouldBe """{"A":{"all":[1,2]},"B":{"all":[3,4],"is":1},"C":{"all":[5]}}"""
+      case other => fail(s"not one found page: $other")
+  }
