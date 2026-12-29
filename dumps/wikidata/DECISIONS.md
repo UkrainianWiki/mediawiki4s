@@ -42,8 +42,8 @@ figures in [the note on real pages](../../docs/research/2026-12-29-wikitext-wiki
 - The order of the entities in the file changes from run to run, as several threads write it.
 - A store is never changed: a newer dump makes a new one.
 - **Each question is read from the disk and unpacked anew**, properties too; nothing is held between pages. Nearly every page reads some properties, so it was
-  measured whether to keep them: on 200 articles of Ukrainian Wikipedia they took 3.5% of a page's time (0.7% to read them from the store, 2.8% for the renderer to
-  parse the 6 whole ones that a page asks for on average). Keeping them was to pay from 5% on.
+  measured whether to keep them, which was to pay from 5% of a page's time on. On 200 articles of Ukrainian Wikipedia they took 3.5–5.1%, but only 0.8–1.0% to read
+  them from the store. The rest is the renderer's parsing of the 6 whole ones that a page asks for on average, which a store that keeps their text would not save.
 
 ## Known gaps
 
