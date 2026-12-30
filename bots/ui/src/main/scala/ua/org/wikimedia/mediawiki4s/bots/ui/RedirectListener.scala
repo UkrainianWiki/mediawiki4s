@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.ui
 
 import java.net.{InetAddress, InetSocketAddress}
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.{CompletableFuture, ExecutorService, Executors, TimeUnit}
+import java.util.concurrent.{CompletableFuture, ExecutorService, TimeUnit}
 
 import scala.concurrent.duration.FiniteDuration
 
@@ -88,7 +88,7 @@ object RedirectListener:
   def open(path: String): RedirectListener =
     val at = InetSocketAddress(InetAddress.getByName(Loopback), AnyPort)
     val http = HttpServer.create(at, DefaultBacklog)
-    val executor = Executors.newVirtualThreadPerTaskExecutor()
+    val executor = Server.requestThreads()
     val listener = new RedirectListener(http, executor, s"/$path")
     http.createContext("/", exchange => listener.handle(exchange))
     http.setExecutor(executor)

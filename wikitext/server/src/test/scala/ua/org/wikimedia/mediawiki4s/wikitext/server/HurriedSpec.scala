@@ -28,7 +28,8 @@ class HurriedSpec extends AnyFlatSpec with Matchers:
   it should "not wait for the rest of an answer that has begun" in:
     val goOn = CountDownLatch(1)
     val stalling = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    stalling.setExecutor(Executors.newVirtualThreadPerTaskExecutor())
+    // No virtual threads: the JDK's server blocks inside `synchronized`, which holds a carrier on 21
+    stalling.setExecutor(Executors.newThreadPerTaskExecutor(Thread.ofPlatform.daemon.factory))
     stalling.createContext(
       "/",
       exchange =>
