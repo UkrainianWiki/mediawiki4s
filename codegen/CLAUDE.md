@@ -40,9 +40,9 @@ The `.tsv` files are in `src/main/resources/`, sorted; the head of each has its 
 | `id-keys.tsv` | the kind of a key in an answer; for core's test `IdKeyCheck`, not for the generator | `IdKeyCheck` fails for a key named like an id or a title |
 | `table-names.tsv`, `table-columns.tsv`, `table-differences.tsv` | what the schemas of the dump tables leave open | the generation stops |
 | `table-reserved-labels.tsv` | the names that no column may have, as core's `Fields.Reserved` | `GeneratedTablesSpec` fails |
-| `snapshots/tables/sources.tsv` | the schema files, each at one commit | the generation stops for its table |
+| `snapshots/tables/sources.tsv` | the schema files, each at one commit | the next `sbt snapshotTables` removes the schema file, and then the generation stops for its table |
 
-A parameter or key that rightly has no line goes in the spec's `LeftOut` (`TitleLeftOut` for a title), with the reason.
+What rightly has no line goes in a list with the reason: a parameter in `NameFilesSpec`'s `LeftOut` (`TitleLeftOut` for a title), a key of an answer, a title too, in `IdKeyCheck.LeftOut`.
 
 ## Commands
 

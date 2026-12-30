@@ -765,9 +765,11 @@ object Snapshot:
 
   /** The set stored in a directory: modules sorted by path, their parameters by index. An
     * `IllegalArgumentException` naming the place refuses a module file whose `path` is not its file
-    * name or that holds a value the set excludes, a manifest that lists a module twice or whose
-    * list differs from the files either way, and a help file that disagrees with its module or
-    * names an account.
+    * name or whose parameters hold a value the set excludes (the keys of `submodules` are not
+    * looked at), a manifest that lists a module twice or whose list differs from the files either
+    * way, and a help file that disagrees with its module or names an account in a form that
+    * [[Help.namesAccount]] knows: a link, an address or a template, not a bare name in a sentence,
+    * so a snapshot's diff is still read for names.
     */
   def read(directory: Path): SnapshotSet =
     val config = readConfig(directory)
