@@ -272,13 +272,13 @@ class Page(unittest.TestCase):
     def page(self, **more):
         some = cases()
         parser = {**ABOUT, "cells": {one["id"]: SAME for one in some}, **more}
-        ours = {"name": "Ours", "version": "", "not_aim": [],
-                "cells": {one["id"]: OTHER for one in some}}
-        rows = expansion.rows(some, {"lc": "Text"}, [], [ours, parser])
-        return "\n\n".join(expansion.section(rows, [ours, parser]))
+        other = {**ABOUT, "name": "Another", "version": "2",
+                 "cells": {one["id"]: OTHER for one in some}}
+        rows = expansion.rows(some, {"lc": "Text"}, [], [other, parser])
+        return "\n\n".join(expansion.section(rows, [other, parser]))
 
     def test_the_version_stands_in_the_heading(self):
-        self.assertIn("| Name | Wiki | Cases | Ours | Parser 1.2 |", self.page())
+        self.assertIn("| Name | Wiki | Cases | Another 2 | Parser 1.2 |", self.page())
 
     def test_the_row(self):
         self.assertIn("| `lc` | uk | 3 | no | yes |", self.page())

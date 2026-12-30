@@ -92,7 +92,22 @@
       }
     ]
   },
-  "ours": {
+  "mediawiki4s": {
+    "version": "(this repository)",
+    "about": "its wikitext modules, as they are at the commit of this page",
+    "url": "https://github.com/UkrainianWiki/mediawiki4s",
+    "told": [
+      "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), its own texts of some messages and the rules of its links",
+      "the pages of the case, and its files, through its `PageSource`",
+      "the items and properties of the case, through its `EntitySource`",
+      "the time"
+    ],
+    "notes": [
+      "The page is made by its authors, and it is changed until it passes these cases. The others are asked as they are.",
+      "It has rules for numbers, plurals and cases of a language only for `uk` and `en`, the languages of the wikis here.",
+      "What it lacks it tells by a `Problem`. That counts as said to be lacking when the problem names the function or variable of the case.",
+      "It ran without the limit of 10 seconds that the others have."
+    ],
     "not_aim": [],
     "says": [
       {
@@ -109,7 +124,7 @@
         "row": "a dump",
         "answer": "partly",
         "url": "../dumps/pages/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/pages/PageDumps.scala",
-        "note": "a module beside the renderer reads the texts; nothing here joins the two yet"
+        "note": "a module beside the renderer reads the texts; nothing in the repository joins the two yet"
       },
       {
         "row": "an API like MediaWiki's",

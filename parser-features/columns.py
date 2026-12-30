@@ -6,14 +6,15 @@ import pathlib
 import re
 
 import overview
-from common import PARTLY, YES, Refused
+from common import OWN, PARTLY, YES, Refused, by_name
 from shown import DIFFERS, SAME, SAME_TEXT
 
 HERE = pathlib.Path(__file__).resolve().parent
-# What the documentation of MediaWiki's two parsers and of ours says; that of the others is in their
+# What the documentation of MediaWiki's two parsers and of mediawiki4s says; that of the others is
+# in their
 # parser.json.
 SAID = HERE / "parsers" / "said.json"
-CLASSIC, PARSOID, OURS = "Classic", "Parsoid", "Ours"
+CLASSIC, PARSOID = "Classic", "Parsoid"
 
 
 def said():
@@ -52,11 +53,12 @@ def of_expansion(expanded, place, calls):
     return {key: overview.of_languages(states) for key, states in found.items()}
 
 
-def ours_names(rows, expanded, calls):
-    """Ours, by the rules for the others where a name has a row beside theirs, else by our own
+def own_names(rows, expanded, place, calls):
+    """Those of mediawiki4s, by the rules for all where a name has a row beside the others', else by its
+    own
     table."""
     names = {(row["kind"], row["name"]): row["state"] for row in rows}
-    return {**names, **of_expansion(expanded, 0, calls)}
+    return {**names, **of_expansion(expanded, place, calls)}
 
 
 def of_library(cases, answers):
@@ -77,34 +79,36 @@ def anchors(text):
             if re.match(r"#+ ", line)}
 
 
-def check_ours(entries, docs):
-    """Refuses an address of ours that does not lead from the folder `docs` to a file, or to a
+def check_own(entries, docs):
+    """Refuses an address in this repository that does not lead from the folder `docs` to a file, or
+    to a
     heading of it."""
     for entry in entries:
         path, _, heading = entry["url"].partition("#")
         file = docs / path
         if not path.startswith("../") or not file.is_file() or heading and \
                 f"#{heading}" not in anchors(file.read_text(encoding="utf-8")):
-            raise Refused(f"{OURS}: nothing is at {entry['url']}")
+            raise Refused(f"{OWN}: nothing is at {entry['url']}")
 
 
 def made(rows, expanded, parsers, probes, library, answers, cases, docs):
-    """The columns in their order: MediaWiki's two parsers, ours, the others by their names.
-    `parsers` are those of the tables of expansion, ours first; `library` are the probes of a tree
-    and of changes with ours among the `answers`; `cases` are the names of groups of cases."""
+    """The columns in their order: MediaWiki's two parsers, then the others by their names.
+    `parsers` are those of the tables of expansion, in the order of their states there; `library`
+    are the probes of a tree and of changes with the `answers` of mediawiki4s, which alone was asked
+    them; `cases` are the names of groups of cases."""
     told = said()
     calls = {row["name"] for row in rows if row["kind"] == "call"}
-    ours, *others = parsers
-    check_ours(told["ours"]["says"], docs)
-    return [
-        classic(rows, cases, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
-        {"name": OURS, **told["ours"], "names": ours_names(rows, expanded, calls),
-         "probes": {**of_probes(ours["cells"]), **of_library(library, answers)}},
-        *sorted(({"name": one["name"], "says": one["says"], "not_aim": one["not_aim"],
-                  "remarks": one.get("remarks", []),
-                  "names": of_expansion(expanded, place, calls),
-                  "probes": of_probes(one["cells"] or {})}
-                 for place, one in enumerate(others, 1)), key=lambda one: one["name"].lower())]
+    others = []
+    for place, one in enumerate(parsers):
+        names, given = of_expansion(expanded, place, calls), of_probes(one["cells"] or {})
+        if one["name"] == OWN:
+            check_own(one["says"], docs)
+            names = own_names(rows, expanded, place, calls)
+            given = {**given, **of_library(library, answers)}
+        others.append({"name": one["name"], "says": one["says"], "not_aim": one["not_aim"],
+                       "remarks": one.get("remarks", []), "names": names, "probes": given})
+    return [classic(rows, cases, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
+            *by_name(others)]
 
 
 def judged(rows, cases):

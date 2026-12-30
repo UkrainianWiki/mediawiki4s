@@ -6,6 +6,7 @@ import csv
 import json
 import pathlib
 import re
+from fractions import Fraction
 
 from common import (NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, YES, Refused, cell as escaped,
                     code, table)
@@ -176,8 +177,8 @@ def probes_of(row, states):
     """The states of a row's probes, by their ids."""
     if not row.probes:
         return {}
-    ours = re.compile(rf"probe/{re.escape(row.probes)}(-\d+)?")
-    return {id_: state for id_, state in states.items() if ours.fullmatch(id_)}
+    own = re.compile(rf"probe/{re.escape(row.probes)}(-\d+)?")
+    return {id_: state for id_, state in states.items() if own.fullmatch(id_)}
 
 
 # The state of a probe that ran. One that a parser cannot be asked at all has not run, nor one at
@@ -315,27 +316,44 @@ def of_languages(states):
 
 
 HOW_TO_READ = "\n".join([
-    "- **The columns:** Classic and Parsoid are MediaWiki's own two parsers, Ours the modules of this "
-    "repository, the rest [four others](#what-the-other-parsers-were-told). Classic is the judge, "
-    "so its \"yes\" is so by definition; Parsoid is compared by what a reader sees.",
-    "- **yes**, **partly, n of m**, **no**: we ran it, mostly as a Ukrainian wiki. A row stands for "
-    "some names (tags, functions, variables, areas of Lua) and probes (small pages made for this "
-    "table). Of the m that were measured n are right in every case. One that is right in some cases "
-    "only is not among the n; it counts as \"in part\". So \"0 of 7 (6 in part)\" works for many "
-    "pages: [the share of cases](#cases-right-by-area) tells how many, for an English wiki too. "
-    "\"Yes\" is all m, \"no\" is none, not even in part.",
-    "- **not measured**: so many names and probes of the row are not in m. MediaWiki or the parser "
-    "was not asked for them, or for too few cases, or all that was right was 0 or nothing, which a "
-    "parser may always say. A \"yes\" does not speak for them.",
-    "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
-    "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its authors "
-    "do not say it, we read it in its code, at the link.",
-    "- **not its aim** is what the parser leaves to others. **unknown**: it was not run, and we "
-    "found no word of it. It does not mean \"no\".",
-    "- **Ours has an advantage:** the names, cases and probes were chosen by those who write it. "
-    "Where \"only Ours was run\", its \"yes\" is by its own authors' pages and right answers, and "
-    "nobody else had the chance.",
+    "- One word for each group of things that a parser may do: it does **all**, **most**, "
+    "**some**, **few** or **none** of them.",
+    "- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is "
+    "unknown and counts as not there, so it may do more.",
+    "- **unknown**: not run, and we found no word of it. **not its aim**: the parser leaves it to "
+    "others.",
+    "- Classic and Parsoid are MediaWiki's own two parsers, and Classic is the judge. "
+    "[The others](#what-the-parsers-were-told) stand by their names.",
+    "- This page is written by mediawiki4s's authors, who chose the names, cases and probes. A "
+    "group's name leads to its rows, where [the counts](#the-rows-and-their-counts) are.",
 ])
+
+ROWS = [
+    "### The rows and their counts",
+    "Open a group to see its rows, the most widely supported first.",
+    "\n".join([
+        "- **yes**, **partly, n of m**, **no**: we ran it, mostly as a Ukrainian wiki. A row "
+        "stands for some names (tags, functions, variables, areas of Lua) and probes (small pages "
+        "made for this table). Of the m that were measured n are right in every case. One that is right in "
+        "some cases only is not among the n; it counts as \"in part\". So \"0 of 7 (6 in part)\" "
+        "works for many pages: [the share of cases](#cases-right-by-area) tells how many, for an "
+        "English wiki too. \"Yes\" is all m, \"no\" is none, not even in part.",
+        "- **not measured**: so many names and probes of the row are not in m. MediaWiki or the "
+        "parser was not asked for them, or for too few cases, or all that was right was 0 or "
+        "nothing, which a parser may always say. A \"yes\" does not speak for them.",
+        "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
+        "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its "
+        "authors do not say it, we read it in its code, at the link.",
+        "- **unknown** does not mean \"no\". **only … was run**: the others were not asked, so "
+        "they had no chance to show it.",
+        "- Classic's \"yes\" is so by definition; Parsoid is compared by what a reader sees.",
+        "- **The word of a group** is the mean of its rows, each row counting the same: a row "
+        "gives n of m, and half for what is right in part; a \"yes\" that nobody ran gives 1, such a "
+        "\"partly\" a half, \"no\" and \"unknown\" nothing. What is not its aim or not measured "
+        "yet is left out. \"All\" is every row whole, \"most\" two thirds and more, \"some\" one "
+        "third and more, \"few\" less than that, \"none\" nothing at all.",
+    ]),
+]
 
 
 def probes_section(cases, parsers):
@@ -373,31 +391,78 @@ def in_brackets(some):
     return f" ({some})" if some else ""
 
 
-def in_short(cells):
-    """The cells of a group's rows in one: the state of all, or how many names and probes of those
-    that were run are right, and how many rows were not run."""
-    states = {cell["state"] for cell in cells}
-    if len(states) == 1 and states != {PARTLY}:
-        return states.pop()
-    ran = [cell for cell in cells if cell.get("from") == RUN]
-    right, in_part, of = (sum(cell[key] for cell in ran) for key in ("right", "in_part", "of"))
-    parts = [f"{right} of {of}" + in_brackets([f"{in_part} in part" if in_part else ""])] \
-        if ran else []
-    left = [cell["state"] for cell in cells if cell.get("from") != RUN]
-    told = collections.Counter(
-        state if state in (UNKNOWN, NOT_AIM) else f"said {SAID.search(state)[0]}" for state in left)
-    beside = [f"{told[state]} {state}" for state in (
-        "said yes", "said partly", "said no", NOT_AIM, UNKNOWN) if told[state]]
-    return "; ".join([*parts, *([", ".join(beside)] if beside else [])])
-
-
+ALL, MOST, SOME, FEW, NONE = "all", "most", "some", "few", "none"
+# The least share of a word, from the most to the least.
+SHARES = ((ALL, Fraction(1)), (MOST, Fraction(2, 3)), (SOME, Fraction(1, 3)))
+HALF = Fraction(1, 2)
+OF_SAID = {"yes": Fraction(1), "partly": HALF, "no": Fraction(0)}
 SAID = re.compile("yes|partly|no")
 
-MARKS = ("**n of m** and **in part** add up the names and probes of the group's rows that were run, "
-         "so a row with many names weighs more. **said yes**, **said no**, **unknown**: so many "
-         "rows were not run, and the documentation or the source has a word of them or not. What was "
-         "not measured is told in the rows, so the m of two parsers may differ. A "
-         "group's name leads to its rows: open its line there.")
+
+def share_of(cell):
+    """How much of a row a parser does, from 0 to 1; None for what is not its aim. What is unknown
+    gives nothing, so that nobody gains by it."""
+    if cell.get("from") == RUN:
+        return (cell["right"] + HALF * cell["in_part"]) / cell["of"]
+    if cell["state"] in (UNKNOWN, NOT_AIM):
+        return None if cell["state"] == NOT_AIM else Fraction(0)
+    return OF_SAID[SAID.search(cell["state"])[0]]
+
+
+def in_short(cells):
+    """The cells of a group's rows in one word, with the share that it goes by, and whether some row
+    was `said` and not run, or is `unknown`."""
+    shares = [share for share in map(share_of, cells) if share is not None]
+    unknown = [cell for cell in cells if cell["state"] == UNKNOWN]
+    if not shares or len(unknown) == len(shares):
+        return {"word": UNKNOWN if unknown else NOT_AIM, "said": False, "unknown": False}
+    mean = Fraction(sum(shares)) / len(shares)
+    word = next((word for word, least in SHARES if mean >= least), FEW if mean else NONE)
+    return {"word": word, "share": round(float(mean), 2),
+            "said": any(cell.get("from") == SAYS for cell in cells), "unknown": bool(unknown)}
+
+
+def by_support(found, judges):
+    """The rows of each group by how widely they are supported, the most widely first: by the mean
+    share over the parsers but the `judges`. Rows with the same keep their order."""
+    def support(one):
+        shares = [share for name, cell in one["cells"].items() if name not in judges
+                  for share in [share_of(cell)] if share is not None]
+        return Fraction(sum(shares)) / len(shares) if shares else Fraction(0)
+    return [one for mine in by_group(found).values() for one in sorted(
+        mine, key=lambda one: (one["row"] == WIKTIONARY, -support(one)))]
+
+
+# The ground, the letters and the edge of each word's picture. The scale differs by lightness too,
+# for who does not tell red from green: the dark green is a little blue and the red a little yellow.
+DARK, WHITE = "#1f2328", "#ffffff"
+COLOURS = {
+    ALL: ("#00452e", WHITE, "#3a8f6a"),
+    MOST: ("#8fdba6", DARK, "#8fdba6"),
+    SOME: ("#ffe45c", DARK, "#ffe45c"),
+    FEW: ("#ee8a2f", DARK, "#ee8a2f"),
+    NONE: ("#d73027", WHITE, "#d73027"),
+    UNKNOWN: ("#c4cad1", DARK, "#c4cad1"),
+    NOT_AIM: ("#ffffff", "#57606a", "#8c959f"),
+}
+# Beside the page, whose links to them are relative.
+FOLDER = "parser-features"
+
+
+def address(word):
+    return f"{FOLDER}/{word.replace(' ', '-')}.svg"
+
+
+def pictures():
+    """The picture of each word by its address: GitHub takes no colours in a table."""
+    return {address(word): (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20" viewBox="0 0 60 20" '
+        f'role="img">\n<title>{word}</title>\n'
+        f'<rect x="0.5" y="0.5" width="59" height="19" rx="4" fill="{ground}" stroke="{edge}"/>\n'
+        f'<text x="30" y="14" text-anchor="middle" font-family="sans-serif" font-size="11"'
+        + (' textLength="52" lengthAdjust="spacingAndGlyphs"' if word == NOT_AIM else "")
+        + f' fill="{letters}">{word}</text>\n</svg>\n')
+        for word, (ground, letters, edge) in COLOURS.items()}
 
 
 def group_anchor(group):
@@ -417,13 +482,35 @@ def alone(rows):
     return f" (only {ran.pop()} was run)" if len(ran) == 1 else ""
 
 
-def groups_table(found, parsers):
-    """A line for each group, whose name leads to its rows."""
-    columns = [parser["name"] for parser in parsers]
-    return table(["", *columns], [
-        [f"[{group}](#{group_anchor(group)}){alone(mine)}", *(
-            in_short([one["cells"][name] for one in mine if one["row"] != WIKTIONARY])
-            for name in columns)] for group, mine in by_group(found).items()])
+def glance(found, parsers):
+    """Each group with a word for each parser. What is not measured yet has no part in it."""
+    return [{"group": group, "cells": {parser["name"]: in_short(
+        [one["cells"][parser["name"]] for one in mine if one["row"] != WIKTIONARY])
+        for parser in parsers}} for group, mine in by_group(found).items()]
+
+
+def picture(cell):
+    marks = ("\\*" if cell["said"] else "") + ("?" if cell["unknown"] else "")
+    return f"![{cell['word']}]({address(cell['word'])})" + (f"&nbsp;{marks}" if marks else "")
+
+
+# GitHub makes a picture as narrow as the column's words let it, so each column has words of at least
+# so many letters.
+LETTERS = 9
+
+
+def head(name):
+    """A parser's name above its pictures: a short one in the middle of a room that no browser makes
+    narrower, and a long one that may stand in two lines."""
+    room = "&nbsp;" * (LETTERS - len(name))
+    return room + re.sub(r"^wikitext(?=\w)", "wikitext&#8203;", name) + room
+
+
+def groups_table(groups):
+    """The first table: a line for each group of `glance`, whose name leads to its rows."""
+    return table(["", *map(head, groups[0]["cells"])], [
+        [f"[{one['group']}](#{group_anchor(one['group'])})", *map(picture, one["cells"].values())]
+        for one in groups])
 
 
 def holds(one):

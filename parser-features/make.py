@@ -22,7 +22,7 @@ import summary  # noqa: E402
 import use  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
-    Refused, cell, code, compared, is_lacked, is_left, lines, once, table)
+    OWN, Refused, by_name, cell, code, compared, is_lacked, is_left, lines, once, table)
 from run import PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
@@ -286,19 +286,20 @@ def measured(about):
         f"- **The judge** is {about['mediawiki']} in a container without network, set up by "
         "[wikitext-truth.sh](../scripts/wikitext-truth.sh). It is older than the wikis' own, so a "
         "name may do something newer there.",
-        "- **MediaWiki has two parsers**, and each has its column. **Classic** is the judge: our "
-        "modules make its HTML, and the API's `parse` gives it on Wikimedia's wikis unless asked "
+        "- **MediaWiki has two parsers**, and each has its column. **Classic** is the judge: "
+        "mediawiki4s makes its HTML, and the API's `parse` gives it on Wikimedia's wikis unless "
+        "asked "
         "otherwise. **Parsoid** is the default for pages since 1.47, and what [most readers of "
         "Wikimedia's wikis](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates) "
         "get. Its page of each made-up case is compared with the classic one, in the same wiki. "
-        "Ours is not compared with Parsoid's.",
+        "mediawiki4s is not compared with Parsoid's.",
         f"- **Its extensions:** {extensions}. They are those of MediaWiki's image but for three, "
         f"each at a commit of its branch REL1_47: {commits}. The image has an older Scribunto, and "
         "no cldr and no JsonConfig.",
         "- **Of Wikidata** (`property`, `statements`, `wbreponame`, the library `mw.wikibase`) the "
         "judge is the same MediaWiki with [Wikibase](../scripts/wikibase-source.sh) of the branch "
-        "REL1_47 and made-up items, asked for the pages of our tests alone. Ours have these "
-        "names when a caller gives them a source of items (`mediawiki4s-wikitext-wikidata`).",
+        "REL1_47 and made-up items, asked for the pages of our tests alone. mediawiki4s has these "
+        "names when a caller gives it a source of items (`mediawiki4s-wikitext-wikidata`).",
         "- **Its settings** are MediaWiki's defaults for a Ukrainian wiki, and for footnotes those "
         "of Cite itself: a list may stand in columns, and no note gives only a part of another. "
         "Most Wikipedias have both the other way round. Six groups of notes (`lower-alpha` and its "
@@ -313,7 +314,7 @@ def how_saved(others):
     silent = sum(len(one["silent"]) for one in others)
     left = same + told + silent
     return [
-        f"The tests of our modules have {pages} pages with MediaWiki's answers. One counts for a "
+        f"The tests of mediawiki4s have {pages} pages with MediaWiki's answers. One counts for a "
         "name when it and the templates that it calls use this name and no other: "
         f"{pages - left} do. The {left} others use several names or none. How many of these differ "
         f"from MediaWiki's: {told + silent}, of which {silent} silently "
@@ -326,8 +327,8 @@ def how_saved(others):
             "- such marks that a page shows as text, or has in a sort key: they are left out;",
             "- the number in the id of a Lua error's notice;",
             "- the tracking categories for errors of footnotes and styles, for missing files, for "
-            "sizes of pictures with letters too many and for links of RFC, PMID and ISBN: we do "
-            "not tell them.",
+            "sizes of pictures with letters too many and for links of RFC, PMID and ISBN: "
+            "mediawiki4s does not tell them.",
         ]),
     ]
 
@@ -416,7 +417,7 @@ def how_counted(wikis, counts):
         "template or a module may put a name together. Of a module's text only the names count "
         "that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and "
         "the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does "
-        "not. Nor does a name inside a tag that holds no wikitext for us (`<gallery>`).",
+        "not. Nor does a name inside a tag that holds no wikitext for mediawiki4s (`<gallery>`).",
         "On a Wikisource the works, authors and other content pages are counted and not the "
         "scanned pages, nor the pages that list them (`Index:`); a work uses what the scans have "
         "that it shows.",
@@ -452,7 +453,7 @@ def checked(rows):
         by_wiki.setdefault(wiki, {})[name] = f"{int(theirs):,} → {int(ours):,}"
     return [
         "MediaWiki keeps for each page whether some of the names took effect there (the table "
-        "`page_props`). Its number of pages beside ours, on ten wikis:",
+        "`page_props`). Its number of pages → the one counted here, on ten wikis:",
         table(["Wiki", *map(code, names)], [
             [wiki, *(some.get(name, "–") for name in names)] for wiki, some in by_wiki.items()]),
         "So for a switch the count is near the truth, and for a function in a template it may be "
@@ -475,7 +476,7 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
             wiki for wiki in wikis if wikis[wiki] == project})) for project in projects]
 
     def gap_table(some):
-        return table(["Name", "Kind", *projects, "Used on", "State", "What we tell"], [
+        return table(["Name", "Kind", *projects, "Used on", "State", "What it tells"], [
             [code(row["name"]), KINDS[row["kind"]], *by_project(row), used_on(row, counts),
              short(row), reasons(row)] for row in some])
 
@@ -500,15 +501,16 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
     def note(row):
         return cell(notes.get((row["kind"], row["name"]), "–"))
     parts = [
-        "# What our wikitext modules support",
+        "# What mediawiki4s and other parsers of wikitext support",
         "Written by `parser-features/make.py`: change what it reads, not this page "
         "([how](../parser-features/README.md)). Every figure is in "
         "[parser-features.json](parser-features.json).",
         f"Every tag, parser function, variable and behaviour switch that {about['wikis']} of "
         "Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give "
-        "what MediaWiki gives, for made-up cases and for the pages that the tests of our modules "
-        "have. The first tables set them beside MediaWiki itself and other parsers of "
-        "wikitext.",
+        "what MediaWiki gives, for made-up cases and for the pages that its own tests have. The "
+        "[first tables](#at-a-glance) and [Other parsers](#other-parsers) compare it with "
+        "MediaWiki itself and other parsers of wikitext; the rest goes through its names one by "
+        "one.",
         "## At a glance",
         overview.HOW_TO_READ,
         *glance,
@@ -535,8 +537,8 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         table(["Name", "State", "Cases", "Why"], [
             [code(row["name"]), short(row), ", ".join(map(code, row["silent"])), note(row)]
             for row in silent]) if silent else "None among the names.",
-        *(["Switches that stay in the text of a page, and we tell no problem. A wiki that has the "
-           "extension takes them out. No case could be compared:",
+        *(["Switches that stay in the text of a page, and mediawiki4s tells no problem. A wiki "
+           "that has the extension takes them out. No case could be compared:",
            table(["Switch", "Wikis", "Why there is no judge"], [
                [code(row["name"]), str(len(row["wikis"])), note(row)] for row in staying])]
           if staying else []),
@@ -546,8 +548,8 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         + table(["Page", "Of", "Why"], silent_others)
         if silent_others else "None among the pages of our tests that use several names or none.",
         "## Gaps",
-        "Every name that is not a \"yes\", and the libraries of Lua that we lack, the most used "
-        "first: by the largest share of pages on any wiki.",
+        "Every name that is not a \"yes\" for mediawiki4s, and the libraries of Lua that it "
+        "lacks, the most used first: by the largest share of pages on any wiki.",
         *how_counted(wikis, counts),
         *checked(table_of(HERE / "checked.tsv")),
         "### Lacking or not measured",
@@ -565,9 +567,9 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         "## By language",
         "The same cases on wikis of several content languages, with MediaWiki's defaults, which a "
         "wiki may have changed. In Serbian, Chinese and Crimean Tatar MediaWiki converts pages "
-        "between scripts (`-{…}-`), which we do not, and tell no problem. Rules for a "
+        "between scripts (`-{…}-`), which mediawiki4s does not, and tells no problem. Rules for a "
         "language (`LanguageRules`) are there for `uk` and `en` alone, whose cases "
-        "count for the states above (`uk/…`, `en/…`); for another we tell "
+        "count for the states above (`uk/…`, `en/…`); for another it tells "
         "`NoLanguage`, and it does not count.",
         table(["Name", *codes], [
             [code(name), *(short(of[language]).replace("partly ", "") if language in of else "–"
@@ -577,7 +579,7 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         f"## {overview.PROBES_HEADING}",
         *probes,
         "## All names",
-        "The states of ours:",
+        "The states of mediawiki4s:",
         table(["State", "Names", "Meaning"], [
             ["yes", str(number[YES]),
              "every answer is MediaWiki's, to the character for the made-up cases "
@@ -585,17 +587,18 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
             ["partly n/m", str(number[PARTLY]), "n of m answers are"],
             ["no", str(number[NO]), "none is"],
             ["no, says so", str(number[SAYS_SO]),
-             "the judge lacks the name, so nothing was compared; we tell that we lack it"],
+             "the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks "
+             "it"],
             ["not measured", str(number[NOT_MEASURED]),
-             f"no judge and we tell nothing, or fewer than {FEWEST_CASES} cases"],
+             f"no judge and it tells nothing, or fewer than {FEWEST_CASES} cases"],
         ]),
-        "**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that "
-        "differ are told (`Problem`), so a caller knows of them.",
+        "**Silent** is an answer that is not MediaWiki's while mediawiki4s tells no problem. All "
+        "others that differ are told (`Problem`), so a caller knows of them.",
         "What the page does not say is that a name is "
         f"right in every case. A \"yes\" stands for its cases, at least {FEWEST_CASES}, asked on a "
         "Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name "
-        "and leaves its call in the text is a control: it counts only when we differ. The numbers "
-        "of a wiki (`numberofedits`) were asked of an empty one.",
+        "and leaves its call in the text is a control: it counts only when mediawiki4s differs. "
+        "The numbers of a wiki (`numberofedits`) were asked of an empty one.",
         "Of a switch, \"yes\" means that it is taken out of the text, that the page looks the "
         "same, and that `Rendered.switches` tells of it. Some change nothing in the page itself "
         "(`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is "
@@ -604,7 +607,7 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
     for group, some in groups.items():
         parts += [f"### {group}", table(
             ["Name", "Wikis", "Used most", "MediaWiki, classic", "MediaWiki, Parsoid",
-             "Ours, as classic"],
+             "mediawiki4s, as classic"],
             [[code(row["name"]), str(len(row["wikis"])),
               use.cell(use.largest(counts, key_of(row))), classic(row), parsoid(row), short(row)]
              for row in some])]
@@ -684,9 +687,9 @@ def documents():
     sets = case_sets()
     asked_of_all = [case for some in sets.values() for case in some.cases]
     of_a_name = [case for case in asked_of_all if not is_probe(case)]
-    parsers = [expansion.ours(asked_of_all),
-               *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
-                                  lambda folder: head(folder, sets))]
+    parsers = by_name([expansion.own(asked_of_all, columns.said()[OWN]),
+                       *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
+                                          lambda folder: head(folder, sets))])
     of_names = {row["name"]: row["group"] for row in names if row["kind"] == "call"}
     of_groups = table_of(HERE / "groups.tsv")
     expanded = expansion.rows(of_a_name, of_names, of_groups, parsers)
@@ -697,8 +700,11 @@ def documents():
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
         asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS)
-    glance = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases),
-                           {row["name"].replace("`", "") for row in expanded})
+    in_rows = overview.by_support(
+        overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases),
+                      {row["name"].replace("`", "") for row in expanded}),
+        {columns.CLASSIC, columns.PARSOID})
+    glance = overview.glance(in_rows, compared_parsers)
     group_of = {("call" if row["name"] in of_names else "cases", row["name"].replace("`", "")):
                 f"Expansion: {row['group']}" for row in expanded}
     own_group = {(row["kind"], row["name"]): row["group"] for row in rows}
@@ -707,7 +713,7 @@ def documents():
         """The heading of the table that has a name for a parser."""
         own = parser in (columns.CLASSIC, columns.PARSOID) or key not in group_of
         return own_group.get(key, group_of.get(key)) if own else group_of[key]
-    told = {**about, "overview": glance, "names": rows, "libraries": of_lua,
+    told = {**about, "glance": glance, "overview": in_rows, "names": rows, "libraries": of_lua,
             "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [
                 {"kind": kind, "name": name, **used}
@@ -721,15 +727,17 @@ def documents():
                                    [expansion.OPENING, *summary.section(*summed),
                                     *expansion.how_to_read(of_a_name),
                                     *expansion.section(expanded, parsers)],
-                                   [overview.MARKS, overview.groups_table(glance, compared_parsers),
-                                    *overview.section(glance, compared_parsers, places)],
+                                   [overview.groups_table(glance), *overview.ROWS,
+                                    *overview.section(in_rows, compared_parsers, places)],
                                    overview.probes_section(asked_probes, compared_parsers)),
         "parser-features.json": one_a_line(told),
+        **overview.pictures(),
     }
 
 
 def write(folder, made):
     for name, text in made.items():
+        (folder / name).parent.mkdir(exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8")
 
 

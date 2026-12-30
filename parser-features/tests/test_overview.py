@@ -4,6 +4,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import overview  # noqa: E402
@@ -346,12 +347,14 @@ class Section(unittest.TestCase):
     def test_a_group_opens_to_its_rows(self):
         rows = [row("the language", [A], "lua"), row("libraries", [B]), row("a dump", group="Data")]
         first, second = self.section(rows, [
-            parser("Ours", {A: "yes", B: "partly"}, {"probe/lua-1": "same"}),
+            parser("mediawiki4s", {A: "yes", B: "partly"}, {"probe/lua-1": "same"}),
             parser("Other", says=[{"row": "libraries", "answer": "yes", "url": URL}])])
-        self.assertIn("<summary><b>Lua</b></summary>\n\n|  | Ours | Other |", first)
-        self.assertIn("| the language (only Ours was run) | [yes](#the-probes) | unknown |", first)
-        self.assertIn("| libraries (only Ours was run) | "
-                      f"[partly, 0 of 1 (1 in part)](#expansion-b-by-ours) | [says yes]({URL}) |",
+        self.assertIn("<summary><b>Lua</b></summary>\n\n|  | mediawiki4s | Other |", first)
+        self.assertIn("| the language (only mediawiki4s was run) | [yes](#the-probes) | unknown |",
+                      first)
+        self.assertIn("| libraries (only mediawiki4s was run) | "
+                      "[partly, 0 of 1 (1 in part)](#expansion-b-by-mediawiki4s) | "
+                      f"[says yes]({URL}) |",
                       first)
         self.assertTrue(first.startswith('<a name="group-lua"></a>\n\n<details>'))
         self.assertTrue(first.endswith("</details>"))
@@ -439,45 +442,119 @@ UNKNOWN = {"state": "unknown"}
 
 
 class Glance(unittest.TestCase):
-    """The groups in one cell each."""
+    """The groups in one word each."""
 
-    def test_one_state_of_all_rows_is_that_state(self):
-        for cell in (ran(2, 2), ran(0, 3), said("says yes"), said("no, by its source"), UNKNOWN,
-                     {"state": "not its aim", "from": "not_aim"}):
-            self.assertEqual(overview.in_short([cell] * 3), cell["state"])
+    def word(self, *cells):
+        found = overview.in_short(cells)
+        return found["word"] + (" *" if found["said"] else "") + (" ?" if found["unknown"] else "")
 
-    def test_names_and_probes_of_what_was_run_are_added_up(self):
-        self.assertEqual(overview.in_short([ran(31, 33), ran(0, 7)]), "31 of 40")
-        self.assertEqual(overview.in_short([ran(0, 33, 20), ran(1, 7, 2)]), "1 of 40 (22 in part)")
-        self.assertEqual(overview.in_short([ran(2, 3)]), "2 of 3")
+    def test_the_share_of_a_row(self):
+        aim = {"state": "not its aim", "from": "not_aim"}
+        for one, share in ((ran(2, 2), 1), (ran(0, 3), 0), (ran(1, 4), 0.25),
+                           (ran(1, 4, in_part=2), 0.5), (said("says yes"), 1),
+                           (said("yes, by its source"), 1), (said("says partly"), 0.5),
+                           (said("partly, by its source"), 0.5), (said("says no"), 0),
+                           (said("no, by its source"), 0), (UNKNOWN, 0), (aim, None)):
+            self.assertEqual(overview.share_of(one), share, one)
 
-    def test_what_was_not_run_is_told_apart(self):
-        self.assertEqual(overview.in_short(
-            [ran(2, 2), ran(1, 1), said("says yes"), said("yes, by its source"), UNKNOWN]),
-            "3 of 3; 2 said yes, 1 unknown")
-        self.assertEqual(overview.in_short(
-            [said("says no"), said("no, by its source"), said("says partly"),
-             {"state": "not its aim", "from": "not_aim"}]),
-            "1 said partly, 2 said no, 1 not its aim")
+    def test_the_word_goes_by_the_mean_of_the_rows(self):
+        self.assertEqual(self.word(ran(3, 3), ran(9, 9)), "all")
+        self.assertEqual(self.word(ran(98, 99), ran(1, 1)), "most")
+        self.assertEqual(self.word(ran(2, 3)), "most")
+        self.assertEqual(self.word(ran(65, 99)), "some")
+        self.assertEqual(self.word(ran(1, 3)), "some")
+        self.assertEqual(self.word(ran(32, 99)), "few")
+        self.assertEqual(self.word(ran(0, 9), ran(0, 1)), "none")
+        # Thirds are compared exactly.
+        self.assertEqual(self.word(ran(1, 1), ran(1, 1), ran(0, 1)), "most")
+        # Each row counts the same, whatever it holds.
+        self.assertEqual(self.word(ran(0, 99), ran(1, 1)), "some")
+
+    def test_what_is_right_in_part_is_not_like_nothing(self):
+        self.assertEqual(self.word(ran(0, 10, in_part=7)), "some")
+        self.assertEqual(self.word(ran(0, 99, in_part=1)), "few")
+
+    def test_nobody_gains_by_what_is_unknown(self):
+        self.assertEqual(self.word(ran(1, 1), UNKNOWN), "some ?")
+        self.assertEqual(self.word(ran(0, 1), UNKNOWN), "none ?")
+        self.assertEqual(self.word(UNKNOWN, UNKNOWN), "unknown")
+
+    def test_what_is_not_its_aim_is_left_out(self):
+        aim = {"state": "not its aim", "from": "not_aim"}
+        self.assertEqual(self.word(ran(1, 1), aim), "all")
+        self.assertEqual(self.word(aim, aim), "not its aim")
+        self.assertEqual(self.word(UNKNOWN, aim), "unknown")
+
+    def test_what_nobody_ran_is_marked(self):
+        self.assertEqual(self.word(ran(1, 1), said("says yes")), "all *")
+        self.assertEqual(self.word(said("says no"), UNKNOWN), "none * ?")
 
     def test_the_table_has_a_line_for_each_group(self):
         rows = [row("the language", [A]), row("libraries", [B]), row("Commons", [A], group="F"),
                 row("Wiktionary", group="F"), row("a dump", group="Data")]
-        parsers = [parser("Ours", {A: "yes", B: "partly"}), parser("Other", {A: "yes"}),
-                   parser("Third")]
-        self.assertEqual(overview.groups_table(overview.made(rows, parsers, {A, B}), parsers),
-                         "\n".join([
-            "|  | Ours | Other | Third |", "| --- | --- | --- | --- |",
-            "| [Lua](#group-lua) | 1 of 2 (1 in part) | 1 of 1; 1 unknown | unknown |",
-            "| [F](#group-f) | yes | yes | unknown |",
-            "| [Data](#group-data) | unknown | unknown | unknown |"]))
+        parsers = [parser("P", {A: "yes", B: "partly"}), parser("Other", {A: "yes"}),
+                   parser("Third", says=[{"row": "a dump", "answer": "yes", "url": URL},
+                                         {"row": "libraries", "answer": "partly", "url": URL}])]
 
-    def test_a_group_of_which_only_ours_was_run_says_so(self):
-        found = overview.groups_table(overview.made(
-            [row("a", [A]), row("b", group="G")], [parser("Ours", {A: "yes"}), parser("Other")],
-            {A}), [parser("Ours"), parser("Other")])
-        self.assertIn("| [Lua](#group-lua) (only Ours was run) | yes | unknown |", found)
-        self.assertIn("| [G](#group-g) | unknown | unknown |", found)
+        def picture(word):
+            return f"![{word}](parser-features/{word}.svg)"
+        heads = " | ".join("&nbsp;" * (9 - len(name)) + name + "&nbsp;" * (9 - len(name))
+                           for name in ("P", "Other", "Third"))
+        glance = overview.glance(overview.made(rows, parsers, {A, B}), parsers)
+        self.assertEqual(overview.groups_table(glance), "\n".join([
+            f"|  | {heads} |", "| --- | --- | --- | --- |",
+            f"| [Lua](#group-lua) | {picture('most')} | {picture('some')}&nbsp;? | "
+            f"{picture('few')}&nbsp;\\*? |",
+            f"| [F](#group-f) | {picture('all')} | {picture('all')} | {picture('unknown')} |",
+            f"| [Data](#group-data) | {picture('unknown')} | {picture('unknown')} | "
+            f"{picture('all')}&nbsp;\\* |"]))
+
+    def test_a_long_name_may_stand_in_two_lines(self):
+        self.assertEqual(overview.head("wikitextprocessor"), "wikitext&#8203;processor")
+        self.assertEqual(overview.head("mediawiki4s"), "mediawiki4s")
+
+    def test_the_rows_of_a_group_stand_by_how_widely_they_are_supported(self):
+        rows = [row("a", [A]), row("b", [B]), row("c", [C]), row("z", group="G"),
+                row("d", [("tag", "d")])]
+        parsers = [parser("Classic", {C: "yes"}),
+                   parser("P", {A: "no", B: "yes", ("tag", "d"): "no"}),
+                   parser("Q", {A: "no", B: "partly", C: "partly", ("tag", "d"): "no"})]
+        found = overview.by_support(overview.made(rows, parsers, set()), {"Classic"})
+        self.assertEqual([one["row"] for one in found], ["b", "c", "a", "d", "z"])
+
+
+class Pictures(unittest.TestCase):
+    def light(self, colour):
+        parts = [int(colour[at:at + 2], 16) / 255 for at in (1, 3, 5)]
+        parts = [one / 12.92 if one <= 0.04045 else ((one + 0.055) / 1.055) ** 2.4
+                 for one in parts]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+    def contrast(self, one, other):
+        low, high = sorted((self.light(one), self.light(other)))
+        return (high + 0.05) / (low + 0.05)
+
+    def test_each_word_has_a_picture_that_can_be_read(self):
+        pictures = overview.pictures()
+        self.assertEqual(sorted(pictures), sorted(f"parser-features/{name}.svg" for name in (
+            "all", "most", "some", "few", "none", "unknown", "not-its-aim")))
+        sizes = set()
+        for text in pictures.values():
+            root = xml.etree.ElementTree.fromstring(text)
+            sizes.add((root.get("width"), root.get("height")))
+            ground = root.find("{*}rect").get("fill")
+            letters = root.find("{*}text")
+            self.assertGreaterEqual(self.contrast(ground, letters.get("fill")), 4.5, text)
+            self.assertEqual({one.tag.split("}")[1] for one in root}, {"title", "rect", "text"})
+            self.assertEqual(root.find("{*}title").text, letters.text)
+            self.assertNotIn("href", text)
+        self.assertEqual(len(sizes), 1)
+
+    def test_the_scale_can_be_told_by_its_lightness(self):
+        grounds = [ground for ground, *_ in list(overview.COLOURS.values())[:5]]
+        for at, one in enumerate(grounds):
+            for other in grounds[at + 1:]:
+                self.assertGreaterEqual(self.contrast(one, other), 1.2, (one, other))
 
 
 class Probes(unittest.TestCase):

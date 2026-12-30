@@ -153,13 +153,13 @@ class Page(unittest.TestCase):
 
     def text(self, counts=None, **more):
         one = {**parser("P", {"lc": 12, "time": 3}, self.CASES, lacks=["invoke"]), **more}
-        ours = {**one, "name": "Ours", "version": ""}
+        other = {**one, "name": "O"}
         return "\n\n".join(summary.section(
-            self.CASES, lambda case: GROUPS[case["name"]], [ours, one],
+            self.CASES, lambda case: GROUPS[case["name"]], [other, one],
             counts or {"a": used(100, lc=30, invoke=90)}, {"a": "Wikipedias"}, {"Text": (10, 9)}))
 
     def test_the_columns(self):
-        self.assertIn("| MediaWiki, classic | Parsoid | Ours | P 1 | XOWA |", self.text())
+        self.assertIn("| MediaWiki, classic | Parsoid | O 1 | P 1 | XOWA |", self.text())
 
     def test_what_is_measured_of_parsoid_and_what_follows_from_its_design(self):
         page = self.text()
@@ -169,7 +169,7 @@ class Page(unittest.TestCase):
 
     def test_our_advantage_stands_above_the_figures(self):
         page = self.text()
-        self.assertLess(page.index("written for our own modules"), page.index("| Text |"))
+        self.assertLess(page.index("written for mediawiki4s"), page.index("| Text |"))
 
     def test_who_lacks_lua(self):
         self.assertIn("| Wikipedias | 1 | – | – | 90 % | 90 % | not run yet |", self.text())

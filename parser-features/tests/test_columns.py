@@ -61,7 +61,7 @@ class Expanded(unittest.TestCase):
 class Ours(unittest.TestCase):
     def test_a_name_with_a_row_beside_the_others_is_judged_as_theirs(self):
         rows = [name("call", "lc", state=YES), name("tag", "ref", state=YES)]
-        found = columns.ours_names(rows, [expanded("lc", PARTLY)], {"lc"})
+        found = columns.own_names(rows, [expanded("lc", NO, PARTLY)], 1, {"lc"})
         self.assertEqual(found, {("call", "lc"): PARTLY, ("tag", "ref"): YES})
 
     def test_a_tree_and_an_edit_are_right_when_they_are_as_expected(self):
@@ -75,26 +75,32 @@ class Ours(unittest.TestCase):
 
 
 class Others(unittest.TestCase):
-    def test_the_columns_stand_by_their_names_after_ours(self):
+    def test_the_columns_stand_by_their_names_whoever_they_are(self):
         def one(name_, cells):
             return {"name": name_, "cells": cells, **NOTHING}
-        parsers = [one("ours", {}), one("b", None), one("C", None),
+        parsers = [one("mediawiki4s", {}), one("b", None), one("C", None),
                    one("A", {"probe/a-1": ("same", ""), "names/call-lc-1": ("other", "")})]
         found = columns.made([], [], parsers, [], [], [], set(), columns.HERE.parent / "docs")
         self.assertEqual([one["name"] for one in found],
-                         ["Classic", "Parsoid", "Ours", "A", "b", "C"])
-        self.assertEqual(found[3]["probes"], {"probe/a-1": "same"})
+                         ["Classic", "Parsoid", "A", "b", "C", "mediawiki4s"])
+        self.assertEqual(found[2]["probes"], {"probe/a-1": "same"})
 
     def test_each_parser_has_its_own_answers(self):
         parsers = [{"name": name_, "cells": cells, **NOTHING} for name_, cells in (
-            ("ours", {"probe/a-1": ("other", "")}), ("B", {"probe/a-1": ("same", "")}),
+            ("X", {"probe/a-1": ("same", "")}), ("mediawiki4s", {"probe/a-1": ("other", "")}),
             ("A", {"probe/a-1": ("slow", "")}))]
-        found = columns.made([name("call", "lc", cases=3)], [expanded("lc", PARTLY, YES, NO)],
-                             parsers, [], [], [], set(), columns.HERE.parent / "docs")
+        tree = [{"id": "probe/tree-1", "as": "tree", "expect": []}]
+        found = columns.made([name("call", "lc", cases=3), name("tag", "ref", state=YES)],
+                             [expanded("lc", YES, PARTLY, NO)],
+                             parsers, [], tree, [{"id": "probe/tree-1", "tree": []}], set(),
+                             columns.HERE.parent / "docs")
         key = ("call", "lc")
         self.assertEqual([(one["name"], one["names"].get(key), one["probes"]) for one in found[2:]],
-                         [("Ours", PARTLY, {"probe/a-1": "other"}), ("A", NO, {"probe/a-1": "slow"}),
-                          ("B", YES, {"probe/a-1": "same"})])
+                         [("A", NO, {"probe/a-1": "slow"}),
+                          ("mediawiki4s", PARTLY, {"probe/a-1": "other", "probe/tree-1": "same"}),
+                          ("X", YES, {"probe/a-1": "same"})])
+        # Only its own answers to the tags were asked.
+        self.assertEqual([one["names"].get(("tag", "ref")) for one in found[2:]], [None, YES, None])
 
     def test_what_mediawiki_was_asked(self):
         rows = [name("tag", "a", {"state": SAME}), name("call", "b", cases=1), name("tag", "c")]
@@ -108,11 +114,11 @@ class Said(unittest.TestCase):
             docs = pathlib.Path(folder) / "docs"
             docs.mkdir()
             (docs.parent / "a.md").write_text("# A\n\n## A live wiki (`B`)\n", encoding="utf-8")
-            columns.check_ours([{"url": "../a.md#a-live-wiki-b"}, {"url": "../a.md"}], docs)
+            columns.check_own([{"url": "../a.md#a-live-wiki-b"}, {"url": "../a.md"}], docs)
             (docs / "c.md").write_text("", encoding="utf-8")
             for url in ("c.md", "../b.md", "../a.md#c", "/a.md", "https://example.org/a"):
-                with self.assertRaisesRegex(Refused, "Ours"):
-                    columns.check_ours([{"url": url}], docs)
+                with self.assertRaisesRegex(Refused, "mediawiki4s"):
+                    columns.check_own([{"url": url}], docs)
 
 
 if __name__ == "__main__":

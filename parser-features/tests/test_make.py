@@ -382,7 +382,7 @@ class Documents(unittest.TestCase):
         told = json.loads(made["parser-features.json"])
         page = made["parser-features.md"].split("## Other parsers")[1].split("## All names")[0]
         self.assertLess(page.index("### Cases right, by area"), page.index("### Expansion: Text"))
-        self.assertLess(page.index("written for our own modules"), page.index("| Area |"))
+        self.assertLess(page.index("written for mediawiki4s"), page.index("| Area |"))
         cases = {}
         for language, areas in told["summary"]["by_area"].items():
             for area, number, shares in areas:
@@ -407,19 +407,55 @@ class Documents(unittest.TestCase):
         page = made["parser-features.md"]
         self.assertLess(page.index("## At a glance"), page.index("## How it was measured"))
         self.assertLess(page.index("## All names"), page.index("| State | Names | Meaning |"))
-        heads = "|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |"
+        heads = ("|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | "
+                 "wikitextprocessor |")
         glance = page.split("## At a glance")[1].split("## How it was measured")[0]
         told = json.loads(made["parser-features.json"])["overview"]
         groups = list(dict.fromkeys(one["group"] for one in told))
         first, *opened = glance.split("<details>")
-        self.assertEqual([one.count(heads) for one in (first, *opened)], [1] * (1 + len(groups)))
+        self.assertEqual([one.count(heads) for one in opened], [1] * len(groups))
+        plain = re.sub("&nbsp;|&#8203;", "", first)
+        self.assertEqual(plain.count(heads), 1)
         self.assertEqual(re.findall(r"^\| \[([^\]]+)\]\(#group-", first, re.MULTILINE), groups)
-        self.assertEqual([one["row"] for one in told], [row.name for row in make.overview.rows()])
+        self.assertEqual(groups, list(dict.fromkeys(row.group for row in make.overview.rows())))
+        self.assertEqual(sorted(one["row"] for one in told),
+                         sorted(row.name for row in make.overview.rows()))
+        # The guide is short, and each cell is one word, as a picture that is there.
+        self.assertEqual(first.count("&#8203;"), 1)
+        guide = first[:first.index("|  |")].strip().splitlines()
+        self.assertLessEqual(len(guide), 5)
+        cells = re.findall(r"^\| \[.*", first, re.MULTILINE)
+        self.assertEqual(len(cells), len(groups))
+        for line in cells:
+            for cell in line.split(" | ")[1:]:
+                found = re.fullmatch(r"!\[([a-z ]+)\]\((parser-features/[a-z-]+\.svg)\)"
+                                     r"(?:&nbsp;(?:\\\*)?\??)?(?: \|)?", cell)
+                self.assertTrue(found, cell)
+                self.assertIn(f">{found[1]}</text>", made[found[2]])
         for one in told:
             for state in one["cells"].values():
                 self.assertEqual("from" in state, state["state"] != "unknown")
                 self.assertEqual("url" in state, state.get("from") != "run" and "from" in state
                                  or "says" in state or state["state"] == "not its aim")
+
+    def test_mediawiki4s_is_a_parser_like_the_others(self):
+        made = make.documents()
+        page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
+        self.assertEqual([one["name"] for one in told["parsers"]], [
+            "Bliki", "mediawiki4s", "Sweble", "wikiparser-node", "wikitextprocessor"])
+        for one in told["parsers"]:
+            self.assertLessEqual({"name", "version", "about", "url", "told", "notes", "not_aim",
+                                  "says"}, set(one), one["name"])
+            self.assertIn(f"- **[{one['name']} {one['version']}]({one['url']})**", page)
+        self.assertEqual({tuple(one["cells"]) for one in told["overview"]}, {(
+            "Classic", "Parsoid", *(one["name"] for one in told["parsers"]))})
+        for line in page.splitlines():
+            if line.startswith(("| Name | Wiki |", "| Area |", "| Pages of |", "| Probe |")):
+                self.assertLess(line.index("Bliki"), line.index("mediawiki4s"), line)
+                self.assertLess(line.index("mediawiki4s"), line.index("Sweble"), line)
+        # "We" are those who made the page, not a parser.
+        self.assertEqual(re.findall(r"\b(?:[Oo]urs|[Oo]ur (?:own )?(?:wikitext )?modules|[Ww]e "
+                                    r"(?:tell|lack|do|believe|differ))\b", page), [])
 
     def test_every_link_within_the_page_leads_to_a_heading(self):
         page = make.documents()["parser-features.md"]

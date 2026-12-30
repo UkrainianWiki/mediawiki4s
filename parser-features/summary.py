@@ -120,10 +120,10 @@ def made(cases, area_of, parsers, counts, projects, parsoid):
 
 
 INTRODUCTION = (
-    "**These cases were written for our own modules, which are changed until they pass.** So our "
+    "**These cases were written for mediawiki4s, whose authors change it until they pass.** So its "
     "column says how far that work is, and little about pages in general; the others met the cases "
     "here for the first time, so theirs are not what they would have with such work. Compare the "
-    "other parsers with each other rather than with ours.")
+    "others with each other rather than with it.")
 
 COLUMNS = (
     "**MediaWiki, classic** is the judge, so it has 100 % by definition. **Parsoid** was not asked "

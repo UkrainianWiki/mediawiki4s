@@ -18,6 +18,15 @@ SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
 ONLY_NOTHING = "only 0 or nothing"
 
 
+# This repository's parser. The page is made by its authors, and it stands in the tables by its name
+# as the others do.
+OWN = "mediawiki4s"
+
+
+def by_name(parsers):
+    return sorted(parsers, key=lambda one: one["name"].lower())
+
+
 class Refused(Exception):
     """The files do not fit together."""
 

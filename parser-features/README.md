@@ -1,6 +1,6 @@
-# What our wikitext modules support
+# What mediawiki4s and other parsers of wikitext support
 
-This folder makes [docs/parser-features.md](../docs/parser-features.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether our modules have it. It is outside the sbt build.
+This folder makes [docs/parser-features.md](../docs/parser-features.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether mediawiki4s and other parsers have it. It is outside the sbt build.
 The [design](../docs/superpowers/specs/2026-12-29-parser-features-design.md) says why, and the [plan](../docs/superpowers/plans/2026-12-29-parser-features-gaps.md) what comes next.
 
 MediaWiki decides. Nothing here is written by hand but the list of wikis, the made-up cases, the notes and the scripts.
@@ -17,7 +17,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/mediawiki-1.47.jsonl`, `answers/languages/{language}.jsonl` | MediaWiki's answers to them; the first line has the names that it has itself (`judged`) | `scripts/wikitext-truth.sh names` |
 | `cases/parsers.jsonl` | pages for the names whose cases are all pages of our tests, for `parsers-1.47.jsonl` alone | hand |
 | `answers/parsers-1.47.jsonl` | the page of each case of `names.jsonl` and `parsers.jsonl` by MediaWiki's two parsers, classic and Parsoid, which `shown.py` compares | `scripts/wikitext-truth.sh parsers` |
-| `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
+| `answers/ours.jsonl`, `answers/ours-languages.jsonl` | those of mediawiki4s: whether it is the same, what it is where it is not, the problems that it tells | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
 | `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
@@ -26,8 +26,8 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, and the beginning of the ids of its probes | hand |
 | `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `p b`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
 | `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
-| `answers/ours-probes.jsonl` | ours | `wikitextTools` |
-| `parsers/said.json` | what the documentation of MediaWiki's two parsers and of ours says, for the rows that nobody ran | hand |
+| `answers/ours-probes.jsonl` | those of mediawiki4s | `wikitextTools` |
+| `parsers/said.json` | what the documentation of MediaWiki's two parsers and of mediawiki4s says, for the rows that nobody ran | hand |
 | `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
 | `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
@@ -44,7 +44,7 @@ python3 -I parser-features/make.py --check     # are they up to date?
 python3 -I -m unittest discover parser-features/tests
 ```
 
-A new case, or a new MediaWiki, needs its answers (Docker), then ours, then those of the other parsers, then the page:
+A new case, or a new MediaWiki, needs its answers (Docker), then those of mediawiki4s, then those of the other parsers, then the page:
 
 ```bash
 A=parser-features/answers
@@ -61,7 +61,7 @@ python3 -I parser-features/make.py
 
 `make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has. So it does with the result of another parser ([how they are asked](parsers/README.md)).
 
-A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
+A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when mediawiki4s does the same, since a name that it lacks would do so too; it counts when it differs. `make.py` refuses a case that is wrongly one or none.
 
 The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls and the cases whose answer is nothing, 0 or a word like `nil` (`is_telling` in `expansion.py`).
 

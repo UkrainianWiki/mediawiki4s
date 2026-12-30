@@ -64,7 +64,7 @@ A **probe** is one to three small made-up pages for the plain use of a thing, su
 
 ### Official tests
 
-| Suite | Tests | Ours today |
+| Suite | Tests | mediawiki4s today |
 | --- | --- | --- |
 | Lua 5.1 | 13 files | pass, but for 18 places left out, most of what MediaWiki's sandbox does not give |
 | Scribunto, its libraries | about 690 | about 93%; 51 fail |
@@ -91,20 +91,20 @@ The two counts with "about" are of the names in the test files; the first step c
 
 ## What it looks like
 
-The numbers of ours are real, those of the others are **invented** to show the form.
+The numbers of mediawiki4s are real, those of the others are **invented** to show the form.
 
-| | MediaWiki | Ours | Parser A | Library B |
+| | MediaWiki | mediawiki4s | Parser A | Library B |
 | --- | --- | --- | --- | --- |
 | **Output**: HTML | yes | yes | says yes | not its aim |
 | **Editing**: change a value | not its aim | yes | no | yes |
 | **Lua**: Scribunto's libraries | yes | partly · tests 93% · pages 32% | partly · tests 40% · pages 10% | not its aim |
 | **Families**: Wikisource | yes | no | unknown | not its aim |
 
-A group is one line with its worst and best row ("Lua: partly, 2 rows"), and opens to its rows (`<details>`, which GitHub shows).
+A group is one line and opens to its rows (`<details>`, which GitHub shows). Its cell is **one word** (the owner could not read "4 of 4; 2 said yes"): all, most, some, few or none, by the mean of its rows' shares, as a small picture in a shade from green to red, since GitHub takes no colours in a table. Two marks at most: `*` when some row is decided by documentation or source, `?` when some is unknown. What is right in part counts a half, else a parser with 7 of 10 names in part would read like one that does nothing; what is unknown counts nothing, else a parser would gain by it. The rows of a group stand by how widely they are supported.
 
 ## Columns
 
-MediaWiki classic and Parsoid; ours; wikitextprocessor, Sweble, wikiparser-node, Bliki, which have adapters. Then those that [the plan of adapters](../plans/2026-12-29-parser-adapters.md) has next: XOWA, mwparserfromhell, wikitextparser. A parser without an adapter may have a column of "says" and "unknown" only when it is planned; else the table fills with question marks.
+MediaWiki classic and Parsoid, then all others by their names: Bliki, mediawiki4s, Sweble, wikiparser-node, wikitextprocessor. They are not sorted by support yet, since that would go by cases that mediawiki4s's authors chose; it can come with the official tests. Then those that [the plan of adapters](../plans/2026-12-29-parser-adapters.md) has next: XOWA, mwparserfromhell, wikitextparser. A parser without an adapter may have a column of "says" and "unknown" only when it is planned; else the table fills with question marks.
 
 ## Approaches
 
