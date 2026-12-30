@@ -57,6 +57,25 @@ class FieldReaderSpec extends AnyFlatSpec with Matchers:
     for text <- others do withClue(text)(read[BigDecimal](text) shouldBe Left("not a number"))
   }
 
+  it should "have the mark that the wiki writes" in {
+    val comma = FieldReader.decimal(',')
+    def readWith(text: String) = comma.read(Some(FieldValue.of(text)))
+    readWith("12,50").map(_.toString) shouldBe Right("12.50")
+    readWith("-3") shouldBe Right(BigDecimal(-3))
+    readWith("1,200").map(_.toString) shouldBe Right("1.200")
+    val long = "0," + "3" * 60
+    readWith(long).map(_.toString) shouldBe Right(long.replace(',', '.'))
+    for text <- Vector("12.5", "1.200,5", "1,2,3", "NaN", "1e400", "5d", "0x1p3", ",5", "") do
+      withClue(text)(readWith(text) shouldBe Left("not a number"))
+    comma.read(None) shouldBe Left("no value")
+    readWith("1" * 1001) shouldBe Left("too long a number")
+  }
+
+  it should "not have a mark that is a part of a number without it" in {
+    for mark <- Vector('5', '+', '-', ' ', '\n') do
+      withClue(mark)(an[IllegalArgumentException] should be thrownBy FieldReader.decimal(mark))
+  }
+
   it should "not be of any length" in {
     read[BigDecimal]("1" * 1000).map(_.precision) shouldBe Right(1000)
     read[BigDecimal]("1" * 1001) shouldBe Left("too long a number")

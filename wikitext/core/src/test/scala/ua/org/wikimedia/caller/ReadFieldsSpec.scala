@@ -275,8 +275,7 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
   }
 
   "The README" should "say what the methods give" in {
-    given FieldReader[BigDecimal] = FieldReader.text.emap: text =>
-      text.replace(',', '.').toDoubleOption.map(BigDecimal(_)).toRight("not an area")
+    given FieldReader[BigDecimal] = FieldReader.decimal(',')
     final case class Mill(id: Int, name: String, area: Option[BigDecimal])
     final case class Listed(page: String, id: String, name: String, others: Map[String, String])
     val rows = Wikitext

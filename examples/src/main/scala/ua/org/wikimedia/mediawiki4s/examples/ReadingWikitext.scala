@@ -62,9 +62,7 @@ object ReadingWikitext:
     case class Site(id: Int, name: String, area: Option[BigDecimal])
 
     // this wiki writes 12,5
-    given FieldReader[BigDecimal] = FieldReader.text.emap { text =>
-      text.replace(',', '.').toDoubleOption.map(BigDecimal(_)).toRight("not an area")
-    }
+    given FieldReader[BigDecimal] = FieldReader.decimal(',')
     val names = FieldNames("id" -> "ID")
     println(rows.head.to[Site](names)) // Right(Site(101,Old mill,Some(12.5)))
     rows(1).to[Site](names).left.foreach(errors => println(errors.message))

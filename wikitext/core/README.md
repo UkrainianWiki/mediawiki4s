@@ -86,15 +86,13 @@ for row <- rows.head.as[(name: String, photo: Option[String])]
 do println(s"${row.name}, ${row.photo}") // Old mill, None
 ```
 
-`to` reads them into a case class. `FieldNames` has the wiki's names for the fields that are called otherwise there; a parameter without a name has its number. A parameter that is absent, empty or only blanks is `None` for an `Option`, and for any other type an error, also where the class has a default value. All the errors of a call are told at once. `String`, `Int`, `Long`, `BigDecimal` and an `Option` of these can be read; for other types, and for a wiki that writes numbers in its own way, make a `FieldReader`:
+`to` reads them into a case class. `FieldNames` has the wiki's names for the fields that are called otherwise there; a parameter without a name has its number. A parameter that is absent, empty or only blanks is `None` for an `Option`, and for any other type an error, also where the class has a default value. All the errors of a call are told at once. `String`, `Int`, `Long`, `BigDecimal` and an `Option` of these can be read; for a wiki that writes its numbers with another mark there is `FieldReader.decimal`, and for other types make a reader of your own, such as `FieldReader.text.emap(text => Year.parse(text).toRight("not a year"))`:
 
 ```scala
 case class Site(id: Int, name: String, area: Option[BigDecimal])
 
 // this wiki writes 12,5
-given FieldReader[BigDecimal] = FieldReader.text.emap { text =>
-  text.replace(',', '.').toDoubleOption.map(BigDecimal(_)).toRight("not an area")
-}
+given FieldReader[BigDecimal] = FieldReader.decimal(',')
 val names = FieldNames("id" -> "ID")
 println(rows.head.to[Site](names)) // Right(Site(101,Old mill,Some(12.5)))
 rows(1).to[Site](names).left.foreach(errors => println(errors.message))
@@ -102,7 +100,7 @@ rows(1).to[Site](names).left.foreach(errors => println(errors.message))
 // name: no value
 ```
 
-A number is digits with a sign and a point: `1 200`, `12,5` and `about 5` are errors, for only you know what they mean on your pages.
+A number is digits with a sign and a point: `1 200`, `12,5` and `about 5` are errors, for only you know what they mean on your pages. The mark that you give to `decimal` never parts thousands: with a comma `1,200` is 1.200.
 
 `over` changes a value that you have. It reads only the fields that `FieldNames` has, so the others need no reader, and a field keeps its value where the page has none. `others` gives the parameters that no field is named for:
 

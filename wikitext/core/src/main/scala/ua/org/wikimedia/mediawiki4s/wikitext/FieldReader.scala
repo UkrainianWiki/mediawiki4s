@@ -46,11 +46,26 @@ object FieldReader:
   /** As for `Int`. */
   given FieldReader[Long] = number(Whole, "not a whole number")(_.toLongOption)
 
-  /** A number: digits, with a sign or without, and a point between digits. `1 200`, `12,5` and
-    * `about 5` are none: only who asks knows what they mean on the page.
+  /** A number: digits, with a sign or without, and a point between digits, as [[decimal]] reads it.
+    * `1 200`, `12,5` and `about 5` are none: only who asks knows what they mean on the page.
     */
-  given FieldReader[BigDecimal] =
-    number(Decimal, "not a number")(digits => Some(BigDecimal(digits)))
+  given FieldReader[BigDecimal] = decimal('.')
+
+  /** As the one for `BigDecimal`, for a wiki that writes `point` where English has a point: for
+    * `12,5`
+    * {{{
+    * given FieldReader[BigDecimal] = FieldReader.decimal(',')
+    * }}}
+    * Every digit is kept. `point` never parts thousands: with a comma `1,200` is 1.200. A letter, a
+    * digit, a sign or a blank is refused with an `IllegalArgumentException`.
+    */
+  def decimal(point: Char): FieldReader[BigDecimal] =
+    require(
+      !point.isLetterOrDigit && !point.isWhitespace && !Signs.contains(point),
+      "the mark is a letter, a digit, a sign or a blank"
+    )
+    val form = s"[$Signs]?[0-9]+(?:${Regex.quote(point.toString)}[0-9]+)?".r
+    number(form, "not a number")(digits => Some(BigDecimal(digits.replace(point, '.'))))
 
   /** The cell of a table's row, for its links and its source. */
   given FieldReader[TableCell] = ofValue(_.cell.toRight("not a cell of a table"))
@@ -74,8 +89,8 @@ object FieldReader:
           else if digits.length > MostDigits then Left("too long a number")
           else read(digits).toRight("too large a number")
 
-  private val Whole = "[+-]?[0-9]+".r
-  private val Decimal = """[+-]?[0-9]+(?:\.[0-9]+)?""".r
+  private val Signs = "+-"
+  private val Whole = s"[$Signs]?[0-9]+".r
 
   /** Making a number takes the square of its length. */
   private val MostDigits = 1000
