@@ -9,6 +9,7 @@
     "the wiki's names of namespaces, tags of extensions and prefixes of other wikis",
     "the wiki's names of functions with a `#`, as aliases; it takes none for other functions and for variables",
     "the pages of the case, as from a dump",
+    "the wiki's own texts of some messages, as pages of the namespace MediaWiki",
     "the items and properties of the case, in the tables where it keeps what Wikidata has answered"
   ],
   "notes": [
@@ -16,7 +17,49 @@
     "It asks Wikidata over the network for what its tables lack. Here the network says at once that Wikidata has nothing.",
     "Some 150 cases of the Ukrainian wiki call a function or a variable by a Ukrainian name without `#`, which it cannot be told. Nearly all of them are wrong.",
     "A part of its `mw.wikibase` always gives the same: `isValidEntityId` true, `entityExists` false, `getBadges`, `getBestStatements` and `getPropertyOrder` an empty table, `getGlobalSiteId` `enwiktionary`, and `getEntityUrl`, `getLabelByLang`, `resolvePropertyId`, `getReferencedEntityId` and all that writes a value (`formatValue`, `renderSnak`) nil.",
-    "It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing."
+    "It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing.",
+    "Its `node_to_html` was asked for the pages of the first table that want HTML. It expands the templates and leaves the marks of wikitext as they are, as a comment in its code says."
   ],
-  "not_aim": []
+  "not_aim": [],
+  "says": [
+    {
+      "row": "tree",
+      "answer": "yes",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13"
+    },
+    {
+      "row": "plain text",
+      "answer": "partly",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046",
+      "note": "it takes out tags and links, but on a page that we tried the marks of bold text, headings and tables stayed"
+    },
+    {
+      "row": "change, add, remove a template's value",
+      "answer": "partly",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246",
+      "note": "`node_to_wikitext` writes a tree back as wikitext; to change the tree is left to the program, and whether the rest stays as it was is not said"
+    },
+    {
+      "row": "variants of a script",
+      "answer": "no",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L1751-L1755"
+    },
+    {
+      "row": "a dump",
+      "answer": "yes",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L11"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "HTML",
+        "text and headings",
+        "links",
+        "lists and tables",
+        "pictures and galleries"
+      ],
+      "note": "one lack is behind the \"no\": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules"
+    }
+  ]
 }

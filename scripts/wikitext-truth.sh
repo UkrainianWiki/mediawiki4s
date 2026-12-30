@@ -56,9 +56,11 @@
 #                                 the image that bring names, and the content language given, `uk`
 #                                 without one; the first line tells of the wiki, with its
 #                                 "extensions" and "judged", the names that it has
-#   parsers {in.jsonl} {out.jsonl}
+#   parsers {in.jsonl} {out.jsonl} [{language}]
 #                                 from the same lines to the same with "judged" and, for a name that the
-#                                 wiki has, "classic" and "parsoid", the HTML of the page by each parser
+#                                 wiki has, "classic" and "parsoid", the HTML of the page by each parser.
+#                                 A line without "kind" and "name", a probe of parser-features/, has
+#                                 no "judged", and with "as":"text" also "expanded"
 #   api {in.jsonl} {out.jsonl} [en]
 #                                 from lines {"id","query"} to the same with "answer", what the
 #                                 wiki's API answers to that query string, and "error", the code in
@@ -132,7 +134,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh expand|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh languages {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
-  echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
@@ -165,7 +167,6 @@ COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" COORDINATES=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
-  if [ "$#" -ne 3 ]; then usage; fi
 fi
 case "$COMMAND" in
   expand | html | boxes | api | wikidata | save-expansions)

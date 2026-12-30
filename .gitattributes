@@ -40,3 +40,4 @@ parser-features/names.json linguist-generated
 parser-features/answers/** linguist-generated
 docs/parser-features.md linguist-generated
 docs/parser-features.json linguist-generated
+docs/parser-features/** linguist-generated

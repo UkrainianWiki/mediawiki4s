@@ -4,6 +4,7 @@ import json
 import re
 
 MEDIAWIKI = "mediawiki-1.47.jsonl"
+PROBES = "probes-1.47.jsonl"
 
 # With fewer cases nothing is said of a name.
 FEWEST_CASES = 3
@@ -13,6 +14,17 @@ COUNTED = ("uk", "en")
 
 YES, PARTLY, NO = "yes", "partly", "no"
 SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
+# A name whose right answers are all empty, 0 or a word like `nil`, which a parser may always say.
+ONLY_NOTHING = "only 0 or nothing"
+
+
+# This repository's parser. The page is made by its authors, and it stands in the tables by its name
+# as the others do.
+OWN = "mediawiki4s"
+
+
+def by_name(parsers):
+    return sorted(parsers, key=lambda one: one["name"].lower())
 
 
 class Refused(Exception):

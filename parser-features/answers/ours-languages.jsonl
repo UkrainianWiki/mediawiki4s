@@ -91,7 +91,7 @@
 {"language":"ar","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"ar","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"ar","id":"call-ns-1","same":true,"problems":[]}
-{"language":"ar","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"ar","id":"call-int-1","same":true,"problems":[]}
 {"language":"ar","id":"call-language-1","same":true,"problems":[]}
 {"language":"ar","id":"call-language-2","same":true,"problems":[]}
 {"language":"ar","id":"call-sitename-1","same":true,"problems":[]}
@@ -201,7 +201,7 @@
 {"language":"bn","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"bn","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"bn","id":"call-ns-1","same":true,"problems":[]}
-{"language":"bn","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"bn","id":"call-int-1","same":true,"problems":[]}
 {"language":"bn","id":"call-language-1","same":true,"problems":[]}
 {"language":"bn","id":"call-language-2","same":true,"problems":[]}
 {"language":"bn","id":"call-sitename-1","same":true,"problems":[]}
@@ -311,7 +311,7 @@
 {"language":"crh","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"crh","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"crh","id":"call-ns-1","same":true,"problems":[]}
-{"language":"crh","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"crh","id":"call-int-1","same":true,"problems":[]}
 {"language":"crh","id":"call-language-1","same":true,"problems":[]}
 {"language":"crh","id":"call-language-2","same":true,"problems":[]}
 {"language":"crh","id":"call-sitename-1","same":true,"problems":[]}
@@ -421,7 +421,7 @@
 {"language":"de","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"de","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"de","id":"call-ns-1","same":true,"problems":[]}
-{"language":"de","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"de","id":"call-int-1","same":true,"problems":[]}
 {"language":"de","id":"call-language-1","same":true,"problems":[]}
 {"language":"de","id":"call-language-2","same":true,"problems":[]}
 {"language":"de","id":"call-sitename-1","same":true,"problems":[]}
@@ -531,7 +531,7 @@
 {"language":"en","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"en","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"en","id":"call-ns-1","same":true,"problems":[]}
-{"language":"en","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"en","id":"call-int-1","same":true,"problems":[]}
 {"language":"en","id":"call-language-1","same":true,"problems":[]}
 {"language":"en","id":"call-language-2","same":true,"problems":[]}
 {"language":"en","id":"call-sitename-1","same":true,"problems":[]}
@@ -641,7 +641,7 @@
 {"language":"fa","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"fa","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"fa","id":"call-ns-1","same":true,"problems":[]}
-{"language":"fa","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"fa","id":"call-int-1","same":true,"problems":[]}
 {"language":"fa","id":"call-language-1","same":true,"problems":[]}
 {"language":"fa","id":"call-language-2","same":true,"problems":[]}
 {"language":"fa","id":"call-sitename-1","same":true,"problems":[]}
@@ -751,7 +751,7 @@
 {"language":"fr","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"fr","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"fr","id":"call-ns-1","same":true,"problems":[]}
-{"language":"fr","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"fr","id":"call-int-1","same":true,"problems":[]}
 {"language":"fr","id":"call-language-1","same":true,"problems":[]}
 {"language":"fr","id":"call-language-2","same":true,"problems":[]}
 {"language":"fr","id":"call-sitename-1","same":true,"problems":[]}
@@ -861,7 +861,7 @@
 {"language":"he","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"he","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"he","id":"call-ns-1","same":true,"problems":[]}
-{"language":"he","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"he","id":"call-int-1","same":true,"problems":[]}
 {"language":"he","id":"call-language-1","same":true,"problems":[]}
 {"language":"he","id":"call-language-2","same":true,"problems":[]}
 {"language":"he","id":"call-sitename-1","same":true,"problems":[]}
@@ -971,7 +971,7 @@
 {"language":"hi","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"hi","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"hi","id":"call-ns-1","same":true,"problems":[]}
-{"language":"hi","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"hi","id":"call-int-1","same":true,"problems":[]}
 {"language":"hi","id":"call-language-1","same":true,"problems":[]}
 {"language":"hi","id":"call-language-2","same":true,"problems":[]}
 {"language":"hi","id":"call-sitename-1","same":true,"problems":[]}
@@ -1081,7 +1081,7 @@
 {"language":"ja","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"ja","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"ja","id":"call-ns-1","same":true,"problems":[]}
-{"language":"ja","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"ja","id":"call-int-1","same":true,"problems":[]}
 {"language":"ja","id":"call-language-1","same":true,"problems":[]}
 {"language":"ja","id":"call-language-2","same":true,"problems":[]}
 {"language":"ja","id":"call-sitename-1","same":true,"problems":[]}
@@ -1191,7 +1191,7 @@
 {"language":"ka","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"ka","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"ka","id":"call-ns-1","same":true,"problems":[]}
-{"language":"ka","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"ka","id":"call-int-1","same":true,"problems":[]}
 {"language":"ka","id":"call-language-1","same":true,"problems":[]}
 {"language":"ka","id":"call-language-2","same":true,"problems":[]}
 {"language":"ka","id":"call-sitename-1","same":true,"problems":[]}
@@ -1301,7 +1301,7 @@
 {"language":"pl","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"pl","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"pl","id":"call-ns-1","same":true,"problems":[]}
-{"language":"pl","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"pl","id":"call-int-1","same":true,"problems":[]}
 {"language":"pl","id":"call-language-1","same":true,"problems":[]}
 {"language":"pl","id":"call-language-2","same":true,"problems":[]}
 {"language":"pl","id":"call-sitename-1","same":true,"problems":[]}
@@ -1411,7 +1411,7 @@
 {"language":"sr","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"sr","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"sr","id":"call-ns-1","same":true,"problems":[]}
-{"language":"sr","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"sr","id":"call-int-1","same":true,"problems":[]}
 {"language":"sr","id":"call-language-1","same":true,"problems":[]}
 {"language":"sr","id":"call-language-2","same":true,"problems":[]}
 {"language":"sr","id":"call-sitename-1","same":true,"problems":[]}
@@ -1521,7 +1521,7 @@
 {"language":"th","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"th","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"th","id":"call-ns-1","same":true,"problems":[]}
-{"language":"th","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"th","id":"call-int-1","same":true,"problems":[]}
 {"language":"th","id":"call-language-1","same":true,"problems":[]}
 {"language":"th","id":"call-language-2","same":true,"problems":[]}
 {"language":"th","id":"call-sitename-1","same":true,"problems":[]}
@@ -1631,7 +1631,7 @@
 {"language":"tr","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"tr","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"tr","id":"call-ns-1","same":true,"problems":[]}
-{"language":"tr","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"tr","id":"call-int-1","same":true,"problems":[]}
 {"language":"tr","id":"call-language-1","same":true,"problems":[]}
 {"language":"tr","id":"call-language-2","same":true,"problems":[]}
 {"language":"tr","id":"call-sitename-1","same":true,"problems":[]}
@@ -1741,7 +1741,7 @@
 {"language":"uk","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"uk","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"uk","id":"call-ns-1","same":true,"problems":[]}
-{"language":"uk","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"uk","id":"call-int-1","same":true,"problems":[]}
 {"language":"uk","id":"call-language-1","same":true,"problems":[]}
 {"language":"uk","id":"call-language-2","same":true,"problems":[]}
 {"language":"uk","id":"call-sitename-1","same":true,"problems":[]}
@@ -1851,7 +1851,7 @@
 {"language":"zh","id":"call-talkpagename-1","same":true,"problems":[]}
 {"language":"zh","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"zh","id":"call-ns-1","same":true,"problems":[]}
-{"language":"zh","id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"language":"zh","id":"call-int-1","same":true,"problems":[]}
 {"language":"zh","id":"call-language-1","same":true,"problems":[]}
 {"language":"zh","id":"call-language-2","same":true,"problems":[]}
 {"language":"zh","id":"call-sitename-1","same":true,"problems":[]}

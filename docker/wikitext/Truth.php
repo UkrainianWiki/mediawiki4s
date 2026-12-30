@@ -109,6 +109,9 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
+    // The pages of the namespace MediaWiki that the case has, by their names there.
+    private $messages = [];
+
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
     private const TAGS = [
         'abschnitt', 'article-guidance', 'categorytree', 'ce', 'charinsert', 'chem',
@@ -122,7 +125,7 @@ class Truth extends Maintenance {
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
     // How many tables JsonConfig keeps.
     private const TABLES = 10;
-    // The messages that the functions of an expansion show, and two for `int:`.
+    // The messages that the functions of an expansion show, and those that cases ask `int:` for.
     private const OF_ITEMS = [
         'wikibase-error-invalid-entity-id', 'wikibase-error-exceeded-entity-access-limit',
         'wikibase-error-exceeded-referenced-entity-id-limit', 'wikibase-error-serialize-error',
@@ -159,7 +162,8 @@ class Truth extends Maintenance {
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
-        'invalid-indicator-name', 'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'invalid-indicator-name', 'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning',
+        'sunday', 'edit', 'parentheses',
         'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
         'autocomment-top', 'scribunto-doc-page-name',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
@@ -365,6 +369,13 @@ class Truth extends Maintenance {
     }
 
     private function read($mode) {
+        // The wiki's own messages are pages, which a case gives and the database lacks.
+        MediaWikiServices::getInstance()->getHookContainer()->register(
+            'MessagesPreLoad',
+            function ($title, &$message) {
+                $message = $this->messages[strtr($title, ' ', '_')] ?? $message;
+            }
+        );
         $part = (int)getenv('PART');
         $of = (int)(getenv('OF') ?: 1);
         $tracking = $mode === 'links' ? $this->trackingCategories() : [];
@@ -779,20 +790,35 @@ class Truth extends Maintenance {
             'given' => ['html' => $html, 'title' => $shown, 'switches' => $switches]];
     }
 
-    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds.
+    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds. A probe,
+    // which is about no name, has the page expanded too when it asks for that.
     private function byBoth($case) {
-        if (!in_array($case['name'], $this->names[$case['kind']], true)) {
+        $isProbe = !isset($case['name']);
+        if (!$isProbe && !in_array($case['name'], $this->names[$case['kind']], true)) {
             return ['judged' => false];
         }
         $classic = $this->html($case)['html'];
         [$title, $options] = $this->wikiOf($case);
         $options->setUseParsoid(true);
-        $parsoid = MediaWikiServices::getInstance()->getParsoidParserFactory()->create();
+        $services = MediaWikiServices::getInstance();
+        if ($isProbe) {
+            // The script in which a reader who chose none sees the page. The classic parser takes it
+            // by itself.
+            $language = $services->getLanguageFactory()->getLanguage(
+                $services->getLanguageConverterFactory()->getLanguageConverter(
+                    $title->getPageLanguage()
+                )->getPreferredVariant()
+            );
+            $options->setVariant($language);
+        }
+        $parsoid = $services->getParsoidParserFactory()->create();
         $output = $parsoid->parse($case['text'], $title, $options);
         $html = $output->runOutputPipeline($options, [
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
-        return ['judged' => true, 'classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
+        return ($isProbe ? [] : ['judged' => true])
+            + ($isProbe && $case['as'] === 'text' ? ['expanded' => $this->expanded($case)['expanded']] : [])
+            + ['classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the
@@ -918,6 +944,7 @@ class Truth extends Maintenance {
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
         $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
+        $this->messages = [];
         foreach ($case['pages'] as $name => $text) {
             if (str_starts_with($name, 'Data:')) {
                 // A table, for which JsonConfig would ask another wiki.
@@ -929,6 +956,9 @@ class Truth extends Maintenance {
                 continue;
             }
             $title = Title::newFromTextThrow($name);
+            if ($title->getNamespace() === NS_MEDIAWIKI) {
+                $this->messages[$title->getDBkey()] = $text;
+            }
             $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
             $content = ContentHandler::makeContent($text, $title, $model);
