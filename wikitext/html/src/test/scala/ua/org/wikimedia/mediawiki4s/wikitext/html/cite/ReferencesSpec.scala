@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.cite
 
+import scala.collection.mutable
 import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -162,6 +163,54 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       made.source(site.syntax)
     ).render(PageTitle("Приклад"), text, saved.at)
     page.problems.map(_.kind) should contain(Problem.Kind.MessageNotKnown(key))
+  }
+
+  /** Gives `text` with a source that tells `labels` of groups, and what that was asked. */
+  private def labelled(
+      text: String,
+      labels: Map[String, String],
+      pages: (String, String)*
+  ): (Rendered, Vector[Vector[String]]) =
+    val asked = mutable.ArrayBuffer.empty[Vector[String]]
+    val saved = HtmlCases.footnotes.wiki
+    val others = PageCase("", "", "", pages.toMap).source(saved.site.syntax)
+    val source = new PageSource:
+      export others.{exist, pages}
+      override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+        asked += keys
+        labels
+          .map((group, all) => CiteMessages.ofGroup(group) -> MessageAnswer.Found(all))
+          .filter((key, _) => keys.contains(key))
+    val rules =
+      PageRules(saved.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
+    val made =
+      HtmlRenderer(saved.site, rules, source).render(PageTitle("Приклад"), text, saved.at)
+    (made, asked.toVector)
+
+  "The labels of groups" should "be asked for in one question" in {
+    val text = "<ref group=a>x</ref>{{G}}<ref group=b>x</ref><ref group=lower-alpha>x</ref>" +
+      "<references group=a/><references group=b/><references group=c/>" +
+      "<references group=lower-alpha/>"
+    val labels = Map("a" -> "A1", "b" -> "B1", "c" -> "C1")
+    val (made, asked) = labelled(text, labels, "Шаблон:G" -> "<ref group=c>y</ref>")
+    asked shouldBe Vector(Vector("a", "c", "b").map(CiteMessages.ofGroup))
+    labels.values.foreach(label => made.html should include(s"</span>$label<span"))
+    made.problems shouldBe empty
+  }
+
+  they should "be numbers, and a problem at the footnote, when nobody knows about them" in {
+    val text = "z <ref group=a>x</ref> {{G}}<references group=a/><references group=b/>"
+    val (made, _) = labelled(text, Map.empty, "Шаблон:G" -> "<ref group=b>y</ref>")
+    made.html should (include("</span>a 1<span") and include("</span>b 1<span"))
+    made.problems.map(one => one.kind -> one.call.in(text)) shouldBe Vector(
+      Problem.Kind.MessageNotKnown(CiteMessages.ofGroup("a")) -> "<ref group=a>x</ref>",
+      Problem.Kind.MessageNotKnown(CiteMessages.ofGroup("b")) -> "{{G}}"
+    )
+  }
+
+  they should "not be asked for when the call with the footnote is given up, or without a group" in {
+    val template = "Шаблон:G" -> "<ref group=a>x</ref>{{NUMBEROFARTICLES}}"
+    labelled("{{G}}<ref>b</ref>", Map.empty, template)(1) shouldBe empty
   }
 
   "A list in many places" should "be written no more often than the page may hold it" in {

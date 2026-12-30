@@ -23,6 +23,7 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     (of, cases) <- Vector(
       "" -> HtmlCases.saved,
       "" -> HtmlCases.footnotes,
+      "" -> HtmlCases.groupLabels,
       "" -> HtmlCases.pictures,
       "" -> HtmlCases.styles,
       "" -> HtmlCases.moduleFiles,

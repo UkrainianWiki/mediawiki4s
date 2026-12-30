@@ -57,12 +57,13 @@ final case class Recorded(
 /** What `scripts/wikitext-truth.sh html` wrote: a wiki and its pages. */
 final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
 
-  /** One for each set of templates and the wiki's settings. */
+  /** One for each set of templates, messages and the wiki's settings. */
   private val renderers =
     mutable.HashMap.empty[
       (
           Map[String, String],
           Map[FileName, FileFacts],
+          Map[String, Option[String]],
           Boolean,
           ReferenceRules,
           StyleRules,
@@ -96,7 +97,7 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
       revision: Option[RevisionId]
   ): Rendered =
     val renderer = renderers.getOrElseUpdate(
-      (page.pages, page.files, hasMagicLinks, references, styles, maps), {
+      (page.pages, page.files, page.messages, hasMagicLinks, references, styles, maps), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
@@ -190,6 +191,9 @@ object HtmlCases:
 
   /** Pages of footnotes in the same wiki. */
   lazy val footnotes: HtmlCases = savedIn("html/references.jsonl")
+
+  /** Pages of footnotes whose groups the wiki gives labels. */
+  lazy val groupLabels: HtmlCases = savedIn("html/group-labels.jsonl")
 
   /** Pages of pictures. */
   lazy val pictures: HtmlCases = savedIn("html/files.jsonl")

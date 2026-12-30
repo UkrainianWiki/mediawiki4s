@@ -190,7 +190,29 @@ final private[html] class PageTags(
     else
       val (references, one) = state.references.used(tag, used, text)(isSame)
       state = state.copy(references = references)
-      one.toVector.map(known => passage(TagText.of(tag, texts.mark(known))))
+      one.toVector.map: known =>
+        if known.group.isEmpty then passage(TagText.of(tag, texts.mark(known)))
+        else
+          state = state.copy(groups = state.groups :+ known.group)
+          Part.Of(kept(Passage(ofGroup(tag, known), isShown = true, isOfPage = true)))
+
+  /** The number of a footnote in a group, which waits until all groups are known: the wiki is asked
+    * about their labels at once.
+    */
+  private def ofGroup(tag: Tag, one: Reference): TagPage.Expanded = page.at(tag):
+    val mark = TagText.of(tag, texts.mark(one))
+    page.expanded(mark.text, mark.tagAt)
+
+  private def numbered(): Unit = if state.groups.nonEmpty then
+    page.ask(state.groups.distinct.map(CiteMessages.ofGroup))
+    val waiting = state.made
+    state = state.copy(made = Vector.empty)
+    waiting.foreach: one =>
+      one match
+        case passage: Passage => passage.expanded: Unit
+        case _                => ()
+      // What it has made itself is read before it.
+      state = state.copy(made = state.made :+ one)
 
   /** Takes in a `<ref>` of a list. What is wrong with it is told after the list. */
   private def defined(used: RefArguments, text: Option[TagText]): Unit =
@@ -267,7 +289,8 @@ final private[html] class PageTags(
     Part.Of(made(text, isShown, isOfPage))
 
   private def made(text: TagText, isShown: Boolean = true, isOfPage: Boolean = true): Passage =
-    kept(Passage(page.expanded(text.text, text.tagAt), isShown, isOfPage))
+    val expanded = page.expanded(text.text, text.tagAt)
+    kept(Passage(expanded, isShown, isOfPage))
 
   private def kept(one: Passage): Passage =
     state = state.copy(made = state.made :+ one)
@@ -315,8 +338,9 @@ final private[html] class PageTags(
         prints.put(what, made)
         made
 
-  /** Makes the lists of the groups that have none. */
+  /** Writes the numbers that wait, and makes the lists of the groups that have none. */
   def ended(): Unit =
+    numbered()
     ofPage = state.made.size
     val parts = state.references.names.flatMap: group =>
       if group.isEmpty then listOf(group, None)
@@ -346,10 +370,12 @@ private[html] object PageTags:
     * message, does not.
     */
   final class Passage(
-      val expanded: TagPage.Expanded,
+      expansion: => TagPage.Expanded,
       val isShown: Boolean,
       val isOfPage: Boolean
-  )
+  ):
+    /** Made when it is first asked for. */
+    lazy val expanded: TagPage.Expanded = expansion
 
   /** A part of what stands for a tag. */
   enum Part:
@@ -358,6 +384,8 @@ private[html] object PageTags:
 
   /** What was read so far.
     *
+    * @param groups
+    *   those of the footnotes whose numbers wait
     * @param isInRef
     *   whether what is read now stands in the text that a `<ref>` has made
     * @param list
@@ -370,6 +398,7 @@ private[html] object PageTags:
   final private case class State(
       references: References,
       made: Vector[Made],
+      groups: Vector[String],
       indicators: Vector[(String, Passage)],
       isInRef: Boolean,
       list: Option[String],
@@ -381,6 +410,7 @@ private[html] object PageTags:
     val Empty: State =
       State(
         References.empty,
+        Vector.empty,
         Vector.empty,
         Vector.empty,
         isInRef = false,

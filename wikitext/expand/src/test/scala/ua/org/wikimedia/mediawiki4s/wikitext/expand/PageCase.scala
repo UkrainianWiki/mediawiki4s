@@ -9,7 +9,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** A page to expand, the texts of the other pages of its wiki in their order, and the wiki's files:
   * a line of what `scripts/wikitext-truth.sh` reads. Any other file is missing. `messages` has
-  * texts of the interface, `None` for one that the wiki lacks; of any other nothing is known.
+  * texts of the interface, `None` for one that the wiki lacks. It lacks the labels of a group of
+  * footnotes that are not among them; of any other nothing is known.
   */
 final case class PageCase(
     id: String,
@@ -57,7 +58,11 @@ final case class PageCase(
               .fold(PageAnswer.Missing)(PageAnswer.Found(_, None))
           .toMap
       override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
-        PageCase.this.messages.view
+        val told = PageCase.this.messages ++ keys
+          .filter(_.startsWith(CiteMessages.ofGroup("")))
+          .filterNot(PageCase.this.messages.contains)
+          .map(_ -> None)
+        told.view
           .filterKeys(keys.contains)
           .mapValues(_.fold(MessageAnswer.Missing)(MessageAnswer.Found(_)))
           .toMap

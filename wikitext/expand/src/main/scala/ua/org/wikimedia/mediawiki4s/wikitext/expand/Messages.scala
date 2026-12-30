@@ -15,6 +15,9 @@ private[expand] final class Messages(
     mostText: Long
 ):
   private val told = mutable.HashMap.empty[String, Option[MessageAnswer]]
+
+  /** Those whose texts were too much. */
+  private val tooLong = mutable.HashSet.empty[String]
   private var length = 0L // scalafix:ok DisableSyntax.var
 
   /** How many characters are held of what the source has told. */
@@ -26,25 +29,28 @@ private[expand] final class Messages(
   def apply(key: String): Option[MessageAnswer] =
     known.get(key).map(MessageAnswer.Found(_)).orElse {
       ask(Vector(key))
+      if tooLong(key) then throw Unsupported.TooLong
       told.get(key).flatten
     }
 
-  /** Asks in one question for those of `keys` that were not asked for before. */
+  /** Asks in one question about those of `keys` that were not asked about before. */
   def ask(keys: Vector[String]): Unit =
     val left = keys.distinct.filterNot(key => known.contains(key) || told.contains(key))
     val (empty, some) = left.partition(_.isEmpty)
     empty.foreach(told(_) = Some(MessageAnswer.Missing))
     if some.nonEmpty then
       val answers = source.messages(some)
-      some.foreach(key => told(key) = answers.get(key).map(kept))
+      some.foreach(key => told(key) = answers.get(key).flatMap(kept(key, _)))
 
-  private def kept(answer: MessageAnswer): MessageAnswer = answer match
-    case MessageAnswer.Missing     => answer
+  private def kept(key: String, answer: MessageAnswer): Option[MessageAnswer] = answer match
+    case MessageAnswer.Found(text) if length + text.length > mostText =>
+      tooLong += key
+      None
     case MessageAnswer.Found(text) =>
-      if length + text.length > mostText then throw Unsupported.TooLong
       length += text.length
       // Nothing in it can be taken for the mark of a tag.
-      MessageAnswer.Found(Siblings.readFrom(text))
+      Some(MessageAnswer.Found(Siblings.readFrom(text)))
+    case MessageAnswer.Missing => Some(answer)
 
 private[wikitext] object Messages:
 

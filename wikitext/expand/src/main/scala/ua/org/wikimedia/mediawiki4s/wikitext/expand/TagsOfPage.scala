@@ -60,8 +60,21 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   /** The message `key` as wikitext, in English when the wiki's own is not known. */
   def message(key: String, values: String*): String = run.message(key, values*)
 
-  /** The wiki's own text for `key`. */
-  def own(key: String): Option[String] = run.site.messages.get(key)
+  /** The wiki's own text for the message `name`, `None` when it has none, or, with a [[Problem]],
+    * when nobody knows about it.
+    */
+  def own(name: String): Option[String] =
+    try
+      run.messageOf(name) match
+        case MessageAnswer.Found(text) => Some(text)
+        case MessageAnswer.Missing     => None
+    catch
+      case unsupported: Unsupported =>
+        tell(unsupported.kind)
+        None
+
+  /** Asks at once about the messages `names`, for [[own]]. */
+  def ask(names: Vector[String]): Unit = run.messages.ask(names.map(Messages.keyOf))
 
   /** `text` with what `put` gives in place of the mark of each tag; without that the mark stays. */
   def unmarked(text: String)(put: Tag => Option[String]): String =
@@ -89,6 +102,14 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
 
   /** Whether the tag that is read now stands in a call. */
   def isInCall: Boolean = run.standsInCall
+
+  /** Runs `body` for `tag`, which was read before: the problems that it tells are those of the call
+    * that gave the tag.
+    */
+  def at[A](tag: Tag)(body: => A): A =
+    run.elsewhere: outer =>
+      run.standsIn(Some(tag), outer): Unit
+      body
 
   /** Tells `kind` of the call or the tag that is read now. */
   def tell(kind: Problem.Kind): Unit = run.note(kind)
