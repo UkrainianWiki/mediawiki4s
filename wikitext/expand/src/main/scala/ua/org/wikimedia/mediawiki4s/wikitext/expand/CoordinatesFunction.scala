@@ -50,7 +50,7 @@ private[expand] object CoordinatesFunction:
   private def numbersOf(run: Run): Numbers =
     val code = run.site.general.lang
     run.numbersOf(
-      LanguageRules.of(code).getOrElse(throw Unsupported(Problem.Kind.NoLanguage(code)))
+      run.site.rulesOf(code).getOrElse(throw Unsupported(Problem.Kind.NoLanguage(code)))
     )
 
   /** The arguments of a call: the numbers and letters of the coordinates, and the others by their

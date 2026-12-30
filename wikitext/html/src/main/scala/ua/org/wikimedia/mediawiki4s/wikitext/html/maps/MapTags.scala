@@ -11,8 +11,7 @@ final private[html] class MapTags(
     page: TagPage,
     site: ExpansionSite,
     rules: MapRules,
-    language: String,
-    ownDigits: Boolean
+    language: String
 ):
   import MapTags.*
 
@@ -23,7 +22,7 @@ final private[html] class MapTags(
     language,
     Protocols(site.syntax.words.protocols)
   )
-  private val numerals = Numerals.of(language, ownDigits)
+  private val numerals = Numerals.of(language, site.ownDigits)
 
   /** What `tag`, which stands at `place`, asks for and its data, or what is wrong with it. */
   def read(tag: Tag, place: TagPlace): Either[MapFault, (MapArguments, MapData)] =

@@ -35,6 +35,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
 /** A consumer's view of the published artifacts: public API only. */
@@ -217,7 +218,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   )
   val modulesOf = NamespaceInfo(Namespace(828), "Module", None, NamespaceInfo.Case.FirstLetter)
   val words = WikiSyntax.wikimedia(TitleCodec(Vector(modulesOf)))
-  val site = ExpansionSite(example, words, Map.empty, ZoneOffset.UTC, None, None)
+  val site = ExpansionSite(example, words, Map.empty, ZoneOffset.UTC, None, None, ownDigits = true)
   val expanded = Expander(site, PageSource.of(Map.empty))
     .expand(PageTitle("Example page"), "{{#if:a|{{SITENAME}}}}", Instant.EPOCH)
   require(expanded.text == "Example", s"wikitext-expand: ${expanded.problems}")
@@ -228,6 +229,11 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   val run = Expander(site, modules, Limits.Default, LuaModules(LuaLimits.Default))
     .expand(PageTitle("Example page"), "{{#invoke:Example|greet|world}}", Instant.EPOCH)
   require(run.text == "Hello, world", s"wikitext-lua: ${run.text}, ${run.problems}")
+
+  // mediawiki4s-wikitext-language-names: a language named in another
+  val named = Expander(site, modules, Limits.Default, LuaModules().naming(AllLanguageNames))
+    .expand(PageTitle("Example page"), "{{#language:de|fr}}", Instant.EPOCH)
+  require(named.text == "allemand", s"wikitext-language-names: ${named.text}, ${named.problems}")
 
   // mediawiki4s-wikitext-html: a page made
   val files = FileRules(Map.empty, 250, FileRules.LargestDrawing, None)

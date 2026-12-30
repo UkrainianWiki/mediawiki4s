@@ -47,6 +47,10 @@
 //            whose pages are saved too; "html", the page's HTML, only for a case that has it
 //   official-pages  saves the pages of that wiki, from the number 1 on, and says nothing
 //   official-site  the line of expand-site for that wiki, with its name as "site"
+//   languages  {"id","code","given"}: what each of the "calls" of {"id","calls","pages"} gives in the
+//            language of each code that MediaWiki knows, on a text of the interface in it; `$code` in a
+//            call is that code; "codes" in a line names the only ones to ask. "numerals":false in a line writes no digits but 0 to 9
+//            ($wgTranslateNumerals)
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
@@ -63,6 +67,8 @@ use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Language\Language;
+use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\BlockLevelPass;
@@ -297,6 +303,9 @@ class Truth extends Maintenance {
         } elseif ($mode === 'official-site') {
             $this->write($this->json(['site' => getenv('SITE')]
                 + $this->expandSite($this->officialSite()['messages'] ?? [])));
+        } elseif ($mode === 'languages') {
+            $this->prepare($mode);
+            $this->inLanguages();
         } elseif ($mode === 'expand-site') {
             $leftOut = @file_get_contents('/tmp/left-out.json');
             $this->write($this->json($this->expandSite()
@@ -475,6 +484,34 @@ class Truth extends Maintenance {
                 $text = $this->withoutCalls($this->tree($case['text']));
                 $this->write($this->json(['id' => $id, 'text' => $text]
                     + $this->links($text, $tracking)));
+            }
+        }
+    }
+
+    private function inLanguages() {
+        $part = (int)getenv('PART');
+        $of = (int)(getenv('OF') ?: 1);
+        $services = MediaWikiServices::getInstance();
+        $codes = array_keys($services->getLanguageNameUtils()->getLanguageNames(
+            LanguageNameUtils::AUTONYMS, LanguageNameUtils::DEFINED));
+        $formatter = new ReflectionProperty(Language::class, 'numberFormatter');
+        $in = fopen('php://stdin', 'r');
+        for ($n = 0; ($line = fgets($in)) !== false;) {
+            $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
+            $GLOBALS['wgTranslateNumerals'] = $case['numerals'] ?? true;
+            foreach ($case['codes'] ?? $codes as $code) {
+                if ($n++ % $of !== $part) {
+                    continue;
+                }
+                // It is made once for each language.
+                $formatter->setValue($services->getLanguageFactory()->getLanguage($code), null);
+                [$title, $options] = $this->wikiOf(['title' => "MediaWiki:Sunday/$code"] + $case);
+                $given = [];
+                foreach ($case['calls'] as $call) {
+                    $text = str_replace('$code', $code, $call);
+                    $given[] = $this->parser->preprocess($text, $title, $options);
+                }
+                $this->write($this->json(['id' => $case['id'], 'code' => $code, 'given' => $given]));
             }
         }
     }

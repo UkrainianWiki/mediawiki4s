@@ -13,6 +13,7 @@ import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.*
 
@@ -63,8 +64,9 @@ object OfficialAnswers:
         told.site.general.sitename,
         hasMaps = true
       )
-      if texts.isEmpty then LuaModules()
-      else LuaModules().having(Wikidata(EntityTexts.of(texts, name), settings))
+      val named = LuaModules().naming(AllLanguageNames)
+      if texts.isEmpty then named
+      else named.having(Wikidata(EntityTexts.of(texts, name), settings))
 
     private val ofPage =
       limits

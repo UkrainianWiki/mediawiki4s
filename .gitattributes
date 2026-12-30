@@ -15,8 +15,13 @@ api/apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** lin
 # Written by `scripts/wikitext-truth.sh` and `scripts/lua-truth.sh` alone: what MediaWiki gives.
 wikitext/core/src/test/resources/trees/** linguist-generated
 wikitext/expand/src/test/resources/expansions/mediawiki-*.jsonl linguist-generated
+wikitext/expand/src/test/resources/expansions/languages.jsonl linguist-generated
+wikitext/expand/src/main/resources/**/languages/rules.tsv linguist-generated
 wikitext/lua/src/test/resources/lua/lua-*.jsonl linguist-generated
+wikitext/lua/src/test/resources/modules/languages.jsonl linguist-generated
 wikitext/lua/src/main/resources/**/languages/languages.tsv linguist-generated
+wikitext/lua/src/main/resources/**/languages/names/** linguist-generated
+wikitext/language-names/src/main/resources/**/names/** linguist-generated
 
 # Written by `scripts/scribunto-files.sh` alone: the Lua files of Scribunto, unchanged.
 wikitext/lua/src/main/resources/**/scribunto/** linguist-vendored text eol=lf

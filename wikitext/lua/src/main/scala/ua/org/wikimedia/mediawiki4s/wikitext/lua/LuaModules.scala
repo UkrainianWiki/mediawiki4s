@@ -4,8 +4,8 @@ import java.util.concurrent.{Callable, ConcurrentHashMap, ExecutionException, Fu
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Scripting, Scripts}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.ScriptRun
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{LanguageNames, ScriptPage, Scripting, Scripts}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.{LanguageTable, ScriptRun}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaError, LuaString}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
 
@@ -26,10 +26,12 @@ import LuaModules.*
 final class LuaModules private (
     limits: LuaLimits,
     absent: Set[String],
-    extensions: Vector[LuaExtension]
+    extensions: Vector[LuaExtension],
+    naming: LanguageNaming
 ) extends Scripting:
 
-  def this(limits: LuaLimits) = this(limits, Set.empty, Vector.empty)
+  def this(limits: LuaLimits) =
+    this(limits, Set.empty, Vector.empty, LanguageNaming.withoutNames(JavaNames.Running))
 
   /** One with [[LuaLimits.Default]]. */
   def this() = this(LuaLimits.Default)
@@ -38,19 +40,34 @@ final class LuaModules private (
     * module that looks for one of them finds `nil`, as it does there.
     */
   def without(libraries: Set[String]): LuaModules =
-    LuaModules(limits, absent ++ libraries, extensions)
+    LuaModules(limits, absent ++ libraries, extensions, naming)
 
   /** One for a wiki that has the libraries of `extension` too. */
   def having(extension: LuaExtension): LuaModules =
-    LuaModules(limits, absent, extensions :+ extension)
+    LuaModules(limits, absent, extensions :+ extension, naming)
+
+  /** One that knows by `names` what languages are called in others, by which `{{#language:de|fr}}`
+    * goes too: the module `mediawiki4s-wikitext-language-names` has those of Wikimedia's wikis.
+    *
+    * Without it there are their names in themselves, in English and in Ukrainian. In others a
+    * language with a plain code (`crh`) has the name that Java has for it, which may differ from
+    * the wiki's and from one version of Java to another. What Java lacks, and a list of all names,
+    * is the problem `NoLanguageNames`.
+    */
+  def naming(names: LanguageNames): LuaModules =
+    LuaModules(limits, absent, extensions, LanguageNaming(names))
 
   private val chunks = ConcurrentHashMap[String, Written]()
 
   private[mediawiki4s] def functions: Set[String] = extensions.flatMap(_.parserFunctions).toSet
   private[mediawiki4s] def variables: Set[String] = extensions.flatMap(_.variables).toSet
 
+  private[mediawiki4s] def languageName(code: String, language: Option[String]): String =
+    val name = language.fold(naming.own(code))(naming.in(code, _))
+    name.getOrElse(LanguageTable.standard(code))
+
   private[mediawiki4s] def begin(page: ScriptPage): Scripts =
-    ScriptRun(page, limits, absent, extensions, read)
+    ScriptRun(page, limits, absent, extensions, naming, read)
 
   /** The module `name`, whose text is `text`, read again only when that has changed. */
   private def read(name: String, text: String): Either[LuaError, Chunk] =
