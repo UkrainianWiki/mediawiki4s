@@ -25,10 +25,15 @@ trait FieldReader[A]:
 object FieldReader:
 
   /** The text as it is, [[FieldValue.text]]. A cell without words that is not empty, as one with a
-    * picture only, is an error and not taken for an empty one: read it as a [[TableCell]].
+    * picture only, is an error and not taken for an empty one. So is one that covers several
+    * columns, for it may be a heading of the rows below and no value of any column; one that covers
+    * several rows is the value of each. Read a [[TableCell]] for all that these have. A picture or
+    * a nested table beside words is left out and not told.
     */
   val text: FieldReader[String] = ofValue: value =>
-    if value.cell.exists(_.words.isEmpty) then Left(NoWords) else Right(value.text)
+    if value.cell.exists(_.colspan > 1) then Left(Spread)
+    else if value.cell.exists(_.words.isEmpty) then Left(NoWords)
+    else Right(value.text)
 
   given FieldReader[String] = text
 
@@ -74,5 +79,7 @@ object FieldReader:
 
   /** Making a number takes the square of its length. */
   private val MostDigits = 1000
+
+  private val Spread = "the cell covers several columns"
 
   private val NoWords = "no words in the cell, but a picture or something else"

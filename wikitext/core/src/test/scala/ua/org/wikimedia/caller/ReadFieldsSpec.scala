@@ -216,6 +216,42 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
     row.others(FieldNames("a" -> "name", "b" -> "photo")) shouldBe Map("map" -> "[[File:B.png]]")
   }
 
+  it should "tell a cell that covers several columns" in {
+    val rows = table(
+      """{|
+        |! name !! area !! photo
+        ||-
+        || colspan=3 | Region A
+        ||-
+        || Mill || colspan=2 | 12
+        ||-
+        || rowspan=2 | Church || 5 || colspan=2 | A.jpg
+        ||-
+        || 6 || B.jpg
+        ||-
+        || colspan=3 |
+        ||}""".stripMargin
+    )
+    def covers(name: String, text: String) =
+      FieldError(name, Some(text), "the cell covers several columns")
+    rows.map(_.as[(name: String, area: Option[Int], photo: Option[String])].map(_.toTuple)) shouldBe
+      Vector(
+        errors(
+          covers("name", "Region A"),
+          covers("area", "Region A"),
+          covers("photo", "Region A")
+        ),
+        errors(covers("area", "12"), covers("photo", "12")),
+        errors(covers("photo", "A.jpg")),
+        Right(("Church", Some(6), Some("B.jpg"))),
+        errors(FieldError("name", None, "no value"))
+      )
+    rows.head.as[(name: String)] shouldBe errors(covers("name", "Region A"))
+    rows.head.over(Site(1, "", None), FieldNames("name" -> "name")) shouldBe
+      errors(covers("name", "Region A"))
+    rows.head.as[(name: TableCell)].map(_.name.colspan) shouldBe Right(3)
+  }
+
   it should "change a value from before, and give the others" in {
     val before = Site(1, "", Some("before"))
     places.map(_.over(before, names)) shouldBe Vector(
