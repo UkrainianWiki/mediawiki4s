@@ -8,6 +8,7 @@ import pathlib
 import re
 
 from common import NO, NOT_MEASURED, PARTLY, SAYS_SO, YES, Refused
+from shown import VOID, Shown
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -108,3 +109,39 @@ def joined(found):
     if not some:
         return UNKNOWN
     return some.pop() if len(some) == 1 else PARTLY
+
+
+# A step of a path to an element.
+STEP = re.compile(r"(\w+)(?:\[(\w+)=(\w+)\])?")
+
+
+def is_there(path, parts):
+    """Whether the elements of `path`, from outside to inside (`table tr td`), stand in one another
+    in a page of `parts`. A step may ask for an attribute, `div[dir=rtl]`."""
+    steps = [found.groups() for found in map(STEP.fullmatch, path.split())]
+    opened = []
+    for part in parts:
+        if isinstance(part, str):
+            opened.pop()
+            continue
+        tag, *attributes = part
+        if not tag:
+            continue
+        opened.append((tag, dict(attributes)))
+        left = iter(opened)
+        fits = all(any(one == name and (key is None or some.get(key) == value)
+                       for one, some in left) for name, key, value in steps)
+        if fits and opened[-1][0] == steps[-1][0]:
+            return True
+        if tag in VOID:
+            opened.pop()
+    return False
+
+
+def shows(expected, html, elements):
+    """Whether a page has the text of the `expected` one for a reader, and each of `elements`.
+    Other elements, attributes and spaces do not count."""
+    one, other = Shown(expected, set()), Shown(html, set())
+    text = "".join(other.words)
+    return text != "" and text == "".join(one.words) and all(
+        is_there(path, other.parts) for path in elements)

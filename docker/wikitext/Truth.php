@@ -704,20 +704,35 @@ class Truth extends Maintenance {
             'given' => ['html' => $html, 'title' => $shown, 'switches' => $switches]];
     }
 
-    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds.
+    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds. A probe,
+    // which is about no name, has the page expanded too when it asks for that.
     private function byBoth($case) {
-        if (!in_array($case['name'], $this->names[$case['kind']], true)) {
+        $isProbe = !isset($case['name']);
+        if (!$isProbe && !in_array($case['name'], $this->names[$case['kind']], true)) {
             return ['judged' => false];
         }
         $classic = $this->html($case)['html'];
         [$title, $options] = $this->wikiOf($case);
         $options->setUseParsoid(true);
-        $parsoid = MediaWikiServices::getInstance()->getParsoidParserFactory()->create();
+        $services = MediaWikiServices::getInstance();
+        if ($isProbe) {
+            // The script in which a reader who chose none sees the page. The classic parser takes it
+            // by itself.
+            $language = $services->getLanguageFactory()->getLanguage(
+                $services->getLanguageConverterFactory()->getLanguageConverter(
+                    $title->getPageLanguage()
+                )->getPreferredVariant()
+            );
+            $options->setVariant($language);
+        }
+        $parsoid = $services->getParsoidParserFactory()->create();
         $output = $parsoid->parse($case['text'], $title, $options);
         $html = $output->runOutputPipeline($options, [
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
-        return ['judged' => true, 'classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
+        return ($isProbe ? [] : ['judged' => true])
+            + ($isProbe && $case['as'] === 'text' ? ['expanded' => $this->expanded($case)['expanded']] : [])
+            + ['classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the

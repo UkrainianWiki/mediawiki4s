@@ -262,6 +262,47 @@ class ByParsoid(unittest.TestCase):
             self.found(("", ""), judged=("a", "b"))
 
 
+class Probes(unittest.TestCase):
+    CASES = [
+        {"id": "probe/a-1", "as": "html", "language": "uk", "text": "'''a'''", "elements": ["b"]},
+        {"id": "probe/b-1", "as": "text", "language": "uk", "text": "{{a}}"},
+        {"id": "probe/edit-1", "as": "edit", "language": "uk", "text": "{{a|1}}",
+         "expect": "{{a|2}}"}]
+    ANSWERS = [
+        {**CASES[0], "classic": "<p><b>a</b></p>", "parsoid": "<p><b>a</b></p>"},
+        {**CASES[1], "expanded": "b", "classic": "<p>b</p>", "parsoid": "<p>b</p>"}]
+
+    def refused(self, text, cases, answers):
+        with self.assertRaisesRegex(make.Refused, text):
+            make.check_probes(cases, answers)
+
+    def test_the_same(self):
+        make.check_probes(self.CASES, self.ANSWERS)
+
+    def test_answers_of_other_probes(self):
+        self.refused("probe/a-1", [{**self.CASES[0], "text": "'''b'''"}, *self.CASES[1:]],
+                     self.ANSWERS)
+        self.refused("probe/b-1", self.CASES, self.ANSWERS[:1])
+        self.refused("probe/b-1", [self.CASES[0], self.CASES[2]], self.ANSWERS)
+
+    def test_a_probe_that_its_own_source_would_pass(self):
+        text = {**self.CASES[1], "text": "b"}
+        self.refused("probe/b-1", [self.CASES[0], text],
+                     [self.ANSWERS[0], {**self.ANSWERS[1], "text": "b"}])
+        html = {"id": "probe/a-1", "as": "html", "language": "uk", "text": "a", "elements": []}
+        self.refused("probe/a-1", [html], [{**html, "classic": "<p>a</p>", "parsoid": ""}])
+        edit = {**self.CASES[2], "expect": self.CASES[2]["text"]}
+        self.refused("probe/edit-1", [*self.CASES[:2], edit], self.ANSWERS)
+
+    def test_a_probe_whose_elements_mediawiki_does_not_make(self):
+        case = {**self.CASES[0], "elements": ["i"]}
+        self.refused("probe/a-1", [case], [{**self.ANSWERS[0], "elements": ["i"]}])
+
+    def test_those_that_are_there(self):
+        make.check_probes(make.lines(make.HERE / "cases" / "probes.jsonl"),
+                          make.lines(make.ANSWERS / "probes-1.47.jsonl"))
+
+
 class Answers(unittest.TestCase):
     """What is joined by the id of a case."""
 

@@ -12,9 +12,11 @@ import csv
 import json
 import pathlib
 import sys
+from html import escape
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import expansion  # noqa: E402
+import overview  # noqa: E402
 import summary  # noqa: E402
 import use  # noqa: E402
 from common import (  # noqa: E402
@@ -27,6 +29,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
 ANSWERS = HERE / "answers"
 PARSERS = "parsers-1.47.jsonl"
+PROBES = "probes-1.47.jsonl"
 
 KINDS = {"tag": "tag", "call": "function or variable", "switch": "switch", "library": "Lua library"}
 
@@ -89,6 +92,29 @@ def check(file, cases, answers, names):
             if is_left(answer) != answer.get("control", False):
                 raise Refused(f"{answer['id']} is a control when MediaWiki leaves the call, and "
                               "only then")
+
+
+def check_probes(cases, answers):
+    """Refuses answers of MediaWiki that are not those to the probes, and a probe that a parser
+    would pass that does nothing."""
+    keys = ("classic", "parsoid", "expanded")
+    by_id, asked = once(cases), once(answers)
+    judged = {id_: case for id_, case in by_id.items() if "expect" not in case}
+    for id_ in [*judged, *asked]:
+        answer = {key: value for key, value in asked.get(id_, {}).items() if key not in keys}
+        if judged.get(id_) != answer:
+            raise Refused(f"{PROBES} does not answer the probe {id_} as it is now: ask MediaWiki")
+    for id_, case in by_id.items():
+        text, answer = case["text"], asked.get(id_, {})
+        if case["as"] == "html":
+            page, elements = answer["classic"], case["elements"]
+            if not overview.shows(page, page, elements):
+                raise Refused(f"{id_}: MediaWiki's page does not have its elements")
+            passes = any(overview.shows(page, left, elements) for left in (text, escape(text)))
+        else:
+            passes = text == answer.get("expanded", case.get("expect"))
+        if passes:
+            raise Refused(f"{id_}: a parser that leaves the text as it is would pass")
 
 
 def notes_of(rows, names, others=()):
@@ -649,6 +675,7 @@ def documents():
         "wikis_have": sorted(set(wikis)),
     }
     notes = notes_of(table_of(HERE / "notes.tsv"), [*names, *of_lua], others)
+    check_probes(lines(HERE / "cases" / "probes.jsonl"), lines(ANSWERS / PROBES))
     sets = case_sets()
     asked_of_all = [case for some in sets.values() for case in some.cases]
     parsers = [expansion.ours(asked_of_all),

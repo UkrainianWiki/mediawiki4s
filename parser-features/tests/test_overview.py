@@ -111,5 +111,46 @@ class OfNames(unittest.TestCase):
             overview.of_names(["perhaps"])
 
 
+class Shows(unittest.TestCase):
+    PAGE = '<table class="a"><tr><th>City</th></tr><tr><td>Kyiv <b>482</b></td></tr></table>'
+
+    def shows(self, html, elements=("table tr td", "td b")):
+        return overview.shows(self.PAGE, html, elements)
+
+    def test_other_classes_spaces_and_elements_beside(self):
+        self.assertTrue(self.shows(self.PAGE))
+        self.assertTrue(self.shows(
+            '<div id="x"><table><tbody>\n<tr><th> City</th></tr><tr><td>Kyiv\n<b>482</b></td></tr>'
+            '</tbody></table></div>'))
+
+    def test_an_element_that_is_missing(self):
+        self.assertFalse(self.shows("<table><tr><th>City</th></tr></table><p>Kyiv <b>482</b></p>"))
+
+    def test_an_element_in_another_place(self):
+        self.assertFalse(self.shows("<table><tr><th>City</th></tr><tr><td>Kyiv</td></tr></table>"
+                                    "<b>482</b>"))
+
+    def test_a_word_that_is_missing_or_too_many(self):
+        self.assertFalse(self.shows(self.PAGE.replace("Kyiv", "")))
+        self.assertFalse(self.shows(self.PAGE + "<p>Error</p>"))
+
+    def test_markup_that_is_left(self):
+        self.assertFalse(self.shows(self.PAGE.replace("Kyiv", "[[Kyiv]]")))
+        self.assertFalse(self.shows(self.PAGE.replace("<b>482</b>", "<b>'''482'''</b>")))
+
+    def test_nothing(self):
+        self.assertFalse(self.shows(""))
+        self.assertFalse(self.shows("", ()))
+
+    def test_html_that_ends_in_the_middle(self):
+        self.assertFalse(self.shows(self.PAGE[:-30]))
+        self.assertTrue(overview.shows("<p>a <b>b</b></p>", "<p>a <b>b</b", ["p b"]))
+
+    def test_an_attribute_that_must_be_there(self):
+        page = '<div dir="rtl"><a href="/a">a</a></div>'
+        self.assertTrue(overview.shows(page, page, ["div[dir=rtl] a"]))
+        self.assertFalse(overview.shows(page, "<div><a>a</a></div>", ["div[dir=rtl] a"]))
+
+
 if __name__ == "__main__":
     unittest.main()
