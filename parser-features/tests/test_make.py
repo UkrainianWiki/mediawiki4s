@@ -2,6 +2,7 @@
 
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -397,6 +398,28 @@ class Documents(unittest.TestCase):
             whole = sum(number * shares[at] for (area, _), (number, shares) in cases.items()
                         if area == "Text")
             self.assertAlmostEqual(right, whole)
+
+    def test_the_page_opens_with_the_parsers_at_a_glance(self):
+        made = make.documents()
+        page = made["parser-features.md"]
+        self.assertLess(page.index("## At a glance"), page.index("## How it was measured"))
+        self.assertLess(page.index("## All names"), page.index("| State | Names | Meaning |"))
+        heads = "|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |"
+        glance = page.split("## At a glance")[1].split("## How it was measured")[0]
+        told = json.loads(made["parser-features.json"])["overview"]
+        self.assertEqual(glance.count(heads), len({one["group"] for one in told}))
+        self.assertEqual([one["row"] for one in told], [row.name for row in make.overview.rows()])
+        for one in told:
+            for state in one["cells"].values():
+                self.assertEqual("from" in state, state["state"] != "unknown")
+                self.assertEqual("url" in state, state.get("from") != "run" and "from" in state
+                                 or "says" in state or state["state"] == "not its aim")
+
+    def test_every_link_within_the_page_leads_to_a_heading(self):
+        page = make.documents()["parser-features.md"]
+        links = set(re.findall(r"\]\((#[^)]+)\)", page))
+        self.assertGreater(len(links), 10)
+        self.assertEqual(links - make.columns.anchors(page), set())
 
     def test_the_gaps_stand_by_their_use(self):
         made = make.documents()

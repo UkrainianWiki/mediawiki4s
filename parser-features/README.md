@@ -22,7 +22,12 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
 | `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
-| `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-29-parser-adapters/` | `run.py` |
+| `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
+| `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, and the beginning of the ids of its probes | hand |
+| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call | hand |
+| `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
+| `answers/ours-probes.jsonl` | ours | `wikitextTools` |
+| `parsers/said.json` | what the documentation of MediaWiki's two parsers and of ours says, for the rows that nobody ran | hand |
 | `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
 | `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
@@ -47,8 +52,10 @@ scripts/wikitext-truth.sh names parser-features/cases/names.jsonl $A/mediawiki-1
 cat parser-features/cases/{names,parsers}.jsonl > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} $A/parsers-1.47.jsonl
 scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languages/{language}.jsonl {language}
+grep '"language": "{language}"' parser-features/cases/probes.jsonl | grep -v '"expect"' > {in.jsonl}   # for each language of the probes
+scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
-python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text changed
+python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed
 python3 -I parser-features/make.py
 ```
 
@@ -57,6 +64,13 @@ python3 -I parser-features/make.py
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
 
 The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls and the cases whose answer is nothing, 0 or a word like `nil` (`is_telling` in `expansion.py`).
+
+**The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. A cell comes from a run where there is one, then from what the parser says is not its aim, then from what its documentation says, else it is "unknown":
+
+- A run is of the row's names and probes together: "yes" when all are right, "no" when none is. A name that was not measured, or has nothing right but empty answers, does not count. Without a probe a parser has to have results for half of the row's names, or one name would speak for forty.
+- The cases of `#invoke` are divided into rows by `groups.tsv`, so the name itself is left out.
+- What is said (`says` in a `parser.json` and in `parsers/said.json`) needs the address where it stands: a file at a commit, or a page's revision. A `note` tells where a "yes" is less than it looks, and stands below the table. A row without an entry stays "unknown".
+- Every name of `names.json` has to be in a row, so a new one stops `make.py` until it is put into `overview.tsv`.
 
 **The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The English Wikipedia (7.3 million pages) took 36 minutes and 3.4 GB of memory
 on 12 threads, beside other work, the 29 others from 8 seconds to 13 minutes; the English Wiktionary took the most memory, 7.3 GB. A wiki's pages may come from another export of the same day instead: a fourth argument names the folder of its files (so was the Ukrainian Wikipedia counted, from the content export of 2026-12-01). Remove the wiki's older file: `make.py` refuses two counts of one wiki.

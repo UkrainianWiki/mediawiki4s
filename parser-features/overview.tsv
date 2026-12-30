@@ -5,10 +5,10 @@ Output	HTML		html
 Output	plain text		
 Editing	change, add, remove a template's value		edit
 Editing	the rest stays as it was		edit-same
-Basic markup	text and headings	tag:nowiki, tag:pre, switch:toc, switch:notoc, switch:forcetoc, switch:noeditsection	headings
-Basic markup	links		links
-Basic markup	lists and tables		lists-tables
-Basic markup	pictures and galleries	tag:gallery	pictures
+Basic markup in HTML	text and headings	tag:nowiki, tag:pre, switch:toc, switch:notoc, switch:forcetoc, switch:noeditsection	headings
+Basic markup in HTML	links		links
+Basic markup in HTML	lists and tables		lists-tables
+Basic markup in HTML	pictures and galleries	tag:gallery	pictures
 Templates	parameters	call:!, call:=	parameters
 Templates	conditions and calculation	area:Conditions and calculation	
 Templates	text functions	call:anchorencode, call:lc, call:lcfirst, call:padleft, call:padright, call:titleparts, call:uc, call:ucfirst, call:urlencode, call:rel2abs, call:tag, call:formal, call:isbn	
@@ -32,7 +32,7 @@ Languages and settings	writing from right to left	call:dir, call:directionmark, 
 Languages and settings	variants of a script	tag:langconvert	variants
 Languages and settings	a wiki's own names and messages	call:int	own-names
 Families of wikis	Wikisource	only:Wikisources	
-Families of wikis	Commons	tag:gallery, tag:languages, call:int, call:translation, call:translatablepage	
+Families of wikis	Commons	tag:gallery, tag:languages, call:int, call:translation, call:translatablepage	pictures-2
 Families of wikis	Wikivoyage	only:Wikivoyage, call:PAGEBANNER, call:assessment	
 Families of wikis	Wiktionary		
 Where the data comes from	a live wiki		

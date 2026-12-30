@@ -18,7 +18,7 @@ python3 -I parser-features/run.py {parser} --only {id}        # one case, its an
 
 ## `parser.json`
 
-`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it.
+`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it. A row may be one of the first table too (`../overview.tsv`). `says` is what the parser's documentation or source says of a row of that table that nobody ran: the `row`, the `answer` (`yes` or `no`) and the address (`url`) of a file at the commit of this version, or of a page's revision; `note` tells where that is less than it looks. A run overrules it.
 
 A rule for all, not of one parser: who lacks `#invoke` lacks `mw.wikibase` too.
 
@@ -42,9 +42,13 @@ Then a case at a time, and its answer before the next:
 {"id": "names/call-uc-1", "title": "A page", "text": "{{uc:b}}", "pages": {"Шаблон:A": "its text"}, "want": "text"}
 {"id": "names/call-uc-1", "text": "B"}
 {"id": "names/call-uc-1", "failed": "{kind of error}"}
+{"id": "probe/html-1", "title": "A page", "text": "'''b'''", "pages": {}, "want": "html"}
+{"id": "probe/html-1", "html": "<p><b>b</b></p>"}
+{"id": "probe/html-1", "cannot": "html"}
 ```
 
-- `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it. Trees and HTML come later.
+- `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it, or `html`, its HTML. Trees and changes of a call are not asked yet.
+- `cannot` is the answer of a parser that makes no HTML at all, by its own word, which `says` in its `parser.json` has with the address. Expanded text has no such answer.
 - `lacks` beside an answer: the names (as in `names.json`) that the parser itself says it lacks. Nothing else is read from it; an adapter may add more, such as `told`, the parser's own errors, for whoever reads the answers.
 - A line that is no JSON object is the parser's own talk and is left out. An object without the key that is waited for (`ready`, then `id`) ends the run: nothing is said of the parser.
 
@@ -54,8 +58,9 @@ A case that is not answered in 10 seconds, or at which the process dies, is aske
 
 | State | |
 | --- | --- |
-| `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does. In a control the call may be left as it was written or as the link to a template that is not there, and the entries that a module writes by `pairs()` may stand in any order (`is_right` in `run.py`) |
+| `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does. In a control the call may be left as it was written or as the link to a template that is not there, and the entries that a module writes by `pairs()` may stand in any order (`is_right` in `run.py`). HTML is the same when it shows the same words as MediaWiki's and has the elements that the probe names (`shows` in `overview.py`) |
 | `other` | something else |
+| `cannot` | the parser makes no HTML |
 | `failed` | the parser threw an error, or its process died |
 | `slow` | no answer in 10 seconds, twice |
 

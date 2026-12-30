@@ -152,5 +152,151 @@ class Shows(unittest.TestCase):
         self.assertFalse(overview.shows(page, "<div><a>a</a></div>", ["div[dir=rtl] a"]))
 
 
+def row(name="a dump", names=(), probes="", group="Lua"):
+    return overview.Row(group, name, frozenset(names), probes)
+
+
+def parser(name="Other", names=None, probes=None, says=(), not_aim=()):
+    return {"name": name, "names": names or {}, "probes": probes or {}, "says": list(says),
+            "not_aim": list(not_aim)}
+
+
+A, B, C = (("call", name) for name in "abc")
+URL = "https://example.org/a"
+
+
+class Cells(unittest.TestCase):
+    """What a cell says and what it comes from."""
+
+    def cell(self, one, other, judged=frozenset({A, B, C})):
+        return overview.cell_of(one, other, judged)
+
+    def test_the_order_run_not_its_aim_says_unknown(self):
+        says = [{"row": "a dump", "answer": "yes", "url": URL}]
+        aims = [{"rows": ["a dump"], "url": URL + "im"}]
+        mine = row(names=[A])
+        ran = self.cell(mine, parser(names={A: "no"}, says=says, not_aim=aims))
+        self.assertEqual((ran["state"], ran["from"]), ("no", "run"))
+        aim = self.cell(mine, parser(says=says, not_aim=aims))
+        self.assertEqual((aim["state"], aim["from"], aim["url"]),
+                         ("not its aim", "not_aim", URL + "im"))
+        said = self.cell(mine, parser(says=says))
+        self.assertEqual((said["state"], said["from"], said["url"]), ("says yes", "says", URL))
+        self.assertEqual(self.cell(mine, parser()), {"state": "unknown"})
+
+    def test_a_run_that_says_no_keeps_what_the_documentation_says_beside_it(self):
+        found = self.cell(row(names=[A]), parser(
+            names={A: "no, says so"}, says=[{"row": "a dump", "answer": "yes", "url": URL}]))
+        self.assertEqual(found, {"state": "no", "from": "run", "says": "yes", "url": URL,
+                                 "names": [["call", "a", "no, says so"]]})
+
+    def test_says_no(self):
+        found = self.cell(row(), parser(says=[{"row": "a dump", "answer": "no", "url": URL}]))
+        self.assertEqual(found["state"], "says no")
+
+    def test_probes(self):
+        def state(*states):
+            return self.cell(row(probes="tree"), parser(probes={
+                f"probe/tree-{at}": one for at, one in enumerate(states)}))["state"]
+        self.assertEqual(state("same", "same"), "yes")
+        self.assertEqual(state("same", "other"), "partly")
+        self.assertEqual(state("same", "failed"), "partly")
+        self.assertEqual(state("failed", "slow"), "no")
+        self.assertEqual(state("cannot"), "unknown")
+        self.assertEqual(state(), "unknown")
+        self.assertEqual(self.cell(row(probes="tree"), parser(
+            probes={"probe/trees-1": "same"}))["state"], "unknown")
+        self.assertEqual(self.cell(row(probes="tree-1"), parser(
+            probes={"probe/tree-1": "same", "probe/tree-2": "other"}))["state"], "yes")
+
+    def test_names_and_probes_decide_together(self):
+        def state(name, probe):
+            return self.cell(row(names=[A], probes="tree"), parser(
+                names={A: name}, probes={"probe/tree-1": probe}))["state"]
+        self.assertEqual(state("yes", "same"), "yes")
+        self.assertEqual(state("no", "same"), "partly")
+        self.assertEqual(state("only 0 or nothing", "same"), "yes")
+        self.assertEqual(state("only 0 or nothing", "other"), "no")
+
+    def test_a_few_of_the_names_do_not_speak_for_the_row(self):
+        mine = row(names=[A, B, C])
+        self.assertEqual(self.cell(mine, parser(names={A: "yes"}))["state"], "unknown")
+        self.assertEqual(self.cell(mine, parser(names={A: "yes", B: "yes"}))["state"], "yes")
+        # What MediaWiki was not asked either does not count.
+        self.assertEqual(self.cell(mine, parser(names={A: "yes"}), {A, B})["state"], "yes")
+
+
+class Said(unittest.TestCase):
+    """What may be told of a documentation."""
+
+    def refused(self, text, says=(), not_aim=()):
+        with self.assertRaisesRegex(Refused, text):
+            overview.made([row()], [parser(says=says, not_aim=not_aim)], set())
+
+    def test_without_an_address(self):
+        self.refused("address", [{"row": "a dump", "answer": "yes"}])
+        self.refused("address", [{"row": "a dump", "answer": "yes", "url": "README"}])
+        self.refused("address", not_aim=[{"rows": ["a dump"]}])
+
+    def test_of_a_row_that_is_not_there(self):
+        self.refused("no row", [{"row": "a dumb", "answer": "yes", "url": URL}])
+
+    def test_twice(self):
+        one = {"row": "a dump", "answer": "yes", "url": URL}
+        self.refused("twice", [one, one])
+        self.refused("twice", [one], [{"rows": ["a dump"], "url": URL}])
+
+    def test_neither_yes_nor_no(self):
+        self.refused("neither", [{"row": "a dump", "answer": "partly", "url": URL}])
+
+
+class Section(unittest.TestCase):
+    def section(self, rows, parsers):
+        return overview.section(overview.made(rows, parsers, {A, B}), parsers,
+                                lambda name, key: f"Expansion: {key[1]}, by {name}")
+
+    def test_a_note_of_what_is_said_stands_below_its_table(self):
+        say = {"state": "says yes", "from": "says", "url": "https://example.org/a",
+               "note": "an example beside it"}
+        ran = {"state": "yes", "from": "run", "probes": {"probe/a-1": "same"},
+               "url": "https://example.org/a", "note": "overruled"}
+        text = "\n".join(overview.section(
+            [{"group": "G", "row": "a dump", "cells": {"A": say, "B": ran}}],
+            [{"name": "A"}, {"name": "B"}], lambda *_: "G"))
+        self.assertIn("- **A**, a dump: an example beside it.", text)
+        self.assertNotIn("overruled", text)
+        self.assertLess(text.index("| a dump |"), text.index("- **A**"))
+
+    def test_a_group_opens_to_its_rows(self):
+        rows = [row("the language", [A], "lua"), row("libraries", [B]), row("a dump", group="Data")]
+        first, second = self.section(rows, [
+            parser("Ours", {A: "yes", B: "partly"}, {"probe/lua-1": "same"}),
+            parser("Other", says=[{"row": "libraries", "answer": "yes", "url": URL}])])
+        self.assertIn("<summary><b>Lua</b>: Ours yes 1, partly 1; Other says yes 1, unknown 1"
+                      "</summary>\n\n|  | Ours | Other |", first)
+        self.assertIn("| the language | [yes](#the-probes) | unknown |", first)
+        self.assertIn(f"| libraries | [partly](#expansion-b-by-ours) | [says yes]({URL}) |", first)
+        self.assertTrue(first.startswith("<details>") and first.endswith("</details>"))
+        self.assertIn("| a dump | unknown | unknown |", second)
+
+    def test_a_cell_leads_to_what_makes_it_less_than_yes(self):
+        rows = [row("the language", [A], "lua")]
+        def link(name, probe):
+            return self.section(rows, [parser("P", {A: name}, {"probe/lua-1": probe})])[0]
+        self.assertIn("(#expansion-a-by-p)", link("no", "same"))
+        self.assertIn("(#the-probes)", link("yes", "other"))
+
+    def test_wiktionary_has_no_names(self):
+        found, = self.section([row("Wiktionary", group="Families of wikis"), row("Commons", [A])],
+                              [parser("P", {A: "yes"})])[:1]
+        self.assertIn("| Wiktionary (no names of its own; waits for real pages) | – |", found)
+        self.assertNotIn("unknown", found)
+
+    def test_the_address_of_a_heading(self):
+        self.assertEqual(overview.anchor("Expansion: Dates and times"),
+                         "#expansion-dates-and-times")
+        self.assertEqual(overview.anchor("Lua's libraries, a/b"), "#luas-libraries-ab")
+
+
 if __name__ == "__main__":
     unittest.main()

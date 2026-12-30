@@ -128,6 +128,11 @@ const answer = async lines => {
 				}
 			}
 			const page = Parser.parse(asked.text, false, undefined, config, asked.title);
+			if (asked.want === 'html') {
+				// Without the list of the page's categories, which in MediaWiki is the skin's.
+				say({id: asked.id, html: page.toHtml({cats: false})});
+				continue;
+			}
 			reached.clear();
 			const text = page.expand().toString();
 			say({id: asked.id, text, lacks: lacking.filter(name => reached.has(name.toLowerCase()))});

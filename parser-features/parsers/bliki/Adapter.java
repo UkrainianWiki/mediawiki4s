@@ -67,7 +67,8 @@ public final class Adapter {
     }
   }
 
-  private static void answer(Site site, JsonObject asked, Map<String, Object> answer) {
+  private static void answer(Site site, JsonObject asked, Map<String, Object> answer)
+      throws IOException {
     Model model = new Model(site);
     for (var page : asked.getAsJsonObject("pages").entrySet())
       model.pages.put(model.key(page.getKey()), page.getValue().getAsString());
@@ -79,9 +80,11 @@ public final class Adapter {
         ParsedPageName.parsePageName(model, asked.get("title").getAsString(),
             model.getNamespace().getMain(), false, false),
         new HashMap<>(), null, false));
-    String text = model.parseTemplates(asked.get("text").getAsString());
+    String want = asked.get("want").getAsString();
+    String source = asked.get("text").getAsString();
+    String text = want.equals("html") ? model.render(source) : model.parseTemplates(source);
     if (FAILURES.stream().anyMatch(text::contains)) answer.put("failed", text);
-    else answer.put("text", text);
+    else answer.put(want, text);
     answer.put("lacks", model.lacks);
   }
 

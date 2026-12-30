@@ -4,21 +4,152 @@ Written by `parser-features/make.py`: change what it reads, not this page ([how]
 
 Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give what MediaWiki gives, for made-up cases and for the pages that the tests of our modules have.
 
-| State | Names | Meaning |
-| --- | --- | --- |
-| yes | 101 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 21 | n of m answers are |
-| no | 54 | none is |
-| no, says so | 45 | the judge lacks the name, so nothing was compared; we tell that we lack it |
-| not measured | 8 | no judge and we tell nothing, or fewer than 3 cases |
+## At a glance
 
-[Other parsers](#other-parsers) are asked the same cases of functions, variables, Lua and Wikidata.
+- A linked **yes**, **partly** or **no** is what we ran: every name and probe of the row was right, some were, or none. The link leads to them.
+- **says yes** and **says no** were not run: the parser's own documentation or source says so, at the link. A note below the table tells where that is less than it looks.
+- **not its aim** is what the parser says it leaves to others. **unknown** means that nobody ran it and that we found no word of it. It does not mean "no".
+- **Classic** and **Parsoid** are MediaWiki's two parsers. Classic is the judge, so its "yes" is so by definition; Parsoid is compared by what a reader sees.
+- **Ours** has an advantage: the names, cases and probes were chosen by those who write it. A "yes" stands for a few cases, not for every page.
 
-**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that differ are told (`Problem`), so a caller knows of them.
+<details>
+<summary><b>Output</b>: Classic yes 2, says yes 2; Parsoid yes 2, says yes 1, unknown 1; Ours yes 3, says no 1; Bliki yes 2, says yes 2; Sweble yes 2, says yes 2; wikiparser-node yes 2, says yes 2; wikitextprocessor yes 1, says yes 2, no 1</summary>
 
-What the page does not say is that a name is right in every case. A "yes" stands for its cases, at least 3, asked on a Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name and leaves its call in the text is a control: it counts only when we differ. The numbers of a wiki (`numberofedits`) were asked of an empty one.
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| tree | [says yes](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L431) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | [yes](#the-probes) | [says yes](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L41-L64) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L20-L25) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13) |
+| expanded text | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
+| HTML | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+| plain text | [says yes](https://www.mediawiki.org/w/index.php?oldid=8341926) | unknown | [says no](../wikitext/html/DECISIONS.md) | [says yes](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-example-basic/src/main/java/org/sweble/wikitext/example/TextConverter.java#L84-L86) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/index.ts#L1361-L1371) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046) |
 
-Of a switch, "yes" means that it is taken out of the text, that the page looks the same, and that `Rendered.switches` tells of it. Some change nothing in the page itself (`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is left to the caller.
+- **Classic**, plain text: extracts of pages, by the extension TextExtracts.
+- **Sweble**, plain text: an example beside the library.
+- **wikitextprocessor**, plain text: it takes out tags and links, but on a page that we tried the marks of bold text, headings and tables stayed.
+
+</details>
+
+<details>
+<summary><b>Editing</b>: Classic not its aim 1, unknown 1; Parsoid says yes 1, unknown 1; Ours yes 2; Bliki unknown 2; Sweble says yes 1, unknown 1; wikiparser-node says yes 2; wikitextprocessor unknown 2</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| change, add, remove a template's value | [not its aim](https://www.mediawiki.org/w/index.php?oldid=8562458) | unknown | [yes](#the-probes) | unknown | unknown | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208) | unknown |
+| the rest stays as it was | unknown | [says yes](https://www.mediawiki.org/w/index.php?oldid=8680118) | [yes](#the-probes) | unknown | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/utils/WtRtDataPrettyPrinter.java#L44-L68) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208) | unknown |
+
+- **Sweble**, the rest stays as it was: but for what the parser itself had to repair, by the same lines.
+
+</details>
+
+<details>
+<summary><b>Basic markup in HTML</b>: Classic yes 4; Parsoid yes 4; Ours yes 4; Bliki yes 3, partly 1; Sweble yes 3, partly 1; wikiparser-node yes 4; wikitextprocessor no 4</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| text and headings | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+| links | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+| lists and tables | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+| pictures and galleries | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly](#the-probes) | [partly](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+
+</details>
+
+<details>
+<summary><b>Templates</b>: Classic yes 5; Parsoid yes 4, partly 1; Ours yes 2, partly 3; Bliki partly 5; Sweble yes 1, partly 4; wikiparser-node yes 1, partly 4; wikitextprocessor partly 5</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| parameters | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-text) | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-text) |
+| conditions and calculation | [yes](#conditions-and-calculation) | [yes](#conditions-and-calculation) | [yes](#expansion-conditions-and-calculation) | [partly](#expansion-conditions-and-calculation) | [partly](#expansion-conditions-and-calculation) | [partly](#expansion-conditions-and-calculation) | [partly](#expansion-conditions-and-calculation) |
+| text functions | [yes](#text) | [yes](#text) | [partly](#expansion-text) | [partly](#expansion-text) | [partly](#expansion-text) | [partly](#expansion-text) | [partly](#expansion-text) |
+| dates | [yes](#dates-and-times) | [yes](#dates-and-times) | [partly](#expansion-dates-and-times) | [partly](#expansion-dates-and-times) | [partly](#expansion-dates-and-times) | [partly](#expansion-dates-and-times) | [partly](#expansion-dates-and-times) |
+| variables of page and wiki | [yes](#addresses-and-links) | [partly](#the-page-and-its-revision) | [partly](#expansion-titles-and-namespaces) | [partly](#expansion-addresses-and-links) | [partly](#expansion-addresses-and-links) | [partly](#expansion-addresses-and-links) | [partly](#expansion-addresses-and-links) |
+
+</details>
+
+<details>
+<summary><b>Lua</b>: Classic yes 2; Parsoid yes 2; Ours partly 2; Bliki partly 2; Sweble no 2; wikiparser-node no 2; wikitextprocessor partly 2</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| the language | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-lua-modules) | [partly](#expansion-lua-modules) | [no](#expansion-lua-modules) | [no](#expansion-lua-modules) | [partly](#expansion-lua-modules) |
+| Scribunto's libraries | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-lua-modules) | [partly](#expansion-lua-modules) | [no](#expansion-lua-modules) | [no](#expansion-lua-modules) | [partly](#expansion-lua-modules) |
+
+</details>
+
+<details>
+<summary><b>Wikidata</b>: Classic yes 2; Parsoid unknown 2; Ours yes 1, partly 1; Bliki no 2; Sweble no 2; wikiparser-node no 2; wikitextprocessor partly 2</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| values in the text | [yes](#modules-and-wikidata) | unknown | [yes](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [partly](#expansion-modules-and-wikidata) |
+| items in modules | [yes](#expansion-modules-and-wikidata) | unknown | [partly](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [partly](#expansion-modules-and-wikidata) |
+
+</details>
+
+<details>
+<summary><b>Tags of extensions</b>: Classic yes 7, says yes 2; Parsoid yes 5, partly 1, unknown 3; Ours yes 2, partly 2, no 5; Bliki says yes 2, says no 1, unknown 6; Sweble says no 8, unknown 1; wikiparser-node says yes 3, says no 5, unknown 1; wikitextprocessor unknown 9</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| footnotes | [yes](#tags) | [partly](#tags) | [yes](#tags) | [says yes](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/ReferencesTag.java#L12-L28) | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRendererBase.java#L170-L182) | [says yes](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| styles of templates | [yes](#tags) | [yes](#tags) | [yes](#tags) | unknown | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| maps | [yes](#tags) | unknown | [partly](#tags) | unknown | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| image maps | [yes](#tags) | [yes](#tags) | [no](#tags) | unknown | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| timelines | [says yes](https://www.mediawiki.org/w/index.php?oldid=8753666) | unknown | [no](#tags) | unknown | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| formulas | [yes](#tags) | [yes](#tags) | [no](#tags) | [says no](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/MathTag.java#L46-L53) | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRenderer.java#L1220-L1278) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L140) | unknown |
+| music | [says yes](https://www.mediawiki.org/w/index.php?oldid=8756635) | unknown | [no](#tags) | unknown | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| highlighted code | [yes](#tags) | [yes](#tags) | [no](#tags) | [says yes](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/SourceTag.java#L12-L20) | [says no](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L141) | unknown |
+| others | [yes](#other) | [yes](#other) | [partly](#other) | unknown | unknown | unknown | unknown |
+
+- **Sweble**, footnotes: its HTML leaves them out.
+- **Bliki**, formulas: it only passes the TeX on in a `<span>`, for a script in the browser.
+- **Sweble**, formulas: it only passes the TeX on in a `<span>`.
+- **wikiparser-node**, formulas: with the package `katex`.
+- **wikiparser-node**, highlighted code: with the package `prismjs`.
+
+</details>
+
+<details>
+<summary><b>Languages and settings</b>: Classic yes 4; Parsoid yes 4; Ours partly 3, no 1; Bliki partly 3, no 1; Sweble partly 3, no 1; wikiparser-node yes 1, partly 3; wikitextprocessor partly 2, no 2</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| numbers, dates, plurals and cases of a language | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-languages) | [partly](#expansion-languages) | [partly](#expansion-languages) | [partly](#expansion-languages) | [partly](#expansion-languages) |
+| writing from right to left | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-text) | [partly](#expansion-text) | [partly](#expansion-text) | [partly](#expansion-text) | [no](#expansion-text) |
+| variants of a script | [yes](#the-probes) | [yes](#the-probes) | [no](#tags) | [no](#the-probes) | [no](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+| a wiki's own names and messages | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-languages) | [partly](#expansion-languages) | [partly](#expansion-languages) | [partly](#expansion-languages) | [partly](#expansion-languages) |
+
+</details>
+
+<details>
+<summary><b>Families of wikis</b>: Classic yes 1, says yes 2; Parsoid yes 1, unknown 2; Ours partly 1, no 2; Bliki no 1, unknown 2; Sweble partly 1, unknown 2; wikiparser-node partly 1, unknown 2; wikitextprocessor no 1, unknown 2</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Wikisource | [says yes](https://www.mediawiki.org/w/index.php?oldid=8757164) | unknown | [no](#tags) | unknown | unknown | unknown | unknown |
+| Commons | [yes](#the-probes) | [yes](#the-probes) | [partly](#expansion-languages) | [no](#expansion-languages) | [partly](#expansion-languages) | [partly](#expansion-languages) | [no](#expansion-languages) |
+| Wikivoyage | [says yes](https://www.mediawiki.org/w/index.php?oldid=8753855) | unknown | [no](#other) | unknown | unknown | unknown | unknown |
+| Wiktionary (no names of its own; waits for real pages) | – | – | – | – | – | – | – |
+
+- **Classic**, Wikivoyage: the banners of its pages; its other functions were not looked up.
+
+</details>
+
+<details>
+<summary><b>Where the data comes from</b>: Classic yes 1, says yes 3; Parsoid yes 1, says yes 1, unknown 2; Ours yes 1, says yes 3; Bliki yes 1, says yes 2, unknown 1; Sweble yes 1, says yes 1, unknown 2; wikiparser-node yes 1, says yes 1, not its aim 1, unknown 1; wikitextprocessor yes 1, says yes 1, unknown 2</summary>
+
+|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| a live wiki | [says yes](https://www.mediawiki.org/w/index.php?oldid=8352182) | unknown | [says yes](../wikitext/api/DECISIONS.md#a-live-wiki-as-the-source-livewiki) | [says yes](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/api/User.java#L96-L105) | unknown | [not its aim](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L20-L22) | unknown |
+| a dump | [says yes](https://www.mediawiki.org/w/index.php?oldid=7886990) | unknown | [says yes](../dumps/pages/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/pages/PageDumps.scala) | [says yes](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/dump/WikiXMLParser.java#L23-L31) | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L114-L125) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L216-L219) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L11) |
+| without a network | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
+| an API like MediaWiki's | [says yes](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440) | [says yes](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L438) | [says yes](../wikitext/api/DECISIONS.md) | unknown | unknown | unknown | unknown |
+
+- **Classic**, a live wiki: templates of another wiki, switched off unless a wiki wants it.
+- **Classic**, a dump: imported into MediaWiki's database first.
+- **Ours**, a dump: a module beside the renderer reads the texts; nothing here joins the two yet.
+- **wikiparser-node**, a dump: by the separate package lint-wiki-dumps, which looks for errors in pages.
+
+</details>
 
 ## How it was measured
 
@@ -736,8 +867,67 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
   - Some 150 cases of the Ukrainian wiki call a function or a variable by a Ukrainian name without `#`, which it cannot be told. Nearly all of them are wrong.
   - A part of its `mw.wikibase` always gives the same: `isValidEntityId` true, `entityExists` false, `getBadges`, `getBestStatements` and `getPropertyOrder` an empty table, `getGlobalSiteId` `enwiktionary`, and `getEntityUrl`, `getLabelByLang`, `resolvePropertyId`, `getReferencedEntityId` and all that writes a value (`formatValue`, `renderSnak`) nil.
   - It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing.
+  - Its `node_to_html` was asked for the pages of the first table that want HTML. It expands the templates and leaves the marks of wikitext as they are, as a comment in its code says.
+
+## The probes
+
+Small pages made for the first table, for what no name stands for. Expanded text has to be MediaWiki's to the character. HTML has to show the same words as the classic parser's and to have the elements named here; other elements, attributes and spaces do not count. The texts are in [probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were not asked for a tree or a change yet (–).
+
+| Probe | Wiki | Asked for | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `expanded-text-1` | uk | expanded text | yes | yes | yes | yes | yes | yes | yes |
+| `expanded-text-2` | en | expanded text | yes | yes | yes | yes | yes | yes | yes |
+| `html-1` | uk | HTML with `p b` | yes | yes | yes | yes | yes | yes | no |
+| `html-2` | en | HTML with `p b` | yes | yes | yes | yes | yes | yes | no |
+| `tree-1` | uk | the calls of a page | – | – | yes | – | – | – | – |
+| `edit-1` | uk | a change of a call | – | – | yes | – | – | – | – |
+| `edit-2` | uk | a change of a call | – | – | yes | – | – | – | – |
+| `edit-3` | uk | a change of a call | – | – | yes | – | – | – | – |
+| `edit-same` | uk | a change of a call | – | – | yes | – | – | – | – |
+| `headings-1` | uk | HTML with `h2`, `h3`, `p b`, `p i` | yes | yes | yes | yes | yes | yes | no |
+| `headings-2` | en | HTML with `h2`, `h3`, `p b`, `p i` | yes | yes | yes | yes | yes | yes | no |
+| `links-1` | uk | HTML with `p a` | yes | yes | yes | yes | yes | yes | no |
+| `links-2` | uk | HTML with `p a` | yes | yes | yes | yes | yes | yes | no |
+| `links-3` | uk | HTML with `p` | yes | yes | yes | yes | yes | yes | no |
+| `lists-tables-1` | uk | HTML with `ul li ul li`, `ol li` | yes | yes | yes | yes | yes | yes | no |
+| `lists-tables-2` | uk | HTML with `table tr th`, `table tr td` | yes | yes | yes | yes | yes | yes | no |
+| `pictures-1` | uk | HTML with `a img`, `b` | yes | yes | yes | yes | yes | yes | no |
+| `pictures-2` | uk | HTML with `ul li img` | yes | yes | yes | no | no | yes | no |
+| `pictures-3` | en | HTML with `a img` | yes | yes | yes | yes | yes | yes | no |
+| `parameters-1` | uk | expanded text | yes | yes | yes | yes | yes | yes | yes |
+| `parameters-2` | uk | expanded text | yes | yes | yes | yes | yes | yes | yes |
+| `lua-language-1` | uk | expanded text | yes | yes | yes | yes | no | no | yes |
+| `lua-language-2` | uk | expanded text | yes | yes | yes | yes | no | no | yes |
+| `lua-libraries-1` | uk | expanded text | yes | yes | yes | yes | no | no | yes |
+| `lua-libraries-2` | uk | expanded text | yes | yes | yes | yes | no | no | yes |
+| `lua-libraries-3` | uk | expanded text | yes | yes | yes | no | no | no | no |
+| `language-rules-1` | uk | expanded text | yes | yes | yes | no | no | no | no |
+| `language-rules-2` | en | expanded text | yes | yes | yes | yes | yes | no | yes |
+| `language-rules-3` | de | expanded text | yes | yes | no | yes | no | no | no |
+| `language-rules-4` | ar | expanded text | yes | yes | no | no | no | no | no |
+| `language-rules-5` | tr | expanded text | yes | yes | no | yes | no | no | no |
+| `right-to-left-1` | ar | HTML with `div[dir=rtl] a`, `div[dir=rtl] span[dir=ltr]` | yes | yes | yes | yes | yes | yes | no |
+| `variants-1` | sr | HTML with `p` | yes | yes | no | no | no | yes | no |
+| `own-names-1` | uk | expanded text | yes | yes | yes | yes | yes | yes | no |
+| `own-names-2` | uk | expanded text | yes | yes | yes | no | no | yes | yes |
 
 ## All names
+
+The states of ours:
+
+| State | Names | Meaning |
+| --- | --- | --- |
+| yes | 101 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| partly n/m | 21 | n of m answers are |
+| no | 54 | none is |
+| no, says so | 45 | the judge lacks the name, so nothing was compared; we tell that we lack it |
+| not measured | 8 | no judge and we tell nothing, or fewer than 3 cases |
+
+**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that differ are told (`Problem`), so a caller knows of them.
+
+What the page does not say is that a name is right in every case. A "yes" stands for its cases, at least 3, asked on a Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name and leaves its call in the text is a control: it counts only when we differ. The numbers of a wiki (`numberofedits`) were asked of an empty one.
+
+Of a switch, "yes" means that it is taken out of the text, that the page looks the same, and that `Rendered.switches` tells of it. Some change nothing in the page itself (`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is left to the caller.
 
 ### Tags
 

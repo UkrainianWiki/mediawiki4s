@@ -1,0 +1,109 @@
+{
+  "classic": {
+    "not_aim": [
+      {
+        "rows": [
+          "change, add, remove a template's value"
+        ],
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8562458"
+      }
+    ],
+    "says": [
+      {
+        "row": "tree",
+        "answer": "yes",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L431"
+      },
+      {
+        "row": "plain text",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8341926",
+        "note": "extracts of pages, by the extension TextExtracts"
+      },
+      {
+        "row": "music",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8756635"
+      },
+      {
+        "row": "timelines",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8753666"
+      },
+      {
+        "row": "Wikisource",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8757164"
+      },
+      {
+        "row": "Wikivoyage",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8753855",
+        "note": "the banners of its pages; its other functions were not looked up"
+      },
+      {
+        "row": "a live wiki",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8352182",
+        "note": "templates of another wiki, switched off unless a wiki wants it"
+      },
+      {
+        "row": "a dump",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=7886990",
+        "note": "imported into MediaWiki's database first"
+      },
+      {
+        "row": "an API like MediaWiki's",
+        "answer": "yes",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440"
+      }
+    ]
+  },
+  "parsoid": {
+    "not_aim": [],
+    "says": [
+      {
+        "row": "tree",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8699559"
+      },
+      {
+        "row": "the rest stays as it was",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8680118"
+      },
+      {
+        "row": "an API like MediaWiki's",
+        "answer": "yes",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L438"
+      }
+    ]
+  },
+  "ours": {
+    "not_aim": [],
+    "says": [
+      {
+        "row": "plain text",
+        "answer": "no",
+        "url": "../wikitext/html/DECISIONS.md"
+      },
+      {
+        "row": "a live wiki",
+        "answer": "yes",
+        "url": "../wikitext/api/DECISIONS.md#a-live-wiki-as-the-source-livewiki"
+      },
+      {
+        "row": "a dump",
+        "answer": "yes",
+        "url": "../dumps/pages/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/pages/PageDumps.scala",
+        "note": "a module beside the renderer reads the texts; nothing here joins the two yet"
+      },
+      {
+        "row": "an API like MediaWiki's",
+        "answer": "yes",
+        "url": "../wikitext/api/DECISIONS.md"
+      }
+    ]
+  }
+}

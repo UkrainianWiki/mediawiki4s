@@ -7,7 +7,7 @@ import re
 
 from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, PARTLY, SAYS_SO, YES, Refused, cell,
                     code, compared, table)
-from run import FAILED, OTHER, SAME, SLOW, digest, our_answers, state_of
+from run import (CANNOT, FAILED, OTHER, SAME, SLOW, digest, is_probe, our_answers, state_of)
 
 NOT_AIM = "not its aim"
 
@@ -106,7 +106,7 @@ def states_in(path, name, cases, head):
     if len(rows) != len(cases):
         raise Refused(f"{path.name} has a case twice")
     for id_, _, state, _ in rows:
-        if state not in (SAME, OTHER, FAILED, SLOW):
+        if state not in (SAME, OTHER, FAILED, SLOW, CANNOT):
             raise Refused(f"{path.name}: {id_} has the state {state}")
     return {id_: (state, lacks) for id_, _, state, lacks in rows}
 
@@ -115,7 +115,8 @@ def ours(cases):
     """Our modules as a parser among the others, by the same rules."""
     answers = our_answers()
     return {"name": "Ours", "version": "", "not_aim": [], "cells": {
-        case["id"]: (state_of(case, answer), "yes" if case["name"] in answer["lacks"] else "")
+        case["id"]: (state_of(case, answer), "yes" if not is_probe(case)
+                     and case["name"] in answer["lacks"] else "")
         for case in cases for answer in [answers[case["id"]]]}}
 
 

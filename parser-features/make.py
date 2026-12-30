@@ -15,21 +15,21 @@ import sys
 from html import escape
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import columns  # noqa: E402
 import expansion  # noqa: E402
 import overview  # noqa: E402
 import summary  # noqa: E402
 import use  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, SAYS_SO, YES, Refused, cell,
-    code, compared, is_lacked, is_left, lines, once, table)
-from run import PARSERS as OTHER_PARSERS, RESULTS, case_sets, head  # noqa: E402
+    COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
+    Refused, cell, code, compared, is_lacked, is_left, lines, once, table)
+from run import PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 DOCS = HERE.parent / "docs"
 ANSWERS = HERE / "answers"
 PARSERS = "parsers-1.47.jsonl"
-PROBES = "probes-1.47.jsonl"
 
 KINDS = {"tag": "tag", "call": "function or variable", "switch": "switch", "library": "Lua library"}
 
@@ -461,7 +461,7 @@ def checked(rows):
     ]
 
 
-def page(rows, of_lua, by_language, about, others, notes, counts, beside):
+def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance, probes):
     number = collections.Counter(row["state"] for row in rows)
     silent = [row for row in [*rows, *of_lua] if row["silent"]]
     staying = [row for row in rows if row["stays"]]
@@ -508,30 +508,9 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside):
         "Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give "
         "what MediaWiki gives, for made-up cases and for the pages that the tests of our modules "
         "have.",
-        table(["State", "Names", "Meaning"], [
-            ["yes", str(number[YES]),
-             "every answer is MediaWiki's, to the character for the made-up cases "
-             "([how the others are compared](#the-pages-of-our-tests))"],
-            ["partly n/m", str(number[PARTLY]), "n of m answers are"],
-            ["no", str(number[NO]), "none is"],
-            ["no, says so", str(number[SAYS_SO]),
-             "the judge lacks the name, so nothing was compared; we tell that we lack it"],
-            ["not measured", str(number[NOT_MEASURED]),
-             f"no judge and we tell nothing, or fewer than {FEWEST_CASES} cases"],
-        ]),
-        "[Other parsers](#other-parsers) are asked the same cases of functions, variables, Lua and "
-        "Wikidata.",
-        "**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that "
-        "differ are told (`Problem`), so a caller knows of them.",
-        "What the page does not say is that a name is "
-        f"right in every case. A \"yes\" stands for its cases, at least {FEWEST_CASES}, asked on a "
-        "Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name "
-        "and leaves its call in the text is a control: it counts only when we differ. The numbers "
-        "of a wiki (`numberofedits`) were asked of an empty one.",
-        "Of a switch, \"yes\" means that it is taken out of the text, that the page looks the "
-        "same, and that `Rendered.switches` tells of it. Some change nothing in the page itself "
-        "(`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is "
-        "left to the caller.",
+        "## At a glance",
+        overview.HOW_TO_READ,
+        *glance,
         "## How it was measured",
         "\n".join(measured(about)),
         "### The pages of our tests",
@@ -594,7 +573,32 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside):
                            for language in codes)] for name, of in by_language.items()]),
         "## Other parsers",
         *beside,
+        f"## {overview.PROBES_HEADING}",
+        *probes,
         "## All names",
+        "The states of ours:",
+        table(["State", "Names", "Meaning"], [
+            ["yes", str(number[YES]),
+             "every answer is MediaWiki's, to the character for the made-up cases "
+             "([how the others are compared](#the-pages-of-our-tests))"],
+            ["partly n/m", str(number[PARTLY]), "n of m answers are"],
+            ["no", str(number[NO]), "none is"],
+            ["no, says so", str(number[SAYS_SO]),
+             "the judge lacks the name, so nothing was compared; we tell that we lack it"],
+            ["not measured", str(number[NOT_MEASURED]),
+             f"no judge and we tell nothing, or fewer than {FEWEST_CASES} cases"],
+        ]),
+        "**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that "
+        "differ are told (`Problem`), so a caller knows of them.",
+        "What the page does not say is that a name is "
+        f"right in every case. A \"yes\" stands for its cases, at least {FEWEST_CASES}, asked on a "
+        "Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name "
+        "and leaves its call in the text is a control: it counts only when we differ. The numbers "
+        "of a wiki (`numberofedits`) were asked of an empty one.",
+        "Of a switch, \"yes\" means that it is taken out of the text, that the page looks the "
+        "same, and that `Rendered.switches` tells of it. Some change nothing in the page itself "
+        "(`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is "
+        "left to the caller.",
     ]
     for group, some in groups.items():
         parts += [f"### {group}", table(
@@ -678,15 +682,31 @@ def documents():
     check_probes(lines(HERE / "cases" / "probes.jsonl"), lines(ANSWERS / PROBES))
     sets = case_sets()
     asked_of_all = [case for some in sets.values() for case in some.cases]
+    of_a_name = [case for case in asked_of_all if not is_probe(case)]
     parsers = [expansion.ours(asked_of_all),
                *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
                                   lambda folder: head(folder, sets))]
     of_names = {row["name"]: row["group"] for row in names if row["kind"] == "call"}
     of_groups = table_of(HERE / "groups.tsv")
-    expanded = expansion.rows(asked_of_all, of_names, of_groups, parsers)
-    summed = (asked_of_all, lambda case: expansion.row_of(case, of_names, of_groups)[0], parsers,
+    expanded = expansion.rows(of_a_name, of_names, of_groups, parsers)
+    summed = (of_a_name, lambda case: expansion.row_of(case, of_names, of_groups)[0], parsers,
               counts, projects, same_by_parsoid(rows))
-    told = {**about, "names": rows, "libraries": of_lua, "languages": by_language, "other_pages": others,
+    of_cases = {("cases", one["name"]) for one in overview.cases_of_groups()}
+    asked_probes = lines(HERE / "cases" / "probes.jsonl")
+    compared_parsers = columns.made(
+        rows, expanded, parsers, lines(ANSWERS / PROBES),
+        asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS)
+    glance = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
+    group_of = {("call" if row["name"] in of_names else "cases", row["name"].replace("`", "")):
+                f"Expansion: {row['group']}" for row in expanded}
+    own_group = {(row["kind"], row["name"]): row["group"] for row in rows}
+
+    def places(parser, key):
+        """The heading of the table that has a name for a parser."""
+        own = parser in (columns.CLASSIC, columns.PARSOID) or key not in group_of
+        return own_group.get(key, group_of.get(key)) if own else group_of[key]
+    told = {**about, "overview": glance, "names": rows, "libraries": of_lua,
+            "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [
                 {"kind": kind, "name": name, **used}
                 for (kind, name), used in count["names"].items()]}
@@ -697,8 +717,10 @@ def documents():
     return {
         "parser-features.md": page(rows, of_lua, by_language, about, others, notes, counts,
                                    [expansion.OPENING, *summary.section(*summed),
-                                    *expansion.how_to_read(asked_of_all),
-                                    *expansion.section(expanded, parsers)]),
+                                    *expansion.how_to_read(of_a_name),
+                                    *expansion.section(expanded, parsers)],
+                                   overview.section(glance, compared_parsers, places),
+                                   overview.probes_section(asked_probes, compared_parsers)),
         "parser-features.json": one_a_line(told),
     }
 

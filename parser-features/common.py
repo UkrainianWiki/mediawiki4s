@@ -4,6 +4,7 @@ import json
 import re
 
 MEDIAWIKI = "mediawiki-1.47.jsonl"
+PROBES = "probes-1.47.jsonl"
 
 # With fewer cases nothing is said of a name.
 FEWEST_CASES = 3

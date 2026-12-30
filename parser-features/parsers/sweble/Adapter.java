@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,11 +32,15 @@ import org.sweble.wikitext.engine.PageTitle;
 import org.sweble.wikitext.engine.WtEngineImpl;
 import org.sweble.wikitext.engine.config.WikiConfig;
 import org.sweble.wikitext.engine.nodes.EngProcessedPage;
+import org.sweble.wikitext.engine.output.HtmlRenderer;
+import org.sweble.wikitext.engine.output.HtmlRendererCallback;
+import org.sweble.wikitext.engine.output.MediaInfo;
 import org.sweble.wikitext.engine.utils.LanguageConfigGenerator;
 import org.sweble.wikitext.engine.utils.NoTransparentRtDataPrettyPrinter;
 import org.sweble.wikitext.parser.nodes.WtNode;
 import org.sweble.wikitext.parser.nodes.WtTemplate;
 import org.sweble.wikitext.parser.nodes.WtTemplateArgument;
+import org.sweble.wikitext.parser.nodes.WtUrl;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -82,9 +87,16 @@ public final class Adapter {
     WtEngineImpl engine = new WtEngineImpl(config);
     engine.setDebugHooks(lacking);
     PageTitle title = PageTitle.make(config, asked.get("title").getAsString());
-    EngProcessedPage page = engine.expand(
-        new PageId(title, -1), asked.get("text").getAsString(), new Pages(pages));
-    answer.put("text", NoTransparentRtDataPrettyPrinter.print(page.getPage()));
+    PageId id = new PageId(title, -1);
+    String text = asked.get("text").getAsString();
+    EngProcessedPage page;
+    if (asked.get("want").getAsString().equals("html")) {
+      page = engine.postprocess(id, text, new Pages(pages));
+      answer.put("html", HtmlRenderer.print(new Addresses(pages), config, title, page));
+    } else {
+      page = engine.expand(id, text, new Pages(pages));
+      answer.put("text", NoTransparentRtDataPrettyPrinter.print(page.getPage()));
+    }
     answer.put("lacks", lacking.names);
     List<String> told = new ArrayList<>();
     page.getWarnings().forEach(warning -> told.add(String.valueOf(warning.getMessage())));
@@ -110,6 +122,43 @@ public final class Adapter {
       return "https://upload.example.org/local/" + (width > 0
           ? "thumb/" + file + "/" + width + "px-Example.png"
           : file);
+    }
+  }
+
+  /** What the parser asks while it writes HTML: which pages there are, and the file. */
+  private record Addresses(Map<String, String> texts) implements HtmlRendererCallback {
+    private static final int WIDTH = 400;
+    private static final int HEIGHT = 300;
+
+    @Override
+    public MediaInfo getMediaInfo(String title, int width, int height) {
+      if (!title.endsWith(":Example.png")) return null;
+      int shown = width > 0 ? width : WIDTH;
+      String file = "https://upload.example.org/local/7/70/Example.png";
+      return new MediaInfo(
+          title, title, file, WIDTH, HEIGHT, file, shown, shown * HEIGHT / WIDTH);
+    }
+
+    @Override
+    public boolean resourceExists(PageTitle target) {
+      return texts.containsKey(name(target));
+    }
+
+    @Override
+    public String makeUrl(PageTitle target) {
+      return makeUrlMissingTarget(target.getNormalizedFullTitle());
+    }
+
+    @Override
+    public String makeUrl(WtUrl target) {
+      return target.getProtocol().isEmpty()
+          ? target.getPath()
+          : target.getProtocol() + ":" + target.getPath();
+    }
+
+    @Override
+    public String makeUrlMissingTarget(String path) {
+      return "/wiki/" + URLEncoder.encode(path, StandardCharsets.UTF_8);
     }
   }
 

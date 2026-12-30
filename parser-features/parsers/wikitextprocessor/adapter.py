@@ -202,11 +202,12 @@ def answer(wiki, entities, case):
             fill(wtp, entities, wiki.language)
             wtp.db_conn.commit()
             wtp.start_page(case["title"])
-            text = wtp.expand(case["text"])
+            text = wtp.node_to_html(wtp.parse(case["text"])) if case["want"] == "html" \
+                else wtp.expand(case["text"])
             told = [one["msg"] for one in wtp.errors]
             missing = [match[1] or match[2] for match in map(NOT_THERE.match, told) if match]
             return {
-                "text": text,
+                case["want"]: text,
                 "lacks": sorted({wiki.names.get(name.lower().lstrip("#"), name.lower())
                                  for name in missing}),
                 "told": [one[:300] for one in told],
