@@ -26,7 +26,7 @@ It has known faults: a heading whose section had only a table stays with nothing
 
 | | For | Against |
 | --- | --- | --- |
-| **1. From our HTML, as TextExtracts does (recommended)** | right wherever our HTML is; templates, modules and lists are done already; can be compared with MediaWiki byte for byte | needs the templates; costs a page's rendering: 62 ms at the median of 957 Ukrainian articles, in the measurement of `docs/research/2026-12-27-wikitext-lua.md` |
+| **1. From our HTML, as TextExtracts does (recommended)** | right wherever our HTML is; templates, modules and lists are done already; can be compared with MediaWiki byte for byte | needs the templates; costs a page's whole rendering: 78 ms at the median of 957 Ukrainian articles (`docs/research/2026-12-28-wikitext-html.md`) |
 | 2. From the wikitext's tree, templates dropped | fast, needs nothing but the text | holes in sentences; the parser reads no tables, lists, bold or HTML tags yet |
 | 3. Ask the wiki | nothing to build: `wikimedia.Extracts` | a request for each page, not from a dump, no pages of one's own |
 
