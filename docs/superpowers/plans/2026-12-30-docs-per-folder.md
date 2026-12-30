@@ -273,6 +273,7 @@ Each file begins `# {folder}`. By the design's table; what it leaves open:
 - "Testing": the bullets on fixtures, scripts, compile-time tests, sessions, the caller's package, ids, generated code, the oracle and concurrency to `api/core`; `UnpairedHelpSpec` and the generator to `codegen`; the parser to `wikitext`; the bots to `bots`; `ContainerWiki` to `api/core`; the specs tagged `Replica` to `database`; the version scan to `codegen`; `DocSnippetsSpec`, with `DocumentsSpec` added, and the line on live tests to the root.
 - "Build & Development Commands": the npm projects to `bots/metrics/ui` and `apps/monument-lists`; the containers to `docker/README.md`; the generator, `snapshots/` and the version scan to `codegen`; `smoke/` and releases stay as they are.
 - An entry of a group is cut at its sentences: the entry `dumps` begins a new module at "`dumpsCategories` (", "`dumpsHistory` (", "`dumpsPages` (" and "`dumpsWikidata` ("; the entry `wikitext` is `wikitext/core`'s but for its first half sentence; `tables`' three modules stay together. `botsMetrics` and `botsMetricsCli` stay together in `bots/metrics`.
+- `codegen/CLAUDE.md` says in its first lines that the generator serves both the API client and the dump tables, which is why it is in the root (the owner's decision of 2026-12-30).
 - "Roadmap" is deleted, but for its sentence on the design's "Cross-project contract", which goes to `api/core`.
 
 - [ ] **Step 2: Write the root's file**
