@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
-/** Why page views could not be read. The messages name files, statuses and wikis only. */
+/** Why page views could not be read. The messages name files, addresses, statuses and wikis only.
+  * The address of a question about one page ([[PageviewsApi.article]]) has the title it asks for.
+  */
 sealed abstract class PageviewsError(message: String) extends RuntimeException(message)
 
 object PageviewsError:
