@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**mediawiki4s** is a Scala 3 (3.9.0, the long-term-support line) library for interacting with the MediaWiki API, using sttp4 for HTTP and upickle for JSON.
+**mediawiki4s** is a Scala 3 (3.9.0, the long-term-support line) set of libraries for MediaWiki wikis (the client for the Action API, using sttp4 for HTTP and upickle for JSON; dumps and replicas; wikitext parsed and rendered without a wiki; tables), with bots and apps built on them.
 
 ## Privacy rules
 

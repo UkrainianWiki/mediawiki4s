@@ -1,42 +1,82 @@
 # mediawiki4s
 
-mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of the API is reachable, and the most used are typed: you read their answers as rows with named fields. Protocol concerns (the fixed parameters, `maxlag`, retries, continuation, tokens, sessions, pacing of writes) are handled once, in one request pipeline, so a call site only says what it wants.
+mediawiki4s is a set of Scala 3 libraries for working with MediaWiki wikis, Wikipedia and its sister projects above all, and bots and apps built on them:
+
+- **[The API client](api/README.md)** reads and edits a wiki through the Action API: every module of the API is reachable, and the most used are typed.
+- **[Dumps](dumps/README.md) and [databases](database/README.md)** give what is too much to ask the API for: the database dumps, every edit, the texts of all pages, Wikidata's items, page views, and the live replicas on Toolforge.
+- **[Wikitext](wikitext/core/README.md)** is parsed, changed and [rendered as HTML](wikitext/html/README.md) as MediaWiki does it, templates and Lua modules included, without asking the wiki to.
+- **Tables** write rows of any of these as text, TSV, CSV, JSON, wikitext or HTML.
+
+Each part is used alone or with the others, and all share the same types for ids, titles and users.
 
 ## Install
 
-Twenty-nine artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twenty-nine artifacts, all under the organization `ua.org.wikimedia` and all at one version, in six groups:
+
+### The API client
+
+Most programs need only `core`.
 
 | Artifact | What it is |
 |---|---|
-| [`mediawiki4s-model`](model) | ids, titles, namespaces, the page, revision, file and account records and `EntitySource`, the port for Wikidata's items, without HTTP or JSON (it comes with `core`) |
 | [`mediawiki4s-core`](api/core) | `Wiki`, the pipeline, the query engine, the generated request classes and the typed modules |
+| [`mediawiki4s-model`](model) | ids, titles, namespaces, the page, revision, file and account records and `EntitySource`, the port for Wikidata's items, without HTTP or JSON (it comes with `core`) |
 | [`mediawiki4s-testkit`](api/testkit) | a scripted backend and fixtures for testing code that uses the library |
+| [`mediawiki4s-cache`](api/cache) | a wiki's answers kept in a folder, so that the same read is not sent twice |
+| [`mediawiki4s-apidocs`](api/apidocs) | the API's own help for every generated module, requests written as code, and checks of a request |
+| [`mediawiki4s-cli`](api/cli) | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
+
+### Effect libraries
+
+One of them beside `core`, for streams in the type of the library that your program uses.
+
+| Artifact | What it is |
+|---|---|
 | [`mediawiki4s-cats`](api/integrations/cats) | the effect runtime for cats-effect and fs2 streams |
 | [`mediawiki4s-zio`](api/integrations/zio) | the same for ZIO |
 | [`mediawiki4s-pekko`](api/integrations/pekko) | pekko-stream sources over `Future` |
 | [`mediawiki4s-ox`](api/integrations/ox) | `Flow`s over the blocking API, for ox's direct style |
+
+### Extension packs
+
+| Artifact | What it is |
+|---|---|
 | [`mediawiki4s-ext-wikibase`](api/ext-wikibase) | the Wikibase modules |
 | [`mediawiki4s-ext-wikimedia`](api/ext-wikimedia) | the Wikimedia extension modules |
 | [`mediawiki4s-ext-wikisource`](api/ext-wikisource) | the modules of ProofreadPage, the extension of the Wikisources |
-| [`mediawiki4s-apidocs`](api/apidocs) | the API's own help for every generated module, requests written as code, and checks of a request |
-| [`mediawiki4s-cli`](api/cli) | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
+
+### Wikimedia's dumps and databases
+
+| Artifact | What it is |
+|---|---|
 | [`mediawiki4s-dumps`](dumps) | the tables of Wikimedia wikis' database dumps, read by typed columns |
 | [`mediawiki4s-dumps-categories`](dumps/categories) | the category graph of a wiki, read from a run of its database dumps |
 | [`mediawiki4s-dumps-history`](dumps/history) | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
 | [`mediawiki4s-dumps-pages`](dumps/pages) | the text of every page of a wiki with its newest revision, read from Wikimedia's content file exports |
 | [`mediawiki4s-dumps-wikidata`](dumps/wikidata) | the items of Wikidata that chosen wikis use, taken from its dump into a store on the disk |
-| [`mediawiki4s-replicas`](database) | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 | [`mediawiki4s-pageviews`](dumps/pageviews) | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
-| [`mediawiki4s-cache`](api/cache) | a wiki's answers kept in a folder, so that the same read is not sent twice |
+| [`mediawiki4s-replicas`](database) | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
+
+### Wikitext without a wiki
+
+| Artifact | What it is |
+|---|---|
 | [`mediawiki4s-wikitext`](wikitext/core) | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | [`mediawiki4s-wikitext-expand`](wikitext/expand) | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | [`mediawiki4s-wikitext-lua`](wikitext/lua) | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
 | [`mediawiki4s-wikitext-wikidata`](wikitext/wikidata) | what a page and its Lua modules take from Wikidata, from entities that you give or, with `mediawiki4s-wikitext-api`, that it asks Wikidata for |
 | [`mediawiki4s-wikitext-html`](wikitext/html) | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
 | [`mediawiki4s-wikitext-api`](wikitext/api) | answers to `action=parse` and `action=expandtemplates` in the form of MediaWiki's API, without asking a wiki |
+
+### Tables
+
+| Artifact | What it is |
+|---|---|
 | [`mediawiki4s-tables`](tables/core) | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
 | [`mediawiki4s-tables-csv`](tables/csv) | the same tables as CSV, written and read through FastCSV |
 | [`mediawiki4s-tables-json`](tables/json) | the same tables as JSON lines or a JSON array, through ujson |
+
+### In a build
 
 ```
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"

@@ -1,5 +1,7 @@
 # The API client
 
+Every module of the API is reachable, and the most used are typed: you read their answers as rows with named fields. Protocol concerns (the fixed parameters, `maxlag`, retries, continuation, tokens, sessions, pacing of writes) are handled once, in one request pipeline, so a call site only says what it wants.
+
 The modules of the client for the MediaWiki Action API: [`core`](core/README.md), what each [effect library](integrations/README.md) adds, the [answer cache](cache/README.md), the [API's own help](apidocs/README.md), the [command line `mwx`](cli/README.md), `testkit` for tests, and the extension packs below. [How to depend on it](../README.md#install).
 
 ## Extension packs
