@@ -10,6 +10,11 @@
 #                                 each template call as `x`, and the links, files and categories
 #                                 that MediaWiki records for it; the first line {"site"} tells the
 #                                 wiki's namespaces, interwiki prefixes and protocols
+#   elements {in.jsonl} {out.jsonl} [en]
+#                                 from the lines of parser-features/cases/trees.jsonl to the same with
+#                                 "tree" and "transcluded", as the modes of these names give them, and
+#                                 "links", the titles that `links` finds by their types; the first line
+#                                 tells what the wiki of `expand` tells of itself
 #   tidy {in.jsonl} {out.jsonl}   from lines {"id","html"} to lines {"id","html","tidied"}: the HTML
 #                                 with its badly nested tags repaired, as the last step of a page
 #   filter {in.jsonl} {out.jsonl} from lines {"id","text"} to lines {"id","text","filtered"}: the text
@@ -145,7 +150,7 @@ NOT_STARTED=3
 
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh expand|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh expand|elements|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh languages {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} [{language}]" >&2
@@ -184,7 +189,7 @@ if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
 fi
 case "$COMMAND" in
-  expand | html | boxes | api | wikidata | save-expansions)
+  expand | elements | html | boxes | api | wikidata | save-expansions)
     if [ "$#" -eq 4 ] && [ "$4" = en ]; then
       WIKI=en
       set -- "$1" "$2" "$3"
@@ -199,7 +204,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata | languages | official)
+  trees | transcluded | links | elements | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata | languages | official)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -300,7 +305,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | boxes | names | api | wikidata | languages | official | save-expansions | save-modules | save-wikidata | save-languages)
+    expand | elements | html | boxes | names | api | wikidata | languages | official | save-expansions | save-modules | save-wikidata | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -344,7 +349,7 @@ start() {
     names) with_functions && with_names ;;
     wikidata | save-wikidata) with_functions && with_wikidata ;;
     official) with_functions && with_wikidata && with_official ;;
-    expand | html | boxes | api | languages | save-expansions | save-modules | save-languages) with_functions ;;
+    expand | elements | html | boxes | api | languages | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   if [ -n "$MAPS" ]; then with_maps; fi
   if [ -n "$GROUPS_OF_MAPS" ]; then
@@ -586,7 +591,7 @@ publish() {
 
 trees_or_links() {
   local expected
-  if [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
+  if [ "$COMMAND" = expand ] || [ "$COMMAND" = elements ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
     [ "$COMMAND" = names ] || [ "$COMMAND" = api ] || [ "$COMMAND" = wikidata ]; then
     # The first line of a file of answers is the site, which is asked for anew.
     { grep -v '^{"query":{' "$IN" || true; } > "$WORK/pages"
@@ -603,7 +608,7 @@ trees_or_links() {
       "$(basename "$SCRIBUNTO")" "$(basename "$CLDR")" "$(basename "$JSONCONFIG")")"
     truth names-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
     expected=$((expected + 1))
-  elif [ "$COMMAND" = expand ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
+  elif [ "$COMMAND" = expand ] || [ "$COMMAND" = elements ] || [ "$COMMAND" = html ] || [ "$COMMAND" = boxes ] ||
     [ "$COMMAND" = api ] || [ "$COMMAND" = wikidata ]; then
     if [ "$COMMAND" = wikidata ]; then
       save_items "$IN"

@@ -8,6 +8,10 @@
 //   links    {"id","text","links","sortKeys"}: the text with each call as `x`, the links, files and
 //            categories that the parser records for it, each [namespace, title, interwiki], and the
 //            sort key of each category, "" for one without its own, the last one of a name
+//   elements  {"id",…,"text","tree","transcluded","links"}: the trees that `trees` and `transcluded` give,
+//            where a tag whose content is wikitext has the tree of its content too, and
+//            of the links that `links` finds the titles, {"local","media","category","special",
+//            "interwiki","language"}, each [namespace, title, interwiki], in the order of their titles
 //   site     {"site"}: the wiki's namespaces, aliases, interwiki prefixes and URL protocols
 //   expand   {"id","title","text","pages","expanded","defaultSort","displayTitle"}: each line in has a
 //            page and the texts of the wiki's other pages by their titles, and gets the page with
@@ -300,7 +304,7 @@ class Truth extends Maintenance {
             $this->read($mode);
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
-        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
+        } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'elements', 'expand', 'tidy', 'filter',
             'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
@@ -399,7 +403,7 @@ class Truth extends Maintenance {
         );
         $part = (int)getenv('PART');
         $of = (int)(getenv('OF') ?: 1);
-        $tracking = $mode === 'links' ? $this->trackingCategories() : [];
+        $tracking = in_array($mode, ['links', 'elements']) ? $this->trackingCategories() : [];
         $in = fopen('php://stdin', 'r');
         for ($n = 0; ($line = fgets($in)) !== false;) {
             if (trim($line) === '') {
@@ -482,6 +486,18 @@ class Truth extends Maintenance {
                 ));
                 continue;
             }
+            if ($mode === 'elements') {
+                $this->isDeep = true;
+                $tree = $this->tree($case['text']);
+                $this->write($this->json($case + [
+                    'tree' => $this->nodes($tree[1]),
+                    'transcluded' => $this->nodes(
+                        $this->tree($case['text'], Preprocessor::DOM_FOR_INCLUSION)[1]
+                    ),
+                    'links' => $this->linksByType($this->withoutCalls($tree), $tracking),
+                ]));
+                continue;
+            }
             if ($mode !== 'links') {
                 $text = $case['text'];
                 $isTranscluded = $mode === 'transcluded';
@@ -560,6 +576,9 @@ class Truth extends Maintenance {
         return $this->build->invoke($this->preprocessor, $text, $flag)[0];
     }
 
+    // Whether a tag whose content is wikitext has the nodes of its content as its last field.
+    private $isDeep = false;
+
     // The nodes in TreeJson's form.
     private function nodes($nodes) {
         $out = [];
@@ -593,7 +612,13 @@ class Truth extends Maintenance {
             $has = isset($ext['inner']);
             $whole = '<' . $ext['name'] . $ext['attr']
                 . ($has ? '>' . $ext['inner'] . ($ext['close'] ?? '') : '/>');
-            return ['ext', strtolower($ext['name']), $whole, $has ? $ext['inner'] : null];
+            $name = strtolower($ext['name']);
+            $node = ['ext', $name, $whole, $has ? $ext['inner'] : null];
+            if ($this->isDeep) {
+                $node[] = $has && in_array($name, self::WIKITEXT_TAGS)
+                    ? $this->nodes($this->tree($ext['inner'])[1]) : null;
+            }
+            return $node;
         }
         if ($kind === 'h' || $kind === 'possible-h') {
             return ['h', $children[0][1][0], $this->nodes($children)];
@@ -662,29 +687,47 @@ class Truth extends Maintenance {
         return $keys;
     }
 
+    private const LINK_TYPES = [
+        'local' => ParserOutputLinkTypes::LOCAL, 'media' => ParserOutputLinkTypes::MEDIA,
+        'category' => ParserOutputLinkTypes::CATEGORY, 'special' => ParserOutputLinkTypes::SPECIAL,
+        'interwiki' => ParserOutputLinkTypes::INTERWIKI,
+        'language' => ParserOutputLinkTypes::LANGUAGE,
+    ];
+
     private function links($text, $tracking) {
         $output = $this->parser->parse($text, $this->page(), ParserOptions::newFromAnon());
         $found = [];
         $sortKeys = [];
-        $types = [
-            ParserOutputLinkTypes::LOCAL, ParserOutputLinkTypes::MEDIA,
-            ParserOutputLinkTypes::CATEGORY, ParserOutputLinkTypes::SPECIAL,
-            ParserOutputLinkTypes::INTERWIKI, ParserOutputLinkTypes::LANGUAGE,
-        ];
-        foreach ($types as $type) {
-            foreach ($output->getLinkList($type) as $item) {
-                $link = $item['link'];
-                $key = $link->getDBkey();
-                if ($type === ParserOutputLinkTypes::CATEGORY && isset($tracking[$key])) {
-                    continue;
-                }
+        foreach (self::LINK_TYPES as $type) {
+            foreach ($this->linkList($output, $type, $tracking) as $item) {
+                $link = $this->linkOf($item);
                 if ($type === ParserOutputLinkTypes::CATEGORY) {
-                    $sortKeys[str_replace('_', ' ', $key)] = $item['sort'];
+                    $sortKeys[$link[1]] = $item['sort'];
                 }
-                $found[] = [$link->getNamespace(), str_replace('_', ' ', $key), $link->getInterwiki()];
+                $found[] = $link;
             }
         }
         return ['links' => $found, 'sortKeys' => (object)$sortKeys];
+    }
+
+    private function linksByType($text, $tracking) {
+        $output = $this->parser->parse($text, $this->page(), ParserOptions::newFromAnon());
+        return array_map(function ($type) use ($output, $tracking) {
+            $links = array_map([$this, 'linkOf'], $this->linkList($output, $type, $tracking));
+            sort($links);
+            return $links;
+        }, self::LINK_TYPES);
+    }
+
+    // The links of a type, without the categories that MediaWiki adds by itself.
+    private function linkList($output, $type, $tracking) {
+        return array_values(array_filter($output->getLinkList($type), static fn($item) =>
+            $type !== ParserOutputLinkTypes::CATEGORY || !isset($tracking[$item['link']->getDBkey()])));
+    }
+
+    private function linkOf($item) {
+        $link = $item['link'];
+        return [$link->getNamespace(), str_replace('_', ' ', $link->getDBkey()), $link->getInterwiki()];
     }
 
     // The wiki holds no page but those of the case: its text store is never asked.
