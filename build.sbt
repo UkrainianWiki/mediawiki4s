@@ -28,7 +28,7 @@ val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
-// Only the core of Jetty, without servlets, for the server of the wikitext API.
+// Only the core of Jetty, without servlets: the server of the wikitext API and of the bots' pages.
 val JettyVersion = "12.1.16"
 val MariadbVersion = "3.5.3"
 // The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
@@ -856,7 +856,12 @@ lazy val botsUi = project
     botsChecks,
     name := "mediawiki4s-bots-ui",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      "org.eclipse.jetty" % "jetty-server" % JettyVersion,
+      // Jetty logs through slf4j: what fails is told by the server itself.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // The popular bot's local web UI, on the engine.
@@ -894,7 +899,11 @@ lazy val botsPopularCli = project
     run / fork := true,
     // OfflineRunSpec starts the bot from the class path of the JVM it runs in.
     Test / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    libraryDependencies ++= Seq(
+      // As for botsUi, whose Runtime libraries do not come with it into the jar.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
     botJar,
     assembly / assemblyJarName := "mediawiki4s-popular.jar",
     nativeExecutable
