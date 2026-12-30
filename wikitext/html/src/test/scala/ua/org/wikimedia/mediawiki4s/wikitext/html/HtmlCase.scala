@@ -114,15 +114,11 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
       case Some(revision) =>
         renderer.render(PageTitle(page.title), page.text, wiki.at, PageState.Saved(revision))
 
+  def ours(one: HtmlCase): Rendered =
+    ours(one.page, one.hasMagicLinks, one.references, one.styles, one.maps, one.revision)
+
   def difference(one: HtmlCase): Option[String] =
-    val run = ours(
-      one.page,
-      one.hasMagicLinks,
-      one.references,
-      one.styles,
-      one.maps,
-      one.revision
-    )
+    val run = ours(one)
     if run.html != one.html then
       Some(s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n${one.html}\n--- ours\n${run.html}")
     else
@@ -230,6 +226,9 @@ object HtmlCases:
 
   /** Pages with pictures whose parts are links. */
   lazy val imageMaps: HtmlCases = savedIn("html/image-maps.jsonl")
+
+  /** Pages whose text is known too. */
+  lazy val extracts: HtmlCases = savedIn("html/extracts.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
