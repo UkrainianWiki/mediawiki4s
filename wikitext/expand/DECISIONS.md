@@ -17,7 +17,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - MediaWiki's notice of an error is in the wiki's language if `ExpansionSite.messages` has its text, else in English, and a problem tells which text was
   missing. A text with a call in it (`{{PLURAL:$1|…}}`) is not filled in: the English one stands for it.
-- A page `MediaWiki:Key` that is not there has the text of the message, from `messages` too; without it the call stays as it is written.
+- **A message that a page names** (`{{int:…}}`, `mw.message`, a page `MediaWiki:Key` that is not there) is looked for in `ExpansionSite.messages`, then asked of
+  `PageSource.messages`, once a page. One that the wiki lacks is `⧼key⧽`, as in MediaWiki; one that nobody knows about leaves the call as it is written, with the
+  problem `MessageNotKnown`. The notices of MediaWiki itself are only looked for in `ExpansionSite.messages`, since they are fetched together.
+- **A page `MediaWiki:Key/de`** may show the message `key` in German, for which the source is not asked: that it has no message by the whole key does not
+  make the page missing, so the call stays as it is written, with the same problem.
+- The texts of messages count together against `Limits.mostText`, as other texts that are held.
 
 ## Marks
 

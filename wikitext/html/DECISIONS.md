@@ -43,7 +43,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **All links of a page are asked about in one question** (`PageSource.linked`), each page once, after the page is read. A page that the source does not know
   about gets a plain link and the problem `PageNotKnown`, never a red one.
 - **What the wiki shows without a page** is asked about where it can be: a file of a shared repository by `filesExist`, a message of the software by the
-  site's messages. When neither tells, the link is plain, with a problem.
+  site's messages and `messages`, all in one question. When neither tells, the link is plain, with a problem.
 - **A link to a special page** has the wiki's own name for it, as MediaWiki writes it (`ExpansionSite.specialPages`). One that the list does not have gets a plain
   link under the name that the page writes, and the problem `SpecialPage`; MediaWiki links it in red. It is not red here, since a list from another day or
   another wiki would make a good link red without a word.

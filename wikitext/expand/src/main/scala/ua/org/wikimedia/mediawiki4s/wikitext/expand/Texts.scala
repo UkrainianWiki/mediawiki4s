@@ -41,7 +41,6 @@ private[expand] object Texts:
   private def message(call: PlainCall): Result =
     if call.first.isEmpty then Result.NotFound
     else
-      val key = FirstLetter.uncapitalised(call.first.replace(' ', '_'), "")
-      val text = call.run.site.messages
-        .getOrElse(key, throw Unsupported(Problem.Kind.MessageNotKnown(key)))
-      Result.Wikitext(Notices.filled(text, call.rest*))
+      Result.Wikitext(call.run.messageOf(call.first) match
+        case MessageAnswer.Found(text) => Notices.filled(text, call.rest*)
+        case MessageAnswer.Missing     => Messages.missing(call.first))

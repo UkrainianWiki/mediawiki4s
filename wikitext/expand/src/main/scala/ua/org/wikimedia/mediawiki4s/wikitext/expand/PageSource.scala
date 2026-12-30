@@ -64,9 +64,26 @@ trait PageSource:
     * `Example/Numbers.tab`. One the source does not know about is left out, and so is every one
     * unless a source says otherwise. What a table's licence is called and where it is are messages
     * of the wiki, `jsonconfig-license-name-CC0-1.0` and `jsonconfig-license-url-CC0-1.0` for one of
-    * them, which few modules read: [[ExpansionSite.messages]] may have them.
+    * them, which few modules read: [[ExpansionSite.messages]] or [[messages]] may have them.
     */
   def data(@unused titles: Vector[TitleText]): Map[TitleText, PageAnswer] = Map.empty
+
+  /** Texts of the wiki's interface in its own language, for a page that asks for one that
+    * [[ExpansionSite.messages]] does not have (`{{int:…}}`, `mw.message`). A key is as a page
+    * writes it, with `_` for each blank and a small first letter; it may have any characters and
+    * any length. One the source does not know about is left out, and so is every one unless a
+    * source says otherwise.
+    */
+  def messages(@unused keys: Vector[String]): Map[String, MessageAnswer] = Map.empty
+
+/** What a [[PageSource]] knows about a message. */
+enum MessageAnswer:
+
+  /** Its text, as wikitext with `$1` still in it. */
+  case Found(text: String)
+
+  /** The wiki has no such message. */
+  case Missing
 
 /** What a [[PageSource]] knows about a file. */
 enum FileAnswer:

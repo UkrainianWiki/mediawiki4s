@@ -72,6 +72,9 @@ object Answers:
   /** Of a Ukrainian wiki with the functions that write nothing. */
   lazy val savedSilent: Answers = savedIn("/expansions/silent.jsonl")
 
+  /** Of a Ukrainian wiki whose messages a page asks for. */
+  lazy val savedMessages: Answers = savedIn("/expansions/messages.jsonl")
+
   def savedIn(file: String): Answers =
     Using.resource(getClass.getResourceAsStream(file)): in =>
       read(Source.fromInputStream(in, UTF_8.name).getLines())

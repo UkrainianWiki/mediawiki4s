@@ -1,0 +1,63 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.expand
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.title.FirstLetter
+import ua.org.wikimedia.mediawiki4s.wikitext.Siblings
+
+/** The messages that one page asks for: those of the site, and of any other the source is asked
+  * once. The texts that it gives are held as long as the page is made, so they may have no more
+  * than `mostText` characters together.
+  */
+private[expand] final class Messages(
+    known: Map[String, String],
+    source: PageSource,
+    mostText: Long
+):
+  private val told = mutable.HashMap.empty[String, Option[MessageAnswer]]
+  private var length = 0L // scalafix:ok DisableSyntax.var
+
+  /** How many characters are held of what the source has told. */
+  def held: Long = length
+
+  /** What is known of the message `key`, as [[Messages.keyOf]] writes it; `None` when the source
+    * does not know about it.
+    */
+  def apply(key: String): Option[MessageAnswer] =
+    known.get(key).map(MessageAnswer.Found(_)).orElse {
+      ask(Vector(key))
+      told.get(key).flatten
+    }
+
+  /** Asks in one question for those of `keys` that were not asked for before. */
+  def ask(keys: Vector[String]): Unit =
+    val left = keys.distinct.filterNot(key => known.contains(key) || told.contains(key))
+    val (empty, some) = left.partition(_.isEmpty)
+    empty.foreach(told(_) = Some(MessageAnswer.Missing))
+    if some.nonEmpty then
+      val answers = source.messages(some)
+      some.foreach(key => told(key) = answers.get(key).map(kept))
+
+  private def kept(answer: MessageAnswer): MessageAnswer = answer match
+    case MessageAnswer.Missing     => answer
+    case MessageAnswer.Found(text) =>
+      if length + text.length > mostText then throw Unsupported.TooLong
+      length += text.length
+      // Nothing in it can be taken for the mark of a tag.
+      MessageAnswer.Found(Siblings.readFrom(text))
+
+private[wikitext] object Messages:
+
+  /** The key of the message that a page calls `name` (`MessageCache::normalizeKey`). */
+  def keyOf(name: String): String = FirstLetter.uncapitalised(name.replace(' ', '_'), "")
+
+  /** Whether `key`, the name of a page, may be that of a message in one language, as `Sunday/de`,
+    * which MediaWiki then has though there is no message by the whole key.
+    */
+  def mayBeOfLanguage(key: String): Boolean = key.contains('/')
+
+  /** What stands for the message `key`, as the page writes it, when there is none
+    * (`Message::format`).
+    */
+  def missing(key: String): String =
+    s"⧼${Escaping.htmlWithApostrophe(key).replace("\u0338", "&#x338;")}⧽"

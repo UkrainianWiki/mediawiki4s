@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, Instant, ZoneId}
 
 import sttp.shared.Identity
@@ -14,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
-import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
+import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
   * wikis for footnotes, styles and maps.
@@ -40,7 +41,7 @@ final class LiveWiki private (
     ExpansionSite(
       info.general,
       WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords),
-      messages(),
+      usualMessages,
       ZoneId.of(info.general.timezone),
       Some(info.interwikiMap),
       Some(wiki.site.specialPages)
@@ -73,21 +74,27 @@ final class LiveWiki private (
       LuaModules().having(Wikidata(entities, WikidataSettings.wikimedia(info.general.wikiid)))
     else LuaModules().without(Set(WikibaseLibrary))
 
-  private def messages(): Map[String, String] =
-    val found = for
-      keys <- WikitextApi.MessageKeys.grouped(MessagesAtOnce)
+  /** Those that errors, links and footnotes show, which nearly every page may need. */
+  private def usualMessages: Map[String, String] =
+    toldOf(WikitextApi.MessageKeys).collect { case (key, MessageAnswer.Found(text)) => key -> text }
+
+  private def toldOf(keys: Vector[String]): Map[String, MessageAnswer] =
+    val told = for
+      some <- keys.grouped(MessagesAtOnce)
       asked = QueryParams().meta("allmessages").toParams ++
-        AllMessagesParams().messages(keys*).toParams
+        AllMessagesParams().messages(some*).toParams
       message <- wiki.request(QueryParams.meta.request(asked)).body("query")("allmessages").arr
-      text <- message.obj.get("content")
-    yield message("name").str -> text.str
-    found.toMap
+      text = message.obj.get("content").map(text => MessageAnswer.Found(text.str))
+      answer <- text.orElse(message.obj.get("missing").map(_ => MessageAnswer.Missing))
+    yield message("name").str -> answer
+    told.toMap
 
   private val texts = Kept[PageTitle, PageAnswer](clock)(textsOf(wiki, _))
   private val tables = Kept[TitleText, PageAnswer](clock): titles =>
     val pages = titles.map(title => PageTitle(s"$Data:$title") -> title).toMap
     val found = textsOf(commons, pages.keys.toVector)
     pages.flatMap((page, title) => found.get(page).map(title -> _))
+  private val messages = Kept[String, MessageAnswer](clock)(toldOf)
   private val states = Kept[PageTitle, State](clock)(statesOf)
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
 
@@ -110,6 +117,18 @@ final class LiveWiki private (
     override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
       pictures(names).view.mapValues(_ != FileAnswer.Missing).toMap
     override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] = tables(titles)
+    override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+      val (absent, left) = keys.filter(mayBeAsked).partition(isAbsent)
+      val told =
+        try LiveWiki.this.messages(left)
+        catch case _: ApiError => Map.empty
+      told ++ absent.map(_ -> MessageAnswer.Missing)
+
+  /** Whether the wiki is known not to have the message `key` without asking for it: the usual ones
+    * were asked for with [[site]], and no page has so long a name.
+    */
+  private def isAbsent(key: String): Boolean =
+    key.getBytes(UTF_8).length > LongestTitle || WikitextApi.MessageKeys.contains(key)
 
   def saved(page: PageAsked): Option[SavedPage] =
     val asked = page match
@@ -210,6 +229,12 @@ object LiveWiki:
 
   /** The most messages that a request without a login may ask for. */
   private val MessagesAtOnce = 50
+
+  /** The most bytes of a page's title without its namespace. */
+  private val LongestTitle = 255
+
+  /** A `*` asks for all messages of the wiki, and U+001F stands between two keys. */
+  private def mayBeAsked(key: String): Boolean = key != "*" && !key.contains('\u001f')
 
   private val Data = "Data"
   private val MainSlot = "main"

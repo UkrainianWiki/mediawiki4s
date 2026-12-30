@@ -128,7 +128,8 @@ final private[html] class LinkHolders(
   /** What the source knows about the pages of the links. */
   final private class Known(
       linked: Map[PageTitle, LinkedPage],
-      files: Map[FileName, Boolean]
+      files: Map[FileName, Boolean],
+      messages: Map[String, MessageAnswer]
   ):
 
     /** A page that nobody knows about is never shown as a missing one. */
@@ -152,8 +153,12 @@ final private[html] class LinkHolders(
           case Some(false) => red(link)
           case None        => notKnownPage(name, ofFile(FileName(title.text.value)), link)
       else if title.ns == Namespace.MediaWiki then
-        val key = Templates.messageKey(title.text.value)
-        if site.messages.contains(key) then Look.Plain else plain(Kind.MessageNotKnown(key), link)
+        val key = Messages.keyOf(title.text.value)
+        messages.get(key) match
+          case _ if site.messages.contains(key)                              => Look.Plain
+          case Some(MessageAnswer.Found(_))                                  => Look.Plain
+          case Some(MessageAnswer.Missing) if !Messages.mayBeOfLanguage(key) => red(link)
+          case _ => plain(Kind.MessageNotKnown(key), link)
       else red(link)
 
     private def red(link: Held): Look =
@@ -184,9 +189,19 @@ final private[html] class LinkHolders(
         .distinct
       asked ++= linked
       asked ++= files.map(ofFile)
+      val shown = if linked.isEmpty then Map.empty else source.linkedFrom(page, linked)
+      val keys = held.iterator
+        .map(_.title)
+        .filter(title => title.ns == Namespace.MediaWiki && isHere(title))
+        .filter(title => shown.get(titles.pageTitle(title)).contains(LinkedPage.Missing))
+        .map(title => Messages.keyOf(title.text.value))
+        .filterNot(site.messages.contains)
+        .toVector
+        .distinct
       Known(
-        if linked.isEmpty then Map.empty else source.linkedFrom(page, linked),
-        if files.isEmpty then Map.empty else source.filesExist(files)
+        shown,
+        if files.isEmpty then Map.empty else source.filesExist(files),
+        if keys.isEmpty then Map.empty else source.messages(keys)
       )
 
 private[html] object LinkHolders:

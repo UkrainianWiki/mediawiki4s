@@ -60,6 +60,7 @@ scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/reso
 T=wikitext/expand/src/test/resources/expansions/display-titles.jsonl; scripts/wikitext-truth.sh expand $T $T   # titles that pages give themselves; a new case goes at its end
 T=wikitext/expand/src/test/resources/expansions/coordinates.jsonl; scripts/wikitext-truth.sh expand $T $T      # {{#coordinates:}}, each case with "coordinates":true; coordinates-en.jsonl with en at the end
 T=wikitext/expand/src/test/resources/expansions/silent.jsonl; scripts/wikitext-truth.sh expand $T $T           # functions that write nothing, each case with "silent":true
+T=wikitext/expand/src/test/resources/expansions/messages.jsonl; scripts/wikitext-truth.sh expand $T $T         # messages that pages name, the wiki's in "messages" of each case; for modules wikitext/lua/src/test/resources/modules/messages.jsonl
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ

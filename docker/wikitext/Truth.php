@@ -28,6 +28,8 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//            With "messages" in a line (`expand`, `html`) the wiki has these texts of its interface,
+//            {"key": "text"}; one that is null it lacks, as our source is to tell
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -103,6 +105,9 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
+    // Texts of the interface that a case has, null without any.
+    private $messages = null;
+
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
     private const TAGS = [
         'abschnitt', 'article-guidance', 'categorytree', 'ce', 'charinsert', 'chem',
@@ -874,6 +879,7 @@ class Truth extends Maintenance {
 
     // Makes the pages of the case those of the wiki, and gives its title and the options.
     private function wikiOf($case) {
+        $this->haveMessages($case['messages'] ?? null);
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
@@ -915,6 +921,24 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Gives the wiki the messages of the case, and forgets those of the case before.
+    private function haveMessages($messages) {
+        if ($messages === null) {
+            return;
+        }
+        if ($this->messages === null) {
+            MediaWikiServices::getInstance()->getHookContainer()->register('MessagesPreLoad',
+                function ($title, &$message) {
+                    $message = $this->messages[$title] ?? $message;
+                });
+        }
+        $this->messages = [];
+        foreach ($messages as $key => $text) {
+            $this->messages[mb_strtoupper(mb_substr($key, 0, 1)) . mb_substr($key, 1)] = $text;
+        }
+        MediaWikiServices::getInstance()->getMessageCache()->clear();
     }
 
     // Makes the files of the case those of the wiki, which looks for a file in this store first.

@@ -154,7 +154,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   about is the problem `PageNotKnown` with the name `Data:…`, and one that is not there is `false`, as in MediaWiki. A table is asked for once a page and
   then counts as one expensive question; MediaWiki forgets the oldest of over 10 and counts it again.
 - **Only tables** (`….tab`): a map or a chart is the problem `NoLuaFunction`. Any other name is Lua's error, as there.
-- **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` may have for the wiki's
+- **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` or `PageSource.messages` may have for the wiki's
   own language (`jsonconfig-license-name-CC0-1.0`, `jsonconfig-license-url-CC0-1.0`). One that is not known stops only a module that reads it, with the
   problem `MessageNotKnown`; `pairs` over the licence passes it by. `mw.clone` keeps that but where a table in the copy has a metamethod for
   it (`__newindex`, `__pairs`, `__metatable`): there a licence that is not known reads as `nil`. `getmetatable` does not tell that the licence is watched so, since `mw.loadData` takes no table
@@ -169,7 +169,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   its name in itself, in Ukrainian and in English. A name in another language is the problem `NoLanguage`. The table is that of a wiki with the
   extension `cldr`, which all wikis of Wikimedia have; without it MediaWiki gives each language's own name only.
 - `formatDuration` and `getDurationIntervals` are the problem `NoLuaFunction`.
-- **A message is known when the site has its text** (`ExpansionSite.messages`), in the wiki's own language. Any other is the problem `MessageNotKnown`,
-  also where a module only asks whether there is one, and in another language `NoLanguage`.
+- **A message is known when the site has its text or the source tells of it** (`ExpansionSite.messages`, `PageSource.messages`), in the wiki's own language. Any
+  other is the problem `MessageNotKnown`, also where a module only asks whether there is one, and in another language `NoLanguage`.
   So is every message by its key with `useDatabase(false)`, which asks for the software's own text: only the wiki's is known.
 - `gender` knows nothing of accounts: for a name that may be one it is a problem, as `{{gender:}}` is.

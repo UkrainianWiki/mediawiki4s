@@ -78,8 +78,9 @@ object Problem:
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)
 
-    /** `ExpansionSite.messages` has no text for `key`. The notice of an error is there in
-      * MediaWiki's English then; a call that asks for the message itself is left as written.
+    /** Neither `ExpansionSite.messages` nor the source knows the message `key`. The notice of an
+      * error is there in MediaWiki's English then; a call that asks for the message itself is left
+      * as written.
       */
     case MessageNotKnown(key: String)
 

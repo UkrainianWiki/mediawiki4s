@@ -8,14 +8,16 @@ import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** A page to expand, the texts of the other pages of its wiki in their order, and the wiki's files:
-  * a line of what `scripts/wikitext-truth.sh` reads. Any other file is missing.
+  * a line of what `scripts/wikitext-truth.sh` reads. Any other file is missing. `messages` has
+  * texts of the interface, `None` for one that the wiki lacks; of any other nothing is known.
   */
 final case class PageCase(
     id: String,
     title: String,
     text: String,
     pages: Map[String, String],
-    files: Map[FileName, FileFacts] = Map.empty
+    files: Map[FileName, FileFacts] = Map.empty,
+    messages: Map[String, Option[String]] = Map.empty
 ):
 
   /** Its pages, which have their numbers and those of their revisions in their order, as
@@ -53,6 +55,11 @@ final case class PageCase(
             title -> PageCase.this.pages
               .get(s"Data:${title.value}")
               .fold(PageAnswer.Missing)(PageAnswer.Found(_, None))
+          .toMap
+      override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+        PageCase.this.messages.view
+          .filterKeys(keys.contains)
+          .mapValues(_.fold(MessageAnswer.Missing)(MessageAnswer.Found(_)))
           .toMap
       override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
         names
@@ -95,7 +102,9 @@ object PageCase:
     json.obj
       .get("files")
       .fold(Map.empty): files =>
-        files.obj.map((name, one) => FileName(name) -> facts(name, one)).toMap
+        files.obj.map((name, one) => FileName(name) -> facts(name, one)).toMap,
+    // MediaWiki writes `[]` when there are none.
+    json.obj.get("messages").flatMap(_.objOpt).fold(Map.empty)(_.view.mapValues(_.strOpt).toMap)
   )
 
   private def facts(asked: String, json: ujson.Value): FileFacts = FileFacts(

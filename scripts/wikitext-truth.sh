@@ -34,6 +34,8 @@
 #                                 With "silent":true in every line, which expand takes too, it has the
 #                                 functions that write nothing in a page, as {{#isin:}} and
 #                                 {{SHORTDESC:}}, for which it has Wikibase too
+#                                 "messages" of a line, which expand takes too, has texts of the
+#                                 interface by their keys, null for one that the wiki lacks
 #   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
 #                                 tells them, and "views": the page's HTML with its contents box
 #                                 ("box"), with only the box's place ("place") and with neither

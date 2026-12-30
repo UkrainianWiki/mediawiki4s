@@ -124,6 +124,14 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** The wiki's own text of the message `key`, else MediaWiki's in English. */
   def message(key: String): String = run.notice(key)
 
+  /** What the wiki has for the message that a module calls `name`; that nobody knows is a
+    * [[Problem]].
+    */
+  def messageOf(name: String): MessageAnswer = run.messageOf(name)
+
+  /** What is shown for a message `name` that the wiki lacks. */
+  def withoutMessage(name: String): String = Messages.missing(name)
+
   def note(kind: Kind): Unit = run.note(kind)
 
   /** `text` without the marks of tags. */

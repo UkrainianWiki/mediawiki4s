@@ -21,6 +21,7 @@ private[expand] final class Run(
     val page: Title,
     val titles: Titles,
     val pages: Templates,
+    val messages: Messages,
     val limits: Limits,
     at: Instant,
     val state: Option[PageState],
@@ -255,6 +256,11 @@ private[expand] final class Run(
       note(Kind.MessageNotKnown(key))
     Notices.filled(own.getOrElse(Run.OfTags(key)), values*)
 
+  /** The message that the page calls `name`; it must be known whether there is one. */
+  def messageOf(name: String): MessageAnswer =
+    val key = Messages.keyOf(name)
+    messages(key).getOrElse(throw Unsupported(Kind.MessageNotKnown(key)))
+
   /** Whether `key` is a message of an extension, for [[message]]. */
   def isOfExtension(key: String): Boolean = Run.OfTags.contains(key)
 
@@ -293,7 +299,7 @@ private[expand] final class Run(
     */
   def holdBeside(length: Long): Unit =
     val held = facts.besidePage + length
-    if held > limits.mostText then throw Unsupported.TooLong
+    if held + messages.held > limits.mostText then throw Unsupported.TooLong
     facts = facts.copy(besidePage = held)
 
   /** Whether what is read now stands in a call, which can be left as it is written. */
