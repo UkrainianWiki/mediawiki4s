@@ -359,7 +359,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 
 ### The pages of our tests
 
-The tests of mediawiki4s have 8860 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 5473 do. The 3387 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 8986 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 5593 do. The 3393 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -394,7 +394,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 | `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `fullpagenamee` | partly 10/11, **silent** | `call-fullpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
-| `invoke` | partly 980/998, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
+| `invoke` | partly 1092/1110, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
 | `pagename` | partly 22/23, **silent** | `call-pagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `pagenamee` | partly 11/12, **silent** | `call-pagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `rootpagename` | partly 7/8, **silent** | `call-rootpagename-2` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
@@ -405,7 +405,7 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 | `subpagenamee` | partly 9/10, **silent** | `call-subpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `talkpagename` | partly 10/11, **silent** | `call-talkpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `talkpagenamee` | partly 8/9, **silent** | `call-talkpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
-| `mw.wikibase` | partly 543/545, **silent** | `plain wrong snak-6`, `rich wrong snak-6` | A statement whose own datatype is not that of its property: mediawiki4s believes the statement, Wikibase asks the property. |
+| `mw.wikibase` | partly 551/553, **silent** | `plain wrong snak-6`, `rich wrong snak-6` | A statement whose own datatype is not that of its property: mediawiki4s believes the statement, Wikibase asks the property. |
 
 None by language.
 
@@ -482,7 +482,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `lsth` | function or variable | 0.1% (8,554, enwiki) | 0.2% (16,851, enwiktionary) | <0.1% (118, hewikisource) | <0.1% (2, enwikivoyage) | 18 | no, says so | `NoFunction:lsth` |
 | `chart` | function or variable | 0.1% (4,232, dewiki) | – | <0.1% (104, dewikisource) | – | 13 | no, says so | `NoFunction:chart` |
 | `abschnitt` | tag | – | – | 0.1% (334, dewikisource) | – | 1 | no, says so | `NoTag:abschnitt` |
-| `mw.ext.TemplateStyles` | Lua library | – | <0.1% (34, ukwiktionary) | – | – | 1 | no, says so | `NoLuaLibrary:mw.ext.TemplateStyles` |
 | `pendingchangelevel` | function or variable | <0.1% (60, hiwiki) | – | – | – | 2 | no, says so | `NoVariable:pendingchangelevel` |
 | `nomediaviewercarousel` | switch | <0.1% (2,156, enwiki) | – | – | – | 3 | not measured | – |
 | `interwikilink` | function or variable | <0.1% (839, dewiki) | – | – | – | 2 | no | `NoFunction:interwikilink` |
@@ -534,10 +533,10 @@ So for a switch the count is near the truth, and for a function in a template it
 
 | Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What it tells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 980/998, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
+| `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 1092/1110, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
 | `pagename` | function or variable | >99.9% (711,668, srwiki) | >99.9% (1,277,125, dewiktionary) | 91% (363,701, ukwikisource) | 94% (32,795, enwikivoyage) | 30 | partly 22/23, **silent** | – |
 | `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 36/37 | `MessageNotKnown:немає_такого` |
-| `mw.wikibase` | Lua library | 99.4% (7,231,437, enwiki) | >99.9% (1,276,778, dewiktionary) | 99.9% (703,657, enwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 543/545, **silent** | – |
+| `mw.wikibase` | Lua library | 99.4% (7,231,437, enwiki) | >99.9% (1,276,778, dewiktionary) | 99.9% (703,657, enwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 551/553, **silent** | – |
 | `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
 | `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | partly 102/104, **silent** | – |
 | `subpagename` | function or variable | 78% (1,045,380, arwiki) | 18% (1,303,538, frwiktionary) | 99.8% (23,321, bnwikisource) | 67% (23,375, enwikivoyage) | 27 | partly 12/13, **silent** | – |
@@ -581,7 +580,7 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | trwiki | 711,859 | `math` 7.3%, `section` 0.2%, `timeline` 0.2%, `lst` 0.1%, `poem` <0.1% |
 | kawiki | 202,490 | `math` 0.4%, `hiero` 0.2%, `chem` 0.2%, `lsth` <0.1%, `timeline` <0.1% |
 | crhwiki | 29,977 | `math` 87%, `graph` 5.8%, `poem` <0.1%, `timeline` <0.1%, `inputbox` <0.1% |
-| ukwiktionary | 63,593 | `mw.ext.TemplateStyles` <0.1%, `syntaxhighlight` <0.1%, `inputbox` <0.1%, `notalk` <0.1%, `math` <0.1% |
+| ukwiktionary | 63,593 | `syntaxhighlight` <0.1%, `inputbox` <0.1%, `notalk` <0.1%, `math` <0.1% |
 | plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `math` <0.1%, `inputbox` <0.1%, `pagesincategory` <0.1% |
 | jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `math` <0.1%, `hiero` <0.1%, `score` <0.1% |
 | dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1% |
@@ -704,7 +703,7 @@ On the Ukrainian wiki:
 | The wiki | 30 | 100 % | 100 % of 35 pages | 90 % | 0 % | 0 % | 13 % | 0 % | not run yet |
 | Conditions and calculation | 80 | 100 % | 100 % of 19 pages | 100 % | 46 % | 46 % | 68 % | 61 % | not run yet |
 | Lua modules | 724 | 100 % | by design | 98 % | 20 % | 14 % | 0 % | 0 % | not run yet |
-| Modules and Wikidata | 563 | 100 % | 100 % of 3 pages | over 99 % | 10 % | 0 % | 0 % | 0 % | not run yet |
+| Modules and Wikidata | 571 | 100 % | 100 % of 3 pages | over 99 % | 10 % | 0 % | 0 % | 0 % | not run yet |
 
 On the English wiki:
 
@@ -745,9 +744,9 @@ The share of pages, on the wiki with the lowest and on that with the highest, th
 
 ### How to read the tables by name
 
-**Read it with care.** Many of the 3,290 cases ask about edges that a page seldom has. The judge is MediaWiki, and an answer is right only when every character is the same, so a parser that is right for its own purpose may have a "partly" or a "no".
+**Read it with care.** Many of the 3,298 cases ask about edges that a page seldom has. The judge is MediaWiki, and an answer is right only when every character is the same, so a parser that is right for its own purpose may have a "partly" or a "no".
 
-**Most cases, 2,800, are on a wiki in Ukrainian**, the others on one in English. A parser that knows only the English rules or names is wrong there, and may well serve an English wiki. A name with enough cases on both has a row for each (`uk`, `en`).
+**Most cases, 2,808, are on a wiki in Ukrainian**, the others on one in English. A parser that knows only the English rules or names is wrong there, and may well serve an English wiki. A name with enough cases on both has a row for each (`uk`, `en`).
 
 The wiki of the cases is small and new. It has no articles by its own count and most pages are asked as not saved yet, so for some numbers of the wiki and facts of a revision the right answer is 0 or nothing. A parser that always says so is right there without having the name: such a cell is marked **only 0 or nothing**.
 
@@ -987,7 +986,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `mw.wikibase`: labels and descriptions | uk | 77 | yes | partly 21/77 | no, 77 failed | no, says so | no, says so |
 | `mw.wikibase`: pages and addresses of items | uk | 58 | yes | partly 27/58 | no, 58 failed | no, says so | no, says so |
 | `mw.wikibase`: ids, properties, references | uk | 64 | yes | partly 22/64 | no, 63 failed | no, says so | no, says so |
-| `mw.wikibase`: errors, limits, the rest | uk | 23 | yes | partly 1/23 | no, 12 failed | no, says so | no, says so |
+| `mw.wikibase`: errors, limits, the rest | uk | 31 | yes | partly 1/31 | no, 20 failed | no, says so | no, says so |
 | `property` | uk | 87 | yes | partly 21/87 | no, says so | no, says so | no, says so |
 | `statements` | uk | 87 | yes | no (12/87 right, only 0 or nothing) | no, says so | no, says so | no, says so |
 | `mw.wikibase`: values as plain text | uk | 117 | partly 116/117 | no | no, 78 failed | no, says so | no, says so |
@@ -1342,7 +1341,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 
 | Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
-| `invoke` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 980/998, **silent** |
+| `invoke` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 1092/1110, **silent** |
 | `property` | 33 | >99.9% (34,967, enwikivoyage) | judge | not measured | yes |
 | `statements` | 33 | 36% (516,275, ukwiki) | judge | not measured | yes |
 | `wbreponame` | 33 | – | judge | not measured | not measured |

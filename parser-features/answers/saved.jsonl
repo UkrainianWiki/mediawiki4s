@@ -88,7 +88,8 @@
 {"from":"pages of data","kind":"call","name":"invoke","same":21,"told":0,"silent":[],"problems":[]}
 {"from":"styles by modules","kind":"call","name":"invoke","same":23,"told":0,"silent":[],"problems":[]}
 {"from":"facts by modules","kind":"call","name":"invoke","same":37,"told":0,"silent":[],"problems":[]}
-{"from":"items","kind":"library","name":"mw.wikibase","same":543,"told":0,"silent":["plain wrong snak-6","rich wrong snak-6"],"problems":[]}
+{"from":"functions called by modules","kind":"call","name":"invoke","same":112,"told":0,"silent":[],"problems":[]}
+{"from":"items","kind":"library","name":"mw.wikibase","same":551,"told":0,"silent":["plain wrong snak-6","rich wrong snak-6"],"problems":[]}
 {"from":"items","kind":"call","name":"property","same":87,"told":0,"silent":[],"problems":[]}
 {"from":"items","kind":"call","name":"statements","same":87,"told":0,"silent":[],"problems":[]}
 {"from":"items","kind":"call","name":"wbreponame","same":1,"told":0,"silent":[],"problems":[]}

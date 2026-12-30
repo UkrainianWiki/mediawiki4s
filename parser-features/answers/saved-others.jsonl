@@ -6,7 +6,7 @@
 {"from":"messages","pages":34,"same":4,"told":0,"silent":[]}
 {"from":"addresses of files","pages":209,"same":6,"told":0,"silent":[]}
 {"from":"dates in another order","pages":301,"same":6,"told":0,"silent":[]}
-{"from":"protections","pages":103,"same":94,"told":0,"silent":[]}
+{"from":"protections","pages":109,"same":100,"told":0,"silent":[]}
 {"from":"last revisions","pages":56,"same":41,"told":0,"silent":[]}
 {"from":"numbers of the wiki","pages":85,"same":8,"told":0,"silent":[]}
 {"from":"modules","pages":958,"same":111,"told":0,"silent":["mark-4"]}
@@ -14,7 +14,8 @@
 {"from":"pages of data","pages":21,"same":0,"told":0,"silent":[]}
 {"from":"styles by modules","pages":24,"same":1,"told":0,"silent":[]}
 {"from":"facts by modules","pages":38,"same":1,"told":0,"silent":[]}
-{"from":"items","pages":740,"same":20,"told":0,"silent":[]}
+{"from":"functions called by modules","pages":112,"same":0,"told":0,"silent":[]}
+{"from":"items","pages":748,"same":20,"told":0,"silent":[]}
 {"from":"pages","pages":1113,"same":968,"told":0,"silent":[]}
 {"from":"footnotes","pages":387,"same":351,"told":0,"silent":[]}
 {"from":"labels of footnotes","pages":24,"same":23,"told":0,"silent":[]}

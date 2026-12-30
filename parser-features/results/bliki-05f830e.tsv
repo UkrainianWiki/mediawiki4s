@@ -3290,6 +3290,14 @@ items/plain calls-5	bf0d2731	failed
 items/rich calls-2	2ec420ed	failed	
 items/rich calls-5	e91e0f72	failed	
 items/plain name of the source-1	5fe0bcdc	other	yes
+items/blanks by module-1	1af4d7c4	failed	
+items/blanks by module-2	526eadcc	failed	
+items/blanks by module-3	c0e38670	failed	
+items/blanks by module-4	628283d7	failed	
+items/blanks by module-5	4797e869	failed	
+items/blanks by module-6	f8452b22	failed	
+items/blanks by module-7	599ff91c	failed	
+items/blanks by module-8	1b324b2d	failed	
 probe/expanded-text-1	90b7995d	same	
 probe/html-1	23048702	same	
 probe/headings-1	5749baf2	same	

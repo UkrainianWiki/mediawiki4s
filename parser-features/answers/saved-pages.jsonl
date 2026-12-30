@@ -2563,3 +2563,11 @@
 {"from":"items","id":"rich calls-2","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"rich calls-5","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"plain name of the source-1","kind":"call","name":"wbreponame"}
+{"from":"items","id":"blanks by module-1","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-2","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-3","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-4","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-5","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-6","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-7","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-8","kind":"library","name":"mw.wikibase"}
