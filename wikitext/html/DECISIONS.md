@@ -95,7 +95,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## Image maps (`<imagemap>`)
 
-- **They are as ImageMap of MediaWiki 1.47 makes them**: the picture is made as any other (`Pictures`), its HTML is read into a tree and written again with what the extension adds. 300 saved cases and
+- **They are as ImageMap of MediaWiki 1.47 makes them**: the picture is made as any other (`Pictures`), its HTML is read into a tree and written again with what the extension adds. 298 saved cases and
   3,000 random pages are the same to the byte.
 - **The first thing that is wrong ends the tag**, and its message stands there alone. The links and the footnotes of the picture's caption still count for the page, those of the parts do not.
 - **A file that the source does not know about** leaves the tag as it is written, with the problem `NoFile`. One that is missing, or that has no size, has MediaWiki's message.
@@ -103,6 +103,15 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
 - **The list of pictures that are not shown** is not read, as for other pictures.
 - **A tag in the caption that is not supported** (`<math>`) is shown as it is written, where MediaWiki has what the extension makes.
+
+## Timelines (`<timeline>`)
+
+- **They are as Wikimedia's wikis show them, not as MediaWiki 1.47 does.** Its EasyTimeline (commit `e4f3fc2d1283`) gives an SVG picture under another name than the PNG of 1.47. So the judge is not the container but uk.wikipedia, whose answers for made-up texts `scripts/live-timelines.py` saved (`html/timelines.jsonl`): the 14 timelines that it draws are the same to the byte.
+- **Nothing is drawn here.** The name of the picture follows from the text (a SHA-1), so its address is known without asking. Whether the wiki has drawn it, and which parts of it are links, the source is asked in one question for a page (`PageSource.timelines`).
+- **When the source did not look**, the page has the picture's address without the links, with the problem `TimelineNotSeen`. When there is no picture (`TimelineNotDrawn`), the tag is shown as it is written: its text may be wrong, for which the wiki shows a message, or the wiki has not shown it since the text was changed.
+- **Of the file with the links** only `<area>` with the attributes that EasyTimeline allows gets into a page, and an address only when it begins with `/` or a protocol of the wiki. Its XML is read without definitions of its own. A file that does not read is told as `TimelineNotDrawn`, where the wiki has a message.
+- **A text over 200,000 bytes, or with another tag in it** (only `{{#tag:timeline|…}}` can have one), has no picture that could be found, and is told so.
+- **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
 
 ## Switches
 
@@ -179,7 +188,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 - **`ParserTestsSpec` runs the 1,774 of 2,202** that show a page of an English wiki, those of its extensions Cite, Kartographer and ImageMap with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,645 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 58 a call that
+- **1,646 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 57 a call that
   needs the wiki and is told as a problem, 3 have settings of Wikivoyage's maps, one the list of a map's errors, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.

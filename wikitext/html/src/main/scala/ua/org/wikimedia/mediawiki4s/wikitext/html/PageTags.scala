@@ -111,6 +111,9 @@ final private[html] class PageTags(
     case Parted =>
       results.put(tag, orWritten(tag)(tag.content.fold(Vector.empty)(imageMap(tag, _))))
       false
+    case Drawn =>
+      results.put(tag, orWritten(tag)(timeline(tag)))
+      false
     case Styles =>
       results.put(tag, styled(tag))
       false
@@ -159,6 +162,13 @@ final private[html] class PageTags(
         val map = ImageMap(lines.title, options, areas, noPicture, page.source(tag))
         state = state.copy(made = state.made :+ map)
         Vector(Part.Of(map))
+
+  private def timeline(tag: Tag): Vector[Part] =
+    val text = tag.content.getOrElse("")
+    page.holdBeside(text.length.toLong)
+    val one = Timelines.of(text, page.source(tag))
+    state = state.copy(made = state.made :+ one)
+    Vector(Part.Of(one))
 
   private def map(tag: Tag, place: TagPlace, reader: MapTags): Vector[Part] =
     reader.read(tag, place) match
@@ -366,17 +376,18 @@ private[html] object PageTags:
   private val List = "references"
   private val Shown = "gallery"
   private val Parted = "imagemap"
+  private val Drawn = Timelines.Tag
   private val Styles = "templatestyles"
   private val Beside = "indicator"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Parted, Styles, Beside)
+  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside)
 
   /** The tags that are read whatever the wiki has. */
   private val Always = BySource ++ Set(Ref, List)
 
   /** What a tag has made, read after what was made before it. */
-  type Made = Passage | Gallery | ImageMap | PageMap
+  type Made = Passage | Gallery | ImageMap | Timeline | PageMap
 
   /** A text. One that is not shown still counts for its links, and one that is not of the page, a
     * message, does not.

@@ -62,6 +62,7 @@ in `src/test/resources/api/differs.tsv`.
 - **Templates, links and files are kept for 5 minutes**, also that one is missing. A page that a request names is asked for anew each time, and its text then serves the modules that read it. When it is edited while two requests render it, a module of the one may read the text of the other.
 - **The settings are those of most Wikipedias** (`ReferenceRules.ofWikimedia`, `StyleRules.Wikimedia`): a wiki does not tell its own. The 19 wikis of Wikimedia that number in the digits of English, not in those of their language, are known by their ids.
 - **Not known**: in which languages a drawing has texts, messages that a page asks for by `{{int:…}}` beyond `WikitextApi.MessageKeys`, and a template whose text the reader may not see. Each of the last two is told as a problem.
+- **Pictures of timelines are looked for at `upload.wikimedia.org`** (`LiveTimelines`), only for a wiki whose files lie there and only when `LiveWiki` is given a backend for it: `HEAD` for the picture, and the file of its links only where the text has a `[` or the word `link`. Three requests at a time and 10 s for all timelines of a page, 5 MB for a file; what is not answered by then is the problem `TimelineNotSeen`. A picture is asked for once, since another text has another name; that there is none is known for 5 minutes, as the wiki may draw it.
 - **Links to pages of disambiguation** have no class `mw-disambig`, which the extension Disambiguator adds.
 
 ## The items of Wikidata (`LiveEntities`)

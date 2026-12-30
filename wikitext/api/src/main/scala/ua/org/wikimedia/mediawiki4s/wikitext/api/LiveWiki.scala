@@ -2,6 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 
 import java.time.{Duration, Instant, ZoneId}
 
+import scala.concurrent.duration.DurationInt
+
+import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
@@ -30,6 +33,7 @@ final class LiveWiki private (
     wiki: Wiki[Identity],
     commons: Wiki[Identity],
     wikidata: Wiki[Identity],
+    uploads: Option[Backend[Identity]],
     clock: () => Instant
 ) extends ServedWiki:
 
@@ -89,6 +93,13 @@ final class LiveWiki private (
     val found = textsOf(commons, pages.keys.toVector)
     pages.flatMap((page, title) => found.get(page).map(title -> _))
   private val states = Kept[PageTitle, State](clock)(statesOf)
+  private lazy val drawn =
+    for
+      backend <- uploads
+      place <- rules.files.repositories.get(HereRepository)
+      address <- LiveTimelines.addressOf(place.url)
+    yield LiveTimelines(address, backend, wiki.config.userAgent, TimelinesWithin, clock)
+
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
 
   val source: PageSource = new PageSource:
@@ -113,6 +124,8 @@ final class LiveWiki private (
     override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
       pictures(names).view.mapValues(_ != FileAnswer.Missing).toMap
     override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] = tables(titles)
+    override def timelines(asked: Vector[TimelineAsked]): Map[String, TimelineFile] =
+      drawn.fold(Map.empty)(_(asked))
 
   def saved(page: PageAsked): Option[SavedPage] =
     val asked = page match
@@ -192,20 +205,38 @@ object LiveWiki:
 
   /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`),
     * `wikidata` the items; give its `WikiConfig` no `maxLag`, which there also tells how far the
-    * query service is behind, for which no read has to wait.
+    * query service is behind, for which no read has to wait. Nobody looks for the pictures of
+    * `<timeline>`s.
     */
   def apply(
       wiki: Wiki[Identity],
       commons: Wiki[Identity],
       wikidata: Wiki[Identity]
-  ): LiveWiki = at(wiki, commons, wikidata, () => Instant.now())
+  ): LiveWiki = at(wiki, commons, wikidata, None, () => Instant.now())
+
+  /** The same, and the pictures of `<timeline>`s are looked for by `uploads` at
+    * `upload.wikimedia.org`, for a wiki whose files lie there.
+    */
+  def apply(
+      wiki: Wiki[Identity],
+      commons: Wiki[Identity],
+      wikidata: Wiki[Identity],
+      uploads: Backend[Identity]
+  ): LiveWiki = at(wiki, commons, wikidata, Some(uploads), () => Instant.now())
 
   private[api] def at(
       wiki: Wiki[Identity],
       commons: Wiki[Identity],
       wikidata: Wiki[Identity],
+      uploads: Option[Backend[Identity]],
       clock: () => Instant
-  ): LiveWiki = new LiveWiki(wiki, commons, wikidata, clock)
+  ): LiveWiki = new LiveWiki(wiki, commons, wikidata, uploads, clock)
+
+  /** Where the wiki's own files lie, by its name in `FileRules.repositories`. */
+  private val HereRepository = "local"
+
+  /** How long a page waits for all its timelines. */
+  private val TimelinesWithin = 10.seconds
 
   /** The extension with which a wiki shows what Wikidata has. */
   private val WikibaseClient = "WikibaseClient"

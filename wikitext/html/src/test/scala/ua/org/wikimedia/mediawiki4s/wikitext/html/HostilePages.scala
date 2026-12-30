@@ -151,6 +151,7 @@ object HostilePages:
     "</templatestyles>",
     "{{#tag:templatestyles|<script>|src=S/b.css|wrapper=[a='\"><b>']}}",
     "<imagemap>\nФайл:Example.jpg|<script>|\"><b onclick=a>\ndefault [[a|\"onclick=\"b]]\n</imagemap>",
+    "<timeline>\"><script>a</script>[[a|\"onclick=b]]\u007f</timeline>",
     "<imagemap>\nФайл:Example.jpg\nrect 0 0 9 9 [javascript:a b]\n</imagemap>",
     "<imagemap>\nФайл:Example.jpg\nrect 0 0 9 9 [http://a.b\"onclick=\"a \"><script>]\n</imagemap>",
     "<imagemap>\nФайл:Flag.svg|thumb|&lt;script&gt;<nowiki><script></nowiki>\u007f\n",

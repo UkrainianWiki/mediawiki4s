@@ -75,6 +75,16 @@ object Problem:
       */
     case MapErrors
 
+    /** The [[PageSource]] did not look for the picture of a `<timeline>`, or could not: the page
+      * has its address, but nobody knows whether it is there and which parts of it are links.
+      */
+    case TimelineNotSeen
+
+    /** The wiki has no picture of a `<timeline>`, or one whose areas do not read. The tag is shown
+      * as it is written, where the wiki would draw it now or tell what is wrong with it.
+      */
+    case TimelineNotDrawn
+
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)
 

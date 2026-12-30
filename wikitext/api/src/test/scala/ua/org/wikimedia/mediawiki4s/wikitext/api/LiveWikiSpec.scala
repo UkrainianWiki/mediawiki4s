@@ -240,6 +240,7 @@ private object LiveWikiSpec:
       Wiki(TestWiki.config, own),
       Wiki(TestWiki.config, commons),
       Wiki(TestWiki.config.copy(retry = RetryPolicy(maxAttempts = 1)), wikidata),
+      None,
       () => now
     )
     def isWhole(): Unit =
