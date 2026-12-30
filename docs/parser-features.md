@@ -20,7 +20,7 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 | [Templates](#group-templates) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) |
 | [Lua](#group-lua) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![some](parser-features/some.svg) | ![most](parser-features/most.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) | ![some](parser-features/some.svg) |
 | [Wikidata](#group-wikidata) | ![all](parser-features/all.svg) | ![unknown](parser-features/unknown.svg) | ![none](parser-features/none.svg) | ![most](parser-features/most.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) | ![few](parser-features/few.svg) |
-| [Tags of extensions](#group-tags-of-extensions) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;? | ![few](parser-features/few.svg)&nbsp;\*? | ![few](parser-features/few.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) |
+| [Tags of extensions](#group-tags-of-extensions) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;? | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) |
 | [Languages and settings](#group-languages-and-settings) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![most](parser-features/most.svg) | ![few](parser-features/few.svg) |
 | [Families of wikis](#group-families-of-wikis) | ![all](parser-features/all.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![none](parser-features/none.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) |
 | [Where the data comes from](#group-where-the-data-comes-from) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? |
@@ -117,7 +117,7 @@ What each row holds:
 | dates | [yes](#dates-and-times) | [yes](#dates-and-times) | [partly, 17 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 31 of 33 (1 in part)](#expansion-dates-and-times) | [partly, 24 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 22 of 33 (1 in part)](#expansion-dates-and-times) | [partly, 0 of 33 (18 in part)](#expansion-dates-and-times) |
 | conditions and calculation | [yes](#conditions-and-calculation) | [yes](#conditions-and-calculation) | [partly, 0 of 7 (6 in part)](#expansion-conditions-and-calculation) | [yes](#expansion-conditions-and-calculation) | [partly, 1 of 7 (6 in part)](#expansion-conditions-and-calculation) | [partly, 0 of 7 (7 in part)](#expansion-conditions-and-calculation) | [partly, 0 of 7 (6 in part)](#expansion-conditions-and-calculation) |
 | text functions | [yes](#text) | [yes](#text) | [partly, 1 of 12 (8 in part, 1 not measured)](#expansion-text) | [partly, 10 of 12 (1 not measured)](#expansion-text) | [partly, 4 of 12 (6 in part, 1 not measured)](#expansion-text) | [partly, 4 of 12 (7 in part, 1 not measured)](#expansion-text) | [partly, 0 of 12 (10 in part, 1 not measured)](#expansion-text) |
-| variables of page and wiki | [yes (6 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 0 of 67 (26 in part, 7 not measured)](#expansion-addresses-and-links) | [partly, 22 of 74 (14 in part)](#expansion-titles-and-namespaces) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 61 (22 in part, 13 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) |
+| variables of page and wiki | [yes (6 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 0 of 67 (26 in part, 7 not measured)](#expansion-addresses-and-links) | [partly, 23 of 73 (14 in part, 1 not measured)](#expansion-titles-and-namespaces) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 61 (22 in part, 13 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) |
 
 What each row holds:
 
@@ -176,9 +176,9 @@ What each row holds:
 | highlighted code | [yes](#tags) | [yes](#tags) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/SourceTag.java#L12-L20) | [no](#tags) | [partly, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRenderer.java#L1243-L1262) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L141) | unknown |
 | formulas | [yes](#tags) | [yes](#tags) | [partly, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/MathTag.java#L22-L54) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRenderer.java#L1220-L1278) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L140) | unknown |
 | styles of templates | [yes](#tags) | [yes](#tags) | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [yes](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| image maps | [yes](#tags) | [yes](#tags) | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [yes](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
 | others | [yes (29 not measured)](#other) | [yes (30 not measured)](#other) | unknown | [partly, 13 of 42 (1 in part, 6 not measured)](#other) | unknown | [says partly](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
 | maps | [yes](#tags) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [partly, 0 of 2 (2 in part)](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
-| image maps | [yes](#tags) | [yes](#tags) | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
 | timelines (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8753666) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
 | music (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8756635) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
 
@@ -196,9 +196,9 @@ What each row holds:
 - **highlighted code**: `<source>`, `<syntaxhighlight>`.
 - **formulas**: `<ce>`, `<chem>`, `<math>`.
 - **styles of templates**: `<templatestyles>`.
+- **image maps**: `<imagemap>`.
 - **others**: `<abschnitt>`, `archivedtalk`, `<article-guidance>`, `babel`, `categorytree`, `<categorytree>`, `<charinsert>`, `chart`, `coordinates`, `disambiguation`, `<dynamicpagelist>`, `expectedUnconnectedPage`, `expectshortpage`, `expectunusedcategory`, `expectunusedtemplate`, `<graph>`, `hiddencat`, `<hiero>`, `index`, `<indicator>`, `<inputbox>`, `lqtpagelimit`, `lst`, `lsth`, `lstx`, `mentor`, `newsectionlink`, `nocontentconvert`, `nogallery`, `noglobal`, `noindex`, `nomediaviewercarousel`, `nonewsectionlink`, `notalk`, `notitleconvert`, `<page-collection>`, `<phonos>`, `<poem>`, `<quiz>`, `related`, `<rss>`, `<section>`, `staticredirect`, `target`, `<templatedata>`, `uic`, `useliquidthreads`, `<קטע>`.
 - **maps**: `<mapframe>`, `<maplink>`.
-- **image maps**: `<imagemap>`.
 - **timelines**: `<timeline>`.
 - **music**: `<score>`.
 
@@ -400,8 +400,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `math` | tag | 88% (1,180,961, arwiki) | <0.1% (449, jawiktionary) | 39% (120,570, dewikisource) | 1.2% (428, enwikivoyage) | 30 | no | `NoTag:math` |
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
-| `imagemap` | tag | 67% (20,024, crhwiki) | <0.1% (2,881, enwiktionary) | <0.1% (231, dewikisource) | <0.1% (14, enwikivoyage) | 25 | no | `NoTag:imagemap` |
-| `revisionsize` | function or variable | 67% (20,007, crhwiki) | – | – | – | 2 | no | `NoVariable:revisionsize` |
 | `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
 | `קטע` | tag | <0.1% (3, hewiki) | – | 62% (171,641, hewikisource) | – | 2 | no, says so | `NoTag:קטע` |
 | `lst` | function or variable | 1.6% (117,428, enwiki) | <0.1% (6, jawiktionary) | 50% (138,628, hewikisource) | – | 20 | no, says so | `NoFunction:lst` |
@@ -410,7 +408,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
 | `filepath` | function or variable | 39% (276,722, trwiki) | – | – | – | 14 | no | `NoFunction:filepath` |
 | `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
-| `pagesize` | function or variable | 29% (456,270, zhwiki) | 0.3% (1,449, jawiktionary) | – | – | 12 | no | `NoFunction:pagesize` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
 | `formatdate` | function or variable | 0.4% (4,037, fawiki) | 15% (1,537,580, enwiktionary) | <0.1% (6, enwikisource) | <0.1% (1, enwikivoyage) | 18 | no | `NoFunction:formatdate` |
 | `revisionyear` | function or variable | 0.3% (4,642, jawiki) | <0.1% (48, enwiktionary) | 13% (39,338, dewikisource) | <0.1% (6, enwikivoyage) | 14 | no | `NoFunction:revisionyear`, `NoVariable:revisionyear` |
@@ -418,7 +415,7 @@ So for a switch the count is near the truth, and for a function in a template it
 | `revisionmonth` | function or variable | 0.3% (4,642, jawiki) | – | 13% (39,333, dewikisource) | <0.1% (6, enwikivoyage) | 14 | no | `NoFunction:revisionmonth`, `NoVariable:revisionmonth` |
 | `disambiguation` | switch | 12% (374,273, dewiki) | <0.1% (48, frwiktionary) | 2.9% (671, bnwikisource) | 6.5% (2,268, enwikivoyage) | 23 | not measured | – |
 | `graph` | tag | 5.8% (1,731, crhwiki) | – | – | – | 14 | no, says so | `NoTag:graph` |
-| `timeline` | tag | 4.9% (70,394, ukwiki) | <0.1% (13, plwiktionary) | <0.1% (1, hewikisource) | – | 19 | no, says so | `NoTag:timeline` |
+| `timeline` | tag | 4.9% (70,394, ukwiki) | <0.1% (13, plwiktionary) | <0.1% (1, hewikisource) | – | 19 | no, says so | `TimelineNotSeen` |
 | `score` | tag | 3.8% (51,169, arwiki) | <0.1% (66, jawiktionary) | 0.8% (4,262, frwikisource) | – | 25 | no, says so | `NoTag:score` |
 | `inputbox` | tag | <0.1% (889, enwiki) | <0.1% (2,435, frwiktionary) | 3.0% (691, bnwikisource) | <0.1% (5, enwikivoyage) | 23 | no | `NoTag:inputbox` |
 | `expectwithoutscans` | switch | – | – | 2.8% (8,831, dewikisource) | – | 4 | not measured | – |
@@ -535,26 +532,26 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 
 | Wiki | Pages | Gaps |
 | --- | --- | --- |
-| ukwiki | 1,444,946 | `math` 72%, `pagesincategory` 31%, `disambiguation` 6.1%, `timeline` 4.9%, `imagemap` 3.5% |
+| ukwiki | 1,444,946 | `math` 72%, `pagesincategory` 31%, `disambiguation` 6.1%, `timeline` 4.9%, `categorytree` 0.4% |
 | enwiki | 7,272,048 | `shortdesc` 94%, `math` 26%, `disambiguation` 7.1%, `lst` 1.6%, `language` 1.5% |
-| dewiki | 3,168,425 | `disambiguation` 12%, `phonos` 1.2%, `math` 0.8%, `pageid` 0.8%, `imagemap` 0.8% |
-| hewiki | 409,911 | `templatedata` 71%, `pagesize` 10%, `language` 6.5%, `disambiguation` 5.3%, `poem` 4.9% |
+| dewiki | 3,168,425 | `disambiguation` 12%, `phonos` 1.2%, `math` 0.8%, `pageid` 0.8%, `language` 0.7% |
+| hewiki | 409,911 | `templatedata` 71%, `language` 6.5%, `disambiguation` 5.3%, `poem` 4.9%, `math` 1.6% |
 | arwiki | 1,341,135 | `math` 88%, `source` 85%, `language` 44%, `score` 3.8%, `disambiguation` 2.5% |
 | fawiki | 1,116,964 | `math` 5.0%, `filepath` 4.4%, `disambiguation` 2.4%, `timeline` 1.8%, `formatdate` 0.4% |
 | jawiki | 1,530,470 | `math` 9.0%, `disambiguation` 6.1%, `filepath` 2.2%, `language` 1.5%, `mw.ext.FlaggedRevs` 0.9% |
-| zhwiki | 1,568,493 | `pagesize` 29%, `math` 20%, `filepath` 7.5%, `disambiguation` 4.5%, `lst` 1.2% |
+| zhwiki | 1,568,493 | `math` 20%, `filepath` 7.5%, `disambiguation` 4.5%, `lst` 1.2%, `phonos` 0.9% |
 | hiwiki | 176,320 | `math` 1.9%, `filepath` 1.8%, `disambiguation` 0.8%, `syntaxhighlight` 0.4%, `templatedata` 0.4% |
 | bnwiki | 193,381 | `filepath` 18%, `math` 6.0%, `disambiguation` 1.4%, `language` 1.3%, `phonos` 0.8% |
-| thwiki | 190,447 | `math` 14%, `disambiguation` 2.7%, `imagemap` 2.4%, `language` 1.4%, `phonos` 0.8% |
-| srwiki | 711,758 | `math` 39%, `pagesize` 27%, `disambiguation` 6.3%, `timeline` 2.4%, `filepath` 1.2% |
+| thwiki | 190,447 | `math` 14%, `disambiguation` 2.7%, `language` 1.4%, `phonos` 0.8%, `syntaxhighlight` 0.7% |
+| srwiki | 711,758 | `math` 39%, `disambiguation` 6.3%, `timeline` 2.4%, `filepath` 1.2%, `section` 0.1% |
 | trwiki | 711,859 | `filepath` 39%, `math` 7.3%, `disambiguation` 2.7%, `section` 0.2%, `timeline` 0.2% |
-| kawiki | 202,490 | `disambiguation` 2.8%, `imagemap` 0.8%, `math` 0.4%, `hiero` 0.2%, `chem` 0.2% |
-| crhwiki | 29,977 | `math` 87%, `imagemap` 67%, `revisionsize` 67%, `graph` 5.8%, `disambiguation` 0.2% |
-| ukwiktionary | 63,593 | `language` 29%, `mw.ext.TemplateStyles` <0.1%, `imagemap` <0.1%, `syntaxhighlight` <0.1%, `inputbox` <0.1% |
+| kawiki | 202,490 | `disambiguation` 2.8%, `math` 0.4%, `hiero` 0.2%, `chem` 0.2%, `lsth` <0.1% |
+| crhwiki | 29,977 | `math` 87%, `graph` 5.8%, `disambiguation` 0.2%, `poem` <0.1%, `timeline` <0.1% |
+| ukwiktionary | 63,593 | `language` 29%, `mw.ext.TemplateStyles` <0.1%, `syntaxhighlight` <0.1%, `inputbox` <0.1%, `notalk` <0.1% |
 | plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `math` <0.1%, `inputbox` <0.1%, `pagesincategory` <0.1% |
-| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `pagesize` 0.3% |
-| dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1%, `imagemap` <0.1%, `language` <0.1% |
-| zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `formatdate` 3.0%, `categorytree` <0.1%, `math` <0.1%, `imagemap` <0.1% |
+| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `math` <0.1% |
+| dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1%, `language` <0.1%, `numberofarticles` <0.1% |
+| zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `formatdate` 3.0%, `categorytree` <0.1%, `math` <0.1%, `hiero` <0.1% |
 | frwiktionary | 7,062,584 | `pagesincategory` 0.3%, `inputbox` <0.1%, `math` <0.1%, `hiero` <0.1%, `disambiguation` <0.1% |
 | enwiktionary | 10,486,259 | `formatdate` 15%, `syntaxhighlight` 4.5%, `source` 0.2%, `lsth` 0.2%, `categorytree` 0.2% |
 | ukwikisource | 397,513 | `protectionlevel` 90%, `pages` 35%, `section` 34%, `poem` 2.6%, `disambiguation` 0.7% |
@@ -668,7 +665,7 @@ On the Ukrainian wiki:
 | Addresses and links | 69 | 100 % | 99 % of 78 pages | 1 % | 86 % | 57 % | 14 % | 20 % | not run yet |
 | Titles and namespaces | 182 | 100 % | 100 % of 168 pages | 46 % | 92 % | 66 % | 64 % | 28 % | not run yet |
 | Languages | 388 | 100 % | 100 % of 46 pages | 23 % | 89 % | 43 % | 21 % | 30 % | not run yet |
-| The page and its revision | 25 | 100 % | 93 % of 56 pages | 20 % | 44 % | 20 % | 20 % | 12 % | not run yet |
+| The page and its revision | 25 | 100 % | 93 % of 56 pages | 20 % | 48 % | 20 % | 20 % | 12 % | not run yet |
 | Dates and times | 151 | 100 % | 100 % of 129 pages | 38 % | 95 % | 64 % | 46 % | 19 % | not run yet |
 | The wiki | 21 | 100 % | 100 % of 35 pages | 0 % | 19 % | 19 % | 0 % | 0 % | not run yet |
 | Conditions and calculation | 80 | 100 % | 100 % of 19 pages | 46 % | 100 % | 68 % | 61 % | 46 % | not run yet |
@@ -843,7 +840,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `categorysort` | uk | 3 | no, says so | no, says so | no, says so | no, says so | no |
 | `contentmodel` | uk | 3 | no, says so | no, says so | no, says so | partly 2/3 | no, says so |
 | `pageid` | uk | 3 | no | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
-| `pagesize` | uk | 3 | no | no, says so | no, says so | no (2/3 right, only 0 or nothing) | partly 1/3 |
+| `pagesize` | uk | 3 | no | yes | no, says so | no (2/3 right, only 0 or nothing) | partly 1/3 |
 | `protectionexpiry` | uk | 3 | no | no, says so | no, says so | no, says so | no, says so |
 | `protectionlevel` | uk | 3 | no | no, says so | no (2/3 right, only 0 or nothing) | no, says so | no (1/3 right, only 0 or nothing) |
 | `revisionday` | uk | 3 | partly 1/3 | no, says so | no, says so | no (1/3 right, only 0 or nothing) | no, says so |
@@ -851,7 +848,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `revisionid` | uk | 4 | no | no, says so (3/4 right, only 0 or nothing) | no, says so | yes, only 0 or nothing | no |
 | `revisionmonth` | uk | 3 | partly 1/3 | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
 | `revisionmonth1` | uk | 3 | partly 1/3 | no, says so | no, says so | no (1/3 right, only 0 or nothing) | no |
-| `revisionsize` | uk | 5 | no, says so | no, says so | no, says so | yes, only 0 or nothing | no |
+| `revisionsize` | uk | 5 | no, says so | yes, only 0 or nothing | no, says so | yes, only 0 or nothing | no |
 | `revisiontimestamp` | uk | 3 | no | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
 | `revisionuser` | uk | 3 | yes, only 0 or nothing | no, says so | no, says so | yes, only 0 or nothing | no |
 | `revisionyear` | uk | 3 | partly 1/3 | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
@@ -1046,9 +1043,9 @@ The states of mediawiki4s:
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 102 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| yes | 105 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
 | partly n/m | 22 | n of m answers are |
-| no | 53 | none is |
+| no | 50 | none is |
 | no, says so | 44 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
 | not measured | 8 | no judge and it tells nothing, or fewer than 3 cases |
 
@@ -1072,7 +1069,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `gallery` | 33 | 5.7% (23,290, hewiki) | judge | same | yes |
 | `graph` | 33 | 5.8% (1,731, crhwiki) | lacks it | lacks it | no, says so |
 | `hiero` | 33 | 0.5% (864, thwiki) | lacks it | lacks it | no, says so |
-| `imagemap` | 33 | 67% (20,024, crhwiki) | judge | same text 3/3 | no |
+| `imagemap` | 33 | 67% (20,024, crhwiki) | judge | same text 3/3 | yes |
 | `indicator` | 33 | >99.9% (34,967, enwikivoyage) | judge | same text 1/3 | partly 102/104, **silent** |
 | `inputbox` | 33 | 3.0% (691, bnwikisource) | judge | same | no |
 | `langconvert` | 33 | – | judge | same | no |
@@ -1262,7 +1259,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `defaultsort` | 33 | >99.9% (10,486,159, enwiktionary) | judge | differs 1/3 | yes |
 | `displaytitle` | 33 | >99.9% (10,483,094, enwiktionary) | judge | same | yes |
 | `pageid` | 33 | 0.8% (24,124, dewiki) | judge | same | no |
-| `pagesize` | 33 | 29% (456,270, zhwiki) | judge | same | no |
+| `pagesize` | 33 | 29% (456,270, zhwiki) | judge | same | yes |
 | `pendingchangelevel` | 4 | <0.1% (60, hiwiki) | lacks it | lacks it | no, says so |
 | `protectionexpiry` | 33 | 0.9% (13,932, jawiki) | judge | same | no |
 | `protectionlevel` | 33 | 90% (356,062, ukwikisource) | judge | same | no |
@@ -1271,7 +1268,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `revisionid` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 3/4 |
 | `revisionmonth` | 33 | 13% (39,333, dewikisource) | judge | same | no |
 | `revisionmonth1` | 33 | <0.1% (5, dewikisource) | judge | same | no |
-| `revisionsize` | 33 | 67% (20,007, crhwiki) | judge | differs 3/5 | no |
+| `revisionsize` | 33 | 67% (20,007, crhwiki) | judge | differs 3/5 | yes |
 | `revisiontimestamp` | 33 | 0.8% (3,370, hewiki) | judge | same | no |
 | `revisionuser` | 33 | 0.2% (308, bnwiki) | judge | same | no |
 | `revisionyear` | 33 | 13% (39,338, dewikisource) | judge | same | no |
