@@ -209,6 +209,64 @@ object RandomPages:
     pages(seed, count, WithIndicators, Pieces ++ ofIndicators ++ OfFootnotes ++ OfPictures)
       .map(_.copy(files = Files))
 
+  /** Pages of which most pieces are image maps and what stands in them. */
+  def imageMaps(seed: Long, count: Int): Vector[PageCase] =
+    val ofMaps = Vector.fill(4)(OfImageMaps).flatten
+    pages(seed, count, WithFootnotes, Pieces ++ ofMaps ++ OfFootnotes ++ OfPictures)
+      .map(_.copy(files = Files))
+
+  private val OfImageMaps: Vector[String] =
+    val firsts =
+      for
+        name <- Vector("Example.jpg", "Small.jpg", "Flag.svg", "Tall.png", "Missing.jpg")
+        options <- Vector(
+          "",
+          "|300px",
+          "|thumb|a [[Є]] b",
+          "|frame|''a'' [[Немає|<b>b</b>]]",
+          "|50px|none|alt=a",
+          "|frameless|a<ref>b</ref>&quot;",
+          "|міні|ліворуч|[https://a.example c]",
+          "|link=Є|a &lt; b",
+          "|thumb=Small.jpg|a\u0338"
+        )
+      yield s"\nФайл:$name$options\n"
+    val links = Vector(
+      "[[Є]]",
+      "[[Немає|a \"b\" <i>]]",
+      "[https://a.example/?a=1&b c d]",
+      "[//a.example]",
+      "[[de:a|b]]",
+      "[[#a b|]]",
+      "[[Файл:Example.jpg]]",
+      "[[Категорія:Є|c]]",
+      "[[Спеціальна:Версія]]",
+      "[[Медіа:Small.jpg|&quot;d&quot;]]"
+    )
+    val shapes = Vector(
+      "default",
+      "rect 0 0 100 50",
+      "rect 10.5 1e2 20 1",
+      "circle 50 50 9.5",
+      "poly 1 2 3 4 5 6",
+      "poly 1 -2 3 4"
+    )
+    val corners = Vector("desc none", "desc top-left", "desc внизу ліворуч", "# a", "")
+    val good = links
+      .zip(Iterator.continually(corners).flatten)
+      .flatMap((link, corner) => shapes.map(shape => s"\n$shape $link\n$corner\n"))
+    // One of these in a tag, and there is only its message.
+    val bad = Vector("[javascript:a b]", "rect 0 0 9 9 [[a|b", "poly 1 2 3 [[Є]]", "desc a")
+      ++ Vector("oval 1 2 [[Є]]", "rect 1 2 3 -4 [[Є]]", "circle 1 2 [[Є]]", "default [[<]]")
+    val several = good.zip(good.drop(shapes.size + 1)).map((one, other) => s"$one$other") ++
+      good ++ bad.map(line => s"\n$line\n")
+    val whole = several
+      .zip(Iterator.continually(firsts).flatten)
+      .map((links, first) => s"<imagemap>$first$links</imagemap>")
+    whole ++ whole ++ good.take(shapes.size * 2) ++ firsts ++
+      Vector.fill(6)(Vector("<imagemap>", "</imagemap>")).flatten ++
+      Vector("<imagemap/>", "{{#tag:imagemap|", "}}", "{{#tag:imagemap|{{{1}}}}}")
+
   private val WithIndicators = WithFootnotes
     ++ Vector(
       "Шаблон:Beside" -> "<indicator name=\"{{{2|a}}}\">{{{1|b}}}</indicator>",
