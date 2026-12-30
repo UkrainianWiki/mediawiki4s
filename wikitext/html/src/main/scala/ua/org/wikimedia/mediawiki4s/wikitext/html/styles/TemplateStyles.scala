@@ -110,11 +110,14 @@ private[html] object TemplateStyles:
     /** Nothing, since the source does not know the page. */
     case NotKnown(title: PageTitle)
 
-  /** `html`, whose tags are repaired, with a link in place of each style that stands before it
-    * (`DeduplicateStylesText`).
+  /** `texts`, whose tags are repaired, with a link in place of each style that stands before it, in
+    * the same text or in one before (`DeduplicateStylesText`).
     */
-  def withoutRepeated(html: String): String =
+  def withoutRepeated(texts: Vector[String]): Vector[String] =
     val seen = mutable.HashSet.empty[String]
+    texts.map(withoutRepeated(_, seen))
+
+  private def withoutRepeated(html: String, seen: mutable.HashSet[String]): String =
     val out = StringBuilder()
     @tailrec def from(at: Int): String =
       val start = html.indexOf(Opening, at)

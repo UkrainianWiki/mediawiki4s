@@ -1,16 +1,16 @@
 # Written by `sbt generateModules`: GitHub collapses their diffs in a review, and the CI job
 # `generated` checks them against the snapshots. The snapshots are not marked: their diff is read.
-core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
-core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
-ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
-ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
-ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
-ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
-ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
-ext-wikisource/src/test/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
+api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
+api/core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
+api/ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
+api/ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
+api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+api/ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+api/ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
+api/ext-wikisource/src/test/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
 dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables/** linguist-generated
-apidocs/src/main/resources/**/docs.json linguist-generated
-apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguist-generated
+api/apidocs/src/main/resources/**/docs.json linguist-generated
+api/apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguist-generated
 
 # Written by `scripts/wikitext-truth.sh` and `scripts/lua-truth.sh` alone: what MediaWiki gives.
 wikitext/core/src/test/resources/trees/** linguist-generated

@@ -14,70 +14,70 @@ Reachable: every module of the set can be called through `wiki.request`. With ge
 
 | Module | Tier | Binding |
 |---|---|---|
-| `block` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Block.scala` |
-| `compare` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Compare.scala` |
-| `delete` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Delete.scala` |
-| `edit` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Edit.scala` |
-| `expandtemplates` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/ExpandTemplates.scala` |
-| `move` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Move.scala` |
-| `paraminfo` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/ParamInfo.scala` |
-| `parse` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Parse.scala` |
-| `protect` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Protect.scala` |
-| `purge` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Purge.scala` |
-| `query+alldeletedrevisions` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllDeletedRevisions.scala` |
-| `query+allpages` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllPages.scala` |
-| `query+allredirects` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllRedirects.scala` |
-| `query+allrevisions` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllRevisions.scala` |
-| `query+allusers` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllUsers.scala` |
-| `query+backlinks` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Backlinks.scala` |
-| `query+categories` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Categories.scala` |
-| `query+categoryinfo` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/CategoryInfo.scala` |
-| `query+categorymembers` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/CategoryMembers.scala` |
-| `query+embeddedin` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/EmbeddedIn.scala` |
-| `query+filerepoinfo` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/FileRepoInfo.scala` |
-| `query+imageinfo` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/ImageInfo.scala` |
-| `query+images` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Images.scala` |
-| `query+info` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Info.scala` |
-| `query+langlinks` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/LangLinks.scala` |
-| `query+links` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Links.scala` |
-| `query+logevents` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/LogEvents.scala` |
-| `query+recentchanges` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/RecentChanges.scala` |
-| `query+redirects` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Redirects.scala` |
-| `query+revisions` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Revisions.scala` |
-| `query+search` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Search.scala` |
-| `query+siteinfo` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/SiteInfo.scala` |
-| `query+templates` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Templates.scala` |
-| `query+usercontribs` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/UserContribs.scala` |
-| `query+userinfo` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/UserInfo.scala` |
-| `query+users` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Users.scala` |
-| `revisiondelete` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/RevisionDelete.scala` |
-| `undelete` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Undelete.scala` |
-| `upload` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Upload.scala` |
+| `block` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Block.scala` |
+| `compare` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Compare.scala` |
+| `delete` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Delete.scala` |
+| `edit` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Edit.scala` |
+| `expandtemplates` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/ExpandTemplates.scala` |
+| `move` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Move.scala` |
+| `paraminfo` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/ParamInfo.scala` |
+| `parse` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Parse.scala` |
+| `protect` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Protect.scala` |
+| `purge` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Purge.scala` |
+| `query+alldeletedrevisions` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllDeletedRevisions.scala` |
+| `query+allpages` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllPages.scala` |
+| `query+allredirects` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllRedirects.scala` |
+| `query+allrevisions` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllRevisions.scala` |
+| `query+allusers` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllUsers.scala` |
+| `query+backlinks` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Backlinks.scala` |
+| `query+categories` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Categories.scala` |
+| `query+categoryinfo` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/CategoryInfo.scala` |
+| `query+categorymembers` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/CategoryMembers.scala` |
+| `query+embeddedin` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/EmbeddedIn.scala` |
+| `query+filerepoinfo` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/FileRepoInfo.scala` |
+| `query+imageinfo` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/ImageInfo.scala` |
+| `query+images` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Images.scala` |
+| `query+info` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Info.scala` |
+| `query+langlinks` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/LangLinks.scala` |
+| `query+links` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Links.scala` |
+| `query+logevents` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/LogEvents.scala` |
+| `query+recentchanges` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/RecentChanges.scala` |
+| `query+redirects` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Redirects.scala` |
+| `query+revisions` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Revisions.scala` |
+| `query+search` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Search.scala` |
+| `query+siteinfo` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/SiteInfo.scala` |
+| `query+templates` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Templates.scala` |
+| `query+usercontribs` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/UserContribs.scala` |
+| `query+userinfo` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/UserInfo.scala` |
+| `query+users` | selected | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Users.scala` |
+| `revisiondelete` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/RevisionDelete.scala` |
+| `undelete` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Undelete.scala` |
+| `upload` | fixed | `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Upload.scala` |
 
 ## wikibase
 
 | Module | Tier | Binding |
 |---|---|---|
-| `query+wbentityusage` | fixed | `ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbEntityUsage.scala` |
-| `wbgetentities` | selected | `ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbGetEntities.scala` |
-| `wbsearchentities` | fixed | `ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbSearchEntities.scala` |
+| `query+wbentityusage` | fixed | `api/ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbEntityUsage.scala` |
+| `wbgetentities` | selected | `api/ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbGetEntities.scala` |
+| `wbsearchentities` | fixed | `api/ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/WbSearchEntities.scala` |
 
 ## wikimedia
 
 | Module | Tier | Binding |
 |---|---|---|
-| `query+abuselog` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/AbuseLog.scala` |
-| `query+extracts` | fixed | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/Extracts.scala` |
-| `query+globalusage` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/GlobalUsage.scala` |
-| `query+globaluserinfo` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/GlobalUserInfo.scala` |
-| `query+pageimages` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/PageImages.scala` |
-| `setglobalaccountstatus` | fixed | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SetGlobalAccountStatus.scala` |
-| `sitematrix` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SiteMatrix.scala` |
+| `query+abuselog` | selected | `api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/AbuseLog.scala` |
+| `query+extracts` | fixed | `api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/Extracts.scala` |
+| `query+globalusage` | selected | `api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/GlobalUsage.scala` |
+| `query+globaluserinfo` | selected | `api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/GlobalUserInfo.scala` |
+| `query+pageimages` | selected | `api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/PageImages.scala` |
+| `setglobalaccountstatus` | fixed | `api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SetGlobalAccountStatus.scala` |
+| `sitematrix` | selected | `api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SiteMatrix.scala` |
 
 ## wikisource
 
 | Module | Tier | Binding |
 |---|---|---|
-| `query+proofread` | fixed | `ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/Proofread.scala` |
-| `query+proofreadinfo` | fixed | `ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/ProofreadInfo.scala` |
-| `query+proofreadpagesinindex` | selected | `ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/ProofreadPagesInIndex.scala` |
+| `query+proofread` | fixed | `api/ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/Proofread.scala` |
+| `query+proofreadinfo` | fixed | `api/ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/ProofreadInfo.scala` |
+| `query+proofreadpagesinindex` | selected | `api/ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/ProofreadPagesInIndex.scala` |

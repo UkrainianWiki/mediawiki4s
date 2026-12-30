@@ -106,6 +106,10 @@ final class Expansion private[expand] (
       * and only those that a title may have.
       */
     val displayTitle: Option[String],
+    /** The places that the page tells of (`{{#coordinates:}}`): the primary one, then the others in
+      * the order of the page.
+      */
+    val coordinates: Vector[Coordinates],
     /** The page's outermost calls, in its order. */
     val pieces: Vector[Piece],
     /** What the marks in [[marked]] stand for. */

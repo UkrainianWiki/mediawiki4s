@@ -186,6 +186,16 @@ class ServerSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "not hold up the bot's own threads with requests whose rest never comes" in {
+    serving { (server, _) =>
+      val (host, port) = (server.address.getHost, server.address.getPort)
+      val head = s"POST ${server.address.getPath}echo HTTP/1.1\r\nHost: $host:$port\r\n"
+      withClue("in the head: ")(StalledClients.leaveRunning(host, port, head) shouldBe true)
+      val body = s"${head}Content-Length: 10\r\n\r\n12345"
+      withClue("in the body: ")(StalledClients.leaveRunning(host, port, body) shouldBe true)
+    }
+  }
+
   it should "free the port when stopped" in {
     val server = Server.start(routes, _ => ())
     server.stop()
