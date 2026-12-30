@@ -117,7 +117,7 @@ What each row holds:
 | dates | [yes](#dates-and-times) | [yes](#dates-and-times) | [partly, 17 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 31 of 33 (1 in part)](#expansion-dates-and-times) | [partly, 24 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 22 of 33 (1 in part)](#expansion-dates-and-times) | [partly, 0 of 33 (18 in part)](#expansion-dates-and-times) |
 | conditions and calculation | [yes](#conditions-and-calculation) | [yes](#conditions-and-calculation) | [partly, 0 of 7 (6 in part)](#expansion-conditions-and-calculation) | [yes](#expansion-conditions-and-calculation) | [partly, 1 of 7 (6 in part)](#expansion-conditions-and-calculation) | [partly, 0 of 7 (7 in part)](#expansion-conditions-and-calculation) | [partly, 0 of 7 (6 in part)](#expansion-conditions-and-calculation) |
 | text functions | [yes](#text) | [yes](#text) | [partly, 1 of 12 (8 in part, 1 not measured)](#expansion-text) | [partly, 10 of 12 (1 not measured)](#expansion-text) | [partly, 4 of 12 (6 in part, 1 not measured)](#expansion-text) | [partly, 4 of 12 (7 in part, 1 not measured)](#expansion-text) | [partly, 0 of 12 (10 in part, 1 not measured)](#expansion-text) |
-| variables of page and wiki | [yes (5 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 0 of 67 (26 in part, 7 not measured)](#expansion-addresses-and-links) | [partly, 23 of 74 (14 in part)](#expansion-titles-and-namespaces) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 61 (22 in part, 13 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) |
+| variables of page and wiki | [yes (4 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 0 of 67 (26 in part, 7 not measured)](#expansion-addresses-and-links) | [partly, 24 of 74 (14 in part)](#expansion-titles-and-namespaces) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 61 (22 in part, 13 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) |
 
 What each row holds:
 
@@ -281,7 +281,7 @@ What each row holds:
 
 ### The pages of our tests
 
-The tests of mediawiki4s have 8033 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 4805 do. The 3228 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 8044 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 4814 do. The 3230 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -435,7 +435,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `numberofadmins` | function or variable | <0.1% (3, bnwiki) | – | – | – | 10 | no | `NoFunction:numberofadmins`, `NoVariable:numberofadmins` |
 | `numberofedits` | function or variable | <0.1% (2, bnwiki) | – | – | – | 8 | no | `NoFunction:numberofedits`, `NoVariable:numberofedits` |
 | `special` | function or variable | <0.1% (8, zhwiki) | <0.1% (65, enwiktionary) | – | – | 2 | no | `NoFunction:special` |
-| `noexternallanglinks` | function or variable | <0.1% (9, jawiki) | – | – | – | 7 | no, says so | `NoVariable:noexternallanglinks` |
 | `currentversion` | function or variable | <0.1% (1, bnwiki) | – | – | – | 3 | no | `NoVariable:currentversion` |
 | `uic` | function or variable | <0.1% (1, hewiki) | – | – | – | 2 | no, says so | `NoFunction:uic` |
 | `dynamicpagelist` | tag | – | – | <0.1% (1, enwikisource) | – | 1 | no, says so | `NoTag:dynamicpagelist` |
@@ -482,7 +481,7 @@ So for a switch the count is near the truth, and for a function in a template it
 | `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 920/938, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
 | `revisionid` | function or variable | 99.8% (7,260,347, enwiki) | 100% (10,486,259, enwiktionary) | 95% (89,095, arwikisource) | 84% (29,467, enwikivoyage) | 25 | partly 3/4 | `NoVariable:revisionid` |
 | `pagename` | function or variable | >99.9% (711,668, srwiki) | >99.9% (1,277,125, dewiktionary) | 91% (363,701, ukwikisource) | 94% (32,795, enwikivoyage) | 30 | partly 22/23, **silent** | – |
-| `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 31/32 | `MessageNotKnown:немає_такого` |
+| `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 36/37 | `MessageNotKnown:немає_такого` |
 | `mw.wikibase` | Lua library | 99.4% (7,231,437, enwiki) | >99.9% (1,276,778, dewiktionary) | 99.9% (703,657, enwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 543/545, **silent** | – |
 | `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
 | `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | partly 102/104, **silent** | – |
@@ -1020,10 +1019,10 @@ The states of mediawiki4s:
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 110 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| yes | 111 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
 | partly n/m | 22 | n of m answers are |
 | no | 52 | none is |
-| no, says so | 38 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
+| no, says so | 37 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
 | not measured | 7 | no judge and it tells nothing, or fewer than 3 cases |
 
 **Silent** is an answer that is not MediaWiki's while mediawiki4s tells no problem. All others that differ are told (`Problem`), so a caller knows of them.
@@ -1132,7 +1131,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `interwikilink` | 33 | <0.1% (839, dewiki) | judge | same | no |
 | `localurl` | 33 | 23% (72,937, dewikisource) | judge | same | yes |
 | `localurle` | 33 | <0.1% (8, bnwiki) | judge | same | yes |
-| `noexternallanglinks` | 33 | <0.1% (9, jawiki) | lacks it | lacks it | no, says so |
+| `noexternallanglinks` | 33 | <0.1% (9, jawiki) | judge | not measured | yes |
 | `scriptpath` | 33 | <0.1% (80, jawiki) | judge | same | yes |
 | `server` | 33 | 23% (72,937, dewikisource) | judge | differs 1/5 | yes |
 | `servername` | 33 | 6.4% (26,272, hewiki) | judge | same | yes |
@@ -1178,7 +1177,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `formatnum` | 33 | 96% (1,075,819, fawiki) | judge | same | yes |
 | `gender` | 33 | <0.1% (966, ukwiki) | judge | same | partly 40/72 |
 | `grammar` | 33 | 1.0% (2,648, hewikisource) | judge | same | yes |
-| `int` | 33 | >99.9% (846,716, plwiktionary) | judge | same | partly 31/32 |
+| `int` | 33 | >99.9% (846,716, plwiktionary) | judge | same | partly 36/37 |
 | `isin` | 1 | 93% (32,674, enwikivoyage) | judge | not measured | yes |
 | `language` | 33 | 44% (595,207, arwiki) | judge | same | yes |
 | `numberofwikis` | 33 | – | lacks it | lacks it | no, says so |

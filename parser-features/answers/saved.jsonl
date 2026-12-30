@@ -60,9 +60,10 @@
 {"from":"silent functions","kind":"call","name":"assessment","same":11,"told":0,"silent":[],"problems":[]}
 {"from":"silent functions","kind":"call","name":"insider","same":11,"told":0,"silent":[],"problems":[]}
 {"from":"silent functions","kind":"call","name":"isin","same":12,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"noexternallanglinks","same":4,"told":0,"silent":[],"problems":[]}
 {"from":"silent functions","kind":"call","name":"related","same":11,"told":0,"silent":[],"problems":[]}
 {"from":"silent functions","kind":"call","name":"shortdesc","same":11,"told":0,"silent":[],"problems":[]}
-{"from":"messages","kind":"call","name":"int","same":25,"told":0,"silent":[],"problems":[]}
+{"from":"messages","kind":"call","name":"int","same":30,"told":0,"silent":[],"problems":[]}
 {"from":"modules","kind":"call","name":"invoke","same":828,"told":16,"silent":["table-of-commons-88","table-of-commons-89"],"problems":["MessageNotKnown:x{{C}}","MessageNotKnown:zz-nothing","NoLanguage:en","NoLuaFunction:mw.language:formatDuration","NoLuaFunction:mw.title.new(id)","SpecialPage:Нема"]}
 {"from":"messages of modules","kind":"call","name":"invoke","same":46,"told":0,"silent":[],"problems":[]}
 {"from":"pages of data","kind":"call","name":"invoke","same":21,"told":0,"silent":[],"problems":[]}

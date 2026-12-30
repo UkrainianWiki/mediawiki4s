@@ -365,7 +365,7 @@
 {"id":"call-namespacenumber-4","same":true,"problems":[]}
 {"id":"call-namespacenumber-5","same":true,"problems":[]}
 {"id":"call-namespacenumber-6","same":true,"problems":[]}
-{"id":"call-noexternallanglinks-1","problems":["NoVariable:noexternallanglinks"]}
+{"id":"call-noexternallanglinks-1","problems":[]}
 {"id":"call-nse-1","same":true,"problems":[]}
 {"id":"call-nse-2","same":true,"problems":[]}
 {"id":"call-nse-3","same":true,"problems":[]}
