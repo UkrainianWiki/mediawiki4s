@@ -825,6 +825,7 @@ export const notReadReasons = [
   'no-table',
   'several-tables',
   'wide-table',
+  'unknown-cells',
   'loose-text',
   'no-column',
   'large-sheet',
