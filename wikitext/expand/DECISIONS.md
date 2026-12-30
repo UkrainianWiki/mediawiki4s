@@ -144,6 +144,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - **`PageSource.protections` tells them**, asked once for each page, there or not, and only when a call needs it. One that the source does not know about leaves the call as it is written, with the
   problem `PageNotKnown`. The first question about a page is one of the page's expensive ones, and each question about what is no page of the wiki; past the limit the answer is empty.
+  `{{PROTECTIONLEVEL:}}` of an action that is not done with such a page (`upload` of one that is no file) does not make the next question free, as in MediaWiki.
 - **A protection that has ended is none.** One that has an end makes the page depend on the time (`Used.readsTime`); `Used.guarded` has the pages asked about.
 - **The actions are MediaWiki's own**: `edit` and `move` of a page that is there, `upload` of a file, `create` of a page that is not. A wiki may have more (`$wgRestrictionTypes`): of such one without
   a protection `{{PROTECTIONEXPIRY:}}` is empty, where MediaWiki says `infinity`.

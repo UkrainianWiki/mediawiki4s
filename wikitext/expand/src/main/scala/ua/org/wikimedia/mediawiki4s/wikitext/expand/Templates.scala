@@ -59,6 +59,9 @@ private[expand] final class Templates(
   private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
   private val missingTables = mutable.Set.empty[TitleText]
   private val entities = mutable.Set.empty[EntityUse]
+
+  /** Those of [[guarded]] about which another question does not count. */
+  private val protectionRead = mutable.Set.empty[PageTitle]
   // scalafix:off DisableSyntax.var
   private var readsItself = false
   private var counted: Option[Option[WikiNumbers]] = None
@@ -221,7 +224,10 @@ private[expand] final class Templates(
     )
 
   /** Whether [[protections]] of `title` are known. */
-  def isProtectionRead(title: Title): Boolean = guarded.contains(titles.pageTitle(title))
+  def isProtectionRead(title: Title): Boolean = protectionRead(titles.pageTitle(title))
+
+  /** Keeps that MediaWiki would have read it by now. */
+  def readProtection(title: Title): Unit = protectionRead += titles.pageTitle(title)
 
   /** The protections of `title`, which may be no page that is there. */
   def protections(title: Title): Vector[OwnProtection] =

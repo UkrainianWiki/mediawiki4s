@@ -28,6 +28,10 @@ private[expand] final class Protection(
     else if isThere then OfPages ++ Option.when(title.ns == Namespace.File)(Upload)
     else Vector(Create)
 
+  /** Whether `action` is done with such a page, or the wiki protects this one from it. */
+  def has(action: String): Boolean =
+    own.exists(_.action == action) || actions.contains(action)
+
   /** Who may still do `action`, empty when everybody may. */
   def levels(action: String): Vector[String] =
     own.filter(_.action == action).lastOption.toVector.flatMap(_.level.trim.split(','))
@@ -60,25 +64,32 @@ private[expand] object Protection:
     DateTimeFormatter.ofPattern("uuuuMMddHHmmss", Locale.ROOT).withZone(ZoneOffset.UTC)
 
   val ById: Map[String, PlainCall => Result] = Map(
-    "protectionlevel" -> (call => shown(call)(_.levels(_).mkString(","))),
-    "protectionexpiry" -> (call => shown(call)(_.expiry(_).getOrElse("")))
+    "protectionlevel" -> (call => shown(call, _.has(actionOf(call)))(_.levels(_).mkString(","))),
+    "protectionexpiry" -> (call => shown(call, _ => true)(_.expiry(_).getOrElse("")))
   )
 
-  private def shown(call: PlainCall)(tell: (Protection, String) => String): Result =
+  private def shown(call: PlainCall, reads: Protection => Boolean)(
+      tell: (Protection, String) => String
+  ): Result =
     val run = call.run
     val title = run.titles.read(call(1)).getOrElse(run.page)
-    val action = call.first.toLowerCase(Locale.ROOT)
-    Result.Text(of(run, title).fold("")(tell(_, action)))
+    Result.Text(of(run, title, reads).fold("")(tell(_, actionOf(call))))
+
+  private def actionOf(call: PlainCall): String = call.first.toLowerCase(Locale.ROOT)
 
   /** That of `title`; `None` when the page may ask no more. The first question about a page counts,
-    * and each about what is no page.
+    * and each about what is no page. So does each before one that `reads` it: MediaWiki does not
+    * look for the levels of an action that is not done with such a page.
     */
-  def of(run: Run, title: Title): Option[Protection] =
+  def of(run: Run, title: Title, reads: Protection => Boolean = _ => true): Option[Protection] =
     val isPage = mayHaveOne(title)
     Option.when(isPage && run.pages.isProtectionRead(title) || run.mayAsk()):
       val own = if isPage then run.pages.protections(title) else Vector.empty
       val (inForce, ended) = own.partition(isInForce(run, _))
-      Protection(title, inForce, ended.nonEmpty, run.isPage(title.copy(fragment = None)))
+      val found =
+        Protection(title, inForce, ended.nonEmpty, run.isPage(title.copy(fragment = None)))
+      if isPage && reads(found) then run.pages.readProtection(title)
+      found
 
   /** Whether the time has to be known for it: only one with an end makes the page depend on it. */
   private def isInForce(run: Run, one: OwnProtection): Boolean =
