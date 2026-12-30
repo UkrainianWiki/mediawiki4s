@@ -15,6 +15,7 @@ apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/** linguis
 # Written by `scripts/wikitext-truth.sh` and `scripts/lua-truth.sh` alone: what MediaWiki gives.
 wikitext/core/src/test/resources/trees/** linguist-generated
 wikitext/expand/src/test/resources/expansions/mediawiki-*.jsonl linguist-generated
+wikitext/expand/src/main/resources/**/languages/rules.tsv linguist-generated
 wikitext/lua/src/test/resources/lua/lua-*.jsonl linguist-generated
 wikitext/lua/src/main/resources/**/languages/languages.tsv linguist-generated
 

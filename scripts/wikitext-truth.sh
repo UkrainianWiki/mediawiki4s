@@ -97,6 +97,8 @@
 #                                 mediawiki4s-wikitext-html (StyleGrammar.php)
 #   save-numbers {out.tsv}        writes the table of digits of mediawiki4s-wikitext-html: those of each
 #                                 language that does not number as English (Numbers.php)
+#   save-language-rules {out.tsv}  writes the rules of numbers, words and dates of each language, for
+#                                 mediawiki4s-wikitext-expand (LanguageRules.php)
 #   save-link-rules {out.jsonl}   writes the file of LinkRulesSpec: what each of MediaWiki's own languages takes
 #                                 into a link of the text beside it (LinkRules.php)
 # The texts are shared among 4 processes of the one container.
@@ -123,6 +125,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh save-wikidata {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save-languages {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-numbers {out.tsv}" >&2
+  echo "       scripts/wikitext-truth.sh save-language-rules {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-link-rules {out.jsonl}" >&2
   exit 2
 }
@@ -204,7 +207,7 @@ case "$COMMAND" in
     MORE="$PWD/wikitext/wikidata/src/test/resources/wikidata/cases.jsonl"
     readable "$MORE"
     ;;
-  save-languages | save-numbers | save-link-rules | save-style-grammar)
+  save-languages | save-numbers | save-language-rules | save-link-rules | save-style-grammar)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
     ;;
@@ -579,6 +582,16 @@ save_numbers() {
   echo "wikitext-truth: saved the digits of $(($(texts "$OUT") - 1)) languages to $OUT" >&2
 }
 
+save_language_rules() {
+  start
+  docker cp -q docker/wikitext/LanguageRules.php "$NAME:/tmp/LanguageRules.php" ||
+    fail "LanguageRules.php could not be copied into the container"
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php /tmp/LanguageRules.php > "$WORK/out" ||
+    fail "MediaWiki did not tell of the rules of its languages"
+  publish
+  echo "wikitext-truth: saved the rules of $(($(texts "$OUT") - 2)) languages to $OUT" >&2
+}
+
 save_style_grammar() {
   start
   docker cp -q docker/wikitext/StyleGrammar.php "$NAME:/tmp/StyleGrammar.php" ||
@@ -607,6 +620,7 @@ case "$COMMAND" in
   save-expansions | save-modules | save-wikidata) save_expansions ;;
   save-languages) save_languages ;;
   save-numbers) save_numbers ;;
+  save-language-rules) save_language_rules ;;
   save) save trees 3000 2000000 ;;
   save-transcluded) save transcluded 1000 1000000 marked ;;
   *) trees_or_links ;;

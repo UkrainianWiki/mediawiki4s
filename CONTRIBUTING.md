@@ -746,6 +746,13 @@ sbt "wikitextExpand/Test/runMain $E.CompareDates $PWD/target/php.jsonl $PWD/targ
 scripts/php-dates.sh zones                                     # writes the short names of zones that PHP knows to zones.tsv, which PhpZones reads
 ```
 
+The rules of numbers, plurals, dates and cases of every language are a table that MediaWiki writes, with its versions in the first line, never
+edited by hand:
+
+```bash
+scripts/wikitext-truth.sh save-language-rules wikitext/expand/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/expand/languages/rules.tsv
+```
+
 Pages that call modules are compared as the pages with templates are. A new case goes into
 `wikitext/lua/src/test/resources/modules/cases.jsonl` (made-up modules only). Scribunto is taken at one pinned commit, by
 `scripts/extension-source.sh`, both for the wiki that answers and for its Lua files in the module's resources, which are
