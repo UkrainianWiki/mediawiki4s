@@ -17,12 +17,9 @@ class DocumentsSpec extends AnyFlatSpec with Matchers:
   /** The largest size of a folder's `CLAUDE.md`, in bytes. */
   private val Default = 20_000
 
-  /** The files with another limit. A limit is only ever lowered; the two folders' entries go once
-    * their text is shortened.
-    */
+  /** The files with another limit. A limit is only ever lowered. */
   private val Limits: Map[String, Int] = Map(
-    "README.md" -> 15_000,
-    "api/core/CLAUDE.md" -> 52_000
+    "README.md" -> 15_000
   )
 
   private lazy val instructions: Vector[Path] =
