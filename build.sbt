@@ -526,7 +526,7 @@ lazy val apidocsGen = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// Unpublished: the snippets of the README and the migration guide, compiled and never run.
+// Unpublished: the snippets of the READMEs and the migration guide, compiled and never run.
 lazy val examples = project
   .in(file("examples"))
   .dependsOn(
@@ -560,7 +560,7 @@ lazy val examples = project
     name := "mediawiki4s-examples",
     publish / skip := true,
     Test / fork := true,
-    // DocSnippetsSpec reads README.md and docs/ from the repository root
+    // DocSnippetsSpec reads the READMEs and docs/ from the repository root
     Test / baseDirectory := (ThisBuild / baseDirectory).value,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )

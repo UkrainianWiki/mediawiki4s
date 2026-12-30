@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's quick start. Compiled, never run. */
+/** The quick start of the root's README. Compiled, never run. */
 object QuickStart:
 
   def run(): Unit =

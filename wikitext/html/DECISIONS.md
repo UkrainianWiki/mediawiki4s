@@ -1,7 +1,7 @@
 # Decisions and known gaps of `mediawiki4s-wikitext-html`
 
 What the module does where MediaWiki leaves a choice, where it does otherwise than MediaWiki 1.47, and what it does not have. A new decision or gap goes
-here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-wikitext-parser). The repair of badly nested tags and the filter of tags
+here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser). The repair of badly nested tags and the filter of tags
 are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../expand/DECISIONS.md#the-repair-of-badly-nested-tags-expandtidy).
 
 ## What a page comes with (`HtmlRenderer`)
@@ -93,6 +93,17 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
 - **A gallery whose `widths` no whole number of 64 bits holds** has the address for finer screens, which MediaWiki leaves out.
 
+## Image maps (`<imagemap>`)
+
+- **They are as ImageMap of MediaWiki 1.47 makes them**: the picture is made as any other (`Pictures`), its HTML is read into a tree and written again with what the extension adds. 300 saved cases and
+  3,000 random pages are the same to the byte.
+- **The first thing that is wrong ends the tag**, and its message stands there alone. The links and the footnotes of the picture's caption still count for the page, those of the parts do not.
+- **A file that the source does not know about** leaves the tag as it is written, with the problem `NoFile`. One that is missing, or that has no size, has MediaWiki's message.
+- **What a script does** (`ext.imagemap`: a map that follows a picture whose size the reader's window changes) is not in `Rendered`. The classes that it looks for are there.
+- **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
+- **The list of pictures that are not shown** is not read, as for other pictures.
+- **A tag in the caption that is not supported** (`<math>`) is shown as it is written, where MediaWiki has what the extension makes.
+
 ## Switches
 
 - **The switches of extensions** (`__DISAMBIG__`, `__NOTALK__`, `__EXPECTED_UNCONNECTED_PAGE__`) stay in the text, where a wiki with the extension takes them out, and no problem tells it. MediaWiki's own are taken out.
@@ -166,9 +177,9 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,755 of 2,181** that show a page of an English wiki, those of its extensions Cite and Kartographer with them. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,774 of 2,202** that show a page of an English wiki, those of its extensions Cite, Kartographer and ImageMap with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,626 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 58 a call that
+- **1,645 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 58 a call that
   needs the wiki and is told as a problem, 3 have settings of Wikivoyage's maps, one the list of a map's errors, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.

@@ -1,7 +1,7 @@
 # Decisions and known gaps of `mediawiki4s-wikitext-api`
 
 What the module does where MediaWiki leaves a choice, where its answers are other than those of MediaWiki 1.47, and what it does not have. A new decision or gap
-goes here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-wikitext-parser); each difference that a saved answer shows has a line
+goes here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser); each difference that a saved answer shows has a line
 in `src/test/resources/api/differs.tsv`.
 
 ## Requests

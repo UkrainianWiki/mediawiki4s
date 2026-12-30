@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's snippets of the wiki replicas and ToolsDB. Compiled, never run. */
+/** The snippets of `database/README.md`. Compiled, never run. */
 object ReplicaTables:
 
   def redirects(): Unit =

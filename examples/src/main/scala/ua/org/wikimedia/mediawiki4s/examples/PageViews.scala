@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's page views snippet. Compiled, never run. */
+/** The snippet of `dumps/pageviews/README.md`. Compiled, never run. */
 object PageViews:
 
   def year(): Unit =
