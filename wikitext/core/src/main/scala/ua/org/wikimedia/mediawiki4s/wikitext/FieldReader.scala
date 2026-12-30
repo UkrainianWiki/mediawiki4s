@@ -1,0 +1,73 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import scala.annotation.implicitNotFound
+import scala.util.matching.Regex
+
+/** Makes a field of type `A` from what the page has for it; [[Fields]] asks for one by the type of
+  * each field. There are readers of `String`, `Int`, `Long`, `BigDecimal`, [[TableCell]] and an
+  * `Option` of any type with a reader. One of your own is made of another:
+  * {{{
+  * given FieldReader[Year] = FieldReader.text.emap(text => Year.parse(text).toRight("not a year"))
+  * }}}
+  */
+@implicitNotFound("There is no FieldReader for ${A}, the type of a field.")
+trait FieldReader[A]:
+
+  /** The field, or why it cannot be read. `None` stands for what is absent, empty or only blanks.
+    */
+  def read(field: Option[FieldValue]): Either[String, A]
+
+  def map[B](change: A => B): FieldReader[B] = field => read(field).map(change)
+
+  /** As `map`, for a change that may fail with a reason. */
+  def emap[B](change: A => Either[String, B]): FieldReader[B] = field => read(field).flatMap(change)
+
+object FieldReader:
+
+  /** The text as it is, [[FieldValue.text]]. A cell without words that is not empty, as one with a
+    * picture only, is an error and not taken for an empty one: read it as a [[TableCell]].
+    */
+  val text: FieldReader[String] = ofValue: value =>
+    if value.cell.exists(_.words.isEmpty) then Left(NoWords) else Right(value.text)
+
+  given FieldReader[String] = text
+
+  /** A whole number: digits, with a sign or without. Blanks around it do not count, for a parameter
+    * without a name keeps them.
+    */
+  given FieldReader[Int] = number(Whole, "not a whole number")(_.toIntOption)
+
+  /** As for `Int`. */
+  given FieldReader[Long] = number(Whole, "not a whole number")(_.toLongOption)
+
+  /** A number: digits, with a sign or without, and a point between digits. `1 200`, `12,5` and
+    * `about 5` are none: only who asks knows what they mean on the page.
+    */
+  given FieldReader[BigDecimal] =
+    number(Decimal, "not a number")(digits => Some(BigDecimal(digits)))
+
+  /** The cell of a table's row, for its links and its source. */
+  given FieldReader[TableCell] = ofValue(_.cell.toRight("not a cell of a table"))
+
+  /** `None` for what is absent, empty or only blanks. A value that cannot be read is an error. */
+  given [A] => (reader: FieldReader[A]) => FieldReader[Option[A]] = field =>
+    if field.isEmpty then Right(None) else reader.read(field).map(Some(_))
+
+  private def ofValue[A](read: FieldValue => Either[String, A]): FieldReader[A] =
+    _.toRight("no value").flatMap(read)
+
+  /** `form` before `read`, which would take the digits of other scripts and exponents too. */
+  private def number[A](form: Regex, otherwise: String)(read: String => Option[A]): FieldReader[A] =
+    text.emap: written =>
+      val digits = Blanks.trimmed(written)
+      if !form.matches(digits) then Left(otherwise)
+      else if digits.length > MostDigits then Left("too long a number")
+      else read(digits).toRight("too large a number")
+
+  private val Whole = "[+-]?[0-9]+".r
+  private val Decimal = """[+-]?[0-9]+(?:\.[0-9]+)?""".r
+
+  /** Making a number takes the square of its length. */
+  private val MostDigits = 1000
+
+  private val NoWords = "no words in the cell, but a picture or something else"

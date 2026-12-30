@@ -1,0 +1,152 @@
+package ua.org.wikimedia.mediawiki4s.wikitext
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
+
+class FieldReaderSpec extends AnyFlatSpec with Matchers:
+
+  private def read[A](text: String)(using reader: FieldReader[A]): Either[String, A] =
+    reader.read(Some(FieldValue.of(text)))
+
+  private def absent[A](using reader: FieldReader[A]): Either[String, A] = reader.read(None)
+
+  /** The one cell of a table, which holds `text`. */
+  private def cell(text: String): TableCell =
+    val files = NamespaceInfo(Namespace.File, "File", None, NamespaceInfo.Case.FirstLetter)
+    val syntax = WikiSyntax.wikimedia(TitleCodec(Vector(files)))
+    val page = Wikitext.parse(s"{|\n| $text\n|}", syntax)
+    page.tables.head.rows.head.cells.head
+
+  "A whole number" should "be digits with a sign or without" in {
+    read[Int]("5") shouldBe Right(5)
+    read[Int]("+5") shouldBe Right(5)
+    read[Int]("-5") shouldBe Right(-5)
+    read[Int]("-0") shouldBe Right(0)
+    read[Int]("007") shouldBe Right(7)
+    read[Long]("99999999999") shouldBe Right(99999999999L)
+  }
+
+  it should "be nothing else" in {
+    for text <- Vector("1 200", "12,5", "12.5", "about 5", "٣", "1e9", "+", "- 5", "5.", "0x5") do
+      withClue(text) {
+        read[Int](text) shouldBe Left("not a whole number")
+        read[Long](text) shouldBe Left("not a whole number")
+      }
+  }
+
+  it should "be told when the type has no room for it" in {
+    read[Int]("2147483647") shouldBe Right(Int.MaxValue)
+    read[Int]("-2147483648") shouldBe Right(Int.MinValue)
+    read[Int]("99999999999") shouldBe Left("too large a number")
+    read[Long]("9223372036854775808") shouldBe Left("too large a number")
+  }
+
+  "A number" should "keep its digits after the point" in {
+    read[BigDecimal]("12.50").map(_.toString) shouldBe Right("12.50")
+    read[BigDecimal]("+0.5") shouldBe Right(BigDecimal("0.5"))
+    read[BigDecimal]("-12") shouldBe Right(BigDecimal(-12))
+    val long = "1." + "3" * 60
+    read[BigDecimal](long).map(_.toString) shouldBe Right(long)
+  }
+
+  it should "be nothing else" in {
+    val others =
+      Vector("1 200", "12,5", "about 5", "٣", "1e9", "1e1000000000", ".5", "5.", "1.2.3", "NaN")
+    for text <- others do withClue(text)(read[BigDecimal](text) shouldBe Left("not a number"))
+  }
+
+  it should "not be of any length" in {
+    read[BigDecimal]("1" * 1000).map(_.precision) shouldBe Right(1000)
+    read[BigDecimal]("1" * 1001) shouldBe Left("too long a number")
+    read[Int]("1" * 1001) shouldBe Left("too long a number")
+  }
+
+  it should "have no heed of blanks around it, as a parameter without a name keeps them" in {
+    read[Int](" 5\n") shouldBe Right(5)
+    read[BigDecimal](" 5.0 ") shouldBe Right(BigDecimal("5.0"))
+    read[Int]("\u00a05") shouldBe Left("not a whole number")
+  }
+
+  "What is absent" should "be told, but for an Option" in {
+    absent[String] shouldBe Left("no value")
+    absent[Int] shouldBe Left("no value")
+    absent[Long] shouldBe Left("no value")
+    absent[BigDecimal] shouldBe Left("no value")
+    absent[TableCell] shouldBe Left("no value")
+    absent[Option[String]] shouldBe Right(None)
+    absent[Option[TableCell]] shouldBe Right(None)
+  }
+
+  "An Option" should "be no way around a wrong value" in {
+    read[Option[Int]]("5") shouldBe Right(Some(5))
+    read[Option[Int]]("about 5") shouldBe Left("not a whole number")
+  }
+
+  "A reader of one's own" should "be made of another" in {
+    final case class Year(number: Int)
+    given FieldReader[Year] = FieldReader.text.emap: text =>
+      text.stripPrefix("in ").toIntOption.map(Year(_)).toRight("not a year")
+    read[Year]("in 1900") shouldBe Right(Year(1900))
+    read[Year]("long ago") shouldBe Left("not a year")
+    absent[Year] shouldBe Left("no value")
+    read[Option[Year]]("long ago") shouldBe Left("not a year")
+    read[String]("a")(using FieldReader.text.map(_ * 2)) shouldBe Right("aa")
+  }
+
+  "A cell" should "be of a table's row only" in {
+    read[TableCell]("a") shouldBe Left("not a cell of a table")
+    val one = cell("[[A|b]]")
+    val value = Some(FieldValue.of(one))
+    summon[FieldReader[TableCell]].read(value) shouldBe Right(one)
+    FieldReader.text.read(value) shouldBe Right("b")
+  }
+
+  it should "be told when it has no words but a picture" in {
+    val picture = Some(FieldValue.of(cell("[[File:Example.jpg]]")))
+    FieldReader.text.read(picture) shouldBe
+      Left("no words in the cell, but a picture or something else")
+    summon[FieldReader[Option[String]]].read(picture).isLeft shouldBe true
+    summon[FieldReader[Option[Int]]].read(picture).isLeft shouldBe true
+    summon[FieldReader[TableCell]].read(picture).isRight shouldBe true
+  }
+
+  "Names" should "be a field's own where none is told" in {
+    val names = FieldNames("id" -> "ID", "photo" -> "фото")
+    names.checked(Vector("id", "name", "photo")) shouldBe Map("id" -> "ID", "photo" -> "фото")
+    FieldNames.of(Map("id" -> "ID")).checked(Vector("id")) shouldBe Map("id" -> "ID")
+    FieldNames.Same.checked(Vector("id")) shouldBe Map.empty
+  }
+
+  they should "be refused when used, for a field told twice or one that is not there" in {
+    val twice = FieldNames("id" -> "ID", "id" -> "id")
+    (the[IllegalArgumentException] thrownBy {
+      twice.checked(Vector("id"))
+    }).getMessage should include("more than one name is given for the field: id")
+    val other = FieldNames("ID" -> "ID", "name" -> "назва")
+    (the[IllegalArgumentException] thrownBy {
+      other.checked(Vector("id", "name"))
+    }).getMessage should include("a name is given for what is no field: ID")
+  }
+
+  they should "let two fields read one parameter" in {
+    val names = FieldNames("a" -> "x", "b" -> "x")
+    names.checked(Vector("a", "b")) shouldBe Map("a" -> "x", "b" -> "x")
+  }
+
+  "Errors" should "have a line each" in {
+    val errors = FieldErrors(
+      Vector(
+        FieldError("назва", None, "no value"),
+        FieldError("площа", Some("12,5\nor more"), "not a number"),
+        FieldError("note", Some("a" * 200), "too long")
+      )
+    )
+    errors.message shouldBe
+      s"назва: no value\nплоща: not a number: 12,5 or more\nnote: too long: ${"a" * 100}…"
+  }
+
+  they should "not be none" in {
+    an[IllegalArgumentException] should be thrownBy FieldErrors(Vector.empty)
+  }
