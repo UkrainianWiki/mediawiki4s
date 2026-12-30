@@ -112,6 +112,54 @@ class FieldReaderSpec extends AnyFlatSpec with Matchers:
     summon[FieldReader[TableCell]].read(picture).isRight shouldBe true
   }
 
+  "A number in a cell" should "have its digits together in the source" in {
+    val reader = summon[FieldReader[Int]]
+    val decimal = summon[FieldReader[Option[BigDecimal]]]
+    val joined = Vector(
+      "10<sup>6</sup>",
+      "<s>12</s>15",
+      "<span style=\"display:none\">0005</span>5",
+      "5<ref>a note</ref>6",
+      "[[A|5]]6",
+      "[[1215|12]]15",
+      "[https://example.org/1215 12]15",
+      "1''2''",
+      "<nowiki>1</nowiki>2",
+      "1<poem>2</poem>",
+      "5[[File:Example.jpg]]6"
+    )
+    for text <- joined do
+      withClue(text) {
+        val value = FieldValue.of(cell(text))
+        value.text should fullyMatch regex "[0-9]+"
+        reader.read(Some(value)) shouldBe Left("a number with markup in it")
+        decimal.read(Some(value)) shouldBe Left("a number with markup in it")
+        value.told shouldBe text
+      }
+  }
+
+  it should "be read without the markup around it" in {
+    val whole = Vector(
+      "'''12'''",
+      "[[A|12]]",
+      "12<ref>a note</ref>",
+      "<b>12</b>",
+      "<small>''12''</small>",
+      "[https://example.org 12]",
+      "<nowiki>12</nowiki>",
+      "1<!-- a note -->2",
+      "&#49;2",
+      "[[File:Example.jpg]] 12",
+      "&nbsp;12<br>"
+    )
+    for text <- whole do
+      withClue(text) {
+        val value = Some(FieldValue.of(cell(text)))
+        summon[FieldReader[Int]].read(value) shouldBe Right(12)
+        summon[FieldReader[BigDecimal]].read(value) shouldBe Right(BigDecimal(12))
+      }
+  }
+
   "Names" should "be a field's own where none is told" in {
     val names = FieldNames("id" -> "ID", "photo" -> "фото")
     names.checked(Vector("id", "name", "photo")) shouldBe Vector(Some("ID"), None, Some("фото"))

@@ -6,14 +6,21 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 final class FieldValue private (source: Either[String, TableCell]):
 
   /** Of a parameter what [[TemplateCall.value]] gives, of a cell its [[TableCell.words]]. These are
-    * empty for a cell that has only a picture, a footnote or the like.
+    * empty for a cell that has only a picture, a footnote or the like, and join what stands on both
+    * sides of a tag: `10<sup>6</sup>` gives `106`. The readers of numbers refuse that.
     */
   def text: String = source.fold(identity, _.words)
 
   /** The cell, `None` for a parameter. */
   def cell: Option[TableCell] = source.toOption
 
-  /** What tells it to a person: the text, or the source of a cell without words. */
+  /** What an error shows of it: the text, or the source of a cell whose words do not say what the
+    * page has there.
+    */
+  private[wikitext] def told: String =
+    source.fold(identity, cell => if cell.isTogether then cell.words else cell.text)
+
+  /** The text, or the source of a cell without words. */
   private[wikitext] def shown: String =
     source.fold(identity, cell => if cell.words.isEmpty then cell.text else cell.words)
 

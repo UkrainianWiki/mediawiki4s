@@ -67,7 +67,7 @@ final class FieldPlan[A] @publicInBinary private[wikitext] (
       value: Option[FieldValue],
       reader: FieldReader[?]
   ): Either[FieldError, Any] =
-    reader.read(value).left.map(reason => FieldError(name, value.map(_.shown), reason))
+    reader.read(value).left.map(reason => FieldError(name, value.map(_.told), reason))
 
   /** The value of the fields, each by its number. A page's rows are many, so this is a loop that
     * makes nothing but the values.

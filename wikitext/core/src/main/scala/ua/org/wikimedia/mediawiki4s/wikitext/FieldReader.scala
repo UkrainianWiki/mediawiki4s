@@ -33,7 +33,8 @@ object FieldReader:
   given FieldReader[String] = text
 
   /** A whole number: digits, with a sign or without. Blanks around it do not count, for a parameter
-    * without a name keeps them.
+    * without a name keeps them. In a cell there may be markup around the whole number but none in
+    * it: `10<sup>6</sup>` is an error and not 106.
     */
   given FieldReader[Int] = number(Whole, "not a whole number")(_.toIntOption)
 
@@ -58,11 +59,15 @@ object FieldReader:
 
   /** `form` before `read`, which would take the digits of other scripts and exponents too. */
   private def number[A](form: Regex, otherwise: String)(read: String => Option[A]): FieldReader[A] =
-    text.emap: written =>
-      val digits = Blanks.trimmed(written)
-      if !form.matches(digits) then Left(otherwise)
-      else if digits.length > MostDigits then Left("too long a number")
-      else read(digits).toRight("too large a number")
+    field =>
+      text
+        .read(field)
+        .flatMap: written =>
+          val digits = Blanks.trimmed(written)
+          if !form.matches(digits) then Left(otherwise)
+          else if field.exists(_.cell.exists(!_.isTogether)) then Left("a number with markup in it")
+          else if digits.length > MostDigits then Left("too long a number")
+          else read(digits).toRight("too large a number")
 
   private val Whole = "[+-]?[0-9]+".r
   private val Decimal = """[+-]?[0-9]+(?:\.[0-9]+)?""".r

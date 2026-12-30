@@ -129,5 +129,9 @@ final class TableCell private[wikitext] (
     */
   lazy val words: String = source.words(content, tables.map(_.withIndent))
 
+  /** Whether the [[words]] are written as one piece, so that no two texts were joined. */
+  private[wikitext] def isTogether: Boolean =
+    source.isTogether(content, tables.map(_.withIndent))
+
   /** Whether `node`, one of the page's, stands in it. */
   def contains(node: Node): Boolean = node.span.start >= span.start && node.span.end <= span.end
