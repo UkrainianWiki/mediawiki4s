@@ -1,6 +1,6 @@
 # The wikitext modules for Java
 
-Status: proposed 2026-12-30, awaits the owner. The plan is written once this is approved.
+Status: approved 2026-12-30; [the plan of the parser's module](../plans/2026-12-30-wikitext-java.md).
 
 ## Why
 
