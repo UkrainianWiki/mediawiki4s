@@ -108,6 +108,14 @@ class ByUse(unittest.TestCase):
                                {"a": "P1", "b": "P2"}, "uk")
         self.assertEqual([one["shares"] for one in found], [[None], [(1.0, 1.0, 1.0)]])
 
+    def test_a_name_that_no_counted_page_uses_takes_no_share_away(self):
+        cells = {id_: ("adapter", "") if "-time-" in id_ else cell
+                 for id_, cell in PARSER["cells"].items()}
+        found = summary.by_use(CASES, [{**PARSER, "cells": cells}], {
+            "a": used(100, lc=30, time=0), "b": used(100, time=0)}, {"a": "P1", "b": "P2"}, "uk")
+        self.assertEqual([(one["project"], one["shares"]) for one in found],
+                         [("P1", [(1.0, 1.0, 1.0)])])
+
     def test_a_wiki_whose_uses_no_case_covers_counts_for_the_coverage_alone(self):
         cases = [*CASES, *some("few", 1)]
         counts = {"a": used(10, lc=10), "b": used(10, few=10)}

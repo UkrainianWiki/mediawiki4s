@@ -37,9 +37,12 @@ class MediaWiki(unittest.TestCase):
 
     def test_parsoid_is_compared_by_what_a_reader_sees(self):
         rows = [name("tag", "a", {"state": SAME}), name("tag", "b", {"state": SAME_TEXT}),
-                name("tag", "c", {"state": DIFFERS}), name("tag", "d")]
+                name("tag", "c", {"state": DIFFERS, "cases": 2, "differs": ["c-1"]}),
+                name("tag", "e", {"state": DIFFERS, "cases": 1, "differs": ["e-1"]}),
+                name("tag", "d")]
         one = columns.parsoid(rows, self.PROBES, NOTHING)
-        self.assertEqual(one["names"], {("tag", "a"): YES, ("tag", "b"): YES, ("tag", "c"): PARTLY})
+        self.assertEqual(one["names"], {("tag", "a"): YES, ("tag", "b"): YES, ("tag", "c"): PARTLY,
+                                        ("tag", "e"): NO})
         self.assertEqual(one["probes"], {"probe/a-1": "other", "probe/b-1": "same"})
 
 

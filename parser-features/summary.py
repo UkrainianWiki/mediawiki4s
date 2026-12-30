@@ -65,9 +65,9 @@ def by_use(cases, parsers, counts, projects, language):
     found = collections.defaultdict(list)
     for wiki, count in counts.items():
         used = {name: one["all"] for (kind, name), one in count["names"].items()
-                if kind == "call" and name != LUA}
+                if kind == "call" and name != LUA and one["all"]}
         weight = sum(pages for name, pages in used.items() if name in right)
-        if any(used.values()):
+        if used:
             shares = [None if any(right[name][at] is None for name in used.keys() & right.keys())
                       else math.fsum(pages * right[name][at] for name, pages in used.items()
                                      if name in right) / weight

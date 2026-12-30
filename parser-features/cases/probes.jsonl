@@ -32,4 +32,4 @@
 {"id": "probe/right-to-left-1", "as": "text", "language": "ar", "title": "مثال", "text": "MediaWiki{{DIRECTIONMARK}} 1.47", "pages": {}}
 {"id": "probe/variants-1", "as": "html", "language": "sr", "title": "Пример", "text": "Реч: -{sr-ec:'''ћирилица''';sr-el:'''latinica'''}-.", "pages": {}, "elements": ["p b"]}
 {"id": "probe/own-names-1", "as": "text", "language": "uk", "title": "Зразок", "text": "{{шаблон:Місто|Київ}} {{#якщо:а|так|ні}} {{ВР:а}}", "pages": {"Шаблон:Місто": "м. {{{1}}}"}}
-{"id": "probe/own-names-2", "as": "text", "language": "uk", "title": "Зразок", "text": "{{Рамка|{{int:cite_link_label_group-lower-roman}}; {{int:sunday}}}}", "pages": {"Шаблон:Рамка": "({{{1}}})", "MediaWiki:Cite link label group-lower-roman": "i ii iii", "MediaWiki:Sunday": "неділя"}}
+{"id": "probe/own-names-2", "as": "text", "language": "uk", "title": "Зразок", "text": "{{Рамка|{{int:sunday}}; {{int:example_greeting|Київ}}}}", "pages": {"Шаблон:Рамка": "({{{1}}})", "MediaWiki:Sunday": "день сонця", "MediaWiki:Example greeting": "Вітаємо у місті $1!"}}

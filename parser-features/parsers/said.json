@@ -90,6 +90,14 @@
         "answer": "yes",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L438"
       }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "expanded text"
+        ],
+        "note": "it gives no expanded text, so the words of its page were compared"
+      }
     ]
   },
   "mediawiki4s": {

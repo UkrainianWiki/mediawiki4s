@@ -6,13 +6,12 @@ import pathlib
 import re
 
 import overview
-from common import OWN, PARTLY, YES, Refused, by_name
-from shown import DIFFERS, SAME, SAME_TEXT
+from common import NO, OWN, PARTLY, YES, Refused, by_name
+from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
 # What the documentation of MediaWiki's two parsers and of mediawiki4s says; that of the others is
-# in their
-# parser.json.
+# in their parser.json.
 SAID = HERE / "parsers" / "said.json"
 CLASSIC, PARSOID = "Classic", "Parsoid"
 
@@ -34,10 +33,12 @@ def classic(rows, cases, probes, told):
 def parsoid(rows, probes, told):
     """Compared with the classic parser by what a reader sees: other elements for the same text
     count as the same."""
-    states = {SAME: YES, SAME_TEXT: YES, DIFFERS: PARTLY}
-    names = {(row["kind"], row["name"]): states[row["parsoid"]["state"]]
-             for row in rows if row["parsoid"]}
-    return {"name": PARSOID, **told, "names": names, "probes": {
+    def state(found):
+        if found["state"] != DIFFERS:
+            return YES
+        return PARTLY if len(found["differs"]) < found["cases"] else NO
+    names = {(row["kind"], row["name"]): state(row["parsoid"]) for row in rows if row["parsoid"]}
+    return {"name": PARSOID, **told, "by_page": True, "names": names, "probes": {
         one["id"]: "same" if overview.shows(one["classic"], one["parsoid"], one.get("elements", []))
         else "other" for one in probes}}
 
@@ -55,8 +56,7 @@ def of_expansion(expanded, place, calls):
 
 def own_names(rows, expanded, place, calls):
     """Those of mediawiki4s, by the rules for all where a name has a row beside the others', else by its
-    own
-    table."""
+    own table."""
     names = {(row["kind"], row["name"]): row["state"] for row in rows}
     return {**names, **of_expansion(expanded, place, calls)}
 
@@ -81,8 +81,7 @@ def anchors(text):
 
 def check_own(entries, docs):
     """Refuses an address in this repository that does not lead from the folder `docs` to a file, or
-    to a
-    heading of it."""
+    to a heading of it."""
     for entry in entries:
         path, _, heading = entry["url"].partition("#")
         file = docs / path

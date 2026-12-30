@@ -569,6 +569,14 @@ class Probes(unittest.TestCase):
                             "adapter": "our adapter failed", None: "not asked"}.items():
             self.assertEqual(words(state), f"| `a-1` | uk | HTML with `b` | {word} |")
 
+    def test_a_text_that_was_compared_by_its_page_says_so(self):
+        cases = [{"id": f"probe/a-{at}", "language": "uk", "as": as_}
+                 for at, as_ in enumerate(("text", "html"))]
+        found = overview.probes_section(cases, [{"name": "P", "by_page": True, "probes": {
+            "probe/a-0": "same", "probe/a-1": "same"}}])[1].splitlines()
+        self.assertTrue(found[-2].endswith("| expanded text | yes, by its page |"), found[-2])
+        self.assertTrue(found[-1].endswith("| HTML | yes |"), found[-1])
+
 
 if __name__ == "__main__":
     unittest.main()

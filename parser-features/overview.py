@@ -364,7 +364,8 @@ def probes_section(cases, parsers):
              "edit": "a change of a call"}
     return [
         "Small pages made for the first table, for what no name stands for. Expanded text has to be "
-        "MediaWiki's to the character. HTML has to show the same words as the classic parser's and "
+        "MediaWiki's to the character. Parsoid gives none, so there its page is compared as HTML "
+        "is, which tells less (\"by its page\"). HTML has to show the same words as the classic parser's and "
         "to have the elements named here; other elements, attributes and spaces do not count. The "
         "texts are in [probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were "
         "not asked for a tree or a change yet.",
@@ -372,7 +373,9 @@ def probes_section(cases, parsers):
             [f"`{case['id'].removeprefix('probe/')}`", case["language"],
              asked[case["as"]] + (f" with {', '.join(f'`{one}`' for one in case['elements'])}"
                                   if case.get("elements") else ""),
-             *(words.get(parser["probes"].get(case["id"]), "not asked") for parser in parsers)]
+             *(words.get(parser["probes"].get(case["id"]), "not asked")
+               + (", by its page" if case["as"] == "text" and parser.get("by_page") else "")
+               for parser in parsers)]
             for case in cases])]
 
 

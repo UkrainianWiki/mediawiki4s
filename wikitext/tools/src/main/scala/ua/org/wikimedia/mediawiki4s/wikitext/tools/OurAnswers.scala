@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.tools
 
 import scala.util.control.NonFatal
 
-import ua.org.wikimedia.mediawiki4s.title.{MarkupWords, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, MarkupWords, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
@@ -90,11 +90,20 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
     val removed = line.obj.get("remove").toVector.flatMap(_.arr).map(name => call.remove(name.str))
     page.edited(set ++ removed)
 
+  /** The wiki's own messages: the pages of the namespace MediaWiki that the case has. */
+  private def messagesOf(page: PageCase): Map[String, String] =
+    for
+      (name, text) <- page.pages
+      title <- wiki.site.syntax.titles.read(name).toOption
+      if title.ns == Namespace.MediaWiki
+    yield FirstLetter.uncapitalised(title.text.value.replace(' ', '_'), "") -> text
+
   private def answered(
       page: PageCase,
       as: String,
-      site: ExpansionSite
+      ofWiki: ExpansionSite
   ): (ujson.Obj, Vector[Problem]) =
+    val site = ofWiki.copy(messages = ofWiki.messages ++ messagesOf(page))
     val source = page.source(site.syntax)
     val title = PageTitle(page.title)
     def renderer = HtmlRenderer(site, rules, source, Limits.Default, OurAnswers.Modules)

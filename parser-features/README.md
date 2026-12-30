@@ -52,7 +52,11 @@ scripts/wikitext-truth.sh names parser-features/cases/names.jsonl $A/mediawiki-1
 cat parser-features/cases/{names,parsers}.jsonl > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} $A/parsers-1.47.jsonl
 scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languages/{language}.jsonl {language}
-grep '"language": "{language}"' parser-features/cases/probes.jsonl | grep -v '"expect"' > {in.jsonl}   # for each language of the probes
+# for each language of the probes:
+python3 -I -c 'import json, sys
+for line in open(sys.argv[1]):
+    case = json.loads(line)
+    if case["language"] == sys.argv[2] and "expect" not in case: print(line, end="")' parser-features/cases/probes.jsonl {language} > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed

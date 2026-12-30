@@ -100,6 +100,9 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
+    // The pages of the namespace MediaWiki that the case has, by their names there.
+    private $messages = [];
+
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
     private const TAGS = [
         'abschnitt', 'article-guidance', 'categorytree', 'ce', 'charinsert', 'chem',
@@ -346,6 +349,13 @@ class Truth extends Maintenance {
     }
 
     private function read($mode) {
+        // The wiki's own messages are pages, which a case gives and the database lacks.
+        MediaWikiServices::getInstance()->getHookContainer()->register(
+            'MessagesPreLoad',
+            function ($title, &$message) {
+                $message = $this->messages[strtr($title, ' ', '_')] ?? $message;
+            }
+        );
         $part = (int)getenv('PART');
         $of = (int)(getenv('OF') ?: 1);
         $tracking = $mode === 'links' ? $this->trackingCategories() : [];
@@ -858,6 +868,7 @@ class Truth extends Maintenance {
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
         $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
+        $this->messages = [];
         foreach ($case['pages'] as $name => $text) {
             if (str_starts_with($name, 'Data:')) {
                 // A table, for which JsonConfig would ask another wiki.
@@ -869,6 +880,9 @@ class Truth extends Maintenance {
                 continue;
             }
             $title = Title::newFromTextThrow($name);
+            if ($title->getNamespace() === NS_MEDIAWIKI) {
+                $this->messages[$title->getDBkey()] = $text;
+            }
             $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
             $content = ContentHandler::makeContent($text, $title, $model);

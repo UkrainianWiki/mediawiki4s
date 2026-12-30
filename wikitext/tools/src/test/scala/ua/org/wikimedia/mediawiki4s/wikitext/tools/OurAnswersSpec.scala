@@ -114,6 +114,16 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "have the messages that the wiki changed or made" in {
+    val pages = ujson.Obj(
+      "MediaWiki:Sunday" -> "день сонця",
+      "MediaWiki:Example greeting" -> "Вітаємо у місті $1!"
+    )
+    val text = "{{int:sunday}}; {{int:example_greeting|Київ}}; {{int:monday}}"
+    ours.ofProbe(probe("text", text, "pages" -> pages))("text") shouldBe
+      ujson.Str("день сонця; Вітаємо у місті Київ!; понеділок")
+  }
+
   it should "be the calls of a page with their values" in {
     ours.ofProbe(probe("tree", "{{A|b|c= {{D}} }}"))("tree") shouldBe ujson.Arr(
       ujson.Obj("name" -> "A", "values" -> ujson.Obj("1" -> "b", "c" -> "{{D}}")),
