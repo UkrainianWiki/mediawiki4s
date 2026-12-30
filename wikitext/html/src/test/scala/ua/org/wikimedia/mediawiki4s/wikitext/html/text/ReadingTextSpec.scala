@@ -109,7 +109,8 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     def table(rows: String*) =
       of(rows.mkString("<table><tr>", "</tr><tr>", "</tr></table>"), TextRules.Reading.withTables)
     table("<td>a</td><td></td><td></td><td>d</td>") shouldBe "a\t\t\td"
-    table("<th rowspan=\"2\">a</th><th>b</th>", "<td>c</td>") shouldBe "a\tb\n\tc"
+    table("<th rowspan=\"2\">a</th><th>b</th>", "<td>c</td>", "<td>d</td>") shouldBe
+      "a\tb\n\tc\nd"
     table("<th colspan=\"2\">a</th><th>b</th>", "<td>c</td><td>d</td><td>e</td>") shouldBe
       "a\t\tb\nc\td\te"
     table(
@@ -187,6 +188,7 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     of("<h2> a<br />b <span class=\"noprint\">c</span></h2>d") shouldBe "== a b ==\nd"
     of("<ul><li>a<h2>b</h2>c</li></ul>") shouldBe "- a\n\n== b ==\n  c"
     of("<p>a</p><h2><span class=\"noprint\">b</span></h2><p>c</p>") shouldBe "a\n\nc"
+    of("a<h2><span class=\"noprint\">b</span></h2>c") shouldBe "a\n\nc"
     of("<h2><span>a<h3>b</h3>c</span></h2>d") shouldBe "== a b c ==\nd"
     of("<div><h2>a</h2><p>b</p></div>") shouldBe "== a ==\nb"
     of(
