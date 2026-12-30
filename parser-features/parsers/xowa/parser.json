@@ -4,8 +4,91 @@
   "about": "of January 2021, its last release",
   "url": "https://github.com/gnosygnu/xowa",
   "host": "{language}.wikipedia.org",
-  "told": [],
-  "notes": [],
+  "told": [
+    "the wiki's name, its names of namespaces, the prefixes of other wikis, the letters behind a link that belong to it, and the wiki's own names of the functions and variables that it has",
+    "the wiki's texts of messages, and the pages of the case, as pages of its own database",
+    "the items and properties as pages of a wiki `www.wikidata.org`, and pages of tables as those of `commons.wikimedia.org`, where it looks for them",
+    "the clock and the wiki's time zone, as those of the computer"
+  ],
+  "notes": [
+    "It is a program to read whole wikis offline, not a library. Its own class for programs that want its parser, `Xop_mediawiki_mgr`, was asked, without its window and without a dump.",
+    "It follows MediaWiki, Scribunto and Wikibase of about 2020 and is compared with those of 2026: a function that came later counts as wrong.",
+    "It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's.",
+    "An error of a module has XOWA's own words and a list of calls behind it, so it is never the same as MediaWiki's.",
+    "`{{#property:}}` and `{{#statements:}}` give one value of a property, the first or the preferred one, where MediaWiki gives all of the best rank.",
+    "Modules get their own title with the English name of the namespace (`Module:`) on every wiki."
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "pictures and galleries"
+      ],
+      "note": "captions and frames are there, but its pictures have an empty address: it takes them from databases of pictures of its own, and we found no way to tell it of a file"
+    }
+  ],
   "not_aim": [],
-  "says": []
+  "says": [
+    {
+      "row": "tree",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/parsers/Xop_root_tkn.java",
+      "note": "tokens of its own parser; a program can walk through them"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/parsers/tblws/Xop_tblw_td_tkn.java",
+      "note": "tokens of the tree; merged cells are left to the caller"
+    },
+    {
+      "row": "footnotes",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/cites/References_nde.java"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/template_styles/Template_styles_nde.java"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/kartographers/Mapframe_xnde.java",
+      "note": "it reads `<mapframe>` and writes nothing"
+    },
+    {
+      "row": "image maps",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/imaps/Imap_xnde.java"
+    },
+    {
+      "row": "timelines",
+      "answer": "partly",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/htmls/heads/Xoh_head_itm__timeline.java",
+      "note": "left to a script in the reader's browser"
+    },
+    {
+      "row": "formulas",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/math/Xomath_xnde.java",
+      "note": "drawn by a script or by LaTeX"
+    },
+    {
+      "row": "music",
+      "answer": "partly",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/scores/Score_xnde.java",
+      "note": "with the program LilyPond; without it the notes stay as text"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "partly",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/syntax_highlights/Synh_xtn_nde.java",
+      "note": "a block of code with numbers of lines, coloured by a script in the browser"
+    },
+    {
+      "row": "a dump",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/README.md"
+    }
+  ]
 }

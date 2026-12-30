@@ -1,4 +1,4 @@
-FROM eclipse-temurin:8-jdk-noble AS build
+FROM eclipse-temurin:8-jdk-noble@sha256:91e7c8037c34c18acf7767e27bb936c803be3f42920a3627bcfb3e4c2782a6dc AS build
 WORKDIR /build
 ADD --chmod=644 --checksum=sha256:b231c9e2aa01f8f7e861f2adefa08085e6114cdbce328eed45f79b3396115b77 \
   https://github.com/gnosygnu/xowa/releases/download/v4.6.15.2101/xowa_app_linux_64_v4.6.15.2101.zip xowa.zip
@@ -13,7 +13,7 @@ RUN mkdir native && cd native && jar xf ../xowa/bin/any/java/jdbc/sqlite/sqlite-
 COPY Adapter.java ./
 RUN javac -encoding UTF-8 -cp 'xowa/xowa_linux_64.jar:gson.jar' -d classes Adapter.java
 
-FROM eclipse-temurin:8-jre-noble
+FROM eclipse-temurin:8-jre-noble@sha256:38b3e9d4502b41b7121d487d21d9ecaec97a785f3db956d5016234f621e9b72a
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends \
       faketime=0.9.10-2.1 libfaketime=0.9.10-2.1 \

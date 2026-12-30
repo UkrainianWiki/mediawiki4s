@@ -61,6 +61,9 @@ public final class Adapter {
   private static final String ITEMS = "www.wikidata.org";
   private static final String TABLES = "commons.wikimedia.org";
   private static final String DATA = "Data";
+  private static final String MESSAGE = "MediaWiki:";
+  /** The letters behind a link that belong to it, as a wiki's siteinfo writes them. */
+  private static final Pattern TRAIL = Pattern.compile("\\(\\[([^\\]]*)\\]\\+\\)");
   private static final int DATA_ID = 486;
 
   public static void main(String[] arguments) throws Exception {
@@ -127,6 +130,9 @@ public final class Adapter {
       Xop_mediawiki_mgr parsers = Xop_mediawiki_mgr.New(root + "/");
       Xoae_app app = (Xoae_app) hidden(parsers, "app");
       wiki = made(parsers, app, language + ".wikipedia.org");
+      Matcher trail = TRAIL.matcher(general.get("linktrail").getAsString());
+      if (trail.find())
+        trail(trail.group(1).codePoints().toArray());
       wiki.Props().Siteinfo_misc_(bytes(general.get("sitename").getAsString() + "|"));
       namespaces(query);
       for (JsonElement one : query.getAsJsonArray("interwikimap")) {
@@ -228,6 +234,17 @@ public final class Adapter {
       });
     }
 
+    /** Letters, and ranges of them such as `a-z`. */
+    private void trail(int[] letters) {
+      for (int at = 0; at < letters.length; at++) {
+        boolean isRange = at + 2 < letters.length && letters[at + 1] == '-';
+        int last = isRange ? letters[at + 2] : letters[at];
+        for (int letter = letters[at]; letter <= last; letter++)
+          wiki.Lang().Lnki_trail_mgr().Add(bytes(new String(Character.toChars(letter))));
+        if (isRange) at += 2;
+      }
+    }
+
     private boolean isKnown(String name) {
       Xol_func_itm found = new Xol_func_itm();
       byte[] called = bytes(name);
@@ -296,6 +313,12 @@ public final class Adapter {
           one.Data__core_mgr().Db__core().Conn().Exec_sql("DELETE FROM " + table + ";");
       wiki.Msg_mgr().Clear();
       messages.forEach(this::message);
+      for (Map.Entry<String, JsonElement> page : question.getAsJsonObject("pages").entrySet())
+        if (page.getKey().startsWith(MESSAGE)) {
+          String key = page.getKey().substring(MESSAGE.length()).replace(' ', '_');
+          message(key.substring(0, 1).toLowerCase(Locale.ROOT) + key.substring(1),
+              page.getValue().getAsString());
+        }
       for (Map.Entry<String, JsonElement> page : question.getAsJsonObject("pages").entrySet())
         save(page.getKey().startsWith(DATA + ":") ? tables : wiki, page.getKey(),
             page.getValue().getAsString());
