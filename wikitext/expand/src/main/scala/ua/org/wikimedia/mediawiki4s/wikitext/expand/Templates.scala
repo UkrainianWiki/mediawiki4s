@@ -42,6 +42,7 @@ private[expand] final class Templates(
   private val reached = mutable.Map.empty[PageTitle, Reached]
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
+  private val sizes = mutable.Map.empty[PageTitle, Long]
   private val ids = mutable.Map.empty[PageTitle, PageId]
   private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
@@ -64,7 +65,8 @@ private[expand] final class Templates(
       tables.toMap,
       missingTables.toSet,
       readsItself,
-      entities.toSet
+      entities.toSet,
+      sizes.keySet.toSet
     )
 
   /** Keeps that the page took this of Wikidata. */
@@ -146,7 +148,23 @@ private[expand] final class Templates(
     throw Unsupported(Kind.PageNotKnown(name))
 
   /** Whether nothing is asked any more for the newest revision of `title`. */
-  def isRead(title: Title): Boolean = answers.contains(titles.pageTitle(title))
+  def isRead(title: Title): Boolean =
+    val name = titles.pageTitle(title)
+    answers.contains(name) || sizes.contains(name)
+
+  /** The bytes of the newest text of `title`, 0 when there is no such page. */
+  def size(title: Title): Long =
+    val name = titles.pageTitle(title)
+    if answers.contains(name) then answer(title).map(_.size).getOrElse(notKnownTo(name))
+    else
+      sizes.getOrElseUpdate(
+        name,
+        if title.ns.value < Namespace.Main.value then 0L
+        else source.sizes(Vector(name)).getOrElse(name, notKnownTo(name))
+      )
+
+  /** Counts `title` among the pages that were asked for their `size`, which is known. */
+  def sized(title: Title, size: Long): Long = sizes.getOrElseUpdate(titles.pageTitle(title), size)
 
   /** The number of the newest revision of `title`, `None` when there is no such page. */
   def revision(title: Title): Option[RevisionId] =

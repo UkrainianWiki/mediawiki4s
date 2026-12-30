@@ -15,6 +15,8 @@ import Run.Facts
   *
   * @param page
   *   the page that is expanded, by which `{{/x}}` and `{{PAGENAME}}` go in its templates too
+  * @param text
+  *   the text of that page
   */
 private[expand] final class Run(
     val site: ExpansionSite,
@@ -26,7 +28,8 @@ private[expand] final class Run(
     at: Instant,
     val state: Option[PageState],
     val scripting: Scripting,
-    val purpose: Purpose
+    val purpose: Purpose,
+    text: String
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -57,6 +60,14 @@ private[expand] final class Run(
     if rules.code == site.general.lang then
       Numbers(rules, notices.own("formatnum-nan"), word("formatnum-nan", rules.notANumber))
     else Numbers(rules, Some(rules.notANumber), rules.notANumber)
+
+  /** The bytes of the page's revision, or of its text, which MediaWiki knows of one that is saved
+    * or made into HTML.
+    */
+  lazy val size: Long = state match
+    case Some(PageState.Saved(_, size, _)) => size.getOrElse(Escaping.bytes(text))
+    case _                                 =>
+      if purpose == Purpose.Html then Escaping.bytes(text) else 0L
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)
@@ -140,7 +151,10 @@ private[expand] final class Run(
     else
       pages.known(title) match
         case Some(isThere) => found(title, isThere)
-        case None          => (isOfPage(title) || mayAsk()) && found(title, pages.ask(title))
+        case None          =>
+          // MediaWiki knows then whether there is one; the size, which may be 0, does not tell it
+          val isKnown = isOfPage(title) || pages.isRead(title)
+          (isKnown || mayAsk()) && found(title, pages.ask(title))
 
   /** Whether `title` is a page, a question that is counted elsewhere. */
   def isPage(title: Title): Boolean =
@@ -162,7 +176,7 @@ private[expand] final class Run(
     if Languages.hasVariants(site.general.lang) then note(Kind.Variants(title))
 
   /** Whether `title` is the page itself, which the wiki knows without a question. */
-  private def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
+  def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
 
   /** Counts a question of `#ifexist` or of a module, and tells whether it may be asked. */
   def mayAsk(): Boolean =
@@ -381,7 +395,7 @@ private[expand] object Run:
   /** The English messages of the extensions whose tags are read or whose modules are here. */
   private val OfTags =
     CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English ++ MapMessages.English ++
-      CoordinateMessages.English ++ IndicatorMessages.English
+      CoordinateMessages.English ++ IndicatorMessages.English ++ ImageMapMessages.English
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255

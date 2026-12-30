@@ -3,23 +3,43 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.TitleTags
 
-/** What a page tells of itself by `{{DEFAULTSORT:}}` and `{{DISPLAYTITLE:}}`, and what the wiki is
-  * called.
+/** What a page tells of itself by `{{DEFAULTSORT:}}` and `{{DISPLAYTITLE:}}`, the size of a page,
+  * and what the wiki is called.
   */
 private[expand] object PageFacts:
 
   val ById: Map[String, PlainCall => Result] = Map(
     "defaultsort" -> (call => Result.Text(defaultSort(call))),
     "displaytitle" -> (call => Result.Text(displayTitle(call))),
-    "revisionid" -> (call => Result.Text(revisionOf(call)))
+    "revisionid" -> (call => Result.Text(revisionOf(call))),
+    "pagesize" -> (call => Result.Text(sizeOf(call)))
   )
 
   val Variables: Map[String, Run => String] =
     Map(
       "sitename" -> (_.site.general.sitename),
       "contentlanguage" -> (_.site.general.lang),
-      "revisionid" -> (run => stub(run, run.page).getOrElse(ownRevision(run)))
+      "revisionid" -> (run => stub(run, run.page).getOrElse(ownRevision(run))),
+      "revisionsize" -> (_.size.toString)
     )
+
+  /** The bytes of the page that a call names, 0 for what is no page of the wiki and for a question
+    * too many (`CoreParserFunctions::pagesize`).
+    */
+  private def sizeOf(call: PlainCall): String =
+    val run = call.run
+    val size = run.titles
+      .read(call.first)
+      .filter(title => title.interwiki.isEmpty)
+      .fold(0L): title =>
+        def mayAsk = run.pages.isRead(title) || run.mayAsk()
+        own(run, title) match
+          case OwnRevision.Newest             => run.size
+          case OwnRevision.Older if mayAsk    => run.pages.sized(title, run.size)
+          case OwnRevision.OfSource if mayAsk => run.pages.size(title)
+          case _                              => 0L
+      .toString
+    if run.site.syntax.isWord("rawsuffix", call(1)) then size else run.numbers.written(size)
 
   /** The revision of the page that a call names (`CoreParserFunctions::revisionid`). */
   private def revisionOf(call: PlainCall): String =
@@ -29,24 +49,35 @@ private[expand] object PageFacts:
       .filter(title => title.interwiki.isEmpty)
       .fold(""): title =>
         stub(run, title).getOrElse:
-          val mayBeThere = title.ns.value >= Namespace.Main.value
-          if mayBeThere && (run.pages.isRead(title) || run.mayAsk()) then
-            run.pages.revision(title).fold("")(_.value.toString)
-          else ""
+          def mayAsk = title.ns.value >= Namespace.Main.value &&
+            (run.pages.isRead(title) || run.mayAsk())
+          own(run, title) match
+            case OwnRevision.Newest          => ownRevision(run)
+            case OwnRevision.Older if mayAsk =>
+              run.pages.sized(title, run.size): Unit
+              ownRevision(run)
+            case OwnRevision.OfSource if mayAsk =>
+              run.pages.revision(title).fold("")(_.value.toString)
+            case _ => ""
 
   /** What stands for the number on a wiki that does not tell the page its own, so that it need not
     * make the page twice when it is saved; talk pages get the number there too.
     */
   private def stub(run: Run, title: Title): Option[String] =
-    val isOwn = run.titles.pageTitle(title) == run.titles.pageTitle(run.page)
     val isTalk = title.ns.value > 0 && (title.ns.value & 1) == 1
-    Option.when(isOwn && run.site.general.miserMode && !isTalk):
+    Option.when(run.isOfPage(title) && run.site.general.miserMode && !isTalk):
       if ownRevision(run).isEmpty then "" else "-"
+
+  /** What `title` is asked about by: another page is always one of the source. */
+  private def own(run: Run, title: Title): OwnRevision =
+    run.state match
+      case Some(PageState.Saved(_, _, own)) if run.isOfPage(title) => own
+      case _                                                       => OwnRevision.OfSource
 
   private def ownRevision(run: Run): String =
     run.state match
-      case Some(PageState.Saved(revision)) => revision.value.toString
-      case Some(PageState.Unsaved)         => ""
+      case Some(PageState.Saved(revision, _, _)) => revision.value.toString
+      case Some(PageState.Unsaved)               => ""
       case None => throw Unsupported(Problem.Kind.NoVariable("revisionid"))
 
   private def defaultSort(call: PlainCall): String =

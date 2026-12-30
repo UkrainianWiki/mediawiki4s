@@ -38,6 +38,8 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
   galleries are missing at the end of a page of some 4,500 pictures. `Limits.Large` shows them, and longer lists of rows, where a page need not be cut as the wiki cuts it.
 - **Conversion between scripts** (`-{…}-`, and whole pages in Serbian, Chinese, Crimean Tatar and other languages with variants) is not done: `-{abc}-` stays in the text, where MediaWiki
   gives `abc`, and a title given by `-{T|…}-` is not told. The problem `ScriptConversion` tells where such a text stands ([decided for the expansion](../expand/DECISIONS.md)).
+- **The hint of a link for editing a section** (`editsectionhint`) has the heading in it as often as the wiki's own message has `$1`, without a bound, as in MediaWiki. It is written after the page is made, by the view of a skin
+  (`PageViews`), where no problem can be told any more. Only a message with very many `$1`, which the wiki's administrators write, makes it long.
 
 ## Links to pages, categories and other wikis
 
@@ -92,7 +94,30 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading in the caption of a gallery** (`Example.jpg|== a ==`) is told once in the title of its picture. MediaWiki tells it twice there, by the words of its link to edit the
   section. Of 12,000 random pages of galleries four differ, all by this.
 - **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
+- **A width over 1,000,000,000** (`[[File:A.jpg|99999999999999999999px]]`, in a caption of `<imagemap>` too) is taken as so many. MediaWiki counts in 64 bits: it writes such a width as it is, and past them
+  `width="-9223372036854775808"`, of which an image map says that it has no picture. A height past them (`50x99999999999999999999px`) costs the picture its address for finer screens there.
 - **A gallery whose `widths` no whole number of 64 bits holds** has the address for finer screens, which MediaWiki leaves out.
+
+## Image maps (`<imagemap>`)
+
+- **They are as ImageMap of MediaWiki 1.47 makes them**: the picture is made as any other (`Pictures`), its HTML is read into a tree and written again with what the extension adds. 341 of
+  343 saved cases are the same to the byte (the other two are the width below), and so was the HTML of 3,000 random pages. These are made of image maps with pictures of five files and nine sets of
+  options, ten links in six shapes, eight wrong lines, footnotes, galleries, and maps in the captions of maps up to three deep; they have no Lua, no long pages and no numbers out of the ordinary.
+- **The first thing that is wrong ends the tag**, and its message stands there alone. The links and the footnotes of the picture's caption still count for the page, those of the parts do not.
+- **A file that the source does not know about** leaves the tag as it is written, with the problem `NoFile`. One that is missing, or that has no size, has MediaWiki's message.
+- **What a script does** (`ext.imagemap`: a map that follows a picture whose size the reader's window changes) is not in `Rendered`. The classes that it looks for are there.
+- **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
+- **The list of pictures that are not shown** is not read, as for other pictures.
+- **A tag in the caption that is not supported** (`<math>`) is shown as it is written, where MediaWiki has what the extension makes.
+
+## Timelines (`<timeline>`)
+
+- **They are as Wikimedia's wikis show them, not as MediaWiki 1.47 does.** Its EasyTimeline (commit `e4f3fc2d1283`) gives an SVG picture under another name than the PNG of 1.47. So the judge is not the container but uk.wikipedia, whose answers for made-up texts `scripts/live-timelines.py` saved (`html/timelines.jsonl`): the 14 timelines that it draws are the same to the byte.
+- **Nothing is drawn here.** The name of the picture follows from the text (a SHA-1), so its address is known without asking. Whether the wiki has drawn it, and which parts of it are links, the source is asked in one question for a page (`PageSource.timelines`).
+- **When the source did not look**, the page has the picture's address without the links, with the problem `TimelineNotSeen`. When there is no picture (`TimelineNotDrawn`), the tag is shown as it is written: its text may be wrong, for which the wiki shows a message, or the wiki has not shown it since the text was changed.
+- **Of the file with the links** only `<area>` with the attributes that EasyTimeline allows gets into a page, and an address only when it begins with `/` or a protocol of the wiki. Its XML is read without definitions of its own. A file that does not read is told as `TimelineNotDrawn`, where the wiki has a message.
+- **A text over 200,000 bytes, or with another tag in it** (only `{{#tag:timeline|…}}` can have one), has no picture that could be found, and is told so.
+- **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
 
 ## Switches
 
@@ -168,9 +193,9 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,755 of 2,181** that show a page of an English wiki, those of its extensions Cite and Kartographer with them. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,774 of 2,202** that show a page of an English wiki, those of its extensions Cite, Kartographer and ImageMap with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,629 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 58 a call that
+- **1,649 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 57 a call that
   needs the wiki and is told as a problem, one has the list of a map's errors, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.

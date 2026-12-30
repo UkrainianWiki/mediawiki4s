@@ -15,7 +15,18 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
 
   private val Now = Answers.saved.at
 
+  /** Templates that each call the next twice, a page with much work of every kind. */
+  private val doubling: Vector[(String, String)] =
+    (0 until 40).map(n => s"T$n" -> s"{{T${n + 1}|a}}{{T${n + 1}|b}}").toVector
+
+  /** Expands until the code is compiled: in a new JVM the first page takes three times as much of
+    * the processor's time as the third, and more on a busy computer.
+    */
+  private lazy val warm: Unit =
+    for _ <- 1 to 2 do Soon.within(Soon.Patience)(expand("{{T0}}", templates(doubling*)))
+
   private def soon(page: String, texts: (String, String)*): Expansion =
+    warm
     Soon.within(5.seconds)(expand(page, templates(texts*)))
 
   private def limitsOf(expansion: Expansion): Set[String] =
@@ -31,7 +42,6 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     (memory.getHeapMemoryUsage.getUsed - before) >> 20
 
   "Templates that each call the next twice" should "end at a limit" in {
-    val doubling = (0 until 40).map(n => s"T$n" -> s"{{T${n + 1}|a}}{{T${n + 1}|b}}")
     limitsOf(soon("{{T0}}", doubling*)) should contain("nodes")
   }
 
@@ -54,6 +64,7 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
 
   /** The page with the one message `text`. */
   private def withMessage(page: String, text: String): Expansion =
+    warm
     Soon.within(5.seconds)(expand(page, MessagesSpec.Told(Map("one" -> Some(text)))))
 
   "A long message" should "be read once for all its calls" in {

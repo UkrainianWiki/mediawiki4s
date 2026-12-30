@@ -40,7 +40,6 @@ magicWords	Magic Word: {{REVISIONUSER}} on latest revision	calls
 magicWords	Magic Word: {{REVISIONUSER}} on non-latest revision	calls
 magicWords	Magic Word: {{REVISIONUSER}} on not-yet-existing current page	calls
 magicWords	Magic Word: {{STYLEPATH}}	calls
-magicWords	Parser Function: {{PAGESIZE:{{PAGENAME}}}} on latest revision	calls
 magicWords	Parser Function: {{REVISIONDAY:{{PAGENAME}}}} on latest revision	calls
 magicWords	Parser Function: {{REVISIONDAY}} on latest revision	calls
 magicWords	Parser Function: {{REVISIONMONTH:{{PAGENAME}}}} on latest revision	calls

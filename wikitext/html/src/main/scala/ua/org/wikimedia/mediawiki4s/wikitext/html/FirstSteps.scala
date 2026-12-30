@@ -70,19 +70,28 @@ final private[html] class FirstSteps(
     )
   private val free = FreeLinks(protocols, web, titles, site, rules.links.magicLinks)
 
+  private val imageMaps =
+    ImageMapHtml(pictures, titles, site.general, links, holders, web, aside.all)
+
+  private val timelines = Timelines(source, rules.files, site.syntax.words.protocols)
+
   private val maps = rules.maps.map(MapHtml(_, site.general, title, revision))
   private val idsOfMaps = MapIds()
 
   private val htmlOfMade = IdentityHashMap[Made, String]
   private val problemsOfMade = IdentityHashMap[Made, Vector[Problem.Kind]]
 
-  /** Asks at once about the files that `text` and what the tags have made seem to show. */
+  /** Asks at once about the files that `text` and what the tags have made seem to show, and at once
+    * about their timelines.
+    */
   def askForFiles(text: String, made: Vector[Made]): Unit =
     val ofTags = made.flatMap:
-      case passage: Passage => internal.filesIn(passage.expanded.text)
-      case gallery: Gallery => gallery.files
-      case _: PageMap       => Vector.empty
+      case passage: Passage         => internal.filesIn(passage.expanded.text)
+      case gallery: Gallery         => gallery.files
+      case map: ImageMap            => imageMaps.filesOf(map)
+      case _: Timeline | _: PageMap => Vector.empty
     files.ask(internal.filesIn(text) ++ ofTags)
+    timelines.ask(made.collect { case timeline: Timeline => timeline })
 
   /** `used` and what the links and the files of the texts read so far were asked for. */
   def withUsed(used: Used): Used = files.withUsed(holders.withUsed(used))
@@ -140,6 +149,17 @@ final private[html] class FirstSteps(
           htmlOfMade.put(gallery, html): Unit
           val problems = unknown.map(Problem.Kind.NoFile(_)) ++ holders.takeNotListed()
           problemsOfMade.put(gallery, problems): Unit
+          before
+        case map: ImageMap =>
+          val html = imageMaps.html(map, htmlOf(_: Made))
+          htmlOfMade.put(map, html.getOrElse(CoreTags.unsupported(map.written))): Unit
+          val unknown = Option.when(html.isEmpty)(Problem.Kind.NoFile(map.file))
+          problemsOfMade.put(map, unknown.toVector ++ holders.takeNotListed()): Unit
+          before
+        case timeline: Timeline =>
+          val (html, problem) = timelines.html(timeline)
+          htmlOfMade.put(timeline, html): Unit
+          problemsOfMade.put(timeline, problem.toVector): Unit
           before
         case map: PageMap =>
           val words = htmlOf(Vector(map.words))

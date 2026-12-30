@@ -16,6 +16,11 @@ enum PageAnswer:
   /** There is no such page. */
   case Missing
 
+  /** The bytes of its text, 0 without one. */
+  def size: Long = this match
+    case Found(text, _) => Escaping.bytes(text)
+    case Missing        => 0L
+
 /** Where the pages come from that an expansion needs: a dump, a database, a wiki or a map. What an
   * implementation throws ends the expansion and passes to its caller. It is asked by the thread
   * that expands, so it must be safe for as many threads as use its [[Expander]].
@@ -55,6 +60,13 @@ trait PageSource:
     */
   def models(@unused titles: Vector[PageTitle]): Map[PageTitle, String] = Map.empty
 
+  /** How many bytes the text of each of `titles` has, for `{{PAGESIZE:…}}`: 0 for a page that is
+    * not there. One the source does not know about is left out. Unless a source says otherwise, the
+    * pages are asked for with their texts.
+    */
+  def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
+    pages(titles).view.mapValues(_.size).toMap
+
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.
     */
@@ -85,6 +97,12 @@ trait PageSource:
     */
   def messages(@unused keys: Vector[String]): Map[String, MessageAnswer] = Map.empty
 
+  /** What the wiki has drawn of each of `asked`, all the timelines of a page, by their names. One
+    * that the source did not look for is left out, and so is every one unless a source says
+    * otherwise.
+    */
+  def timelines(@unused asked: Vector[TimelineAsked]): Map[String, TimelineFile] = Map.empty
+
 /** What a [[PageSource]] knows about a message. */
 enum MessageAnswer:
 
@@ -93,6 +111,27 @@ enum MessageAnswer:
 
   /** The wiki has no such message. */
   case Missing
+
+/** A `<timeline>` of a page.
+  *
+  * @param name
+  *   under what the wiki keeps its picture, `{uploads}/timeline/{name}.svg`, which follows from its
+  *   text alone; its areas lie beside it (`{name}.map`)
+  * @param mayHaveLinks
+  *   whether its text may have links, without which it has no areas
+  */
+final case class TimelineAsked(name: String, mayHaveLinks: Boolean)
+
+/** What a [[PageSource]] knows about a `<timeline>`. */
+enum TimelineFile:
+
+  /** There is a picture. `areas` is the text of the file with the parts of it that are links, as
+    * the wiki has it; only what a page may have is taken from it.
+    */
+  case Drawn(areas: Option[String])
+
+  /** The wiki has no picture of it: its text is wrong, or the wiki never showed it. */
+  case NotDrawn
 
 /** What a [[PageSource]] knows about a file. */
 enum FileAnswer:

@@ -248,6 +248,11 @@ class Truth extends Maintenance {
         'kartographer-coord-lat-pos-lon-neg', 'kartographer-coord-lat-neg-lon-pos',
         'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
     ];
+    private const OF_IMAGE_MAPS = [
+        'imagemap_no_image', 'imagemap_invalid_image', 'imagemap_no_link', 'imagemap_invalid_title',
+        'imagemap_missing_coord', 'imagemap_unrecognised_shape', 'imagemap_invalid_coord',
+        'imagemap_invalid_desc', 'imagemap_desc_types', 'imagemap_poly_odd',
+    ];
 
     // How many coordinates of a page are written out.
     private const COORDINATES = 10;
@@ -724,6 +729,10 @@ class Truth extends Maintenance {
         return $pairs;
     }
 
+    private function hasImageMaps() {
+        return ExtensionRegistry::getInstance()->isLoaded('ImageMap');
+    }
+
     private function hasCoordinates() {
         return ExtensionRegistry::getInstance()->isLoaded('GeoData');
     }
@@ -1075,7 +1084,8 @@ class Truth extends Maintenance {
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],
-            $this->hasCoordinates() ? self::OF_COORDINATES : []);
+            $this->hasCoordinates() ? self::OF_COORDINATES : [],
+            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : []);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

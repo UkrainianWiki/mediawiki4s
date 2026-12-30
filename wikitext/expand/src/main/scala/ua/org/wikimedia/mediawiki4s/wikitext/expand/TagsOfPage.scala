@@ -79,6 +79,9 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
         tell(unsupported.kind)
         None
 
+  /** The wiki's own text for the message `key` when it came with the site; nobody is asked. */
+  def ofSite(key: String): Option[String] = run.site.messages.get(key)
+
   /** Asks at once about the messages `names`, for [[own]]. */
   def ask(names: Vector[String]): Unit = run.messages.ask(names.map(Messages.keyOf))
 

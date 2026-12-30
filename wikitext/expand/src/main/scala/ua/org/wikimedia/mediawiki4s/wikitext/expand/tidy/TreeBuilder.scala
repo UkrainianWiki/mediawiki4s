@@ -9,7 +9,7 @@ import Paragraphs.{Place, isBlank}
   */
 final private[tidy] class TreeBuilder(copies: Copies, wrapsText: Boolean = true):
 
-  /** Loose text in it gets paragraphs only where `wrapsText`. */
+  /** Loose text in it gets paragraphs only where `wrapsText`, as in a page. */
   val root: Element = Element(Tag("html"), Vector.empty)
   root.wrapping.wantsParagraphs = wrapsText
 
@@ -75,14 +75,18 @@ final private[tidy] class TreeBuilder(copies: Copies, wrapsText: Boolean = true)
   /** Closes the nearest element called `name` unless a special one stands in between. */
   def closeOther(name: String): Unit = if open.isInRun(name) then close(name)
 
-  /** Begins the formatted text again that was cut off. */
+  /** Begins the formatted text again that was cut off, though in a page not around the picture of a
+    * file: its caption has it.
+    */
   def reconstruct(): Unit =
     // The list of what was cut off may be long, so it is made only for what is done with it.
-    if !copies.isExhausted && formatting.hasClosed && !open.figure.exists(_.isFile) then
+    if !copies.isExhausted && formatting.hasClosed && !isAtPicture then
       val closed = formatting.closed
       if copies.make(closed.size) then
         for element <- closed do
           formatting.replace(element, insert(element.tag, element.attributes))
+
+  private def isAtPicture: Boolean = wrapsText && open.figure.exists(_.isFile)
 
   /** The end tag of an element that formats text: closes it, also when others that were opened in
     * it are open still (the adoption agency algorithm).
