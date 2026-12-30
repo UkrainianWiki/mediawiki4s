@@ -1,6 +1,6 @@
 # codegen
 
-The generator serves both the API client and the dump tables, so it is in the root and not under `api/`. It is unpublished, depends on no project of the build, only on ujson and sttp client4, and nothing depends on it.
+The generator serves both the API client and the dump tables, so it is in the root and not under `api/`. It is unpublished, depends on no project of the build, only on ujson and sttp client4; nothing depends on it.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the procedures: a new MediaWiki, a new set, the dump tables, each name file. The scaladoc of a class has its traps. Read them before a change here.
 
