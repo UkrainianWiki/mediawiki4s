@@ -157,6 +157,47 @@ class Adapters(unittest.TestCase):
         with self.assertRaisesRegex(run.Broken, "a-1"):
             self.asked('say(id=case["id"])', [case(1)])
 
+    def probe(self, body, **more):
+        page = "<p><b>B</b></p>"
+        one = {"id": "probe/a-1", "title": "Zz", "text": "'''B'''", "pages": {}, "as": "html",
+               "elements": ["b"], "expected": page, "control": False, "language": "uk", **more}
+        states, answers = self.asked(body, [one])
+        return states[0], answers["probe/a-1"]
+
+    def test_a_probe_that_wants_html(self):
+        state, answer = self.probe("""
+            say(id=case["id"], html="<div><b>B</b></div>", told=case["want"])
+            """)
+        self.assertEqual((state, answer["told"]), ("same", "html"))
+        self.assertEqual(self.probe('say(id=case["id"], html="<p>B</p>")')[0], "other")
+        self.assertEqual(self.probe('say(id=case["id"], html="")')[0], "other")
+        self.assertEqual(self.probe('say(id=case["id"], failed="Error")')[0], "failed")
+
+    def test_a_failure_of_the_adapter_is_not_the_parsers(self):
+        states, _ = self.asked("""
+            say(id=case["id"], failed="ValueError", by="adapter")
+            """, [case(1, expected="")])
+        self.assertEqual(states, ["adapter"])
+        self.assertEqual(self.probe('say(id=case["id"], failed="Error", by="adapter")')[0],
+                         "adapter")
+
+    def test_a_container_that_does_not_run_ends_the_run(self):
+        # What `docker run` ends with when it, or the program in the container, cannot be started.
+        for code in (125, 126, 127):
+            with self.assertRaisesRegex(run.Broken, str(code)):
+                self.asked(f"os._exit({code})", [case(1)])
+
+    def test_one_that_cannot_make_html(self):
+        self.assertEqual(self.probe('say(id=case["id"], cannot="html")')[0], "cannot")
+
+    def test_an_answer_of_another_kind(self):
+        for body in ('say(id=case["id"], text="B")', 'say(id=case["id"], cannot="text")'):
+            with self.assertRaisesRegex(run.Broken, "probe/a-1"):
+                self.probe(body)
+        for body in ('say(id=case["id"], html="B")', 'say(id=case["id"], cannot="html")'):
+            with self.assertRaisesRegex(run.Broken, "a-1"):
+                self.asked(body, [case(1)])
+
     def test_another_version(self):
         with self.assertRaisesRegex(run.Broken, "2.0"):
             self.asked("pass", [case(1)], ready='say(ready="2.0")')
@@ -334,6 +375,13 @@ class Results(unittest.TestCase):
         lines = run.result(some, answers, self.HEAD)[2:]
         self.assertEqual(["yes", ""], [line.split("\t")[3] for line in lines])
 
+    def test_a_probe_lacks_no_name(self):
+        one = {"id": "probe/a-1", "title": "Zz", "text": "a", "pages": {}, "as": "html",
+               "elements": ["p"], "expected": "<p>a</p>", "control": False, "language": "uk"}
+        *_, line = run.result([one], {"probe/a-1": {"cannot": "html", "lacks": ["uc"]}}, "# head")
+        self.assertEqual(line.split("\t")[2:], ["cannot", ""])
+        self.assertNotEqual(run.digest(one), run.digest({**one, "elements": []}))
+
     def test_a_line_a_case(self):
         cases = [case(1), case(2, name="tag")]
         answers = {"a-1": {"id": "a-1", "text": "B"},
@@ -359,14 +407,25 @@ class Cases(unittest.TestCase):
         cls.sets = run.case_sets()
 
     def test_the_sets(self):
-        self.assertEqual(list(self.sets), ["names", "uk", "en", "expansions", "expansions-en",
-                                           "modules", "items"])
+        self.assertEqual(list(self.sets), [
+            "names", "uk", "en", "expansions", "expansions-en", "modules", "items", "probes-uk",
+            "probes-en", "probes-de", "probes-ar", "probes-tr", "probes-sr"])
         for some in self.sets.values():
             self.assertGreater(len(some.cases), 0)
             self.assertIn("general", some.site["query"])
-            self.assertTrue(all(one["kind"] in ("call", "library") for one in some.cases))
+            self.assertTrue(all(run.is_probe(one) or one["kind"] in ("call", "library")
+                                for one in some.cases))
         self.assertGreater(len(self.sets["items"].entities), 100)
         self.assertEqual(self.sets["names"].entities, [])
+
+    def test_the_probes_are_asked_on_the_wiki_of_their_language(self):
+        sets = {name: some for name, some in run.case_sets().items() if name.startswith("probes-")}
+        self.assertIn("probes-ar", sets)
+        for name, some in sets.items():
+            self.assertEqual(run.language_of(some.site), name.removeprefix("probes-"))
+            for one in some.cases:
+                self.assertIn(one["as"], ("text", "html"))
+                self.assertEqual(run.state_of(one, {one["as"]: one["expected"]}), "same")
 
     def test_a_title_is_given_as_the_wiki_writes_it(self):
         """A dump has no page `istanbul`, and MediaWiki itself has made it `Istanbul`."""
@@ -411,7 +470,7 @@ class Cases(unittest.TestCase):
         ours = run.our_answers()
         right = collections.Counter()
         for of, some in self.sets.items():
-            for one in some.cases:
+            for one in (case for case in some.cases if not run.is_probe(case)):
                 answer = ours[one["id"]]
                 right[of, one["name"]] += \
                     run.state_of(one, answer) == "same" and one["name"] not in answer["lacks"]
