@@ -1,6 +1,6 @@
 # The plain text of an article
 
-Status: proposed 2026-12-30, awaits the owner. The plan is written once this is approved.
+Status: approved 2026-12-30; [the plan](../plans/2026-12-30-plain-text.md).
 
 ## Why
 
