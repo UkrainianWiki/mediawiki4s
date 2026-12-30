@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Asks MediaWiki 1.47 how it reads wikitext, in a throw-away wiki of its own without network, which
-# is removed at the end. See CONTRIBUTING.md, "The wikitext parser".
+# is removed at the end. See wikitext/CONTRIBUTING.md, "The wikitext parser".
 #   trees {in.jsonl} {out.jsonl}  from lines {"id","text"} to lines {"id","text","tree"}: the
 #                                 preprocessor's tree of each text, in the form of TreeJson
 #   transcluded {in.jsonl} {out.jsonl}

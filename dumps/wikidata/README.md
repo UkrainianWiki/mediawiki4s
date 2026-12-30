@@ -3,6 +3,33 @@
 `mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a **store** of the items and properties that chosen wikis use, once, from Wikidata's dump. Pages of
 these wikis are then rendered with what they take from Wikidata and without any request. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
 
+## Wikidata's items
+
+`mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a store of the items and properties that chosen wikis use, in one pass over [Wikidata's dump](https://dumps.wikimedia.org/wikidatawiki/entities/), so that pages with what they take from Wikidata are rendered [without asking it](../../wikitext/lua/README.md#running-lua-modules). With the `dumps` of [Database dumps](../README.md#database-dumps):
+
+```scala
+import java.nio.file.Path
+import java.time.LocalDate
+import ua.org.wikimedia.mediawiki4s.dumps.tables.*
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.{ItemDump, ItemExtract, ItemStore}
+import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
+
+val dump = ItemDump.in(Path.of("dumps"), LocalDate.of(2026, 12, 21))
+val folder = Path.of("items")
+for
+  wiki <- dumps.latest("uk.wikipedia", Set(WbcEntityUsageTable))
+  // tells which items were merged, which the dump leaves out
+  wikidata <- dumps.latest("www.wikidata", Set(PageTable, RedirectTable))
+do
+  val extract = ItemExtract(dump, Vector(wiki), Vector("ukwiki"), Some(wikidata))
+  println(extract.write(folder, Vector("uk", "mul", "en"), 8, println(_)))
+
+val items = ItemStore.open(folder).of("ukwiki") // an EntitySource
+val wikidata = Wikidata(items, WikidataSettings.wikimedia("ukwiki")) // for the Lua modules
+```
+
+The dump has over 100 GB, and you download it yourself. How, which languages to name and what a store cannot tell is [below](#what-you-need).
+
 ## What you need
 
 1. **The dump**: `wikidata-{yyyyMMdd}-all.json.bz2` from a folder of <https://dumps.wikimedia.org/wikidatawiki/entities/>, over 100 GB. This library does not
@@ -23,7 +50,7 @@ these wikis are then rendered with what they take from Wikidata and without any 
 
 ## Making a store
 
-The code is in [the README of the library](../../README.md#wikidatas-items). `ItemExtract.write` makes the store and tells how far it is; `ItemStore.open` opens it, and
+The code is [above](#wikidatas-items). `ItemExtract.write` makes the store and tells how far it is; `ItemStore.open` opens it, and
 `store.about` tells what it has.
 
 - **Several wikis** go into one store, in one pass over the dump; `store.of` gives the pages of each.

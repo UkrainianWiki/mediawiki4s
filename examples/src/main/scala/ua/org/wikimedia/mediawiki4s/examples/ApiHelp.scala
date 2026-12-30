@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's API help, snippets and request checks. Compiled, never run. */
+/** The snippets of `api/apidocs/README.md`. Compiled, never run. */
 object ApiHelp:
 
   def help(): Unit =

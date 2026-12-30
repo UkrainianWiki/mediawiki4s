@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's snippet of kept answers. Compiled, never run. */
+/** The snippet of `api/cache/README.md`. Compiled, never run. */
 object Answers:
 
   def kept(): Unit =

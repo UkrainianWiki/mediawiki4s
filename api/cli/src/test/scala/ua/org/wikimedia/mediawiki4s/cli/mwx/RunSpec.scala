@@ -1651,7 +1651,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "only warn of cmtitel let through: paraminfo marks neither cmtitle nor cmpageid required" in {
     // MediaWiki asks for exactly one of the two at run time, which paraminfo does not record
-    // (CLAUDE.md, the known gaps of Explain), so the check finds nothing to refuse.
+    // (api/apidocs/DECISIONS.md), so the check finds nothing to refuse.
     val backend = ScriptedBackend.sync()
     val ran = run(
       anonymous - "MWX_WIKI",
