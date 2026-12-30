@@ -48,6 +48,17 @@ class RedirectListenerSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "not hold up the bot's own threads with requests whose rest never comes" in {
+    listening { (listener, _) =>
+      val at = listener.redirect.toJavaUri
+      StalledClients.leaveRunning(
+        at.getHost,
+        at.getPort,
+        "GET /signed-in HTTP/1.1\r\n"
+      ) shouldBe true
+    }
+  }
+
   it should "give the code once and answer with a page that repeats none of it" in {
     listening { (listener, client) =>
       val waiting = awaited(listener)
