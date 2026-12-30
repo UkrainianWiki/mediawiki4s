@@ -259,9 +259,12 @@ final class LiveWiki private (
       there = batch.pages.collect { case PageResult.Found(id, _, title, page, _) =>
         title -> State(shown(page.info.redirect), Some(id), page.info.length.toLong)
       }
-      _ = states.keep((there ++ missing.map(_ -> State(LinkedPage.Missing, None, 0L))).toMap)
-      // A file of another repository has no page here.
+      // A file of another repository has no page here, and a link to it is as to one that is there.
       elsewhere = batch.pages.collect { case PageResult.Known(_, title, _, _) => title }
+      _ = states.keep(
+        (there ++ missing.map(_ -> State(LinkedPage.Missing, None, 0L)) ++
+          elsewhere.map(_ -> State(LinkedPage.Page, None, 0L))).toMap
+      )
       without = missing ++ elsewhere
       all = known ++ (if without.isEmpty then Map.empty else protectionsOfMissing(without))
       title <- titles

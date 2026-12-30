@@ -397,6 +397,8 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     val asked = Asked(protectionOf("File:A.jpg")(file), protectionOf("File:A.jpg")(file))
     val name = PageTitle("File:A.jpg")
     asked.live.source.protections(Vector(name)) shouldBe Map(name -> Vector.empty)
+    asked.live.source.linked(Vector(name)) shouldBe Map(name -> LinkedPage.Page)
+    asked.live.source.exist(Vector(name)) shouldBe Map(name -> false)
     asked.isWhole()
 
   it should "ask what the wiki counts for a page that needs it, and again after an hour" in:
