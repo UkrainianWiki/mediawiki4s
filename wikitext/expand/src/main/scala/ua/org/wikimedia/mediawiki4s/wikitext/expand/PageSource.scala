@@ -6,7 +6,7 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
@@ -85,11 +85,11 @@ trait PageSource:
     */
   def revisions(@unused titles: Vector[PageTitle]): Map[PageTitle, LastRevision] = Map.empty
 
-  /** What the wiki counts, for `{{NUMBEROFARTICLES}}` and its like and for modules
+  /** What the wiki counts (`wiki.site.numbers`), for `{{NUMBEROFARTICLES}}` and its like and for modules
     * (`mw.site.stats`). It is asked for once a page, and only by a page that needs it; `None`, when
     * the source does not know it, unless a source says otherwise.
     */
-  def numbers: Option[WikiNumbers] = None
+  def numbers: Option[SiteInfo.Numbers] = None
 
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.

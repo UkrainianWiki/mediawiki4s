@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 import Problem.Kind
@@ -38,9 +38,9 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
     override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
       asked += s"revisions ${titles.mkString("|")}"
       titles.filter(_.value == "A").map(_ -> Made).toMap
-    override def numbers: Option[WikiNumbers] =
+    override def numbers: Option[SiteInfo.Numbers] =
       asked += "numbers"
-      Some(WikiNumbers(1, 2, 3, 4, 5, 6, 7, Map.empty))
+      Some(SiteInfo.Numbers(1, 2, 3, 4, 5, 6, 7, Map("user" -> 5, "bot" -> 8)))
 
   private def expand(
       text: String,
@@ -141,6 +141,11 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
       expand(text, Facts(), saved).used.clockOffset shouldBe None
   }
 
+  "The members of a group" should "be none of the group of all accounts, for which the API tells them" in {
+    expand("{{NUMBERINGROUP:bot}} {{NUMBERINGROUP:user}} {{NUMBERINGROUP:User}}").text shouldBe
+      "8 0 0"
+  }
+
   "The numbers of a wiki" should "be a problem when the source does not know them" in {
     val none = Expanding.templates()
     isProblem(
@@ -160,7 +165,7 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
     expand("{{#if:|{{NUMBEROFARTICLES}}}}", source).used.readsNumbers shouldBe false
     source.asked shouldBe empty
     val done = expand("{{NUMBEROFARTICLES}} {{NUMBEROFEDITS:R}} {{NUMBERINGROUP:bot}}", source)
-    done.text shouldBe "2 3 0"
+    done.text shouldBe "2 3 8"
     done.used.readsNumbers shouldBe true
     source.asked shouldBe Vector("numbers")
   }

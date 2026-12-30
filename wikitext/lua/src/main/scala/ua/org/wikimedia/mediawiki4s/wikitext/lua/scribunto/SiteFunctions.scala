@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported, WikiNumbers}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{NumberFunctions, ScriptPage, Unsupported}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable}
 
@@ -40,7 +40,7 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
     ),
     "usersInGroup" -> (call =>
       val group = Utf8.repaired(exchange.string("usersInGroup", call, 1))
-      Array(Num(numbers.inGroup(group).toDouble))
+      Array(Num(NumberFunctions.membersOf(group, numbers).toDouble))
     ),
     "pagesInCategory" -> notHere("mw.site.stats.pagesInCategory"),
     "pagesInNamespace" -> notHere("mw.site.stats.pagesInNamespace"),
@@ -48,7 +48,7 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
   )
 
   /** What the wiki counts, which is asked for only by a module that reads it. */
-  private def numbers: WikiNumbers =
+  private def numbers: SiteInfo.Numbers =
     page.numbers.getOrElse(throw Unsupported(Kind.NoLuaFunction("mw.site.stats")))
 
   private def interwikiMap(call: Arguments): Array[Value] =

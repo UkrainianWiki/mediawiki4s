@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
 
 import Problem.Kind
@@ -187,7 +187,7 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
     Protection.of(run, title).map(_.all)
 
   /** What the wiki counts, `None` when the source does not know it. */
-  def numbers: Option[WikiNumbers] = run.pages.numbers
+  def numbers: Option[SiteInfo.Numbers] = run.pages.numbers
 
   /** The number of the page `title`, which is there. */
   def id(title: Title): Long = run.pages.id(title).value

@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoParams, QueryParams}
 import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Links, Revisions, Templates}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
@@ -123,8 +123,8 @@ final class LiveWiki private (
 
   /** What the wiki counts, on a shelf for one. */
   private val counted =
-    val shelf = Kept.Shelf[WikiNumbers](1, _ => NumbersKeptFor)
-    Kept.onShelves[Unit, WikiNumbers](clock, _ => shelf)(_ => Map(() -> countedNow))
+    val shelf = Kept.Shelf[SiteInfo.Numbers](1, _ => NumbersKeptFor)
+    Kept.onShelves[Unit, SiteInfo.Numbers](clock, _ => shelf)(_ => Map(() -> wiki.site.numbers))
 
   val source: PageSource = new PageSource:
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
@@ -147,7 +147,7 @@ final class LiveWiki private (
         case (title, Some(page)) <- texts(titles)
         made <- page.made
       yield title -> made
-    override def numbers: Option[WikiNumbers] = counted(Vector(())).get(())
+    override def numbers: Option[SiteInfo.Numbers] = counted(Vector(())).get(())
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
     override def linkedFrom(
@@ -284,20 +284,6 @@ final class LiveWiki private (
         PageTitle(page("title").str) -> all.toVector.flatMap(ownOf)
       .toMap
 
-  private def countedNow: WikiNumbers =
-    val now = wiki.site.numbers
-    WikiNumbers(
-      pages = now.pages,
-      articles = now.articles,
-      edits = now.edits,
-      files = now.files,
-      users = now.users,
-      activeUsers = now.activeUsers,
-      admins = now.admins,
-      // The API gives all accounts for this group; the functions count rows, of which it has none.
-      inGroups = now.inGroups - AllAccounts
-    )
-
   private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =
     val found = for
       batch <- wiki.query.titles(names).prop(ImageInfo.facts()).batches.all
@@ -407,9 +393,6 @@ object LiveWiki:
       )
 
   private val Endless = "infinity"
-
-  /** The group that every account is in. */
-  private val AllAccounts = "user"
 
   /** What `generator` gives of `pages`. */
   final private class OfPages(generator: GeneratorModule, pages: Vector[PageTitle])

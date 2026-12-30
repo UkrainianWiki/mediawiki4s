@@ -118,6 +118,20 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     expand("{{#invoke:M|f}}", module).text shouldBe "true"
   }
 
+  "The members of a group" should "be none of the group of all accounts" in {
+    val module = f(
+      "local s = mw.site.stats return s.usersInGroup('bot') .. ' ' .. s.usersInGroup('user')"
+    )
+    val texts = source(Map("M" -> module))
+    val counting = new PageSource:
+      export texts.{exist, pages}
+      override def numbers: Option[SiteInfo.Numbers] =
+        Some(SiteInfo.Numbers(1, 2, 3, 4, 5, 6, 7, Map("user" -> 5L, "bot" -> 8L)))
+    Expander(saved.site, counting, Limits.Default, LuaModules())
+      .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      .text shouldBe "8 0"
+  }
+
   "Numbers of a language" should "not be written as the page's language has them" in {
     val module = f("return mw.language.new('uk'):formatNum(1234567.5)")
     def on(page: String) =

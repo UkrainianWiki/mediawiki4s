@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 
@@ -415,8 +415,8 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       )
     )
     val asked = Asked(counted(2), counted(3))
-    // MediaWiki's functions count the rows of groups, of which `user` has none.
-    val first = WikiNumbers(10, 2, 30, 4, 5, 6, 7, Map("named" -> 0L, "bot" -> 8L))
+    val first =
+      SiteInfo.Numbers(10, 2, 30, 4, 5, 6, 7, Map("user" -> 5L, "named" -> 0L, "bot" -> 8L))
     asked.live.source.numbers shouldBe Some(first)
     asked.now = Start.plus(Duration.ofMinutes(59))
     asked.live.source.numbers shouldBe Some(first)

@@ -8,7 +8,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Stretch, WikiSyntax, Wikitext}
 
 import Problem.Kind
@@ -64,7 +64,7 @@ private[expand] final class Templates(
   private val protectionRead = mutable.Set.empty[PageTitle]
   // scalafix:off DisableSyntax.var
   private var readsItself = false
-  private var counted: Option[Option[WikiNumbers]] = None
+  private var counted: Option[Option[SiteInfo.Numbers]] = None
 
   /** The files that the page asks about by itself, until the first of them is needed. */
   private var expected = Vector.empty[FileName]
@@ -238,7 +238,7 @@ private[expand] final class Templates(
     )
 
   /** What the wiki counts; asked for once. */
-  def numbers: Option[WikiNumbers] =
+  def numbers: Option[SiteInfo.Numbers] =
     val told = counted.getOrElse(source.numbers)
     counted = Some(told)
     told

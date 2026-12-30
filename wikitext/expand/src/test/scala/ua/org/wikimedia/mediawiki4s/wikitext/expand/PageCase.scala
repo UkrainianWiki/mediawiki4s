@@ -8,7 +8,7 @@ import scala.collection.immutable.VectorMap
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
@@ -29,7 +29,7 @@ final case class PageCase(
     models: Map[String, String] = Map.empty,
     protections: Map[PageTitle, Vector[OwnProtection]] = Map.empty,
     revisions: Map[PageTitle, LastRevision] = Map.empty,
-    numbers: Option[WikiNumbers] = None,
+    numbers: Option[SiteInfo.Numbers] = None,
     isSaved: Boolean = false
 ):
 
@@ -83,7 +83,7 @@ final case class PageCase(
           .toMap
       override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
         PageCase.this.revisions.view.filterKeys(titles.contains).toMap
-      override def numbers: Option[WikiNumbers] = PageCase.this.numbers
+      override def numbers: Option[SiteInfo.Numbers] = PageCase.this.numbers
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         names.map(name => name -> PageCase.this.files.contains(name)).toMap
       override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
@@ -173,10 +173,10 @@ object PageCase:
 
   private val Stamp = DateTimeFormatter.ofPattern("uuuuMMddHHmmss")
 
-  private def numbers(json: ujson.Value): WikiNumbers =
+  private def numbers(json: ujson.Value): SiteInfo.Numbers =
     def of(name: String) = json(name).num.toLong
     val inGroups = json("inGroups").obj.view.mapValues(_.num.toLong).toMap
-    WikiNumbers(
+    SiteInfo.Numbers(
       of("pages"),
       of("articles"),
       of("edits"),

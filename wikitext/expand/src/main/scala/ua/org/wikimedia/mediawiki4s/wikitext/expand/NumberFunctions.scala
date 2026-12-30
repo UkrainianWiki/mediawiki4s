@@ -2,37 +2,24 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.title.SiteInfo.Numbers as Counted
+
 import Problem.Kind
 
-/** What a wiki counts of itself (`action=query&meta=siteinfo&siprop=statistics|usergroups`).
-  *
-  * @param articles
-  *   the pages that MediaWiki counts as articles
-  * @param admins
-  *   the members of the group `sysop`
-  * @param inGroups
-  *   the members of each group, by MediaWiki's names in small letters; a group that is not among
-  *   them has none
-  */
-final case class WikiNumbers(
-    pages: Long,
-    articles: Long,
-    edits: Long,
-    files: Long,
-    users: Long,
-    activeUsers: Long,
-    admins: Long,
-    inGroups: Map[String, Long]
-):
+/** The functions and variables that give what a wiki counts. */
+private[wikitext] object NumberFunctions:
 
-  /** The members of `group`, in any case. */
-  private[wikitext] def inGroup(group: String): Long =
-    inGroups.getOrElse(group.toLowerCase(Locale.ROOT), 0L)
+  /** The members of `group`, in any case; a group that is not among `numbers` has none. MediaWiki
+    * counts the rows that put an account in a group, and has none for the group of all accounts,
+    * for which its API tells their number.
+    */
+  def membersOf(group: String, numbers: Counted): Long =
+    val name = group.toLowerCase(Locale.ROOT)
+    if name == AllAccounts then 0L else numbers.inGroups.getOrElse(name, 0L)
 
-/** The functions and variables that give them. */
-private[expand] object NumberFunctions:
+  private val AllAccounts = "user"
 
-  private val OfWiki: Map[String, WikiNumbers => Long] = Map(
+  private val OfWiki: Map[String, Counted => Long] = Map(
     "numberofpages" -> (_.pages),
     "numberofarticles" -> (_.articles),
     "numberofedits" -> (_.edits),
@@ -44,20 +31,20 @@ private[expand] object NumberFunctions:
 
   private val InGroup = "numberingroup"
 
-  val ById: Map[String, PlainCall => Result] =
+  private[expand] val ById: Map[String, PlainCall => Result] =
     OfWiki.map: (id, number) =>
       id -> ((call: PlainCall) =>
         shown(call, number(of(call.run, Kind.NoFunction(id))), call.first)
       )
     + (InGroup -> (call =>
-      shown(call, of(call.run, Kind.NoFunction(InGroup)).inGroup(call.first), call(1))
+      shown(call, membersOf(call.first, of(call.run, Kind.NoFunction(InGroup))), call(1))
     ))
 
-  val Variables: Map[String, Run => String] =
+  private[expand] val Variables: Map[String, Run => String] =
     OfWiki.map: (id, number) =>
       id -> ((run: Run) => run.numbers.written(number(of(run, Kind.NoVariable(id))).toString))
 
-  private def of(run: Run, unknown: Kind): WikiNumbers =
+  private def of(run: Run, unknown: Kind): Counted =
     run.pages.numbers.getOrElse(throw Unsupported(unknown))
 
   /** `number` in the page's language, or plain when `form` is the word for that. */
