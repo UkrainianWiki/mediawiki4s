@@ -1,4 +1,4 @@
-"""The first table of docs/parser-features.md: ten groups of things that a parser may do, and whether
+"""The first table of docs/parser-features.md: ten groups of things a parser may do, and whether
 each parser does them. overview.tsv has the rows; make.py calls this."""
 
 import collections
@@ -337,11 +337,11 @@ def of_languages(states):
 
 
 HOW_TO_READ = "\n".join([
-    "- One word for each group of things that a parser may do: it does **all**, **most**, "
+    "- One word for each group of things a parser may do: it does **all**, **most**, "
     "**some**, **few** or **none** of them. **not its aim**: it leaves them to others.",
     "- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is "
     "unknown and counts as not there. **unknown**: not run, and we found no word of it.",
-    "- Classic and Parsoid are MediaWiki's own two parsers, and Classic is the judge. [The "
+    "- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. [The "
     "others](#what-the-parsers-were-told) stand by their shares of [official "
     "tests](#the-official-tests), which mediawiki4s was built with.",
     "- mediawiki4s's authors write this page and chose the names and cases where there are no "
