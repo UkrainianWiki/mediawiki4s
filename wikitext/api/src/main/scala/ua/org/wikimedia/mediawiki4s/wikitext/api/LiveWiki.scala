@@ -42,7 +42,7 @@ final class LiveWiki private (
     ExpansionSite(
       info.general,
       WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords),
-      usualMessages,
+      usualMessages.collect { case (key, MessageAnswer.Found(text)) => key -> text },
       ZoneId.of(info.general.timezone),
       Some(info.interwikiMap),
       Some(wiki.site.specialPages),
@@ -78,8 +78,7 @@ final class LiveWiki private (
     else modules.without(Set(WikibaseLibrary))
 
   /** Those that errors, links and footnotes show, which nearly every page may need. */
-  private def usualMessages: Map[String, String] =
-    toldOf(WikitextApi.MessageKeys).collect { case (key, MessageAnswer.Found(text)) => key -> text }
+  private lazy val usualMessages: Map[String, MessageAnswer] = toldOf(WikitextApi.MessageKeys)
 
   private def toldOf(keys: Vector[String]): Map[String, MessageAnswer] =
     val told = for
@@ -130,11 +129,12 @@ final class LiveWiki private (
         catch case _: ApiError => Map.empty
       told ++ absent.map(_ -> MessageAnswer.Missing)
 
-  /** Whether the wiki is known not to have the message `key` without asking for it: the usual ones
-    * were asked for with [[site]], and no page has so long a name.
+  /** Whether the wiki is known not to have the message `key` without asking for it again: it said
+    * so of a usual one, and no message has a longer name than a page may have.
     */
   private def isAbsent(key: String): Boolean =
-    key.getBytes(UTF_8).length > LongestTitle || WikitextApi.MessageKeys.contains(key)
+    key.getBytes(UTF_8).length > LongestTitle || WikitextApi.MessageKeys.contains(key) &&
+      usualMessages.get(key).contains(MessageAnswer.Missing)
 
   def saved(page: PageAsked): Option[SavedPage] =
     val asked = page match

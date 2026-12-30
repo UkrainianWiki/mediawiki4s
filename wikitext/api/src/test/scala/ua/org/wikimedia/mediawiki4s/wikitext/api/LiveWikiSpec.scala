@@ -263,6 +263,31 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.source.messages(keys).size shouldBe 51
     asked.isWhole()
 
+  it should "take a usual message for missing only when the wiki said so" in:
+    val missing = Vector("toc", "editsection")
+    val usual = WikitextApi.MessageKeys.grouped(50).toVector
+    val asked = Asked(
+      (usual.map(some =>
+        messagesOf(some.mkString("|"))(
+          some.filter(_ == "toc").map(key => s"""{"name":"$key","missing":true}""")*
+        )
+      ) :+ messagesOf("editsection")("""{"name":"editsection","content":"edit"}"""))*
+    )
+    asked.live.source.messages(missing) shouldBe
+      Map("toc" -> MessageAnswer.Missing, "editsection" -> MessageAnswer.Found("edit"))
+    asked.isWhole()
+
+  it should "tell of a message in another language as the wiki does" in:
+    val asked = Asked(
+      messagesOf("sunday/de|zz/de")(
+        """{"name":"sunday/de","content":"Sonntag"}""",
+        """{"name":"zz/de","missing":true}"""
+      )
+    )
+    asked.live.source.messages(Vector("sunday/de", "zz/de")) shouldBe
+      Map("sunday/de" -> MessageAnswer.Found("Sonntag"), "zz/de" -> MessageAnswer.Missing)
+    asked.isWhole()
+
   it should "not know the messages for which the wiki gives an error, and ask again" in:
     val asked = Asked(
       Step.api("action" -> "query", "meta" -> "allmessages", "ammessages" -> "zz")(
