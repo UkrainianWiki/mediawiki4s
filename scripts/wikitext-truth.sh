@@ -68,6 +68,12 @@
 #                                 wiki's API answers to that query string, and "error", the code in
 #                                 its header; a line {"saved":[{"title","text"}]} has the pages that
 #                                 are saved first, and gets their ids
+#   official {in.jsonl} {out.jsonl}
+#                                 from the cases of parser-features/official.py, pages of the wikis of
+#                                 parser-features/official/site.json, to a line {"site",…} for each of
+#                                 these wikis, what it tells of itself, and for each case two lines
+#                                 {"id","expanded"}, what two processes gave for it, with "html" for a
+#                                 case that has it
 #   save {seed} {out.jsonl} [{more.jsonl}]
 #                                 writes the saved trees of SavedTreesSpec: a first line with
 #                                 MediaWiki's version and the seed, then the trees of 3,000 texts of
@@ -137,6 +143,7 @@ usage() {
   echo "       scripts/wikitext-truth.sh languages {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} [{language}]" >&2
+  echo "       scripts/wikitext-truth.sh official {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
@@ -186,7 +193,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata | languages)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata | languages | official)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -283,7 +290,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | boxes | names | api | wikidata | languages | save-expansions | save-modules | save-wikidata | save-languages)
+    expand | html | boxes | names | api | wikidata | languages | official | save-expansions | save-modules | save-wikidata | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -295,7 +302,7 @@ start() {
       )
       ;;
   esac
-  if [ "$COMMAND" = wikidata ] || [ "$COMMAND" = save-wikidata ]; then
+  if [ "$COMMAND" = wikidata ] || [ "$COMMAND" = save-wikidata ] || [ "$COMMAND" = official ]; then
     WIKIBASE="$(scripts/wikibase-source.sh)" || fail "Wikibase could not be had"
     mounts+=(-v "$WIKIBASE:/var/www/html/extensions/Wikibase:ro")
   fi
@@ -318,6 +325,7 @@ start() {
   case "$COMMAND" in
     names) with_functions && with_names ;;
     wikidata | save-wikidata) with_functions && with_wikidata ;;
+    official) with_functions && with_wikidata && with_official ;;
     expand | html | boxes | api | languages | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   if [ -n "$MAPS" ]; then with_maps; fi
@@ -437,6 +445,11 @@ END
 # Makes the wiki one that has items and one that takes from them, with the settings of Wikimedia's wikis
 # that change what a page gets (https://noc.wikimedia.org/conf/InitialiseSettings.php.txt).
 with_wikidata() {
+  # Among the wikis of the official tests some have no items.
+  if [ "$COMMAND" = official ]; then
+    docker exec "$NAME" sh -c "echo \"if ( getenv( 'WITH_ITEMS' ) ) {\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
   docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
 foreach ( [ 'ITEM', 'ITEM_TALK', 'PROPERTY', 'PROPERTY_TALK' ] as $n => $one ) {
 	define( "WB_NS_$one", 120 + $n );
@@ -458,10 +471,13 @@ $wgWBClientSettings['siteGroup'] = 'wikipedia';
 $wgWBClientSettings['entityAccessLimit'] = 500;
 END
     fail "the wiki could not be set up"
+  if [ "$COMMAND" = official ]; then
+    docker exec "$NAME" sh -c 'echo "}" >> LocalSettings.php' || fail "the wiki could not be set up"
+  fi
   # Wikimedia's PHP has it, by which the margins of quantities are exact: 0.1 and not 0.09999999999.
   docker exec "$NAME" docker-php-ext-install -j4 bcmath > /dev/null 2>&1 ||
     fail "PHP could not be given bcmath"
-  docker exec -w /var/www/html "$NAME" php maintenance/run.php update --quick \
+  docker exec -e WITH_ITEMS=1 -w /var/www/html "$NAME" php maintenance/run.php update --quick \
     --skip-external-dependencies > /dev/null || fail "the tables for items could not be made"
   docker cp -q docker/wikitext/Items.php "$NAME:/tmp/Items.php" ||
     fail "Items.php could not be copied into the container"
@@ -472,9 +488,22 @@ END
   fi
 }
 
+# Lets each process be of the wiki that SITE names.
+with_official() {
+  docker exec "$NAME" mkdir /tmp/official &&
+    docker cp -q docker/wikitext/OfficialSettings.php "$NAME:/tmp/official/OfficialSettings.php" &&
+    docker cp -q parser-features/official/site.json "$NAME:/tmp/official/site.json" &&
+    docker exec "$NAME" sh -c \
+      "echo \"if ( getenv( 'SITE' ) ) { require '/tmp/official/OfficialSettings.php'; }\" >> LocalSettings.php" ||
+    fail "the wiki could not be set up"
+}
+
+# What a process is told of its wiki, for the official tests.
+OF_SITE=()
+
 # save_items {in}: saves the items of its first line.
 save_items() {
-  { grep '^{"entities":' "$1" || true; } | docker exec -i -w /var/www/html "$NAME" \
+  { grep '^{"entities":' "$1" || true; } | docker exec -i "${OF_SITE[@]}" -w /var/www/html "$NAME" \
     php -d memory_limit=4G maintenance/run.php /tmp/Items.php >&2 ||
     fail "the items could not be saved"
 }
@@ -482,7 +511,7 @@ save_items() {
 # truth {mode} {part} {parts}: Truth.php on the texts of stdin.
 truth() {
   docker exec -i -e STOPPED_AT=1767323045 -e "${CLOCK:-NO_CLOCK=1}" -e "MODE=$1" -e "PART=$2" -e "OF=$3" \
-    -e "COMMITS=${COMMITS:-}" -e "BY_BOTH=$BY_BOTH" -w /var/www/html "$NAME" \
+    -e "COMMITS=${COMMITS:-}" -e "BY_BOTH=$BY_BOTH" "${OF_SITE[@]}" -w /var/www/html "$NAME" \
     php -d memory_limit=4G -d display_errors=stderr maintenance/run.php /tmp/Truth.php
 }
 
@@ -557,6 +586,36 @@ trees_or_links() {
   fi
   in_parts "$COMMAND" "$IN" "$WORK/out"
   check_count "$WORK/out" "$expected"
+  publish
+}
+
+# The official tests: each wiki gets a database with its pages, in their order from the number 1 on, and
+# its items, and answers its cases twice.
+official() {
+  local site sites items=parser-features/official/wikibase-items.json turn
+  sites="$(grep -o '^{"site": "[a-z0-9-]*"' "$IN" | cut -d '"' -f 4 | sort -u)"
+  if [ -z "$sites" ]; then fail "$IN names no wiki" "$NOT_STARTED"; fi
+  start
+  : > "$WORK/out"
+  for site in $sites; do
+    grep "^{\"site\": \"$site\"" "$IN" > "$WORK/asked"
+    OF_SITE=(-e "SITE=$site")
+    if [[ "$site" == wikibase* ]]; then OF_SITE+=(-e WITH_ITEMS=1); fi
+    docker exec "$NAME" cp -r /tmp/db "/tmp/db-$site" || fail "the database could not be copied"
+    truth official-pages 0 1 < /dev/null || fail "the pages of $site could not be saved"
+    if [[ "$site" == wikibase* ]]; then
+      tr -d '\n' < "$items" | sed 's/^{ *"entities": /{"entities":/' > "$WORK/items"
+      echo >> "$WORK/items"
+      save_items "$WORK/items"
+    fi
+    truth official-site 0 1 < /dev/null >> "$WORK/out" || fail "MediaWiki did not describe $site"
+    for turn in first second; do
+      : > "$WORK/$turn"
+      in_parts official "$WORK/asked" "$WORK/$turn"
+      check_count "$WORK/$turn" "$(texts "$WORK/asked")"
+    done
+    paste -d '\n' "$WORK/first" "$WORK/second" >> "$WORK/out" || fail "the answers could not be joined"
+  done
   publish
 }
 
@@ -697,6 +756,7 @@ save_link_rules() {
 }
 
 case "$COMMAND" in
+  official) official ;;
   save-link-rules) save_link_rules ;;
   save-style-grammar) save_style_grammar ;;
   save-expansions | save-modules | save-wikidata) save_expansions ;;
