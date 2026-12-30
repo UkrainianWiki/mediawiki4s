@@ -1,26 +1,28 @@
-package ua.org.wikimedia.mediawiki4s.dumps.pages
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import java.util.concurrent.{Executors, Future, ThreadFactory}
 
 import scala.annotation.tailrec
 
-/** The threads of one read, that of the thread which makes them, named `dump-pages-` and a number.
-  * What they are given they do in its order, each piece of work without waiting for another, so
-  * that a few of them can both unpack and read pages, whichever takes longer.
+/** The threads of one read, that of the thread which makes them, named `name` and a number. What
+  * they are given they do in its order, each piece of work without waiting for another, so that a
+  * few of them can both unpack and read what is unpacked, whichever takes longer.
   *
   * @param count
   *   how many; fewer than one are an `IllegalArgumentException`
+  * @param name
+  *   what the names of the threads begin with, `dump-pages-`
   */
-private[pages] final class PageThreads(val count: Int) extends AutoCloseable:
+private[dumps] final class ReadThreads(val count: Int, name: String) extends AutoCloseable:
 
   if count < 1 then throw IllegalArgumentException(s"$count threads: at least one has to unpack")
 
-  import PageThreads.*
+  import ReadThreads.*
 
   private val read = Read(Thread.currentThread, Begun.getAndIncrement())
 
-  private val pool = Executors.newFixedThreadPool(count, factory(read))
+  private val pool = Executors.newFixedThreadPool(count, factory(read, name))
 
   def submit[A](work: () => A): Future[A] = pool.submit(() => work())
 
@@ -44,7 +46,7 @@ private[pages] final class PageThreads(val count: Int) extends AutoCloseable:
     pool.shutdownNow(): Unit
     pool.close()
 
-private[pages] object PageThreads:
+private[dumps] object ReadThreads:
 
   private val Begun = AtomicLong()
 
@@ -54,9 +56,9 @@ private[pages] object PageThreads:
   /** One of the threads `of` a read. */
   private final class Worker(val of: Read, work: Runnable, name: String) extends Thread(work, name)
 
-  private def factory(read: Read): ThreadFactory =
+  private def factory(read: Read, name: String): ThreadFactory =
     val made = AtomicInteger()
     work =>
-      val worker = Worker(read, work, s"dump-pages-${made.getAndIncrement()}")
+      val worker = Worker(read, work, s"$name${made.getAndIncrement()}")
       worker.setDaemon(true)
       worker

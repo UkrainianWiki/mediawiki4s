@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.Summary
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.ScriptPage
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.Calls
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php

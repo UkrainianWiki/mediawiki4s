@@ -184,7 +184,7 @@ object WikibaseSuiteSpec:
       item("Q199024", Seq("de" -> "Arbitrary access \\o/")),
       item("Q885588", Seq("ku-latn" -> "Pisîk"))
     )
-    EntitySource.of(entities.map(ujson.write(_)), Site)
+    EntityTexts.of(entities.map(ujson.write(_)), Site)
 
   private val site =
     val saved = SavedWikidata.answers.site

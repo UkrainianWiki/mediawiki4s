@@ -1,0 +1,9 @@
+{
+  "name": "parser-features-wikiparser-node",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "wikiparser-node": "2.4.0"
+  }
+}

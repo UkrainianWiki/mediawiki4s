@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.item.EntitySource
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExtensionCall, ItemMessages, ScriptPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.*

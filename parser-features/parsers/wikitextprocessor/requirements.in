@@ -1,0 +1,7 @@
+dateparser>=1.3.0
+lupa
+lxml
+mediawiki_langcodes==0.2.29
+psutil
+requests
+setuptools

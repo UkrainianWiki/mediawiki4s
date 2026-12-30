@@ -112,3 +112,32 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
       .map(one => one.same + one.told + one.silent.size)
       .sum should be > 1000
   }
+
+  it should "tell of each counted page what we give where MediaWiki's text is another" in {
+    val saved = Answers.saved.copy(pages =
+      Vector(
+        page("{{uc:b}}", "B"),
+        page("{{uc:c}}", "D").copy(page = PageCase("a-2", "Zz", "{{uc:c}}", Map.empty)),
+        page("a", "a"),
+        page("{{PAGESINCATEGORY:A}}", "x")
+      )
+    )
+    SavedCases.of("made up", saved).pages shouldBe Vector(
+      SavedPage("made up", "a-1", "call", "uc", None, isLacking = false),
+      SavedPage("made up", "a-2", "call", "uc", Some("C"), isLacking = false),
+      SavedPage(
+        "made up",
+        "a-1",
+        "call",
+        "pagesincategory",
+        Some("{{PAGESINCATEGORY:A}}"),
+        isLacking = true
+      )
+    )
+  }
+
+  it should "tell of the pages about Wikidata that they are about its library" in {
+    val library = SavedCases.items.pages.filter(_.kind == "library")
+    library.map(_.name).distinct shouldBe Vector("mw.wikibase")
+    library.size should be > 500
+  }

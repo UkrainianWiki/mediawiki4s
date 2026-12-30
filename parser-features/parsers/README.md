@@ -1,0 +1,62 @@
+# Adapters to other parsers
+
+Each folder makes one parser answer our cases: an adapter, a `Dockerfile`, a lock file and `parser.json`. `run.py` builds the image, asks all cases and writes `../results/{parser}-{version}.tsv`.
+
+```bash
+python3 -I parser-features/run.py {parser}                    # all cases, and the result
+python3 -I parser-features/run.py {parser} --cases modules    # one set, no result
+python3 -I parser-features/run.py {parser} --only {id}        # one case, its answer beside MediaWiki's
+```
+
+## Rules
+
+- An adapter tells the parser what its own interface takes: pages, names of namespaces, words of the wiki. It may translate names and forms. It never repairs an answer.
+- Where it fails itself, it says so (`failed`), never with an empty text.
+- What the parser was told, and what it could not be told, is in `parser.json` and comes out on the page.
+- The parser runs in a container without network and without any folder of the computer, on a disk that it cannot write to but for `/tmp`, with 2 GB of memory and no privileges. Its version, those of its dependencies, of Maven's plugin and of the packages of the system that the adapter needs, and the base image are pinned. Not pinned are the packages that `git` and `faketime` bring with them, and what Maven's plugin itself needs. A distribution keeps no old packages: when a pinned one is gone, the build fails and the version is changed here.
+- The clock stands where it stood for MediaWiki: 2026-01-02 03:04:05 UTC, by `libfaketime` or, where a parser has a setting for it, by that.
+
+## `parser.json`
+
+`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it.
+
+A rule for all, not of one parser: who lacks `#invoke` lacks `mw.wikibase` too.
+
+## The protocol
+
+A line of JSON each way. To the adapter, first the wiki:
+
+```json
+{"site": {"query": {"general": {}, "namespaces": {}, "magicwords": []}, "time": "20260102030405", "zone": "Europe/Kyiv"}, "entities": []}
+```
+
+`site` is the first line of our saved answers: MediaWiki's `meta=siteinfo`, its messages, the time. `entities` are the items and properties of Wikidata, as Wikibase writes them. The adapter answers when it is ready for cases:
+
+```json
+{"ready": "{version}"}
+```
+
+Then a case at a time, and its answer before the next:
+
+```json
+{"id": "names/call-uc-1", "title": "A page", "text": "{{uc:b}}", "pages": {"Шаблон:A": "its text"}, "want": "text"}
+{"id": "names/call-uc-1", "text": "B"}
+{"id": "names/call-uc-1", "failed": "{kind of error}"}
+```
+
+- `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it. Trees and HTML come later.
+- `lacks` beside an answer: the names (as in `names.json`) that the parser itself says it lacks. Nothing else is read from it; an adapter may add more, such as `told`, the parser's own errors, for whoever reads the answers.
+- A line that is no JSON object is the parser's own talk and is left out. An object without the key that is waited for (`ready`, then `id`) ends the run: nothing is said of the parser.
+
+A case that is not answered in 10 seconds, or at which the process dies, is asked once more in a new process, alone. The others go on in a new process.
+
+## States
+
+| State | |
+| --- | --- |
+| `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does. In a control the call may be left as it was written or as the link to a template that is not there, and the entries that a module writes by `pairs()` may stand in any order (`is_right` in `run.py`) |
+| `other` | something else |
+| `failed` | the parser threw an error, or its process died |
+| `slow` | no answer in 10 seconds, twice |
+
+The first line of a result has two hashes: of the wikis (their siteinfo, messages, clocks and items) and of the adapter's files with the version and `host`. `make.py` refuses a result when one of them, or a case, is another now; a change of what `parser.json` tells the reader needs no new run. A change of the rules in `run.py` itself is not noticed: after one, run each parser again.

@@ -13,7 +13,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
 /** `answers {folder}`: writes our answers beside MediaWiki's, in `answers` of the folder
   * `parser-features`: `ours.jsonl` to the cases for names, `ours-languages.jsonl` to those for
   * languages, `saved.jsonl`, what the saved pages of our modules' tests tell of a name, and
-  * `saved-others.jsonl`, how many of them tell of none.
+  * `saved-others.jsonl`, how many of them tell of none, and `saved-pages.jsonl`, which pages with
+  * an expanded text tell of which name.
   *
   * `count {folder of dumps} {siteinfo} {out}`: writes which names of its markup a wiki uses
   * ([[MarkupCount]]), from the folder `{wiki}/{date}` of a run, whose `dumpstatus.json` tells the
@@ -26,6 +27,9 @@ object Main:
   private val Answered = "answers"
   private val Languages = "languages"
   private val Usage = 2
+
+  /** The saved pages whose answer is the text with its templates expanded, and not HTML. */
+  private val ExpandedText = Set("expansions", "expansions in English", "modules", "items")
 
   def main(args: Array[String]): Unit = args.toVector match
     case Vector("answers", folder) =>
@@ -72,7 +76,11 @@ object Main:
       "ours-languages.jsonl" -> filesIn(answers.resolve(Languages))
         .flatMap(inLanguage(_, words)),
       "saved.jsonl" -> saved.flatMap(_.counts).map(one => ujson.write(one.toJson)),
-      "saved-others.jsonl" -> saved.map(one => ujson.write(one.others.toJson))
+      "saved-others.jsonl" -> saved.map(one => ujson.write(one.others.toJson)),
+      "saved-pages.jsonl" -> saved
+        .filter(one => ExpandedText.contains(one.others.from))
+        .flatMap(_.pages)
+        .map(page => ujson.write(page.toJson))
     )
 
   private def inLanguage(file: Path, words: MarkupWords): Vector[String] =

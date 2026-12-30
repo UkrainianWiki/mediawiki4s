@@ -54,8 +54,36 @@ final case class LeftOut(from: String, pages: Int, same: Int, told: Int, silent:
     "silent" -> silent
   )
 
-/** The saved pages of one kind: what they tell of each name, and those that tell of none. */
-final case class Saved(counts: Vector[SavedCount], others: LeftOut)
+/** A page that counts for a name.
+  *
+  * @param ownText
+  *   our text of the page, where it is not to the character MediaWiki's
+  * @param isLacking
+  *   whether we tell that we lack the name
+  */
+final case class SavedPage(
+    from: String,
+    id: String,
+    kind: String,
+    name: String,
+    ownText: Option[String],
+    isLacking: Boolean
+):
+
+  def toJson: ujson.Obj =
+    val told = Vector("from" -> from, "id" -> id, "kind" -> kind, "name" -> name)
+      .map((key, text) => key -> ujson.Str(text))
+    ujson.Obj.from(
+      told ++ ownText.map(text => "text" -> ujson.Str(text)) ++
+        Option.when(isLacking)("lacks" -> ujson.Bool(true))
+    )
+
+/** The saved pages of one kind: what they tell of each name, and those that tell of none.
+  *
+  * @param pages
+  *   the pages that count, in the order in which they are saved
+  */
+final case class Saved(counts: Vector[SavedCount], others: LeftOut, pages: Vector[SavedPage])
 
 /** The pages that the tests of our modules compare with MediaWiki's answers, as cases for the names
   * that they call. A page counts only when it calls one name, so that a wrong answer is never put
@@ -66,9 +94,10 @@ object SavedCases:
   /** The library of Lua that reads the items of Wikidata. */
   private val ItemLibrary = "mw.wikibase"
 
-  /** A page that was compared. */
+  /** A page that was compared, `ownText` ours where its characters are others. */
   final private case class Seen(
       id: String,
+      ownText: Option[String],
       uses: MarkupUse,
       isSame: Boolean,
       problems: Vector[Problem]
@@ -100,6 +129,7 @@ object SavedCases:
       val uses = usesOf(answer.page, compared.ours.used, wiki.site.syntax)
       Seen(
         answer.page.id,
+        ownText(answer, compared.ours),
         uses,
         compared.difference.isEmpty,
         compared.ours.problems
@@ -112,6 +142,7 @@ object SavedCases:
       val ours = Compared.of(answer, wiki, LuaModules()).ours
       Seen(
         answer.page.id,
+        ownText(answer, ours),
         usesOf(answer.page, ours.used, wiki.site.syntax),
         SavedModules.difference(answer, wiki).isEmpty,
         ours.problems
@@ -127,14 +158,22 @@ object SavedCases:
       val ours = SavedWikidata.compared(answer).ours
       Seen(
         answer.page.id,
+        ownText(answer, ours),
         usesOf(answer.page, ours.used, wiki.site.syntax),
         SavedWikidata.difference(answer).isEmpty,
         ours.problems
       )
     val saved = byName("items", seen)
-    saved.copy(counts = saved.counts.map: count =>
-      if count.name == "invoke" then count.copy(kind = "library", name = ItemLibrary)
-      else count)
+    saved.copy(
+      counts = saved.counts.map: count =>
+        if count.name == "invoke" then count.copy(kind = "library", name = ItemLibrary)
+        else count,
+      pages = saved.pages.map: page =>
+        if page.name == "invoke" then page.copy(kind = "library", name = ItemLibrary) else page
+    )
+
+  private def ownText(answer: Answer, ours: Expansion): Option[String] =
+    Option.unless(ours.text == answer.expanded)(ours.text)
 
   private def of(from: String, cases: HtmlCases): Saved =
     val seen = cases.pages.map: one =>
@@ -142,6 +181,7 @@ object SavedCases:
         .ours(one.page, one.hasMagicLinks, one.references, one.styles, one.maps, one.revision)
       Seen(
         one.page.id,
+        None,
         usesOf(one.page, ours.used, cases.wiki.site.syntax),
         cases.difference(one).isEmpty,
         ours.problems
@@ -174,8 +214,11 @@ object SavedCases:
             split(pages, page => page.isSame && !page.problems.exists(isLackIn(_, name)))
           val problems = told.flatMap(_.problems).map(OurAnswers.told).distinct.sorted
           SavedCount(from, kind, name, same.size, told.size, silent.map(_.id), problems)
+    val pages = alone.map:
+      case ((kind, name), one) =>
+        SavedPage(from, one.id, kind, name, one.ownText, one.problems.exists(isLackIn(_, name)))
     val (same, told, silent) = split(others, _.isSame)
-    Saved(counts, LeftOut(from, seen.size, same.size, told.size, silent.map(_.id)))
+    Saved(counts, LeftOut(from, seen.size, same.size, told.size, silent.map(_.id)), pages)
 
   /** Those of `pages` that are right, those that differ and tell a problem, and the silent ones. */
   private def split(
