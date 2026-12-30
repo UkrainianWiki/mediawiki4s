@@ -34,13 +34,26 @@ No network, no drawing, no fonts: a formula is a function of its text.
 
 ## Approaches
 
-| | What it is | For | Against |
-| --- | --- | --- | --- |
-| **A. Our own, after MediaWiki's (recommended)** | the grammar, the list of commands and the writer in Scala | works offline and gives the wiki's own HTML; can be checked formula by formula; useful alone | the most work: 8,400 lines of PHP beside the grammar and its table |
-| B. Ask the wiki | one request with all formulas of a page, kept for good, since the text decides the answer | little code | no use on a dump without a network; a page waits for it |
-| C. Another library for TeX on the JVM, or MathJax in a JavaScript engine | | little code of ours | other MathML than MediaWiki's, and other rules on what is an error; a heavy dependency |
+| | Same HTML as MediaWiki's | Without a network | Work | Weight |
+| --- | --- | --- | --- | --- |
+| **A. Our own, after MediaWiki's (recommended)** | yes, the aim | yes | most: about 7,800 lines of PHP to follow (5,500 for the writer, 2,400 for chemistry), a grammar of 620 lines, a table | one module, no library |
+| B. Ask the wiki, and keep the answers | yes, of its version of today | only what was asked before | little | a request with all new formulas of a page |
+| C. Run the extension's own PHP beside us | yes | yes | little code, more to install | PHP and MediaWiki on each computer |
+| D. MathJax in a JavaScript engine | near: the extension writes MathJax's own attributes (`data-mjx-texclass`) | yes | some, and the difference stays | a JavaScript engine and 1 to 2 MB of scripts |
+| E. KaTeX or Temml in the same way | no: another form of MathML | yes | some | the engine and under 1 MB |
+| F. A Java library, SnuggleTeX | no | yes | some | small; last released in 2018 |
 
-A leaves room for B: a source that has answers may still give them.
+Read in the sources on 2026-12-30, not run: of the 822 commands of letters that `texutil.json` has, at least 76 are not named in MathJax 3.2.2, 87 not in KaTeX 0.19.5 and 70 not in Temml 0.14.1 (`\R`-like shortcuts of `texvc`, `\koppa`, `\geneuro`, …). They could be defined there as macros. The other way round, all three take commands that MediaWiki refuses, so the list has to be checked before them in any case: D to F need our reader of the grammar too.
+
+A leaves room for B: a source that has answers may still give them, for a formula that ours refuses wrongly.
+
+How A reads a formula:
+
+| | For | Against |
+| --- | --- | --- |
+| **By hand, rule after rule (recommended)** | no library; limits of depth and steps where we want them; as our wikitext parser is made | the rules are carried over by hand, so each needs cases |
+| Generated from `parser.pegjs` | follows the extension's changes by itself | no generator from this format to Scala is known to us: we would write one; its actions are PHP |
+| A library of parser combinators | short, near the grammar | a dependency; slower on hostile input unless each rule is remembered |
 
 ## What would be built
 
