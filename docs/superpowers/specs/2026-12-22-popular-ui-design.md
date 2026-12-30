@@ -51,8 +51,10 @@ now ships through the Community Edition since Oracle detached GraalVM from Java 
 
 Server:
 
-1. **The JDK's `com.sun.net.httpserver`, chosen.** In the JDK, no dependency; a virtual thread per
-   request (`Executors.newVirtualThreadPerTaskExecutor()`), which fits the bot's direct style. It
+1. **The JDK's `com.sun.net.httpserver`, chosen.** In the JDK, no dependency; a thread per
+   request, which fits the bot's direct style (daemon threads of the system since 2026-12-30: this
+   server reads and writes inside `synchronized`, so on Java 21 to 23 a virtual thread that waits
+   for its client holds a carrier, and the bot's own virtual threads may stop with it). It
    routes by path prefix and parses no forms; a small router and a reader of
    `application/x-www-form-urlencoded` are written once.
 2. **Latte http (`org.lattejava:http`), rejected.** No dependencies and virtual threads, but it

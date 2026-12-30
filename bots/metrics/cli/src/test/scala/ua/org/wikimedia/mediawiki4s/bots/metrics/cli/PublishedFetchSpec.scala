@@ -219,7 +219,9 @@ class PublishedFetchSpec extends AnyFlatSpec with Matchers with TimeLimits:
   /** What `use` gives over a server of its own that answers each request by `answer`. */
   private def served[A](answer: HttpExchange => Unit)(use: Backend[Identity] => A): A =
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    server.setExecutor(task => Thread.ofVirtual.start(task): Unit)
+    // No virtual threads: the server writes inside `synchronized`, so on Java 21 an answer that is
+    // not read would hold a carrier, and with it the threads and the time limit of the reader.
+    server.setExecutor(task => Thread.ofPlatform.daemon.start(task): Unit)
     server.createContext("/", exchange => answer(exchange)): Unit
     server.start()
     val backend = Redirected(server)

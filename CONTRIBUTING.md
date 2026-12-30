@@ -156,11 +156,11 @@ Tools check what they can, on the whole build;
 
 ## Generated code
 
-The request classes under `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated` and
-their examples under `core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated` are
+The request classes under `api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated` and
+their examples under `api/core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated` are
 generated from the snapshots in `snapshots/`, and so are the docs resources under
-`apidocs/src/main/resources/` and MediaWiki's examples as code under
-`apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`. The objects of the
+`api/apidocs/src/main/resources/` and MediaWiki's examples as code under
+`api/apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`. The objects of the
 database dumps' tables are generated from `snapshots/tables/`
 ([The dump tables](#the-dump-tables)). A generated file is never edited by hand: change the
 snapshot or the generator, run `sbt generateModules`, and open the result as a pull request of its
@@ -186,7 +186,7 @@ same snapshot, name files and generator give byte-identical files.
 `apidocsGen` then reads the fresh `docs.json` of the built-in sets, those of `ApiDocs.Sets`
 (`core`, `wikibase`, `wikimedia` and `wikisource`; not every set with a `docsOutput`), and writes each one's
 examples (those of its help, without the ones `droppedExamples` lists or `excludedExamples` names)
-as code: `{Set}Examples.scala` under `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
+as code: `{Set}Examples.scala` under `api/apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
 one entry per example, its query and a function that builds it through `Snippet`. It rewrites a file
 only when its code changed, compared without layout, so a formatted file is left as it is.
 `ExamplesSpec` compiles them and checks that each builds exactly its query's parameters with its
@@ -404,7 +404,7 @@ Create `snapshots/{set}/set.json` with:
   dropped); `Snapshot.read` refuses a module file that still holds one, naming the file, the
   parameter and the value;
 - `docsOutput` (optional): the directory, inside the repository, of the set's `docs.json`, one per
-  set, under `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`; without it no
+  set, under `api/apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`; without it no
   docs resource is written.
 
 Then run `sbt "snapshotParamInfo {set} {endpoint}"` (its User-Agent names the project page as
@@ -415,7 +415,7 @@ A set with a `docsOutput` gets its `docs.json`, but `ApiDocs()` reads it, and `a
 and the specs check its examples, only once the set is registered as a built-in set, in the same
 pull request as its first `docs.json`:
 
-1. add its name to `ApiDocs.Sets` (`apidocs/src/main/scala/ua/org/wikimedia/mediawiki4s/apidocs/ApiDocs.scala`),
+1. add its name to `ApiDocs.Sets` (`api/apidocs/src/main/scala/ua/org/wikimedia/mediawiki4s/apidocs/ApiDocs.scala`),
    in the order `ApiDocs()` searches the sets: `WriteExamples` then writes its
    `{Set}Examples.scala` beside the others;
 2. put its pack on `apidocs`' test classpath in `build.sbt` (`.dependsOn(core, extWikibase % Test,
@@ -571,7 +571,7 @@ part against the last release.
 
 ## The mwx command line
 
-`cli/` holds the published command-line layer (package `cli`: terminal, masking, signals, exit
+`api/cli/` holds the published command-line layer (package `cli`: terminal, masking, signals, exit
 statuses, help layout, suggestions, completion) and `mwx` (package `cli.mwx`), a raw API explorer on
 `Wiki[Identity]` in direct style. Where a change goes:
 
@@ -886,7 +886,7 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `scripts/wikibase-source.sh lock`, which writes the lock file anew without names of people, and the cases above.
 
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
-`scripts/wikitext-truth.sh save-link-rules core/src/test/resources/siteinfo/link-rules.jsonl` writes.
+`scripts/wikitext-truth.sh save-link-rules api/core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
 A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/special-pages.jsonl` (links to special pages), `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give

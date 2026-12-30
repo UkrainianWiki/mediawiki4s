@@ -313,7 +313,7 @@ lazy val compatNotPublished = Seq(
 )
 
 lazy val core = project
-  .in(file("core"))
+  .in(file("api/core"))
   .dependsOn(model)
   .settings(
     compatSettings,
@@ -323,7 +323,7 @@ lazy val core = project
     description := "MediaWiki Action API client for Scala 3: request pipeline, query engine, session and typed module bindings",
     // sbt forbids core(test) -> testkit -> core, so core's tests compile the kit's sources
     Test / unmanagedSourceDirectories +=
-      (ThisBuild / baseDirectory).value / "testkit" / "src" / "main" / "scala",
+      (ThisBuild / baseDirectory).value / "api" / "testkit" / "src" / "main" / "scala",
     Test / unmanagedResourceDirectories += (ThisBuild / baseDirectory).value / "snapshots",
     // open-enums.tsv, against which GeneratedSetBehaviours pins every generated ParamMeta.open
     Test / unmanagedResourceDirectories +=
@@ -338,7 +338,7 @@ lazy val core = project
   )
 
 lazy val testkit = project
-  .in(file("testkit"))
+  .in(file("api/testkit"))
   .dependsOn(core)
   .settings(
     compatSettings,
@@ -348,7 +348,7 @@ lazy val testkit = project
   )
 
 lazy val cats = project
-  .in(file("integrations/cats"))
+  .in(file("api/integrations/cats"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -365,7 +365,7 @@ lazy val cats = project
   )
 
 lazy val zio = project
-  .in(file("integrations/zio"))
+  .in(file("api/integrations/zio"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -382,7 +382,7 @@ lazy val zio = project
   )
 
 lazy val pekko = project
-  .in(file("integrations/pekko"))
+  .in(file("api/integrations/pekko"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -398,7 +398,7 @@ lazy val pekko = project
   )
 
 lazy val ox = project
-  .in(file("integrations/ox"))
+  .in(file("api/integrations/ox"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -415,7 +415,7 @@ lazy val ox = project
 // Extension packs: modules that a MediaWiki extension adds, generated from a set recorded from the
 // wiki named in the set's set.json. Their tests reuse core's (GeneratedSetBehaviours, the kit).
 lazy val extWikibase = project
-  .in(file("ext-wikibase"))
+  .in(file("api/ext-wikibase"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -427,7 +427,7 @@ lazy val extWikibase = project
   )
 
 lazy val extWikimedia = project
-  .in(file("ext-wikimedia"))
+  .in(file("api/ext-wikimedia"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -439,7 +439,7 @@ lazy val extWikimedia = project
   )
 
 lazy val extWikisource = project
-  .in(file("ext-wikisource"))
+  .in(file("api/ext-wikisource"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -507,11 +507,11 @@ testOthers := (Test / test)
   .value
 
 // The API's own documentation of every generated module, read at run time from the docs resources
-// that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set), its text as
-// plain text or Markdown, a request as code over the generated classes, and the check of a request
-// against the recorded parameters.
+// that sbt generateModules writes to api/apidocs/src/main/resources (one docs.json per set), its
+// text as plain text or Markdown, a request as code over the generated classes, and the check of a
+// request against the recorded parameters.
 lazy val apidocs = project
-  .in(file("apidocs"))
+  .in(file("api/apidocs"))
   // core's tests for TypedBindingsSpec, which finds the bindings through core's BindingStyle; the
   // packs only for the tests: the generated examples of their sets build their classes.
   .dependsOn(
@@ -532,7 +532,7 @@ lazy val apidocs = project
 // apidocs' test sources (generated/{Set}Examples.scala), where ExamplesSpec compiles and checks
 // them. sbt generateModules runs it after the generator has written the docs resources.
 lazy val apidocsGen = project
-  .in(file("apidocs/gen"))
+  .in(file("api/apidocs/gen"))
   .dependsOn(apidocs)
   .settings(
     compatNotPublished,
@@ -628,7 +628,7 @@ lazy val botsChecks = Seq(
 // The reusable command-line layer (terminal, masking, signals, exit statuses) and the mwx tool, a raw
 // API explorer with troubleshooting tools; direct style on Wiki[Identity].
 lazy val cli = project
-  .in(file("cli"))
+  .in(file("api/cli"))
   .dependsOn(
     core % "compile->compile;test->test",
     apidocs,
@@ -758,7 +758,7 @@ lazy val dumpsWikidata = project
 
 lazy val dumps = project
   .in(file("dumps"))
-  .aggregate(dumpsCore, dumpsCategories, dumpsHistory, dumpsPages, dumpsWikidata)
+  .aggregate(dumpsCore, dumpsCategories, dumpsHistory, dumpsPages, dumpsWikidata, pageviews)
   .settings(compatNotPublished, publish / skip := true)
 
 // Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.
@@ -786,7 +786,7 @@ lazy val database = project
 
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
 lazy val pageviews = project
-  .in(file("pageviews"))
+  .in(file("dumps/pageviews"))
   .dependsOn(core % "compile->compile;test->test", dumpsCore)
   .settings(
     compatSettings,
@@ -805,7 +805,7 @@ lazy val pageviews = project
 // A wiki's answers kept in a folder, as a backend that is asked only for what is not there. A module
 // of its own, since sttp's caching backend brings jsoniter-scala and the slf4j API.
 lazy val cache = project
-  .in(file("cache"))
+  .in(file("api/cache"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -1192,10 +1192,27 @@ lazy val bots = project
   )
   .settings(compatNotPublished, publish / skip := true)
 
-// The effect-library adapters live under integrations/; the aggregate itself is not published.
+// The effect-library adapters live under api/integrations/; the aggregate itself is not published.
 lazy val integrations = project
-  .in(file("integrations"))
+  .in(file("api/integrations"))
   .aggregate(cats, zio, pekko, ox)
+  .settings(compatNotPublished, publish / skip := true)
+
+// The API client's modules live under api/; the aggregate itself is not published.
+lazy val api = project
+  .in(file("api"))
+  .aggregate(
+    core,
+    testkit,
+    integrations,
+    extWikibase,
+    extWikimedia,
+    extWikisource,
+    cache,
+    apidocs,
+    apidocsGen,
+    cli
+  )
   .settings(compatNotPublished, publish / skip := true)
 
 lazy val root = project
@@ -1204,20 +1221,10 @@ lazy val root = project
     model,
     wikitext,
     tables,
-    core,
-    testkit,
-    integrations,
-    extWikibase,
-    extWikimedia,
-    extWikisource,
+    api,
     dumps,
     database,
-    pageviews,
-    cache,
     benchmarks,
-    apidocs,
-    apidocsGen,
-    cli,
     codegen,
     examples,
     bots

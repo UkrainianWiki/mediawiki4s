@@ -15,16 +15,16 @@ on:
       - "bots/common/**"
       - "bots/popular/**"
       - "bots/ui/**"
-      - "cli/**"
-      - "core/src/main/**"
+      - "api/cli/**"
+      - "api/core/src/main/**"
       - "dumps/core/src/main/**"
-      - "ext-wikibase/src/main/**"
-      - "integrations/ox/src/main/**"
+      - "api/ext-wikibase/src/main/**"
+      - "api/integrations/ox/src/main/**"
       - "model/src/main/**"
-      - "pageviews/**"
+      - "dumps/pageviews/**"
       - "tables/**"
-      - "testkit/**"
-      - "core/src/test/**"
+      - "api/testkit/**"
+      - "api/core/src/test/**"
   push:
     branches: [main]
     tags: ["v*"]
