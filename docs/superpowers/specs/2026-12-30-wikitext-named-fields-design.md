@@ -1,6 +1,6 @@
 # Named fields: a template's parameters or a table's row as a value
 
-Status: proposed 2026-12-30, awaits the owner. The plan is written once this is approved.
+Status: approved 2026-12-30. The plan: [named fields](../plans/2026-12-30-wikitext-named-fields.md).
 
 ## Why
 
