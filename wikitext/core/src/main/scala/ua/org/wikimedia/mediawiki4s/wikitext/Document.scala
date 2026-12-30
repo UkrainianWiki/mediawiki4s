@@ -112,6 +112,16 @@ final class Document private[wikitext] (
   /** Every link at any depth, in the order of the text, a file before the links in its caption. */
   def links: Vector[Node.Link] = all.collect { case link: Node.Link => link }.toVector
 
+  /** The tables that the page writes as `{| … |}`, in the order in which they begin, one in a cell
+    * of another too, cut where MediaWiki cuts them. They are read when they are first asked for.
+    *
+    * What only a call could tell is not here: a table that a template makes, or one in an argument
+    * of a call. [[Table.loose]] tells of the calls that may stand for rows. The text of the page
+    * with its templates expanded has these tables too, and is read in the same way. Tables written
+    * as HTML are not read.
+    */
+  lazy val tables: Vector[Table] = TableReader.read(this)
+
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
     * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is
@@ -168,6 +178,13 @@ final class Document private[wikitext] (
   /** The calls by the place where they begin: no two begin at one place. */
   private lazy val callsWithLinks: Map[Int, Node.Template] =
     all.collect { case call: Node.Template => call.span.start -> call }.toMap
+
+  /** `heading`, of [[nodesWithoutLinks]], as it is among [[nodes]]. */
+  private[wikitext] def withLinks(heading: Node.Heading): Node.Heading =
+    headingsWithLinks.getOrElse(heading.span.start, heading)
+
+  private lazy val headingsWithLinks: Map[Int, Node.Heading] =
+    all.collect { case heading: Node.Heading => heading.span.start -> heading }.toMap
 
   private val calledNames = TrieMap.empty[WrittenName, CalledName]
 

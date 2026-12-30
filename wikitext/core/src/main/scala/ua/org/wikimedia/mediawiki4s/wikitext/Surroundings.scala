@@ -264,9 +264,9 @@ private[wikitext] object Surroundings:
 
     /** Whether one of them is whole in `span`. */
     def isIn(span: Span): Boolean =
-      spans.lift(Siblings.lastUpTo(starts, span.start - 1) + 1).exists(_.end < span.end)
+      spans.lift(NodeRow.lastUpTo(starts, span.start - 1) + 1).exists(_.end < span.end)
 
     /** The last span that begins before `at`. */
     def lastBefore(at: Int): Option[Span] =
-      val n = Siblings.lastUpTo(starts, at - 1)
+      val n = NodeRow.lastUpTo(starts, at - 1)
       Option.when(n >= 0)(spans(n))

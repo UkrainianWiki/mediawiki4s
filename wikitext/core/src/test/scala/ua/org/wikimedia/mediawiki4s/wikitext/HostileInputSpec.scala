@@ -326,6 +326,67 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
       nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
   }
 
+  /** Pages with tables made to be slow, and how many tables each has. */
+  private val tables = Vector(
+    "tables in one another" -> (times("{|\n|\n"), Times),
+    "tables in one another that close" -> (times("{|\n| a\n") + times("|}\n"), Times),
+    "tables in rows without a cell" -> (times("{|\n|-\n"), Times),
+    "tables one after another" -> (times("{|\n| a\n|}\n"), Times),
+    "a line of ||" -> ("{|\n" + times("||||||||||||||||||||"), 1),
+    "a line of !!" -> ("{|\n!" + times("!!!!!!!!!!<"), 1),
+    "a line of { in a table" -> ("{|\n|" + times("{ {{ "), 1),
+    "a cell that covers all" ->
+      ("{|\n| rowspan=99999999999 colspan=99999999999 | a\n" + times("|-\n| b\n"), 1),
+    "rows with a covered cell each" -> ("{|\n" + times("|-\n| rowspan=2 | a || b\n"), 1),
+    "rows under a covered column" -> ("{|\n| rowspan=65534 | a\n" + times("|-\n| b\n"), 1),
+    "attributes that never end" -> ("{|\n" + times("| rowspan=\"2 ' = colspan ="), 1),
+    "blank lines" -> ("{|\n| a\n" + times("\n  \n"), 1),
+    "lines of :" -> ("{|\n| a\n" + times(":::::\n"), 1),
+    "calls after a header" -> ("{|\n! a\n" + times("{{b}} {{c}}\n"), 1),
+    "captions" -> ("{|\n" + times("|+ a || b\n"), 1),
+    "comments between marks" -> ("{|\n" + times("|<!--a-->-\n|<!--b-->| c\n"), 1),
+    "headings and tables" -> (times("== a ==\n{|\n| b\n|}\n"), Times),
+    "tables in tags" -> (times("<ref>\n{|\n| b\n|}</ref>"), Times),
+    "headings in headings around a table" ->
+      ("{|\n| a\n" + times("== -{b\n") + times("\n}- =="), 1),
+    "links to the web that do not end" -> ("{|\n| " + times("[http://a "), 1),
+    "links that do not end" -> ("{|\n| " + times("[[a|"), 1),
+    "tags that do not end" -> ("{|\n| " + times("<b <i "), 1),
+    "quotes" -> ("{|\n| " + times("''a'''''"), 1),
+    "marks of kept pieces" -> ("{|\n| " + times("\ufffc1\ufffc{{a}}"), 1)
+  )
+
+  behavior of "Document.tables"
+
+  tables.foreach:
+    case (what, (text, count)) =>
+      it should s"read $what without looking at the rest again and again" in {
+        val nanos = SmallStack:
+          val threads = ManagementFactory.getThreadMXBean
+          val before = threads.getCurrentThreadCpuTime
+          val page = Wikitext.parse(text, syntax)
+          page.tables should have size count
+          page.tables.foreach: table =>
+            table.section: Unit
+            table.records: Unit
+            table.column("a"): Unit
+            table.rows.foreach(_.cells.foreach(_.words: Unit))
+          threads.getCurrentThreadCpuTime - before
+        info(s"${nanos / 1_000_000} ms")
+        withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+          nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+      }
+
+  it should "look at a page without a table once" in {
+    val text = times("{{a|b={ c }}} {{{d}}} [[e]]\n" * 4)
+    val threads = ManagementFactory.getThreadMXBean
+    val before = threads.getCurrentThreadCpuTime
+    Wikitext.parse(text, syntax).tables shouldBe empty
+    val nanos = threads.getCurrentThreadCpuTime - before
+    info(s"${nanos / 1_000_000} ms for ${text.length} characters")
+    nanos should be < TimeUnit.SECONDS.toNanos(1)
+  }
+
   behavior of "TreeReader"
 
   it should "read many small parts of a long text without looking at the rest" in {
