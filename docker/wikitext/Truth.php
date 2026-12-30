@@ -300,6 +300,8 @@ class Truth extends Maintenance {
     private $preprocessor;
     private $build;
     private $shared;
+    // Whether the wiki counts what the last case said, and not what it has.
+    private $hasNumbers = false;
     // The names that this wiki truly has, by their kinds.
     private $names;
 
@@ -1091,21 +1093,24 @@ class Truth extends Maintenance {
         (new ReflectionProperty($store, 'wanCache'))->setValue($store, $rows);
     }
 
-    // Makes the numbers of the case those of the wiki. A group without one is empty.
+    // Makes the numbers of the case those of the wiki, whose own a case without them has. A group
+    // without one is empty.
     private function count($numbers) {
-        if ($numbers === null) {
+        if ($numbers === null && !$this->hasNumbers) {
             return;
         }
-        (new ReflectionProperty(SiteStats::class, 'row'))->setValue(null, (object)[
+        $this->hasNumbers = $numbers !== null;
+        $row = $numbers === null ? null : (object)[
             'ss_total_pages' => $numbers['pages'], 'ss_good_articles' => $numbers['articles'],
             'ss_total_edits' => $numbers['edits'], 'ss_images' => $numbers['files'],
             'ss_users' => $numbers['users'], 'ss_active_users' => $numbers['activeUsers'],
-        ]);
+        ];
+        (new ReflectionProperty(SiteStats::class, 'row'))->setValue(null, $row);
         $cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
         (new ReflectionProperty(WANObjectCache::class, 'cache'))
             ->setValue($cache, new HashBagOStuff());
         (new ReflectionProperty(WANObjectCache::class, 'processCaches'))->setValue($cache, []);
-        foreach ($numbers['inGroups'] as $group => $count) {
+        foreach ($numbers['inGroups'] ?? [] as $group => $count) {
             $cache->set($cache->makeKey('SiteStats', 'groupcounts', $group), $count);
         }
     }
