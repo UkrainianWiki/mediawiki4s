@@ -18,6 +18,8 @@ private[wikitext] object LanguageTable:
     *   whether there are texts of the interface in it
     * @param isKnown
     *   whether its code is known to be one
+    * @param hasNames
+    *   whether `cldr` has names of languages in it
     * @param now
     *   the code that took its place
     * @param bcp47
@@ -33,6 +35,7 @@ private[wikitext] object LanguageTable:
       hasTexts: Boolean,
       isKnown: Boolean,
       isRtl: Boolean,
+      hasNames: Boolean,
       now: Option[String],
       bcp47: Option[String],
       fallbacks: Vector[String],
@@ -53,6 +56,7 @@ private[wikitext] object LanguageTable:
         hasTexts = facts("texts"),
         isKnown = facts("known"),
         isRtl = facts("rtl"),
+        hasNames = facts("names"),
         now = Option(now).filter(_.nonEmpty),
         bcp47 = Option(bcp47).filter(_.nonEmpty),
         fallbacks = fallbacks.split(',').toVector.filter(_.nonEmpty),

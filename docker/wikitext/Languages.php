@@ -2,7 +2,7 @@
 // Runs inside the container of scripts/wikitext-truth.sh: writes what MediaWiki knows of each
 // language as a table, a line for each code: whether it is among MediaWiki's own ("own"), those
 // with texts of the interface ("texts") or any other known one ("known"), "rtl" for one written
-// from right to left; the code that took its place; its BCP 47 code where the rule for all others
+// from right to left, "names" for one in which cldr has names; the code that took its place; its BCP 47 code where the rule for all others
 // gives another; the languages whose texts stand in for its own, but for the last, English; its
 // name in itself. After an empty line the names that the extension cldr has: the language that a
 // name is in, the code of the one that it names, and the name. What a language lacks, those whose
@@ -76,6 +76,9 @@ class Languages extends Maintenance {
             }
             if ($services->getLanguageFactory()->getLanguage($code)->isRTL()) {
                 $is[] = 'rtl';
+            }
+            if (!empty($in[$code])) {
+                $is[] = 'names';
             }
             $bcp47 = LanguageCode::bcp47($code);
             echo implode("\t", [

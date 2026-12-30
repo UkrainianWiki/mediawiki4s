@@ -774,7 +774,8 @@ scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/m
 F=wikitext/lua/src/test/resources/modules/files.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask of files; a new case goes at its end
 F=wikitext/lua/src/test/resources/modules/titles.jsonl; scripts/wikitext-truth.sh expand $F $F  # modules that ask of titles, in the same way
 scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
-scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv   # and names/ beside it, the names in each language
+scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv \
+  wikitext/language-names/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/languagenames/names   # the names of languages, those in English and Ukrainian beside the table too
 ```
 
 What modules take from Wikidata is compared with a wiki that has Wikibase, at the commit of `scripts/wikibase-files.sh`, and items of its own.
@@ -784,6 +785,7 @@ never by hand, with what each page took of which item:
 
 ```bash
 scripts/wikitext-truth.sh save-wikidata wikitext/wikidata/src/test/resources/wikidata/mediawiki-1.47.jsonl
+scripts/wikitext-truth.sh save-wikidata wikitext/wikidata/src/test/resources/wikidata/mediawiki-1.47-de.jsonl de   # and ar, crh, ja, pl, sr, zh
 scripts/wikibase-files.sh                                      # writes the Lua files again, after a new pin
 ```
 

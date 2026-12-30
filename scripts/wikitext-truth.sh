@@ -90,14 +90,17 @@
 #                                 cases-en.jsonl alone, in an English wiki
 #   save-modules {out.jsonl}      writes the file of SavedModulesSpec: the same for the pages with Lua
 #                                 modules of the cases.jsonl beside it
-#   save-wikidata {out.jsonl}     writes the file of SavedWikidataSpec: the pages of cases.jsonl beside
+#   save-wikidata {out.jsonl} [{language}]  writes the file of SavedWikidataSpec: the pages of cases.jsonl beside
 #                                 it expanded, with "usage", what each took from the items that the
 #                                 file begins with; a page may read 20 of them there. "order" beside
-#                                 "entities" is the text of the wiki's page with the order of properties
-#   save-languages {out.tsv}      writes the table of languages of mediawiki4s-wikitext-lua: what
+#                                 "entities" is the text of the wiki's page with the order of properties.
+#                                 With a language, that of WikidataLanguagesSpec: the pages of
+#                                 cases-languages.jsonl on a wiki in it
+#   save-languages {out.tsv} {folder}  writes the table of languages of mediawiki4s-wikitext-lua: what
 #                                 MediaWiki, with the extension cldr, knows of each (Languages.php),
-#                                 and beside it names/{language}.tsv, what cldr calls the languages in
-#                                 each that it has names in
+#                                 beside it names/en.tsv and names/uk.tsv, what cldr calls the
+#                                 languages in these two, and in the folder {language}.tsv for each
+#                                 language in which it has names (mediawiki4s-wikitext-language-names)
 #   css {in.jsonl} {out.jsonl}    from lines {"id","css"} to the same with "filtered", the style sheet
 #                                 as TemplateStyles lets it through, null for one refused whole, and
 #                                 "errors", the keys of what it finds wrong, with their places
@@ -131,8 +134,8 @@ usage() {
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
   echo "       scripts/wikitext-truth.sh save-expansions {seed} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh save-modules {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh save-wikidata {out.jsonl}" >&2
-  echo "       scripts/wikitext-truth.sh save-languages {out.tsv}" >&2
+  echo "       scripts/wikitext-truth.sh save-wikidata {out.jsonl} [{language}]" >&2
+  echo "       scripts/wikitext-truth.sh save-languages {out.tsv} {folder}" >&2
   echo "       scripts/wikitext-truth.sh save-numbers {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-language-rules {out.tsv}" >&2
   echo "       scripts/wikitext-truth.sh save-link-rules {out.jsonl}" >&2
@@ -211,12 +214,24 @@ case "$COMMAND" in
     readable "$MORE"
     ;;
   save-wikidata)
-    if [ "$#" -ne 2 ]; then usage; fi
+    if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then usage; fi
     OUT="$(absolute "$2")"
     MORE="$PWD/wikitext/wikidata/src/test/resources/wikidata/cases.jsonl"
+    # Values of items are written in the language of the wiki.
+    if [ "$#" -eq 3 ]; then
+      if ! [[ "$3" =~ ^[a-z]{2,3}(-[a-z]+)*$ ]]; then usage; fi
+      WIKI="$3"
+      MORE="$PWD/wikitext/wikidata/src/test/resources/wikidata/cases-languages.jsonl"
+    fi
     readable "$MORE"
     ;;
-  save-languages | save-numbers | save-language-rules | save-link-rules | save-style-grammar)
+  save-languages)
+    if [ "$#" -ne 3 ]; then usage; fi
+    OUT="$(absolute "$2")"
+    NAMES="$(absolute "$3")"
+    if [ ! -d "$NAMES" ]; then fail "no folder $NAMES" "$NOT_STARTED"; fi
+    ;;
+  save-numbers | save-language-rules | save-link-rules | save-style-grammar)
     if [ "$#" -ne 2 ]; then usage; fi
     OUT="$(absolute "$2")"
     ;;
@@ -604,9 +619,10 @@ save_languages() {
   publish
   local names
   names="$(dirname "$OUT")/names"
-  mkdir -p "$names" && find "$names" -maxdepth 1 -name '*.tsv' -delete &&
-    cp "$WORK/names/"*.tsv "$names/" || fail "cannot write $names"
-  echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT, and the names in $(find "$names" -name '*.tsv' | wc -l) of them beside it" >&2
+  mkdir -p "$names" && cp "$WORK/names/en.tsv" "$WORK/names/uk.tsv" "$names/" || fail "cannot write $names"
+  find "$NAMES" -maxdepth 1 -name '*.tsv' -delete && cp "$WORK/names/"*.tsv "$NAMES/" ||
+    fail "cannot write $NAMES"
+  echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT, and the names in $(find "$NAMES" -name '*.tsv' | wc -l) of them to $NAMES" >&2
 }
 
 save_numbers() {

@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twenty-nine artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Thirty artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -31,6 +31,7 @@ Twenty-nine artifacts, all under the organization `ua.org.wikimedia` and all at 
 | `mediawiki4s-wikitext` | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
 | `mediawiki4s-wikitext-expand` | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | `mediawiki4s-wikitext-lua` | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
+| `mediawiki4s-wikitext-language-names` | what languages are called in each language, as on Wikimedia's wikis, for `{{#language:…}}` and Lua modules |
 | `mediawiki4s-wikitext-wikidata` | what a page and its Lua modules take from Wikidata, from entities that you give or, with `mediawiki4s-wikitext-api`, that it asks Wikidata for |
 | `mediawiki4s-wikitext-html` | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
 | `mediawiki4s-wikitext-api` | answers to `action=parse` and `action=expandtemplates` in the form of MediaWiki's API, without asking a wiki |
@@ -295,7 +296,7 @@ println(page.categories.map(_.name)) // those that templates add too
 println(page.problems.map(_.kind)) // what could not be expanded, as NoFunction(invoke)
 ```
 
-No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), which [another module](#running-lua-modules) runs, Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and dates (`#time`), `formatnum`, `plural` and `grammar` on a wiki in another language than Ukrainian or English. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. The addresses of pages of other wikis and the names of special pages come from the `ExpansionSite` too (`interwiki` and `specialPages`, which `LiveWiki` loads): a prefix or a special page that it does not have is a problem. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, which `LiveWiki` loads, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
+No page makes it fail. A call that needs what the module does not have stays in the text as it is written, and `problems` tells which call and why: Lua modules (`#invoke`), which [another module](#running-lua-modules) runs, Wikidata, what the wiki counts (`{{NUMBEROFARTICLES}}`), the gender that an account has told of itself, and `grammar` in a language whose cases MediaWiki has in a program (Finnish, Hungarian, Armenian). Numbers, plurals and dates are written in every language that MediaWiki knows. Only what the `PageSource` throws comes through. `used` tells which pages the text was made of, with their revisions, so that you know when to make it again. The addresses of pages of other wikis and the names of special pages come from the `ExpansionSite` too (`interwiki` and `specialPages`, which `LiveWiki` loads): a prefix or a special page that it does not have is a problem. `ExpansionSite` also takes texts of the wiki's interface: those of `ExpansionSite.MessageKeys`, the names of months and days and MediaWiki's notices of errors, which `LiveWiki` loads, and those that pages ask for by `{{int:…}}`. Without them the notices are in English. Tags such as `<ref>` are kept, not rendered. Where the module does otherwise than MediaWiki is in [its list of decisions](wikitext/expand/DECISIONS.md).
 
 ### Running Lua modules
 
@@ -311,6 +312,16 @@ println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
 ```
 
 A module gets the pages of the `PageSource` and the time of the expansion, and nothing else: no files, no network, no clock. `LuaLimits` says how much work and memory the modules of one page may use, by default as much as on Wikimedia's wikis; work is counted and not timed, so a page gives the same on a slow computer. A module that asks for a table of Commons (`mw.ext.data.get`), as the one of citations does, gets it when the `PageSource` tells it (`data`, the page's JSON), and the prefixes of other wikis are those of `ExpansionSite`. A module that asks for Wikidata, for the size of a file or for the number of pages in a category leaves its call as it is written, with a problem that names what is missing. So does one that asks for a page's number (`mw.title.new(…).id`), unless the `PageSource` tells it (`ids`), or about a file, unless the `PageSource` tells that there is none (`filesExist`). For a wiki that has no Wikidata either, `LuaModules().without(Set("mw.wikibase"))` lets the modules see that. An error in a module is the notice that MediaWiki shows in its place, and no problem. What the module does otherwise is in [its list of decisions](wikitext/lua/DECISIONS.md).
+
+What languages are called in other languages (`{{#language:de|fr}}`, `mw.language.fetchLanguageName`) is in a module of its own, `mediawiki4s-wikitext-language-names`:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
+
+val named = LuaModules().naming(AllLanguageNames)
+```
+
+Without it there are the names in English, in Ukrainian and of each language in itself; in others a language has the name that Java has for it, which may differ from the wiki's and from one version of Java to another. What Java lacks, and a list of all names, is the problem `NoLanguageNames`.
 
 Modules take labels, statements and links of Wikidata's items when `mediawiki4s-wikitext-wikidata` tells them where the items are:
 

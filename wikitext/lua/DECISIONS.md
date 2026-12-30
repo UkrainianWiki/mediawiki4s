@@ -164,11 +164,26 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 
 ## `mw.language` and `mw.message`
 
-- **Numbers, words and dates are written in Ukrainian and in English only**, the languages of the expansion; any other is the problem `NoLanguage`.
-- **Codes and names are known of all languages**, from a table that MediaWiki writes itself (`languages/languages.tsv`): its fallbacks, its direction and
-  its name in itself, in Ukrainian and in English. A name in another language is the problem `NoLanguage`. The table is that of a wiki with the
-  extension `cldr`, which all wikis of Wikimedia have; without it MediaWiki gives each language's own name only.
-- `formatDuration` and `getDurationIntervals` are the problem `NoLuaFunction`.
+- **Numbers, words and dates are written in every language that MediaWiki knows**, by the rules of the expansion (`languages/rules.tsv` of
+  `mediawiki4s-wikitext-expand`), in a module as in `{{formatnum:}}`; what differs there differs here (`apc`, `ksh`). A code that MediaWiki does not have is the
+  problem `NoLanguage`.
+- **Codes are known of all languages**, from a table that MediaWiki writes itself (`languages/languages.tsv`): its fallbacks, its direction and its name in
+  itself. The table is that of a wiki with the extension `cldr`, which all wikis of Wikimedia have; without it MediaWiki gives each language's own name only.
+- **The names of languages in all others are a module of their own** (the owner's wish, 2026-12-30), `mediawiki4s-wikitext-language-names`: 287 files, 99,555 names,
+  2.0 MB plain and 0.84 MB in a jar, which few callers need. It is given by `LuaModules().naming(AllLanguageNames)`, beside `having`: `{{#language:}}` asks the
+  same `LuaModules`, since the table of codes and fallbacks is here. `mediawiki4s-wikitext-api` has it, so `LiveWiki.scripting` gives it.
+  The names in English and in Ukrainian stay here too (43 kB plain, 17 kB in the jar): they were here before, and every language falls back to English.
+- **Which names**: those of the extension `cldr` at REL1_47, with its fallbacks: a language's own file, then those of the languages that stand in for it, then
+  English, then the name in itself. They are not plain CLDR: the extension has codes that CLDR lacks ([T231755](https://phabricator.wikimedia.org/T231755)), names changed on purpose (`nl-be`
+  is "Belgian Dutch", [T357351](https://phabricator.wikimedia.org/T357351); `ro-md`, [T401385](https://phabricator.wikimedia.org/T401385)) and the work of the translators of translatewiki.net. So Java's names, or a file of the differences from them, are not
+  used in their place: 32% are others on Java 21, and 8.5% change between Java 17 and 21 (measured 2026-12-30).
+- **Without that module Java's name stands in** (the owner's wish, 2026-12-30), only for a plain code (`crh`, not `crh-latn`) and only a real one: not the code
+  itself, nor, in another language than English, the English name. It may differ from the wiki's and from one version of Java to another: of plain codes that Java 21 names it is
+  MediaWiki's in 96% over all languages, 99% in uk, de, fr and ar together, 89% in English, and in a few languages seldom (`sh`, which Java writes with small letters, `ig`, `ps`, `be-tarask`). Where Java
+  has none (its data may be cut down too), and for a list of all names (`fetchLanguageNames`), it is the problem `NoLanguageNames`, which names the language that is missing.
+  The first language of the chain whose names are not known decides: in Crimean Tatar, whose own file is `crh-latn`, with 4 names, Java has none, so it is a problem
+  although Java has Turkish ones. With the module, or with `LanguageNames.None`, Java is never asked.
+- `formatDuration` is the problem `NoLuaFunction`; `getDurationIntervals` is here.
 - **A message is known when the site has its text** (`ExpansionSite.messages`), in the wiki's own language. Any other is the problem `MessageNotKnown`,
   also where a module only asks whether there is one, and in another language `NoLanguage`.
   So is every message by its key with `useDatabase(false)`, which asks for the software's own text: only the wiki's is known.

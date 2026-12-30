@@ -46,6 +46,13 @@ object ExpandingWikitext:
     val whole = withLua.expand(title, text, Instant.now())
     println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
 
+  def withNames(): Unit =
+    import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+    import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
+
+    val named = LuaModules().naming(AllLanguageNames)
+    println(named)
+
   def withItems(
       live: LiveWiki,
       title: PageTitle,

@@ -6,7 +6,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, TimeFault, Unsupported}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNames
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNaming
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable, Meter}
 
@@ -15,7 +15,11 @@ import LanguageFunctions.*
 /** What `mw.language` asks of the host (`LanguageLibrary.php`). Numbers, words and dates are
   * written in the languages of the expansion only; names and codes are known of all.
   */
-private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange):
+private[lua] final class LanguageFunctions(
+    page: ScriptPage,
+    exchange: Exchange,
+    naming: LanguageNaming
+):
 
   import exchange.{fail, failType, machine, text}
 
@@ -89,8 +93,8 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
   private def languageName(call: Arguments): Array[Value] =
     val code = string("fetchLanguageName", call, 1)
     val name = optional("fetchLanguageName", call, Second) match
-      case None           => LanguageNames.own(code)
-      case Some(language) => LanguageNames.in(code, language)
+      case None           => naming.own(code)
+      case Some(language) => naming.in(code, language)
     machine.meter.steps(Meter.StepsOfWords)
     Array(text(name.getOrElse("")))
 
@@ -103,7 +107,7 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
         case Some("mwfile") => isOf(_)(entry => entry.isOwn && entry.hasTexts)
         case _              => isOf(_)(_.isOwn)
     machine.meter.steps(LanguageTable.all.size.toLong * Meter.StepsOfTable)
-    val found = LanguageNames.all(language).filter((code, _) => isAsked(code))
+    val found = naming.all(language).filter((code, _) => isAsked(code))
     val made = LuaTable(machine.meter, 0, found.size)
     machine.hold(made)
     found.foreach((code, name) => exchange.set(made, code, text(name)))
