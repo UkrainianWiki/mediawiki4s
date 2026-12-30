@@ -166,8 +166,8 @@ class IndicatorsSpec extends AnyFlatSpec with Matchers:
     page.html should include(s"&lt;indicator name=a&gt;&lt;b&gt;$long")
     page.problems.map(_.kind) shouldBe TooLong
     // What such a tag has read before is not kept.
-    val inside = "<indicator name=b>{{#tag:indicator|y|name=c}}" + long + "</indicator>"
-    render(indicator * 2 + inside, limits = held).indicators.map(_.name) shouldBe Vector("a")
+    val inside = s"<indicator name=b><ref>c</ref>$long</indicator><ref>d</ref>"
+    render(indicator * 2 + inside, limits = held).html should not include "cite_note-2"
     val data = s"""{"type":"Feature","geometry":null,"properties":{"title":"''a'' $long"}}"""
     val map = s"<maplink latitude=1 longitude=2 zoom=3 text=x>$data</maplink>"
     val maps = render(map * 3, limits = held)
