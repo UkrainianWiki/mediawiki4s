@@ -35,6 +35,8 @@ export generated.RevisionsParams
   * }}}
   * A history has three limits: `take(n)` on its pager is the total cap, `RevisionsParams.limit(n)`
   * the size of one request, and `limitMax()` (the default) the server's ceiling.
+  *
+  * There is no `default` selection, so no `apply()` without fields.
   */
 object Revisions:
 

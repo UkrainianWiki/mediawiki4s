@@ -28,6 +28,10 @@ final case class UserInfo(
     rights: Set[String],
     rateLimits: Map[String, Map[String, RateLimit]]
 ):
+
+  /** Whether the user has the right. MediaWiki's own are cases of [[UserRight]]; an extension's is
+    * `UserRight.of(name)`, those of CentralAuth in the Wikimedia pack's `CentralAuthRights`.
+    */
   def hasRight(right: UserRight): Boolean = rights.contains(right.wire)
 
   def inGroup(group: UserGroup): Boolean = groups.contains(group.wire)

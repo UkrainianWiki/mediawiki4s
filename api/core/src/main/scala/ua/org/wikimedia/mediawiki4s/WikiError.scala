@@ -17,7 +17,9 @@ sealed abstract class WikiError(message: String) extends RuntimeException(messag
   */
 abstract class ModuleError(message: String) extends WikiError(message)
 
-/** An error reported by the MediaWiki API in the response body. */
+/** An error reported by the MediaWiki API in the response body: the first error of the answer, with
+  * the rest in `others`.
+  */
 final case class ApiError(
     code: String,
     info: String,
