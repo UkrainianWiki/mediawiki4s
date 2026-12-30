@@ -21,6 +21,9 @@ object SavedModules:
   /** Those about protections and the wiki's numbers, which other parsers are not told. */
   lazy val facts: Answers = Answers.savedIn("/modules/facts.jsonl")
 
+  /** Those that call parser functions with blanks around the arguments. */
+  lazy val calls: Answers = Answers.savedIn("/modules/calls.jsonl")
+
   private val lua = LuaModules()
 
   /** What is not the same, `None` when all is. */
@@ -69,7 +72,7 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
   )
 
   private val byGroup =
-    Vector(SavedModules.answers, SavedModules.styles, SavedModules.facts)
+    Vector(SavedModules.answers, SavedModules.styles, SavedModules.facts, SavedModules.calls)
       .flatMap(_.pages)
       .groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
 

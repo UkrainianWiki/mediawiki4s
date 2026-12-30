@@ -86,6 +86,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
   `nil`, and `pairs(mw)` does not have the libraries that are missing.
+- **The blanks around the first argument of `frame:callParserFunction`** do not count for the functions of MediaWiki and its small extensions, and do for `#property` and `#statements`, which find no such
+  property, as in MediaWiki.
 - `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.
 - **An error of a module is MediaWiki's notice and no problem**, since the page of the wiki has it too. A passed limit of work or memory is a notice and a
   problem. Where the computer's stack ends, the call stays as it is written, with the problem `luaDepth`.

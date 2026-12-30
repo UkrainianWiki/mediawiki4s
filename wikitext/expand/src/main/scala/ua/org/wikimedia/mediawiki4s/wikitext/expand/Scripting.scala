@@ -338,17 +338,20 @@ private[mediawiki4s] final class ScriptFrame private[expand] (
           val opened = frame.called(document.source, reached.name, arguments, startsLine = false)
           Template.Expanded(opened.expand(document.nodesWithoutLinks.iterator))
 
-  /** What the parser function `name` gives for `first` and `rest`, `None` when there is none. */
+  /** What the parser function `name` gives for `first` and `rest`, `None` when there is none. The
+    * blanks around `first` count only for a function of Wikidata's extension.
+    */
   def function(name: String, first: String, rest: Vector[Ready]): Option[String] =
-    run.site.syntax
-      .functionId(name)
-      .flatMap: id =>
-        Functions.result(id, FunctionCall(first, rest, frame)) match
-          case Result.Text(text)     => Some(text)
-          case Result.Wikitext(text) => Some(expanded(Wikitext.parse(text, run.site.syntax), rest))
-          case Result.Message(message, values) =>
-            Some(expanded(run.messages.document(message, values), rest))
-          case Result.NotFound => None
+    for
+      id <- run.site.syntax.functionId(name)
+      argument = if run.scripting.functions(id) then first else Php.trimmed(first)
+      text <- Functions.result(id, FunctionCall(argument, rest, frame)) match
+        case Result.Text(text)     => Some(text)
+        case Result.Wikitext(text) => Some(expanded(Wikitext.parse(text, run.site.syntax), rest))
+        case Result.Message(message, values) =>
+          Some(expanded(run.messages.document(message, values), rest))
+        case Result.NotFound => None
+    yield text
 
   private def expanded(document: Document, arguments: Vector[Ready]): String =
     frame

@@ -121,6 +121,7 @@ object SavedCases:
       withModules("pages of data", Answers.savedIn("/modules/json.jsonl")),
       withModules("styles by modules", SavedModules.styles),
       withModules("facts by modules", SavedModules.facts),
+      withModules("functions called by modules", SavedModules.calls),
       items
     ) ++ Vector(
       "pages" -> HtmlCases.saved,
