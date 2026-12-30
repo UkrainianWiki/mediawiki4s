@@ -173,6 +173,20 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
         val status = "HTTP/1.1 413"
         String(socket.getInputStream.readNBytes(status.length), UTF_8) shouldBe status
 
+  it should "tell a client that stops in the middle of a body that its time is over" in:
+    val told = AtomicBoolean(false)
+    served(_.copy(idle = 300.millis), failed = _ => told.set(true)): server =>
+      Using.resource(Socket("127.0.0.1", server.address.getPort)): socket =>
+        socket.setSoTimeout(10.seconds.toMillis.toInt)
+        val begun = s"POST ${server.address.getPath} HTTP/1.1\r\nHost: localhost\r\n" +
+          "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 100\r\n\r\nabc"
+        socket.getOutputStream.write(begun.getBytes(UTF_8))
+        val answer = String(socket.getInputStream.readAllBytes(), UTF_8)
+        answer should startWith("HTTP/1.1 408")
+        answer should endWith("the rest of the request did not come\n")
+      told.get shouldBe false
+      sent(asked(server, "format=json")).statusCode shouldBe 200
+
   it should "take no other paths and methods" in:
     served(): server =>
       val elsewhere = URI.create(server.address.toString.replace("/w/api.php", "/index.php"))
@@ -263,7 +277,7 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
     val workers = Workers(1, 1, 1.minute)
     def statusOf(port: Int, origin: String) =
       val headers = Map("Host" -> "localhost", "Origin" -> origin)
-      val asked = Asked("GET", "/w/api.php", Some("format=json"), headers.get, _ => Array())
+      val asked = Asked("GET", "/w/api.php", Some("format=json"), headers.get, _ => None)
       Requests(Whole, workers, Options, port, _ => ()).answer(asked).status
     try
       statusOf(80, "http://localhost") shouldBe 200
