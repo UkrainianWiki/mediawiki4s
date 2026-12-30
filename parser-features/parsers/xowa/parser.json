@@ -13,8 +13,8 @@
   "notes": [
     "It is a program to read whole wikis offline, not a library. Its own class for programs that want its parser, `Xop_mediawiki_mgr`, was asked, without its window and without a dump.",
     "It follows MediaWiki, Scribunto and Wikibase of about 2020 and is compared with those of 2026: a function that came later counts as wrong.",
-    "It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's.",
-    "An error of a module has XOWA's own words and a list of calls behind it, so it is never the same as MediaWiki's.",
+    "It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's, but not in the official tests, whose modules compare for themselves: some ten of them fail for that. Addresses of pages on other made-up wikis lack its `/wiki/`.",
+    "The text of an error has XOWA's own words, or the line of the module and the list of calls, also when the module catches it. So it is never the same as MediaWiki's, and most of Scribunto's tests about wrong arguments fail for that.",
     "`{{#property:}}` and `{{#statements:}}` give one value of a property, the first or the preferred one, where MediaWiki gives all of the best rank.",
     "Modules get their own title with the English name of the namespace (`Module:`) on every wiki."
   ],
@@ -89,6 +89,17 @@
       "row": "a dump",
       "answer": "yes",
       "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/README.md"
+    },
+    {
+      "row": "Wikisource",
+      "answer": "yes",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/proofreadPage/Pp_pages_nde.java"
+    },
+    {
+      "row": "Wikivoyage",
+      "answer": "partly",
+      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/pagebanners/Pgbnr_func.java",
+      "note": "banners and listings; `<maplink>` and `<mapframe>` give nothing"
     }
   ]
 }
