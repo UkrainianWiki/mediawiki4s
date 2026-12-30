@@ -15,15 +15,13 @@ import ua.org.wikimedia.mediawiki4s.wikitext.api.ApiAnswer
 import HttpQuestion.Params
 import Workers.NotDone
 
-/** What a client sent. `body` is read when it is asked for, no further than to the byte after the
-  * most that are taken.
-  */
+/** What a client sent. `body` is read when it is asked for, no more bytes than it is asked for. */
 final private[server] class Asked(
     val method: String,
     val path: String,
     val query: Option[String],
     val header: String => Option[String],
-    val body: () => Array[Byte]
+    val body: Int => Array[Byte]
 )
 
 private[server] object Asked:
@@ -33,7 +31,10 @@ private[server] object Asked:
       Request.getPathInContext(request),
       Option(request.getHttpURI.getQuery),
       name => Option(request.getHeaders.get(name)),
-      () => Request.asInputStream(request).readNBytes(ApiServer.MostBody + 1)
+      most =>
+        val bytes = new Array[Byte](most)
+        // Into an array: the other `readNBytes` asks once more for 0 bytes, for which Jetty waits.
+        bytes.take(Request.asInputStream(request).readNBytes(bytes, 0, most))
     )
 
 final private[server] case class Reply(
@@ -113,7 +114,7 @@ final private[server] class Requests(
     val isForm = Forms.exists(kind.trim.toLowerCase.startsWith)
     for
       _ <- Either.cond(isForm, (), refused(OtherType, "a form is expected"))
-      bytes = asked.body()
+      bytes = asked.body(sizeOf(asked))
       _ <- Either.cond(
         bytes.length <= ApiServer.MostBody,
         (),
