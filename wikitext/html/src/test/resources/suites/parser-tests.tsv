@@ -2,27 +2,12 @@ file	test	reason
 catAndLangLinks	PAGESINCATEGORY invalid title fatal (r33546 fix)	calls
 definitionLists	Parser function inside dl-dt list should be tokenized correctly	calls
 extLinks	Extlink with templated url terminating chars	tags
-extTags	Extension tags in extension attributes: <indicator>	tags
 extTags	Extension tags in extension attributes: <pre>	tags
-extTags	Extension tags in extension content: <indicator>	tags
 headings	1. Ensure sections in extensions are ignored + TOC is inserted outside extensions	tags
 headings	2. Ensure sections in extensions are ignored + TOC is inserted outside extensions	tags
 headings	3. Ensure sections in extensions are ignored + TOC is inserted outside extensions	tags
 headings	Header with space, plus and underscore as entity	anchors
 indentPre	4. Indent-Pre and extension tags	tags
-indicators	Decoding of HTML entities in indicator names for IDs (T104196)	tags
-indicators	Decoding of HTML entities in indicator names for IDs (unambiguous) (T104196)	tags
-indicators	Indicator shouldn't prevent addition of link classes	tags
-indicators	Indicator shouldn't prevent empty elt class	tags
-indicators	Indicator with comments should not be <p>-wrapped	tags
-indicators	Indicators with duplicate names: Last one wins	tags
-indicators	Page status indicators: Empty name is invalid	tags
-indicators	Page status indicators: Stress test	images
-indicators	Page status indicators: Weird syntaxes that are okay	tags
-indicators	Templates where an indicator is not the leading content (1)	tags
-indicators	Templates where an indicator is not the leading content (2)	tags
-indicators	Templates where an indicator is the leading content (1)	tags
-indicators	Templates where an indicator is the leading content (2)	tags
 interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an interlanguage link (T363538)	calls
 interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an interlanguage link, v2 (T363538)	calls
 interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an interlanguage link, v3 (T381977)	calls
@@ -110,7 +95,6 @@ parserTests	Parser hook: static parser hook inside a comment	tags
 parserTests	Parser hook: static parser hook not inside a comment	tags
 parserTests	ParserTest <spantag> tag, using data-mw.body serialization shortcut	tags
 parserTests	ParserTest <spantag> tag, without data-mw.body serialization shortcut	tags
-parserTests	Self-closed tag hooks	images
 parserTests	Spacing of numbers in formatted dates	calls
 parserTests	Special page transclusion	calls
 parserTests	Special page transclusion twice (T7021)	calls

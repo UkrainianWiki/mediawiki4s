@@ -16,8 +16,35 @@ final case class Answer(
     page: PageCase,
     expanded: String,
     defaultSort: Option[String],
-    displayTitle: Option[String]
+    displayTitle: Option[String],
+    coordinates: Option[SavedCoordinates] = None
 )
+
+/** The first coordinates of a page, and how many it has in all. */
+final case class SavedCoordinates(first: Vector[Coordinates], count: Int)
+
+object SavedCoordinates:
+
+  /** Those of a line that `scripts/wikitext-truth.sh` wrote of a wiki with GeoData. */
+  def of(json: ujson.Value): Option[SavedCoordinates] =
+    json.obj
+      .get("coordinates")
+      .map: all =>
+        SavedCoordinates(all.arr.map(one).toVector, json("allCoordinates").num.toInt)
+
+  private def one(json: ujson.Value): Coordinates =
+    def text(key: String): Option[String] = json.obj.get(key).map(_.str)
+    Coordinates(
+      json("lat").num,
+      json("lon").num,
+      json("globe").str,
+      json("primary").bool,
+      json("dim").num.toLong,
+      text("type"),
+      text("name"),
+      text("country"),
+      text("region")
+    )
 
 /** What `scripts/wikitext-truth.sh` wrote: the wiki, the time of its expansions, and the pages. */
 final case class Answers(
@@ -37,6 +64,10 @@ object Answers:
 
   /** Of the Ukrainian wiki too: pages that give themselves a title. */
   lazy val savedTitles: Answers = savedIn("/expansions/display-titles.jsonl")
+
+  /** Of a Ukrainian and of an English wiki with GeoData. */
+  lazy val savedCoordinates: Answers = savedIn("/expansions/coordinates.jsonl")
+  lazy val savedCoordinatesInEnglish: Answers = savedIn("/expansions/coordinates-en.jsonl")
 
   def savedIn(file: String): Answers =
     Using.resource(getClass.getResourceAsStream(file)): in =>
@@ -70,5 +101,6 @@ object Answers:
       PageCase.of(json),
       json("expanded").str,
       json("defaultSort").strOpt,
-      json("displayTitle").strOpt
+      json("displayTitle").strOpt,
+      SavedCoordinates.of(json)
     )

@@ -11,7 +11,12 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
   /** Where ours is meant to be otherwise. */
   private val otherwise = Map(
     // MediaWiki gives a link the place of the last link that stands in its titles.
-    "counter-29" -> HtmlCases.maps
+    "counter-29" -> HtmlCases.maps,
+    // MediaWiki leaves what it has put in for its own later steps in an indicator: the names of
+    // headings, their links for editing and the place of a contents box.
+    "text-31" -> HtmlCases.indicators,
+    "text-32" -> HtmlCases.indicators,
+    "text-34" -> HtmlCases.indicators
   )
 
   for
@@ -21,6 +26,7 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       "" -> HtmlCases.pictures,
       "" -> HtmlCases.styles,
       "" -> HtmlCases.moduleFiles,
+      " of indicators" -> HtmlCases.indicators,
       " of maps" -> HtmlCases.maps,
       " of maps" -> HtmlCases.englishMaps
     )

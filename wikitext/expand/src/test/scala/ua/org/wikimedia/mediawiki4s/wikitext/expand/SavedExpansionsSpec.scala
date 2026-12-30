@@ -11,6 +11,9 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
   /** What the module does not have, by design. */
   private val NotYet = "not-yet"
 
+  /** Pages that call modules, which are not here: the specs of `wikitextLua` has them. */
+  private val Modules = "module"
+
   /** Pages that ask for the gender of accounts, two of which have told theirs. */
   private val Accounts = "account"
 
@@ -24,10 +27,12 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
     (wiki, answers) <- Vector(
       "Ukrainian" -> Answers.saved,
       "English" -> Answers.savedInEnglish,
-      "Ukrainian" -> Answers.savedTitles
+      "Ukrainian" -> Answers.savedTitles,
+      "Ukrainian" -> Answers.savedCoordinates,
+      "English" -> Answers.savedCoordinatesInEnglish
     )
     byGroup = answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
-    group <- (byGroup.keySet - NotYet - Accounts).toVector.sorted
+    group <- (byGroup.keySet - NotYet - Accounts - Modules).toVector.sorted
   do
     s"The $wiki pages $group" should "be as MediaWiki has them" in {
       val compared = byGroup(group).map(Compared.of(_, answers))

@@ -104,7 +104,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **Three things are a wiki's own.** Whether a long list stands in columns is `ReferenceRules.responsive` (`citeresponsivereferences` in `siteinfo`). The labels of a
   group are the message `cite_link_label_group-{group}`: those of six usual groups are asked for (`MessageKeys`), and any other group is numbered plainly, without a
   problem. All other texts are messages too. A footnote without `dir` gets none: a wiki that turns `$wgCiteDefaultRefDirAuto` on is not known by its `siteinfo`.
-- **Footnotes are numbered as the wiki's language does**: its digits and what stands before a fraction come from a table that MediaWiki writes (`cite/numbers.tsv`, `scripts/wikitext-truth.sh save-numbers`). A wiki may have turned its own digits off (`ReferenceRules.ownDigits`), as [19 of Wikimedia's have](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/InitialiseSettings.php) (`wgTranslateNumerals`, a list kept by hand, read on 2026-12-29); `siteinfo` does not tell it.
+- **Footnotes are numbered as the wiki's language does**: its digits and what stands before a fraction come from a table that MediaWiki writes (`cite/numbers.tsv`, `scripts/wikitext-truth.sh save-numbers`). A wiki may have turned its own digits off (`ExpansionSite.ownDigits`), as [19 of Wikimedia's have](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/InitialiseSettings.php) (`wgTranslateNumerals`, a list kept by hand, read on 2026-12-29); `siteinfo` does not tell it.
 - **The letters of links back** (`↑ а б в`) are the older ones, from the message `cite_references_link_many_format_backlink_labels` or as numbers (`1,0`). No Wikimedia wiki has
   turned them off (`$wgCiteUseLegacyBacklinkLabels`); the newer ones need the alphabet of every language, which is not here.
 - **Footnotes in parts** (`details`) are off in MediaWiki 1.47 and on in Wikimedia's wikis (`ReferenceRules.inParts`). They are not read: with `inParts` such a footnote is shown without its part, with the problem `NoTag(ref)`. Without it `details` is an attribute that Cite does not know.
@@ -142,8 +142,6 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
   the Wikimedia projects needs permission: [the terms](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use_for_Wikimedia_Maps).
 - **The list of what is wrong with a map's data** is not there. MediaWiki lists every message of its library of JSON schemas under the error, 23 lines for one missing key. Here the error stands without the list, and the
   problem `MapErrors` tells it. Whether the data is wrong is the same.
-- **A map in a template that also calls `{{#coordinates:}}`** (GeoData), as most infoboxes of Ukrainian Wikipedia do, is not shown: the module that expands pages lacks the function, so the whole template stands as it is written, with
-  `NoFunction(coordinates)` ([counted](../../docs/research/2026-12-29-wikitext-maps.md#what-came-out-2026-12-29)).
 - **What a script needs to make the map move** (`wgKartographerLiveData`, the modules) is not in `Rendered`: a map is its picture and its link.
 - **Groups of maps from other tags (`show=`) and coloured numbers** are not there. Wikivoyage and mediawiki.org have them on, so `LiveWiki` gives no `MapRules` for these, and their maps are told as `NoTag`.
 - **A page that is not saved** (`PageState.Unsaved`) has pictures without the number of a revision, as a preview has.
@@ -157,11 +155,21 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
   leaves it out.
 - **The categories of pages with maps** (and with wrong ones) are not among the page's categories, as none is that only finds pages with something in them.
 
+## What a page shows beside its title (`<indicator>`)
+
+- **`Rendered.indicators` has the name and the HTML of each**, and the page's HTML has nothing in their place. Of several with one name the last counts, in the place of the first, as in MediaWiki. The `<div>` that a
+  skin puts around one is not there.
+- **A heading in an indicator** is finished as one of the page, with its anchor and without a link for editing, and the place of a contents box is taken out. MediaWiki 1.47 leaves marks of its own there
+  (`data-mw-anchor`, `<mw:editsection>`, `<meta property="mw:PageProp/toc">`). Three saved cases (`text-31`, `text-32`, `text-34`) and 12 of 2,000 random pages differ by this alone.
+- **The styles of templates** stand once in the page and its indicators together, those of the page first.
+- **An indicator whose name comes again** is still read, and counts for the limit of the texts beside a page: its links, its categories and the numbers of its links to the web are the page's, as in MediaWiki.
+
 ## MediaWiki's own tests of its parser
 
 - **`ParserTestsSpec` runs the 1,755 of 2,181** that show a page of an English wiki, those of its extensions Cite and Kartographer with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,610 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 14 show a page of a book or a picture by one of the gaps above, 64 have a tag that only an extension reads, 58 a call that
+- **1,626 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 58 a call that
   needs the wiki and is told as a problem, 3 have settings of Wikivoyage's maps, one the list of a map's errors, and 5 have a reason of their own.
+- **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

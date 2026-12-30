@@ -75,7 +75,7 @@ object ExpansionSite:
     */
   val MessageKeys: Vector[String] =
     (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
-      :+ "blanknamespace").sorted
+      ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys :+ "blanknamespace").sorted
 
   /** Whether the wiki `wikiId` of Wikimedia (`wikiid` among the general facts of `meta=siteinfo`,
     * `arwiki`) writes numbers with the digits of its language.

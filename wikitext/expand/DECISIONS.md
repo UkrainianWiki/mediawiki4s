@@ -98,6 +98,22 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
   wiki that turns it off gives one empty line more there.
 
+## Coordinates (`{{#coordinates:}}`)
+
+- **They are as the extension GeoData makes them** on the branch REL1_47, for a wiki that has the function. `Expansion.coordinates` has them, the primary ones first; the text has only the
+  errors. The sizes of a place by its type (10 km for a `city`) and the 1,000 m of any other are those of the extension itself, which no `siteinfo` tells.
+- **A page may have `Limits.coordinates` of them**, 2,000 as on Wikimedia's wikis, where the extension has 500 by itself. The next one shows the error, those after it nothing, with
+  the problem `OverLimit("coordinates")`.
+- **An argument is the word for the primary place when it has that word anywhere in it** (`primary school`), in any case, as in MediaWiki.
+- **A size past the end of whole numbers** (`dim:99999999999999999km`) is what PHP leaves of it in 64 bits, a negative number too.
+- **`prop=coordinates` of a wiki lacks some of them**: when a page is saved, another place that is the primary one's to six digits is not kept. `coordinates` has it, as MediaWiki's own answer for a
+  page has. A picture's place that its file tells is not there either.
+- **The category of pages with wrong coordinates** is not in `Expansion.categories`, as none is that only finds pages with something in them.
+- **A dotless `ı` and a capital `İ` count as an `i`** in the word for the primary place, by Java's rules for case; in MediaWiki they do not.
+- **A `{{#coordinates:}}` in an argument of another** leaves the outer one its arguments. GeoData reads all calls with one object, so there the inner call takes the place of what the outer one had read.
+- **A number that is not written with the digits 0 to 9 and a point** (`1,5`) is read by the rules of the wiki's language, and where these are not here (`LanguageRules`) its call stays as it is written, with the
+  problem `NoLanguage`.
+
 ## Limits, files and redirects
 
 - A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may
@@ -105,6 +121,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - `Limits.Default` is MediaWiki's. `Limits.Large` is for pages that MediaWiki cuts: a text of 10 MB from templates and 50 MB in tags; the depths are the same, since they
   take stack.
 - The tags that calls make may have so many characters together too, and past that a call that makes one more stays as it is written.
+- The texts of places, of indicators and of maps' words are counted together, apart from the tags, and may have so many characters too (`Run.holdBeside`): a template can put one long argument into each of
+  a thousand of them. Past that the outermost call stays as it is written, or a tag of the page itself, with the problem `OverLimit("includeBytes")`.
 - The notices of `unstripDepth` and `unstripBytes` have the number without the language's blanks or commas (`5000000`).
 - `{{#ifexist:Media:a.jpg}}` asks `PageSource.filesExist`, since a file of a shared repository has no page on the wiki. A source that does not tell leaves
   the call as it is written.
