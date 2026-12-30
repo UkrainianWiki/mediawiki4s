@@ -1,7 +1,7 @@
 # Decisions and known gaps of `mediawiki4s-wikitext-html`
 
 What the module does where MediaWiki leaves a choice, where it does otherwise than MediaWiki 1.47, and what it does not have. A new decision or gap goes
-here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-wikitext-parser). The repair of badly nested tags and the filter of tags
+here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser). The repair of badly nested tags and the filter of tags
 are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../expand/DECISIONS.md#the-repair-of-badly-nested-tags-expandtidy).
 
 ## What a page comes with (`HtmlRenderer`)

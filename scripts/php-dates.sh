@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Asks the PHP of MediaWiki 1.47 how it reads dates, in a throw-away container without network whose
-# clock stands at 2026-01-02 03:04:05 UTC. See CONTRIBUTING.md, "The wikitext parser".
+# clock stands at 2026-01-02 03:04:05 UTC. See wikitext/CONTRIBUTING.md, "The wikitext parser".
 #   read {in.jsonl} {out.jsonl}   from lines with a text each, as JSON, to lines {"text","seconds"}:
 #                                 the seconds since 1970, or null for what is no date
 #   save {seed}                   writes the file of PhpDateSpec: the dates of cases.jsonl beside it
