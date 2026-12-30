@@ -14,7 +14,7 @@ private[expand] object Texts:
     "ucfirst" -> (call => Result.Text(FirstLetter.capitalised(call.first, languageOf(call)))),
     "padleft" -> (call => Result.Text(padding(call) + call.first)),
     "padright" -> (call => Result.Text(call.first + padding(call))),
-    "int" -> message
+    Messages.Int -> message
   )
 
   val Variables: Map[String, Run => String] = Map("!" -> (_ => "|"), "=" -> (_ => "="))
@@ -41,7 +41,6 @@ private[expand] object Texts:
   private def message(call: PlainCall): Result =
     if call.first.isEmpty then Result.NotFound
     else
-      val key = FirstLetter.uncapitalised(call.first.replace(' ', '_'), "")
-      val text = call.run.site.messages
-        .getOrElse(key, throw Unsupported(Problem.Kind.MessageNotKnown(key)))
-      Result.Wikitext(Notices.filled(text, call.rest*))
+      call.run.messageOf(call.first) match
+        case MessageAnswer.Found(text) => Result.Message(call.run.messages.read(text), call.rest)
+        case MessageAnswer.Missing     => Result.Wikitext(Messages.missing(call.first))

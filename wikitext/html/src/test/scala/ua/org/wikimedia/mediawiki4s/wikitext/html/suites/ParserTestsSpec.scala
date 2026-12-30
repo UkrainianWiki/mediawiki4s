@@ -46,9 +46,8 @@ object ParserTestsSpec:
   /** `images`: a gallery is shown, or a file as `DECISIONS.md` tells. `tags`: a tag whose text only
     * its extension reads, or `<pre format="wikitext">`. `calls`: a call that needs the wiki.
     * `special pages`: which there are. `anchors`: only the older form of an anchor is written.
-    * `magic links`: the name of a page holds one. `map settings`: those of Wikivoyage.
-    * `map errors`: the list of what is wrong with the data of a map, which `MapErrors` tells
-    * instead.
+    * `magic links`: the name of a page holds one. `map errors`: the list of what is wrong with the
+    * data of a map, which `MapErrors` tells instead.
     */
   private val Reasons =
     Set(
@@ -58,7 +57,6 @@ object ParserTestsSpec:
       "special pages",
       "anchors",
       "magic links",
-      "map settings",
       "map errors"
     )
 

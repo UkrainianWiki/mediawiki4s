@@ -33,7 +33,9 @@ object Coverage:
 
   /** The set's coverage. The binding directory is the parent of the set's `output`: every `.scala`
     * file directly in it with an `export generated.{Class}Params` is a binding, whose tier is the
-    * word after the first `Response tier:` of the file.
+    * word after the first `Response tier:` of the file. A binding without such a line, with another
+    * tier than `raw`, `fixed` or `selected`, or exporting a class that is no generated module of
+    * the set is a `GenerationError` naming the file; a `raw` one is not counted as typed.
     */
   def of(root: Path, set: SnapshotSet, names: ModuleNames): SetCoverage =
     val generatedModules = set.modules.filter(ApiModel.isGenerated)

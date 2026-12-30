@@ -25,7 +25,8 @@ class WikiSyntaxSpec extends AnyFlatSpec with Matchers:
     functions = Map("if" -> Set(MarkupWords.Word("#якщо", caseSensitive = false))),
     variables = Map("pagename" -> Set(MarkupWords.Word("НАЗВА", caseSensitive = true))),
     others = Map("default" -> Set(MarkupWords.Word("#решта", caseSensitive = false))),
-    protocols = Vector("https://")
+    protocols = Vector("https://"),
+    switches = Set.empty
   )
 
   "Span" should "give its part of the source" in {

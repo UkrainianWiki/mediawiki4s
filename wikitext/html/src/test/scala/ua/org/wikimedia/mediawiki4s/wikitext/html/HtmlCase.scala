@@ -57,12 +57,13 @@ final case class Recorded(
 /** What `scripts/wikitext-truth.sh html` wrote: a wiki and its pages. */
 final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
 
-  /** One for each set of templates and the wiki's settings. */
+  /** One for each set of templates, messages and the wiki's settings. */
   private val renderers =
     mutable.HashMap.empty[
       (
           Map[String, String],
           Map[FileName, FileFacts],
+          Map[String, Option[String]],
           Boolean,
           ReferenceRules,
           StyleRules,
@@ -96,7 +97,7 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
       revision: Option[RevisionId]
   ): Rendered =
     val renderer = renderers.getOrElseUpdate(
-      (page.pages, page.files, hasMagicLinks, references, styles, maps), {
+      (page.pages, page.files, page.messages, hasMagicLinks, references, styles, maps), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
@@ -180,7 +181,7 @@ object HtmlCases:
     * in footnotes, scripts and templates.
     */
   private val OfTracking =
-    "Сторінки з петлями шаблонів|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з петлями шаблонів|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|WikidataPageBanner з невідомими параметрами|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -191,6 +192,9 @@ object HtmlCases:
   /** Pages of footnotes in the same wiki. */
   lazy val footnotes: HtmlCases = savedIn("html/references.jsonl")
 
+  /** Pages of footnotes whose groups the wiki gives labels. */
+  lazy val groupLabels: HtmlCases = savedIn("html/group-labels.jsonl")
+
   /** Pages of pictures. */
   lazy val pictures: HtmlCases = savedIn("html/files.jsonl")
 
@@ -200,11 +204,20 @@ object HtmlCases:
   /** Pages with modules that place pictures by their sizes. */
   lazy val moduleFiles: HtmlCases = savedIn("html/module-files.jsonl")
 
+  /** Pages whose modules read what stands in a `<nowiki>`. */
+  lazy val moduleNowiki: HtmlCases = savedIn("html/module-nowiki.jsonl")
+
   /** Pages with maps. */
   lazy val maps: HtmlCases = savedIn("html/maps.jsonl")
 
   /** Those of an English wiki. */
   lazy val englishMaps: HtmlCases = savedIn("html/maps-en.jsonl")
+
+  /** Pages with groups of maps and coloured numbers, in a wiki that has them. */
+  lazy val groupedMaps: HtmlCases = savedIn("html/maps-groups.jsonl")
+
+  /** The same pages in one that has not. */
+  lazy val ungroupedMaps: HtmlCases = savedIn("html/maps-no-groups.jsonl")
 
   /** Pages with links to special pages, in a wiki that tells their names. */
   lazy val specialPages: HtmlCases = savedIn("html/special-pages.jsonl")
@@ -217,6 +230,9 @@ object HtmlCases:
 
   /** Pages of lists. */
   lazy val lists: HtmlCases = savedIn("html/lists.jsonl")
+
+  /** Pages with functions that write nothing. */
+  lazy val silent: HtmlCases = savedIn("html/silent.jsonl")
 
   /** Pages with pictures whose parts are links. */
   lazy val imageMaps: HtmlCases = savedIn("html/image-maps.jsonl")
@@ -260,7 +276,10 @@ object HtmlCases:
       hasMagicLinks,
       references,
       styles,
-      Option.when(json.obj.contains("maps"))(Maps.copy(specialPage = specialMap)),
+      Option.when(json.obj.contains("maps")):
+        val hasGroups = json.obj.contains("groups")
+        Maps.copy(specialPage = specialMap, groups = hasGroups, markerColours = hasGroups)
+      ,
       json.obj.get("revision").map(one => RevisionId(one.num.toLong)),
       Beside(
         json.obj

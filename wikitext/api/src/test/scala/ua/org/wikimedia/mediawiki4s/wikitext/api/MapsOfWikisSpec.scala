@@ -34,9 +34,11 @@ class MapsOfWikisSpec extends AnyFlatSpec with Matchers:
   it should "have none without the extension" in:
     of("https://www.wikifunctions.org", tags = Set("ref")) shouldBe None
 
-  it should "have none where maps have groups, which are not shown here" in:
-    of("https://uk.wikivoyage.org") shouldBe None
-    of("https://www.mediawiki.org") shouldBe None
+  it should "have groups of maps where Wikimedia has them on" in:
+    def groups(server: String) = of(server).map(rules => (rules.groups, rules.markerColours))
+    for server <- Vector("https://uk.wikivoyage.org", "https://www.mediawiki.org") do
+      groups(server) shouldBe Some((true, true))
+    groups("https://uk.wikipedia.org") shouldBe Some((false, false))
 
   "Another wiki" should "have none, since it has a server of maps of its own" in:
     of("https://wiki.example.org") shouldBe None

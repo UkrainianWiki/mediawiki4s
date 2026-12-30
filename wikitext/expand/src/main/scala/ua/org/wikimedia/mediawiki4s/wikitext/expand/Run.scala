@@ -23,6 +23,7 @@ private[expand] final class Run(
     val page: Title,
     val titles: Titles,
     val pages: Templates,
+    val messages: Messages,
     val limits: Limits,
     at: Instant,
     val state: Option[PageState],
@@ -108,10 +109,14 @@ private[expand] final class Run(
   private var lacking = Set.empty[String]
   // scalafix:on DisableSyntax.var
 
+  /** What a text gets for the `<nowiki>` `tag` when its mark is taken out. */
+  def nowiki(tag: Tag): String = tags.nowiki(tag).getOrElse(marks.source(tag))
+
   /** Expands the page; `reader` is told of its tags. */
   def expansion(document: Document, reader: TagsOfPage): Expansion =
     tags = reader
     call = Span(0, document.source.length)
+    if purpose != Purpose.Saving then messages.ask(Messages.namedIn(document))
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
     tags.ended()
@@ -267,7 +272,7 @@ private[expand] final class Run(
   /** The notice `key`, in English when the wiki's own is not known. */
   def notice(key: String, values: String*): String =
     if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
-    notices.text(key, values*)
+    filled(notices.text(key), values)
 
   /** The message `key` of an extension as wikitext, which may have calls in it. That the wiki's own
     * is not known is told once.
@@ -277,7 +282,24 @@ private[expand] final class Run(
     if own.isEmpty && !lacking(key) then
       lacking += key
       note(Kind.MessageNotKnown(key))
-    Notices.filled(own.getOrElse(Run.OfTags(key)), values*)
+    filled(own.getOrElse(Run.OfTags(key)), values)
+
+  /** `text` with `values` in it; with too many characters the call is given up, or beside a call
+    * the values are left out.
+    */
+  private def filled(text: String, values: Seq[String]): String =
+    val message = MessageText(text)
+    val all = values.toVector
+    if message.length(all) <= limits.mostText then message.filled(all)
+    else if isInCall then throw Unsupported.TooLong
+    else
+      note(Unsupported.TooLong.kind)
+      text
+
+  /** The message that the page calls `name`; it must be known whether there is one. */
+  def messageOf(name: String): MessageAnswer =
+    val key = Messages.keyOf(name)
+    messages(key).getOrElse(throw Unsupported(Kind.MessageNotKnown(key)))
 
   /** Whether `key` is a message of an extension, for [[message]]. */
   def isOfExtension(key: String): Boolean = Run.OfTags.contains(key)
@@ -317,7 +339,7 @@ private[expand] final class Run(
     */
   def holdBeside(length: Long): Unit =
     val held = facts.besidePage + length
-    if held > limits.mostText then throw Unsupported.TooLong
+    if held + messages.held > limits.mostText then throw Unsupported.TooLong
     facts = facts.copy(besidePage = held)
 
   /** Whether what is read now stands in a call, which can be left as it is written. */
@@ -328,6 +350,9 @@ private[expand] final class Run(
     val bytes = withText(templateBytes + before.length, text)
     bytes.foreach(templateBytes = _)
     bytes.isDefined
+
+  /** How many bytes calls may still put in. */
+  def roomForTemplate: Long = limits.includeBytes - templateBytes
 
   /** Whether parameters may put in `text` too. */
   def takesArgument(text: String): Boolean =

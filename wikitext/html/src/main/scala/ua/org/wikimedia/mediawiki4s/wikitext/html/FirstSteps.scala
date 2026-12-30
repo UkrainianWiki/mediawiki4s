@@ -41,6 +41,9 @@ final private[html] class FirstSteps(
   private val tables = TableMarkup(filter.attributes, aside.all)
   private val switches = Switches(site.syntax.words)
   private val titles = Titles(site.syntax.titles)
+
+  /** Without the prefixes of this wiki, which only the links of a text have to tell. */
+  private val named = Titles.of(site)
   val holders: LinkHolders = LinkHolders(site, rules.links, titles, source, title)
   private val protocols = Protocols(site.syntax.words.protocols)
   private val page = titles.parsed(title).getOrElse(Title(Namespace.Main, TitleText(title.value)))
@@ -51,7 +54,7 @@ final private[html] class FirstSteps(
   private val links = LinkHtml(site, rules.links, titles, holders.notices)
   private val words = FileWords(site.syntax.words)
   private val pictures =
-    Pictures(rules.files, site, words, files, protocols, titles, holders, links, web, aside.all)
+    Pictures(rules.files, site, words, files, protocols, named, holders, links, web, aside.all)
   private val galleries = Galleries(pictures, words, filter.attributes, links)
   private val internal =
     InternalLinks(
@@ -160,7 +163,7 @@ final private[html] class FirstSteps(
           before
         case map: PageMap =>
           val words = htmlOf(Vector(map.words))
-          val id = Option.when(map.data.items.nonEmpty)(idsOfMaps.placeOf(map))
+          val id = Option.when(map.isPrivate)(idsOfMaps.placeOf(map))
           maps.foreach(html => htmlOfMade.put(map, html.html(map, words, id)): Unit)
           before
 

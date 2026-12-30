@@ -820,8 +820,9 @@ lazy val cache = project
     )
   )
 
-// The popular-articles bot: the most read articles of a wiki over a period. It only reads. The
-// engine, without a `main`, argument reading or console.
+// The popular-articles bot: the most read articles of a wiki over a period. It writes to a
+// wiki only when asked to publish and to confirm. The engine, without a `main`, argument reading or
+// console.
 lazy val botsPopular = project
   .in(file("bots/popular/core"))
   .dependsOn(

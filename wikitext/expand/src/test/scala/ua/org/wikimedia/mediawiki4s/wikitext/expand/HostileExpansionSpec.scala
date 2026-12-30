@@ -13,6 +13,8 @@ import Problem.Kind
 /** Pages made to take much time, memory or stack. */
 class HostileExpansionSpec extends AnyFlatSpec with Matchers:
 
+  private val Now = Answers.saved.at
+
   /** Templates that each call the next twice, a page with much work of every kind. */
   private val doubling: Vector[(String, String)] =
     (0 until 40).map(n => s"T$n" -> s"{{T${n + 1}|a}}{{T${n + 1}|b}}").toVector
@@ -58,6 +60,50 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
   "Conditions in one another" should "end at a limit" in {
     limitsOf(soon("{{#if:" * 100_000 + "a" + "|b}}" * 100_000)) should contain("expandDepth")
     limitsOf(soon("{{#if:a|" * 100_000 + "b" + "}}" * 100_000)) should contain("expandDepth")
+  }
+
+  /** The page with the one message `text`. */
+  private def withMessage(page: String, text: String): Expansion =
+    warm
+    Soon.within(5.seconds)(expand(page, MessagesSpec.Told(Map("one" -> Some(text)))))
+
+  "A long message" should "be read once for all its calls" in {
+    val markup = "''a'' {{!}} [[b]] <!-- c -->\n" * 4_000
+    for (text, times) <- Vector("x" * 100_000 -> 4_000, markup -> 500) do
+      limitsOf(withMessage("{{int:one}}" * times, text)) should contain("includeBytes")
+      limitsOf(withMessage("{{int:one|a}}" * times, text)) should contain("includeBytes")
+  }
+
+  it should "not be filled in again when it has no room" in {
+    val text = "x" * 100_000 + "$1"
+    limitsOf(withMessage("{{int:one|a}}" * 20_000, text)) shouldBe Set("includeBytes")
+  }
+
+  it should "not be read again and again with other markup in it" in {
+    val text = "''a'' [[b]] c, d <!-- $1 -->\n" * 4_000
+    val done = withMessage("{{int:one|a}}" * 4_000, text)
+    limitsOf(done) shouldBe Set("includeBytes")
+    done.text should endWith("{{int:one|a}}")
+  }
+
+  it should "not grow without a bound by what it is given" in {
+    val long = "y" * 1_000_000
+    for (times, value) <- Vector(100_000 -> "y" * 100_000, 1_000 -> long, 1_000 -> s"$long<!---->=")
+    do
+      val done = withMessage(s"{{int:one|$value}}", "$1" * times)
+      limitsOf(done) shouldBe Set("includeBytes")
+    val left = withMessage(s"{{int:one|1=$long}}", "$1{{!}}" * 1_000)
+    left.text should startWith("{{int:one|1=")
+    limitsOf(left) shouldBe Set("includeBytes")
+  }
+
+  "A notice that the wiki has changed" should "not grow without a bound either" in {
+    val key = "duplicate-defaultsort"
+    val changed = site.copy(messages = site.messages + (key -> "$1" * 1_000))
+    val page = s"{{DEFAULTSORT:${"y" * 1_000_000}}}{{DEFAULTSORT:b}}"
+    val done = Soon.within(5.seconds)(Expander(changed, templates()).expand(Page, page, Now))
+    limitsOf(done) shouldBe Set("includeBytes")
+    done.text should endWith("{{DEFAULTSORT:b}}")
   }
 
   "Ten thousand calls of a template" should "be expanded" in {

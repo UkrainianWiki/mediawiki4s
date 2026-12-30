@@ -26,14 +26,19 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     (of, cases) <- Vector(
       "" -> HtmlCases.saved,
       "" -> HtmlCases.footnotes,
+      "" -> HtmlCases.groupLabels,
       "" -> HtmlCases.pictures,
       "" -> HtmlCases.styles,
       "" -> HtmlCases.moduleFiles,
+      " read by modules" -> HtmlCases.moduleNowiki,
+      " of silent functions" -> HtmlCases.silent,
       " of indicators" -> HtmlCases.indicators,
       " of maps" -> HtmlCases.maps,
       " of maps" -> HtmlCases.englishMaps,
       " of tables" -> HtmlCases.tables,
       " of lists" -> HtmlCases.lists,
+      " of grouped maps" -> HtmlCases.groupedMaps,
+      " of maps without groups" -> HtmlCases.ungroupedMaps,
       " of image maps" -> HtmlCases.imageMaps
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))

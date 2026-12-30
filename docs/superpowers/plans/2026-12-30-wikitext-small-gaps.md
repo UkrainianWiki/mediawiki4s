@@ -72,11 +72,11 @@ Shares of the trial's pages (nine wikis) that have the gap:
 
 **Interfaces:** Produces `Silent.ById: Map[String, PlainCall => Result]` for the six ids of the table. In `SiteInfo`, `FunctionsWithHash: Set[String]` beside `FunctionsWithoutHash`; a function in neither gets both words, `#name` and `name`.
 
-- [ ] **Step 1:** saved cases of each of the six: empty, with several arguments, with a footnote, a category, `<nowiki>` and a call in an argument, `{{SHORTDESC:a|noreplace}}`, a call on a line of its own (which line breaks stay).
-- [ ] **Step 2:** see them fail; implement; equal to the byte.
-- [ ] **Step 3:** tests of `SiteInfo`: `PAGEBANNER` has the word without `#`; a made-up `examplehook` has both; `if` only `#if`. Test of the expansion: `{{examplehook:a}}` and `{{#examplehook:a}}` stay as written with `NoFunction("examplehook")`, and on a wiki that does not list it the first is a template's call.
-- [ ] **Step 4:** see them fail; implement. `FunctionsWithHash` is made from what the ten wikis of `MarkupWordsIntegrationSpec`'s list and the English Wikivoyage list, each word called both ways once by hand; that spec asks two wikis again.
-- [ ] **Step 5:** commit.
+- [x] **Step 1:** saved cases of each of the six: empty, with several arguments, with a footnote, a category, `<nowiki>` and a call in an argument, `{{SHORTDESC:a|noreplace}}`, a call on a line of its own (which line breaks stay).
+- [x] **Step 2:** see them fail; implement; equal to the byte.
+- [x] **Step 3:** tests of `SiteInfo`: `PAGEBANNER` has the word without `#`; a made-up `examplehook` has both; `if` only `#if`. Test of the expansion: `{{examplehook:a}}` and `{{#examplehook:a}}` stay as written with `NoFunction("examplehook")`, and on a wiki that does not list it the first is a template's call.
+- [x] **Step 4:** see them fail; implement. `FunctionsWithHash` is made from what the ten wikis of `MarkupWordsIntegrationSpec`'s list and the English Wikivoyage list, each word called both ways once by hand; that spec asks two wikis again.
+- [x] **Step 5:** commit.
 
 ### Task 2: Switches of extensions
 
@@ -84,10 +84,10 @@ Shares of the trial's pages (nine wikis) that have the gap:
 
 **Interfaces:** `MarkupWords` gains `switches: Set[String]`, MediaWiki's ids. `Switches` reads those of the wiki; `Rendered.switches` tells them.
 
-- [ ] **Step 1:** tests: `a __DISAMBIG__ b` on a wiki with `disambiguation` gives `a  b` and the id, on one without it the text stays; the order of MediaWiki's passes holds with the new ones.
-- [ ] **Step 2:** see them fail; implement. A wiki that does not know `doubleunderscores` (it answers with a warning) gets MediaWiki's own 16, as today.
-- [ ] **Step 3:** `markupUsed` and `parser-features` still name the switches as before.
-- [ ] **Step 4:** commit.
+- [x] **Step 1:** tests: `a __DISAMBIG__ b` on a wiki with `disambiguation` gives `a  b` and the id, on one without it the text stays; the order of MediaWiki's passes holds with the new ones.
+- [x] **Step 2:** see them fail; implement. A wiki that does not know `doubleunderscores` (it answers with a warning) gets MediaWiki's own 16, as today.
+- [x] **Step 3:** `markupUsed` and `parser-features` still name the switches as before.
+- [x] **Step 4:** commit.
 
 ### Task 3: Any message that a page asks for
 
@@ -106,11 +106,11 @@ enum MessageAnswer:
 
 `Run.messageOf(key: String): Option[MessageAnswer]`: `ExpansionSite.messages` first, then the source, each key asked for once a page. All places that read `site.messages` today go through it.
 
-- [ ] **Step 1:** tests of `{{int:Dot-separator}}` for each answer: found, with `$1` and with a call in it; missing, `⧼Dot-separator⧽`; not known, the call as written with `MessageNotKnown`. The same for `{{MediaWiki:…}}`, `mw.message.new(…):plain()`, `:exists()`, and a list of keys of which the first is missing (`mw.message.newFallbackSequence`), which today cannot go on.
-- [ ] **Step 2:** see them fail; implement.
-- [ ] **Step 3:** a scripted `LiveWiki`: a key of the usual ones asks for nothing; another is asked for once and kept for 5 minutes, a missing one too; a key with `|` is sent in MediaWiki's form for such values (U+001F) and one over 255 bytes is `Missing` without a request; a wiki that does not answer leaves it out.
-- [ ] **Step 4:** the hostile keys of the Review Focus.
-- [ ] **Step 5:** commit.
+- [x] **Step 1:** tests of `{{int:Dot-separator}}` for each answer: found, with `$1` and with a call in it; missing, `⧼Dot-separator⧽`; not known, the call as written with `MessageNotKnown`. The same for `{{MediaWiki:…}}`, `mw.message.new(…):plain()`, `:exists()`, and a list of keys of which the first is missing (`mw.message.newFallbackSequence`), which today cannot go on.
+- [x] **Step 2:** see them fail; implement.
+- [x] **Step 3:** a scripted `LiveWiki`: a key of the usual ones asks for nothing; another is asked for once and kept for 5 minutes, a missing one too; a key with `|` is sent in MediaWiki's form for such values (U+001F) and one over 255 bytes is `Missing` without a request; a wiki that does not answer leaves it out.
+- [x] **Step 4:** the hostile keys of the Review Focus.
+- [x] **Step 5:** commit.
 
 ### Task 4: Labels of footnote groups
 
@@ -118,9 +118,9 @@ enum MessageAnswer:
 
 **Interfaces:** Consumes `Run.messageOf`, `PageSource.messages`.
 
-- [ ] **Step 1:** cases: `<ref group="infobox">` with labels, more footnotes than labels (MediaWiki's error), a group without a message (numbered plainly, no problem), one that the source does not know about (numbered plainly, `MessageNotKnown`), a group named by a number.
-- [ ] **Step 2:** see them fail; implement. The groups of a page are asked for in one question before the first label is written.
-- [ ] **Step 3:** the line on six usual groups in `html/DECISIONS.md` goes. Commit.
+- [x] **Step 1:** cases: `<ref group="infobox">` with labels, more footnotes than labels (MediaWiki's error), a group without a message (numbered plainly, no problem), one that the source does not know about (numbered plainly, `MessageNotKnown`), a group named by a number.
+- [x] **Step 2:** see them fail; implement. The groups of a page are asked for in one question before the first label is written.
+- [x] **Step 3:** the line on six usual groups in `html/DECISIONS.md` goes. Commit.
 
 ### Task 5: Maps of Wikivoyage
 
@@ -128,26 +128,26 @@ enum MessageAnswer:
 
 **Interfaces:** `MapRules` gains `groups: Boolean` and `markerColours: Boolean`; `MapRules.ofWikimedia(domain, specialPage)` sets both for Wikivoyage and mediawiki.org. `MapsOfWikis` no longer leaves these out.
 
-- [ ] **Step 1:** saved cases with both on: `group` alone, `show` with three names and spaces, both with one name twice, data with a `group` and without, two tags of one group (numbers of the markers go on), wrong names (MediaWiki's errors), the same text with both off.
-- [ ] **Step 2:** saved cases of colours: `#abc`, `ABCDEF`, a wrong one, one at each side of the luminance limit, the second marker coloured and the first not.
-- [ ] **Step 3:** see them fail; implement by the table; equal to the byte.
-- [ ] **Step 4:** hostile group names in `HtmlCheck`'s pages. Commit.
+- [x] **Step 1:** saved cases with both on: `group` alone, `show` with three names and spaces, both with one name twice, data with a `group` and without, two tags of one group (numbers of the markers go on), wrong names (MediaWiki's errors), the same text with both off.
+- [x] **Step 2:** saved cases of colours: `#abc`, `ABCDEF`, a wrong one, one at each side of the luminance limit, the second marker coloured and the first not.
+- [x] **Step 3:** see them fail; implement by the table; equal to the byte.
+- [x] **Step 4:** hostile group names in `HtmlCheck`'s pages. Commit.
 
 ### Task 6: Three small ones
 
 **Files:** `PageSource.scala`, `lua/…/Host.scala`, `LiveWiki.scala`; `files/FileOptions.scala`, `LooseLinks.scala`; the hidden data of citations. Each with its spec.
 
-- [ ] **Step 1: JSON pages.** `PageSource.models(titles: Vector[PageTitle]): Map[PageTitle, String]`, asked only for a page that `mw.loadJsonData` names and whose title does not already say that it is JSON. `json` is read; another model fails as MediaWiki's; not known is a `Problem`, where today nothing is told. `LiveWiki` keeps the model with the page's text, so it costs no request.
-- [ ] **Step 2: a picture's `link=fr:Exemple` on the French wiki** leads to its own page: the prefix of the wiki itself (`isLocal`, `isThisWiki`) is dropped as for a link in the text. Cases with the wiki's own prefix, another's, and `:fr:`.
-- [ ] **Step 3: `<nowiki>` in a citation's title:** first find in MediaWiki's source where the tag goes from the hidden data (`COinS`), with a small case for the judge; then fix it there.
-- [ ] **Step 4:** a commit for each.
+- [x] **Step 1: JSON pages.** `PageSource.models(titles: Vector[PageTitle]): Map[PageTitle, String]`, asked only for a page that `mw.loadJsonData` names and whose title does not already say that it is JSON. `json` is read; another model fails as MediaWiki's; not known is a `Problem`, where today nothing is told. `LiveWiki` keeps the model with the page's text, so it costs no request.
+- [x] **Step 2: a picture's `link=fr:Exemple` on the French wiki** leads to its own page: the prefix of the wiki itself (`isLocal`, `isThisWiki`) is dropped as for a link in the text. Cases with the wiki's own prefix, another's, and `:fr:`.
+- [x] **Step 3: `<nowiki>` in a citation's title:** first find in MediaWiki's source where the tag goes from the hidden data (`COinS`), with a small case for the judge; then fix it there.
+- [x] **Step 4:** a commit for each.
 
 ### Task 7: Real pages and documents
 
-- [ ] **Step 1:** the trial's 225 pages again (`./ours.sh`, `scripts/better.py`): shares before and after in percent for each wiki; no page worse. These pages have been studied, so the figures show progress and are no score.
-- [ ] **Step 2:** 10 new random pages of each of four wikis that were not in the trial (Spanish, Dutch and Hindi Wikipedia, German Wikivoyage), written down before anything is run: only whether the gaps of this plan are gone, and what new ones are told or silent.
-- [ ] **Step 3:** the 200 Ukrainian articles: none worse, and no more requests for a page than before, but for messages outside the usual ones.
-- [ ] **Step 4:** `DECISIONS.md` of the modules, `docs/parser-features.md` made again, CLAUDE.md, a part of the trial's note that tells what is closed. All checks. Commit.
+- [x] **Step 1:** the trial's 225 pages again (`./ours.sh`, `scripts/better.py`): shares before and after in percent for each wiki; no page worse. These pages have been studied, so the figures show progress and are no score.
+- [x] **Step 2:** 10 new random pages of each of four wikis that were not in the trial (Spanish, Dutch and Hindi Wikipedia, German Wikivoyage), written down before anything is run: only whether the gaps of this plan are gone, and what new ones are told or silent.
+- [x] **Step 3:** the 200 Ukrainian articles: none worse, and no more requests for a page than before, but for messages outside the usual ones.
+- [x] **Step 4:** `DECISIONS.md` of the modules, `docs/parser-features.md` made again, CLAUDE.md, a part of the trial's note that tells what is closed. All checks. Commit.
 
 ## Not in this plan
 

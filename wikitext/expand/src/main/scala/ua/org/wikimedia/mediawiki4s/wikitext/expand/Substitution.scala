@@ -117,14 +117,26 @@ private final class Substitution(call: Node.Template, frame: Frame):
     case Called.Variable(id)                       => finished(Variables.text(id, run))
     case Called.Function(id, first, text, isPlain) =>
       Functions.result(id, FunctionCall(first, call.arguments, frame)) match
-        case Result.Text(result)     => finished(result, isPlain, None)
-        case Result.Wikitext(result) => finished(read(result, isPlain), isPlain, None)
-        case Result.NotFound         => of(Called.page(text, isPlain, run))
+        case Result.Text(result)             => finished(result, isPlain, None)
+        case Result.Wikitext(result)         => finished(read(result, isPlain), isPlain, None)
+        case Result.Message(message, values) =>
+          finished(filled(message, values, isPlain), isPlain, None)
+        case Result.NotFound => of(Called.page(text, isPlain, run))
     case Called.Page(title, name, isPlain) =>
       textOf(title, name, isPlain).fold(unchanged)(finished(_, isPlain, Some(name)))
 
   private def unchanged: Replacement =
     Substitution.asWritten("{{", written, call.arguments, "}}")
+
+  /** The text of `message`, no more of it than is needed to see that it has no room. */
+  private def filled(message: MessageText, values: Vector[String], isPlain: Boolean): String =
+    if isPlain || message.isPlain(values) then
+      // The names of its arguments are expanded all the same.
+      frame.called("", frame.title, call.arguments, startsLine = false): Unit
+      run.counted(message.filled(values, run.roomForTemplate + 1))
+    else
+      val document = run.messages.document(message, values)
+      frame.called(document, call).called(document.nodesWithoutLinks.iterator)
 
   /** A text that a function gives to be read as a page's. */
   private def read(text: String, isPlain: Boolean): String =
