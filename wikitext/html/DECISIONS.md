@@ -190,6 +190,28 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **The styles of templates** stand once in the page and its indicators together, those of the page first.
 - **An indicator whose name comes again** is still read, and counts for the limit of the texts beside a page: its links, its categories and the numbers of its links to the web are the page's, as in MediaWiki.
 
+## The text of an article (`text`)
+
+- **`TextRules.Extract` is the text of TextExtracts**, `prop=extracts&explaintext=1` of 1.47 with Wikimedia's settings: `SavedExtractsSpec` compares it with saved answers, of the whole text with
+  both forms of headings and of the introduction. What looks odd there is the extension's: items of lists have no marks, all that stands in a `<div>` is gone, and what follows a heading on its line is a
+  part of the heading.
+- **TextExtracts reads the page before the skin puts a `<div class="mw-heading …">` around each heading**; our HTML has it. So that `<div>`, directly around a heading, is not a `<div>` for the rules.
+  A page that writes the same by itself keeps the heading that the wiki would leave out.
+- **The introduction and the texts of the sections have no blanks at their ends.** The answer of `exintro=1` may end in empty lines.
+- **What is not supported is never in the text**, whatever the rules: neither the call as it is written nor a sign that something is missing. `problems` tells it.
+- **`TextRules.Reading` has no judge.** Its form is that of a page in a browser: paragraphs, lists, quotations and tables have an empty line between them, a `<div>`, an item and a `<br>` begin a line,
+  a nested list and what stands under a word that is explained have two blanks more. After 20 steps nothing goes further to the right, or the blanks of a hostile page would grow with the square of its length.
+- **A box is known by its class** (`not-text.txt`, with the wikis where each was found, 13 in all) or because the page hides it by itself (`display:none`, `visibility:hidden` in its `style`). A box
+  without a class of its own is read, such as the notice of the Dutch disambiguation pages; the style sheets of templates are not asked, but the classes that they hide most often are in the list. In the Polish
+  citations, which hide one of two forms of a name by the place where they stand, the text has the form of a list of footnotes everywhere.
+- **`navigation-not-searchable` counts only on `<div>`, `<p>` and `<ul>`**: the German Wikipedia has it on the pronunciation of a word in a sentence, too.
+- **A heading with nothing under it goes** with what was left out, such as "References" with only footnotes. One over other sections stays.
+- **A table that is asked for** has a line for each row and tabs between its cells; a cell has one line, and a table in it is read as its words. A table that only sets columns is left out as any other, with the text in it: `withTables` has it.
+- **Gaps:** powers and indices stand on the line (`10<sup>6</sup>` is `106`), a list of letters or Roman numerals has numbers, a soft hyphen and a character of no width stay as they are.
+- **Formulas wait** for the module to have them (`<math>` is not supported yet): in the text for reading they are to stand as `$…$`, so far they are left out.
+- **What a selector may be**: a tag, a class, an id, or a tag with a class. Another one is refused with an error that names it. `keeping` takes one selector away: with `keeping("div")` a `<div class="noprint">` is still left out, by its class.
+- **Real pages** were compared too: [the note](../../docs/research/2026-12-30-plain-text.md).
+
 ## MediaWiki's own tests of its parser
 
 - **`ParserTestsSpec` runs the 1,774 of 2,202** that show a page of an English wiki, those of its extensions Cite, Kartographer and ImageMap with them. The others are of another language, of something else than a page (a section, a
