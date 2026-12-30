@@ -1,7 +1,7 @@
 # The API client's modules in one group: `api/`
 
-Status: a proposal, waiting for approval. The approach (A below) and the exception to the rule of two
-pull requests are the owner's decisions of 2026-12-30.
+Status: approved on 2026-12-30, with the approach (A below) and the exception to the rule of two pull
+requests. The plan: [2026-12-30-api-group.md](../plans/2026-12-30-api-group.md).
 
 ## Why
 
@@ -70,7 +70,8 @@ needs no change.
 - `WriteExamples` (`Directory`, and the path in the header it writes) and `WriteExamplesSpec`.
 - The specs that find sources by a folder: the callers of `BindingStyle.sourceDir` (`BindingStyleSpec`,
   `IdKeyCheckSpec`, `OracleCoverageSpec`, `TypedBindingsSpec` and the three packs' binding specs),
-  `ContainerScriptSpec` and `SetupTraceSpec`.
+  `ContainerScriptSpec`, `SetupTraceSpec` and, in `wikitext/core`, `SuiteFilesSpec`, which reads
+  `core`'s `WikiConfig.scala`.
 - `.gitattributes` (ten lines) and the `paths` of `.github/workflows/native.yml`. A path missed there
   fails nothing: a generated file would show in reviews, or the workflow would not start. Both files
   are therefore checked by hand against the new folders.
