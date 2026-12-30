@@ -24,7 +24,9 @@ final class Wiki[F[_]] private (
     private[mediawiki4s] val runtime: ApiRuntime[F]
 ):
 
-  /** Sends the request through the session and the pipeline and returns the raw response. */
+  /** Sends the request through the session and the pipeline and returns the raw response. Its
+    * continuation is not followed: `continue`, or the older `query-continue`, stays in the body.
+    */
   def request(request: ApiRequest): F[ApiResponse] = core.execute(request)
 
   /** Sends `call.request`, read inside `F`, and decodes the response. A decoder that throws

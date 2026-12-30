@@ -174,8 +174,10 @@ object Naming:
     }
     Method(camel(words), variables)
 
-  /** Rules 1 to 4 of "Parameter to method"; keywords are left to `identifier`. Throws
-    * `IllegalArgumentException` for a name with no usable word.
+  /** Rules 1 to 4 of "Parameter to method"; keywords are left to `identifier`. A name stays as the
+    * API spells it and is camel-cased only at a separator, since the API's names have no word
+    * boundaries (`pageids`; `fromtext-{slot}` is `fromtextSlot`). Throws `IllegalArgumentException`
+    * for a name with no usable word.
     */
   def method(apiName: String): Method = method(apiName, templated = true)
 
