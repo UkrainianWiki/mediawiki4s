@@ -13,11 +13,8 @@ interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an
 interlanguageLinks	{{#interlanguagelink}} parser function as a means to force an interlanguage link, v3 (T381977)	calls
 interwikiLinks	{{#interwikilink}} parser function as a means to force an interwiki link (T363538)	calls
 interwikiLinks	{{#interwikilink}} parser function as a means to force an interwiki link v2 (T381977)	calls
-kartographer	<maplink> - marker styles	map settings
 kartographer	ExternalData errors	map errors
 kartographer	T383004: maplink caption with embedded extension	tags
-kartographer	Wikivoyage mode enabled	map settings
-kartographer	show=...	map settings
 langParserTests	Langconvert tag: crh-latn to crh-cyrl	tags
 langParserTests	Langconvert tag: gan-hans to gan-hant	tags
 langParserTests	Langconvert tag: ku-latn to ku-arab	tags
@@ -43,7 +40,6 @@ magicWords	Magic Word: {{REVISIONUSER}} on latest revision	calls
 magicWords	Magic Word: {{REVISIONUSER}} on non-latest revision	calls
 magicWords	Magic Word: {{REVISIONUSER}} on not-yet-existing current page	calls
 magicWords	Magic Word: {{STYLEPATH}}	calls
-magicWords	Parser Function: {{PAGESIZE:{{PAGENAME}}}} on latest revision	calls
 magicWords	Parser Function: {{REVISIONDAY:{{PAGENAME}}}} on latest revision	calls
 magicWords	Parser Function: {{REVISIONDAY}} on latest revision	calls
 magicWords	Parser Function: {{REVISIONMONTH:{{PAGENAME}}}} on latest revision	calls

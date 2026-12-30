@@ -15,10 +15,11 @@ private[lua] final class TextFunctions(page: ScriptPage, exchange: Exchange):
   import exchange.{fail, machine, text}
 
   def functions: Vector[(String, Arguments => Array[Value])] = Vector(
-    "unstrip" -> changed("unstrip")(marked => page.withoutTags(page.withNowiki(marked)(identity))),
+    "unstrip" -> changed("unstrip")(marked => page.withoutTags(page.withEveryNowiki(marked))),
     "unstripNoWiki" -> (call =>
-      val change: String => String = if isTrue(call(Second)) then identity else shown
-      changed("unstripNoWiki")(page.withNowiki(_)(change))(call)
+      val change: String => String =
+        if isTrue(call(Second)) then page.withEveryNowiki else page.withNowiki(_)(shown)
+      changed("unstripNoWiki")(change)(call)
     ),
     "killMarkers" -> changed("killMarkers")(page.withoutTags),
     "getEntityTable" -> (_ => Array(namedCharacters)),

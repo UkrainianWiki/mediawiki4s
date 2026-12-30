@@ -1,3 +1,17 @@
 # api/ext-wikibase
 
-**Wikibase pack bindings** (`ext-wikibase`, package `wikibase`): the same shape, the fields decided from Wikibase's PHP source on its master branch. `WbGetEntities` (`action=wbgetentities`) is an `ApiCall` of a selection (`byIds(ids)`, `byIds(ids, fields)`, `WbGetEntities(fields, params)`, the selection's `props` from `BindingSupport.propParameter`) giving one `model.EntityLookup` per entity in the wiki's order (`Found(row)`, `MissingId(id)`, `MissingTitle(site, title)`); `byIds` refuses inside `F` no id and more than 500 (`UserInfo.HighMultiValueLimit`), and the caller splits a longer list by its session's `multiValueLimit`. Its `identity` (`id`, `entityType` read from `type`, `redirectedFrom` as `Option`, the id a followed redirect was asked as) is always sent; `info` (`pageid`, `ns`, `title`, `lastrevid`, `modified`) is plain; `labels`, `descriptions`, `aliases`, `claims` and `sitelinks` (or `sitelinksUrls`, the same field with `props=sitelinks/urls`) are `Option[ujson.Value]`, `None` for an entity type without that key, and `datatype` an `Option[String]` (a property's); `default` is the module's default props. `WbSearchEntities` (`action=wbsearchentities`, fixed, `WbSearchEntities(search, language)` or `(params)`) gives one page, `model.WbSearchPage` of `model.WbSearchHit` rows and `next` from `search-continue`, not a `PagedCall`; it sends `limit=max` unless the params set one and never the caller's `props`. Both map an unknown action to `ModuleUnavailable` (`ModuleUnavailable.fromError`). `WbEntityUsage` (`prop=wbentityusage`, fixed, for `.prop(...)`, on the wikis that show Wikibase's items) gives what a page took from which entity when it was last rendered, `model.UsedEntity(entity, aspects)`; the wiki may leave out, untold, the last rows of a nearly full answer. `WikibaseBindingsSpec` runs the oracle against `snapshots/wikibase/` and the `BindingStyle` checks; `WikibaseIntegrationSpec` is tagged `Integration`.
+The bindings of Wikibase's modules, package `wikibase`. What holds for every pack is in [api/CLAUDE.md](../CLAUDE.md#the-extension-packs), and how a binding is made in [core/CLAUDE.md](../core/CLAUDE.md#adding-a-new-api-action). The scaladoc of each binding says what its fields are and when one is `None`.
+
+| Binding | Module | What it is |
+|---|---|---|
+| `WbGetEntities` | `action=wbgetentities` | a call of a selection: an `EntityLookup` for each entity (`Found`, `MissingId`, `MissingTitle`), in the wiki's order |
+| `WbSearchEntities` | `action=wbsearchentities` | a call of a fixed row: one page of hits, `WbSearchPage` |
+| `WbEntityUsage` | `prop=wbentityusage` | a prop module of a fixed row, on the wikis that show Wikibase's items |
+
+On a wiki without the module each fails with `ModuleUnavailable`.
+
+- Terms, statements and sitelinks are JSON as Wikibase sends them: this pack has no model of Wikibase's data.
+- `byIds` refuses no id and more than 500 inside `F`. It does not split: the caller splits a longer list by its session's `multiValueLimit`, 50 or 500.
+- `WbSearchEntities` is no `PagedCall`, since Wikibase continues it by a key of its own (`search-continue`): `next` is the value for the next page's `continue`.
+- A caller's `props` is never sent: `WbGetEntities` takes it from the selection, and `WbSearchEntities` leaves the server's default.
+- The wiki may leave out the last rows of `WbEntityUsage` in a nearly full answer, and does not tell it.

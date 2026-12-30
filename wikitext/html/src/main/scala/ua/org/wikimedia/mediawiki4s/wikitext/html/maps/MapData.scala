@@ -35,11 +35,11 @@ final private[html] class MapData(val items: Vector[PhpJson], isPlain: String =>
     MapData(items.map(sanitized(_, title)), isPlain)
 
   /** The same with a number or a letter for each marker that asks for one, counted on from
-    * `counters`, by the names that they ask by; those then, and what the first marker shows.
+    * `counters`, by the names that they ask by; those then, and the first marker.
     */
-  def numbered(counters: Map[String, Int]): (MapData, Map[String, Int], Option[String]) =
+  def numbered(counters: Map[String, Int]): (MapData, Map[String, Int], Option[Marker]) =
     val all = counted(items, Counted(Vector.empty, counters, None))
-    (MapData(all.items, isPlain), all.counters, all.first.map(_.toUpperCase(Locale.ROOT)))
+    (MapData(all.items, isPlain), all.counters, all.first)
 
   /** By which the server of maps knows the data. */
   lazy val id: String =
@@ -77,12 +77,29 @@ private[html] object MapData:
           if texts.isEmpty then fields.removed(name) else fields.updated(name, Record(texts))
         case Some(_) => fields.removed(name)
 
+  /** A marker that asked for a number or a letter.
+    *
+    * @param words
+    *   what a link shows for it
+    * @param colour
+    *   its own, as a style sheet has it: `#` and 3 or 6 digits
+    */
+  final case class Marker(words: String, colour: Option[String])
+
+  /** With or without its `#`; PHP lets a line end after it. */
+  private val Colour = "#?((?:[0-9A-Fa-f]{3}){1,2})\\n?".r
+
+  private def colourOf(own: Fields): Option[String] = own
+    .get("marker-color")
+    .collect:
+      case Text(Colour(digits)) => s"#${digits.toLowerCase(Locale.ROOT)}"
+
   private type Fields = VectorMap[String, PhpJson]
 
   final private case class Counted(
       items: Vector[PhpJson],
       counters: Map[String, Int],
-      first: Option[String]
+      first: Option[Marker]
   )
 
   private val Symbol = "marker-symbol"
@@ -111,7 +128,7 @@ private[html] object MapData:
   private def marker(
       fields: Fields,
       counters: Map[String, Int]
-  ): (Fields, Map[String, Int], Option[String]) =
+  ): (Fields, Map[String, Int], Option[Marker]) =
     val asked = fields.get(Properties) match
       case Some(Record(own)) => own.get(Symbol).collect { case Text(name) => own -> name }
       case _                 => None
@@ -123,4 +140,5 @@ private[html] object MapData:
           (counters.getOrElse(name, 0) + 1).min(if isNumber then MostNumbers else MostLetters)
         val shown = if isNumber then count.toString else ('a' + count - 1).toChar.toString
         val changed = Record(own.updated(Symbol, Text(shown)))
-        (fields.updated(Properties, changed), counters.updated(name, count), Some(shown))
+        val marker = Marker(shown.toUpperCase(Locale.ROOT), colourOf(own))
+        (fields.updated(Properties, changed), counters.updated(name, count), Some(marker))

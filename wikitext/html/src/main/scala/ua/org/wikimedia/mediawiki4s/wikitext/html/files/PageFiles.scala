@@ -53,6 +53,9 @@ final private[html] class PageFiles(
       case FileAnswer.Missing      => ()
     answer
 
+  /** Counts `name` among the page's files, which asks nothing about it. */
+  def record(name: FileName): Unit = met += name: Unit
+
   /** The answer about `name`, asked for now when it was not before. */
   def of(name: FileName): Option[FileAnswer] =
     asked += name

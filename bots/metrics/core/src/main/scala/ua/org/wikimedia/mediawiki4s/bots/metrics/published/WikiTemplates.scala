@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import scala.util.matching.Regex
 
-/** What a page's text has in braces, as far as its tables need it: where a template begins and
-  * ends, and what a `#switch` gives.
+/** What a cell of a page's table has in braces: where a template begins and ends, and what a
+  * `#switch` gives.
   */
 private[published] object WikiTemplates:
 
@@ -21,20 +21,21 @@ private[published] object WikiTemplates:
   private val Brackets = """\{\{|\}\}|</?nowiki>""".r
   private val WithLinks = """\{\{|\}\}|\[\[|\]\]|</?nowiki>""".r
 
-  /** Characters that no wiki's text uses, for those that would cut a table or a template. */
-  private val Masks = Vector('\n' -> '\uE000', '\r' -> '\uE000', '|' -> '\uE001', '!' -> '\uE002')
+  /** Characters that no wiki's text uses, for those that would cut a text or a template. */
+  private val Masks = Vector('\n' -> '\uE000', '\r' -> '\uE000', '|' -> '\uE001')
   private val Hidden = Masks.toMap
   private val Shown = Masks.filterNot { case (shown, _) => shown == '\r' }.map(_.swap).toMap
 
   private val Switch = """(?si)\{\{\s*#switch:(.*)\}\}""".r
   private val Default = "#default"
 
-  /** `text` with the line breaks, `|` and `!` of its templates hidden, so that a table can be cut
-    * at the others. [[shown]] brings them back.
+  /** The lines of `text` that have a text, without the blanks around each. The lines in a template
+    * stay as they are.
     */
-  def hidden(text: String): String = hidden(text, Brackets)
+  def trimmedLines(text: String): String =
+    shown(hidden(text, Brackets).linesIterator.map(_.trim).filter(_.nonEmpty).mkString("\n"))
 
-  def shown(text: String): String = text.map(char => Shown.getOrElse(char, char))
+  private def shown(text: String): String = text.map(char => Shown.getOrElse(char, char))
 
   /** `text` with each `{{#switch:v|v = a|w = b}}` replaced by the `a` that it gives. One that
     * another template decides stays as it is, and so does any other template.

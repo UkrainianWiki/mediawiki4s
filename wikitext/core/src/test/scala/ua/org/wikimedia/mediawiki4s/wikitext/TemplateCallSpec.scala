@@ -294,7 +294,8 @@ class TemplateCallSpec extends AnyFlatSpec with Matchers:
       functions.view.mapValues(words).toMap,
       Map.empty,
       others.view.mapValues(words).toMap,
-      Vector.empty
+      Vector.empty,
+      Set.empty
     )
     Wikitext.parse(source, WikiSyntax.of(TitleCodec(namespaces), magicWords)).templates
 

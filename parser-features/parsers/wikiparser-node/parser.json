@@ -38,6 +38,11 @@
       "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/index.ts#L1361-L1371"
     },
     {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/table/index.ts#L428"
+    },
+    {
       "row": "the rest stays as it was",
       "answer": "yes",
       "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208"

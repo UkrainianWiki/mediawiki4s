@@ -9,7 +9,7 @@ import scala.util.matching.Regex
 import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{MessageAnswer, ScriptPage, Unsupported}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable}
 
@@ -52,7 +52,8 @@ private[lua] final class DataFunctions(page: ScriptPage, exchange: Exchange):
     page.data(title)
 
   /** Writes what the licence of `table` is called and where it is. That comes from messages of the
-    * wiki in its own language: one that is not known stops only the module that reads it.
+    * wiki in its own language: one that the site does not have is asked for by the module that
+    * reads it, and stops it when it is not known.
     */
   private def tellLicence(table: Value, language: String): Unit = table match
     case table: LuaTable =>
@@ -73,18 +74,23 @@ private[lua] final class DataFunctions(page: ScriptPage, exchange: Exchange):
             licence.metatable = Some(
               exchange.library(
                 "__index" -> (call =>
-                  call(Second) match
+                  Array(call(Second) match
                     case name: LuaString =>
                       unknown
                         .find((one, _) => one == name.utf8)
-                        .foreach((_, key) => throw Unsupported(Kind.MessageNotKnown(key)))
-                    case _ => ()
-                  Array(Nil)
+                        .fold(Nil)((_, key) => text(ofLicence(key, language)))
+                    case _ => Nil)
                 )
               )
             )
         case _ => ()
     case _ => ()
+
+  private def ofLicence(key: String, language: String): String =
+    if language != page.site.general.lang then throw Unsupported(Kind.MessageNotKnown(key))
+    page.messageOf(key) match
+      case MessageAnswer.Found(text) => text
+      case MessageAnswer.Missing     => page.withoutMessage(key)
 
   /** The table that `name` stands for, `None` when it is no name of one
     * (`JCSingleton::normalizeTitleString`). One of a map or a chart is read as another thing.

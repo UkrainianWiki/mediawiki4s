@@ -1,0 +1,6 @@
+tests	reason
+official/lua/errors	every test of the file needs `loadstring`, which no wiki has
+official/scribunto/Common/8-11	they need a function that only the PHP of Scribunto's tests can hand to a module
+official/scribunto/Common/33-44	`table.move` is not in LuaSandbox 4.1.4, which this MediaWiki runs
+official/scribunto/TextLibrary/37	a page that is only expanded keeps its `<nowiki>`, where a page that is shown does not
+official/scribunto/TitleLibrary/40-41	they need protected pages, which the PHP of Scribunto's tests makes up

@@ -1,3 +1,18 @@
 # api/ext-wikisource
 
-**Wikisource pack bindings** (`ext-wikisource`, package `wikisource`): ProofreadPage's modules, decided from its PHP source on its master branch. `PageLevel` is how far a scanned page is (`WithoutText`, `NotProofread`, `Problematic`, `Proofread`, `Validated`, its `number` ProofreadPage's; `ofNumber`; `ofTags`, the level that an edit gave by its tag `proofreadpage-quality0` to `4`), and `PageLevels` takes the edits of pages, those of one page in the order of time, and gives for each that tells a level a `Change(before, after)`, `before` `None` when no earlier edit it took told one; it holds one level a page, for one thread. `Proofread` (`prop=proofread`, fixed) gives a page's `Option[model.PageStatus]` (level, category), `None` for a page of another namespace or without a known level. `ProofreadPagesInIndex` (`list=proofreadpagesinindex`, a list of a selection and a generator; `apply(work)`, `apply(work, fields)`, `apply(fields, params)`, no `apply()`) gives a work's scanned pages, as a list in the work's order and as a generator in the server's: `offset` always, `ids` (`None` for a page not begun, the server's 0), `title`, `pageNumber` (HTML, in the request's language); a work that is not there gives an empty list; the module has no limit, and a list the wiki cuts fails with the pager's `DecodeError` and is never taken for a whole one, since the module does not read the continuation it gives. `ProofreadInfo` (`meta=proofreadinfo`, fixed, only `apply()`) gives `model.ProofreadSetup`: `pageNamespace` of the scanned pages, `workNamespace` of the works, and each level's category. Each fails with `ModuleUnavailable` on a wiki without the extension. What counts in a contest is the metrics bot's (`ContestRule`). `WikisourceBindingsSpec` runs the oracle against `snapshots/wikisource/` and the `BindingStyle` checks; `WikisourceIntegrationSpec` is tagged `Integration`.
+The bindings of ProofreadPage's modules, package `wikisource`. What holds for every pack is in [api/CLAUDE.md](../CLAUDE.md#the-extension-packs), and how a binding is made in [core/CLAUDE.md](../core/CLAUDE.md#adding-a-new-api-action). The scaladoc of each says what its fields are and when one is `None`.
+
+| Name | Module | What it is |
+|---|---|---|
+| `Proofread` | `prop=proofread` | a prop module of a fixed row: a scanned page's level and category |
+| `ProofreadPagesInIndex` | `list=proofreadpagesinindex` | a work's scanned pages, a list of a selection and a generator |
+| `ProofreadInfo` | `meta=proofreadinfo` | a call of a fixed row: the namespaces and the levels' categories, only `apply()` |
+| `PageLevel`, `PageLevels` | | how far a page is, and what each edit did to it, read from the edits' tags; no request |
+
+On a wiki without the extension each fails with `ModuleUnavailable`.
+
+- **A list that the wiki cuts is an error** (the pager's `DecodeError`) and is never taken for a whole one: the module gives a continuation that it does not read itself.
+- An empty list may be a work that is not there: a mistyped title is no error.
+- As a list the pages are in the work's order, as a generator in the server's.
+- `PageLevels` takes the edits of one page in the order of time, holds one level a page and is for one thread. `before` is `None` when no earlier edit that it took told a level.
+- What counts in a contest is not here but in the metrics bot (`ContestRule`).

@@ -17,7 +17,20 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - MediaWiki's notice of an error is in the wiki's language if `ExpansionSite.messages` has its text, else in English, and a problem tells which text was
   missing. A text with a call in it (`{{PLURAL:$1|…}}`) is not filled in: the English one stands for it.
-- A page `MediaWiki:Key` that is not there has the text of the message, from `messages` too; without it the call stays as it is written.
+- **A message that a page names** (`{{int:…}}`, `mw.message`, a page `MediaWiki:Key` that is not there) is looked for in `ExpansionSite.messages`, then asked of
+  `PageSource.messages`, once a page. One that the wiki lacks is `⧼key⧽`, as in MediaWiki; one that nobody knows about leaves the call as it is written, with the
+  problem `MessageNotKnown`. The notices of MediaWiki itself are only looked for in `ExpansionSite.messages`, since they are fetched together.
+- **A page `MediaWiki:Key/de`** may show the message `key` in German, for which the source is not asked: that it has no message by the whole key does not
+  make the page missing, so the call stays as it is written, with the same problem. `{{int:key/de}}` and `mw.message` do ask by the whole key, for which MediaWiki
+  has the German text too: a source that answers `Missing` says that there is none in that language either (the API tells it so), and one that cannot tell leaves the key out.
+- **A page may ask its source for `Limits.messages` different messages**, 1,000, where MediaWiki has no bound: each may be a request to a wiki, and a message can name new ones without an end.
+  Past that the call stays as it is written, with the problem `OverLimit("messages")`. The messages that the page's own text names by `{{int:}}` are asked for in one question before it is expanded,
+  also in a branch that is not taken; those that templates, modules and other messages name are asked for one by one. Links to pages `MediaWiki:…` are not counted: they are one question.
+- **A message with calls or tags in it and with `$1`** is read again at each call. All that is read so may have twice `includeBytes` characters; past that the call stays as it is written, with the
+  problem `OverLimit("includeBytes")`, where MediaWiki goes on. Any other message is read once, and what has no room is seen to have none, as in MediaWiki.
+- **`&#32;`, `&nbsp;`, `&#160;` and `&shy;` in a message** become the characters that they stand for before anything else reads it, as MediaWiki's `MessageCache::get` has it, so a source
+  may give the text of the message's page as well as what the API tells.
+- The texts of messages count together against `Limits.mostText`, as other texts that are held.
 
 ## Marks
 
@@ -100,6 +113,20 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
   wiki that turns it off gives one empty line more there.
 
+## Sizes (`{{PAGESIZE:}}`, `{{REVISIONSIZE}}`)
+
+- **`PageSource.sizes` tells them**, in bytes of UTF-8. Unless a source says otherwise, it asks for the pages' texts. A page that the expansion has read already is not asked for again. One that the
+  source does not know about leaves the call as it is written, with the problem `PageNotKnown`.
+- **Each page costs one of the page's expensive questions, once**, a special page too. Past the limit the size is 0, as in MediaWiki, with the problem `OverLimit("expensive")`.
+- **`Used.sized` has the pages asked about**, since MediaWiki counts them among the page's templates.
+- **`{{REVISIONSIZE}}` is the size of the revision** that the page's state names (`PageState.Saved`), else of the text given when that is made into HTML, and 0 in a text that is only expanded,
+  as `action=expandtemplates` has it. Whoever renders only a part of a revision, or another text in its name, tells the size of the whole with the state (`size`), as our API does: for a
+  redirect, whose first line it takes off, and for `expandtemplates` with `revid`.
+- **What a page asks of itself** (`{{PAGESIZE:}}` or `{{REVISIONID:}}` with its own name) is answered from the revision that is expanded, when the state tells that this is the newest
+  (`OwnRevision.Newest`): it costs no expensive question, and the page is not listed among its own templates. For an older revision MediaWiki gives the old one's size, but counts and lists it
+  (`Older`). A text that is not saved, or whose state tells nothing, is asked about as any other page (`OfSource`).
+- **`#ifexist` of a page that was asked for its size or revision is not counted again**, as MediaWiki's cache of links knows then whether there is one.
+
 ## Coordinates (`{{#coordinates:}}`)
 
 - **They are as the extension GeoData makes them** on the branch REL1_47, for a wiki that has the function. `Expansion.coordinates` has them, the primary ones first; the text has only the
@@ -115,6 +142,16 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **A `{{#coordinates:}}` in an argument of another** leaves the outer one its arguments. GeoData reads all calls with one object, so there the inner call takes the place of what the outer one had read.
 - **A number that is not written with the digits 0 to 9 and a point** (`1,5`) is read by the rules of the wiki's language, and where these are not here (`LanguageRules`) its call stays as it is written, with the
   problem `NoLanguage`.
+
+## Functions that write nothing
+
+- `{{SHORTDESC:}}`, `{{#isin:}}`, `{{#assessment:}}`, `{{#related:}}`, `{{#insider:}}`, `{{PAGEBANNER:}}` and `{{noexternallanglinks}}` (also with a `:`) give an empty text, on a wiki that has them, and **what they tell the wiki is not
+  kept**: the short description, the place above, the assessments, the pages beside, the languages not to be linked. Their arguments are read as those of any function, so a sort key in one counts, as in MediaWiki, and a
+  footnote or a category goes with the text.
+- **A banner is not shown** (`{{PAGEBANNER:}}`): MediaWiki's skin puts it above the page, outside the text. A picture that it names is not among the files of the page, where MediaWiki has it, nor is the category
+  of pages whose banner has unknown parameters.
+- **Whether a function is called with a `#`** no wiki tells. The library knows it of those of Wikimedia's wikis; of another both `{{#name:}}` and `{{name:}}` are taken for its call, and
+  stay as they are written with the problem `NoFunction`. So on such a wiki a template of that name with a colon in it is told as a function.
 
 ## Limits, files and redirects
 
@@ -152,6 +189,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   goes to the last one that has it, unless it is the first name of another, as MediaWiki decides it. Whether one that is not listed exists is the problem
   `SpecialPage`: a site made without the list knows none. `siteinfo` gives the pages in the order of the software's own list, while MediaWiki decides by the
   order of the names in the wiki's language, so a name that two pages have further on in their lists may lead to the other of them here.
+- `{{:#name:x}}`, which names only a part of a page, stays as it is written; MediaWiki writes `[[:]]`.
 - `{{CURRENTYEAR}}` and its like are a problem in a year without four digits.
 - A title that a page gives itself (`{{DISPLAYTITLE:}}`) is **HTML**, with the bold and italic, the tags and the styles that MediaWiki lets a title have, all of them
   closed (`TitleTags`). One that is not the page's own, or has a tag that no title may have (`<div>`, `<br>`), is dropped without a problem; MediaWiki

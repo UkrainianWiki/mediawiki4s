@@ -1,0 +1,599 @@
+{
+ "entities": [
+  {
+   "id": "P342",
+   "type": "property",
+   "datatype": "string",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "LuaTestStringProperty"
+    }
+   },
+   "claims": {
+    "P342": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P342",
+       "datatype": "string",
+       "datavalue": {
+        "value": "Lua :)",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "id": "kittens1",
+      "rank": "preferred",
+      "qualifiers": {
+       "P342": [
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "A qualifier Snak",
+          "type": "string"
+         }
+        },
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "Moar qualifiers",
+          "type": "string"
+         }
+        }
+       ]
+      },
+      "qualifiers-order": [
+       "P342"
+      ],
+      "references": [
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "A reference",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       },
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "More references",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "P456",
+   "type": "property",
+   "datatype": "wikibase-item",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "LuaTestItemProperty"
+    }
+   }
+  },
+  {
+   "id": "P625",
+   "type": "property",
+   "datatype": "globe-coordinate",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "location"
+    }
+   }
+  },
+  {
+   "id": "Q32487",
+   "type": "item",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Lua-Test-Datenobjekt"
+    },
+    "en": {
+     "language": "en",
+     "value": "Lua Test Item"
+    }
+   },
+   "descriptions": {
+    "de": {
+     "language": "de",
+     "value": "Description of Q32487"
+    }
+   },
+   "claims": {
+    "P342": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P342",
+       "datatype": "string",
+       "datavalue": {
+        "value": "Lua :)",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "id": "kittens2",
+      "rank": "preferred",
+      "qualifiers": {
+       "P342": [
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "A qualifier Snak",
+          "type": "string"
+         }
+        },
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "Moar qualifiers",
+          "type": "string"
+         }
+        }
+       ]
+      },
+      "qualifiers-order": [
+       "P342"
+      ],
+      "references": [
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "A reference",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       },
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "More references",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       }
+      ]
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P342",
+       "datatype": "string",
+       "datavalue": {
+        "value": "Lua is clearly superior to the parser function",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "id": "kittens3",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {
+    "dewiki": {
+     "site": "dewiki",
+     "title": "WikibaseClientDataAccessTest",
+     "badges": []
+    },
+    "fooSiteId": {
+     "site": "fooSiteId",
+     "title": "FooBarFoo",
+     "badges": [
+      "Q10001",
+      "Q10002"
+     ]
+    }
+   }
+  },
+  {
+   "id": "Q32488",
+   "type": "item",
+   "labels": {},
+   "descriptions": {
+    "de": {
+     "language": "de",
+     "value": "Description of Q32488"
+    }
+   },
+   "claims": {
+    "P342": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P342",
+       "datatype": "string",
+       "datavalue": {
+        "value": "Lua :)",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "id": "kittens4",
+      "rank": "preferred",
+      "qualifiers": {
+       "P342": [
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "A qualifier Snak",
+          "type": "string"
+         }
+        },
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "Moar qualifiers",
+          "type": "string"
+         }
+        }
+       ]
+      },
+      "qualifiers-order": [
+       "P342"
+      ],
+      "references": [
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "A reference",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       },
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "More references",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       }
+      ]
+     }
+    ],
+    "P456": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P456",
+       "datatype": "wikibase-item",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 885588,
+         "id": "Q885588"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "id": "kittens5",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {}
+  },
+  {
+   "id": "Q32489",
+   "type": "item",
+   "labels": {},
+   "descriptions": {
+    "de": {
+     "language": "de",
+     "value": "Description of Q32489"
+    }
+   },
+   "claims": {
+    "P342": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P342",
+       "datatype": "string",
+       "datavalue": {
+        "value": "Lua :)",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "id": "kittens6",
+      "rank": "preferred",
+      "qualifiers": {
+       "P342": [
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "A qualifier Snak",
+          "type": "string"
+         }
+        },
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "Moar qualifiers",
+          "type": "string"
+         }
+        }
+       ]
+      },
+      "qualifiers-order": [
+       "P342"
+      ],
+      "references": [
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "A reference",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       },
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "More references",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       }
+      ]
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P342",
+       "datatype": "string",
+       "datavalue": {
+        "value": "Lua :)",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "id": "kittens7",
+      "rank": "preferred",
+      "qualifiers": {
+       "P342": [
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "A qualifier Snak",
+          "type": "string"
+         }
+        },
+        {
+         "snaktype": "value",
+         "property": "P342",
+         "datatype": "string",
+         "datavalue": {
+          "value": "Moar qualifiers",
+          "type": "string"
+         }
+        }
+       ]
+      },
+      "qualifiers-order": [
+       "P342"
+      ],
+      "references": [
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "A reference",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       },
+       {
+        "hash": "0",
+        "snaks": {
+         "P300": [
+          {
+           "snaktype": "value",
+           "property": "P300",
+           "datatype": "string",
+           "datavalue": {
+            "value": "More references",
+            "type": "string"
+           }
+          }
+         ]
+        },
+        "snaks-order": [
+         "P300"
+        ]
+       }
+      ]
+     }
+    ],
+    "P625": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P625",
+       "datatype": "globe-coordinate",
+       "datavalue": {
+        "value": {
+         "latitude": 1,
+         "longitude": 1,
+         "altitude": null,
+         "precision": null,
+         "globe": "http://www.wikidata.org/entity/Q2"
+        },
+        "type": "globecoordinate"
+       }
+      },
+      "type": "statement",
+      "id": "kittens8",
+      "rank": "normal"
+     }
+    ]
+   },
+   "sitelinks": {}
+  },
+  {
+   "id": "Q199024",
+   "type": "item",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Arbitrary access \\o/"
+    }
+   },
+   "descriptions": {
+    "de": {
+     "language": "de",
+     "value": "Description of Q199024"
+    }
+   },
+   "claims": {},
+   "sitelinks": {}
+  },
+  {
+   "id": "Q885588",
+   "type": "item",
+   "labels": {
+    "ku-latn": {
+     "language": "ku-latn",
+     "value": "Pisîk"
+    }
+   },
+   "descriptions": {
+    "de": {
+     "language": "de",
+     "value": "Description of Q885588"
+    }
+   },
+   "claims": {},
+   "sitelinks": {}
+  }
+ ]
+}

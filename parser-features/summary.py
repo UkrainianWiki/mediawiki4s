@@ -4,7 +4,7 @@ the same cells as the tables by name. make.py calls it."""
 import collections
 import math
 
-from common import COUNTED, FEWEST_CASES, table
+from common import COUNTED, FEWEST_CASES, percent, table
 from expansion import headed, is_telling
 from run import ADAPTER, SAME
 
@@ -90,16 +90,6 @@ def lua(cases, parsers, counts, projects):
         pages = count["names"].get(("call", LUA), {"all": 0})["all"]
         shares[projects[wiki]].append(pages / count["pages"])
     return lacking, [(project, min(some), max(some)) for project, some in shares.items()]
-
-
-def percent(share):
-    """A share in a cell. One that is nearly all or nearly nothing is not rounded to it."""
-    if share is None:
-        return "not measured"
-    whole = round(100 * share)
-    if whole == 100 and share < 1:
-        return "over 99 %"
-    return "under 1 %" if whole == 0 and share > 0 else f"{whole} %"
 
 
 def between(low, high):
