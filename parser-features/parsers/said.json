@@ -21,6 +21,12 @@
         "note": "extracts of pages, by the extension TextExtracts"
       },
       {
+        "row": "rows and cells of tables",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285",
+        "note": "the function that cuts tables is private and writes HTML as one text"
+      },
+      {
         "row": "music",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8756635"
@@ -75,6 +81,12 @@
         "url": "https://www.mediawiki.org/w/index.php?oldid=8699559"
       },
       {
+        "row": "rows and cells of tables",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8699559",
+        "note": "elements of its DOM (`<tr>`, `<td>`); merged cells are left to the caller"
+      },
+      {
         "row": "change, add, remove a template's value",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8699559",
@@ -122,6 +134,12 @@
         "row": "plain text",
         "answer": "no",
         "url": "../wikitext/html/DECISIONS.md"
+      },
+      {
+        "row": "rows and cells of tables",
+        "answer": "yes",
+        "url": "../wikitext/core/README.md#reading-wikitext",
+        "note": "not those written in HTML; the tables that templates make in the expanded text"
       },
       {
         "row": "a live wiki",
