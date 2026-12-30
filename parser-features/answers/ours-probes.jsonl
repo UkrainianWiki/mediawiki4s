@@ -1,0 +1,35 @@
+{"id":"probe/expanded-text-1","text":"'''Приклад''' має 5 років.","problems":[]}
+{"id":"probe/expanded-text-2","text":"'''Example''' is 5 years old.","problems":[]}
+{"id":"probe/html-1","html":"<p><b>Приклад</b> має 5 років.\n</p>","problems":[]}
+{"id":"probe/html-2","html":"<p><b>Example</b> is 5 years old.\n</p>","problems":[]}
+{"id":"probe/tree-1","tree":[{"name":"Картка","values":{"1":"Приклад","років":"5"}},{"name":"Інша","values":{"x":"{{Картка|я}}"}},{"name":"Картка","values":{"1":"я"}}]}
+{"id":"probe/edit-1","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 6\n}}\nПісля."}
+{"id":"probe/edit-2","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 5\n| місто = Київ\n}}\nПісля."}
+{"id":"probe/edit-3","text":"Перед.\n{{Картка\n| назва = Приклад\n}}\nПісля."}
+{"id":"probe/edit-same","text":"  ''а'' <!-- {{Картка|років=1}} -->\n\n\n{|class=x\n|-\n|а||{{інша|років=2}}\n|}\n{{ картка |років=6|  назва=[[Б|в]]<!-- так --> }}<ref name = a>{{ г|д }}</ref>\t\n<b>не закрито [[Файл:Example.png|thumb|е]] &nbsp;\n\n"}
+{"id":"probe/headings-1","html":"<div class=\"mw-heading mw-heading2\"><h2 id=\"Перший\"><span id=\".D0.9F.D0.B5.D1.80.D1.88.D0.B8.D0.B9\"></span>Перший</h2></div>\n<p>Перший абзац із <b>жирним</b> словом.\n</p><p>Другий абзац із <i>курсивом</i>.\n</p>\n<div class=\"mw-heading mw-heading3\"><h3 id=\"Другий\"><span id=\".D0.94.D1.80.D1.83.D0.B3.D0.B8.D0.B9\"></span>Другий</h3></div>\n<p>Третій.\n</p>","problems":[]}
+{"id":"probe/headings-2","html":"<div class=\"mw-heading mw-heading2\"><h2 id=\"First\">First</h2></div>\n<p>A paragraph with a <b>bold</b> word.\n</p><p>Another with <i>italics</i>.\n</p>\n<div class=\"mw-heading mw-heading3\"><h3 id=\"Second\">Second</h3></div>\n<p>The end.\n</p>","problems":[]}
+{"id":"probe/links-1","html":"<p>Див. <a href=\"/wiki/%D0%9A%D0%B8%D1%97%D0%B2\" title=\"Київ\">столицю</a> і <a href=\"/wiki/%D0%9B%D1%8C%D0%B2%D1%96%D0%B2\" title=\"Львів\">Львівський</a> край.\n</p>","problems":[]}
+{"id":"probe/links-2","html":"<p>Див. <a rel=\"nofollow\" class=\"external text\" href=\"https://example.org/a\">сторінку</a> в мережі.\n</p>","problems":[]}
+{"id":"probe/links-3","html":"<p>Текст.\n</p>","problems":[]}
+{"id":"probe/lists-tables-1","html":"<ul><li>Один\n<ul><li>Два</li></ul></li>\n<li>Три</li></ul>\n<ol><li>Чотири</li>\n<li>П'ять</li></ol>","problems":[]}
+{"id":"probe/lists-tables-2","html":"<table class=\"wikitable\">\n<tbody><tr>\n<th>Місто</th>\n<th>Рік\n</th></tr>\n<tr>\n<td>Київ</td>\n<td>482\n</td></tr></tbody></table>","problems":[]}
+{"id":"probe/pictures-1","html":"<figure typeof=\"mw:File/Thumb\"><a href=\"/wiki/%D0%A4%D0%B0%D0%B9%D0%BB:Example.png\" class=\"mw-file-description\"><img src=\"https://upload.example.org/local/thumb/7/70/Example.png/100px-Example.png\" decoding=\"async\" loading=\"lazy\" width=\"100\" height=\"75\" class=\"mw-file-element\" srcset=\"https://upload.example.org/local/thumb/7/70/Example.png/200px-Example.png 2x\" /></a><figcaption>Підпис із <b>жирним</b></figcaption></figure>","problems":[]}
+{"id":"probe/pictures-2","html":"<ul class=\"gallery mw-gallery-traditional\">\n\t\t<li class=\"gallerybox\" style=\"width: 155px\">\n\t\t\t<div class=\"thumb\" style=\"width: 150px; height: 150px;\"><span typeof=\"mw:File\"><a href=\"/wiki/%D0%A4%D0%B0%D0%B9%D0%BB:Example.png\" class=\"mw-file-description\" title=\"Один\"><img alt=\"Один\" src=\"https://upload.example.org/local/thumb/7/70/Example.png/120px-Example.png\" decoding=\"async\" loading=\"lazy\" width=\"120\" height=\"90\" class=\"mw-file-element\" srcset=\"https://upload.example.org/local/thumb/7/70/Example.png/240px-Example.png 2x\" /></a></span></div>\n\t\t\t<div class=\"gallerytext\">Один</div>\n\t\t</li>\n\t\t<li class=\"gallerybox\" style=\"width: 155px\">\n\t\t\t<div class=\"thumb\" style=\"width: 150px; height: 150px;\"><span typeof=\"mw:File\"><a href=\"/wiki/%D0%A4%D0%B0%D0%B9%D0%BB:Example.png\" class=\"mw-file-description\" title=\"Два\"><img alt=\"Два\" src=\"https://upload.example.org/local/thumb/7/70/Example.png/120px-Example.png\" decoding=\"async\" loading=\"lazy\" width=\"120\" height=\"90\" class=\"mw-file-element\" srcset=\"https://upload.example.org/local/thumb/7/70/Example.png/240px-Example.png 2x\" /></a></span></div>\n\t\t\t<div class=\"gallerytext\">Два</div>\n\t\t</li>\n</ul>","problems":[]}
+{"id":"probe/pictures-3","html":"<figure typeof=\"mw:File/Thumb\"><a href=\"/wiki/File:Example.png\" class=\"mw-file-description\"><img src=\"https://upload.example.org/local/thumb/7/70/Example.png/100px-Example.png\" decoding=\"async\" loading=\"lazy\" width=\"100\" height=\"75\" class=\"mw-file-element\" srcset=\"https://upload.example.org/local/thumb/7/70/Example.png/200px-Example.png 2x\" /></a><figcaption>A caption</figcaption></figure>","problems":[]}
+{"id":"probe/parameters-1","text":"б-г|немає-д|-нічого","problems":[]}
+{"id":"probe/parameters-2","text":"[(б)]","problems":[]}
+{"id":"probe/lua-language-1","text":"Сума: 7","problems":[]}
+{"id":"probe/lua-language-2","text":"«а» і «б»","problems":[]}
+{"id":"probe/lua-libraries-1","text":"КИЇВ 5","problems":[]}
+{"id":"probe/lua-libraries-2","text":"<div class=\"box\">Текст</div>","problems":[]}
+{"id":"probe/lua-libraries-3","text":"Зразок 0 uk","problems":[]}
+{"id":"probe/language-rules-1","text":"1 234 567,5; міста; 8 березня 2025","problems":[]}
+{"id":"probe/language-rules-2","text":"1,234,567.5; cities; 8 March 2025","problems":[]}
+{"id":"probe/language-rules-3","text":"{{formatnum:1234567.5}}; {{plural:3|Stadt|Städte}}; {{#time:j. F Y|2025-03-08}}","problems":["NoLanguage:de"]}
+{"id":"probe/language-rules-4","text":"{{formatnum:1234567.5}}; {{plural:3|أ|ب|ج|د|ه|و}}; {{#time:j F Y|2025-03-08}}","problems":["NoLanguage:ar"]}
+{"id":"probe/language-rules-5","text":"{{formatnum:1234567.5}}; {{plural:3|şehir|şehirler}}; {{#time:j F Y|2025-03-08}}","problems":["NoLanguage:tr"]}
+{"id":"probe/right-to-left-1","html":"<div dir=\"rtl\">مثال: <a href=\"/wiki/%D9%85%D8%AF%D9%8A%D9%86%D8%A9\" title=\"مدينة\">المدينة</a> <span dir=\"ltr\">MediaWiki 1.47</span></div>","problems":[]}
+{"id":"probe/variants-1","html":"<p>Реч: -{sr-ec:ћирилица;sr-el:latinica}-.\n</p>","problems":[]}
+{"id":"probe/own-names-1","text":"м. Київ так А","problems":[]}
+{"id":"probe/own-names-2","text":"(i ii iii; неділя)","problems":[]}
