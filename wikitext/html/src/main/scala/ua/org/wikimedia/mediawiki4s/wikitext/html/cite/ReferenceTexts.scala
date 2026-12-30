@@ -9,10 +9,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.ReferenceTexts.*
 /** Writes the wikitext of footnotes: their numbers in the page, their lists and what is wrong with
   * them. `page` has the wiki's own messages.
   */
-final private[html] class ReferenceTexts(page: TagPage, site: ExpansionSite, ownDigits: Boolean):
+final private[html] class ReferenceTexts(page: TagPage, site: ExpansionSite):
 
   private val protocols = Protocols(site.syntax.words.protocols)
-  private val numerals = Numerals.of(site.general.lang, ownDigits)
+  private val numerals = Numerals.of(site.general.lang, site.ownDigits)
 
   /** `value` as an attribute in wikitext has it (`Sanitizer::safeEncodeAttribute`). */
   def encoded(value: String): String = protocols.withCodes(InWikitext.in(value))

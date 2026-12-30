@@ -7,7 +7,8 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
 
-/** The snippets of the READMEs of `wikitext/expand`, `lua`, `html` and `api`. Compiled, never run.
+/** The snippets of the READMEs of `wikitext/expand`, `lua`, `language-names`, `html` and `api`.
+  * Compiled, never run.
   */
 object ExpandingWikitext:
 
@@ -44,6 +45,13 @@ object ExpandingWikitext:
     val withLua = Expander(live.site, live.source, Limits.Default, LuaModules())
     val whole = withLua.expand(title, text, Instant.now())
     println(whole.problems.map(_.kind)) // as NoLuaLibrary(mw.wikibase)
+
+  def withNames(): Unit =
+    import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+    import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
+
+    val named = LuaModules().naming(AllLanguageNames)
+    println(named)
 
   def withItems(
       live: LiveWiki,

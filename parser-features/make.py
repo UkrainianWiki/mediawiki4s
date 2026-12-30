@@ -567,10 +567,9 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         "## By language",
         "The same cases on wikis of several content languages, with MediaWiki's defaults, which a "
         "wiki may have changed. In Serbian, Chinese and Crimean Tatar MediaWiki converts pages "
-        "between scripts (`-{…}-`), which mediawiki4s does not, and tells no problem. Rules for a "
-        "language (`LanguageRules`) are there for `uk` and `en` alone, whose cases "
-        "count for the states above (`uk/…`, `en/…`); for another it tells "
-        "`NoLanguage`, and it does not count.",
+        "between scripts (`-{…}-`), which mediawiki4s does not: it tells the problem "
+        "`ScriptConversion`. Only the cases in `uk` and `en` count for the states "
+        "above (`uk/…`, `en/…`).",
         table(["Name", *codes], [
             [code(name), *(short(of[language]).replace("partly ", "") if language in of else "–"
                            for language in codes)] for name, of in by_language.items()]),

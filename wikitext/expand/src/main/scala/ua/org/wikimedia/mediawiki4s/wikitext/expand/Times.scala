@@ -65,7 +65,7 @@ private[expand] final class Times(run: Run):
     else if local.year > LastYear then Left(TimeFault.TooBig)
     else
       val rules = rulesOf(request.language)
-      Right(DateFormat.written(request.format, shown(local, zone), names(rules)))
+      Right(written(request.format, shown(local, zone), rules))
 
   /** The time at which the clocks of `zone` show `local`. Of an hour that they show twice it may be
     * another than was read: MediaWiki reads what the clocks show once more.
@@ -80,10 +80,14 @@ private[expand] final class Times(run: Run):
   /** The rules of the language that a call names, or of the page's when it names none. */
   def rulesOf(language: String): LanguageRules =
     if !LanguageCode.matches(language) then run.language
-    else LanguageRules.of(language).getOrElse(throw Unsupported(Kind.NoLanguage(language)))
+    else run.rulesOf(language)
+
+  /** `time` by `format` in the language of `rules`. */
+  def written(format: String, time: ZonedDateTime, rules: LanguageRules): String =
+    DateFormat.written(format, time, names(rules), run.numbersOf(rules).ungrouped)
 
   /** The names in the language of `rules`, those that the wiki gives them when it is its own. */
-  def names(rules: LanguageRules): TimeNames =
+  private def names(rules: LanguageRules): TimeNames =
     val isOwn = rules.code == run.site.general.lang
     def name(keys: Vector[String], names: Vector[String], index: Int) =
       if isOwn then run.word(keys(index), names(index)) else names(index)
@@ -103,7 +107,7 @@ private[expand] final class Times(run: Run):
     val form = call(1)
     val chosen =
       if form.isEmpty then Some("both")
-      else Forms.find(name => run.site.syntax.isWord(s"timef-$name", form))
+      else LanguageRules.Formats.find(name => run.site.syntax.isWord(s"timef-$name", form))
     chosen.fold(error("pfunc_timef_bad_format")): name =>
       val rules = rulesOf(call(LanguageAt))
       written(Request(rules.time.formats(name), date, rules.code, isLocal))
@@ -142,8 +146,6 @@ private[expand] object Times:
   private val LanguageAt = 2
   private val ZoneOfTime = 3
 
-  private val Forms = Vector("time", "date", "both", "pretty")
-
   val ById: Map[String, FunctionCall => Result] = Map(
     "time" -> (call =>
       val asked = Request(call.first, call(1), call(LanguageAt), isLocal = false)
@@ -174,7 +176,7 @@ private[expand] object Times:
     forms.flatMap: (id, format) =>
       def text(name: String, zone: Run => ZoneId)(run: Run) =
         if !Clock.hasFourDigits(run.now) then throw Unsupported(Kind.NoVariable(name))
-        DateFormat.written(format, run.now.atZone(zone(run)), run.times.names(run.language))
+        run.times.written(format, run.now.atZone(zone(run)), run.language)
       Map(
         s"current$id" -> text(s"current$id", _ => Utc),
         s"local$id" -> text(s"local$id", _.site.zone)

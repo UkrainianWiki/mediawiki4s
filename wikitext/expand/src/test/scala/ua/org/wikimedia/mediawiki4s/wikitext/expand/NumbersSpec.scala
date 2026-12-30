@@ -30,13 +30,26 @@ class NumbersSpec extends AnyFlatSpec with Matchers:
     read("\u2212∞") shouldBe "-INF"
   }
 
-  "A number in another language" should "be a problem that names it" in {
+  "A number in another language" should "be written as the language does, or be a problem that names it" in {
     val site = Expanding.site
-    val polish = site.copy(general = site.general.copy(lang = "pl"))
-    val page = Expander(polish, Expanding.templates())
-      .expand(Expanding.Page, "a {{formatnum:12345}}", Answers.saved.at)
-    page.text shouldBe "a {{formatnum:12345}}"
-    page.problems.map(_.kind.toString) shouldBe Vector("NoLanguage(pl)")
+    def in(language: String) =
+      Expander(site.copy(general = site.general.copy(lang = language)), Expanding.templates())
+        .expand(Expanding.Page, "a {{formatnum:12345}}", Answers.saved.at)
+    in("pl").text shouldBe "a 12\u00a0345"
+    in("fa").text shouldBe "a ۱۲٬۳۴۵"
+    in("xx-none").text shouldBe "a {{formatnum:12345}}"
+    in("xx-none").problems.map(_.kind.toString) shouldBe Vector("NoLanguage(xx-none)")
+  }
+
+  it should "have the digits 0 to 9 where the wiki has its own turned off" in {
+    ExpansionSite.ownDigitsOn("fawiki") shouldBe true
+    ExpansionSite.ownDigitsOn("arwiki") shouldBe false
+    val site = Expanding.site
+    val arabic =
+      site.copy(general = site.general.copy(lang = "ar"), ownDigits = false)
+    Expander(arabic, Expanding.templates())
+      .expand(Expanding.Page, "{{formatnum:12345.5}} {{CURRENTYEAR}}", Answers.saved.at)
+      .text shouldBe "12٬345٫5 2026"
   }
 
   "A text of the interface" should "have the numbers of the language in its name" in {
@@ -45,7 +58,8 @@ class NumbersSpec extends AnyFlatSpec with Matchers:
         .expand(PageTitle(page), "{{formatnum:12345}}", Answers.saved.at)
     on("MediaWiki:Sunday/en").text shouldBe "12,345"
     on("MediaWiki:Sunday").text shouldBe "12\u00a0345"
-    on("MediaWiki:Sunday/pl").problems.map(_.kind.toString) shouldBe Vector("NoLanguage(pl)")
+    on("MediaWiki:Sunday/de").text shouldBe "12.345"
+    on("MediaWiki:Sunday/xx-none").text shouldBe "12\u00a0345"
     on("MediaWiki:Sunday/EN").problems.map(_.kind.toString) shouldBe Vector("NoLanguage(EN)")
     on("Example/en").text shouldBe "12\u00a0345"
   }

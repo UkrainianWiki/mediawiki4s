@@ -6,6 +6,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, TimeFault, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNaming
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable, Meter}
 
@@ -14,7 +15,11 @@ import LanguageFunctions.*
 /** What `mw.language` asks of the host (`LanguageLibrary.php`). Numbers, words and dates are
   * written in the languages of the expansion only; names and codes are known of all.
   */
-private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange):
+private[lua] final class LanguageFunctions(
+    page: ScriptPage,
+    exchange: Exchange,
+    naming: LanguageNaming
+):
 
   import exchange.{fail, failType, machine, text}
 
@@ -43,7 +48,7 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
     "formatNum" -> method("formatNum")(number),
     "formatDate" -> method("formatDate")(date),
     "formatDuration" -> notHere("mw.language:formatDuration"),
-    "getDurationIntervals" -> notHere("mw.language:getDurationIntervals"),
+    "getDurationIntervals" -> method("getDurationIntervals")((_, call) => intervals(call)),
     "parseFormattedNumber" -> method("parseFormattedNumber")(numberIn),
     "convertPlural" -> method("convertPlural")(plural),
     "convertGrammar" -> method("convertGrammar"): (code, call) =>
@@ -85,31 +90,24 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
 
   private def isRtl(code: String): Boolean = LanguageTable.of(code).exists(_.isRtl)
 
-  /** Tells the names of languages in `language`: what the wiki calls each, but for the language
-    * itself, which has its own name.
-    */
-  private def namer(language: Option[String]): LanguageTable.Entry => Option[String] =
-    val column = language.fold(LanguageTable.Itself): code =>
-      if LanguageTable.isValid(code) then LanguageTable.codeOf(code) else "en"
-    if !LanguageTable.isNamedIn(column) then throw Unsupported(Kind.NoLanguage(column))
-    _.names.get(column)
-
   private def languageName(call: Arguments): Array[Value] =
     val code = string("fetchLanguageName", call, 1)
-    val nameOf = namer(optional("fetchLanguageName", call, Second))
-    Array(text(LanguageTable.of(LanguageTable.codeOf(code)).flatMap(nameOf).getOrElse("")))
+    val name = optional("fetchLanguageName", call, Second) match
+      case None           => naming.own(code)
+      case Some(language) => naming.in(code, language)
+    machine.meter.steps(Meter.StepsOfWords)
+    Array(text(name.getOrElse("")))
 
   private def languageNames(call: Arguments): Array[Value] =
-    val nameOf = namer(optional("fetchLanguageNames", call, 1))
-    val isAsked: LanguageTable.Entry => Boolean =
+    val language = optional("fetchLanguageNames", call, 1)
+    def isOf(code: String)(is: LanguageTable.Entry => Boolean) = LanguageTable.of(code).exists(is)
+    val isAsked: String => Boolean =
       optional("fetchLanguageNames", call, Second) match
         case Some("all")    => _ => true
-        case Some("mwfile") => entry => entry.isOwn && entry.hasTexts
-        case _              => _.isOwn
+        case Some("mwfile") => isOf(_)(entry => entry.isOwn && entry.hasTexts)
+        case _              => isOf(_)(_.isOwn)
     machine.meter.steps(LanguageTable.all.size.toLong * Meter.StepsOfTable)
-    val found = LanguageTable.all
-      .filter(isAsked)
-      .flatMap(entry => nameOf(entry).map(name => entry.code -> name))
+    val found = naming.all(language).filter((code, _) => isAsked(code))
     val made = LuaTable(machine.meter, 0, found.size)
     machine.hold(made)
     found.foreach((code, name) => exchange.set(made, code, text(name)))
@@ -200,7 +198,33 @@ private[lua] final class LanguageFunctions(page: ScriptPage, exchange: Exchange)
       .number("convertPlural", call, 1)
       .getOrElse(failType("convertPlural", 1, "number", call(1)))
     machine.meter.steps(Meter.StepsOfWords)
-    text(page.language(code).plural(Exchange.written(number), forms(call)))
+    val isWhole = Php.number(number) match
+      case Php.Whole(_) => true
+      case _            => false
+    text(page.language(code).plural(Exchange.written(number), isWhole, forms(call)))
+
+  /** How many of each unit of time a number of seconds has. */
+  private def intervals(call: Arguments): Value =
+    val seconds = exchange
+      .number("getDurationIntervals", call, 1)
+      .getOrElse(failType("getDurationIntervals", 1, "number", call(1)))
+    val chosen = call(Second) match
+      case Nil             => Set.empty
+      case table: LuaTable =>
+        exchange.toPhp(table) match
+          case Php.Entries(all) => all.map((_, value) => read(Uri.written(value))).toSet
+          case _                => Set.empty
+      case other => failType("getDurationIntervals", Second, "table", other)
+    val isAsked: String => Boolean = if chosen.isEmpty then _ != NoUsualUnit else chosen
+    val units = Units.filter((name, _) => isAsked(name))
+    val (_, found) = units.foldLeft((seconds, Vector.empty[(String, Double)])):
+      case ((left, found), (name, length)) =>
+        val many = (left / length).toLong
+        val isLast = units.lastOption.exists((last, _) => last == name)
+        if many > 0 || isLast && found.isEmpty then
+          (left - many * length, found :+ (name -> many.toDouble))
+        else (left, found)
+    exchange.table(found.map((name, many) => name -> Num(many))*)
 
   /** The forms of a word: the arguments from the second on, or the entries of a table there. */
   private def forms(call: Arguments): Vector[String] =
@@ -245,6 +269,25 @@ private[lua] object LanguageFunctions:
   /** The ways to choose [[LanguageTable.fallbacks]]. */
   private val ForMessages = 0
   private val Strict = 1
+
+  /** The units of time and their seconds (`Language::DURATION_INTERVALS`): a year is one of average
+    * length, and a month its twelfth part, which is told of only where it is asked for.
+    */
+  private val Units: Vector[(String, Double)] =
+    val day = 86400.0
+    val year = 31556952.0
+    Vector(
+      "millennia" -> 1000 * year,
+      "centuries" -> 100 * year,
+      "decades" -> 10 * year,
+      "years" -> year,
+      "months" -> year / 12,
+      "days" -> day,
+      "hours" -> 3600.0,
+      "minutes" -> 60.0,
+      "seconds" -> 1.0
+    )
+  private val NoUsualUnit = "months"
 
   /** How many languages a page may ask for (`maxLangCacheSize`). */
   private val MostLanguages = 30

@@ -105,12 +105,14 @@ private[wikidata] object EntityTables:
   private def withOwn(terms: Php, own: String): Php =
     if field(terms, own).isDefined || entries(terms).isEmpty then terms
     else
-      val (asked, found) = TermLanguages.first(own)(code => field(terms, code))
-      found
-        .flatMap(field(_, "value"))
-        .fold(terms): value =>
-          val shown = made("value" -> value, "language" -> text(asked.last))
-          Php.Entries(entries(terms) :+ (LuaString.of(own) -> shown))
+      val (_, found) = TermLanguages.first(own)(code => field(terms, code))
+      val shown =
+        for
+          (term, code) <- found
+          value <- field(term, "value")
+        yield made("value" -> value, "language" -> text(code))
+      shown.fold(terms): shown =>
+        Php.Entries(entries(terms) :+ (LuaString.of(own) -> shown))
 
   private def knownIn(terms: Php): Php =
     Php.Entries(entries(terms).filter:

@@ -73,7 +73,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
   /** What a page with a footnote used twice shows on a wiki in `language`, whose labels are
     * numbers.
     */
-  private def numbered(language: String, rules: ReferenceRules = ReferenceRules.Default) =
+  private def numbered(language: String, ownDigits: Boolean = true) =
     val wiki = HtmlCases.footnotes.wiki
     val messages = wiki.site.messages ++ Map(
       "cite_references_link_many_format" -> "[[#$1|$2]]",
@@ -81,13 +81,17 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       "cite_references_link_many_and" -> " "
     )
     val site =
-      wiki.site.copy(general = wiki.site.general.copy(lang = language), messages = messages)
+      wiki.site.copy(
+        general = wiki.site.general.copy(lang = language),
+        messages = messages,
+        ownDigits = ownDigits
+      )
     val made = PageCase("", "Приклад", "", Map.empty)
     val text = "<ref>a</ref><ref name=b>b</ref><ref name=b/><ref group=g>c</ref>" +
       "<references/><references group=g/>"
     HtmlRenderer(
       site,
-      PageRules(wiki.links, rules, HtmlCases.Files, StyleRules.Default),
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
       made.source(site.syntax)
     ).render(PageTitle("Приклад"), text, wiki.at)
       .html
@@ -105,9 +109,8 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep the digits of English where the wiki has its own turned off" in {
-    numbered("ar", ReferenceRules.ofWikimedia("arwiki")) should
+    numbered("ar", ownDigits = false) should
       (include("[1][2][2][g 1]") and include("2٫0 2٫1 b"))
-    ReferenceRules.ofWikimedia("fawiki") shouldBe ReferenceRules.Wikimedia
   }
 
   "A footnote in parts" should "be told as a problem where the wiki has them" in {

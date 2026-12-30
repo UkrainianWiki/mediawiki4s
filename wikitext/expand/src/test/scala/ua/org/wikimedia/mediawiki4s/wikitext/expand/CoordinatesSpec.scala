@@ -81,6 +81,14 @@ class CoordinatesSpec extends AnyFlatSpec with Matchers:
     page.text should (include("10\u00a0000") and not include "10,000")
   }
 
+  they should "tell the limit in the digits that the wiki writes" in {
+    val arabic = wiki.site.copy(general = wiki.site.general.copy(lang = "ar"), ownDigits = true)
+    def told(site: ExpansionSite): String =
+      expand("{{#coordinates:1|2}}" * 11, site, Limits.Default.copy(coordinates = 10)).text
+    told(arabic) should (include("١٠") and not include "10")
+    told(arabic.copy(ownDigits = false)) should (include("10") and not include "١٠")
+  }
+
   /** So many letters that two of them are held with these limits, and three are not. */
   private val long = "n" * 900
   private val held = Limits.Default.copy(includeBytes = 100)

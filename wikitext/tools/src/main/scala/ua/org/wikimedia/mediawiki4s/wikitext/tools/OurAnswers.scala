@@ -5,6 +5,7 @@ import scala.util.control.NonFatal
 import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, MarkupWords, Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
+import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{SavedWikidata, Wikidata}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, WikiSyntax, Wikitext}
@@ -139,7 +140,9 @@ object OurAnswers:
 
   /** All our modules, with the made-up items of their tests. */
   val Modules: LuaModules =
-    LuaModules().having(Wikidata(SavedWikidata.source, SavedWikidata.Settings))
+    LuaModules()
+      .having(Wikidata(SavedWikidata.source, SavedWikidata.Settings))
+      .naming(AllLanguageNames)
 
   /** A problem by its kind and what it is about: `NoFunction:property`. */
   def told(problem: Problem): String =

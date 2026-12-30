@@ -6,6 +6,8 @@ import scala.util.matching.Regex
 
 import ua.org.wikimedia.mediawiki4s.title.Title
 
+import LanguageRules.{Digits, Separators}
+
 /** Numbers as MediaWiki writes and reads them in a language (`Language::formatNum`).
   *
   * @param ownNotANumber
@@ -20,10 +22,15 @@ private[expand] final class Numbers(
 ):
 
   /** `text` with its numbers written in groups. */
-  def written(text: String): String = eachNumber(text)(grouped)
+  def written(text: String): String =
+    if rules.sizes.isEmpty then ungrouped(text) else eachNumber(text)(grouped)
 
-  /** `text` with its numbers as they are, but for the sign. */
-  def ungrouped(text: String): String = eachNumber(text)(identity)
+  /** `text` with its numbers as they are, but for the sign and the digits. */
+  def ungrouped(text: String): String = eachNumber(text)(rules.digits.written)
+
+  /** Whether `text` has a digit that this language reads. */
+  def hasDigit(text: String): Boolean =
+    text.exists(Digits.isPlain) || rules.readDigits.isIn(text)
 
   /** What `written` was before it was written so. */
   def read(written: String): String =
@@ -40,11 +47,20 @@ private[expand] final class Numbers(
   private def isNotANumber(text: String): Boolean = ownNotANumber match
     case Some(own) => text == own
     case None      =>
-      text.nonEmpty && !text.exists(char => char >= '0' && char <= '9') && text == notANumber
+      text.nonEmpty && !hasDigit(text) && text == notANumber
 
   private def unseparated(text: String): String =
-    if rules.decimal == "." then text.replace(rules.group, "")
-    else text.replace(",", ".").replace(rules.group, "")
+    val own = rules.read.getOrElse(Separators.Plain)
+    val signs =
+      Vector(own.decimal -> ".", own.group -> "", "," -> "").filter((sign, _) => sign.nonEmpty)
+    rules.readDigits
+      .read(text)
+      .codePoints
+      .toArray
+      .iterator
+      .map(Character.toString(_))
+      .map(sign => signs.collectFirst { case (`sign`, plain) => plain }.getOrElse(sign))
+      .mkString
 
   /** `text` with `write` made on it when it is a number, else on each number in it. */
   private def eachNumber(text: String)(write: String => String): String =
@@ -63,10 +79,13 @@ private[expand] final class Numbers(
         )
 
   private def grouped(number: String): String =
-    val digits = number.stripPrefix("-").iterator.takeWhile(Numbers.isDigit)
+    val digits = number.stripPrefix("-").iterator.takeWhile(Digits.isPlain)
     val isShort = digits.take(rules.leastGrouped).size < rules.leastGrouped
-    if isShort || number == "-0" then number.replace(".", rules.decimal)
-    else formatted(number)
+    if isShort || number == "-0" then
+      rules.digits
+        .written(number)
+        .replace(".", rules.read.fold(Separators.Plain.decimal)(_.decimal))
+    else rules.groupedDigits.written(formatted(number))
 
   /** `number` as ICU's formatter writes it, with as many digits as it has, or, when it is not
     * plain, as `1e5`, with up to three after the point.
@@ -74,7 +93,7 @@ private[expand] final class Numbers(
   private def formatted(number: String): String =
     val value = number.trim.toDouble
     val sign = if value < 0 || 1 / value < 0 then "-" else ""
-    if value.isInfinite then sign + Numbers.Infinite
+    if value.isInfinite then sign + rules.infinite
     else
       val decimal = BigDecimal(value.toString).abs
       number match
@@ -84,7 +103,7 @@ private[expand] final class Numbers(
           // Zeros are added to the text: a page may ask for a million of them.
           val known = places.min(decimal.scale.max(0))
           val rounded = decimal.setScale(known, RoundingMode.HALF_EVEN)
-          val point = if fraction.isEmpty then "" else rules.decimal
+          val point = if fraction.isEmpty then "" else rules.separators.decimal
           sign + joined(rounded, least, point) + "0" * (places - known)
         case _ =>
           val rounded = decimal.setScale(Numbers.MostPlaces, RoundingMode.HALF_EVEN)
@@ -93,7 +112,7 @@ private[expand] final class Numbers(
           sign + joined(
             if isWhole then short.setScale(0) else short,
             1,
-            if isWhole then "" else rules.decimal
+            if isWhole then "" else rules.separators.decimal
           )
 
   /** `number` in groups, with `least` digits before the `point` at least. */
@@ -102,26 +121,25 @@ private[expand] final class Numbers(
     val (whole, fraction) = text.span(_ != '.')
     val digits = whole.dropWhile(_ == '0')
     val padded = "0" * (least - digits.length) + digits
-    val first = padded.length % Numbers.GroupSize
-    val groups = padded.take(first) +: padded.drop(first).grouped(Numbers.GroupSize).toVector
-    groups.filter(_.nonEmpty).mkString(rules.group) + point + fraction.drop(1)
+    val (before, last) = padded.splitAt(padded.length - rules.sizes.head)
+    val size = rules.sizes.last
+    val first = before.length % size
+    val groups = before.take(first) +: before.drop(first).grouped(size).toVector :+ last
+    groups.filter(_.nonEmpty).mkString(rules.separators.group) + point + fraction.drop(1)
 
 private[wikitext] object Numbers:
 
   /** `number` in the language of `page`; as it is when the rules of that are not here. */
-  def onPage(page: Title, language: String, number: Int): String =
-    LanguageRules
-      .of(LanguageRules.codeOf(page, language))
+  def onPage(page: Title, site: ExpansionSite, number: Int): String =
+    site
+      .rulesOf(LanguageRules.codeOf(page, site.general.lang))
       .fold(number.toString)(Numbers(_, None, "").written(number.toString))
 
   private val Minus = "\u2212"
   private val Infinite = "∞"
-  private val GroupSize = 3
 
   /** The digits after the point of a number that is not plain. */
   private val MostPlaces = 3
-
-  private def isDigit(char: Char): Boolean = char >= '0' && char <= '9'
 
   /** The digits before the point up to which a number keeps the zeros that it begins with. */
   private val MostPadded = 999

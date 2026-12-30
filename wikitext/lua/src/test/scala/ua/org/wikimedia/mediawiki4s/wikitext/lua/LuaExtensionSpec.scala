@@ -194,7 +194,7 @@ private object LuaExtensionSpec:
   private val Letters =
     Php.Entries(Vector("a", "b", "c").zipWithIndex.map((one, at) => (at + 1L) -> text(one)))
 
-  private object Example extends LuaExtension:
+  private[lua] object Example extends LuaExtension:
     private[mediawiki4s] def libraries: Vector[Library] = Vector(Main, More)
     override private[mediawiki4s] def parserFunctions: Set[String] = Set("property")
     override private[mediawiki4s] def variables: Set[String] = Set("wbreponame")

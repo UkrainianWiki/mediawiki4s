@@ -51,12 +51,15 @@ now ships through the Community Edition since Oracle detached GraalVM from Java 
 
 Server:
 
-1. **The JDK's `com.sun.net.httpserver`, chosen.** In the JDK, no dependency; a thread per
-   request, which fits the bot's direct style (daemon threads of the system since 2026-12-30: this
-   server reads and writes inside `synchronized`, so on Java 21 to 23 a virtual thread that waits
-   for its client holds a carrier, and the bot's own virtual threads may stop with it). It
-   routes by path prefix and parses no forms; a small router and a reader of
-   `application/x-www-form-urlencoded` are written once.
+1. **The JDK's `com.sun.net.httpserver`, chosen, and replaced by Jetty 12.1 on 2026-12-30.** In the
+   JDK, no dependency; a thread per request, which fits the bot's direct style. It routes by path
+   prefix and parses no forms; a small router and a reader of `application/x-www-form-urlencoded`
+   are written once. But it reads and writes inside `synchronized`, so on Java 21 to 23 a virtual
+   thread that waits for its client holds a carrier, and the bot's own virtual threads may stop with
+   it; and it never lets a client go that stops in the middle of a request. Jetty's core, which the
+   server of the wikitext API uses already, has a time limit for that (30 s) and works in the native
+   executable. The router, the guard and the form reader stayed; a request still has a daemon thread
+   of the system, since the sign-in waits inside `synchronized` itself.
 2. **Latte http (`org.lattejava:http`), rejected.** No dependencies and virtual threads, but it
    requires Java 25 ("This library requires Java 25 or newer"), and the build is Java 21; version
    0.4.2 of 2026-12-21, two stars, and its README shows no routing, forms or streaming.
@@ -183,7 +186,7 @@ run only through the engine. A hosted UI later reuses the engine and the UI unch
 ## Testing
 
 - The router, the token and `Host` checks, the form reader and each handler are tested without a
-  socket where they can be, and once over the loopback with the JDK's server.
+  socket where they can be, and once over the loopback with the server itself.
 - Each page and fragment is parsed as HTML (well-formed, the ids htmx targets present), and a title
   holding `&`, `<` and quotes reaches the page escaped.
 - A run driven through the handlers with the fakes the bot's specs already use (`PageDirectory`,
