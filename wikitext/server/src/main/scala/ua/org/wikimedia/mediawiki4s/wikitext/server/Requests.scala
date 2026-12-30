@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.server
 
+import java.io.IOException
 import java.net.URI
 import java.util.Locale
-import java.util.concurrent.{FutureTask, Semaphore, TimeUnit}
+import java.util.concurrent.{FutureTask, Semaphore, TimeUnit, TimeoutException}
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -15,13 +16,15 @@ import ua.org.wikimedia.mediawiki4s.wikitext.api.ApiAnswer
 import HttpQuestion.Params
 import Workers.NotDone
 
-/** What a client sent. `body` is read when it is asked for, no more bytes than it is asked for. */
+/** What a client sent. `body` is read when it is asked for, no more bytes than it is asked for;
+  * `None` when the client stops sending it.
+  */
 final private[server] class Asked(
     val method: String,
     val path: String,
     val query: Option[String],
     val header: String => Option[String],
-    val body: Int => Array[Byte]
+    val body: Int => Option[Array[Byte]]
 )
 
 private[server] object Asked:
@@ -31,11 +34,15 @@ private[server] object Asked:
       Request.getPathInContext(request),
       Option(request.getHttpURI.getQuery),
       name => Option(request.getHeaders.get(name)),
-      most =>
-        val bytes = new Array[Byte](most)
-        // Into an array: the other `readNBytes` asks once more for 0 bytes, for which Jetty waits.
-        bytes.take(Request.asInputStream(request).readNBytes(bytes, 0, most))
+      bodyOf(request, _)
     )
+
+  private def bodyOf(request: Request, most: Int): Option[Array[Byte]] =
+    try
+      val bytes = new Array[Byte](most)
+      // Into an array: the other `readNBytes` asks once more for 0 bytes, for which Jetty waits.
+      Some(bytes.take(Request.asInputStream(request).readNBytes(bytes, 0, most)))
+    catch case late: IOException if late.getCause.isInstanceOf[TimeoutException] => None
 
 final private[server] case class Reply(
     status: Int,
@@ -114,7 +121,9 @@ final private[server] class Requests(
     val isForm = Forms.exists(kind.trim.toLowerCase.startsWith)
     for
       _ <- Either.cond(isForm, (), refused(OtherType, "a form is expected"))
-      bytes = asked.body(sizeOf(asked))
+      bytes <- asked
+        .body(sizeOf(asked))
+        .toRight(refused(TimedOut, "the rest of the request did not come"))
       _ <- Either.cond(
         bytes.length <= ApiServer.MostBody,
         (),
@@ -206,6 +215,7 @@ private[server] object Requests:
   private val Forbidden = 403
   private val NotFound = 404
   private val NotAllowed = 405
+  private val TimedOut = 408
   private val TooLarge = 413
   private val OtherType = 415
   private val Misdirected = 421
