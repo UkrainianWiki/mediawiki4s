@@ -25,7 +25,7 @@ private[wikitext] object FieldValue:
 
   /** `None` for a parameter that is empty or only blanks. */
   def present(text: String): Option[FieldValue] =
-    Option.unless(Blanks.trimmed(text).isEmpty)(of(text))
+    Option.unless(text.forall(Blanks.isBlank))(of(text))
 
   /** `None` for a cell with nothing in it: no-break spaces are nothing, as for its words. */
   def present(cell: TableCell): Option[FieldValue] =

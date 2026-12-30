@@ -15,7 +15,9 @@ final class FieldPlan[A] @publicInBinary private[wikitext] (
     make: Product => A
 ):
 
-  private def fields: Vector[String] = labels.productIterator.map(_.toString).toVector
+  private val size = labels.productArity
+
+  private def label(n: Int): String = labels.productElement(n).toString
 
   /** `None` for a field without one. */
   private def readerOf(n: Int): Option[FieldReader[?]] = readers.productElement(n) match
@@ -28,13 +30,13 @@ final class FieldPlan[A] @publicInBinary private[wikitext] (
       source: Fields,
       names: FieldNames
   ): Either[FieldErrors, A] =
-    val called = names.checked(fields)
-    made(fields.zipWithIndex.map: (field, n) =>
+    val called = calledBy(names)
+    made: n =>
       readerOf(n)
-        .toRight(FieldError(field, None, "no reader"))
+        .toRight(FieldError(label(n), None, "no reader"))
         .flatMap: reader =>
-          val name = called.getOrElse(field, field)
-          one(name, source.field(name), reader))
+          val name = called(n).getOrElse(label(n))
+          one(name, source.field(name), reader)
 
   /** The fields that `names` has, where `source` has a value for them; `before` has the others. */
   @publicInBinary private[wikitext] def over(
@@ -42,19 +44,23 @@ final class FieldPlan[A] @publicInBinary private[wikitext] (
       before: Product,
       names: FieldNames
   ): Either[FieldErrors, A] =
-    val called = names.checked(fields)
-    val unread = fields.indices.filter(n => called.contains(fields(n)) && readerOf(n).isEmpty)
+    val called = calledBy(names)
+    val unread = called.indices.filter(n => called(n).isDefined && readerOf(n).isEmpty)
     require(
       unread.isEmpty,
-      s"there is no FieldReader for the type of the field: ${unread.map(fields).mkString(", ")}"
+      s"there is no FieldReader for the type of the field: ${unread.map(label).mkString(", ")}"
     )
-    made(fields.indices.toVector.map: n =>
+    made: n =>
       val told = for
-        name <- called.get(fields(n))
+        name <- called(n)
         value <- source.field(name)
         reader <- readerOf(n)
       yield one(name, Some(value), reader)
-      told.getOrElse(Right(before.productElement(n))))
+      told.getOrElse(Right(before.productElement(n)))
+
+  /** The name that `names` has for each field; refused when it has one for what is no field. */
+  private def calledBy(names: FieldNames): Vector[Option[String]] =
+    names.checked(Vector.tabulate(size)(label))
 
   private def one(
       name: String,
@@ -63,10 +69,18 @@ final class FieldPlan[A] @publicInBinary private[wikitext] (
   ): Either[FieldError, Any] =
     reader.read(value).left.map(reason => FieldError(name, value.map(_.shown), reason))
 
-  private def made(fields: Vector[Either[FieldError, Any]]): Either[FieldErrors, A] =
-    val (errors, values) = fields.partitionMap(identity)
-    if errors.isEmpty then Right(make(Tuple.fromArray(values.toArray)))
-    else Left(FieldErrors(errors))
+  /** The value of the fields, each by its number. A page's rows are many, so this is a loop that
+    * makes nothing but the values.
+    */
+  private def made(field: Int => Either[FieldError, Any]): Either[FieldErrors, A] =
+    val values = new Array[Any](size)
+    val errors = Vector.newBuilder[FieldError]
+    for n <- 0 until size do
+      field(n) match
+        case Right(value) => values(n) = value
+        case Left(error)  => errors += error
+    val found = errors.result()
+    if found.isEmpty then Right(make(Tuple.fromArray(values))) else Left(FieldErrors(found))
 
 object FieldPlan:
 

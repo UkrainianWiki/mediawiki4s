@@ -17,11 +17,13 @@ final class FieldNames private (private[wikitext] val pairs: Vector[(String, Str
     require(repeated.isEmpty, s"more than one name is given for the field: ${told(repeated)}")
     named
 
-  /** The names by field, of a type with these `fields`. */
-  private[wikitext] def checked(fields: Vector[String]): Map[String, String] =
-    val others = byField.keys.filterNot(fields.contains)
-    require(others.isEmpty, s"a name is given for what is no field: ${told(others)}")
-    byField
+  /** The name told for each of `fields`, which are all that the type has. */
+  private[wikitext] def checked(fields: Vector[String]): Vector[Option[String]] =
+    val called = fields.map(byField.get)
+    if called.count(_.isDefined) != byField.size then
+      val others = byField.keys.filterNot(fields.contains)
+      throw IllegalArgumentException(s"a name is given for what is no field: ${told(others)}")
+    called
 
   private def told(fields: Iterable[String]): String =
     fields.toVector.distinct.sorted.mkString(", ")

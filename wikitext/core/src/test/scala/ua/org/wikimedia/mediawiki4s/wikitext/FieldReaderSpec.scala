@@ -114,9 +114,9 @@ class FieldReaderSpec extends AnyFlatSpec with Matchers:
 
   "Names" should "be a field's own where none is told" in {
     val names = FieldNames("id" -> "ID", "photo" -> "фото")
-    names.checked(Vector("id", "name", "photo")) shouldBe Map("id" -> "ID", "photo" -> "фото")
-    FieldNames.of(Map("id" -> "ID")).checked(Vector("id")) shouldBe Map("id" -> "ID")
-    FieldNames.Same.checked(Vector("id")) shouldBe Map.empty
+    names.checked(Vector("id", "name", "photo")) shouldBe Vector(Some("ID"), None, Some("фото"))
+    FieldNames.of(Map("id" -> "ID")).checked(Vector("id")) shouldBe Vector(Some("ID"))
+    FieldNames.Same.checked(Vector("id")) shouldBe Vector(None)
   }
 
   they should "be refused when used, for a field told twice or one that is not there" in {
@@ -132,7 +132,7 @@ class FieldReaderSpec extends AnyFlatSpec with Matchers:
 
   they should "let two fields read one parameter" in {
     val names = FieldNames("a" -> "x", "b" -> "x")
-    names.checked(Vector("a", "b")) shouldBe Map("a" -> "x", "b" -> "x")
+    names.checked(Vector("a", "b")) shouldBe Vector(Some("x"), Some("x"))
   }
 
   "Errors" should "have a line each" in {
