@@ -101,7 +101,14 @@ final class LiveWiki private (
       backend <- uploads
       place <- rules.files.repositories.get(HereRepository)
       address <- LiveTimelines.addressOf(place.url)
-    yield LiveTimelines(address, backend, wiki.config.userAgent, TimelinesWithin, clock)
+    yield LiveTimelines(
+      address,
+      backend,
+      wiki.config.userAgent,
+      TimelinesWithin,
+      TimelineWithin,
+      clock
+    )
 
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
 
@@ -130,14 +137,28 @@ final class LiveWiki private (
     override def timelines(asked: Vector[TimelineAsked]): Map[String, TimelineFile] =
       drawn.fold(Map.empty)(_(asked))
 
-  def saved(page: PageAsked): Option[SavedPage] =
-    val asked = page match
-      case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
-      case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
-      case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
+  def saved(page: PageAsked): Option[SavedPage] = page match
+    case PageAsked.Title(title)       => newest(wiki.query.titles(Vector(title)))
+    case PageAsked.Id(id)             => newest(wiki.query.pageIds(Vector(id)))
+    case PageAsked.Revision(revision) =>
+      wiki.query
+        .revIds(Vector(revision))
+        .prop(Revisions(TextFields))
+        .prop(Info())
+        .batches
+        .all
+        .flatMap(_.pages)
+        .collect { case PageResult.Found(id, _, title, page, _) =>
+          savedIn(id, title, page.revisions)
+            .map(one => one.copy(isNewest = page.info.lastrevid == one.revision))
+        }
+        .flatten
+        .headOption
+
+  private def newest(asked: Asked): Option[SavedPage] =
     val found = savedPages(asked)
     // A module that reads the page finds the same text.
-    if !page.isInstanceOf[PageAsked.Revision] then texts.keep(answers(found))
+    texts.keep(answers(found))
     found.collectFirst { case (_, Some(page)) => page }
 
   /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
@@ -241,6 +262,9 @@ object LiveWiki:
   /** How long a page waits for all its timelines. */
   private val TimelinesWithin = 10.seconds
 
+  /** How long one question about a timeline waits for its answer. */
+  private val TimelineWithin = 5.seconds
+
   /** The extension with which a wiki shows what Wikidata has. */
   private val WikibaseClient = "WikibaseClient"
   private val WikibaseLibrary = "mw.wikibase"
@@ -258,6 +282,7 @@ object LiveWiki:
   /** The most requests by names for which the links of a page are not asked for together. */
   private val FewRequests = 2
 
+  private type Asked = QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
   private type Informed = (info: Info.default.Row)
 
   private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
@@ -278,9 +303,7 @@ object LiveWiki:
   /** Each page of `asked` with its text, `None` for one that is not there. One whose text may not
     * be read is left out.
     */
-  private def savedPages(
-      asked: QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
-  ): Vector[(PageTitle, Option[SavedPage])] =
+  private def savedPages(asked: Asked): Vector[(PageTitle, Option[SavedPage])] =
     asked
       .prop(Revisions(TextFields))
       .batches
@@ -297,13 +320,20 @@ object LiveWiki:
     case PageResult.Missing(title, _)             => title.map(_ -> None)
     case PageResult.Known(_, title, _, _)         => Some(title -> None)
     case PageResult.Found(id, _, title, found, _) =>
-      for
-        revision <- found.revisions.headOption
-        slot <- revision.slots.get(MainSlot)
-        text <- slot.content
-        model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
-      yield title -> Some(SavedPage(id, revision.revid, title, model, text))
+      savedIn(id, title, found.revisions).map(one => title -> Some(one))
     case _ => None
+
+  private def savedIn(
+      id: PageId,
+      title: PageTitle,
+      revisions: Vector[TextFields.Row]
+  ): Option[SavedPage] =
+    for
+      revision <- revisions.headOption
+      slot <- revision.slots.get(MainSlot)
+      text <- slot.content
+      model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
+    yield SavedPage(id, revision.revid, title, model, text)
 
   private def answers(pages: Vector[(PageTitle, Option[SavedPage])]): Map[PageTitle, PageAnswer] =
     pages.toMap.view
