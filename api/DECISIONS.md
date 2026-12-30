@@ -4,6 +4,7 @@ A new decision or gap goes here. Those of one module are in the `DECISIONS.md` o
 
 ## Known gaps
 
+- The conveniences keyed by a user (`UserContribs.byUser`, `Users.byNames`, the Wikimedia pack's `GlobalUserInfo.byName`) take typed names only, no `String`; plain strings there are an option that [the design of the user names](../docs/superpowers/specs/2026-12-24-user-names-design.md) records.
 - A pack describes one wiki's configuration on one day (Wikidata, Commons or English Wikisource at its snapshot's date); a module or value that wiki lacks is sent with `param(wireName, value)`.
 - The typed writes are `edit`, `upload`, `move`, `delete`, `undelete`, `protect`, `purge`, `revisiondelete` and `block`, and in the Wikimedia pack `setglobalaccountstatus`; the other write actions have only their generated params. No `{{bots}}` or `{{nobots}}` exclusion check.
 - The `prop` setter of the params of a selection binding (`Revisions`, `ImageInfo`, `Info`, `Categories`, `LangLinks`, `Redirects`, `Users`, `AllUsers`, `UserContribs`, `LogEvents`, `RecentChanges`, `Search`, `Parse`, `ExpandTemplates`, `Compare`, the Wikibase pack's `WbGetEntities` and the Wikisource pack's `ProofreadPagesInIndex`) is not sent; the selection decides. Nor is `WbSearchEntitiesParams.props`: the server's default `url` gives the row its `url`.

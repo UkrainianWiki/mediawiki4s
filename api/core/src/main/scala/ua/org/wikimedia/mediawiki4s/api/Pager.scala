@@ -13,8 +13,16 @@ final case class Batch[+A](
 
 /** The only continuation loop of the library: every other way to read all of a result is built on
   * `step`.
+  *
+  * The position in the result is the whole `continue` object of an answer: the next request is the
+  * first one with every key of it set, and no key is read or named here (`ApiResponse.next` has the
+  * older `query-continue`). It is stack-safe for every `F`.
   */
 trait Pager[F[_], A]:
+
+  /** One request, from the start or from a continuation. An answer whose continuation is the one it
+    * was asked with does not advance and fails with `DecodeError`.
+    */
   def step(continuation: Option[Continuation]): F[Batch[A]]
   def all: F[Vector[A]] // stack-safe for every F
   def take(n: Int): F[Vector[A]] // stops requesting once n items are held

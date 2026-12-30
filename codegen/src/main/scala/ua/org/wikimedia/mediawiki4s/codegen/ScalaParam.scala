@@ -13,7 +13,26 @@ private[codegen] final case class ApplyArgument(
 )
 
 /** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
-  * `apply`), its line in `meta`, its enum and its sample call. "Types of setters" in the plan.
+  * `apply`), its line in `meta`, its enum and its sample call.
+  *
+  * What a setter takes, by the kind of the parameter; there is no second overload with the bare
+  * `String` or `Long` of a typed one, and never a default argument:
+  *   - a boolean: nothing (on), or `on: Boolean`, whose `false` leaves the parameter out;
+  *   - an integer: the id type that `id-params.tsv` names, else `Long`;
+  *   - a limit: an `Int`, and `{name}Max()` sends `max`;
+  *   - a namespace: a `Namespace`;
+  *   - a user: the cases of `UserTarget` that its `subtypes` allow, `UserTarget.Actor` in place of
+  *     the four that act ([[ScalaParam.userUnion]]);
+  *   - a title: by its form in `title-params.tsv`, any type with a `PageForm`, `FileForm` or
+  *     `CategoryForm`, or a `TitleText`;
+  *   - a timestamp: an `Instant`; an expiry: a `String` or an `Instant`;
+  *   - a closed enumeration: its enum; an open one: a `String` too;
+  *   - a file: its name, content type and bytes;
+  *   - anything else: a `String`.
+  *
+  * A parameter with an all specifier also has `{name}All()`. A templated one takes its variables
+  * first. One of several values is variadic, with `@varargs` for a Java caller, but not a title
+  * setter: Scala 3.9.0 refuses the annotation before a `using` clause.
   */
 private[codegen] final class ScalaParam(
     module: ApiModule,
