@@ -23,7 +23,13 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
 | `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
-| `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, and the beginning of the ids of its probes | hand |
+| `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, the beginning of the ids of its probes, and the official tests that count in the place of both (`suite`) | hand |
+| `official/suites.json` | the official tests: the commit and the SHA-256 of what is downloaded, the files that are run, how many tests each has | hand |
+| `official/site.json`, `official/wikibase-items.json` | the wikis that they are run on, with their pages, files, settings and items, as MediaWiki's own set-up of them has them | hand |
+| `official/driver.lua` | the module that runs one test of a file | hand |
+| `official/lua-cuts.tsv`, `official/left-out.tsv`, `official/not-run.tsv` | lines of Lua's files that are cut and why; tests that MediaWiki does not pass and why; files of tests that nobody is asked and why | hand |
+| `official/siteinfo.jsonl`, `results/official-mediawiki.tsv` | what MediaWiki's wikis tell of themselves, and which tests it passes | `official.py judged` |
+| `results/official-{name}-{version}.tsv`, `results/official-mediawiki4s.tsv` | what became of each official test, without its text | `run.py --official`, `official.py ours` |
 | `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `p b`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
 | `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours-probes.jsonl` | those of mediawiki4s | `wikitextTools` |
@@ -76,9 +82,37 @@ The section "Other parsers" opens with sums in percent, which `summary.py` makes
 - The cases of `#invoke` are divided into rows by `groups.tsv`, so the name itself is left out.
 - What is said (`says` in a `parser.json` and in `parsers/said.json`: `yes`, `partly` or `no`) needs the address where it stands: a file at a commit, or a page's revision. An address in the source of a program makes it "by its source", since nobody but us says it then. A `note` tells where a "yes" is less than it looks; `remarks` are of rows that were run too, for one lack that stands behind many cells. Both stand below the table. A row without an entry stays "unknown".
 - Above the rows stands a table of the ten groups, one word a cell (`in_short`), by the mean of its rows' shares (`share_of`). What is right in part counts a half, or a parser with most of a group in part would read like one that does nothing. What is unknown counts nothing, or a parser would gain by it. The words are pictures, `docs/parser-features/{word}.svg`, which `make.py` writes (`pictures`), since GitHub takes no colours in a table.
-- The rows of a group stand by how widely the parsers but MediaWiki's support them (`by_support`). The parsers stand by their names, whatever they can.
+- The rows of a group stand by how widely the parsers but MediaWiki's support them (`by_support`). The parsers stand by their official tests, below.
 - A row or group of which one parser alone was run says so by itself (`alone`). The last cell of a line of `overview.tsv` is for what else is to be known of the row; it stands beside the names and probes that the row holds.
 - Every name of `names.json` has to be in a row, so a new one stops `make.py` until it is put into `overview.tsv`.
+
+- A row with a `suite` (a whole suite, `lua`, or some of its tests, `parserfunctions/funcsParserTests/1-17`) has its share of those official tests, for every parser that was asked them, and the row's own cases do not count there. The parsers but MediaWiki's stand by the mean of their shares, the highest first; a suite that a parser cannot run gives 0. Each test of a suite is of exactly one row (`check_parts`).
+
+### The official tests
+
+Lua's, Scribunto's, Wikibase's and ParserFunctions' own tests, asked of every parser by the same pages. `official.py` makes the pages; the texts of the tests are downloaded into `~/.cache/mediawiki4s/suites` and never kept here.
+
+- Each test is a page of its own. A module (`driver.lua`) runs the test and gives a token when its answer is right, else what differs, so a parser that writes an error differently does not pass by it. A test of ParserFunctions has its HTML in the suite; a parser is compared with the text that MediaWiki expands it to.
+- MediaWiki 1.47 judges, in a container, twice. A test that it does not pass is left out for all, and needs its reason in `left-out.tsv`; `judged` refuses one without, and a reason for one that it passes.
+- A parser is told what MediaWiki has: pages, items, limits and what the wiki tells of itself. It is told a file of the wiki as a page `Media:{name}`.
+- A parser that says at the first test that it lacks `#invoke` is asked no more of that suite ("no Lua"). When our adapter fails, the suite is "unknown" and not counted against the parser.
+- A file of tests that is neither in `suites.json` nor in `not-run.tsv` is refused (`check_all_told`), so a new version of a suite cannot bring one that nobody tells of. `OfficialAnswersSpec` runs this too.
+- No name of a parser is in `official.py`.
+
+A new version of a suite or a change in `official/` needs everything again, in this order:
+
+```bash
+python3 -I parser-features/official.py cases {cases.jsonl}
+scripts/wikitext-truth.sh official {cases.jsonl} {answers.jsonl}
+python3 -I parser-features/official.py judged {answers.jsonl}
+python3 -I parser-features/official.py asked {asked.jsonl}
+sbt "wikitextTools/run official {asked.jsonl} {ours.jsonl}"
+python3 -I parser-features/official.py ours {ours.jsonl}
+python3 -I parser-features/run.py {parser} --official all     # each folder of parsers/
+python3 -I parser-features/make.py
+```
+
+`official.py uncut {out.jsonl}` writes Lua's files with one cut taken back each, to see by MediaWiki that every cut is needed, and `counts` pages that tell how many tests each file has. A change of our modules that changes which tests they pass fails `OfficialAnswersSpec` until the lines with `asked`, `sbt` and `ours` are run, then `make.py`.
 
 **The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The English Wikipedia (7.3 million pages) took 36 minutes and 3.4 GB of memory
 on 12 threads, beside other work, the 29 others from 8 seconds to 13 minutes; the English Wiktionary took the most memory, 7.3 GB. A wiki's pages may come from another export of the same day instead: a fourth argument names the folder of its files (so was the Ukrainian Wikipedia counted, from the content export of 2026-12-01). Remove the wiki's older file: `make.py` refuses two counts of one wiki.
