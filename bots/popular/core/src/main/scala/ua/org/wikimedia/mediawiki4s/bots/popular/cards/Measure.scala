@@ -20,7 +20,8 @@ trait Measure:
 /** Measures with the faces' own TrueType files, as the JDK's layout measures them with kerning on:
   * each glyph's advance from the font's tables, and the pair kerning of its GPOS table inside each
   * run of one script ([[Kerning]], [[ScriptRuns]]), scaled to the size in the fixed-point steps of
-  * the JDK's FreeType scaler and HarfBuzz shaper, so a width is the JDK's to the last bit.
+  * the JDK's FreeType scaler and HarfBuzz shaper, so a width is the JDK's to the last bit. Without
+  * `java.awt`, whose libraries a native executable would need beside it.
   */
 final class FontMeasure(fonts: Map[Face, Array[Byte]]) extends Measure:
 
