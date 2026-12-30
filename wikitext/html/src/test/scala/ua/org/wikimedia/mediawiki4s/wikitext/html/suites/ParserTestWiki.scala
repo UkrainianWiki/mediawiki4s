@@ -52,7 +52,7 @@ object ParserTestWiki:
 
   /** Those of MediaWiki itself and of the runner. */
   private val Tags = Vector("pre", "nowiki", "gallery", "indicator", "langconvert") ++
-    Vector("ref", "references", "mapframe", "maplink") ++
+    Vector("ref", "references", "mapframe", "maplink", "imagemap") ++
     Vector("tag", "tåg", "statictag", "asidetag", "divtag", "spantag", "spantaglegacy", "pwraptest")
 
   private val subpages = wiki(hasSubpages = true)

@@ -59,6 +59,7 @@ scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/reso
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
 T=wikitext/expand/src/test/resources/expansions/display-titles.jsonl; scripts/wikitext-truth.sh expand $T $T   # titles that pages give themselves; a new case goes at its end
 T=wikitext/expand/src/test/resources/expansions/coordinates.jsonl; scripts/wikitext-truth.sh expand $T $T      # {{#coordinates:}}, each case with "coordinates":true; coordinates-en.jsonl with en at the end
+T=wikitext/expand/src/test/resources/expansions/sizes.jsonl; scripts/wikitext-truth.sh expand $T $T            # {{PAGESIZE:}} and {{REVISIONSIZE}}; sizes-en.jsonl with en at the end
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
@@ -173,7 +174,7 @@ scripts/wikitext-truth.sh passes target/steps.jsonl target/passed.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePasses $PWD/target/passed.jsonl $PWD/target/differences.txt"         # expects 0 differ
 sbt "wikitextHtml/Test/runMain $H.WritePages {seed} 50000 $PWD/target/pages.jsonl"           # take a new seed
 scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
-sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes`, `pictures` or `galleries` after WritePages' file gives pages of those
+sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes`, `pictures`, `galleries` or `imagemaps` after WritePages' file gives pages of those
 ```
 
 What a skin adds to a page, the contents box and the links for editing, and the sections are compared by `PageViewSpec` with `html/boxes.jsonl`, which the
@@ -220,11 +221,13 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules api/core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/tables.jsonl` and `html/lists.jsonl` (which the readers of tables and lists are held against too, by `Outline`), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/tables.jsonl` and `html/lists.jsonl` (which the readers of tables and lists are held against too, by `Outline`), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
-`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite and Kartographer, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
+Timelines alone are held against uk.wikipedia, whose extension is newer than that of 1.47: `scripts/live-timelines.py {cases.jsonl} wikitext/html/src/test/resources/html/timelines.jsonl` asks it for lines `{"id","text"}`, one request a second. Give it made-up texts only, all cases at once.
+
+`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer and ImageMap, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
 kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
 that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 

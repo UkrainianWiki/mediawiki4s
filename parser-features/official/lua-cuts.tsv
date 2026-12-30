@@ -1,0 +1,30 @@
+file	from	to	reason
+calls	73	76	loadstring, which no wiki has
+calls	226	285	load and string.dump
+closure	155	419	coroutines
+constructs	153	154	loadstring, which no wiki has
+constructs	165	176	needs the cut lines above
+constructs	189	189	debug.getinfo
+constructs	234	235	loadstring, which no wiki has
+events	294	294	getfenv(0), which no wiki allows
+events	301	318	newproxy
+events	328	355	debug.setmetatable
+literals	5	6	loadstring, which no wiki has
+literals	28	29	loadstring, which no wiki has
+literals	92	93	loadstring, which no wiki has
+literals	100	120	debug.getinfo
+literals	143	157	coroutines
+literals	161	173	os.setlocale
+locals	24	24	loadstring, which no wiki has
+locals	55	70	getfenv of a module's own environment, which no wiki allows
+locals	77	83	loadstring, which no wiki has
+locals	92	101	loadstring, which no wiki has
+math	124	142	io
+math	162	163	another file
+pm	153	158	loadstring, which no wiki has
+sort	61	61	loadstring, which no wiki has
+strings	95	96	LuaSandbox's tostring gives no addresses
+strings	126	126	loadstring, which no wiki has
+strings	147	172	os.setlocale
+vararg	99	101	loadstring, which no wiki has
+vararg	104	112	loadstring, which no wiki has

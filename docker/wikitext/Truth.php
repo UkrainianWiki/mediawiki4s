@@ -43,6 +43,10 @@
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
+//   official  {"id","expanded","html"}: a case of parser-features/official.py on the wiki SITE,
+//            whose pages are saved too; "html", the page's HTML, only for a case that has it
+//   official-pages  saves the pages of that wiki, from the number 1 on, and says nothing
+//   official-site  the line of expand-site for that wiki, with its name as "site"
 //   languages  {"id","code","given"}: what each of the "calls" of {"id","calls","pages"} gives in the
 //            language of each code that MediaWiki knows, on a text of the interface in it; `$code` in a
 //            call is that code; "codes" in a line names the only ones to ask. "numerals":false in a line writes no digits but 0 to 9
@@ -244,6 +248,11 @@ class Truth extends Maintenance {
         'kartographer-coord-lat-pos-lon-neg', 'kartographer-coord-lat-neg-lon-pos',
         'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
     ];
+    private const OF_IMAGE_MAPS = [
+        'imagemap_no_image', 'imagemap_invalid_image', 'imagemap_no_link', 'imagemap_invalid_title',
+        'imagemap_missing_coord', 'imagemap_unrecognised_shape', 'imagemap_invalid_coord',
+        'imagemap_invalid_desc', 'imagemap_desc_types', 'imagemap_poly_odd',
+    ];
 
     // How many coordinates of a page are written out.
     private const COORDINATES = 10;
@@ -291,6 +300,14 @@ class Truth extends Maintenance {
             'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
+        } elseif ($mode === 'official') {
+            $this->prepare($mode);
+            $this->read($mode);
+        } elseif ($mode === 'official-pages') {
+            $this->savePages();
+        } elseif ($mode === 'official-site') {
+            $this->write($this->json(['site' => getenv('SITE')]
+                + $this->expandSite($this->officialSite()['messages'] ?? [])));
         } elseif ($mode === 'languages') {
             $this->prepare($mode);
             $this->inLanguages();
@@ -430,6 +447,14 @@ class Truth extends Maintenance {
                 $given = $this->boxes($case);
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'official') {
+                $answer = ['id' => $case['id'], 'expanded' => $this->expanded($case)['expanded']];
+                if (isset($case['html'])) {
+                    $answer['html'] = $this->withoutReport($this->html($case)['html']);
+                }
+                $this->write($this->json($answer));
                 continue;
             }
             if ($mode === 'expand') {
@@ -720,6 +745,10 @@ class Truth extends Maintenance {
         return $pairs;
     }
 
+    private function hasImageMaps() {
+        return ExtensionRegistry::getInstance()->isLoaded('ImageMap');
+    }
+
     private function hasCoordinates() {
         return ExtensionRegistry::getInstance()->isLoaded('GeoData');
     }
@@ -903,6 +932,29 @@ class Truth extends Maintenance {
         return $pages;
     }
 
+    // The wiki SITE of the official tests.
+    private function officialSite() {
+        $sites = json_decode(file_get_contents('/tmp/official/site.json'), true);
+        $site = $sites[getenv('SITE')];
+        return $site + (isset($site['like']) ? $sites[$site['like']] : []);
+    }
+
+    // Saves the pages of the site as the first ones of its database.
+    private function savePages() {
+        $database = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+        $database->newDeleteQueryBuilder()->deleteFrom('page')->where('*')->execute();
+        $database->query("DELETE FROM sqlite_sequence WHERE name = 'page'");
+        $pages = [];
+        foreach ($this->officialSite()['pages'] as $title => $text) {
+            $pages[] = ['title' => $title, 'text' => $text];
+        }
+        foreach ($this->saved($pages) as $n => $page) {
+            if ($page['pageid'] !== $n + 1) {
+                throw new Exception("{$page['title']} has the number {$page['pageid']}");
+            }
+        }
+    }
+
     // Asks the API as over HTTP, with its form of errors.
     private function answered($query) {
         parse_str($query, $params);
@@ -1043,7 +1095,7 @@ class Truth extends Maintenance {
             'page_touched' => self::TIME] + $row);
     }
 
-    private function expandSite() {
+    private function expandSite($more = []) {
         $parts = ['general', 'namespaces', 'namespacealiases', 'interwikimap', 'functionhooks',
             'variables', 'protocols', 'magicwords', 'specialpagealiases'];
         $api = new ApiMain(new FauxRequest([
@@ -1058,7 +1110,8 @@ class Truth extends Maintenance {
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],
-            $this->hasCoordinates() ? self::OF_COORDINATES : []);
+            $this->hasCoordinates() ? self::OF_COORDINATES : [],
+            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [], $more);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

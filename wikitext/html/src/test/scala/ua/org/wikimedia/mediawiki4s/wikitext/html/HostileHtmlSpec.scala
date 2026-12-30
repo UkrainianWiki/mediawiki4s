@@ -44,8 +44,13 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
   }
 
   "No page" should "have a tag, an attribute or an address that the filter does not allow" in {
+    val files = RandomPages.pictures(seed = 1L, count = 1).head.files
     for text <- HostilePages.texts(seed = 9L, count = 10_000) do
-      withClue(s"$text\n")(HtmlCheck.faults(html(text)) shouldBe empty)
+      val page = PageCase("", "Приклад", text, HostilePages.Sheets, files)
+      withClue(s"$text\n"):
+        HtmlCheck.faults(html(text)) shouldBe empty
+        val made = HtmlCases.imageMaps.ours(page, hasMagicLinks = true)
+        HtmlCheck.faults(made.html) shouldBe empty
   }
 
   "No page of styles, footnotes and pictures" should "have one either" in {
@@ -71,6 +76,13 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
           )
           .html
         HtmlCheck.faults(made) shouldBe empty
+  }
+
+  "No image map" should "have one either" in {
+    for page <- RandomPages.imageMaps(seed = 19L, count = 2_000) if !page.text.contains("<h") do
+      withClue(s"${page.text}\n"):
+        val made = HtmlCases.imageMaps.ours(page, hasMagicLinks = true)
+        HtmlCheck.faults(made.html) shouldBe empty
   }
 
   "No indicator" should "have one either" in {

@@ -124,6 +124,12 @@
         "url": "../wikitext/html/DECISIONS.md"
       },
       {
+        "row": "rows and cells of tables",
+        "answer": "yes",
+        "url": "../wikitext/core/README.md#reading-wikitext",
+        "note": "not those written in HTML; the tables that templates make in the expanded text"
+      },
+      {
         "row": "a live wiki",
         "answer": "yes",
         "url": "../wikitext/api/DECISIONS.md#a-live-wiki-as-the-source-livewiki"
@@ -138,6 +144,20 @@
         "row": "an API like MediaWiki's",
         "answer": "yes",
         "url": "../wikitext/api/DECISIONS.md"
+      }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "Scribunto's libraries"
+        ],
+        "note": "29 of the 47 tests that it does not pass are all those of `mw.site`: it refuses on purpose to tell the wiki's numbers (`mw.site.stats`), which it is not given, and the file of these tests asks for them as it begins, so none of them runs"
+      },
+      {
+        "rows": [
+          "items in modules"
+        ],
+        "note": "the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and answers where MediaWiki refuses"
       }
     ]
   }

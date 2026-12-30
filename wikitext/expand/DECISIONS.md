@@ -100,6 +100,20 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
   wiki that turns it off gives one empty line more there.
 
+## Sizes (`{{PAGESIZE:}}`, `{{REVISIONSIZE}}`)
+
+- **`PageSource.sizes` tells them**, in bytes of UTF-8. Unless a source says otherwise, it asks for the pages' texts. A page that the expansion has read already is not asked for again. One that the
+  source does not know about leaves the call as it is written, with the problem `PageNotKnown`.
+- **Each page costs one of the page's expensive questions, once**, a special page too. Past the limit the size is 0, as in MediaWiki, with the problem `OverLimit("expensive")`.
+- **`Used.sized` has the pages asked about**, since MediaWiki counts them among the page's templates.
+- **`{{REVISIONSIZE}}` is the size of the revision** that the page's state names (`PageState.Saved`), else of the text given when that is made into HTML, and 0 in a text that is only expanded,
+  as `action=expandtemplates` has it. Whoever renders only a part of a revision, or another text in its name, tells the size of the whole with the state (`size`), as our API does: for a
+  redirect, whose first line it takes off, and for `expandtemplates` with `revid`.
+- **What a page asks of itself** (`{{PAGESIZE:}}` or `{{REVISIONID:}}` with its own name) is answered from the revision that is expanded, when the state tells that this is the newest
+  (`OwnRevision.Newest`): it costs no expensive question, and the page is not listed among its own templates. For an older revision MediaWiki gives the old one's size, but counts and lists it
+  (`Older`). A text that is not saved, or whose state tells nothing, is asked about as any other page (`OfSource`).
+- **`#ifexist` of a page that was asked for its size or revision is not counted again**, as MediaWiki's cache of links knows then whether there is one.
+
 ## Coordinates (`{{#coordinates:}}`)
 
 - **They are as the extension GeoData makes them** on the branch REL1_47, for a wiki that has the function. `Expansion.coordinates` has them, the primary ones first; the text has only the

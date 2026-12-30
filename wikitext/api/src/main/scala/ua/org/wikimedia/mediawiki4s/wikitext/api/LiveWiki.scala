@@ -2,6 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 
 import java.time.{Duration, Instant, ZoneId}
 
+import scala.concurrent.duration.DurationInt
+
+import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
@@ -31,6 +34,7 @@ final class LiveWiki private (
     wiki: Wiki[Identity],
     commons: Wiki[Identity],
     wikidata: Wiki[Identity],
+    uploads: Option[Backend[Identity]],
     clock: () => Instant
 ) extends ServedWiki:
 
@@ -92,6 +96,20 @@ final class LiveWiki private (
     val found = textsOf(commons, pages.keys.toVector)
     pages.flatMap((page, title) => found.get(page).map(title -> _))
   private val states = Kept[PageTitle, State](clock)(statesOf)
+  private lazy val drawn =
+    for
+      backend <- uploads
+      place <- rules.files.repositories.get(HereRepository)
+      address <- LiveTimelines.addressOf(place.url)
+    yield LiveTimelines(
+      address,
+      backend,
+      wiki.config.userAgent,
+      TimelinesWithin,
+      TimelineWithin,
+      clock
+    )
+
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
 
   val source: PageSource = new PageSource:
@@ -100,7 +118,10 @@ final class LiveWiki private (
       val told = texts.here(titles).view.mapValues(_ != PageAnswer.Missing).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
-      states(titles).collect { case (title, State(_, Some(id))) => title -> id }
+      states(titles).collect { case (title, State(_, Some(id), _)) => title -> id }
+    override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
+      val told = texts.here(titles).view.mapValues(_.size).toMap
+      told ++ states(titles.filterNot(told.contains)).view.mapValues(_.size)
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
     override def linkedFrom(
@@ -113,15 +134,31 @@ final class LiveWiki private (
     override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
       pictures(names).view.mapValues(_ != FileAnswer.Missing).toMap
     override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] = tables(titles)
+    override def timelines(asked: Vector[TimelineAsked]): Map[String, TimelineFile] =
+      drawn.fold(Map.empty)(_(asked))
 
-  def saved(page: PageAsked): Option[SavedPage] =
-    val asked = page match
-      case PageAsked.Title(title)       => wiki.query.titles(Vector(title))
-      case PageAsked.Id(id)             => wiki.query.pageIds(Vector(id))
-      case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
+  def saved(page: PageAsked): Option[SavedPage] = page match
+    case PageAsked.Title(title)       => newest(wiki.query.titles(Vector(title)))
+    case PageAsked.Id(id)             => newest(wiki.query.pageIds(Vector(id)))
+    case PageAsked.Revision(revision) =>
+      wiki.query
+        .revIds(Vector(revision))
+        .prop(Revisions(TextFields))
+        .prop(Info())
+        .batches
+        .all
+        .flatMap(_.pages)
+        .collect { case PageResult.Found(id, _, title, page, _) =>
+          savedIn(id, title, page.revisions)
+            .map(one => one.copy(isNewest = page.info.lastrevid == one.revision))
+        }
+        .flatten
+        .headOption
+
+  private def newest(asked: Asked): Option[SavedPage] =
     val found = savedPages(asked)
     // A module that reads the page finds the same text.
-    if !page.isInstanceOf[PageAsked.Revision] then texts.keep(answers(found))
+    texts.keep(answers(found))
     found.collectFirst { case (_, Some(page)) => page }
 
   /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
@@ -192,20 +229,41 @@ object LiveWiki:
 
   /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`),
     * `wikidata` the items; give its `WikiConfig` no `maxLag`, which there also tells how far the
-    * query service is behind, for which no read has to wait.
+    * query service is behind, for which no read has to wait. Nobody looks for the pictures of
+    * `<timeline>`s.
     */
   def apply(
       wiki: Wiki[Identity],
       commons: Wiki[Identity],
       wikidata: Wiki[Identity]
-  ): LiveWiki = at(wiki, commons, wikidata, () => Instant.now())
+  ): LiveWiki = at(wiki, commons, wikidata, None, () => Instant.now())
+
+  /** The same, and the pictures of `<timeline>`s are looked for by `uploads` at
+    * `upload.wikimedia.org`, for a wiki whose files lie there.
+    */
+  def apply(
+      wiki: Wiki[Identity],
+      commons: Wiki[Identity],
+      wikidata: Wiki[Identity],
+      uploads: Backend[Identity]
+  ): LiveWiki = at(wiki, commons, wikidata, Some(uploads), () => Instant.now())
 
   private[api] def at(
       wiki: Wiki[Identity],
       commons: Wiki[Identity],
       wikidata: Wiki[Identity],
+      uploads: Option[Backend[Identity]],
       clock: () => Instant
-  ): LiveWiki = new LiveWiki(wiki, commons, wikidata, clock)
+  ): LiveWiki = new LiveWiki(wiki, commons, wikidata, uploads, clock)
+
+  /** Where the wiki's own files lie, by its name in `FileRules.repositories`. */
+  private val HereRepository = "local"
+
+  /** How long a page waits for all its timelines. */
+  private val TimelinesWithin = 10.seconds
+
+  /** How long one question about a timeline waits for its answer. */
+  private val TimelineWithin = 5.seconds
 
   /** The extension with which a wiki shows what Wikidata has. */
   private val WikibaseClient = "WikibaseClient"
@@ -218,21 +276,22 @@ object LiveWiki:
   private val MainSlot = "main"
   private val TextFields = Revisions.ids ++ Revisions.slots
 
-  /** What a page is to a link, and its number when it is there. */
-  final private case class State(shown: LinkedPage, id: Option[PageId])
+  /** What a page is to a link, its number when it is there, and the bytes of its text. */
+  final private case class State(shown: LinkedPage, id: Option[PageId], size: Long)
 
   /** The most requests by names for which the links of a page are not asked for together. */
   private val FewRequests = 2
 
+  private type Asked = QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
   private type Informed = (info: Info.default.Row)
 
   private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
     batch.pages.collect {
       case PageResult.Found(id, _, title, page, _) =>
         val shown = if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page
-        title -> State(shown, Some(id))
-      case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None)
-      case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None)
+        title -> State(shown, Some(id), page.info.length.toLong)
+      case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None, 0L)
+      case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None, 0L)
     }.toMap
 
   /** What `generator` gives of `pages`. */
@@ -244,9 +303,7 @@ object LiveWiki:
   /** Each page of `asked` with its text, `None` for one that is not there. One whose text may not
     * be read is left out.
     */
-  private def savedPages(
-      asked: QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
-  ): Vector[(PageTitle, Option[SavedPage])] =
+  private def savedPages(asked: Asked): Vector[(PageTitle, Option[SavedPage])] =
     asked
       .prop(Revisions(TextFields))
       .batches
@@ -263,13 +320,20 @@ object LiveWiki:
     case PageResult.Missing(title, _)             => title.map(_ -> None)
     case PageResult.Known(_, title, _, _)         => Some(title -> None)
     case PageResult.Found(id, _, title, found, _) =>
-      for
-        revision <- found.revisions.headOption
-        slot <- revision.slots.get(MainSlot)
-        text <- slot.content
-        model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
-      yield title -> Some(SavedPage(id, revision.revid, title, model, text))
+      savedIn(id, title, found.revisions).map(one => title -> Some(one))
     case _ => None
+
+  private def savedIn(
+      id: PageId,
+      title: PageTitle,
+      revisions: Vector[TextFields.Row]
+  ): Option[SavedPage] =
+    for
+      revision <- revisions.headOption
+      slot <- revision.slots.get(MainSlot)
+      text <- slot.content
+      model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
+    yield SavedPage(id, revision.revid, title, model, text)
 
   private def answers(pages: Vector[(PageTitle, Option[SavedPage])]): Map[PageTitle, PageAnswer] =
     pages.toMap.view

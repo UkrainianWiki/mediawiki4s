@@ -22,7 +22,8 @@ templates anyway; and that other tools may use it in place of MediaWiki, through
 
 Not goals: a wiki. It saves nothing, knows no accounts, runs no jobs. Every extension of Wikimedia's wikis is no goal either: formulas and scores stay
 named as not supported until somebody needs one, as maps did until [their plan](../plans/2026-12-29-wikitext-maps.md), and coordinates and
-page indicators until [theirs](../plans/2026-12-29-wikitext-coordinates-indicators.md).
+page indicators until [theirs](../plans/2026-12-29-wikitext-coordinates-indicators.md). Image maps, timelines and the sizes of pages came with
+[a third](../plans/2026-12-30-wikitext-image-maps-timelines-sizes.md); a timeline is shown by the picture that a wiki has drawn, and as Wikimedia's wikis show it, not as 1.47.
 
 ## What the lists need
 
