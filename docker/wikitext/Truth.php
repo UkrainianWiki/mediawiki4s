@@ -20,16 +20,18 @@
 //            taken out or escaped (Sanitizer)
 //   passes   {"id","pass","text","given"}: what one step of the parser makes of a text, by its name
 //            in PASSES
-//   html     {"id","title","text","pages","html","headings"}: a page as it is viewed, without its
+//   html     {"id","title","text","pages","html","headings","indicators"}: a page as it is viewed, without its
 //            contents box, the links that edit a section and the element around it; of each heading
-//            [level, line, anchor], the line as the contents box has it; "files" of a line has the
-//            wiki's files by their names, any other is missing: {"width","height","mime",
+//            [level, line, anchor], the line as the contents box has it; the indicators as [name, HTML];
+//            "files" of a line has the wiki's files by their names, any other is missing: {"width","height","mime",
 //            "repository":"local"|"shared"}, "languages" those of a drawing, "size" its
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
+//            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
+//            the page, the primary ones before the others, and "allCoordinates", how many it has
 //            With maps (`html`, `wikidata`) also "maps": the modules, the styles and the data that a
 //            browser is given for them
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
@@ -44,6 +46,7 @@
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
+use GeoData\CoordinatesOutput;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
@@ -153,7 +156,8 @@ class Truth extends Maintenance {
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
-        'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'edit', 'parentheses',
+        'invalid-indicator-name', 'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning',
+        'sunday', 'edit', 'parentheses',
         'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
         'autocomment-top', 'scribunto-doc-page-name',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
@@ -233,6 +237,13 @@ class Truth extends Maintenance {
         'kartographer-static-mapframe-alt', 'kartographer-coord-lat-pos-lon-pos',
         'kartographer-coord-lat-pos-lon-neg', 'kartographer-coord-lat-neg-lon-pos',
         'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
+    ];
+
+    // How many coordinates of a page are written out.
+    private const COORDINATES = 10;
+    private const OF_COORDINATES = [
+        'geodata-bad-input', 'geodata-bad-latitude', 'geodata-bad-longitude',
+        'geodata-multiple-primary', 'geodata-limit-exceeded',
     ];
 
     // The steps of the parser that `passes` runs, with `blocks` and `rules`.
@@ -415,7 +426,7 @@ class Truth extends Maintenance {
             if ($mode === 'expand') {
                 $expanded = $this->expanded($case);
                 $case['pages'] = (object)$case['pages'];
-                $this->write($this->json($case + $expanded));
+                $this->write($this->json(array_replace($case, $expanded)));
                 continue;
             }
             $id = $case['id'] ?? (string)$n;
@@ -619,7 +630,8 @@ class Truth extends Maintenance {
             'expanded' => $text,
             'defaultSort' => $output->getPageProperty('defaultsort'),
             'displayTitle' => $output->getPageProperty('displaytitle'),
-        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : []);
+        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : [])
+            + $this->coordinates($output);
     }
 
     private function hasItems() {
@@ -657,7 +669,34 @@ class Truth extends Maintenance {
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
             + ($hasItems ? ['usage' => $this->usage($output)] : [])
-            + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : []);
+            + ['indicators' => $this->indicators($viewed)]
+            + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
+            + $this->coordinates($output);
+    }
+
+    // Pairs of names and HTML: a name may be a number, which PHP would take for a place in a list.
+    private function indicators($output) {
+        $pairs = [];
+        foreach ($output->getIndicators() as $name => $html) {
+            $pairs[] = [(string)$name, $html];
+        }
+        return $pairs;
+    }
+
+    private function hasCoordinates() {
+        return ExtensionRegistry::getInstance()->isLoaded('GeoData');
+    }
+
+    // The first coordinates of the page, the primary ones before the others, without what is null.
+    private function coordinates($output) {
+        if (!$this->hasCoordinates()) {
+            return [];
+        }
+        $all = CoordinatesOutput::getFromParserOutput($output)?->getAll() ?? [];
+        return ['coordinates' => array_map(
+            fn($one) => array_filter($one->getAsArray(), fn($value) => $value !== null),
+            array_slice($all, 0, self::COORDINATES)
+        ), 'allCoordinates' => count($all)];
     }
 
     private function hasMaps() {
@@ -981,7 +1020,8 @@ class Truth extends Maintenance {
         $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
-            $this->hasMaps() ? self::OF_MAPS : []);
+            $this->hasMaps() ? self::OF_MAPS : [],
+            $this->hasCoordinates() ? self::OF_COORDINATES : []);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

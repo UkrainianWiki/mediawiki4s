@@ -89,11 +89,17 @@ final private[api] class ShownPage(
       Vector(
         when(Prop.Jsconfigvars)(Loaded.variables),
         when(Prop.Encodedjsconfigvars)(Loaded.encodedVariables),
-        when(Prop.Indicators)("indicators" -> Told.Pairs(Vector.empty)),
+        when(Prop.Indicators)("indicators" -> indicatorsOf(page)),
         when(Prop.Iwlinks)(
           "iwlinks" -> Told.Rows((page.wikiLinks ++ target.flatMap(ofWiki)).distinct.map(toWiki))
         )
       ).flatten
+
+  /** The API takes a name that begins with `_` for one of its own and leaves it out. */
+  private def indicatorsOf(page: Rendered): Told =
+    Told.Pairs(
+      page.indicators.filterNot(_.name.startsWith("_")).map(one => one.name -> one.html)
+    )
 
   private def toLanguage(link: LanguageLink): Told =
     val target = Title(Namespace.Main, link.title, link.section, Some(link.prefix))

@@ -127,10 +127,17 @@ object ParserTestsSpec:
 
   /** What MediaWiki has and what is had here, when they differ. */
   def difference(one: ParserTestCase): Option[(String, String)] =
-    val expected = withoutSkin(one.html).stripTrailing
-    val html = ParserTestWiki.made(one).html
-    val ours = (if one.settings.contains(Anchors) then html else withOldAnchors(html)).stripTrailing
+    val page = ParserTestWiki.made(one)
+    val html = if one.settings.contains(Anchors) then page.html else withOldAnchors(page.html)
+    val indicators = one.indicators.map: _ =>
+      page.indicators.map(shown => s"${shown.name}=${shown.html}").mkString("\n")
+    val expected = whole(withoutSkin(one.html), one.indicators)
+    val ours = whole(html, indicators)
     Option.when(ours != expected)(expected -> ours)
+
+  private def whole(html: String, indicators: Option[String]): String =
+    (indicators.map(_.stripTrailing).filter(_.nonEmpty) ++ Vector(html.stripTrailing))
+      .mkString("\n")
 
   val Known: Map[Key, String] =
     Using.resource(getClass.getResourceAsStream("/suites/parser-tests.tsv")): in =>

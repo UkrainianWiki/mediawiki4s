@@ -94,8 +94,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   "A tag that is not supported" should "be told with its place" in {
-    told("{{A}}<indicator>a</indicator>{{Tag}}<nowiki>a</nowiki><pre>b</pre>") shouldBe
-      Vector(NoTag("indicator") -> "<indicator>a</indicator>", NoTag("poem") -> "{{Tag}}")
+    told("{{A}}<score>a</score>{{Tag}}<nowiki>a</nowiki><pre>b</pre>") shouldBe
+      Vector(NoTag("score") -> "<score>a</score>", NoTag("poem") -> "{{Tag}}")
     told("{{#tag:pre|<poem>a</poem>}}").map((kind, _) => kind) shouldBe
       Vector(NoTag("poem"))
     val twice = "{{Nested}} {{Nested}}"

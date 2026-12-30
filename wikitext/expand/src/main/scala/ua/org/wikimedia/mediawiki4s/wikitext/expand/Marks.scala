@@ -263,6 +263,11 @@ private[wikitext] object Marks:
   def removed(text: String): String =
     if text.contains(Prefix) then Mark.replaceAllIn(text, "") else text
 
+  private val MarkInAnyCase = s"(?i)${Mark.regex}".r
+
+  /** `text` without its marks, also when it was put in small letters. */
+  def removedInAnyCase(text: String): String = MarkInAnyCase.replaceAllIn(text, "")
+
   /** ` name="value"`, as it stands in a tag. */
   def attribute(name: String, value: String): String =
     s""" ${Escaping.htmlWithApostrophe(name)}="${Escaping.html(value)}""""

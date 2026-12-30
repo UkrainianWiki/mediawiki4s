@@ -39,13 +39,26 @@ final private[html] class PageRun(
 
   def links: PageLinks = steps.pageLinks
 
-  private lazy val (linked: String, unknown: Vector[Met]) =
-    // The titles come first, so that what their links lack is told with that of the page's.
-    val withMapIds = steps.mapIds: title =>
-      val (whole, _) = afterFirst(title)
-      withoutParagraph(Tidy.repaired(whole, FrenchSpaces.armoured).html)
+  /** The page after its links are filled in, what these lack, and its indicators. */
+  private lazy val (linked: String, unknown: Vector[Met], beside: Vector[(String, Repaired)]) =
+    // The titles and the indicators come first, so that what their links lack is told with that of
+    // the page's.
+    val withMapIds = steps.mapIds(title => Php.trimmed(withoutParagraph(repairedApart(title).html)))
+    val beside = ofNames.map: (name, text) =>
+      val whole = repairedApart(steps.htmlOf(Vector(PageTags.Part.Of(text))))
+      name -> whole.copy(html = withMapIds(withoutParagraph(whole.html)))
     val (whole, unknown) = afterFirst(body.anchored.text + steps.htmlOf(tags.atEnd))
-    (withMapIds(whole), unknown)
+    (withMapIds(whole), unknown, beside)
+
+  /** The indicators of the page: the last of a name in the place of the first. */
+  private def ofNames: Vector[(String, PageTags.Passage)] =
+    val last = tags.indicators.toMap
+    tags.indicators.map((name, _) => name).distinct.map(name => name -> last(name))
+
+  /** A text that MediaWiki parses to its end by itself (`Parser::recursiveTagParseFully`). */
+  private def repairedApart(text: String): Repaired =
+    val (whole, _) = afterFirst(text)
+    Tidy.repaired(whole, FrenchSpaces.armoured)
 
   /** `text`, which the first steps have read, with its blocks and its links
     * (`Parser::internalParseHalfParsed`).
@@ -59,12 +72,25 @@ final private[html] class PageRun(
   private lazy val repaired: Repaired =
     Tidy.repaired(linked, FrenchSpaces.armoured)
 
+  /** The page and its indicators, in which no style stands twice. */
+  private lazy val texts: Vector[String] =
+    TemplateStyles
+      .withoutRepeated(repaired.html +: beside.map((_, one) => one.html))
+      .map(HeadingTags.read)
+
   /** The page with the places of its contents box and of the links for editing. */
-  lazy val html: String = HeadingTags.read(TemplateStyles.withoutRepeated(repaired.html))
+  def html: String = texts.head
+
+  def indicators: Vector[Indicator] =
+    beside
+      .zip(texts.tail)
+      .map:
+        case ((name, _), html) => Indicator(name, ContentsBox.without(EditLinks.removed(html)))
 
   /** What is not as MediaWiki has it in the page once it is expanded. */
   lazy val problems: Vector[Problem] =
-    val formatting = Option.unless(repaired.isWhole)("formatting")
+    val formatting =
+      Option.unless((repaired +: beside.map((_, one) => one)).forall(_.isWhole))("formatting")
     val limits = (steps.aside.passed ++ formatting)
       .map(name => Problem(Problem.Kind.OverLimit(name), body.places.whole))
     val met = Places.byLink(steps.met ++ unknown)
@@ -79,14 +105,12 @@ final private[html] class PageRun(
 
 private object PageRun:
 
-  /** `html` without a paragraph around the whole of it (`Parser::stripOuterParagraph`), and without
-    * blanks around it.
-    */
+  /** `html` without a paragraph around the whole of it (`Parser::stripOuterParagraph`). */
   private def withoutParagraph(html: String): String =
     val end = html.stripSuffix("\n")
     val inside = Option.when(end.startsWith(Opening) && end.endsWith(Closing)):
       end.substring(Opening.length, end.length - Closing.length).stripSuffix("\n")
-    Php.trimmed(inside.filterNot(_.contains(Closing)).getOrElse(html))
+    inside.filterNot(_.contains(Closing)).getOrElse(html)
 
   private val Opening = "<p>"
   private val Closing = "</p>"

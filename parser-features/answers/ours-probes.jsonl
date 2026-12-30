@@ -32,4 +32,4 @@
 {"id":"probe/right-to-left-1","text":"MediaWiki{{DIRECTIONMARK}} 1.47","problems":["NoVariable:directionmark"]}
 {"id":"probe/variants-1","html":"<p>Реч: -{sr-ec:<b>ћирилица</b>;sr-el:<b>latinica</b>}-.\n</p>","problems":[]}
 {"id":"probe/own-names-1","text":"м. Київ так А","problems":[]}
-{"id":"probe/own-names-2","text":"(i ii iii; неділя)","problems":[]}
+{"id":"probe/own-names-2","text":"(день сонця; Вітаємо у місті Київ!)","problems":[]}

@@ -30,7 +30,7 @@ A line of JSON each way. To the adapter, first the wiki:
 {"site": {"query": {"general": {}, "namespaces": {}, "magicwords": []}, "time": "20260102030405", "zone": "Europe/Kyiv"}, "entities": []}
 ```
 
-`site` is the first line of our saved answers: MediaWiki's `meta=siteinfo`, its messages, the time. `entities` are the items and properties of Wikidata, as Wikibase writes them. The adapter answers when it is ready for cases:
+`site` is the first line of our saved answers: MediaWiki's `meta=siteinfo`, its messages, the time. A page of a case in the namespace MediaWiki is a message that the wiki changed or made, and goes before that of `site`. `entities` are the items and properties of Wikidata, as Wikibase writes them. The adapter answers when it is ready for cases:
 
 ```json
 {"ready": "{version}"}
