@@ -139,6 +139,20 @@
         "answer": "yes",
         "url": "../wikitext/api/DECISIONS.md"
       }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "Scribunto's libraries"
+        ],
+        "note": "29 of the 47 tests that it does not pass are all those of `mw.site`: it refuses on purpose to tell the wiki's numbers (`mw.site.stats`), which it is not given, and the file of these tests asks for them as it begins, so none of them runs"
+      },
+      {
+        "rows": [
+          "items in modules"
+        ],
+        "note": "the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and gives the items there too"
+      }
     ]
   }
 }

@@ -1,4 +1,4 @@
-# tests cc6dc74e
+# tests 6cd7da8f
 id	case	state	answer
 official/lua/calls	bc464796	passed	
 official/lua/closure	2213ad9a	passed	
@@ -1172,6 +1172,15 @@ official/wikibase/WikibaseLibraryNoLinkedEntity/6	f721e780	passed
 official/wikibase/WikibaseLibraryNoLinkedEntity/7	17b57e88	passed	
 official/wikibase/WikibaseLibraryInProcessEntityCache/load	be32a8f2	passed	
 official/wikibase/WikibaseLibraryInProcessEntityCache/1	24275ccf	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/load	1d060fdd	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/1	88ee5a71	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/2	2c33d09b	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/3	065972f9	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/4	45950357	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/5	60b5b24d	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/6	289d31f6	passed	
+official/wikibase/WikibaseStats/load	4b83d378	passed	
+official/wikibase/WikibaseStats/1	2a2a983f	passed	
 official/parserfunctions/funcsParserTests/1	bd088f14	passed	536ee6c1c61b07c2
 official/parserfunctions/funcsParserTests/2	59dcbac1	passed	85d6385b945c0d60
 official/parserfunctions/funcsParserTests/3	6b7c470c	passed	50828327cbf487d9

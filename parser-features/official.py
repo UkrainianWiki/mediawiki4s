@@ -73,6 +73,29 @@ def cuts():
             for file, first, last, reason in (line.split("\t") for line in lines)]
 
 
+def not_run():
+    """The reasons for the files of tests that no parser is asked, by the suite and the path."""
+    lines = (OFFICIAL / "not-run.tsv").read_text(encoding="utf-8").splitlines()[1:]
+    return dict(line.split("\t") for line in lines)
+
+
+# What a file of tests is called in a suite of each kind.
+TEST_FILES = {MODULES: "Tests.lua", LUA_FILES: ".lua", PARSER_TESTS: ".txt"}
+
+
+def check_all_told(suite, files, told):
+    """Refuses a file of tests that is neither run nor `told` with a reason, and a reason for one
+    that is run or not there."""
+    end = TEST_FILES[suite.kind]
+    run = {file + end for file in suite.files}
+    left = {f"{suite.name}/{path}" for path in files if path.endswith(end) and path not in run}
+    own = {path for path in told if path.startswith(f"{suite.name}/")}
+    if left - own:
+        raise Refused(f"{min(left - own)} is neither run nor in not-run.tsv")
+    if own - left:
+        raise Refused(f"not-run.tsv has {min(own - left)}, which is run or not there")
+
+
 def cache():
     root = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
     return pathlib.Path(root) / "mediawiki4s" / "suites"
@@ -319,16 +342,16 @@ def is_load(id_):
     return id_.endswith(f"/{LOAD}")
 
 
+def ids_of(tests):
+    """The ids of one test or of some that stand together, `…/8-11`."""
+    some = re.fullmatch(r"(.*/)(\d+)-(\d+)", tests)
+    return [f"{some[1]}{n}" for n in range(int(some[2]), int(some[3]) + 1)] if some else [tests]
+
+
 def reasons(text):
-    """The tests of official/left-out.tsv with the reason of each. A line has one or `…/8-11`."""
-    found = {}
-    for line in text.splitlines()[1:]:
-        tests, reason = line.split("\t")
-        some = re.fullmatch(r"(.*/)(\d+)-(\d+)", tests)
-        for id_ in ([f"{some[1]}{n}" for n in range(int(some[2]), int(some[3]) + 1)]
-                    if some else [tests]):
-            found[id_] = reason
-    return found
+    """The tests of official/left-out.tsv with the reason of each."""
+    return {id_: reason for line in text.splitlines()[1:]
+            for tests, reason in [line.split("\t")] for id_ in ids_of(tests)}
 
 
 def table_of_reasons():
@@ -381,8 +404,9 @@ def of_suite(name, states):
     return {id_: one for id_, one in states.items() if id_.startswith(f"official/{name}/")}
 
 
-def share(name, judge, states):
-    """What a parser has of the suite `name`: a Share, or why there is none."""
+def share(name, judge, states, only=None):
+    """What a parser has of the suite `name`, or of the tests `only` of it: a Share, or why there is
+    none."""
     own = of_suite(name, states)
     if not own:
         return NOT_MEASURED
@@ -391,6 +415,8 @@ def share(name, judge, states):
             return state
     tests, left_out, right, not_loaded = 0, 0, 0, []
     for id_, wanted in of_suite(name, judge).items():
+        if only is not None and id_ not in only:
+            continue
         if wanted.state != PASSED:
             left_out += 1
             continue
@@ -406,10 +432,49 @@ def share(name, judge, states):
     return Share(right, tests, left_out, not_loaded)
 
 
-def results(parsers, folder, judge):
-    """What each parser has of each suite, by its name. `parsers` gives for a name the name of its
-    file and the head that it must have; one without a file is not measured. A result that is of no
-    parser is refused."""
+def by_file(name, judge, states):
+    """A Share for each file of the suite `name`; none for a parser that was not run."""
+    if not isinstance(share(name, judge, states), Share):
+        return {}
+    files = {}
+    for id_ in of_suite(name, judge):
+        files.setdefault(id_.split("/")[2], set()).add(id_)
+    return {file: share(name, judge, states, ids) for file, ids in files.items()}
+
+
+def part_of(text):
+    """The suite of a row of overview.tsv and the ids of its tests there, None for all of them:
+    `lua`, or `parserfunctions/funcsParserTests/1-17, parserfunctions/stringFunctionTests/1`."""
+    if "/" not in text:
+        return text, None
+    parts = text.split(", ")
+    if len({part.split("/")[0] for part in parts}) != 1:
+        raise Refused(f"{text}: a row has tests of two suites")
+    return parts[0].split("/")[0], {id_ for part in parts for id_ in ids_of(f"official/{part}")}
+
+
+def check_parts(texts, judge, names):
+    """Refuses a test of the suites `names` that MediaWiki passes and that is of no row or of two."""
+    left = {id_ for name in names for id_, one in of_suite(name, judge).items()
+            if one.state == PASSED and not is_load(id_)}
+    seen = set()
+    for text in texts:
+        name, ids = part_of(text)
+        if ids and ids - judge.keys():
+            raise Refused(f"no test is {min(ids - judge.keys())}")
+        mine = {id_ for id_ in of_suite(name, judge) if not is_load(id_)} if ids is None else ids
+        if mine & seen:
+            raise Refused(f"{min(mine & seen)} is of two rows")
+        seen |= mine
+    if left - seen:
+        raise Refused(f"{min(left - seen)} is of no row")
+
+
+def results(parsers, folder, judge, parts=()):
+    """What each parser has of the official tests: of each suite by its name (`suites`), of the tests
+    of each row by what overview.tsv calls them (`parts`), and of each file of a suite (`files`).
+    `parsers` gives for a name the name of its file and the head that it must have; one without a
+    file is not measured. A result that is of no parser is refused."""
     files = {path.name for path in folder.glob("official-*.tsv")} - {f"official-{JUDGE}.tsv"}
     found = {}
     for name, (own, first) in parsers.items():
@@ -417,7 +482,10 @@ def results(parsers, folder, judge):
         states = read((folder / file).read_text(encoding="utf-8"), first, file) \
             if file in files else {}
         files.discard(file)
-        found[name] = {suite: share(suite, judge, states) for suite in pinned()}
+        found[name] = {"suites": {suite: share(suite, judge, states) for suite in pinned()},
+                       "parts": {part: share(suite, judge, states, ids)
+                                 for part in parts for suite, ids in [part_of(part)]},
+                       "files": {suite: by_file(suite, judge, states) for suite in pinned()}}
     if files:
         raise Refused(f"results/{min(files)} is of no parser, or of another version of it")
     return found
@@ -447,7 +515,10 @@ def site_lines():
         line = told.get(name) or told[every[name]["like"]]
         limits = {"expensive": site.get("settings", {}).get("wgExpensiveParserFunctionLimit"),
                   "entities": site.get("entityAccessLimit")}
-        found[name] = {**line, "limits": {key: one for key, one in limits.items() if one}}
+        limits = {key: one for key, one in limits.items() if one}
+        if not site.get("arbitraryAccess", True):
+            limits["arbitraryAccess"] = False
+        found[name] = {**line, "limits": limits}
     return found
 
 
@@ -455,9 +526,9 @@ def keep_judged(answers):
     """Writes what MediaWiki answered."""
     told = lines(answers)
     every = sites()
-    # A wiki that has only another limit tells the same of itself.
+    # A wiki that only allows its pages less tells the same of itself.
     own = [json.dumps(one, ensure_ascii=False) for one in told if "site" in one
-           if not every[one["site"]].get("entityAccessLimit")]
+           if not {"entityAccessLimit", "arbitraryAccess"} & every[one["site"]].keys()]
     (OFFICIAL / "siteinfo.jsonl").write_text("\n".join(own) + "\n", encoding="utf-8")
     why = reasons((OFFICIAL / "left-out.tsv").read_text(encoding="utf-8"))
     states = {}
@@ -506,6 +577,8 @@ def all_cases(folder=None):
     needed = suites(folder or cache())
     framework = "TestFramework.lua"
     shared = needed["scribunto"][1][framework]
+    for suite, files in needed.values():
+        check_all_told(suite, files, not_run())
     return {name: cases(suite, {framework: shared, **files}, driver)
             for name, (suite, files) in needed.items()}
 

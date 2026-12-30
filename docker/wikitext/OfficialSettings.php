@@ -30,6 +30,7 @@ use MediaWiki\MainConfigSchema;
     if (isset($site['items'])) {
         $GLOBALS['wgWBClientSettings']['siteGlobalID'] = "{$site['language']}wiki";
         $GLOBALS['wgWBClientSettings']['entityAccessLimit'] = $site['entityAccessLimit'] ?? PHP_INT_MAX;
+        $GLOBALS['wgWBClientSettings']['allowArbitraryDataAccess'] = $site['arbitraryAccess'] ?? true;
         $GLOBALS['wgWBClientSettings']['useKartographerMaplinkInWikitext'] = true;
     }
 })();

@@ -118,7 +118,7 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs):
             given = {**given, **of_library(library, answers)}
         others.append({"name": one["name"], "says": one["says"], "not_aim": one["not_aim"],
                        "remarks": one.get("remarks", []), "names": names, "probes": given,
-                       **({"suites": one["suites"]} if "suites" in one else {})})
+                       **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
     return [classic(rows, cases, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
             *others]
 

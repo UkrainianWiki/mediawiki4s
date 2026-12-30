@@ -27,7 +27,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `official/suites.json` | the official tests: the commit and the SHA-256 of what is downloaded, the files that are run, how many tests each has | hand |
 | `official/site.json`, `official/wikibase-items.json` | the wikis that they are run on, with their pages, files, settings and items, as MediaWiki's own set-up of them has them | hand |
 | `official/driver.lua` | the module that runs one test of a file | hand |
-| `official/lua-cuts.tsv`, `official/left-out.tsv` | lines of Lua's files that are cut and why; tests that MediaWiki does not pass and why | hand |
+| `official/lua-cuts.tsv`, `official/left-out.tsv`, `official/not-run.tsv` | lines of Lua's files that are cut and why; tests that MediaWiki does not pass and why; files of tests that nobody is asked and why | hand |
 | `official/siteinfo.jsonl`, `results/official-mediawiki.tsv` | what MediaWiki's wikis tell of themselves, and which tests it passes | `official.py judged` |
 | `results/official-{name}-{version}.tsv`, `results/official-mediawiki4s.tsv` | what became of each official test, without its text | `run.py --official`, `official.py ours` |
 | `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `p b`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
@@ -86,7 +86,7 @@ The section "Other parsers" opens with sums in percent, which `summary.py` makes
 - A row or group of which one parser alone was run says so by itself (`alone`). The last cell of a line of `overview.tsv` is for what else is to be known of the row; it stands beside the names and probes that the row holds.
 - Every name of `names.json` has to be in a row, so a new one stops `make.py` until it is put into `overview.tsv`.
 
-- A row with a `suite` has its share of the official tests, for every parser that was asked them, and the row's own cases do not count there. The parsers but MediaWiki's stand by the mean of their shares, the highest first; a suite that a parser cannot run gives 0.
+- A row with a `suite` (a whole suite, `lua`, or some of its tests, `parserfunctions/funcsParserTests/1-17`) has its share of those official tests, for every parser that was asked them, and the row's own cases do not count there. The parsers but MediaWiki's stand by the mean of their shares, the highest first; a suite that a parser cannot run gives 0. Each test of a suite is of exactly one row (`check_parts`).
 
 ### The official tests
 
@@ -96,6 +96,7 @@ Lua's, Scribunto's, Wikibase's and ParserFunctions' own tests, asked of every pa
 - MediaWiki 1.47 judges, in a container, twice. A test that it does not pass is left out for all, and needs its reason in `left-out.tsv`; `judged` refuses one without, and a reason for one that it passes.
 - A parser is told what MediaWiki has: pages, items, limits and what the wiki tells of itself. It is told a file of the wiki as a page `Media:{name}`.
 - A parser that says at the first test that it lacks `#invoke` is asked no more of that suite ("no Lua"). When our adapter fails, the suite is "unknown" and not counted against the parser.
+- A file of tests that is neither in `suites.json` nor in `not-run.tsv` is refused (`check_all_told`), so a new version of a suite cannot bring one that nobody tells of. `OfficialAnswersSpec` runs this too.
 - No name of a parser is in `official.py`.
 
 A new version of a suite or a change in `official/` needs everything again, in this order:

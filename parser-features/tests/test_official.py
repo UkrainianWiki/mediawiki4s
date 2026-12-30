@@ -295,6 +295,59 @@ class Reasons(unittest.TestCase):
                          {"a/b": "x", "a/c/2": "y", "a/c/3": "y", "a/c/4": "y"})
 
 
+class Parts(unittest.TestCase):
+    """The official tests of a row: a suite whole, or some of its tests."""
+
+    def test_a_suite_or_some_of_its_tests(self):
+        self.assertEqual(official.part_of("lua"), ("lua", None))
+        self.assertEqual(official.part_of("a/B/8-9, a/C/1"), (
+            "a", {"official/a/B/8", "official/a/B/9", "official/a/C/1"}))
+
+    def test_of_two_suites_is_refused(self):
+        with self.assertRaisesRegex(Refused, "two suites"):
+            official.part_of("a/B/1, b/B/1")
+
+    def test_each_test_belongs_to_one_row(self):
+        judge = {f"official/a/B/{n}": official.State("", state, "")
+                 for n, state in ((1, "passed"), (2, "passed"), (3, "failed"))}
+        official.check_parts(["a/B/1", "a/B/2"], judge, ["a"])
+        official.check_parts(["a"], judge, ["a"])
+        for parts, why in ((["a/B/1"], "a/B/2 is of no row"), ([], "a/B/1 is of no row"),
+                           (["a/B/1-2", "a/B/2"], "a/B/2 is of two rows"),
+                           (["a", "a/B/2"], "a/B/2 is of two rows"),
+                           (["a", "a/B/9"], "no test is official/a/B/9")):
+            with self.assertRaisesRegex(Refused, why):
+                official.check_parts(parts, judge, ["a"])
+
+
+class NotRun(unittest.TestCase):
+    """Every file of tests is asked, or told with the reason why not."""
+    FILES = {"MadeUpTests.lua": b"", "OtherTests.lua": b"", "TestFramework.lua": b"",
+             "Data.json": b"", "Helper.lua": b"", "X.php": b""}
+
+    def test_a_file_that_nobody_told_of_is_refused(self):
+        with self.assertRaisesRegex(Refused, "made-up/OtherTests.lua is neither run nor"):
+            official.check_all_told(suite(), self.FILES, {})
+        official.check_all_told(suite(), self.FILES, {"made-up/OtherTests.lua": "a"})
+
+    def test_a_reason_is_for_a_file_that_is_there_and_not_run(self):
+        for path in ("made-up/NoneTests.lua", "made-up/MadeUpTests.lua"):
+            with self.assertRaisesRegex(Refused, path):
+                official.check_all_told(suite(), self.FILES, {
+                    "made-up/OtherTests.lua": "a", path: "b"})
+
+    def test_the_files_of_the_other_kinds(self):
+        for kind, name in (("files", "a.lua"), ("parser tests", "a.txt")):
+            one = suite(kind=kind, files={"a": {}})
+            official.check_all_told(one, {name: b"", "sub/c.c": b""}, {})
+            with self.assertRaisesRegex(Refused, "neither run nor"):
+                official.check_all_told(one, {name: b"", f"b{name[1:]}": b""}, {})
+
+    def test_the_reasons_are_of_suites_that_are_there(self):
+        self.assertLessEqual({path.split("/")[0] for path in official.not_run()},
+                             official.pinned().keys())
+
+
 class StateOf(unittest.TestCase):
     def test_what_became_of_an_answer(self):
         case = official.cases(suite(), TESTS, "the driver", SITES)[1]
@@ -316,6 +369,16 @@ class Share(unittest.TestCase):
     def test_only_what_mediawiki_passes_counts(self):
         share = official.share("s", self.MEDIAWIKI, self.states("passed", "failed", "slow", "passed"))
         self.assertEqual(share, official.Share(passed=2, of=4, left_out=1, not_loaded=[]))
+
+    def test_a_part_and_each_file_have_shares_of_their_own(self):
+        states = self.states("passed", "failed", "slow", "passed")
+        some = official.share("s", self.MEDIAWIKI, states, {"official/s/F/1", "official/s/F/3"})
+        self.assertEqual(some, official.Share(passed=1, of=2, left_out=0, not_loaded=[]))
+        judge = {**self.MEDIAWIKI, "official/s/G/1": official.State("h", "passed", "")}
+        own = {**states, "official/s/G/1": official.State("h", "passed", "")}
+        self.assertEqual({file: one[:2] for file, one in official.by_file("s", judge, own).items()},
+                         {"F": (2, 4), "G": (1, 1)})
+        self.assertEqual(official.by_file("s", judge, {}), {})
 
     def test_a_file_that_did_not_load_is_named(self):
         share = official.share("s", self.MEDIAWIKI, self.states(*["failed"] * 4, load="failed"))

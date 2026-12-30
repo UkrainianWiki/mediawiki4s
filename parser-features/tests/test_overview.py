@@ -533,7 +533,7 @@ class OfficialTests(unittest.TestCase):
     ROW = row("libraries", [A])._replace(suite="scribunto")
 
     def cell(self, found, names=None):
-        one = {**parser("P", names or {A: "yes"}), "suites": {"scribunto": found}}
+        one = {**parser("P", names or {A: "yes"}), "parts": {"scribunto": found}}
         return overview.cell_of(self.ROW, one, {A})
 
     def test_the_share_stands_in_the_place_of_our_count(self):
@@ -557,7 +557,7 @@ class OfficialTests(unittest.TestCase):
 
     def test_a_remark_stands_beside_a_share(self):
         one = {**parser("P", remarks=[{"rows": ["libraries"], "note": "a"}]),
-               "suites": {"scribunto": share(7, 9)}}
+               "parts": {"scribunto": share(7, 9)}}
         self.assertEqual(overview.cell_of(self.ROW, one, {A})["remark"], "a")
 
     def test_who_was_not_to_be_asked_keeps_its_cell(self):
@@ -572,17 +572,55 @@ class OfficialTests(unittest.TestCase):
         made = overview.made([self.ROW], [parser("P", {A: "yes"})], {A})
         self.assertEqual(overview.holds(made[0]), "- **libraries**: the official tests of Scribunto; "
                          "for Parsoid `a`.")
+        some = self.ROW._replace(suite="scribunto/A/1-17, scribunto/B/2")
+        made = overview.made([some], [parser("P", {A: "yes"})], {A})
+        self.assertEqual(overview.holds(made[0]), "- **libraries**: of the official tests of "
+                         "Scribunto A 1-17, B 2; for Parsoid `a`.")
+
+    def test_a_row_goes_by_its_own_tests_alone(self):
+        some = self.ROW._replace(suite="scribunto/A/1-17")
+        one = {**parser("P", {A: "yes"}), "suites": {"scribunto": share(1, 100)},
+               "parts": {"scribunto/A/1-17": share(17, 17)}}
+        self.assertEqual(overview.words(overview.cell_of(some, one, {A})), "tests 100 %")
+
+    def test_who_passed_or_failed_official_tests_was_run(self):
+        def cells(**some):
+            return [{"cells": {"Classic": {"state": "yes", "from": overview.RUN}, **some}}]
+        tested = self.cell(share(0, 9))
+        self.assertEqual(overview.alone(cells(P=tested)), "")
+        for found in ("no Lua", "not measured"):
+            self.assertEqual(overview.alone(cells(P=self.cell(found))), " (only Classic was run)")
 
     def test_the_table_of_the_suites(self):
         suites = [official.Suite("scribunto", "1", "", "", "", "modules",
                                  "https://example.org/s", {})]
         parsers = [{"name": "P", "suites": {"scribunto": share(93, 100, ["Site"])}},
                    {"name": "Q", "suites": {"scribunto": "no Lua"}}, {"name": "Parsoid"}]
-        table = overview.official_table(suites, {"scribunto": "libraries"}, parsers)
-        self.assertEqual(table.splitlines()[0], "| Tests | Row | How many | Left out | P | Q |")
+        table = overview.official_table(suites, {"scribunto": ["libraries", "dates"]}, parsers)
+        self.assertEqual(table.splitlines()[0], "| Tests | Rows | How many | Left out | P | Q |")
         self.assertEqual(table.splitlines()[2],
-                         "| [Scribunto](https://example.org/s) | libraries | 100 | 1 | 93 %, 93 of 100; "
+                         "| [Scribunto](https://example.org/s) | libraries, dates | 100 | 1 | 93 %, 93 of 100; "
                          "not loaded: Site | runs no Lua |")
+
+
+    def test_the_libraries_stand_by_their_numbers_of_tests(self):
+        parsers = [{"name": "P", "files": {"scribunto": {
+            "SiteLibrary": share(0, 29, ["SiteLibrary"]), "Common": share(80, 87),
+            "UriLibrary": share(8, 280)}}},
+            {"name": "Q", "files": {"scribunto": {}}}, {"name": "Parsoid"}]
+        text = overview.libraries_table(parsers)
+        self.assertEqual(text.splitlines()[0], "| Library | How many | P |")
+        self.assertEqual(text.splitlines()[2:], [
+            "| `mw.uri` | 280, 71 % of all | 3 %, 8 |",
+            "| the frame, `require` and the rest | 87, 22 % of all | 92 %, 80 |",
+            "| `mw.site` | 29, 7 % of all | not loaded |"])
+
+    def test_the_way_to_the_order_is_told_with_the_sizes_of_the_suites(self):
+        parsers = [{"name": "P", "suites": {"lua": share(1, 12), "scribunto": share(9, 923)}}]
+        said = overview.order_of_columns(parsers)
+        self.assertIn("plain mean of these 2 percentages", said)
+        self.assertIn("counts 0", said)
+        self.assertIn("Lua 5.1's 12 tests weigh as much as Scribunto's 923", said)
 
 
 class Pictures(unittest.TestCase):

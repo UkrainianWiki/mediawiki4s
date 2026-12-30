@@ -95,6 +95,10 @@
    }
   }
  },
+ "wikibase-closed": {
+  "like": "wikibase",
+  "arbitraryAccess": false
+ },
  "parserfunctions-melbourne": {
   "like": "parserfunctions",
   "options": {

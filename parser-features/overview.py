@@ -26,8 +26,8 @@ KINDS = ("tag", "call", "switch", "cases")
 FAMILIES = "Families of wikis"
 
 # A row of overview.tsv: `names` are pairs of a kind and a name, `probes` is the beginning of the ids
-# of its probes or nothing, `suite` the official tests that speak for the row in the place of them,
-# or nothing, `note` what a reader has to know of the row.
+# of its probes or nothing, `suite` the official tests that speak for the row in the place of them
+# (a suite, or some of its tests, see `official.part_of`), or nothing, `note` what a reader has to know of the row.
 Row = collections.namedtuple("Row", "group name names probes suite note")
 
 
@@ -265,8 +265,8 @@ def cell_of(row, parser, judged):
     said = next((entry for entry in parser["says"] if entry["row"] == row.name), None)
     aim = next((one for one in parser["not_aim"] if row.name in one["rows"]), None)
     remark = next((one["note"] for one in parser["remarks"] if row.name in one["rows"]), None)
-    if row.suite and "suites" in parser:
-        return of_tests(parser["suites"][row.suite], {
+    if row.suite and "parts" in parser:
+        return of_tests(parser["parts"][row.suite], {
             **behind, **({"remark": remark} if remark else {})})
     found = {**behind,
              **({"says": said["answer"]} if said else {}),
@@ -342,8 +342,8 @@ HOW_TO_READ = "\n".join([
     "- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is "
     "unknown and counts as not there. **unknown**: not run, and we found no word of it.",
     "- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. [The "
-    "others](#what-the-parsers-were-told) stand by their shares of [official "
-    "tests](#the-official-tests), which mediawiki4s was built with.",
+    "others](#what-the-parsers-were-told) stand by the mean of their shares of [four suites of "
+    "official tests](#the-official-tests), which mediawiki4s was built with.",
     "- mediawiki4s's authors write this page and chose the names and cases where there are no "
     "official tests. A group's name leads to its rows and [their "
     "counts](#the-rows-and-their-counts).",
@@ -407,6 +407,48 @@ SUITES = {"lua": "Lua 5.1", "scribunto": "Scribunto", "wikibase": "Wikibase",
           "parserfunctions": "ParserFunctions"}
 
 
+def order_of_columns(parsers):
+    """How the parsers' order is made, with what each suite weighs in it."""
+    asked = [parser for parser in parsers if "suites" in parser]
+    of = {}
+    for parser in asked:
+        of.update({suite: share.of for suite, share in parser["suites"].items()
+                   if isinstance(share, official.Share)})
+    least, most = min(of, key=of.get), max(of, key=of.get)
+    return (f"**The order of the parsers**, here and in every table, is the plain mean of these "
+            f"{len(of)} percentages. A suite that a parser cannot run counts 0. Every suite weighs "
+            f"the same, whatever its size: {SUITES[least]}'s {of[least]} tests weigh as much as "
+            f"{SUITES[most]}'s {of[most]}.")
+
+
+# Files of Scribunto's tests whose names are not those of a library `mw.…`.
+LIBRARIES = {"Common": "the frame, `require` and the rest", "LibraryUtil": "`libraryUtil`"}
+
+
+def libraries_table(parsers):
+    """What each parser that runs Lua has of each library of Scribunto, the one with the most tests
+    first."""
+    asked = {parser["name"]: parser["files"]["scribunto"] for parser in parsers
+             if parser.get("files", {}).get("scribunto")}
+    of = {file: share.of for file, share in next(iter(asked.values())).items() if share.of}
+    every = sum(of.values())
+
+    def name(file):
+        return LIBRARIES.get(file) or f"`mw.{file.removesuffix('Library').lower()}`"
+
+    def told(share):
+        return "not loaded" if share.not_loaded else \
+            f"{percent(share.passed / share.of)}, {share.passed}"
+    return table(["Library", "How many", *asked], [
+        [name(file), f"{of[file]}, {percent(of[file] / every)} of all",
+         *(told(files[file]) for files in asked.values())]
+        for file in sorted(of, key=lambda file: (-of[file], file))])
+
+
+def folded(title, *parts):
+    return "\n\n".join([f"<details>\n<summary>{title}</summary>", *parts, "</details>"])
+
+
 def official_table(suites, rows, parsers):
     """The suites, and what each parser that was asked has of each. `rows` are the names of the rows
     that they speak for, by the suites."""
@@ -423,21 +465,34 @@ def official_table(suites, rows, parsers):
     def line(suite):
         found = [parser["suites"][suite.name] for parser in asked]
         some = next(one for one in found if isinstance(one, official.Share))
-        return [f"[{SUITES[suite.name]}]({suite.about})", rows[suite.name], str(some.of),
+        return [f"[{SUITES[suite.name]}]({suite.about})", ", ".join(rows[suite.name]), str(some.of),
                 str(some.left_out), *map(told, found)]
-    return table(["Tests", "Row", "How many", "Left out", *(one["name"] for one in asked)],
+    return table(["Tests", "Rows", "How many", "Left out", *(one["name"] for one in asked)],
                  map(line, suites))
 
 
-def official_section(suites, rows, parsers, reasons):
-    """`reasons` are pairs of tests and why they are left out."""
+def official_section(suites, rows, parsers, reasons, not_run):
+    """`reasons` are pairs of tests and why they are left out, `not_run` those of files by their
+    paths."""
+    of_suites = {}
+    for row in rows:
+        if row.suite:
+            of_suites.setdefault(official.part_of(row.suite)[0], []).append(row.name)
+
     def names(tests):
-        return re.sub(r"^official/[^/]+/", "", tests).replace("/", " ")
+        _, suite, file, *numbers = tests.split("/")
+        return f"{SUITES[suite]}, `{file}`" + (f" {numbers[0]}" if numbers else "")
+
+    def path(file):
+        suite, name = file.split("/")
+        return f"{SUITES[suite]}, `{name}`"
     return [
         "Lua's authors and MediaWiki's developers wrote these tests, for their own programs. We "
         "took them as they are, each at one commit, and ask every parser the same pages: those that "
         "MediaWiki 1.47 passes in our container, and no others.",
-        official_table(suites, {row.suite: row.name for row in rows if row.suite}, parsers),
+        official_table(suites, of_suites, parsers),
+        order_of_columns(parsers),
+        folded("Scribunto's tests by library", libraries_table(parsers)),
         "\n".join([
             "- **mediawiki4s was built with these tests at hand**, and mended where it failed them. "
             "Whether another parser's authors used them is not known. So its share says more of "
@@ -449,11 +504,15 @@ def official_section(suites, rows, parsers, reasons):
             "they begin is lacking; all their tests count as not passed.",
             "- The tests ask for some things that Wikimedia's wikis have switched off, such as "
             "`setfenv` in modules and `{{#len:}}`.",
-            "- **Left out**, since MediaWiki does not pass them here: "
-            + "; ".join(f"{names(tests)}: {reason}" for tests, reason in reasons)
-            + ". Lines of Lua's files that no wiki could run are "
-              "[cut](../parser-features/official/lua-cuts.tsv), for all parsers alike.",
-            "- [How they are run](../parser-features/README.md#the-official-tests)."])]
+            "- Lines of Lua's files that no wiki could run are "
+            "[cut](../parser-features/official/lua-cuts.tsv), for all parsers alike.",
+            "- [How they are run](../parser-features/README.md#the-official-tests)."]),
+        folded("Tests that are left out, and files that are not run", "\n".join([
+            "- **Left out**, for all parsers, since MediaWiki does not pass them here:",
+            *(f"  - {names(tests)}: {reason}." for tests, reason in reasons),
+            "- **Not run**, for all parsers:",
+            *(f"  - {path(file)}: {reason}." for file, reason in not_run.items()),
+            "  - What the suites test in PHP, which no page can ask."]))]
 
 
 def words(cell):
@@ -560,7 +619,8 @@ def by_group(found):
 
 def alone(rows):
     """What to say of rows of which one parser alone was run."""
-    ran = {name for one in rows for name, cell in one["cells"].items() if cell.get("from") == RUN}
+    ran = {name for one in rows for name, cell in one["cells"].items()
+           if cell.get("from") == RUN or "tests" in cell}
     return f" (only {ran.pop()} was run)" if len(ran) == 1 else ""
 
 
@@ -595,6 +655,15 @@ def groups_table(groups):
         for one in groups])
 
 
+def tests_of(suite):
+    """The official tests of a row in words."""
+    name, ids = official.part_of(suite)
+    if ids is None:
+        return f"the official tests of {SUITES[name]}"
+    some = [part.removeprefix(f"{name}/").replace("/", " ") for part in suite.split(", ")]
+    return f"of the official tests of {SUITES[name]} {', '.join(some)}"
+
+
 def holds(one):
     """The names and probes behind a row, and what is to be known of it."""
     names = [f"`<{name}>`" if kind == "tag" else escaped(name) if kind == "cases" else code(name)
@@ -605,7 +674,7 @@ def holds(one):
     parts = [between.join(names), f"probes {', '.join(probes)}" if probes else ""]
     text = "; ".join(filter(None, parts))
     if one.get("suite"):
-        text = f"the official tests of {SUITES[one['suite']]}; for Parsoid {text}"
+        text = f"{tests_of(one['suite'])}; for Parsoid {text}"
     note = f"{one['note'][:1].upper()}{one['note'][1:]}." if one["note"] else ""
     text = " ".join(filter(None, [f"{text}." if text else "", note]))
     return f"- **{one['row']}**: {text}" if text else None

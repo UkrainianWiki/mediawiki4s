@@ -170,6 +170,16 @@
     "tests": 1,
     "site": "wikibase-20",
     "title": "WikibaseClientDataAccessTest"
+   },
+   "WikibaseLibraryNoArbitraryAccess": {
+    "tests": 6,
+    "site": "wikibase-closed",
+    "title": "WikibaseClientDataAccessTest"
+   },
+   "WikibaseStats": {
+    "tests": 1,
+    "site": "wikibase",
+    "title": "WikibaseClientDataAccessTest"
    }
   }
  },

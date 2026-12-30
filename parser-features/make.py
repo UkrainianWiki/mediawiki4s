@@ -644,9 +644,11 @@ def with_official(parsers):
     for path in OTHER_PARSERS.glob("*/parser.json"):
         about = json.loads(path.read_text(encoding="utf-8"))
         files[about["name"]] = f"{path.parent.name}-{about['version']}", official_head(path.parent)
-    found = official.results(files, RESULTS, official.judge_states())
-    return columns.by_tests([{**one, "suites": found.get(one["name"], dict.fromkeys(
-        official.pinned(), NOT_MEASURED))} for one in parsers])
+    judge = official.judge_states()
+    parts = [row.suite for row in overview.rows() if row.suite]
+    official.check_parts(parts, judge, official.pinned())
+    found = official.results(files, RESULTS, judge, parts)
+    return columns.by_tests([{**one, **found[one["name"]]} for one in parsers])
 
 
 def documents():
@@ -732,7 +734,7 @@ def documents():
                 for (kind, name), used in count["names"].items()]}
                 for wiki, count in counts.items()},
             "parsers": [{key: value for key, value in parser.items()
-                         if key not in ("cells", "suites")} for parser in parsers],
+                         if key not in ("cells", "suites", "parts", "files")} for parser in parsers],
             "official": {parser["name"]: {
                 suite: share if isinstance(share, str) else share._asdict()
                 for suite, share in parser["suites"].items()} for parser in parsers},
@@ -747,7 +749,8 @@ def documents():
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(
                                         official.pinned().values(), overview.rows(),
-                                        compared_parsers, official.table_of_reasons())],
+                                        compared_parsers, official.table_of_reasons(),
+                                        official.not_run())],
                                    overview.probes_section(asked_probes, compared_parsers)),
         "parser-features.json": one_a_line(told),
         **overview.pictures(),

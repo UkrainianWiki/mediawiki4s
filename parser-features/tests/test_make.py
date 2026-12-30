@@ -469,9 +469,25 @@ class Documents(unittest.TestCase):
         told = json.loads(made["parser-features.json"])["official"]
         self.assertEqual(page.count(f"| Left out | {' | '.join(told)} |"), 1)
         self.assertEqual({len(suites) for suites in told.values()}, {4})
-        # Each suite has a row, and each row at most one suite.
-        self.assertEqual(sorted(row.suite for row in make.overview.rows() if row.suite),
-                         sorted(make.official.pinned()))
+        # Each test is of one row, and each suite in the order once.
+        make.official.check_parts([row.suite for row in make.overview.rows() if row.suite],
+                                  make.official.judge_states(), make.official.pinned())
+        # What is left out and what is not run is told line by line, with its reason.
+        for tests, reason in make.official.table_of_reasons():
+            self.assertRegex(page, rf"(?m)^  - .*: {re.escape(reason)}\.$")
+        for path, reason in make.official.not_run().items():
+            self.assertIn(f"`{path.split('/')[1]}`: {reason}.", page)
+
+    def test_a_row_of_times_does_not_speak_for_conditions(self):
+        rows = {row.name: row.suite for row in make.overview.rows()}
+        self.assertEqual({name: len(make.official.part_of(rows[name])[1]) for name in (
+            "conditions and calculation", "dates", "text functions")},
+            {"conditions and calculation": 18, "dates": 17, "text functions": 8})
+
+    def test_mediawiki4s_has_remarks_as_the_others(self):
+        page = make.documents()["parser-features.md"]
+        self.assertRegex(page, r"(?m)^- \*\*mediawiki4s\*\*, Scribunto's libraries: .*`mw\.site`")
+        self.assertRegex(page, r"(?m)^- \*\*mediawiki4s\*\*, items in modules: ")
 
     def test_every_link_within_the_page_leads_to_a_heading(self):
         page = make.documents()["parser-features.md"]
