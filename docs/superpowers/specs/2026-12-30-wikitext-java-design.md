@@ -110,6 +110,8 @@ Then it is the owner's decision. Both can hold: the parser under Apache-2.0, eve
 
 Each is a pull request. They come after the small functions; rendering after the formulas, so that its interface is made once.
 
+**Later, not in these three:** tables and lists as in Scala, and named fields: `call.to(Site.class)` reads a record class by its components, with the same `FieldReader`s as [in Scala](2026-12-30-wikitext-named-fields-design.md).
+
 ## Left to the builder
 
 Names of the records of `Node`; whether `Page` keeps the Scala document or its own lists (the first, unless a measurement speaks against it); how the README is split between the two modules.
