@@ -1,19 +1,19 @@
 kind	name	note
 call	invoke	Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page.
-call	basepagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	basepagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	fullpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	fullpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	pagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	pagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	rootpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	rootpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	subjectpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	subjectpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	subpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	subpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	talkpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
-call	talkpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do.
+call	basepagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	basepagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	fullpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	fullpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	pagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	pagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	rootpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	rootpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	subjectpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	subjectpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	subpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	subpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	talkpagename	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
+call	talkpagenamee	A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do.
 switch	nomediaviewercarousel	MediaWiki's image has its extension, MultimediaViewer, but it was not loaded: it puts attributes on every picture of a page.
 switch	archivedtalk	MediaWiki's image has its extension, DiscussionTools, but it was not loaded: it needs VisualEditor, Linter and tables of its own.
 switch	notalk	As `archivedtalk`.
@@ -32,6 +32,6 @@ parsoid tag	imagemap	Another name of the map, `shape` written out, and an error 
 parsoid tag	indicator	An error has its language and direction with it.
 parsoid tag	categorytree	An empty paragraph where the classic page has nothing.
 tag	mapframe	An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told.
-tag	indicator	MediaWiki leaves marks of its own around a heading in an indicator, and in the place of a contents box, which nobody sees. We finish the heading and leave no mark.
-tag	maplink	An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which we do not.
-library	mw.wikibase	A statement whose own datatype is not that of its property: we believe the statement, Wikibase asks the property.
+tag	indicator	MediaWiki leaves marks of its own around a heading in an indicator, and in the place of a contents box, which nobody sees. mediawiki4s finishes the heading and leaves no mark.
+tag	maplink	An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which mediawiki4s does not.
+library	mw.wikibase	A statement whose own datatype is not that of its property: mediawiki4s believes the statement, Wikibase asks the property.

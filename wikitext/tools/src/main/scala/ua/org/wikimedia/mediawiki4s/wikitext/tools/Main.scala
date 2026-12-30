@@ -13,8 +13,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
 /** `answers {folder}`: writes our answers beside MediaWiki's, in `answers` of the folder
   * `parser-features`: `ours.jsonl` to the cases for names, `ours-languages.jsonl` to those for
   * languages, `saved.jsonl`, what the saved pages of our modules' tests tell of a name, and
-  * `saved-others.jsonl`, how many of them tell of none, and `saved-pages.jsonl`, which pages with
-  * an expanded text tell of which name.
+  * `saved-others.jsonl`, how many of them tell of none, `saved-pages.jsonl`, which pages with an
+  * expanded text tell of which name, and `ours-probes.jsonl` to the probes of the short table.
   *
   * `count {folder of dumps} {siteinfo} {out}`: writes which names of its markup a wiki uses
   * ([[MarkupCount]]), from the folder `{wiki}/{date}` of a run, whose `dumpstatus.json` tells the
@@ -80,8 +80,21 @@ object Main:
       "saved-pages.jsonl" -> saved
         .filter(one => ExpandedText.contains(one.others.from))
         .flatMap(_.pages)
-        .map(page => ujson.write(page.toJson))
+        .map(page => ujson.write(page.toJson)),
+      "ours-probes.jsonl" -> toProbes(folder, words)
     )
+
+  /** Each probe is asked on the wiki of its language, of which MediaWiki answered the cases too. */
+  private def toProbes(folder: Path, words: MarkupWords): Vector[String] =
+    val probes = linesOf(folder.resolve("cases/probes.jsonl")).map(ujson.read(_))
+    val ofLanguage = probes
+      .map(_("language").str)
+      .distinct
+      .map: language =>
+        val file = folder.resolve(Answered).resolve(Languages).resolve(s"$language.jsonl")
+        language -> OurAnswers(Answers.read(linesOf(file).take(1).iterator), words)
+    val ours = ofLanguage.toMap
+    probes.map(probe => ujson.write(ours(probe("language").str).ofProbe(probe)))
 
   private def inLanguage(file: Path, words: MarkupWords): Vector[String] =
     val language = file.getFileName.toString.stripSuffix(".jsonl")
@@ -89,9 +102,12 @@ object Main:
       ujson.write(ujson.Obj.from(("language" -> ujson.Str(language)) +: answer.value.toVector))
 
   private def answersTo(file: Path, words: MarkupWords): Vector[ujson.Obj] =
-    val lines = Files.readAllLines(file).asScala.toVector
+    val lines = linesOf(file)
     val ours = OurAnswers(Answers.read(lines.take(1).iterator), words)
     lines.drop(1).map(line => ours.of(ujson.read(line)))
+
+  private def linesOf(file: Path): Vector[String] =
+    Files.readAllLines(file).asScala.toVector
 
   private def filesIn(folder: Path): Vector[Path] =
     Using.resource(Files.list(folder))(_.iterator.asScala.toVector.sorted)
