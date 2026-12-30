@@ -1,12 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.ui
 
-import java.net.{InetAddress, InetSocketAddress}
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.{CompletableFuture, ExecutorService, TimeUnit}
+import java.util.concurrent.{CompletableFuture, TimeUnit}
 
 import scala.concurrent.duration.FiniteDuration
 
-import com.sun.net.httpserver.{HttpExchange, HttpServer}
 import sttp.model.Uri
 import ua.org.wikimedia.mediawiki4s.session.OAuth2Answer
 
@@ -15,20 +13,17 @@ import ua.org.wikimedia.mediawiki4s.session.OAuth2Answer
   * so cannot carry the token that [[Server]] asks of every request. It answers only a GET of its
   * one path; whose answer it is the authorisation's state tells.
   */
-final class RedirectListener private (
-    http: HttpServer,
-    executor: ExecutorService,
-    path: String
-):
+final class RedirectListener private (path: String):
   import RedirectListener.*
 
   private val reader = CompletableFuture[Map[String, String] => OAuth2Answer]()
   private val answer = CompletableFuture[Option[OAuth2Answer]]()
   private val taken = AtomicBoolean(false)
+  private val http = Loopback.start(Loopback.Idle)(_ => handle)
 
   /** The address to have the wiki send the browser to. */
   val redirect: Uri =
-    Uri.unsafeParse(s"http://$Loopback:${http.getAddress.getPort.toString}$path")
+    Uri.unsafeParse(s"http://${Loopback.Host}:${http.port.toString}$path")
 
   /** Waits for the redirect that `read` takes for ours, answering every other one 400: its code or
     * its refusal, once, or none when nobody came in `patience` or the listener was closed.
@@ -45,26 +40,19 @@ final class RedirectListener private (
   def close(): Unit =
     answer.complete(None)
     reader.complete(_ => OAuth2Answer.NotOurs)
-    http.stop(0)
-    executor.shutdown()
+    http.stop()
 
-  private def handle(exchange: HttpExchange): Unit =
-    val found =
-      try
-        val (response, said) = respond(exchange)
-        Server.send(exchange, response)
-        said
-      finally exchange.close()
+  private def handle(exchange: Loopback.Exchange): Unit =
+    val (response, found) = respond(exchange)
+    exchange.send(response)
     // Only once the page is sent: whoever waits closes the listener.
     if found.nonEmpty then answer.complete(found): Unit
 
-  private def respond(exchange: HttpExchange): (Response, Option[OAuth2Answer]) =
-    if exchange.getRequestURI.getRawPath != path then
-      Response.refused(NotFound, "not found") -> None
-    else if exchange.getRequestMethod != Method.Get.wire then
-      Response.notAllowed(Method.Get) -> None
+  private def respond(exchange: Loopback.Exchange): (Response, Option[OAuth2Answer]) =
+    if exchange.rawPath != path then Response.refused(NotFound, "not found") -> None
+    else if exchange.method != Method.Get.wire then Response.notAllowed(Method.Get) -> None
     else
-      parameters(Option(exchange.getRequestURI.getRawQuery).getOrElse("")).map(reader.join()) match
+      parameters(exchange.rawQuery.getOrElse("")).map(reader.join()) match
         case Right(code: OAuth2Answer.Code) if first() =>
           page("Signed in", "The bot has the wiki's answer. Go back to it.") -> Some(code)
         case Right(refused: OAuth2Answer.Refused) if first() =>
@@ -77,23 +65,12 @@ final class RedirectListener private (
 
 object RedirectListener:
 
-  private val Loopback = "127.0.0.1"
-  private val AnyPort = 0
-  private val DefaultBacklog = 0
   private val Ok = 200
   private val BadRequest = 400
   private val NotFound = 404
 
   /** Listens at `/{path}` on a port the system picks. */
-  def open(path: String): RedirectListener =
-    val at = InetSocketAddress(InetAddress.getByName(Loopback), AnyPort)
-    val http = HttpServer.create(at, DefaultBacklog)
-    val executor = Server.requestThreads()
-    val listener = new RedirectListener(http, executor, s"/$path")
-    http.createContext("/", exchange => listener.handle(exchange))
-    http.setExecutor(executor)
-    http.start()
-    listener
+  def open(path: String): RedirectListener = new RedirectListener(s"/$path")
 
   /** A query's parameters decoded, the first of a name that comes twice. */
   private def parameters(query: String): Either[String, Map[String, String]] =

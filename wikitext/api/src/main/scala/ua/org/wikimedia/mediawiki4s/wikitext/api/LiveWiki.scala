@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
@@ -43,13 +44,14 @@ final class LiveWiki private (
       messages(),
       ZoneId.of(info.general.timezone),
       Some(info.interwikiMap),
-      Some(wiki.site.specialPages)
+      Some(wiki.site.specialPages),
+      ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid)
     )
 
   lazy val rules: PageRules =
     PageRules(
       wiki.site.linkRules,
-      ReferenceRules.ofWikimedia(wiki.site.info.general.wikiid),
+      ReferenceRules.Wikimedia,
       wiki.site.fileRules,
       StyleRules.Wikimedia,
       MapsOfWikis.of(
@@ -69,9 +71,10 @@ final class LiveWiki private (
     */
   lazy val scripting: LuaModules =
     val info = wiki.site.info
+    val modules = LuaModules().naming(AllLanguageNames)
     if info.extensions.exists(_.name.contains(WikibaseClient)) then
-      LuaModules().having(Wikidata(entities, WikidataSettings.wikimedia(info.general.wikiid)))
-    else LuaModules().without(Set(WikibaseLibrary))
+      modules.having(Wikidata(entities, WikidataSettings.wikimedia(info.general.wikiid)))
+    else modules.without(Set(WikibaseLibrary))
 
   private def messages(): Map[String, String] =
     val found = for

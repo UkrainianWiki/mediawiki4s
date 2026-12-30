@@ -26,8 +26,9 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
   catches it. Labels, pages of an item, their badges, looking for a referenced entity and whether there is an item do not count, as in Wikibase. `{{#property:}}` or
   `{{#statements:}}` of one more shows Wikibase's error in its place.
 - **A merged item** is read where it was merged into, one step only: of an item merged into a merged one there is nothing. The page uses both.
-- **Languages with several scripts** (Chinese, Serbian, Kazakh): MediaWiki makes a label in one script of that in another. Here such a call stays as it is
-  written with the problem `NoLanguage`; a label that is there in the very language asked is given.
+- **Languages written in several ways** (Chinese, Serbian, Crimean Tatar and 12 more): a wiki in the language itself takes a label in any of them as it is, in MediaWiki's order
+  (`TermLanguages`). Where MediaWiki changes the letters, for one way that is asked for (`zh-hans` from `zh-hant`) and for `sh` and `tly`, the call stays as it is
+  written with the problem `NoLanguage`.
 - By a code that MediaWiki has replaced (`be-x-old`, `simple`) no label is found, not even one that an entity has under it, as there.
 - **The order of properties** is that of the wiki's page `MediaWiki:Wikibase-SortedProperties`. Without it Wikimedia's wikis take Wikidata's page. That is
   not asked for here: the order is `nil`, with the problem `MessageNotKnown`.
@@ -41,6 +42,9 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 - **A type that is not known here** (lexemes, forms, senses, entity schemas) leaves the call as it is written with the problem `NoValueType`, which names it.
 - **Dates** are written without their calendar, as there: a Julian date looks as a Gregorian one. A year of our era of one or two digits is told by the message
   `wikibase-time-precision-CE`, whose Ukrainian text in Wikibase 1.47 says "до н. е." (before our era). That is a mistake of the translation, and it is copied.
+- **Dates and numbers are written in every language that MediaWiki knows.** Wikibase takes of a language's format of a date the letters for the day and the month alone, so
+  a day is `8 1 2001` in Japanese, and writes the year with the digits 0 to 9 where the day has the language's own. It is compared with the answers of wikis in seven
+  languages, 63 pages each (`WikidataLanguagesSpec`), with no difference.
 - **Numbers** are in the wiki's language, unless they would lose digits by it: then they are as the item has them, as there.
 - **Margins** of quantities are exact, as PHP with `bcmath` has them, which Wikimedia's wikis run.
 - **Places on Earth** are a `<maplink>` in the form with links where `WikidataSettings.hasMaps` says so, as on Wikimedia's wikis. The renderer shows it

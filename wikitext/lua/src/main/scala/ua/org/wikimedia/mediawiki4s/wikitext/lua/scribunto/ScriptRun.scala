@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaError, LuaString, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Chunk, Machine, Meter}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaExtension, LuaLimits}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LanguageNaming, LuaExtension, LuaLimits}
 
 import ScriptRun.*
 
@@ -23,6 +23,7 @@ private[lua] final class ScriptRun(
     limits: LuaLimits,
     absent: Set[String],
     extensions: Vector[LuaExtension],
+    naming: LanguageNaming,
     read: (String, String) => Either[LuaError, Chunk]
 ) extends Scripts:
 
@@ -60,7 +61,7 @@ private[lua] final class ScriptRun(
       meter.check()
       val machine = Machine(meter)
       Libraries.open(machine, () => page.now)
-      val made = (machine, Host(page, machine, pages, absent, libraries))
+      val made = (machine, Host(page, machine, pages, absent, naming, libraries))
       running = Some(made)
       made
 

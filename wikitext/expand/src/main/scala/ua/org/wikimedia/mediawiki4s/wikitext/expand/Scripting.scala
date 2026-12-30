@@ -25,6 +25,10 @@ trait Scripting:
     */
   private[mediawiki4s] def begin(page: ScriptPage): Scripts
 
+  /** What `{{#language:code|language}}` gives: the name of a language in another, or in itself.
+    */
+  private[mediawiki4s] def languageName(code: String, language: Option[String]): String
+
   /** Runs `expand`, the expansion of a page, where there is room for calls in one another. */
   private[mediawiki4s] def expanding[A](expand: => A): A
 
@@ -36,6 +40,8 @@ object Scripting:
     private[mediawiki4s] def variables: Set[String] = Set.empty
     private[mediawiki4s] def begin(page: ScriptPage): Scripts =
       throw Unsupported(Kind.NoFunction(Functions.Invoke))
+    private[mediawiki4s] def languageName(code: String, language: Option[String]): String =
+      throw Unsupported(Kind.NoFunction("language"))
     private[mediawiki4s] def expanding[A](expand: => A): A = expand
 
 /** Runs the modules of one page. */
@@ -174,7 +180,7 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
 
   /** What `code`, a language's, decides; one that is not here is a [[Problem.Kind.NoLanguage]]. */
   def language(code: String): ScriptLanguage =
-    ScriptLanguage(run, LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code))))
+    ScriptLanguage(run, run.rulesOf(code))
 
   /** `text` with a capital or a small letter first, as the language `code` has them. */
   def capitalised(text: String, code: String): String = FirstLetter.capitalised(text, code)
@@ -198,10 +204,9 @@ private[mediawiki4s] enum TimeFault:
 
 /** Numbers, words and times in one language. */
 private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules: LanguageRules):
+  import ScriptLanguage.*
 
-  private lazy val numbers =
-    if rules.code == run.site.general.lang then run.numbersOf(rules)
-    else Numbers(rules, None, Notices.English("formatnum-nan"))
+  private lazy val numbers = run.numbersOf(rules)
 
   /** The number `text` in groups, or without them. */
   def number(text: String, isGrouped: Boolean): String =
@@ -210,29 +215,47 @@ private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules
   /** What [[number]] was before. */
   def read(text: String): String = numbers.read(text)
 
-  /** The one of `forms` for `number`. */
-  def plural(number: String, forms: Seq[String]): String = Words.formFor(number, forms, rules)
+  /** The one of `forms` for `number`, a text as PHP writes numbers, and whether it is a whole one
+    * there.
+    */
+  def plural(number: String, isWhole: Boolean, forms: Seq[String]): String =
+    Words.formFor(PluralRules.Count(number, isWhole), forms, rules)
 
   /** `word` in the case `name`. */
   def inCase(word: String, name: String): String =
-    if name == "@metadata" then throw Unsupported(Kind.NoLuaFunction("mw.language:convertGrammar"))
-    rules.inCase(word, name)
+    def notHere = throw Unsupported(Kind.NoLuaFunction("mw.language:convertGrammar"))
+    if name == "@metadata" then notHere
+    rules.cases.inCase(word, name) match
+      case WordCases.Changed.To(changed) => changed
+      case WordCases.Changed.NotHere     => notHere
 
-  /** The name of the month `number`, from 1. */
-  def month(number: Int): String = inMonth("F", number)
+  /** The month `number`, from 1, as a value of an item has it before the year. */
+  def month(number: Int): String = month(number, "valueMonth")
 
-  /** Day `number` of `month`, as a date has it before the year. */
+  /** Day `number` of `month`, as a value of an item has it before the year. */
   def day(number: Int, month: Int): String =
-    s"$number ${inMonth(rules.time.formats("date").stripPrefix("j ").stripSuffix(" Y"), month)}"
+    val format = DayOfValue.findFirstIn(rules.time.formats("valueDate")).getOrElse("j")
+    s"${inValue(format, 1, number)} ${this.month(month, "valueDate")}"
 
-  private def inMonth(format: String, month: Int): String =
-    time(format, s"2001-$month-01", isLocal = false).getOrElse("")
+  private def month(number: Int, name: String): String =
+    inValue(MonthOfValue.findFirstIn(rules.time.formats(name)).getOrElse("F"), number, 1)
+
+  private def inValue(format: String, month: Int, day: Int): String =
+    time(format, s"2001-$month-$day", isLocal = false).getOrElse("")
 
   /** `date` as `format` has it, or why it cannot be written. An empty one is the time of the
     * expansion.
     */
   def time(format: String, date: String, isLocal: Boolean): Either[TimeFault, String] =
     run.times.forModule(Times.Request(format, date, rules.code, isLocal))
+
+private object ScriptLanguage:
+
+  /** What Wikibase takes of the format of a date for the day and for the month of a value, whatever
+    * else stands there (`MwTimeIsoFormatter.php`).
+    */
+  private val DayOfValue = "(?:d|(?<!x)j)[.,]?".r
+  private val MonthOfValue = "(?:[FMn]|(?<!x)m|xg)[.,]?".r
 
 private[mediawiki4s] object ScriptPage:
 

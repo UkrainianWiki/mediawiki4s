@@ -91,7 +91,8 @@ object Answers:
       wiki("messages").obj.view.mapValues(_.str).toMap,
       ZoneId.of(wiki("zone").str),
       Some(site.interwikiMap),
-      query.obj.get("specialpagealiases").map(_ => modules.SiteInfo.readSpecialPages(query))
+      query.obj.get("specialpagealiases").map(_ => modules.SiteInfo.readSpecialPages(query)),
+      ownDigits = true
     )
 
   private def answer(line: String): Answer =

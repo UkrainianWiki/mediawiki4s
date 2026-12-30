@@ -18,7 +18,9 @@ class TimesSpec extends AnyFlatSpec with Matchers:
     expand("{{#time:Y|2020}}").text shouldBe "2020"
     expand("{{#time:d\".\"m|2020-3-1}}").text shouldBe "01.03"
     expand("{{#timel:H:i|2020-07-01 00:00}}").text shouldBe "03:00"
-    expand("{{#time:F|now|pl}}").problems.map(_.kind) shouldBe Vector(Kind.NoLanguage("pl"))
+    expand("{{#time:j xg Y|2020-3-1|pl}}").text shouldBe "1 marca 2020"
+    expand("{{#time:F|now|xx-none}}").problems.map(_.kind) shouldBe
+      Vector(Kind.NoLanguage("xx-none"))
   }
 
   it should "write the zone of the site as PHP does" in {
