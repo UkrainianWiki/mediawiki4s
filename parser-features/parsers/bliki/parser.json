@@ -29,6 +29,12 @@
       "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16"
     },
     {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/WPTable.java#L63",
+      "note": "`WPTable.get` gives a row and `WPRow.get` a cell; merged cells are left to the caller"
+    },
+    {
       "row": "footnotes",
       "answer": "yes",
       "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/ReferencesTag.java#L12-L28"
