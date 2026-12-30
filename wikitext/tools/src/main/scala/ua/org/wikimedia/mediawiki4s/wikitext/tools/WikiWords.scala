@@ -21,12 +21,14 @@ object WikiWords:
 
   /** The names of all `wikis`; the words of a name are those of the last wiki that has it. */
   def joined(wikis: Vector[MarkupWords]): MarkupWords =
-    wikis.foldLeft(MarkupWords(Set.empty, Map.empty, Map.empty, Map.empty, Vector.empty)):
-      (all, one) =>
-        MarkupWords(
-          all.extensionTags ++ one.extensionTags,
-          all.functions ++ one.functions,
-          all.variables ++ one.variables,
-          all.others ++ one.others,
-          one.protocols
-        )
+    wikis.foldLeft(
+      MarkupWords(Set.empty, Map.empty, Map.empty, Map.empty, Vector.empty, Set.empty)
+    ): (all, one) =>
+      MarkupWords(
+        all.extensionTags ++ one.extensionTags,
+        all.functions ++ one.functions,
+        all.variables ++ one.variables,
+        all.others ++ one.others,
+        one.protocols,
+        all.switches ++ one.switches
+      )

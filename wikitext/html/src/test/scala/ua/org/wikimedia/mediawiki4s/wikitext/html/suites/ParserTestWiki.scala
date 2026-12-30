@@ -164,10 +164,20 @@ object ParserTestWiki:
       references,
       filesOf(one),
       StyleRules.Default,
-      Some(MapRules.ofWikimedia("example.org", "Special:Map"))
+      Some(
+        MapRules
+          .ofWikimedia("example.org", "Special:Map")
+          .copy(
+            groups = one.settings.get(Groups).contains("true"),
+            markerColours = one.settings.get(Colours).contains("true")
+          )
+      )
     )
     HtmlRenderer(site, rules, known)
       .render(title, one.text, Now, PageState.Saved(Revision))
+
+  private val Groups = "wgKartographerWikivoyageMode"
+  private val Colours = "wgKartographerUseMarkerStyle"
 
   private val Redirect = "#REDIRECT ?\\[\\[File:(.*)\\]\\]".r
 

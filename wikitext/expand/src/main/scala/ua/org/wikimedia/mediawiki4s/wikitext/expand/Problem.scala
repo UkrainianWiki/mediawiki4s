@@ -47,7 +47,8 @@ object Problem:
     case NoLuaLibrary(name: String)
 
     /** The [[PageSource]] does not know about this page, which `{{…}}`, `#ifexist` or a link needs.
-      * The link looks as one to a page that is there.
+      * The link looks as one to a page that is there. Also when only the page's content model is
+      * not known, which `mw.loadJsonData` needs.
       */
     case PageNotKnown(title: PageTitle)
 
@@ -93,8 +94,9 @@ object Problem:
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)
 
-    /** `ExpansionSite.messages` has no text for `key`. The notice of an error is there in
-      * MediaWiki's English then; a call that asks for the message itself is left as written.
+    /** Neither `ExpansionSite.messages` nor the source knows the message `key`. The notice of an
+      * error is there in MediaWiki's English then; a call that asks for the message itself is left
+      * as written.
       */
     case MessageNotKnown(key: String)
 
@@ -114,7 +116,8 @@ object Problem:
       * for, where the call stays as it is written. The text has MediaWiki's notice at that place,
       * as the wiki's would, with its number written as 5000000; past `expensive`, `#ifexist` takes
       * a page for a missing one, without a notice. For a text that is not a template's and grows
-      * past twenty times `includeBytes`, such as an argument, the call stays as it is written.
+      * past twenty times `includeBytes`, such as an argument, the call stays as it is written, and
+      * so does one that needs a message more than `messages`, which is no limit of MediaWiki.
       * `formatting` is no limit of MediaWiki: a tag such as `<b>` that is not closed begins again
       * in every paragraph, and after 200,000 of these the rest of the page is not formatted, nor
       * that of a title of its own after 10,000.

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.util.regex.Matcher
 
+import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.util.matching.Regex
 
@@ -206,23 +207,33 @@ private[wikitext] final class Marks private[expand] (
         mark => Matcher.quoteReplacement(nowiki(mark).getOrElse(mark.matched))
       )
 
-  /** `text` with `change` made on each whole `<nowiki>`, which stands in place of its mark. */
-  def withNowiki(text: String)(change: String => String): String =
-    val made = Mark
-      .findAllMatchIn(text)
-      .flatMap(mark => nowiki(mark).flatMap(_ => tagOf(mark)).map(tag => source(tag).length.toLong))
-      .sum
+  /** `text` with what `change` gives for each `<nowiki>`, in place of its mark. */
+  def withNowiki(text: String)(change: Tag => String): String =
+    val made = Mark.findAllMatchIn(text).flatMap(tagOf).filter(isNowiki).map(lengthOf).sum
     if made > limits.mostText then throw Unsupported.TooLong
     Mark.replaceAllIn(
       text,
       mark =>
-        val tag = nowiki(mark).flatMap(_ => tagOf(mark))
-        Matcher.quoteReplacement(tag.fold(mark.matched)(found => change(source(found))))
+        val tag = tagOf(mark).filter(isNowiki)
+        Matcher.quoteReplacement(tag.fold(mark.matched)(change))
     )
+
+  /** The same also for those that stand in what `change` gives. Each may stand in the next one
+    * twice, so there is an end to how deep and how long that may be.
+    */
+  def withEveryNowiki(text: String)(change: Tag => String): String =
+    @tailrec def from(text: String, depth: Int): String =
+      val next = withNowiki(text)(change)
+      if next == text then text
+      else if depth >= limits.unstripDepth then throw Unsupported.TooLong
+      else from(next, depth + 1)
+    from(text, 0)
 
   /** What stands in the `<nowiki>` of `mark`. */
   private def nowiki(mark: Regex.Match): Option[String] =
-    tagOf(mark).filter(_.name.equalsIgnoreCase("nowiki")).map(_.content.getOrElse(""))
+    tagOf(mark).filter(isNowiki).map(_.content.getOrElse(""))
+
+  private def isNowiki(tag: Tag): Boolean = tag.name.equalsIgnoreCase("nowiki")
 
   /** `tag` as a page writes it; it may hold marks of other tags. */
   def source(tag: Tag): String =

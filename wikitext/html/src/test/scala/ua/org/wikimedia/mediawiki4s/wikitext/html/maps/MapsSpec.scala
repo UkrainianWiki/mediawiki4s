@@ -124,6 +124,28 @@ class MapsSpec extends AnyFlatSpec with Matchers:
     HtmlCheck.faults(page.html) shouldBe empty
     page.html should not include "<script"
 
+  it should "stay there in the name of a group and in a colour too" in:
+    val rules = HtmlCases.Maps.copy(groups = true, markerColours = true)
+    for bad <- Vector("\"><script>", "a&groups=b", "a&quot;,&quot;b", "'", "a|b", "a%22", "\u007f")
+    do
+      val size = "width=9 height=9 latitude=1 longitude=1"
+      val page = rendered(
+        s"""<mapframe $size group='$bad'/><mapframe $size show='x,$bad'/>""" +
+          s"""<maplink>{"type":"Feature","geometry":null,"properties":{"marker-symbol":"-number",""" +
+          s""""marker-color":""" + ujson.write(s"fff;$bad") + "}}</maplink>",
+        maps = Some(rules)
+      )
+      withClue(page.html):
+        HtmlCheck.faults(page.html) shouldBe empty
+        page.html should (not include "<script" and not include "data-overlays=\"[&quot;a")
+        page.html should not include "background-color"
+
+  "A list of ten thousand groups" should "be shown in full" in:
+    val names = Vector.tabulate(10_000)(number => s"g$number")
+    val rules = HtmlCases.Maps.copy(groups = true)
+    val asked = s"<mapframe width=9 height=9 show='${names.mkString(" , ")}'/>"
+    rendered(asked, maps = Some(rules)).html should include("&quot;g9999&quot;]")
+
   "A page of ten thousand markers" should "be shown" in:
     val one =
       """{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{"title":"[[а]]","marker-symbol":"-number"}}"""

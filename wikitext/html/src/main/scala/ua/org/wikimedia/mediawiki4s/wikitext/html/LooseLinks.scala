@@ -15,7 +15,7 @@ final private[wikitext] class LooseLinks(site: ExpansionSite, rules: LinkRules, 
 
   import LooseLinks.*
 
-  private val titles = Titles(site.syntax.titles)
+  private val titles = Titles.of(site)
   private val html = LinkHtml(site, rules, titles, Notices(site.messages))
 
   /** `ltr` or `rtl`, the way that the wiki's language goes. */
