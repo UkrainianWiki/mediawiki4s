@@ -21,8 +21,9 @@ private[codegen] final case class ApplyArgument(
   *   - an integer: the id type that `id-params.tsv` names, else `Long`;
   *   - a limit: an `Int`, and `{name}Max()` sends `max`;
   *   - a namespace: a `Namespace`;
-  *   - a user: the cases of `UserTarget` that its `subtypes` allow, `UserTarget.Actor` in place of
-  *     the four that act ([[ScalaParam.userUnion]]);
+  *   - a user: a bare `UserName` where a name is allowed, and the cases of `UserTarget` that its
+  *     `subtypes` allow, `UserTarget.Actor` in place of the four that act
+  *     ([[ScalaParam.userUnion]]); one without `subtypes` stays a `String`;
   *   - a title: by its form in `title-params.tsv`, any type with a `PageForm`, `FileForm` or
   *     `CategoryForm`, or a `TitleText`;
   *   - a timestamp: an `Instant`; an expiry: a `String` or an `Instant`;
