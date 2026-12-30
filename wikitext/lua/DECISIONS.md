@@ -111,7 +111,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   such only for a first letter (`ucfirst`).
 - `require('ustring')` gives the functions of `mw.ustring`. In Scribunto it is a version in Lua, with some other errors; its other files
   (`ustring/upper` and so on) are not there.
-- `mw.text.unstrip` gives a `<nowiki>` with its tags, as `action=expandtemplates` does; in a page as it is viewed only the text is left.
+- `mw.text.unstrip` gives a `<nowiki>` with its tags where only calls are expanded, as `action=expandtemplates` does, and in a page as it is viewed (`HtmlRenderer`)
+  its text alone. So the hidden data of a citation has no tag. Where they are too deep in one another or too long, the call stays as it is written.
 - `mw.text.jsonEncode` writes a number as PHP does.
 - Scribunto's own tests of these libraries run in `ScribuntoSuiteSpec`; those that need what LuaSandbox 4.1.4 does not have are listed with the reason in
   `src/test/resources/suites/scribunto.tsv`.

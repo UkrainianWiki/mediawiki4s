@@ -74,6 +74,8 @@ final private[html] class PageTags(
   /** What stands for `tag`, if it was read here. */
   def partsOf(tag: Tag): Option[Vector[Part]] = results.get(tag)
 
+  def nowiki(tag: Tag): Option[String] = Some(core.html(tag).html)
+
   def undo(): () => Unit =
     val (known, read, printed) = (state, results.size, prints.size)
     val forgetStyles = styles.undo()

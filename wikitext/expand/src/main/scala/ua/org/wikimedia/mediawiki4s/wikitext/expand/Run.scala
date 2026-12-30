@@ -94,6 +94,9 @@ private[expand] final class Run(
   private var lacking = Set.empty[String]
   // scalafix:on DisableSyntax.var
 
+  /** What a text gets for the `<nowiki>` `tag` when its mark is taken out. */
+  def nowiki(tag: Tag): String = tags.nowiki(tag).getOrElse(marks.source(tag))
+
   /** Expands the page; `reader` is told of its tags. */
   def expansion(document: Document, reader: TagsOfPage): Expansion =
     tags = reader

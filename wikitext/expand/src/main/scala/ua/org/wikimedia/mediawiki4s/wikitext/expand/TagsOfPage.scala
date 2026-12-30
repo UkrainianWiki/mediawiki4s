@@ -14,6 +14,11 @@ private[mediawiki4s] trait TagsOfPage:
     */
   def read(tag: Tag, place: TagPlace): Boolean
 
+  /** What a page as it is viewed has for the `<nowiki>` `tag`, for a module that takes it out of a
+    * text; `None` where a text keeps its tags, as `action=expandtemplates` gives it.
+    */
+  def nowiki(tag: Tag): Option[String]
+
   /** Gives what forgets all that is read after this moment. */
   def undo(): () => Unit
 
@@ -25,6 +30,7 @@ private[mediawiki4s] object TagsOfPage:
   /** Reads no tag. */
   object Ignored extends TagsOfPage:
     def read(tag: Tag, place: TagPlace): Boolean = false
+    def nowiki(tag: Tag): Option[String] = None
     def undo(): () => Unit = Nothing
     def ended(): Unit = ()
 

@@ -204,6 +204,9 @@ object HtmlCases:
   /** Pages with modules that place pictures by their sizes. */
   lazy val moduleFiles: HtmlCases = savedIn("html/module-files.jsonl")
 
+  /** Pages whose modules read what stands in a `<nowiki>`. */
+  lazy val moduleNowiki: HtmlCases = savedIn("html/module-nowiki.jsonl")
+
   /** Pages with maps. */
   lazy val maps: HtmlCases = savedIn("html/maps.jsonl")
 

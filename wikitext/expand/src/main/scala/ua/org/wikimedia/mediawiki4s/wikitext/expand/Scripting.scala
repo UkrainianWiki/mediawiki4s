@@ -137,9 +137,14 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** `text` without the marks of tags. */
   def withoutTags(text: String): String = Marks.removed(text)
 
-  /** `text` with `change` made on each whole `<nowiki>`, which stands in place of its mark. */
+  /** `text` with `change` made on what each `<nowiki>` is put back as, in place of its mark: the
+    * whole tag, or in a page as it is viewed the HTML of what it holds.
+    */
   def withNowiki(text: String)(change: String => String): String =
-    run.marks.withNowiki(text)(change)
+    run.marks.withNowiki(text)(tag => change(run.nowiki(tag)))
+
+  /** `text` with every `<nowiki>` put back so, also those that stand in another. */
+  def withEveryNowiki(text: String): String = run.marks.withEveryNowiki(text)(run.nowiki)
 
   /** A mark that stands for `html`, which no function changes. */
   def html(html: String): String =

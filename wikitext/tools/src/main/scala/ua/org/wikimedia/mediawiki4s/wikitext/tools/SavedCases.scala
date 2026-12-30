@@ -121,6 +121,7 @@ object SavedCases:
       "labels of footnotes" -> HtmlCases.groupLabels,
       "pictures" -> HtmlCases.pictures,
       "pictures by modules" -> HtmlCases.moduleFiles,
+      "nowiki read by modules" -> HtmlCases.moduleNowiki,
       "styles" -> HtmlCases.styles,
       "maps" -> HtmlCases.maps,
       "maps in English" -> HtmlCases.englishMaps,
