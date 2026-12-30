@@ -1,10 +1,10 @@
 {
-  "docsOutput": "apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/wikimedia",
+  "docsOutput": "api/apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/wikimedia",
   "enumsAsString": ["add", "excludegroup", "group", "remove", "site", "tags"],
   "moduleSources": ["Abuse Filter", "CentralAuth", "GeoData", "Global Usage", "PageImages", "PageViewInfo", "SiteMatrix", "TextExtracts"],
-  "output": "ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated",
+  "output": "api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated",
   "package": "ua.org.wikimedia.mediawiki4s.wikimedia.generated",
   "registry": "WikimediaRegistry",
   "source": "commons.wikimedia.org",
-  "testOutput": "ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated"
+  "testOutput": "api/ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated"
 }
