@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.annotation.tailrec
@@ -67,7 +68,7 @@ private[expand] final class Templates(
   private var ahead = Map.empty[FileName, FileAnswer]
   // scalafix:on DisableSyntax.var
 
-  def used(readsTime: Boolean): Used =
+  def used(readsTime: Boolean, clockOffset: Option[ZoneOffset]): Used =
     Used(
       pages.toMap,
       missing.toSet,
@@ -80,7 +81,8 @@ private[expand] final class Templates(
       entities.toSet,
       sizes.keySet.toSet ++ made.keySet,
       guarded.keySet.toSet,
-      counted.isDefined
+      counted.isDefined,
+      clockOffset
     )
 
   /** Keeps that the page took this of Wikidata. */

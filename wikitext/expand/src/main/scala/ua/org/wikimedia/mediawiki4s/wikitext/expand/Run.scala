@@ -75,7 +75,10 @@ private[expand] final class Run(
   /** How far the wiki's clocks are from UTC now. MediaWiki has only that for the time at which a
     * page was saved, also in the other half of the year.
     */
-  def presentOffset: ZoneOffset = site.zone.getRules.getOffset(at)
+  def presentOffset: ZoneOffset =
+    val offset = site.zone.getRules.getOffset(at)
+    clockOffset = Some(offset)
+    offset
 
   /** What runs the modules that the page calls. */
   def scripts: Scripts =
@@ -107,6 +110,7 @@ private[expand] final class Run(
   private var argumentBytes = 0L
   private var expensive = 0
   private var readsTime = false
+  private var clockOffset: Option[ZoneOffset] = None
   private var isInCall = false
   private var begun: Option[Scripts] = None
 
@@ -139,7 +143,7 @@ private[expand] final class Run(
       marked,
       text,
       problems.toVector,
-      pages.used(readsTime),
+      pages.used(readsTime, clockOffset),
       facts.defaultSort,
       facts.displayTitle,
       facts.places.all,

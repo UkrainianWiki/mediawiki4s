@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.ZoneOffset
+
 import ua.org.wikimedia.mediawiki4s.id.{EntityId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{CategoryLink, Span, WikiSyntax, Wikitext}
@@ -57,6 +59,10 @@ final case class Tag(
   *   the pages whose protection the page asked for, whether they are there or not
   * @param readsNumbers
   *   whether the page asked for what the wiki counts
+  * @param clockOffset
+  *   how far the wiki's clocks were from UTC, when the page tells the time at which a page was
+  *   saved: that is written by the clocks as they are set at the expansion, so it changes with
+  *   summer time
   */
 final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
@@ -70,7 +76,8 @@ final case class Used(
     entities: Set[EntityUse],
     sized: Set[PageTitle],
     guarded: Set[PageTitle],
-    readsNumbers: Boolean
+    readsNumbers: Boolean,
+    clockOffset: Option[ZoneOffset]
 )
 
 /** What a page took of an item or a property of Wikidata, as Wikibase records it.

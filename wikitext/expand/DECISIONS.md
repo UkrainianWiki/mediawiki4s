@@ -159,7 +159,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Of another page `PageSource.revisions` tells it**: its newest revision, for one expensive question a page together with its text and size. A page that is not there has a day and a month of `0`
   and nothing else, as in MediaWiki. A name that is hidden is empty.
 - **The time is that of the wiki's zone as its clock is set now** (`$wgLocalTZoffset`), not as it was then: a page saved on a July evening is an hour earlier when it is read in winter, and
-  may have another day.
+  may have another day. `Used.clockOffset` has the offset that was taken, `None` where no such time was: a caller that keeps the page makes it anew when the zone has another one. MediaWiki does
+  not, and may show the old hour for as long as its cache keeps the page. The page does not depend on the time by this (`Used.readsTime`), so `action=expandtemplates` gives it no `ttl`, as there.
 
 ## What the wiki counts (`{{NUMBEROFARTICLES}}`, `{{NUMBERINGROUP:}}`)
 

@@ -132,6 +132,15 @@ class FactsOfPagesSpec extends AnyFlatSpec with Matchers:
     source.asked shouldBe empty
   }
 
+  "The time of a revision" should "make the page depend on how the wiki's clock is set" in {
+    val saved = Some(PageState.Saved(RevisionId(7), made = Some(Made)))
+    val offset = Expanding.site.zone.getRules.getOffset(at)
+    for text <- Vector("{{REVISIONDAY}}", "{{REVISIONDAY:A}}") do
+      expand(text, Facts(), saved).used.clockOffset shouldBe Some(offset)
+    for text <- Vector("{{REVISIONUSER}}", "{{REVISIONUSER:A}}", "{{#time:Y|2020-3-1}}") do
+      expand(text, Facts(), saved).used.clockOffset shouldBe None
+  }
+
   "The numbers of a wiki" should "be a problem when the source does not know them" in {
     val none = Expanding.templates()
     isProblem(
