@@ -34,10 +34,12 @@
 ## Decided here, for the owner to look at
 
 1. **The percentage takes the place of our own count.** Where a row has official tests its cell says "tests 93 %" and no longer "11 of 16 (5 in part)", which moves to the tables below. Two measures in one cell were hard to read, and the count is the one that favours mediawiki4s.
-2. **The first table names the suites and does not add them up:** Lua has "language 13 of 13, libraries 93 %", never a mean of the two.
+2. **The first table keeps its one word for a group** ("all", "most", "some"); a row with official tests gives its share of them. The percentages of the suites stand in the rows below, each by itself.
 3. **A parser that runs no Lua is not given "0 %":** its cell stays "no". One case of each suite is run to see that this is so.
 4. **Lua's files are cut as `LuaSuiteSpec` cuts them.** They use what MediaWiki's sandbox does not have (`io`, coroutines). Each cut must be one without which MediaWiki fails; a cut that MediaWiki does not need is taken back.
 5. **The advantage that stays is told on the page:** mediawiki4s was built with these tests at hand. Whether the others' authors had them we don't know.
+
+6. **The parsers' order.** MediaWiki's two stay first. The others are then sorted by support: the mean of their shares of official tests, highest first. Until now they stand by name, since an order by our own cases would favour mediawiki4s.
 
 ## Files
 
@@ -98,7 +100,7 @@ The pins agree with those of `SuiteFiles.scala`; a test compares the two files.
 
 **Interfaces:** `overview.tsv` gets a column `suites`; `official.share(states) -> (passed, of, left_out, not_loaded)`.
 
-- [ ] **Step 1: tests:** "tests 93 %"; "over 99 %" and "under 1 %" as `summary.percent` has it; fewer than 10 as "7 of 9 tests"; a row with a suite but without a result for a parser is "not measured"; the first table's cell by suite; a changed hash is refused.
+- [ ] **Step 1: tests:** "tests 93 %"; "over 99 %" and "under 1 %" as `summary.percent` has it; fewer than 10 as "7 of 9 tests"; a row with a suite but without a result for a parser is "not measured"; the first table's word goes by the tests where a row has them; the parsers in the order of decision 6; a changed hash is refused.
 - [ ] **Step 2:** see them fail; implement. Below the rows a small table: suite, its address, tests, left out and why, and for each parser passed, failed, not loaded.
 - [ ] **Step 3:** the guide above the first table gets shorter, not longer: what "tests n %" means, the advantage that stays, and where the own cases are.
 - [ ] **Step 4:** a reader who does not know this work answers: how much of Scribunto does Bliki have; who wrote these tests; why has Sweble no percentage.
