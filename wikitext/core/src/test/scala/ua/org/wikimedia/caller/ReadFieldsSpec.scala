@@ -243,12 +243,14 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
       text.replace(',', '.').toDoubleOption.map(BigDecimal(_)).toRight("not an area")
     final case class Mill(id: Int, name: String, area: Option[BigDecimal])
     final case class Listed(page: String, id: String, name: String, others: Map[String, String])
-    val Vector(first, second) = Wikitext
+    val rows = Wikitext
       .parse(
         "{{Row|ID=101|name=Old mill|area=12,5|photo=}} {{Row|ID=new|area=3|note=lost}}",
         syntax
       )
-      .templates("Row"): @unchecked
+      .templates("Row")
+    val first = rows.head
+    val second = rows(1)
     val known = FieldNames("id" -> "ID")
     first.to[Mill](known).toString shouldBe "Right(Mill(101,Old mill,Some(12.5)))"
     second.to[Mill](known).left.map(_.message) shouldBe
