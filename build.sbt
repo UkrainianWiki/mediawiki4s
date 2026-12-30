@@ -1081,6 +1081,8 @@ lazy val botJar: Seq[Setting[?]] = Seq(
     case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
     // Libraries find their parts by these files: every line of each is kept.
     case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
+    // Only the Scala compiler reads these, a third of the jar. The published artifacts keep theirs.
+    case other if other.endsWith(".tasty") => MergeStrategy.discard
     case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
       MergeStrategy.rename
     case other =>
