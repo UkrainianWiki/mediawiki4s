@@ -7,7 +7,8 @@ import scala.collection.immutable.VectorMap
 import ua.org.wikimedia.mediawiki4s.wikitext.suites.SuiteFiles
 
 /** A case of MediaWiki's own tests of its parser: the page `title` with `text` and the HTML that it
-  * has. `articles` are the other pages of its wiki.
+  * has. `indicators` has a line `name=HTML` for each of its indicators, `None` when the case does
+  * not tell of them. `articles` are the other pages of its wiki.
   */
 final case class ParserTestCase(
     file: String,
@@ -17,6 +18,7 @@ final case class ParserTestCase(
     options: Set[String],
     settings: Map[String, String],
     html: String,
+    indicators: Option[String],
     articles: Map[String, String]
 )
 
@@ -58,6 +60,8 @@ object ParserTests:
   /** By the order in which MediaWiki takes them. */
   private val ClassicHtml = Vector("html/php", "html/*", "html")
 
+  private val Metadata = Vector("metadata/php", "metadata")
+
   def read(file: String, text: String): Vector[ParserTestCase] =
     val parts = sections(text)
     val articles = VectorMap.from(
@@ -95,6 +99,9 @@ object ParserTests:
           ),
           settings.toMap,
           html,
+          Option.when(options.contains("showindicators")):
+            Metadata.flatMap(own.get).headOption.getOrElse("")
+          ,
           articles
         )
 

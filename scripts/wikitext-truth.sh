@@ -29,6 +29,8 @@
 #                                 wiki has maps too (Kartographer), and each line gets "maps", what a
 #                                 browser is told beside its HTML; "revision" of a line is the number
 #                                 of its saved text
+#                                 With "coordinates":true in every line, which expand takes too, it has
+#                                 GeoData, and each line gets "coordinates" and "allCoordinates"
 #   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
 #                                 tells them, and "views": the page's HTML with its contents box
 #                                 ("box"), with only the box's place ("place") and with neither
@@ -144,7 +146,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" COORDINATES=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -214,13 +216,22 @@ if [ "$COMMAND" = wikidata ] &&
   ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
   fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
 fi
-# Cases with maps have a wiki of their own, so that the answers to all others stay as they are.
-if { [ "$COMMAND" = html ] || [ "$COMMAND" = wikidata ]; } && grep -q '"maps":true' "$IN"; then
-  MAPS=1
-  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv '"maps":true'; then
-    fail "some lines of $IN have \"maps\":true and others do not" "$NOT_STARTED"
+# Whether the cases have "{name}":true, all or none.
+all_with() {
+  if ! grep -q "\"$1\":true" "$IN"; then return 1; fi
+  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv "\"$1\":true"; then
+    fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
-fi
+}
+# Cases with maps or coordinates have a wiki of their own, so that the answers to all others stay as
+# they are.
+case "$COMMAND" in
+  html | wikidata)
+    if all_with maps; then MAPS=1; fi
+    if all_with coordinates; then COORDINATES=1; fi
+    ;;
+  expand) if all_with coordinates; then COORDINATES=1; fi ;;
+esac
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
 
@@ -260,6 +271,10 @@ start() {
     KARTOGRAPHER="$(scripts/extension-source.sh kartographer)" || fail "Kartographer could not be had"
     mounts+=(-v "$KARTOGRAPHER:/var/www/html/extensions/Kartographer:ro")
   fi
+  if [ -n "$COORDINATES" ]; then
+    GEODATA="$(scripts/extension-source.sh geodata)" || fail "GeoData could not be had"
+    mounts+=(-v "$GEODATA:/var/www/html/extensions/GeoData:ro")
+  fi
   STARTED=1
   docker run -d --rm --name "$NAME" --network none "${mounts[@]}" "$IMAGE" sleep infinity > /dev/null ||
     fail "the container could not be started"
@@ -274,6 +289,11 @@ start() {
     expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   if [ -n "$MAPS" ]; then with_maps; fi
+  if [ -n "$COORDINATES" ]; then
+    # So many as Wikimedia's wikis have.
+    docker exec "$NAME" sh -c "echo \"wfLoadExtension('GeoData'); \\\$wgMaxCoordinatesPerPage = 2000;\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
   case "$COMMAND" in
     css | save-style-grammar)
       docker exec "$NAME" sh -c "echo \"wfLoadExtension('TemplateStyles');\" >> LocalSettings.php" ||

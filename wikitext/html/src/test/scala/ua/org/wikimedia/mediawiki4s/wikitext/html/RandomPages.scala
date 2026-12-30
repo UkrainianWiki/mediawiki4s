@@ -203,6 +203,56 @@ object RandomPages:
     pages(seed, count, WithFootnotes, Pieces ++ ofMaps ++ OfFootnotes ++ OfPictures)
       .map(_.copy(files = Files))
 
+  /** Pages of which about half the pieces are indicators, places and what stands in them. */
+  def indicators(seed: Long, count: Int): Vector[PageCase] =
+    val ofIndicators = Vector.fill(4)(OfIndicators).flatten
+    pages(seed, count, WithIndicators, Pieces ++ ofIndicators ++ OfFootnotes ++ OfPictures)
+      .map(_.copy(files = Files))
+
+  private val WithIndicators = WithFootnotes
+    ++ Vector(
+      "Шаблон:Beside" -> "<indicator name=\"{{{2|a}}}\">{{{1|b}}}</indicator>",
+      "Шаблон:Place" -> "{{#coordinates:{{{1|1}}}|{{{2|2}}}|{{{3|}}}}}"
+    )
+
+  private val OfIndicators: Vector[String] =
+    val names = Vector("name=a", "name=\"b c\"", "name=0", "name=' '", "", "name=\"&lt;b>&quot;\"")
+    val texts = Vector(
+      "a",
+      "",
+      "[[Є]]",
+      "[[Немає]] [[Є|b]]",
+      "* a\n* b",
+      "<b>x",
+      "</div>",
+      "a\n\nb",
+      "<ref>c</ref>",
+      "{{Beside|c}}",
+      "{{#tag:indicator|d|name=e}}",
+      "{{Place|3|4}}",
+      "[[Категорія:Є]]",
+      "https://a.example"
+    )
+    Vector.fill(6)(names.map(name => s"<indicator $name>")).flatten ++
+      Vector.fill(24)("</indicator>") ++
+      texts
+        .zip(Iterator.continually(names).flatten)
+        .map: (text, name) =>
+          s"<indicator $name>$text</indicator>"
+      ++ Vector(
+        "{{Beside}}",
+        "{{Beside|{{Bold|a}}|b}}",
+        "{{Beside|<ref>a</ref>|c}}",
+        "{{#tag:indicator|",
+        "|name=b}}",
+        "{{#coordinates:",
+        "{{Place|1|2|primary}}",
+        "{{Place|50|N|30}}",
+        "{{Place|x}}",
+        "<ref>{{Place}}{{Beside}}</ref>",
+        "{{#coordinates:1|2|scale:5|name=''a''}}"
+      )
+
   private val Titles = Vector(
     "[[Є]]",
     "[[Немає|''b'']]",

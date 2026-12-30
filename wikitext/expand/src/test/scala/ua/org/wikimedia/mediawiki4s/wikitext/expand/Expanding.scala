@@ -72,10 +72,16 @@ final case class Compared(answer: Answer, ours: Expansion, alike: String => Stri
 
   /** What is not the same, `None` when all is. */
   def difference: Option[String] =
-    def seen(text: String, sort: Option[String], title: Option[String]) =
-      (alike(readable(text)), sort.map(key => readable(Marks.removed(key))), title)
-    val here = seen(ours.text, ours.defaultSort, ours.displayTitle)
-    val theirs = seen(expanded, answer.defaultSort, answer.displayTitle)
+    def seen(
+        text: String,
+        sort: Option[String],
+        title: Option[String],
+        coordinates: Option[SavedCoordinates]
+    ) = (alike(readable(text)), sort.map(key => readable(Marks.removed(key))), title, coordinates)
+    val places = answer.coordinates.map: saved =>
+      SavedCoordinates(ours.coordinates.take(saved.first.size), ours.coordinates.size)
+    val here = seen(ours.text, ours.defaultSort, ours.displayTitle, places)
+    val theirs = seen(expanded, answer.defaultSort, answer.displayTitle, answer.coordinates)
     Option.unless(here == theirs):
       s"""${answer.page.id}: ${answer.page.text}
          |  pages:  ${answer.page.pages}

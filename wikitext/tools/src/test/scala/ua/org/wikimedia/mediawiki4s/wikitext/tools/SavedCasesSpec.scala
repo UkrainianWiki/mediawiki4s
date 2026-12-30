@@ -62,6 +62,14 @@ class SavedCasesSpec extends AnyFlatSpec with Matchers:
     (one.same, one.told, one.silent) shouldBe (0, 1, Vector.empty)
   }
 
+  it should "count the pages that tell of coordinates and of indicators" in {
+    val names = Vector("coordinates", "coordinates in English", "indicators")
+    val told = SavedCases.all.flatMap(_.counts).filter(one => names.contains(one.from))
+    told.filter(_.name == "coordinates").map(one => one.silent.size -> one.told).distinct shouldBe
+      Vector(0 -> 0)
+    told.filter(_.name == "indicator").map(_.same).sum should be > 50
+  }
+
   it should "never count a map as right without the list of what is wrong with its data" in {
     val names = Vector("mapframe", "maplink")
     val maps = SavedCases.all
