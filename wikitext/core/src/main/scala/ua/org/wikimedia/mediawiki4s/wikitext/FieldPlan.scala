@@ -44,6 +44,7 @@ final class FieldPlan[A] @publicInBinary private[wikitext] (
       before: Product,
       names: FieldNames
   ): Either[FieldErrors, A] =
+    require(names.pairs.nonEmpty, "no names are given, so nothing would be read")
     val called = calledBy(names)
     val unread = called.indices.filter(n => called(n).isDefined && readerOf(n).isEmpty)
     require(

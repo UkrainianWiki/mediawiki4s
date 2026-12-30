@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
 /** What the wiki calls the fields of a type: from a field's name to that of a parameter or of a
-  * table's column. A field that is not in it is called as in the type. Names are compared as they
-  * are written, capitals too.
+  * table's column. For `as` and `to` a field that is not in it is called as in the type, while
+  * `over` leaves it alone and reads only what is in it. Names are compared as they are written,
+  * capitals too.
   *
   * A field told twice, and one that the type does not have, are refused with an
   * `IllegalArgumentException` when the names are used, not when they are made: so the settings of
@@ -30,7 +31,7 @@ final class FieldNames private (private[wikitext] val pairs: Vector[(String, Str
 
 object FieldNames:
 
-  /** Each field by its own name. */
+  /** Each field by its own name, for `as` and `to`; `over` has nothing to read by it. */
   val Same: FieldNames = FieldNames()
 
   /** `FieldNames("id" -> "ID", "photo" -> "фото")`: the field first. */

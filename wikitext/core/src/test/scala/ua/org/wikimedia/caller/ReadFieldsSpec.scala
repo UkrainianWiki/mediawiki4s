@@ -141,7 +141,13 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
       Right(before.copy(area = Some(1)))
     call("{{Row|ID=5|площа=2,5}}").over(before, named) shouldBe
       errors(FieldError("площа", Some("2,5"), "not a number"))
-    call("{{Row|ID=5}}").over(before, FieldNames.Same) shouldBe Right(before)
+  }
+
+  it should "need a name for at least one field" in {
+    val before = Placed("Example page", "1", None, Thread.currentThread)
+    for none <- Vector(FieldNames.Same, FieldNames(), FieldNames.of(Map.empty)) do
+      val refused = the[IllegalArgumentException] thrownBy call("{{Row|id=5}}").over(before, none)
+      refused.getMessage should include("no names are given, so nothing would be read")
   }
 
   it should "not be told a name for a field that has no reader" in {

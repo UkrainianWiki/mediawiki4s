@@ -51,7 +51,8 @@ trait Fields:
   /** `value` with the fields that `names` has as the page tells them. Every other field keeps its
     * value, also when there is a parameter of its name, and so does one for which the page has
     * nothing. So only the fields in `names` need a [[FieldReader]]: a name for another is refused
-    * with an `IllegalArgumentException`, as those that [[as]] refuses.
+    * with an `IllegalArgumentException`, as those that [[as]] refuses, and so are `names` without
+    * any.
     */
   inline def over[A <: Product](value: A, names: FieldNames)(using
       Mirror.ProductOf[A]
