@@ -205,16 +205,17 @@ them; nobody had tried the Turkish Wikipedia before:
 
 | Wiki | Pages | HTML the same: before, after | Silent: before, after | What is left, all told |
 | --- | --- | --- | --- | --- |
-| Spanish Wikipedia | 10 | 80%, 90% | 0%, 0% | `<timeline>`, whose pictures were not looked for |
+| Spanish Wikipedia | 10 | 80%, 80% | 0%, 0% | `<timeline>`, whose pictures were not looked for; whether pages are protected that the saved inputs do not have |
 | Dutch Wikipedia | 10 | 70%, 100% | 0%, 0% | |
 | Hindi Wikipedia | 10 | 80%, 100% | 0%, 0% | |
 | German Wikivoyage | 10 | 10%, 100% | 0%, 0% | |
 | German Wikivoyage, new pages | 20 | 10%, 95% | 0%, 0% | `<phonos>` |
-| Turkish Wikipedia, new pages | 20 | 70%, 100% | 0%, 0% | |
+| Turkish Wikipedia, new pages | 20 | 70%, 90% | 0%, 0% | two messages that the saved inputs do not have |
 
 No page became worse, and the 200 Ukrainian articles are the same to the byte with as many questions to the source. The judge was told the protections, last revisions and numbers only of the new
-pages; on the older ones it has no protections, and ours was told the same. Three pages needed something that the saved inputs lacked and that a live wiki tells: two Turkish ones a message each, and
-a Spanish one pages that nobody had asked about (without it these are told as problems: 90% of the Turkish pages, 80% of the Spanish ones).
+pages; on the older ones it has no protections, and ours was told the same. Before and after had the same
+inputs. A live wiki would tell what three pages lacked. With that put in beside the saved inputs, after the change alone, the Turkish pages are 100% the same and the Spanish ones 90%: the two Turkish
+messages were asked of the wiki, which has neither, and seven Spanish categories were put in by hand as pages that are not there, as the judge, which has only the saved pages, sees them.
 
 ## What surprised us
 
