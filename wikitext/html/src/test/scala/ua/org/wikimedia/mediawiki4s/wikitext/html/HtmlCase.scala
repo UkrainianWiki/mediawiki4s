@@ -10,7 +10,14 @@ import scala.util.Using
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answers, Limits, Marks, PageCase, PageState}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
+  Answers,
+  Limits,
+  Marks,
+  PageCase,
+  PageState,
+  SavedCoordinates
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
 /** A page, and its HTML and its headings as MediaWiki gives them. */
@@ -23,7 +30,16 @@ final case class HtmlCase(
     references: ReferenceRules,
     styles: StyleRules,
     maps: Option[MapRules],
-    revision: Option[RevisionId]
+    revision: Option[RevisionId],
+    beside: Beside
+)
+
+/** What a page tells that is not seen in it, `None` where the answers do not have it: its
+  * indicators and its places.
+  */
+final case class Beside(
+    indicators: Option[Vector[Indicator]],
+    coordinates: Option[SavedCoordinates]
 )
 
 /** Where a page leads to: other pages, by their names in the order of the alphabet, pages in other
@@ -109,10 +125,18 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
     if run.html != one.html then
       Some(s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n${one.html}\n--- ours\n${run.html}")
     else
-      val ours = (run.headings, recorded(run))
-      Option.when(ours != (one.headings, one.links))(
-        s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n${(one.headings, one.links)}\n--- ours\n$ours"
+      val ours = (run.headings, recorded(run), beside(run, one.beside))
+      val theirs = (one.headings, one.links, one.beside)
+      Option.when(ours != theirs)(
+        s"${one.page.id}: ${one.page.text}\n--- MediaWiki\n$theirs\n--- ours\n$ours"
       )
+
+  /** What `run` tells of all that `asked` has. */
+  private def beside(run: Rendered, asked: Beside): Beside = Beside(
+    asked.indicators.map(_ => run.indicators),
+    asked.coordinates.map: saved =>
+      SavedCoordinates(run.coordinates.take(saved.first.size), run.coordinates.size)
+  )
 
   private def recorded(page: Rendered): Recorded = Recorded(
     page.links.map(_.value).sorted,
@@ -156,7 +180,7 @@ object HtmlCases:
     * in footnotes, scripts and templates.
     */
   private val OfTracking =
-    "Сторінки з петлями шаблонів|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з петлями шаблонів|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -184,6 +208,9 @@ object HtmlCases:
 
   /** Pages with links to special pages, in a wiki that tells their names. */
   lazy val specialPages: HtmlCases = savedIn("html/special-pages.jsonl")
+
+  /** Pages with indicators, some with coordinates. */
+  lazy val indicators: HtmlCases = savedIn("html/indicators.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))
@@ -225,11 +252,17 @@ object HtmlCases:
       references,
       styles,
       Option.when(json.obj.contains("maps"))(Maps.copy(specialPage = specialMap)),
-      json.obj.get("revision").map(one => RevisionId(one.num.toLong))
+      json.obj.get("revision").map(one => RevisionId(one.num.toLong)),
+      Beside(
+        json.obj
+          .get("indicators")
+          .map(_.arr.toVector.map(one => Indicator(one(0).str, one(1).str))),
+        SavedCoordinates.of(json)
+      )
     )
 
-/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries|styles|maps]`: writes random
-  * pages for `scripts/wikitext-truth.sh html`.
+/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries|styles|maps|indicators]`: writes
+  * random pages for `scripts/wikitext-truth.sh html`.
   */
 object WritePages:
 
@@ -237,17 +270,22 @@ object WritePages:
     val (seed, count) = (args(0).toLong, args(1).toInt)
     val pages =
       args.lift(3) match
-        case Some("footnotes") => RandomPages.footnotes(seed, count)
-        case Some("pictures")  => RandomPages.pictures(seed, count)
-        case Some("galleries") => RandomPages.galleries(seed, count)
-        case Some("styles")    => RandomPages.styles(seed, count)
-        case Some("maps")      => RandomPages.maps(seed, count)
-        case _                 => RandomPages.pages(seed, count)
-    // By that the script knows that the wiki is to have maps.
-    val isOfMaps = args.lift(3).contains("maps")
+        case Some("footnotes")  => RandomPages.footnotes(seed, count)
+        case Some("pictures")   => RandomPages.pictures(seed, count)
+        case Some("galleries")  => RandomPages.galleries(seed, count)
+        case Some("styles")     => RandomPages.styles(seed, count)
+        case Some("maps")       => RandomPages.maps(seed, count)
+        case Some("indicators") => RandomPages.indicators(seed, count)
+        case _                  => RandomPages.pages(seed, count)
+    // By that the script knows what the wiki is to have.
+    val needed = args
+      .lift(3)
+      .collect:
+        case "maps"       => "maps"
+        case "indicators" => "coordinates"
     val lines = pages.map: page =>
       val json = page.toJson
-      if isOfMaps then json("maps") = true
+      needed.foreach(json(_) = true)
       ujson.write(json)
     Files.write(Path.of(args(2)), lines.asJava): Unit
 

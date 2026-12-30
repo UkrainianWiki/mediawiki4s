@@ -82,6 +82,14 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   /** What stands for a tag that is too much with those before it, told as a problem too. */
   def tooMuch(): String = run.marks.tooLong
 
+  /** Tells that `length` characters more are to be held beside the page's text; when they are too
+    * many, this throws [[Unsupported]], which leaves the outermost call as it is written.
+    */
+  def holdBeside(length: Long): Unit = run.holdBeside(length)
+
+  /** Whether the tag that is read now stands in a call. */
+  def isInCall: Boolean = run.standsInCall
+
   /** Tells `kind` of the call or the tag that is read now. */
   def tell(kind: Problem.Kind): Unit = run.note(kind)
 
