@@ -20,16 +20,18 @@
 //            taken out or escaped (Sanitizer)
 //   passes   {"id","pass","text","given"}: what one step of the parser makes of a text, by its name
 //            in PASSES
-//   html     {"id","title","text","pages","html","headings"}: a page as it is viewed, without its
+//   html     {"id","title","text","pages","html","headings","indicators"}: a page as it is viewed, without its
 //            contents box, the links that edit a section and the element around it; of each heading
-//            [level, line, anchor], the line as the contents box has it; "files" of a line has the
-//            wiki's files by their names, any other is missing: {"width","height","mime",
+//            [level, line, anchor], the line as the contents box has it; the indicators as [name, HTML];
+//            "files" of a line has the wiki's files by their names, any other is missing: {"width","height","mime",
 //            "repository":"local"|"shared"}, "languages" those of a drawing, "size" its
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
+//            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
+//            the page, the primary ones before the others, and "allCoordinates", how many it has
 //            With maps (`html`, `wikidata`) also "maps": the modules, the styles and the data that a
 //            browser is given for them
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
@@ -44,6 +46,7 @@
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
+use GeoData\CoordinatesOutput;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
@@ -100,6 +103,9 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
+    // The pages of the namespace MediaWiki that the case has, by their names there.
+    private $messages = [];
+
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
     private const TAGS = [
         'abschnitt', 'article-guidance', 'categorytree', 'ce', 'charinsert', 'chem',
@@ -113,7 +119,7 @@ class Truth extends Maintenance {
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
     // How many tables JsonConfig keeps.
     private const TABLES = 10;
-    // The messages that the functions of an expansion show, and two for `int:`.
+    // The messages that the functions of an expansion show, and those that cases ask `int:` for.
     private const OF_ITEMS = [
         'wikibase-error-invalid-entity-id', 'wikibase-error-exceeded-entity-access-limit',
         'wikibase-error-exceeded-referenced-entity-id-limit', 'wikibase-error-serialize-error',
@@ -150,7 +156,8 @@ class Truth extends Maintenance {
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
-        'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'invalid-indicator-name', 'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning',
+        'sunday', 'edit', 'parentheses',
         'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
         'autocomment-top', 'scribunto-doc-page-name',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
@@ -230,6 +237,13 @@ class Truth extends Maintenance {
         'kartographer-static-mapframe-alt', 'kartographer-coord-lat-pos-lon-pos',
         'kartographer-coord-lat-pos-lon-neg', 'kartographer-coord-lat-neg-lon-pos',
         'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
+    ];
+
+    // How many coordinates of a page are written out.
+    private const COORDINATES = 10;
+    private const OF_COORDINATES = [
+        'geodata-bad-input', 'geodata-bad-latitude', 'geodata-bad-longitude',
+        'geodata-multiple-primary', 'geodata-limit-exceeded',
     ];
 
     // The steps of the parser that `passes` runs, with `blocks` and `rules`.
@@ -346,6 +360,13 @@ class Truth extends Maintenance {
     }
 
     private function read($mode) {
+        // The wiki's own messages are pages, which a case gives and the database lacks.
+        MediaWikiServices::getInstance()->getHookContainer()->register(
+            'MessagesPreLoad',
+            function ($title, &$message) {
+                $message = $this->messages[strtr($title, ' ', '_')] ?? $message;
+            }
+        );
         $part = (int)getenv('PART');
         $of = (int)(getenv('OF') ?: 1);
         $tracking = $mode === 'links' ? $this->trackingCategories() : [];
@@ -405,7 +426,7 @@ class Truth extends Maintenance {
             if ($mode === 'expand') {
                 $expanded = $this->expanded($case);
                 $case['pages'] = (object)$case['pages'];
-                $this->write($this->json($case + $expanded));
+                $this->write($this->json(array_replace($case, $expanded)));
                 continue;
             }
             $id = $case['id'] ?? (string)$n;
@@ -609,7 +630,8 @@ class Truth extends Maintenance {
             'expanded' => $text,
             'defaultSort' => $output->getPageProperty('defaultsort'),
             'displayTitle' => $output->getPageProperty('displaytitle'),
-        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : []);
+        ] + ($this->hasItems() ? ['usage' => $this->usage($output)] : [])
+            + $this->coordinates($output);
     }
 
     private function hasItems() {
@@ -647,7 +669,34 @@ class Truth extends Maintenance {
         $html = str_replace('<meta property="mw:PageProp/toc" />', '', $html);
         return ['html' => $html, 'headings' => $headings] + $this->recorded($output)
             + ($hasItems ? ['usage' => $this->usage($output)] : [])
-            + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : []);
+            + ['indicators' => $this->indicators($viewed)]
+            + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
+            + $this->coordinates($output);
+    }
+
+    // Pairs of names and HTML: a name may be a number, which PHP would take for a place in a list.
+    private function indicators($output) {
+        $pairs = [];
+        foreach ($output->getIndicators() as $name => $html) {
+            $pairs[] = [(string)$name, $html];
+        }
+        return $pairs;
+    }
+
+    private function hasCoordinates() {
+        return ExtensionRegistry::getInstance()->isLoaded('GeoData');
+    }
+
+    // The first coordinates of the page, the primary ones before the others, without what is null.
+    private function coordinates($output) {
+        if (!$this->hasCoordinates()) {
+            return [];
+        }
+        $all = CoordinatesOutput::getFromParserOutput($output)?->getAll() ?? [];
+        return ['coordinates' => array_map(
+            fn($one) => array_filter($one->getAsArray(), fn($value) => $value !== null),
+            array_slice($all, 0, self::COORDINATES)
+        ), 'allCoordinates' => count($all)];
     }
 
     private function hasMaps() {
@@ -704,20 +753,35 @@ class Truth extends Maintenance {
             'given' => ['html' => $html, 'title' => $shown, 'switches' => $switches]];
     }
 
-    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds.
+    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds. A probe,
+    // which is about no name, has the page expanded too when it asks for that.
     private function byBoth($case) {
-        if (!in_array($case['name'], $this->names[$case['kind']], true)) {
+        $isProbe = !isset($case['name']);
+        if (!$isProbe && !in_array($case['name'], $this->names[$case['kind']], true)) {
             return ['judged' => false];
         }
         $classic = $this->html($case)['html'];
         [$title, $options] = $this->wikiOf($case);
         $options->setUseParsoid(true);
-        $parsoid = MediaWikiServices::getInstance()->getParsoidParserFactory()->create();
+        $services = MediaWikiServices::getInstance();
+        if ($isProbe) {
+            // The script in which a reader who chose none sees the page. The classic parser takes it
+            // by itself.
+            $language = $services->getLanguageFactory()->getLanguage(
+                $services->getLanguageConverterFactory()->getLanguageConverter(
+                    $title->getPageLanguage()
+                )->getPreferredVariant()
+            );
+            $options->setVariant($language);
+        }
+        $parsoid = $services->getParsoidParserFactory()->create();
         $output = $parsoid->parse($case['text'], $title, $options);
         $html = $output->runOutputPipeline($options, [
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
-        return ['judged' => true, 'classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
+        return ($isProbe ? [] : ['judged' => true])
+            + ($isProbe && $case['as'] === 'text' ? ['expanded' => $this->expanded($case)['expanded']] : [])
+            + ['classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the
@@ -843,6 +907,7 @@ class Truth extends Maintenance {
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
         $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
+        $this->messages = [];
         foreach ($case['pages'] as $name => $text) {
             if (str_starts_with($name, 'Data:')) {
                 // A table, for which JsonConfig would ask another wiki.
@@ -854,6 +919,9 @@ class Truth extends Maintenance {
                 continue;
             }
             $title = Title::newFromTextThrow($name);
+            if ($title->getNamespace() === NS_MEDIAWIKI) {
+                $this->messages[$title->getDBkey()] = $text;
+            }
             $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
             $content = ContentHandler::makeContent($text, $title, $model);
@@ -952,7 +1020,8 @@ class Truth extends Maintenance {
         $query->extensiontags = array_map(fn($tag) => "<$tag>", self::TAGS);
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
-            $this->hasMaps() ? self::OF_MAPS : []);
+            $this->hasMaps() ? self::OF_MAPS : [],
+            $this->hasCoordinates() ? self::OF_COORDINATES : []);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

@@ -1,4 +1,4 @@
-# wiki 40961b86, adapter e87c179e
+# wiki 3a2ad4fa, adapter 648e00ae
 id	case	state	lacks
 names/call-=-1	81dc9411	same	
 names/call-=-2	7f4f11fc	same	
@@ -3281,3 +3281,33 @@ items/plain calls-5	bf0d2731	other	yes
 items/rich calls-2	2ec420ed	other	yes
 items/rich calls-5	e91e0f72	other	yes
 items/plain name of the source-1	5fe0bcdc	other	yes
+probe/expanded-text-1	90b7995d	same	
+probe/html-1	23048702	same	
+probe/headings-1	5749baf2	same	
+probe/links-1	83a9295c	same	
+probe/links-2	200fe25f	same	
+probe/links-3	4de78ba1	same	
+probe/lists-tables-1	3a5b1e6b	same	
+probe/lists-tables-2	e2f8fe8f	same	
+probe/pictures-1	695aa548	same	
+probe/pictures-2	a6904db9	other	
+probe/parameters-1	67fad662	same	
+probe/parameters-2	32886f5a	same	
+probe/lua-language-1	ddedfec6	other	
+probe/lua-language-2	dde30224	other	
+probe/lua-libraries-1	9e9c5ffd	other	
+probe/lua-libraries-2	e8c7ebf8	other	
+probe/lua-libraries-3	dac51206	other	
+probe/language-rules-1	ce736ba0	other	
+probe/own-names-1	0d943c14	same	
+probe/own-names-2	8af2aac7	other	
+probe/expanded-text-2	c25ec9af	same	
+probe/html-2	4a8a6d77	same	
+probe/headings-2	f9166ff2	same	
+probe/pictures-3	26c03883	same	
+probe/language-rules-2	8d3e33bf	same	
+probe/language-rules-3	958f6d95	other	
+probe/language-rules-4	d99980b3	other	
+probe/right-to-left-1	a87e212e	other	
+probe/language-rules-5	b0571754	other	
+probe/variants-1	980f3add	other	

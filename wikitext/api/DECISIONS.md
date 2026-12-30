@@ -1,7 +1,7 @@
 # Decisions and known gaps of `mediawiki4s-wikitext-api`
 
 What the module does where MediaWiki leaves a choice, where its answers are other than those of MediaWiki 1.47, and what it does not have. A new decision or gap
-goes here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBUTING.md#the-wikitext-parser); each difference that a saved answer shows has a line
+goes here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser); each difference that a saved answer shows has a line
 in `src/test/resources/api/differs.tsv`.
 
 ## Requests
@@ -35,8 +35,9 @@ in `src/test/resources/api/differs.tsv`.
 - **`links` and `templates`** stand by their namespaces and titles. MediaWiki's order within a namespace goes by what its cache knows. A page of which the source does not know whether it is
   there counts as there.
 - **`langlinks`** stand in the order of the page with `effectivelanglinks` too, which MediaWiki has deprecated.
+- **`indicators` with `formatversion=1`**: a name that is a whole number of 16 to 19 digits is a text here, where MediaWiki writes the number, which most readers of JSON round.
 - **`ttl`** of `expandtemplates` is 60 for a text that tells the time, where MediaWiki takes the shortest life of the words used; `volatile` is always false.
-- **`modules`** are found by what stands in the HTML: footnotes, thumbnails, galleries. `headitems`, `indicators` and the variables of scripts are empty but for what a page always has.
+- **`modules`** are found by what stands in the HTML: footnotes, thumbnails, galleries. `headitems` and the variables of scripts are empty but for what a page always has.
 - **A report of limits, MediaWiki's comment on its cache and `servedby`** are not there.
 - **Whether a category is hidden** is known from the text of its page, which is asked of the source and expanded: a request with `categories` or `categorieshtml` reads one more page for each.
 - **With `categorieshtml` or `subtitle`** MediaWiki leaves the contents box to its skin and puts a mark in its place. Here the box is in the text.

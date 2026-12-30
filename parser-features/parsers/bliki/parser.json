@@ -6,6 +6,7 @@
   "told": [
     "the wiki's language, address and prefixes of other wikis",
     "the wiki's names of namespaces, functions and variables, for those that it knows by any name",
+    "an address for all files, the wiki's page `Special:FilePath`",
     "the pages of the case, through its `getRawWikiContent`"
   ],
   "notes": [
@@ -15,5 +16,76 @@
     "It runs Lua with a part of Scribunto's functions. An error of a module is written into the page as `TemplateParserError:LuaError`, which counts as failed, also where MediaWiki writes an error of its own there.",
     "Its `mw.wikibase` is a stand-in without data, and it has no place to take items from, so it was told none."
   ],
-  "not_aim": []
+  "not_aim": [],
+  "says": [
+    {
+      "row": "tree",
+      "answer": "yes",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16"
+    },
+    {
+      "row": "footnotes",
+      "answer": "yes",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/ReferencesTag.java#L12-L28"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331"
+    },
+    {
+      "row": "formulas",
+      "answer": "partly",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/MathTag.java#L22-L54",
+      "note": "it passes the TeX on in a `<span>`, for a script in the browser; switched otherwise it makes pictures by the site mathtran.org, which we did not try"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "yes",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/SourceTag.java#L12-L20"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "yes",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/api/User.java#L96-L105"
+    },
+    {
+      "row": "a dump",
+      "answer": "yes",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/dump/WikiXMLParser.java#L23-L31"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "items in modules"
+      ],
+      "note": "its `mw.wikibase` is a stand-in without data, with no place to take items from, so it was given none"
+    }
+  ]
 }

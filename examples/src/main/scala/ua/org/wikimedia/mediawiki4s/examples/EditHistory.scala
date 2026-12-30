@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's edit history snippet. Compiled, never run. */
+/** The snippet of `dumps/history/README.md`. Compiled, never run. */
 object EditHistory:
 
   def byNamespace(): Unit =

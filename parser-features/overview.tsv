@@ -1,0 +1,41 @@
+group	row	names	probes	note
+Output	tree		tree	Only mediawiki4s was asked, with a page and a right answer that its authors wrote
+Output	expanded text		expanded-text	
+Output	HTML		html	
+Output	plain text			
+Editing	change, add, remove a template's value		edit	Only mediawiki4s was asked, with pages and right answers that its authors wrote
+Editing	the rest stays as it was		edit-same	Only mediawiki4s was asked, with a page and a right answer that its authors wrote
+Basic markup in HTML	text and headings	tag:nowiki, tag:pre, switch:toc, switch:notoc, switch:forcetoc, switch:noeditsection	headings	
+Basic markup in HTML	links		links	
+Basic markup in HTML	lists and tables		lists-tables	
+Basic markup in HTML	pictures and galleries	tag:gallery	pictures	
+Templates	parameters	call:!, call:=	parameters	
+Templates	conditions and calculation	area:Conditions and calculation		
+Templates	text functions	call:anchorencode, call:lc, call:lcfirst, call:padleft, call:padright, call:titleparts, call:uc, call:ucfirst, call:urlencode, call:rel2abs, call:tag, call:formal, call:isbn		
+Templates	dates	area:Dates and times		
+Templates	variables of page and wiki	area:Titles and namespaces, area:The page and its revision, area:The wiki, area:Addresses and links, call:special, call:speciale, call:numberofwikis		
+Lua	the language	call:invoke, cases:#invoke: calls, arguments and frames, cases:#invoke: environment, errors, limits, cases:data of modules (mw.loadData, mw.loadJsonData, mw.clone)	lua-language	
+Lua	Scribunto's libraries	cases:mw.ustring and bytes, cases:mw.title, cases:mw.language, cases:mw.message, cases:mw.site, cases:mw.svg, cases:mw.ext.data, cases:mw.ext.ParserFunctions	lua-libraries	
+Wikidata	values in the text	call:property, call:statements, call:wbreponame		
+Wikidata	items in modules	cases:mw.wikibase: items and their methods, cases:mw.wikibase: statements, cases:mw.wikibase: labels and descriptions, cases:mw.wikibase: pages and addresses of items, cases:mw.wikibase: ids, properties, references, cases:mw.wikibase: values as plain text, cases:mw.wikibase: values as wikitext, cases:mw.wikibase: errors, limits, the rest		
+Tags of extensions	footnotes	tag:ref, tag:references		
+Tags of extensions	styles of templates	tag:templatestyles		
+Tags of extensions	maps	tag:mapframe, tag:maplink		
+Tags of extensions	image maps	tag:imagemap		
+Tags of extensions	timelines	tag:timeline		
+Tags of extensions	formulas	tag:math, tag:chem, tag:ce		
+Tags of extensions	music	tag:score		
+Tags of extensions	highlighted code	tag:syntaxhighlight, tag:source		
+Tags of extensions	others	call:babel, call:categorytree, call:chart, call:coordinates, call:lqtpagelimit, call:lst, call:lsth, call:lstx, call:mentor, call:related, call:target, call:uic, call:useliquidthreads, switch:archivedtalk, switch:disambiguation, switch:expectedUnconnectedPage, switch:expectshortpage, switch:expectunusedcategory, switch:expectunusedtemplate, switch:hiddencat, switch:index, switch:newsectionlink, switch:nocontentconvert, switch:nogallery, switch:noglobal, switch:noindex, switch:nomediaviewercarousel, switch:nonewsectionlink, switch:notalk, switch:notitleconvert, switch:staticredirect, tag:abschnitt, tag:article-guidance, tag:categorytree, tag:charinsert, tag:dynamicpagelist, tag:graph, tag:hiero, tag:indicator, tag:inputbox, tag:page-collection, tag:phonos, tag:poem, tag:quiz, tag:rss, tag:section, tag:templatedata, tag:קטע		
+Languages and settings	numbers, dates, plurals and cases of a language	call:formatnum, call:plural, call:grammar, call:gender, call:commaSeparatedList, call:language, call:bcp47, call:contentlanguage, call:pagelanguage, call:userlanguage	language-rules	
+Languages and settings	writing from right to left	call:dir, call:directionmark, call:bidi	right-to-left	
+Languages and settings	variants of a script	tag:langconvert	variants	
+Languages and settings	a wiki's own names and messages	call:int	own-names	
+Families of wikis	Wikisource	only:Wikisources		
+Families of wikis	Commons	tag:languages, call:translation, call:translatablepage		Its pages in several languages (the extension Translate). Its pictures, galleries and messages are in rows of their own
+Families of wikis	Wikivoyage	only:Wikivoyage, call:PAGEBANNER, call:assessment		
+Families of wikis	Wiktionary			
+Where the data comes from	a live wiki			
+Where the data comes from	a dump			
+Where the data comes from	without a network		expanded-text	
+Where the data comes from	an API like MediaWiki's			

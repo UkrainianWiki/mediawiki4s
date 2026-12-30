@@ -16,9 +16,9 @@
 {"id":"tag-imagemap-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;\nФайл:Example.png|100px|б\nrect 0 0 10 10 [[А|б]]\ndefault [[В]]\n&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
 {"id":"tag-imagemap-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
 {"id":"tag-imagemap-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;\nФайл:Example.png\npoly 1 2\n&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
-{"id":"tag-indicator-1","same":false,"given":{"html":"<p>а<span class=\"mw4s-unsupported\">&lt;indicator name=\"b\"&gt;[[В]]&lt;/indicator&gt;</span>\n</p>"},"problems":["NoTag:indicator"]}
-{"id":"tag-indicator-2","same":false,"given":{"html":"<p>а<span class=\"mw4s-unsupported\">&lt;indicator&gt;б&lt;/indicator&gt;</span>\n</p>"},"problems":["NoTag:indicator"]}
-{"id":"tag-indicator-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;indicator name=\"b\" /&gt;</span>в\n</p>"},"problems":["NoTag:indicator"]}
+{"id":"tag-indicator-1","same":true,"problems":[]}
+{"id":"tag-indicator-2","same":true,"problems":[]}
+{"id":"tag-indicator-3","same":true,"problems":[]}
 {"id":"tag-inputbox-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;inputbox&gt;\ntype=search\nwidth=20\n&lt;/inputbox&gt;</span>\n</p>"},"problems":["NoTag:inputbox"]}
 {"id":"tag-inputbox-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;inputbox&gt;&lt;/inputbox&gt;</span>\n</p>"},"problems":["NoTag:inputbox"]}
 {"id":"tag-inputbox-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;inputbox&gt;\ntype=create\npreload=Шаблон:А\nbuttonlabel=Б\n&lt;/inputbox&gt;</span>\n</p>"},"problems":["NoTag:inputbox"]}
@@ -124,7 +124,7 @@
 {"id":"call-contentmodel-1","same":false,"given":{"text":"{{#contentmodel:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:contentmodel"]}
 {"id":"call-contentmodel-2","same":false,"given":{"text":"{{#contentmodel:canonical}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:contentmodel"]}
 {"id":"call-contentmodel-3","same":false,"given":{"text":"{{#contentmodel:local|Немає}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:contentmodel"]}
-{"id":"call-coordinates-1","problems":["NoFunction:coordinates"]}
+{"id":"call-coordinates-1","problems":[]}
 {"id":"call-currentday-1","same":true,"problems":[]}
 {"id":"call-currentday-2","same":true,"problems":[]}
 {"id":"call-currentday-3","same":true,"problems":[]}
@@ -244,9 +244,9 @@
 {"id":"call-geoLink-1","problems":["NoFunction:geoLink"]}
 {"id":"call-ifexist-1","same":true,"problems":[]}
 {"id":"call-insider-1","problems":["NoFunction:insider"]}
-{"id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"id":"call-int-1","same":true,"problems":[]}
 {"id":"call-int-2","same":false,"given":{"text":"{{ВНУТР:немає такого}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:немає_такого"]}
-{"id":"call-int-3","same":false,"given":{"text":"{{int:Edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"id":"call-int-3","same":true,"problems":[]}
 {"id":"call-int-4","same":true,"problems":[]}
 {"id":"call-interlanguagelink-1","same":false,"given":{"text":"а{{#interlanguagelink:de|A}}б","defaultSort":null,"displayTitle":null},"problems":["NoFunction:interlanguagelink"]}
 {"id":"call-interlanguagelink-2","same":false,"given":{"text":"{{#interlanguagelink:de|A|б}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:interlanguagelink"]}

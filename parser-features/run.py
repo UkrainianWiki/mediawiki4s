@@ -7,7 +7,7 @@ run.py {parser} --cases {set}    asks one set of cases alone, and writes no resu
 run.py {parser} --only {id}      asks one case, and prints its answer beside MediaWiki's
 
 The parser is a folder of parsers/, whose README has the protocol. The answers go to
-$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-29-parser-adapters/ (else ~/.cache/...), never here.
+$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-30-parser-overview/ (else ~/.cache/...), never here.
 Run it with python3 -I. It needs Docker; the parser runs without network.
 """
 
@@ -26,7 +26,9 @@ import time
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import COUNTED, MEDIAWIKI, Refused, is_lacked, is_left, lines, once  # noqa: E402
+from common import (  # noqa: E402
+    COUNTED, MEDIAWIKI, PROBES, Refused, is_lacked, is_left, lines, once)
+from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 ANSWERS = HERE / "answers"
@@ -34,7 +36,12 @@ PARSERS = HERE / "parsers"
 RESULTS = HERE / "results"
 SAVED = HERE.parent / "wikitext"
 
-SAME, OTHER, FAILED, SLOW = "same", "other", "failed", "slow"
+# A parser that does not make what is wanted at all has not run: `cannot`.
+SAME, OTHER, FAILED, SLOW, CANNOT = "same", "other", "failed", "slow", "cannot"
+# The adapter failed and not the parser, of which nothing is known then.
+ADAPTER = "adapter"
+# What `docker run` ends with when it, or the program in the container, could not be started.
+NOT_RUN = (125, 126, 127)
 
 # How many of the last lines that a program wrote beside its answers are kept for a message.
 KEPT = 20
@@ -162,9 +169,14 @@ def begun(start, site, limits, version):
     return program
 
 
+def wanted(case):
+    """What a case asks for: `text`, or of some probes `html`."""
+    return case.get("as", "text")
+
+
 def question(case):
     return {"id": case["id"], "title": case["title"], "text": case["text"],
-            "pages": case["pages"], "want": "text"}
+            "pages": case["pages"], "want": wanted(case)}
 
 
 def answered(program, case, seconds):
@@ -174,13 +186,17 @@ def answered(program, case, seconds):
         answer = program.hear("id", seconds)
     except EOFError:
         code = program.process.wait()
+        if code in NOT_RUN:
+            raise Broken(f"its container did not run: it ended with {code}") from None
         return {"id": case["id"], "failed": f"died with {code}", "died": True}
     if answer is None:
         return {"id": case["id"], "failed": "slow", "slow": True}
     if answer["id"] != case["id"]:
         raise Broken(f"asked {case['id']}, it answered {answer['id']}")
-    if not (isinstance(answer.get("text"), str) or isinstance(answer.get("failed"), str)):
-        raise Broken(f"its answer to {case['id']} has neither a text nor why it failed")
+    want = wanted(case)
+    cannot = want != "text" and answer.get("cannot") == want
+    if not (cannot or isinstance(answer.get(want), str) or isinstance(answer.get("failed"), str)):
+        raise Broken(f"its answer to {case['id']} has neither `{want}` nor why it failed")
     return answer
 
 
@@ -381,15 +397,26 @@ def state_of(case, answer):
     if answer.get("slow"):
         return SLOW
     if "failed" in answer:
-        return FAILED
-    return SAME if is_right(case, answer["text"]) else OTHER
+        return ADAPTER if answer.get("by") == ADAPTER else FAILED
+    if "cannot" in answer:
+        return CANNOT
+    right = shows(case["expected"], answer["html"], case["elements"]) \
+        if wanted(case) == "html" else is_right(case, answer["text"])
+    return SAME if right else OTHER
 
 
 def digest(case):
     """What tells that a case is no longer the one that was asked."""
     asked = [case["title"], case["text"], sorted(case["pages"].items()), case["expected"],
              case.get("items", "")]
+    if is_probe(case):
+        asked += [wanted(case), case.get("elements", [])]
     return hashed(asked)
+
+
+def is_probe(case):
+    """Whether a case is one of the short table, which is about no name."""
+    return "name" not in case
 
 
 def is_told_lacked(name, answer):
@@ -419,7 +446,7 @@ def result(cases, answers, first):
     answer, only what became of it."""
     return [first, "id\tcase\tstate\tlacks", *(
         "\t".join([case["id"], digest(case), state_of(case, answer),
-                   "yes" if is_told_lacked(case["name"], answer) else ""])
+                   "yes" if not is_probe(case) and is_told_lacked(case["name"], answer) else ""])
         for case in cases for answer in [answers[case["id"]]])]
 
 
@@ -480,14 +507,31 @@ def saved(prefix, source, files, counting):
         for (of, id_), page in counting.items() if of == source and page["kind"] != "tag"])
 
 
+def probes():
+    """The probes that MediaWiki answered, by the language of the wiki, which is the one that
+    answered the cases of that language."""
+    by_language = {}
+    for one in lines(ANSWERS / PROBES):
+        by_language.setdefault(one["language"], []).append(one)
+    sites = {language: lines(ANSWERS / "languages" / f"{language}.jsonl")[0]
+             for language in by_language}
+    return {f"probes-{language}": Cases(sites[language], [], [
+        {"id": one["id"], "title": title_of(one["title"], sites[language]), "text": one["text"],
+         "pages": one["pages"], "as": one["as"], "elements": one.get("elements", []),
+         "expected": one["expanded" if one["as"] == "text" else "classic"], "control": False,
+         "language": language} for one in some]) for language, some in by_language.items()}
+
+
 def case_sets():
-    """All cases whose answer is an expanded text, by the sets that one wiki answered."""
+    """All cases that other parsers are asked, by the sets that one wiki answered: those whose
+    answer is an expanded text, and the probes."""
     counting = saved_pages()
     return {
         "names": made_up(ANSWERS / MEDIAWIKI, "names"),
         **{language: made_up(ANSWERS / "languages" / f"{language}.jsonl", language)
            for language in COUNTED},
         **{prefix: saved(prefix, source, files, counting) for prefix, source, files in SAVED_SETS},
+        **probes(),
     }
 
 
@@ -510,6 +554,8 @@ def our_answers():
     for language in COUNTED:
         add(language, sets[language].cases,
             [answer for answer in in_languages if answer["language"] == language])
+    for answer in lines(ANSWERS / "ours-probes.jsonl"):
+        found[answer["id"]] = {**answer, "lacks": []}
     pages = saved_pages()
     for prefix, source, _ in SAVED_SETS:
         for case in sets[prefix].cases:
@@ -521,7 +567,7 @@ def our_answers():
 
 def cache():
     root = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
-    return pathlib.Path(root) / "mediawiki4s" / "perf" / "2026-12-29-parser-adapters"
+    return pathlib.Path(root) / "mediawiki4s" / "perf" / "2026-12-30-parser-overview"
 
 
 def container(image, log):

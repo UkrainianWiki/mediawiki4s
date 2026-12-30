@@ -18,6 +18,8 @@ DATE_TIME = "http://www.w3.org/2001/XMLSchema#dateTime"
 DECIMAL = "http://www.w3.org/2001/XMLSchema#decimal"
 POINT = "http://www.opengis.net/ont/geosparql#wktLiteral"
 ENTITY = "http://www.wikidata.org/entity/"
+# The namespace of the texts of the interface.
+MESSAGES = 8
 
 # What the parser tells of a function that it does not have.
 NOT_THERE = re.compile(r"unimplemented parserfn (.*)|unrecognized parser function '(.*)'")
@@ -77,6 +79,10 @@ class Wiki:
                 self.names[called] = word["name"]
                 if own and f"#{called}" not in PARSER_FUNCTIONS:
                     self.aliases[f"#{called}"] = own
+        # The parser looks for a message as for any page: with spaces and a capital first.
+        self.messages = {
+            f"{self.namespaces[MESSAGES]['name']}:{key[:1].upper()}{key[1:].replace('_', ' ')}": text
+            for key, text in site["messages"].items()}
         words = next(word["aliases"] for word in query["magicwords"] if word["name"] == "redirect")
         self.redirect = re.compile(
             rf"\s*(?:{'|'.join(map(re.escape, words))})\s*:?\s*\[\[:?([^\]|#]+)", re.IGNORECASE)
@@ -192,6 +198,8 @@ def answer(wiki, entities, case):
             wtp.db_conn.executemany("INSERT INTO interwiki_maps VALUES (?, ?, ?, ?)", [
                 (one["prefix"], one["url"], one.get("protorel", False), one.get("local", False))
                 for one in wiki.interwiki])
+            for title, text in wiki.messages.items():
+                wtp.add_page(title, MESSAGES, body=text)
             for title, text in case["pages"].items():
                 id_ = wiki.namespace(title)
                 target = wiki.redirect.match(text)
@@ -202,11 +210,12 @@ def answer(wiki, entities, case):
             fill(wtp, entities, wiki.language)
             wtp.db_conn.commit()
             wtp.start_page(case["title"])
-            text = wtp.expand(case["text"])
+            text = wtp.node_to_html(wtp.parse(case["text"])) if case["want"] == "html" \
+                else wtp.expand(case["text"])
             told = [one["msg"] for one in wtp.errors]
             missing = [match[1] or match[2] for match in map(NOT_THERE.match, told) if match]
             return {
-                "text": text,
+                case["want"]: text,
                 "lacks": sorted({wiki.names.get(name.lower().lstrip("#"), name.lower())
                                  for name in missing}),
                 "told": [one[:300] for one in told],
@@ -214,6 +223,14 @@ def answer(wiki, entities, case):
             }
         finally:
             wtp.db_conn.close()
+
+
+def is_ours(error):
+    """Whether this adapter threw, and not the parser: the last code that is not of Python itself
+    or of a package but the parser's."""
+    files = [frame.filename for frame in traceback.extract_tb(error.__traceback__)]
+    own = [file for file in files if file == __file__ or "/wikitextprocessor/" in file]
+    return own[-1:] == [__file__]
 
 
 def main():
@@ -233,7 +250,8 @@ def main():
             say(id=case["id"], **answer(wiki, first["entities"], case))
         except Exception as error:  # noqa: BLE001: any error of the parser is its answer
             traceback.print_exc()
-            say(id=case["id"], failed=f"{type(error).__name__}: {error}"[:300])
+            say(id=case["id"], failed=f"{type(error).__name__}: {error}"[:300],
+                **({"by": "adapter"} if is_ours(error) else {}))
 
 
 if __name__ == "__main__":
