@@ -75,7 +75,7 @@ private[expand] final class Run(
   // One thread runs one expansion.
   // scalafix:off DisableSyntax.var
   /** What the page has set for itself so far. */
-  var facts: Facts = Facts(None, None, Places.None)
+  var facts: Facts = Facts(None, None, Places.None, besidePage = 0L)
 
   /** Is told of the tags of the page. */
   private var tags: TagsOfPage = TagsOfPage.Ignored
@@ -288,6 +288,17 @@ private[expand] final class Run(
   def hold(length: Long): Unit =
     if isInCall && !marks.mayHold(length) then throw Unsupported.TooLong
 
+  /** Tells that `length` characters more are to be held beside the text of the page: those of its
+    * places, its indicators and its maps, which no limit of MediaWiki counts.
+    */
+  def holdBeside(length: Long): Unit =
+    val held = facts.besidePage + length
+    if held > limits.mostText then throw Unsupported.TooLong
+    facts = facts.copy(besidePage = held)
+
+  /** Whether what is read now stands in a call, which can be left as it is written. */
+  def standsInCall: Boolean = isInCall
+
   /** Whether calls may put in `before`, which is ASCII, and `text` too. */
   def takesTemplate(before: String, text: String): Boolean =
     val bytes = withText(templateBytes + before.length, text)
@@ -341,9 +352,14 @@ private[expand] object Run:
   private val LongestKept = 255
   private val MostKept = 10_000
 
-  /** What a page sets for itself. */
+  /** What a page sets for itself.
+    *
+    * @param besidePage
+    *   how many characters are held beside its text
+    */
   final case class Facts(
       defaultSort: Option[String],
       displayTitle: Option[String],
-      places: Places
+      places: Places,
+      besidePage: Long
   )

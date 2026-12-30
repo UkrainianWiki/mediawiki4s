@@ -36,7 +36,9 @@ private[expand] object CoordinatesFunction:
     if places.size >= run.limits.coordinates then Left(Option.unless(places.isOver)(tooMany(run)))
     else if place.isPrimary && places.primary.isDefined then
       Left(Some(run.message("geodata-multiple-primary")))
-    else Right(places.and(place))
+    else
+      run.holdBeside(place.length)
+      Right(places.and(place))
 
   private def tooMany(run: Run): String =
     run.note(Problem.Kind.OverLimit("coordinates"))

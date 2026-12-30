@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Limits, LinkedPage, PageSource, Problem}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
 class IndicatorsSpec extends AnyFlatSpec with Matchers:
@@ -26,13 +26,16 @@ class IndicatorsSpec extends AnyFlatSpec with Matchers:
 
   private def render(
       text: String,
-      source: PageSource = PageSource.of(texts, wiki.site.syntax)
+      source: PageSource = PageSource.of(texts, wiki.site.syntax),
+      limits: Limits = Limits.Default,
+      site: ExpansionSite = wiki.site
   ): Rendered =
     HtmlRenderer(
-      wiki.site,
-      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+      site,
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
+        .copy(maps = Some(HtmlCases.Maps)),
       source,
-      Limits.Default,
+      limits,
       LuaModules()
     ).render(PageTitle("Приклад"), text, wiki.at)
 
@@ -47,6 +50,11 @@ class IndicatorsSpec extends AnyFlatSpec with Matchers:
     val page = render("{{#invoke:Незнане|a}}<indicator name=\"b\">y</indicator>")
     page.problems should not be empty
     page.indicators shouldBe Vector(Indicator("b", "y"))
+  }
+
+  it should "stand again when the one in its place is given up" in {
+    val page = render("<indicator name=\"a\">y</indicator>{{#invoke:Незнане|a}}")
+    page.indicators shouldBe Vector(Indicator("a", "y"))
   }
 
   it should "have its links asked about with those of the page" in {
@@ -96,6 +104,96 @@ class IndicatorsSpec extends AnyFlatSpec with Matchers:
   it should "keep its name as text" in {
     render("<indicator name='&lt;b&gt;&quot;[[Є]]'>x</indicator>").indicators shouldBe
       Vector(Indicator("<b>\"[[Є]]", "x"))
+  }
+
+  it should "lose the blanks around its name" in {
+    render("<indicator name=\"&#32;a&#32;\">x</indicator>").indicators.map(_.name) shouldBe Vector(
+      "a"
+    )
+  }
+
+  it should "have its maps whole" in {
+    val map = "<mapframe latitude=1 longitude=2 zoom=3 width=100 height=100>" +
+      """{"type":"Feature","geometry":null,"properties":{"title":"x"}}</mapframe>"""
+    val inPage = render(map).html
+    inPage should include regex "_[0-9a-f]{40}"
+    render(s"<indicator name=a>$map</indicator>").indicators.map(_.html.trim) shouldBe
+      Vector(inPage.trim)
+  }
+
+  it should "tell that its formatting begins again too often" in {
+    val tags = (1 to 1000).map(n => s"<i id=\"$n\">").mkString + "a\n\n" * 1000
+    render(s"<indicator name=a>$tags</indicator>").problems.map(_.kind) shouldBe
+      Vector(Problem.Kind.OverLimit("formatting"))
+  }
+
+  "An indicator without a name" should "show a message whose links are not the page's" in {
+    val message = Map(IndicatorMessages.NoName -> "a [[Є]] b")
+    val site = wiki.site.copy(messages = wiki.site.messages ++ message)
+    val page = render("<indicator>x</indicator>[[Є 2]]", site = site)
+    page.html should include("title=\"Є\"")
+    page.links.map(_.value) shouldBe Vector("Є 2")
+  }
+
+  /** So many letters that two of them are held with these limits, and three are not. */
+  private val long = "n" * 1500
+  private val held = Limits.Default.copy(includeBytes = 200)
+
+  private def templates(texts: (String, String)*): PageSource =
+    PageSource.of(texts.map((name, text) => PageTitle(s"Шаблон:$name") -> text).toMap)
+
+  private val TooLong = Vector(Problem.Kind.OverLimit("includeBytes"))
+
+  "The texts beside a page" should "not be held without a bound" in {
+    val indicator = "<indicator name=a>{{{1}}}</indicator>"
+    val map = "<maplink latitude=1 longitude=2 zoom=3 text=\"{{{1}}}\"/>"
+    val place = "{{#coordinates:1|2|name={{{1}}}}}"
+    val call = s"{{T|$long}}"
+    for text <- Vector(indicator * 3, map * 3, indicator + map + place) do
+      val page = render(call, templates("T" -> text), held)
+      withClue(text):
+        page.html should include(call)
+        page.indicators shouldBe empty
+        page.coordinates shouldBe empty
+        page.problems.map(_.kind).distinct shouldBe TooLong
+    render(call, templates("T" -> (indicator + map)), held).indicators should have size 1
+  }
+
+  they should "leave a tag of the page itself as it is written" in {
+    val indicator = s"<indicator name=a><b>$long</b></indicator>"
+    val page = render(indicator * 3, limits = held)
+    page.indicators.map(_.html) shouldBe Vector(s"<b>$long</b>")
+    page.html should include(s"&lt;indicator name=a&gt;&lt;b&gt;$long")
+    page.problems.map(_.kind) shouldBe TooLong
+    val data = s"""{"type":"Feature","geometry":null,"properties":{"title":"''a'' $long"}}"""
+    val map = s"<maplink latitude=1 longitude=2 zoom=3 text=x>$data</maplink>"
+    val maps = render(map * 3, limits = held)
+    maps.html should include("&lt;maplink latitude=1")
+    maps.problems.map(_.kind) shouldBe TooLong
+  }
+
+  they should "not count when their call is given up" in {
+    val lost = s"{{#if:{{#invoke:Довге|a}}{{#invoke:Незнане|a}}|a}}"
+    val source = PageSource.of(
+      texts + (PageTitle("Модуль:Довге") ->
+        s"""local p = {}
+           |function p.a(frame)
+           |  return frame:extensionTag('indicator', '$long', {name = 'z'})
+           |end
+           |return p""".stripMargin),
+      wiki.site.syntax
+    )
+    val page = render(lost + s"<indicator name=a>$long</indicator>" * 2, source, held)
+    page.indicators.map(_.name) shouldBe Vector("a")
+    page.html should not include "&lt;indicator"
+  }
+
+  "The places of a page" should "have no marks of tags, whatever the case of these" in {
+    val tag = "<ref>x</ref>"
+    val text = s"{{#coordinates:1|2|name=a$tag|type=b$tag|globe=c$tag}}"
+    val site = HtmlCases.indicators.wiki.site
+    render(text, site = site).coordinates.map(one => (one.name, one.kind, one.globe)) shouldBe
+      Vector((Some("a"), Some("b"), "c"))
   }
 
   "A hundred thousand indicators" should "be read in a time that grows with them" in {

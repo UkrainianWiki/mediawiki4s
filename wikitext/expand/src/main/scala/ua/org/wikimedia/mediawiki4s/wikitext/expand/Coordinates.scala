@@ -37,10 +37,15 @@ final case class Coordinates(
 
   /** The same without the marks of tags. */
   private[wikitext] def withoutMarks: Coordinates = copy(
-    globe = Marks.removed(globe),
-    kind = kind.map(Marks.removed),
+    // These two are in small letters, their marks too.
+    globe = Marks.removedInAnyCase(globe),
+    kind = kind.map(Marks.removedInAnyCase),
     name = name.map(Marks.removed)
   )
+
+  /** How many letters its texts have. */
+  private[expand] def length: Long =
+    globe.length.toLong + kind.fold(0)(_.length) + name.fold(0)(_.length)
 
 /** The places that a page has told of so far.
   *

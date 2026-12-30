@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 class CoordinatesSpec extends AnyFlatSpec with Matchers:
@@ -12,10 +13,24 @@ class CoordinatesSpec extends AnyFlatSpec with Matchers:
   private def expand(
       text: String,
       site: ExpansionSite = wiki.site,
-      limits: Limits = Limits.Default
+      limits: Limits = Limits.Default,
+      title: PageTitle = Expanding.Page
   ): Expansion =
     Expander(site, Expanding.templates("Два" -> "{{#coordinates:3|4}}{{#example:x}}"), limits)
-      .expand(Expanding.Page, text, wiki.at)
+      .expand(title, text, wiki.at)
+
+  /** A site that says it has a function that is not here. */
+  private val withUnknown =
+    val words = wiki.site.syntax.words
+    val syntax = WikiSyntax.of(
+      wiki.site.syntax.titles,
+      words.copy(functions =
+        words.functions + ("example" -> words
+          .functions("if")
+          .map(_.copy(text = "#example")))
+      )
+    )
+    wiki.site.copy(syntax = syntax)
 
   private def latitudes(expansion: Expansion): Vector[Double] =
     expansion.coordinates.map(_.latitude)
@@ -45,18 +60,7 @@ class CoordinatesSpec extends AnyFlatSpec with Matchers:
   }
 
   they should "not be told of a call that is given up" in {
-    // A site that says it has a function that is not here
-    val words = wiki.site.syntax.words
-    val syntax = WikiSyntax.of(
-      wiki.site.syntax.titles,
-      words.copy(functions =
-        words.functions + ("example" -> words
-          .functions("if")
-          .map(_.copy(text = "#example")))
-      )
-    )
-    val site = wiki.site.copy(syntax = syntax)
-    val page = expand("{{#coordinates:1|2}}{{Два}}{{#coordinates:5|6}}", site)
+    val page = expand("{{#coordinates:1|2}}{{Два}}{{#coordinates:5|6}}", withUnknown)
     page.text shouldBe "{{Два}}"
     latitudes(page) shouldBe Vector(1.0, 5.0)
   }
@@ -68,6 +72,32 @@ class CoordinatesSpec extends AnyFlatSpec with Matchers:
     latitudes(page) shouldBe Vector(1.0)
     page.text should startWith("<span class=\"error\">")
     page.problems.map(_.kind) shouldBe Vector(Problem.Kind.OverLimit("coordinates"))
+  }
+
+  they should "tell the limit in the numbers of the wiki's language, whatever the page's is" in {
+    val limits = Limits.Default.copy(coordinates = 10_000)
+    val text = "{{#coordinates:1|2}}" * 10_001
+    val page = expand(text, limits = limits, title = PageTitle("MediaWiki:Приклад/en"))
+    page.text should (include("10\u00a0000") and not include "10,000")
+  }
+
+  /** So many letters that two of them are held with these limits, and three are not. */
+  private val long = "n" * 900
+  private val held = Limits.Default.copy(includeBytes = 100)
+
+  "The texts of places" should "not be held without a bound" in {
+    for name <- Vector("name", "type", "globe") do
+      val call = s"{{#coordinates:1|2|$name=$long}}"
+      val page = expand(call * 3, limits = held)
+      page.coordinates should have size 2
+      page.text shouldBe call
+      page.problems.map(_.kind) shouldBe Vector(Problem.Kind.OverLimit("includeBytes"))
+  }
+
+  they should "not count when their call is given up" in {
+    val call = s"{{#coordinates:1|2|name=$long}}"
+    val page = expand(s"{{#if:$call{{#example:x}}|a}}" + call * 2, withUnknown, held)
+    page.coordinates should have size 2
   }
 
   "A wiki without the function" should "keep its call" in {

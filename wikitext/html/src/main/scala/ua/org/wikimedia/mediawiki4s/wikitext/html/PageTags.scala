@@ -106,12 +106,24 @@ final private[html] class PageTags(
       results.put(tag, styled(tag))
       false
     case Beside =>
-      results.put(tag, beside(tag, place))
+      results.put(tag, orWritten(tag)(beside(tag, place)))
       false
     case name if MapTags.Names(name) =>
-      maps.foreach(reader => results.put(tag, map(tag, place, reader)))
+      maps.foreach(reader => results.put(tag, orWritten(tag)(map(tag, place, reader))))
       false
     case _ => false
+
+  /** What `read` gives for `tag`, or the tag as it is written when it has too much text and no call
+    * that could be left so.
+    */
+  private def orWritten(tag: Tag)(read: => Vector[Part]): Vector[Part] =
+    val forget = undo()
+    try read
+    catch
+      case tooMuch: Unsupported if !page.isInCall =>
+        forget()
+        page.tell(tooMuch.kind)
+        Vector(Part.Html(Escaping.htmlWithApostrophe(page.source(tag))))
 
   private def map(tag: Tag, place: TagPlace, reader: MapTags): Vector[Part] =
     reader.read(tag, place) match
@@ -145,7 +157,9 @@ final private[html] class PageTags(
 
   /** `text` of `tag`, which may ask for the arguments of the template in which the tag stands. */
   private def inPlace(tag: Tag, place: TagPlace, text: String): Passage =
-    kept(Passage(place.expanded(text, _ => Some(tag)), isShown = true, isOfPage = true))
+    val expanded = place.expanded(text, _ => Some(tag))
+    page.holdBeside(expanded.text.length.toLong)
+    kept(Passage(expanded, isShown = true, isOfPage = true))
 
   private def styled(tag: Tag): Vector[Part] = styles.read(tag) match
     case TemplateStyles.Shown.Style(opening, css) =>

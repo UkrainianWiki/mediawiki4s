@@ -162,6 +162,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading in an indicator** is finished as one of the page, with its anchor and without a link for editing, and the place of a contents box is taken out. MediaWiki 1.47 leaves marks of its own there
   (`data-mw-anchor`, `<mw:editsection>`, `<meta property="mw:PageProp/toc">`). Three saved cases (`text-31`, `text-32`, `text-34`) and 12 of 2,000 random pages differ by this alone.
 - **The styles of templates** stand once in the page and its indicators together, those of the page first.
+- **An indicator whose name comes again** is still read, and counts for the limit of the texts beside a page: its links, its categories and the numbers of its links to the web are the page's, as in MediaWiki.
 
 ## MediaWiki's own tests of its parser
 

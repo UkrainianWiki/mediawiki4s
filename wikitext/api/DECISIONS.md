@@ -35,6 +35,7 @@ in `src/test/resources/api/differs.tsv`.
 - **`links` and `templates`** stand by their namespaces and titles. MediaWiki's order within a namespace goes by what its cache knows. A page of which the source does not know whether it is
   there counts as there.
 - **`langlinks`** stand in the order of the page with `effectivelanglinks` too, which MediaWiki has deprecated.
+- **`indicators` with `formatversion=1`**: a name that is a whole number of 16 to 19 digits is a text here, where MediaWiki writes the number, which most readers of JSON round.
 - **`ttl`** of `expandtemplates` is 60 for a text that tells the time, where MediaWiki takes the shortest life of the words used; `volatile` is always false.
 - **`modules`** are found by what stands in the HTML: footnotes, thumbnails, galleries. `headitems` and the variables of scripts are empty but for what a page always has.
 - **A report of limits, MediaWiki's comment on its cache and `servedby`** are not there.
