@@ -33,7 +33,7 @@ A write is a dry run without `--confirm`. An action that the docs lack is taken 
 - Not through `Redact`: the text of an API error, of a warning and of a refused login, printed as the server sent it ([DECISIONS.md](DECISIONS.md)).
 - A resume token holds a secret's name only, and `--print-code` writes `<redacted>`.
 
-`--print-code` writes the typed form where there is one and says on stderr why there is none; `--print-code=raw` always writes the raw one. `whoami` refuses it, and `--check`.
+`--print-code` writes the typed form where there is one and says on stderr why there is none (`examples` on stdout, above the example's code); `--print-code=raw` always writes the raw one. `whoami` refuses it, and `--check`.
 
 ## Tests
 
