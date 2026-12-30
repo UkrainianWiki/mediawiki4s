@@ -104,6 +104,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   as names of zones, Java's name may differ from PHP's without a problem being told.
 - The names of months and days are the wiki's own messages (`march-gen`, `may_long`) in its own language. For one that the site does not give the usual
   name is taken, and `MessageNotKnown` tells so.
+- **`{{#formatdate:}}`** (`FormattedDates`) reads the forms of MediaWiki's `DateFormatter`, with the names of months of the page's language in the first case, whole or short, and writes the one that its second argument
+  names. The order that a reader may have chosen in the settings of an account is not known here: it is always the one of a reader without a choice. What MediaWiki does with odd dates is kept: 31 February and
+  day 99 are dates, `0 BC` is `--001`, and a date with its month in the genitive (`15 січня 2001`) is none.
 - A page's times are counted as in MediaWiki, whose formats may have 6,000 bytes together. A date of more than 1,000 characters is not remembered, so the
   same call written twice counts twice then.
 
@@ -126,6 +129,16 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   (`OwnRevision.Newest`): it costs no expensive question, and the page is not listed among its own templates. For an older revision MediaWiki gives the old one's size, but counts and lists it
   (`Older`). A text that is not saved, or whose state tells nothing, is asked about as any other page (`OfSource`).
 - **`#ifexist` of a page that was asked for its size or revision is not counted again**, as MediaWiki's cache of links knows then whether there is one.
+
+## Addresses of files (`{{filepath:}}`)
+
+- **It needs `ExpansionSite.files`** (`wiki.site.fileRules`), which `LiveWiki` and `HtmlRenderer` give; without them the call is the problem `NoFunction("filepath")`. What a file is tells
+  `PageSource.files`, asked once a page together with the modules' questions. The files that the page's own text names are asked for in one question when the first address is needed, those of a branch
+  that is not taken too.
+- **A book, a sound or a video in a size**, and a picture without a size of its own, is the problem `NoFile`: which picture there is of it is decided by the wiki's extensions. Without a size the
+  address is that of the file. A photo asked for as wide as it is, or wider, has its own address; one asked for by its height alone (`x100`) too.
+- **Such a file is none of the page's files**, as in MediaWiki; `Used.askedFor` has it.
+- **The marks by which Wikimedia counts where its files are asked from** (`?utm_source=…`) are left out of the address.
 
 ## Coordinates (`{{#coordinates:}}`)
 

@@ -117,6 +117,7 @@ private[expand] final class Run(
     tags = reader
     call = Span(0, document.source.length)
     if purpose != Purpose.Saving then messages.ask(Messages.namedIn(document))
+    pages.expect(FileAddress.namedIn(document, titles))
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
     tags.ended()

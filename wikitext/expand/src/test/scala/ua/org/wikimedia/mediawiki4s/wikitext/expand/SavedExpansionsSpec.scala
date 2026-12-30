@@ -33,7 +33,10 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
       "Ukrainian" -> Answers.savedSilent,
       "Ukrainian" -> Answers.savedMessages,
       "Ukrainian" -> Answers.savedSizes,
-      "English" -> Answers.savedSizesInEnglish
+      "English" -> Answers.savedSizesInEnglish,
+      "Ukrainian" -> Answers.savedFileAddresses,
+      "Ukrainian" -> Answers.savedDateForms,
+      "English" -> Answers.savedDateFormsInEnglish
     )
     byGroup = answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
     group <- (byGroup.keySet - NotYet - Accounts - Modules).toVector.sorted

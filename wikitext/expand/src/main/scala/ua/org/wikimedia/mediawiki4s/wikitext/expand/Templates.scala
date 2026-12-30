@@ -46,6 +46,9 @@ private[expand] final class Templates(
   private val ids = mutable.Map.empty[PageTitle, PageId]
   private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
+
+  /** Those of [[told]] that count among the files of the page. */
+  private val ofPage = mutable.Set.empty[FileName]
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
 
@@ -53,7 +56,13 @@ private[expand] final class Templates(
   private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
   private val missingTables = mutable.Set.empty[TitleText]
   private val entities = mutable.Set.empty[EntityUse]
-  private var readsItself = false // scalafix:ok DisableSyntax.var
+  // scalafix:off DisableSyntax.var
+  private var readsItself = false
+
+  /** The files that the page asks about by itself, until the first of them is needed. */
+  private var expected = Vector.empty[FileName]
+  private var ahead = Map.empty[FileName, FileAnswer]
+  // scalafix:on DisableSyntax.var
 
   def used(readsTime: Boolean): Used =
     Used(
@@ -110,8 +119,22 @@ private[expand] final class Templates(
       }
     )
 
+  /** Tells which files the page may ask about by [[fileOfAddress]]. */
+  def expect(files: Vector[FileName]): Unit = expected = files.distinct
+
   /** What is known of the file that `title` names, one of `Media:`; `None` when it is missing. */
   def file(title: Title): Option[FileFacts] =
+    ofPage += FileName(title.text.value)
+    factsOf(title)
+
+  /** The same for a page that only gives the address of the file. */
+  def fileOfAddress(title: Title): Option[FileFacts] =
+    if expected.nonEmpty then
+      ahead = source.files(expected.filterNot(told.contains))
+      expected = Vector.empty
+    factsOf(title)
+
+  private def factsOf(title: Title): Option[FileFacts] =
     val file = FileName(title.text.value)
     told.getOrElseUpdate(file, tellOf(title, file)) match
       case FileAnswer.Found(facts) => Some(facts)
@@ -123,14 +146,16 @@ private[expand] final class Templates(
     val answer =
       if asked.get(name).contains(false) then FileAnswer.Missing
       else
-        source
-          .files(Vector(file))
-          .getOrElse(file, if askForFile(title) then notKnownTo(name) else FileAnswer.Missing)
+        ahead
+          .get(file)
+          .orElse(source.files(Vector(file)).get(file))
+          .getOrElse(if askForFile(title) then notKnownTo(name) else FileAnswer.Missing)
     asked(name) = answer != FileAnswer.Missing
     answer
 
-  /** The files that [[file]] was asked about, in that order. */
-  def files: Vector[(FileName, FileAnswer)] = told.toVector
+  /** The files that were asked about, in that order. */
+  def files: Vector[ToldFile] =
+    told.iterator.map((name, answer) => ToldFile(name, answer, ofPage(name))).toVector
 
   /** The JSON of the table `title` of Commons, `None` when there is none. */
   def data(title: TitleText): Option[String] =

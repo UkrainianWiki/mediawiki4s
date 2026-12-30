@@ -77,6 +77,14 @@ final case class Used(
   */
 final case class EntityUse(entity: EntityId, aspect: String)
 
+/** What was told of a file while a page was expanded.
+  *
+  * @param isOfPage
+  *   whether it counts among the files of the page when it is there: a module asked about it, and
+  *   not only `{{filepath:…}}`
+  */
+private[wikitext] final case class ToldFile(name: FileName, answer: FileAnswer, isOfPage: Boolean)
+
 /** An outermost call or parameter of a page: `call` where it stands in the page, `result` where the
   * text that it gave stands in [[Expansion.marked]]. One that is not `isExpanded` stands there as
   * it is written, for the reason that a [[Problem]] of the same place tells.
@@ -118,8 +126,8 @@ final class Expansion private[expand] (
     val pieces: Vector[Piece],
     /** What the marks in [[marked]] stand for. */
     private[wikitext] val marks: Marks,
-    /** The files that modules asked about, by the names they asked by, in that order. */
-    private[wikitext] val files: Vector[(FileName, FileAnswer)],
+    /** The files that calls asked about, by the names they asked by, in that order. */
+    private[wikitext] val files: Vector[ToldFile],
     /** Where the sections of the page begin in its own text. */
     private[wikitext] val sections: SectionStarts
 ):

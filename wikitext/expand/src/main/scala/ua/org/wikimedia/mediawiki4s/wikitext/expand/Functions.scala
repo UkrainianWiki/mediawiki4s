@@ -115,6 +115,8 @@ private[expand] object Functions:
         Urls.ById,
         Words.ById,
         PageFacts.ById,
+        FileAddress.ById,
+        FormattedDates.ById,
         Silent.ById
       )
         .reduce(_ ++ _)

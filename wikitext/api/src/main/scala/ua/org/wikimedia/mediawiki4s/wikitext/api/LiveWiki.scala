@@ -50,7 +50,8 @@ final class LiveWiki private (
       ZoneId.of(info.general.timezone),
       Some(info.interwikiMap),
       Some(wiki.site.specialPages),
-      ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid)
+      ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid),
+      files = Some(wiki.site.fileRules)
     )
 
   lazy val rules: PageRules =
