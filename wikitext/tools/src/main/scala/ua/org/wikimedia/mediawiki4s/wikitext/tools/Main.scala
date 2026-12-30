@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.tools
 
 import java.nio.file.{Files, Path}
 
+import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
@@ -53,8 +54,8 @@ object Main:
       sys.exit(Usage)
 
   /** Our answers to the official tests in `asked`. */
-  def official(asked: Path): Vector[String] =
-    OfficialAnswers.to(linesOf(asked).map(ujson.read(_))).map(ujson.write(_))
+  def official(asked: Path, patience: FiniteDuration = OfficialAnswers.Patience): Vector[String] =
+    OfficialAnswers.to(linesOf(asked).map(ujson.read(_)), patience).map(ujson.write(_))
 
   /** The count of the run in `folder`. */
   def counted(folder: Path, siteInfo: Path): Vector[String] =

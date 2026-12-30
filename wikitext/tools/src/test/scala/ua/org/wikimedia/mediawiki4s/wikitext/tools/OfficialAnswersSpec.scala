@@ -21,9 +21,18 @@ class OfficialAnswersSpec extends AnyFlatSpec with Matchers:
     site("limits") = ujson.Obj("expensive" -> 10)
     ujson.Obj("wiki" -> "a", "site" -> site, "entities" -> ujson.Arr())
 
-  /** Lua has as long as a case: which limit ends a loop first goes by the computer. */
-  private def lines(states: Path): Vector[String] =
-    Files.readAllLines(states).asScala.toVector.map(_.replace("\tslow\t", "\tfailed\t"))
+  private def lines(states: Path): Vector[String] = Files.readAllLines(states).asScala.toVector
+
+  /** Lua's own limit is of its work, about 10 seconds of it, so on a slow computer a case that runs
+    * into it may be out of time first. Here it is not, and is told as failed on every computer.
+    */
+  private val LongerThanLua = 2.minutes
+
+  /** CI has a python3; elsewhere the spec is cancelled without one. */
+  private def needPython(): Unit =
+    val reason = "there is no python3"
+    if Try(Vector("python3", "--version").!!).isFailure then
+      if sys.env.contains("CI") then fail(reason) else cancel(reason)
 
   private def line(id: String, text: String, module: String = ""): ujson.Value = ujson.Obj(
     "id" -> id,
@@ -56,9 +65,9 @@ class OfficialAnswersSpec extends AnyFlatSpec with Matchers:
     def python(arguments: String*): Int =
       (Vector("python3", "-I", folder.resolve("official.py").toString) ++ arguments).!
     try
-      assume(Try(Vector("python3", "--version").!!).isSuccess, "there is no python3")
+      needPython()
       python("asked", asked.toString) shouldBe 0
-      Files.write(answers, Main.official(asked).asJava)
+      Files.write(answers, Main.official(asked, LongerThanLua).asJava)
       val states = made.resolve("states.tsv")
       python("ours", answers.toString, states.toString) shouldBe 0
       withClue("write them again: parser-features/README.md\n"):
