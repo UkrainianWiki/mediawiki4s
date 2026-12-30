@@ -6,7 +6,7 @@ import math
 
 from common import COUNTED, FEWEST_CASES, table
 from expansion import headed, is_telling
-from run import SAME
+from run import ADAPTER, SAME
 
 WIKIS = {"uk": "Ukrainian", "en": "English"}
 NOT_RUN = "not run yet"
@@ -21,10 +21,13 @@ LUA = "invoke"
 
 
 def share_right(cases, parser):
-    """The share of `cases` that a parser has right; None for one without a result."""
+    """The share of `cases` that a parser has right, without those at which its adapter failed; None
+    when there is no other, and for a parser without a result."""
     if parser["cells"] is None:
         return None
-    return sum(parser["cells"][case["id"]] == (SAME, "") for case in cases) / len(cases)
+    found = [parser["cells"][case["id"]] for case in cases]
+    known = [cell for cell in found if cell[0] != ADAPTER]
+    return sum(cell == (SAME, "") for cell in known) / len(known) if known else None
 
 
 def telling_in(cases, language):
@@ -62,12 +65,13 @@ def by_use(cases, parsers, counts, projects, language):
     found = collections.defaultdict(list)
     for wiki, count in counts.items():
         used = {name: one["all"] for (kind, name), one in count["names"].items()
-                if kind == "call" and name != LUA}
+                if kind == "call" and name != LUA and one["all"]}
         weight = sum(pages for name, pages in used.items() if name in right)
-        if any(used.values()):
-            shares = [None if parser["cells"] is None else math.fsum(
-                pages * right[name][at] for name, pages in used.items() if name in right) / weight
-                for at, parser in enumerate(parsers)] if weight else None
+        if used:
+            shares = [None if any(right[name][at] is None for name in used.keys() & right.keys())
+                      else math.fsum(pages * right[name][at] for name, pages in used.items()
+                                     if name in right) / weight
+                      for at in range(len(parsers))] if weight else None
             found[projects[wiki]].append((weight / sum(used.values()), shares))
     return [{"project": project, "wikis": len(some), "covered": min(part for part, _ in some),
              "shares": [spread([shares[at] for _, shares in some if shares])
@@ -79,8 +83,8 @@ def lua(cases, parsers, counts, projects):
     """Which parsers run no module of any case, None for one without a result, and on how many
     pages of a project's wikis there is one: the lowest and the highest share."""
     asked = [case for case in cases if case["name"] == LUA and is_telling(case)]
-    lacking = [None if parser["cells"] is None else share_right(asked, parser) == 0
-               for parser in parsers]
+    lacking = [None if share is None else share == 0
+               for share in (share_right(asked, parser) for parser in parsers)]
     shares = collections.defaultdict(list)
     for wiki, count in counts.items():
         pages = count["names"].get(("call", LUA), {"all": 0})["all"]
@@ -116,10 +120,10 @@ def made(cases, area_of, parsers, counts, projects, parsoid):
 
 
 INTRODUCTION = (
-    "**These cases were written for our own modules, which are changed until they pass.** So our "
+    "**These cases were written for mediawiki4s, whose authors change it until they pass.** So its "
     "column says how far that work is, and little about pages in general; the others met the cases "
     "here for the first time, so theirs are not what they would have with such work. Compare the "
-    "other parsers with each other rather than with ours.")
+    "others with each other rather than with it.")
 
 COLUMNS = (
     "**MediaWiki, classic** is the judge, so it has 100 % by definition. **Parsoid** was not asked "
