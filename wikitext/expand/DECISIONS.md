@@ -164,7 +164,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 ## What the wiki counts (`{{NUMBEROFARTICLES}}`, `{{NUMBERINGROUP:}}`)
 
 - **`PageSource.numbers` tells them**, asked once a page and only by a page that needs one (`Used.readsNumbers`). Without them the calls are the problems `NoVariable` and `NoFunction`.
-- **A group that the source does not name has no members.** The names of groups are read in any case.
+- **A group that the source does not name has no members.** The names of groups are read in any case. The groups that an account is in by itself (`user`, `autoconfirmed`, `*`) have none in
+  MediaWiki, which counts the rows of the others; the API gives all accounts for `user`, and `LiveWiki` leaves that out.
 - **The pages of a category or a namespace** (`{{PAGESINCATEGORY:}}`, `{{PAGESINNAMESPACE:}}`) are not here: the problem `NoFunction`.
 
 ## Coordinates (`{{#coordinates:}}`)

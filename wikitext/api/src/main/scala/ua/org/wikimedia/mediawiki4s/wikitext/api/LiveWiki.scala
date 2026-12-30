@@ -291,7 +291,8 @@ final class LiveWiki private (
       users = now.users,
       activeUsers = now.activeUsers,
       admins = now.admins,
-      inGroups = now.inGroups
+      // The API gives all accounts for this group; the functions count rows, of which it has none.
+      inGroups = now.inGroups - AllAccounts
     )
 
   private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =
@@ -403,6 +404,9 @@ object LiveWiki:
       )
 
   private val Endless = "infinity"
+
+  /** The group that every account is in. */
+  private val AllAccounts = "user"
 
   /** What `generator` gives of `pages`. */
   final private class OfPages(generator: GeneratorModule, pages: Vector[PageTitle])

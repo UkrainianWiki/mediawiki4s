@@ -106,21 +106,14 @@ object SiteInfo:
     */
   final case class ExtraLanguage(text: Option[String], siteName: Option[String])
 
-  /** An entry of `extensions`.
-    *
-    * @param type
-    *   the kind of extension (`media`, `skin`, `specialpage`, `parserhook`, `other`, …); the server
-    *   starts every entry with it (`ApiQuerySiteinfo::appendExtensions`: `[ 'type' => $type ]`), so
-    *   an entry without it fails to decode. `name`, `version` and `url` are sent only when the
-    *   extension declares them.
-    */
   /** What a wiki counts.
     *
     * @param articles
     *   the pages that the wiki counts as articles
     * @param inGroups
-    *   the members of each group of accounts, by its name; a group that every account or every
-    *   reader is in by itself (`user`, `autoconfirmed`) may be left out
+    *   the members of each group of accounts, by its name, as the API counts them: for `user` all
+    *   accounts, though `{{NUMBERINGROUP:user}}` is 0; a group that a reader or an account is in by
+    *   itself (`*`, `autoconfirmed`) has no number
     */
   final case class Numbers(
       pages: Long,
@@ -133,6 +126,14 @@ object SiteInfo:
       inGroups: Map[String, Long]
   )
 
+  /** An entry of `extensions`.
+    *
+    * @param type
+    *   the kind of extension (`media`, `skin`, `specialpage`, `parserhook`, `other`, …); the server
+    *   starts every entry with it (`ApiQuerySiteinfo::appendExtensions`: `[ 'type' => $type ]`), so
+    *   an entry without it fails to decode. `name`, `version` and `url` are sent only when the
+    *   extension declares them.
+    */
   final case class Extension(
       name: Option[String],
       `type`: String,

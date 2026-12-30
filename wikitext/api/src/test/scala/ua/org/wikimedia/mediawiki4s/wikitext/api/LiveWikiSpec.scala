@@ -408,11 +408,13 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     )(
       Reply.json(
         s"""{"query":{"statistics":{"pages":10,"articles":$articles,"edits":30,"images":4,
-      |"users":5,"activeusers":6,"admins":7},"usergroups":[{"name":"bot","number":8}]}}""".stripMargin
+      |"users":5,"activeusers":6,"admins":7},"usergroups":[{"name":"*"},{"name":"user","number":5},
+      |{"name":"autoconfirmed"},{"name":"named","number":0},{"name":"bot","number":8}]}}""".stripMargin
       )
     )
     val asked = Asked(counted(2), counted(3))
-    val first = WikiNumbers(10, 2, 30, 4, 5, 6, 7, Map("bot" -> 8L))
+    // MediaWiki's functions count the rows of groups, of which `user` has none.
+    val first = WikiNumbers(10, 2, 30, 4, 5, 6, 7, Map("named" -> 0L, "bot" -> 8L))
     asked.live.source.numbers shouldBe Some(first)
     asked.now = Start.plus(Duration.ofMinutes(59))
     asked.live.source.numbers shouldBe Some(first)
