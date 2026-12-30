@@ -4,7 +4,7 @@
 
 ## Rendering pages
 
-`mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's `PageRules` and, when templates call modules, a `LuaModules`. With the `live` of [the last section](../expand/README.md#expanding-templates):
+`mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's `PageRules` and, when templates call modules, a `LuaModules`. With the `live` of [Expanding templates](../expand/README.md#expanding-templates):
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Limits, PageState}

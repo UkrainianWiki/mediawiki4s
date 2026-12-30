@@ -30,7 +30,10 @@ private[examples] object Documents:
     * are links to `CLAUDE.md`, are left out.
     */
   lazy val markdown: Vector[Path] =
-    Process(Seq("git", "ls-files", "-co", "--exclude-standard", s"*$Extension")).lazyLines.toVector
+    Process(
+      Seq("git", "-c", "core.quotePath=false") ++
+        Seq("ls-files", "-co", "--exclude-standard", s"*$Extension")
+    ).lazyLines.toVector
       .filter(name => LivingAmongDated(name) || !Dated.exists(name.startsWith))
       .map(Path.of(_))
       .filter(path => Files.exists(path) && !Files.isSymbolicLink(path))
@@ -70,16 +73,23 @@ private[examples] object Documents:
     }
     numbered.toSet ++ lines.flatMap(OwnAnchor.findAllMatchIn(_).map(_.group(1)))
 
-  /** Whether a link of `file` leads to a file or a folder that is there, and to a heading of it. */
+  /** Whether a link of `file` leads to a file or a folder that is there, and to a heading of it.
+    * One to `file` itself needs a heading.
+    */
   def leads(file: Path, target: String): Boolean =
     val (name, anchor) = target.span(_ != '#')
     val path =
       if name.isEmpty then file
       else Option(file.getParent).fold(Path.of(name))(_.resolve(name)).normalize
-    Files.exists(path) &&
+    Files.exists(path) && (path != file || anchor.nonEmpty) &&
     (anchor.isEmpty || !path.toString.endsWith(Extension) ||
       anchors(Files.readString(path)).contains(anchor.drop(1)))
 
-  /** The `CLAUDE.md` files that a text of the root links to. */
+  private val Row = "|"
+
+  /** The `CLAUDE.md` files that the tables of a text of the root link to. */
   def mapped(text: String): Set[Path] =
-    links(text).map(Path.of(_)).filter(_.getFileName == Instructions).toSet
+    links(text.linesIterator.filter(_.startsWith(Row)).mkString("\n"))
+      .map(Path.of(_))
+      .filter(_.getFileName == Instructions)
+      .toSet

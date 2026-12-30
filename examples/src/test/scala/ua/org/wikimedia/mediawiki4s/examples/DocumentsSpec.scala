@@ -43,9 +43,14 @@ class DocumentsSpec extends AnyFlatSpec with Matchers:
     Documents.anchors("<a id=\"here\"></a>\n") shouldBe Set("here")
   }
 
-  "mapped" should "be the CLAUDE.md files that are linked" in {
-    Documents.mapped("[x](api/core/CLAUDE.md) [y](api/README.md)") shouldBe
-      Set(Path.of("api/core/CLAUDE.md"))
+  "mapped" should "be the CLAUDE.md files that the rows of a table link" in {
+    val text = "[z](dumps/CLAUDE.md)\n| `a` | [x](api/core/CLAUDE.md) | [y](api/README.md) |\n"
+    Documents.mapped(text) shouldBe Set(Path.of("api/core/CLAUDE.md"))
+  }
+
+  "a link to the page that it stands on" should "need a heading" in {
+    Documents.leads(Readme, "README.md") shouldBe false
+    Documents.leads(Readme, "#install") shouldBe true
   }
 
   "every link of the living documents" should "lead to something" in {

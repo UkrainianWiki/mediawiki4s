@@ -5,7 +5,7 @@ these wikis are then rendered with what they take from Wikidata and without any 
 
 ## Wikidata's items
 
-`mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a store of the items and properties that chosen wikis use, in one pass over [Wikidata's dump](https://dumps.wikimedia.org/wikidatawiki/entities/), so that pages with what they take from Wikidata are rendered [without asking it](../../wikitext/lua/README.md#running-lua-modules):
+`mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a store of the items and properties that chosen wikis use, in one pass over [Wikidata's dump](https://dumps.wikimedia.org/wikidatawiki/entities/), so that pages with what they take from Wikidata are rendered [without asking it](../../wikitext/lua/README.md#running-lua-modules). With the `dumps` of [Database dumps](../README.md#database-dumps):
 
 ```scala
 import java.nio.file.Path
@@ -28,7 +28,7 @@ val items = ItemStore.open(folder).of("ukwiki") // an EntitySource
 val wikidata = Wikidata(items, WikidataSettings.wikimedia("ukwiki")) // for the Lua modules
 ```
 
-The dump has over 100 GB, and you download it yourself. How, which languages to name and what a store cannot tell is in [the module's own page](README.md).
+The dump has over 100 GB, and you download it yourself. How, which languages to name and what a store cannot tell is [below](#what-you-need).
 
 ## What you need
 

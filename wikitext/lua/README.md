@@ -4,7 +4,7 @@
 
 ## Running Lua modules
 
-`mediawiki4s-wikitext-lua` runs the Lua modules that templates call by `{{#invoke:…}}`, as MediaWiki 1.47 does with Scribunto: Lua 5.1, written in Scala, and Scribunto's own libraries (`mw.title`, `mw.ustring`, `mw.html` and so on). Give a `LuaModules` to the `Expander`; the modules come from the same `PageSource`, as templates do:
+`mediawiki4s-wikitext-lua` runs the Lua modules that templates call by `{{#invoke:…}}`, as MediaWiki 1.47 does with Scribunto: Lua 5.1, written in Scala, and Scribunto's own libraries (`mw.title`, `mw.ustring`, `mw.html` and so on). Give a `LuaModules` to the `Expander`; the modules come from the same `PageSource`, as templates do. With the `live`, `title` and `text` of [Expanding templates](../expand/README.md#expanding-templates):
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Limits}

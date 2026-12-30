@@ -16,7 +16,7 @@ sbt snapshotTables                                    # Record snapshots/tables/
 ```
 The crawl reads the endpoint from `MEDIAWIKI4S_CONTAINER_URL` (default `http://localhost:8080/api.php`) and refuses one that is not on a loopback host; it needs no credentials, so do not `eval` the container's `env` for it.
 
-The version scan measures how the API of MediaWiki 1.27 to 1.48 differs from 1.47's, locally and on demand ([CONTRIBUTING.md](../docs/version-scan/README.md)):
+The version scan measures how the API of MediaWiki 1.27 to 1.48 differs from 1.47's, locally and on demand ([its own page](../docs/version-scan/README.md)):
 ```bash
 scripts/version-scan.sh image                    # Build the local 1.48 image from its pinned core and vendor commits
 scripts/version-scan.sh request [{version}…]     # The request layer: crawl, diff with snapshots/core, probe of the bindings' requests (every minor 1.27 to 1.48)
