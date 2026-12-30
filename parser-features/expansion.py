@@ -82,7 +82,8 @@ def parsers(folder, results, cases, head_of):
     """The parsers of `folder` with the state and "lacks" of each case, by its id, or None for one
     without a result. A result that is not one to the cases as they are now is refused, and one
     whose head is not `head_of` the parser's folder."""
-    files = {path.name for path in results.glob("*.tsv")}
+    # Those to the official tests are read by official.py.
+    files = {path.name for path in results.glob("*.tsv") if not path.name.startswith("official-")}
     found = []
     for path in sorted(folder.glob("*/parser.json")):
         about = json.loads(path.read_text(encoding="utf-8"))

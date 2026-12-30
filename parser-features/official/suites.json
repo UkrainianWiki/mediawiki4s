@@ -1,0 +1,197 @@
+[
+ {
+  "name": "lua",
+  "version": "5.1",
+  "url": "https://www.lua.org/tests/lua5.1-tests.tar.gz",
+  "root": "lua5.1-tests/",
+  "sha256": "953c31930500b4fc811b9f42b35352e70db6e3bf494be04784ca2692ef44f13f",
+  "kind": "files",
+  "about": "https://www.lua.org/tests/",
+  "files": {
+   "calls": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "closure": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "constructs": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "errors": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "events": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "literals": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "locals": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "math": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "nextvar": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "pm": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "sort": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "strings": {
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "vararg": {
+    "site": "scribunto",
+    "title": "Main Page"
+   }
+  }
+ },
+ {
+  "name": "scribunto",
+  "version": "dd9f03d3c410917c1c43b79efa830d8a4eb5135c",
+  "url": "https://codeload.github.com/wikimedia/mediawiki-extensions-Scribunto/tar.gz/dd9f03d3c410917c1c43b79efa830d8a4eb5135c",
+  "root": "mediawiki-extensions-Scribunto-dd9f03d3c410917c1c43b79efa830d8a4eb5135c/tests/phpunit/Engines/LuaCommon/",
+  "sha256": "b1e3af3830c0ed837d1ed67687f92fe824b018339b9421e11c9770f1802d2716",
+  "kind": "modules",
+  "about": "https://github.com/wikimedia/mediawiki-extensions-Scribunto/tree/dd9f03d3c410917c1c43b79efa830d8a4eb5135c/tests/phpunit/Engines/LuaCommon",
+  "files": {
+   "Common": {
+    "tests": 87,
+    "site": "scribunto",
+    "title": "Main Page",
+    "pages": [
+     "CommonTests-data.lua",
+     "CommonTests-data.json",
+     "CommonTests-data-fail1.lua",
+     "CommonTests-data-fail2.lua",
+     "CommonTests-data-fail3.lua",
+     "CommonTests-data-fail4.lua",
+     "CommonTests-data-fail5.lua"
+    ]
+   },
+   "HashLibrary": {
+    "tests": 6,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "HtmlLibrary": {
+    "tests": 63,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "LanguageLibrary": {
+    "tests": 57,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "LibraryUtil": {
+    "tests": 43,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "MessageLibrary": {
+    "tests": 9,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "SiteLibrary": {
+    "tests": 29,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "SvgLibrary": {
+    "tests": 2,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "TextLibrary": {
+    "tests": 109,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "TitleLibrary": {
+    "tests": 71,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "UriLibrary": {
+    "tests": 280,
+    "site": "scribunto",
+    "title": "Main Page"
+   },
+   "UstringLibrary": {
+    "tests": 186,
+    "site": "scribunto",
+    "title": "Main Page"
+   }
+  }
+ },
+ {
+  "name": "wikibase",
+  "version": "551f71f0ea5a44eb83663fe24cb13761ca9db330",
+  "url": "https://codeload.github.com/wikimedia/mediawiki-extensions-Wikibase/tar.gz/551f71f0ea5a44eb83663fe24cb13761ca9db330",
+  "root": "mediawiki-extensions-Wikibase-551f71f0ea5a44eb83663fe24cb13761ca9db330/client/tests/phpunit/integration/includes/DataAccess/Scribunto/",
+  "sha256": "7b7e0577484848eed1cf8611ad3e60e3ba23841e6e8f28c53bfba3a890c25f56",
+  "kind": "modules",
+  "about": "https://github.com/wikimedia/mediawiki-extensions-Wikibase/tree/551f71f0ea5a44eb83663fe24cb13761ca9db330/client/tests/phpunit/integration/includes/DataAccess/Scribunto",
+  "files": {
+   "WikibaseLibrary": {
+    "tests": 104,
+    "site": "wikibase-2",
+    "title": "WikibaseClientDataAccessTest"
+   },
+   "WikibaseEntityLibrary": {
+    "tests": 89,
+    "site": "wikibase",
+    "title": "WikibaseClientDataAccessTest"
+   },
+   "WikibaseLibraryNoLinkedEntity": {
+    "tests": 7,
+    "site": "wikibase",
+    "title": "Not linked"
+   },
+   "WikibaseLibraryInProcessEntityCache": {
+    "tests": 1,
+    "site": "wikibase-20",
+    "title": "WikibaseClientDataAccessTest"
+   }
+  }
+ },
+ {
+  "name": "parserfunctions",
+  "version": "4564102029dd6a58d3cd3f4e036cde83ddced40b",
+  "url": "https://codeload.github.com/wikimedia/mediawiki-extensions-ParserFunctions/tar.gz/4564102029dd6a58d3cd3f4e036cde83ddced40b",
+  "root": "mediawiki-extensions-ParserFunctions-4564102029dd6a58d3cd3f4e036cde83ddced40b/tests/parser/",
+  "sha256": "4456568171c0333bb49ff7d349f69d82ea11584eff353ad6d72745b3a9980afc",
+  "kind": "parser tests",
+  "about": "https://github.com/wikimedia/mediawiki-extensions-ParserFunctions/tree/4564102029dd6a58d3cd3f4e036cde83ddced40b/tests/parser",
+  "files": {
+   "funcsParserTests": {
+    "tests": 37,
+    "site": "parserfunctions",
+    "title": "Parser test"
+   },
+   "stringFunctionTests": {
+    "tests": 6,
+    "site": "parserfunctions",
+    "title": "Parser test"
+   }
+  }
+ }
+]

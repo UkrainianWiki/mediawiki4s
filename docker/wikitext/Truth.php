@@ -43,6 +43,10 @@
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
+//   official  {"id","expanded","html"}: a case of parser-features/official.py on the wiki SITE,
+//            whose pages are saved too; "html", the page's HTML, only for a case that has it
+//   official-pages  saves the pages of that wiki, from the number 1 on, and says nothing
+//   official-site  the line of expand-site for that wiki, with its name as "site"
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
@@ -285,6 +289,14 @@ class Truth extends Maintenance {
             'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
+        } elseif ($mode === 'official') {
+            $this->prepare($mode);
+            $this->read($mode);
+        } elseif ($mode === 'official-pages') {
+            $this->savePages();
+        } elseif ($mode === 'official-site') {
+            $this->write($this->json(['site' => getenv('SITE')]
+                + $this->expandSite($this->officialSite()['messages'] ?? [])));
         } elseif ($mode === 'expand-site') {
             $leftOut = @file_get_contents('/tmp/left-out.json');
             $this->write($this->json($this->expandSite()
@@ -421,6 +433,14 @@ class Truth extends Maintenance {
                 $given = $this->boxes($case);
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'official') {
+                $answer = ['id' => $case['id'], 'expanded' => $this->expanded($case)['expanded']];
+                if (isset($case['html'])) {
+                    $answer['html'] = $this->withoutReport($this->html($case)['html']);
+                }
+                $this->write($this->json($answer));
                 continue;
             }
             if ($mode === 'expand') {
@@ -866,6 +886,29 @@ class Truth extends Maintenance {
         return $pages;
     }
 
+    // The wiki SITE of the official tests.
+    private function officialSite() {
+        $sites = json_decode(file_get_contents('/tmp/official/site.json'), true);
+        $site = $sites[getenv('SITE')];
+        return $site + (isset($site['like']) ? $sites[$site['like']] : []);
+    }
+
+    // Saves the pages of the site as the first ones of its database.
+    private function savePages() {
+        $database = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+        $database->newDeleteQueryBuilder()->deleteFrom('page')->where('*')->execute();
+        $database->query("DELETE FROM sqlite_sequence WHERE name = 'page'");
+        $pages = [];
+        foreach ($this->officialSite()['pages'] as $title => $text) {
+            $pages[] = ['title' => $title, 'text' => $text];
+        }
+        foreach ($this->saved($pages) as $n => $page) {
+            if ($page['pageid'] !== $n + 1) {
+                throw new Exception("{$page['title']} has the number {$page['pageid']}");
+            }
+        }
+    }
+
     // Asks the API as over HTTP, with its form of errors.
     private function answered($query) {
         parse_str($query, $params);
@@ -1006,7 +1049,7 @@ class Truth extends Maintenance {
             'page_touched' => self::TIME] + $row);
     }
 
-    private function expandSite() {
+    private function expandSite($more = []) {
         $parts = ['general', 'namespaces', 'namespacealiases', 'interwikimap', 'functionhooks',
             'variables', 'protocols', 'magicwords', 'specialpagealiases'];
         $api = new ApiMain(new FauxRequest([
@@ -1021,7 +1064,7 @@ class Truth extends Maintenance {
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],
-            $this->hasCoordinates() ? self::OF_COORDINATES : []);
+            $this->hasCoordinates() ? self::OF_COORDINATES : [], $more);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

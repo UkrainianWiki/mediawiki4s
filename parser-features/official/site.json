@@ -1,0 +1,110 @@
+{
+ "scribunto": {
+  "about": "Scribunto's own set-up of its tests (LuaEngineTestHelper, LuaCommonTestBase, TitleLibraryTestBase, UriLibraryTestBase)",
+  "language": "en",
+  "settings": {
+   "wgServer": "//wiki.local",
+   "wgCanonicalServer": "http://wiki.local",
+   "wgScriptPath": "/w",
+   "wgScript": "/w/index.php",
+   "wgArticlePath": "/wiki/$1",
+   "wgLocaltimezone": "UTC",
+   "wgExtraNamespaces": {
+    "100": "Test",
+    "101": "Test_talk"
+   },
+   "wgNonincludableNamespaces": [
+    100,
+    101
+   ],
+   "wgExpensiveParserFunctionLimit": 10,
+   "wgFragmentMode": [
+    "legacy",
+    "html5"
+   ]
+  },
+  "engine": {
+   "allowEnvFuncs": true
+  },
+  "interwiki": [
+   {
+    "iw_prefix": "interwikiprefix",
+    "iw_url": "//test.wikipedia.org/wiki/$1",
+    "iw_local": 0
+   }
+  ],
+  "pages": {
+   "ScribuntoTestPage": "{{int:mainpage}}<includeonly>...</includeonly><noinclude>...</noinclude>",
+   "Test:Restricted": "Some secret.",
+   "ScribuntoTestRedirect": "#REDIRECT [[ScribuntoTestTarget]]",
+   "ScribuntoTestNonRedirect": "Not a redirect.",
+   "Category:ScribuntoTest HiddenCat": "Hidden Category. __HIDDENCAT__",
+   "ScribuntoTestCat": "[[Category:ScribuntoTest_HiddenCat]] [[Category:ScribuntoTest NonExistCat]]",
+   "Help:Foo": "help"
+  },
+  "messages": [
+   "mainpage"
+  ]
+ },
+ "wikibase": {
+  "about": "Wikibase's own set-up of its tests (WikibaseLibraryTestCase, WikibaseLibraryTestBase); the items are in wikibase-items.json",
+  "language": "de",
+  "module": "Modul",
+  "settings": {
+   "wgLocaltimezone": "UTC"
+  },
+  "items": true,
+  "pages": {
+   "MediaWiki:Wikibase-SortedProperties": "* P1\n* P22\n* P11"
+  }
+ },
+ "wikibase-2": {
+  "like": "wikibase",
+  "entityAccessLimit": 2
+ },
+ "wikibase-20": {
+  "like": "wikibase",
+  "entityAccessLimit": 20
+ },
+ "parserfunctions": {
+  "about": "The wiki of MediaWiki's ParserTestRunner",
+  "language": "en",
+  "settings": {
+   "wgServer": "http://example.org",
+   "wgCanonicalServer": "http://example.org",
+   "wgScriptPath": "",
+   "wgScript": "/index.php",
+   "wgArticlePath": "/wiki/$1",
+   "wgLocaltimezone": "UTC",
+   "wgPFEnableStringFunctions": true
+  },
+  "pages": {},
+  "files": {
+   "Foobar.jpg": {
+    "width": 1941,
+    "height": 220,
+    "mime": "image/jpeg",
+    "repository": "local"
+   },
+   "Redirect to Foobar.jpg": {
+    "name": "Foobar.jpg",
+    "width": 1941,
+    "height": 220,
+    "mime": "image/jpeg",
+    "repository": "local"
+   }
+  }
+ },
+ "parserfunctions-melbourne": {
+  "like": "parserfunctions",
+  "options": {
+   "wgLocaltimezone": "Australia/Melbourne"
+  }
+ },
+ "parserfunctions-ja": {
+  "like": "parserfunctions",
+  "options": {
+   "language": "ja"
+  }
+ }
+}
