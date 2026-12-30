@@ -16,6 +16,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
   * `saved-others.jsonl`, how many of them tell of none, `saved-pages.jsonl`, which pages with an
   * expanded text tell of which name, and `ours-probes.jsonl` to the probes of the short table.
   *
+  * `official {asked} {out}`: writes our answers to MediaWiki's own tests ([[OfficialAnswers]]),
+  * which `parser-features/official.py asked` wrote.
+  *
   * `count {folder of dumps} {siteinfo} {out}`: writes which names of its markup a wiki uses
   * ([[MarkupCount]]), from the folder `{wiki}/{date}` of a run, whose `dumpstatus.json` tells the
   * files of its pages, and the wiki's answer in `parser-features/siteinfo`. With a fourth argument
@@ -36,6 +39,8 @@ object Main:
       written(Path.of(folder)).foreach: (file, lines) =>
         Files.write(Path.of(folder, Answered, file), lines.asJava)
         println(s"$file: ${lines.size} lines") // scalafix:ok DisableSyntax.println
+    case Vector("official", asked, out) =>
+      Files.write(Path.of(out), official(Path.of(asked)).asJava): Unit
     case Vector("count", dumps, siteInfo, out) =>
       Files.write(Path.of(out), counted(Path.of(dumps), Path.of(siteInfo)).asJava): Unit
     case Vector("count", dumps, siteInfo, out, pages) =>
@@ -43,9 +48,13 @@ object Main:
       Files.write(Path.of(out), counted(Path.of(dumps), Path.of(siteInfo), files).asJava): Unit
     case _ =>
       System.err.println(
-        "usage: answers {folder} | count {folder of dumps} {siteinfo} {out} [{folder of pages}]"
+        "usage: answers {folder} | official {asked} {out} | count {folder of dumps} {siteinfo} {out} [{folder of pages}]"
       ) // scalafix:ok DisableSyntax.println
       sys.exit(Usage)
+
+  /** Our answers to the official tests in `asked`. */
+  def official(asked: Path): Vector[String] =
+    OfficialAnswers.to(linesOf(asked).map(ujson.read(_))).map(ujson.write(_))
 
   /** The count of the run in `folder`. */
   def counted(folder: Path, siteInfo: Path): Vector[String] =
