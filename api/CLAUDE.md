@@ -1,9 +1,20 @@
 # api
 
-`api` (`api/`): the unpublished aggregate of the API client's modules, each in the folder of its name: `core`, `testkit`, `cache`, `cli`, `apidocs` (with `gen`), `integrations` and the packs `ext-wikibase`, `ext-wikimedia` and `ext-wikisource`. `sbt api/test` runs their tests. `model`, which every group uses, and `codegen` and `snapshots/`, which serve the dump tables too, stay in the root.
+The client for MediaWiki's Action API: `api` is the unpublished aggregate of its modules, each in the folder of its name, and `sbt api/test` runs their tests. `model`, which every group uses, and `codegen` and `snapshots/`, which serve the dump tables too, stay in the root.
 
-`testkit`: published test support, depending only on `core`: `ScriptedBackend`, `VirtualTime`, `TestWiki`, `ParamInfoOracle` and `Fixtures`. `core`'s own tests compile its source directory (`api/testkit/src/main/scala`) directly, because sbt rejects `core(test) -> testkit -> core` as a cycle; `cats`, `zio`, `pekko` and `ox` get the kit through `core % "test->test"`.
+What holds for the bindings of every module, the packs' too, is in [core/CLAUDE.md](core/CLAUDE.md): how a new API action is added, the shape of the entry points, the rule for response types and the tests.
 
-`ext-wikibase`, `ext-wikimedia` and `ext-wikisource` (`mediawiki4s-ext-wikibase`, `mediawiki4s-ext-wikimedia`, `mediawiki4s-ext-wikisource`): the extension packs: their generated request sides, written by `sbt generateModules` from `snapshots/wikibase/`, `snapshots/wikimedia/` and `snapshots/wikisource/`: `wikibase.generated` (35 classes, `WikibaseRegistry`), `wikimedia.generated` (28 classes, `WikimediaRegistry`) and `wikisource.generated` (4 classes, `WikisourceRegistry`), with their examples in the test sources. Each has typed bindings beside them, in `wikibase`, `wikimedia` and `wikisource` (each pack's own `CLAUDE.md`). Each depends only on `core`, and its tests on `core`'s (`test->test`), so a pack's spec reuses `GeneratedSetBehaviours` and the kit.
+## testkit
 
-What holds for the bindings of every module, the packs' too, is in [core/CLAUDE.md](core/CLAUDE.md): how a new API action is added, the shape of the entry points, the rule for response types and the tests. A pack's own `CLAUDE.md` has its bindings.
+Published test support, on `core` alone: `ScriptedBackend`, `VirtualTime`, `TestWiki`, `ParamInfoOracle` and `Fixtures`.
+
+- `core`'s own tests compile its sources (`api/testkit/src/main/scala`) directly, because sbt rejects `core(test) -> testkit -> core` as a cycle.
+- `cats`, `zio`, `pekko` and `ox` get the kit through `core % "test->test"`.
+
+## The extension packs
+
+`ext-wikibase`, `ext-wikimedia` and `ext-wikisource` (`mediawiki4s-ext-{name}`), each on `core` alone.
+
+- **The request side** is generated: `{name}.generated`, with its registry (`WikibaseRegistry`, `WikimediaRegistry`, `WikisourceRegistry`) and its examples in the test sources. Only `sbt generateModules` writes it, from `snapshots/{name}/`.
+- **The typed bindings** are beside it, in the package of the pack's name, and each pack's own `CLAUDE.md` lists them. They have the shape of `core`'s and are built on `BindingSupport`, never on copies of its helpers. Their fields are decided from the extension's PHP source on its master branch.
+- **The tests** depend on `core`'s (`test->test`), so a pack's spec reuses `GeneratedSetBehaviours` and the kit. `{Name}BindingsSpec` runs the oracle against the pack's snapshot and the `BindingStyle` checks (the binding files, their tier lines, no default arguments, the limit `max`) as `BindingStyleSpec` does for `core`; `{Name}IntegrationSpec` is tagged `Integration`.
