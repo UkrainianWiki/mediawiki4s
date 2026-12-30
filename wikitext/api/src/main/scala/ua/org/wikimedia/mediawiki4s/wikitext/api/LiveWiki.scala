@@ -256,8 +256,14 @@ final class LiveWiki private (
         title -> page.info.protection.flatMap(ownOf)
       }.toMap
       missing = batch.pages.collect { case PageResult.Missing(Some(title), _) => title }.toVector
-      _ = states.keep(missing.map(_ -> State(LinkedPage.Missing, None, 0L)).toMap)
-      all = known ++ (if missing.isEmpty then Map.empty else protectionsOfMissing(missing))
+      there = batch.pages.collect { case PageResult.Found(id, _, title, page, _) =>
+        title -> State(shown(page.info.redirect), Some(id), page.info.length.toLong)
+      }
+      _ = states.keep((there ++ missing.map(_ -> State(LinkedPage.Missing, None, 0L))).toMap)
+      // A file of another repository has no page here.
+      elsewhere = batch.pages.collect { case PageResult.Known(_, title, _, _) => title }
+      without = missing ++ elsewhere
+      all = known ++ (if without.isEmpty then Map.empty else protectionsOfMissing(without))
       title <- titles
       own <- all.get(batch.titles.resolve(title))
     yield title -> own
@@ -376,11 +382,13 @@ object LiveWiki:
   private type Asked = QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
   private type Informed = (info: Info.default.Row)
 
+  private def shown(isRedirect: Boolean): LinkedPage =
+    if isRedirect then LinkedPage.Redirect else LinkedPage.Page
+
   private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
     batch.pages.collect {
       case PageResult.Found(id, _, title, page, _) =>
-        val shown = if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page
-        title -> State(shown, Some(id), page.info.length.toLong)
+        title -> State(shown(page.info.redirect), Some(id), page.info.length.toLong)
       case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None, 0L)
       case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None, 0L)
     }.toMap

@@ -83,10 +83,10 @@ Ten pages are too few for a share. The counts of whole wikis (`parser-features/u
 - Consumes: the way in which `frame:extensionTag` makes a tag
 - Produces: `mw.ext.TemplateStyles.link(title: string): string`, there when the wiki has the tag `templatestyles`; else `NoLuaLibrary` as now
 
-- [ ] Save cases from the judge: a sheet with and without `Шаблон:`, one missing, no style sheet, `nil`, a number, `require 'mw.ext.TemplateStyles'`, the same sheet by the tag and by the module
-- [ ] See `SavedModulesSpec` fail with `NoLuaLibrary(mw.ext.TemplateStyles)`
-- [ ] Add the file and `makeTag`, by the code that `extensionTag` uses
-- [ ] Specs of `wikitextLua` and `wikitextHtml` pass; commit
+- [x] Save cases from the judge: a sheet with and without `Шаблон:`, one missing, no style sheet, `nil`, a number, `require 'mw.ext.TemplateStyles'`, the same sheet by the tag and by the module
+- [x] See `SavedModulesSpec` fail with `NoLuaLibrary(mw.ext.TemplateStyles)`
+- [x] Add the file and `makeTag`, by the code that `extensionTag` uses
+- [x] Specs of `wikitextLua` and `wikitextHtml` pass; commit
 
 ### Task 2: Addresses of files
 
@@ -99,9 +99,9 @@ Ten pages are too few for a share. The counts of whole wikis (`parser-features/u
 - Consumes: `PageSource.files(names): Map[FileName, FileAnswer]`, `title.FileRules.thumbnail`
 - Produces: the function `filepath`; a problem `NoFunction(filepath)` without `FileRules`
 
-- [ ] Save cases: each form of the arguments, sizes as in the review focus, a drawing, a photo, missing, redirected, a file of the wiki and one of Commons, `nowiki`
-- [ ] See them fail; write `FileAddress`; the files of a page are asked for in one question where they are known beforehand
-- [ ] Specs pass; commit
+- [x] Save cases: each form of the arguments, sizes as in the review focus, a drawing, a photo, missing, redirected, a file of the wiki and one of Commons, `nowiki`
+- [x] See them fail; write `FileAddress`; the files of a page are asked for in one question where they are known beforehand
+- [x] Specs pass; commit
 
 ### Task 3: Formatted dates
 
@@ -113,9 +113,9 @@ Ten pages are too few for a share. The counts of whole wikis (`parser-features/u
 - Consumes: `LanguageRules` (the names and abbreviations of months)
 - Produces: `DateForms(rules).written(text: String, preference: Option[String]): String`; the function `formatdate` with its other name `dateformat`
 
-- [ ] Save cases: each of the seven forms with each preference, `BC`, wrong months and days, spaces and `_`, text around a date, and one date in every language (`save-languages`)
-- [ ] See them fail; read a date without a regular expression built of a page's text; write the span
-- [ ] Specs pass, a hostile text of 1,000,000 characters under a second; commit
+- [x] Save cases: each of the seven forms with each preference, `BC`, wrong months and days, spaces and `_`, text around a date, and one date in every language (`save-languages`)
+- [x] See them fail; read a date without a regular expression built of a page's text; write the span
+- [x] Specs pass, a hostile text of 1,000,000 characters under a second; commit
 
 ### Task 4: Protection
 
@@ -126,9 +126,9 @@ Ten pages are too few for a share. The counts of whole wikis (`parser-features/u
 **Interfaces:**
 - Produces: `PageSource.protections(titles: Vector[PageTitle]): Map[PageTitle, Vector[OwnProtection]]` with `OwnProtection(action: String, level: String, expiry: Option[Instant])` (`None`: without an end), default empty; functions `protectionlevel`, `protectionexpiry`; `mw.title`'s `protectionLevels`
 
-- [ ] Save cases on pages that the judge protects (edit, move, create; with and without an end; by cascade), of the page itself and of another, and one over the limit of expensive calls
-- [ ] See them fail; the source's question, the functions, Lua; `LiveWiki` asks `prop=info` with `inprop=protection` and leaves out those with a `source`
-- [ ] Specs pass; commit
+- [x] Save cases on pages that the judge protects (edit, move, create; with and without an end; by cascade), of the page itself and of another, and one over the limit of expensive calls
+- [x] See them fail; the source's question, the functions, Lua; `LiveWiki` asks `prop=info` with `inprop=protection` and leaves out those with a `source`
+- [x] Specs pass; commit
 
 ### Task 5: Times of revisions, and who made them
 
@@ -140,9 +140,9 @@ Ten pages are too few for a share. The counts of whole wikis (`parser-features/u
 - Consumes: `PageState`, and the size and number of a page's revision that `renderer-gaps` keeps for `REVISIONSIZE`
 - Produces: `PageSource.revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision]` with `LastRevision(at: Instant, user: Option[UserTarget.Actor])` (`None`: hidden), default empty; functions `revisiontimestamp`, `revisionday`, `revisionday2`, `revisionmonth`, `revisionmonth1`, `revisionyear`, `revisionuser`, each also as a variable without a title
 
-- [ ] Save cases: the page itself saved, previewed and at an older revision, another page, one missing, in a wiki whose time zone is not UTC
-- [ ] See them fail; write; `REVISIONUSER` of an unsaved page is a problem, as `REVISIONID` is
-- [ ] Specs pass; commit
+- [x] Save cases: the page itself saved, previewed and at an older revision, another page, one missing, in a wiki whose time zone is not UTC
+- [x] See them fail; write; `REVISIONUSER` of an unsaved page is a problem, as `REVISIONID` is
+- [x] Specs pass; commit
 
 ### Task 6: The wiki's numbers
 
@@ -154,13 +154,13 @@ Ten pages are too few for a share. The counts of whole wikis (`parser-features/u
 **Interfaces:**
 - Produces: `PageSource.numbers: Option[WikiNumbers]`, default `None`; `WikiNumbers(pages, articles, edits, files, users, activeUsers, admins: Long, inGroups: Map[String, Long])`; `wiki.site.numbers`; functions `numberof…` and `numberingroup`; `mw.site.stats` but for `pagesInCategory` and `pagesInNamespace`, which stay `NoLuaFunction`
 
-- [ ] Save cases with the judge's numbers given to the case, plain and with `R`, in Ukrainian, Hindi and Arabic; a group that is not there
-- [ ] See them fail; write; Lua's file asks for the numbers as it loads, so a page whose modules never use them must not cost a request: they are fetched at the first use
-- [ ] The tests of `SiteLibrary` in `suites/` lose their exceptions as far as they pass; commit
+- [x] Save cases with the judge's numbers given to the case, plain and with `R`, in Ukrainian, Hindi and Arabic; a group that is not there
+- [x] See them fail; write; Lua's file asks for the numbers as it loads, so a page whose modules never use them must not cost a request: they are fetched at the first use
+- [x] The tests of `SiteLibrary` in `suites/` lose their exceptions as far as they pass; commit
 
 ### Task 7: Real pages and documents
 
-- [ ] Compare the four wikis' pages again, before and after, with the scripts of the trial; 20 new random pages of German Wikivoyage and of the Turkish Wikipedia, drawn before anything is run on them
-- [ ] The 200 Ukrainian articles: nothing changes, and the source is asked no more than before
-- [ ] `DECISIONS.md` of `expand`, `lua`, `html`; `parser-features` made anew; the trial's note gets a paragraph
-- [ ] All tests under `wikitext/` and of `core`, scalafmt, scalafix, `compatCheck`, `make.py --check`, private strings; then the independent review and the pull request
+- [x] Compare the four wikis' pages again, before and after, with the scripts of the trial; 20 new random pages of German Wikivoyage and of the Turkish Wikipedia, drawn before anything is run on them
+- [x] The 200 Ukrainian articles: nothing changes, and the source is asked no more than before
+- [x] `DECISIONS.md` of `expand`, `lua`, `html`; `parser-features` made anew; the trial's note gets a paragraph
+- [x] All tests under `wikitext/` and of `core`, scalafmt, scalafix, `compatCheck`, `make.py --check`, private strings; then the independent review and the pull request

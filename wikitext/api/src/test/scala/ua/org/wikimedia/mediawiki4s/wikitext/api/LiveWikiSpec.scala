@@ -373,6 +373,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     )
     asked.live.source.protections(Vector(name)) shouldBe Map(name -> expected)
     asked.live.source.protections(Vector(name)) shouldBe Map(name -> expected)
+    asked.live.source.exist(Vector(name)) shouldBe Map(name -> true)
     asked.isWhole()
 
   it should "tell the protection of a page that is not there" in:
@@ -381,17 +382,21 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       |"restrictiontypes":["create"]}""".stripMargin
     val asked = Asked(
       protectionOf("None")(gone),
-      Step.api(
-        "action" -> "query",
-        "titles" -> "None",
-        "prop" -> "info",
-        "inprop" -> "protection"
-      )(pages(gone))
+      protectionOf("None")(gone)
     )
     val name = PageTitle("None")
     asked.live.source.protections(Vector(name)) shouldBe
       Map(name -> Vector(OwnProtection("create", "sysop", None)))
     asked.live.source.exist(Vector(name)) shouldBe Map(name -> false)
+    asked.isWhole()
+
+  it should "tell that a file of another repository is not protected here" in:
+    val file = """{"ns":6,"title":"File:A.jpg","missing":true,"known":true,
+      |"contentmodel":"wikitext","pagelanguage":"en","protection":[],
+      |"restrictiontypes":["create","upload"]}""".stripMargin
+    val asked = Asked(protectionOf("File:A.jpg")(file), protectionOf("File:A.jpg")(file))
+    val name = PageTitle("File:A.jpg")
+    asked.live.source.protections(Vector(name)) shouldBe Map(name -> Vector.empty)
     asked.isWhole()
 
   it should "ask what the wiki counts for a page that needs it, and again after an hour" in:
