@@ -38,6 +38,7 @@ export generated.ImageInfoParams
   * {{{
   * wiki.pager(ImageInfo.history("File:Example.jpg", file)).all   // every version, latest first
   * }}}
+  * There is no `default` selection, so no `apply()` without fields.
   */
 object ImageInfo:
 

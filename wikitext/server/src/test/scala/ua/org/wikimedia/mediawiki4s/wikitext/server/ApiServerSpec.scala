@@ -161,6 +161,18 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
       post("application/json", 2) shouldBe 415
       post("multipart/form-data; boundary=x", 2) shouldBe 400
 
+  it should "refuse a body as soon as it is too large, also from a client that then stops" in:
+    served(_.copy(idle = 2.seconds)): server =>
+      Using.resource(Socket("127.0.0.1", server.address.getPort)): socket =>
+        socket.setSoTimeout(10.seconds.toMillis.toInt)
+        val head = s"POST ${server.address.getPath} HTTP/1.1\r\nHost: localhost\r\n" +
+          "Content-Type: application/x-www-form-urlencoded\r\n" +
+          s"Content-Length: ${ApiServer.MostBody + 10}\r\n\r\n"
+        socket.getOutputStream.write(head.getBytes(UTF_8))
+        socket.getOutputStream.write(Array.fill(ApiServer.MostBody + 1)('a'.toByte))
+        val status = "HTTP/1.1 413"
+        String(socket.getInputStream.readNBytes(status.length), UTF_8) shouldBe status
+
   it should "take no other paths and methods" in:
     served(): server =>
       val elsewhere = URI.create(server.address.toString.replace("/w/api.php", "/index.php"))
@@ -251,7 +263,7 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
     val workers = Workers(1, 1, 1.minute)
     def statusOf(port: Int, origin: String) =
       val headers = Map("Host" -> "localhost", "Origin" -> origin)
-      val asked = Asked("GET", "/w/api.php", Some("format=json"), headers.get, () => Array())
+      val asked = Asked("GET", "/w/api.php", Some("format=json"), headers.get, _ => Array())
       Requests(Whole, workers, Options, port, _ => ()).answer(asked).status
     try
       statusOf(80, "http://localhost") shouldBe 200
