@@ -10,8 +10,10 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the steps and the files the page loads: `GET` the page, `POST count`,
   * `POST count/stop`, `GET progress`, `GET progress/{mark}` (the poll, [[ProgressMark]]),
-  * `POST review/{pageId}`, `POST flags`, `GET` and `POST cards`, `POST write` and
-  * `GET assets/{file}`; with a `desk` also `GET account`, `POST sign-in`, `POST sign-in/cancel`,
+  * `POST review/{pageId}`, `POST flags`, `GET` and `POST cards`, `POST write`, `POST write/files`,
+  * `POST write/folders` and `POST write/folder` (this computer's folders, [[Folders]]),
+  * `GET download/…` ([[Downloads]]) and `GET assets/{file}`; with a `desk` also `GET account`,
+  * `GET account/{shown}` (nothing while that still stands), `POST sign-in`, `POST sign-in/cancel`,
   * `POST sign-out`, `GET publication`, `POST publish/list`, `POST publish/cards` and
   * `POST publish/confirm/{id}`; the other method of a route, and any method the server does not
   * answer there (through the guard), is answered 405 with the method it takes in `Allow`; any other

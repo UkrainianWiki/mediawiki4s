@@ -18,8 +18,9 @@ import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
 /** A run's data: the dumps from where `source` says, the REST API and the wikis on `backend`, asked
   * with `userAgent`, the wiki read as the account of `credentials` when they give any. Both
-  * functions are asked at each count. An `IllegalArgumentException` of `source`, which is a wrong
-  * setting, ends the count as a [[UsageError]] before anything is asked.
+  * functions are asked at each count, and the source given then serves its page views and its
+  * redirect tables both. An `IllegalArgumentException` of `source`, which is a wrong setting, ends
+  * the count as a [[UsageError]] before anything is asked.
   */
 final class LiveSources(
     backend: Backend[Identity],
