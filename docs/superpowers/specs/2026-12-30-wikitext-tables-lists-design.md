@@ -1,6 +1,6 @@
 # Tables and lists in the parser
 
-Status: proposed 2026-12-30, awaits the owner. The plan is written once this is approved. It takes the place of stage 3 of [the parser's design](2026-12-26-wikitext-parser-design.md#stages) and needs nothing of its stage 2.
+Status: approved 2026-12-30; [the plan](../plans/2026-12-30-wikitext-tables-lists.md). It takes the place of stage 3 of [the parser's design](2026-12-26-wikitext-parser-design.md#stages) and needs nothing of its stage 2.
 
 ## Why
 
