@@ -188,6 +188,14 @@ scripts/wikitext-truth.sh boxes target/pages.jsonl target/boxes.jsonl
 sbt "wikitextHtml/Test/runMain $H.CompareViews $PWD/target/boxes.jsonl $PWD/target/differences.txt"           # about 1 in 1,000 differs, by DECISIONS.md
 ```
 
+The text of a page (`Rendered.plainText`) is compared by `SavedExtractsSpec` with what MediaWiki's own TextExtracts makes of the page, with the settings of Wikimedia's wikis. The mode
+`extracts` asks it for the text of HTML that is there already, lines `{"id","html"}` as the mode `html` gives them:
+
+```bash
+E=wikitext/html/src/test/resources/html/extracts.jsonl; scripts/wikitext-truth.sh html $E $E
+scripts/wikitext-truth.sh extracts {html}.jsonl target/extracts.jsonl
+```
+
 The table of the digits of footnotes (`cite/numbers.tsv`) is MediaWiki's too:
 
 ```bash
@@ -223,7 +231,7 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules api/core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/group-labels.jsonl` (groups of footnotes with labels of the wiki, in "messages" of each case), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/silent.jsonl` (functions that write nothing), `html/maps-groups.jsonl` and `html/maps-no-groups.jsonl` (maps with `"maps":true` in each case, the first with `"groups":true` too, for a wiki that has groups of maps and coloured numbers), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/group-labels.jsonl` (groups of footnotes with labels of the wiki, in "messages" of each case), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/silent.jsonl` (functions that write nothing), `html/maps-groups.jsonl` and `html/maps-no-groups.jsonl` (maps with `"maps":true` in each case, the first with `"groups":true` too, for a wiki that has groups of maps and coloured numbers), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`), `html/extracts.jsonl` (the text of a page by TextExtracts, each case with `"extracts":true`, `"maps":true` and `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 

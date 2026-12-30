@@ -37,6 +37,9 @@
 //            the page, the primary ones before the others, and "allCoordinates", how many it has
 //            With maps (`html`, `wikidata`) also "maps": the modules, the styles and the data that a
 //            browser is given for them
+//            With "extracts" in a line (`html`) also "extract", "plain" and "intro": the page's text by
+//            TextExtracts, with headings as in wikitext and with plain ones, and that before the first
+//   extracts  {"id","html","extract","plain","intro"}: the same of HTML that `html` gave
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
 //            anonymous reader of a GET gets it, and the code in its header `MediaWiki-API-Error`,
 //            null without one. The report of limits is left out of the HTML: it has times. A line
@@ -58,6 +61,8 @@
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use GeoData\CoordinatesOutput;
+use MediaWiki\Extension\TextExtracts\ApiQueryExtracts;
+use MediaWiki\Extension\TextExtracts\ExtractFormatter;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
@@ -277,6 +282,8 @@ class Truth extends Maintenance {
         'svg' => ['<^(?:https:)?//upload\\.wikimedia\\.org/wikipedia/commons/[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*\\.svg)(?:[?#]|$)>'],
         'namespace' => ['<.>'],
     ];
+    private const HEADING_IN_DIV = '#<div class="mw-heading mw-heading([1-6])">'
+        . '(<h\1(?![^>]*\bmw-html-heading\b)[^>]*+>.*?</h\1>)</div>#s';
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.
     private const INCLUDE_BYTES = 2048 * 1024;
@@ -301,7 +308,7 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
+            'passes', 'html', 'extracts', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
         } elseif ($mode === 'official') {
@@ -445,6 +452,13 @@ class Truth extends Maintenance {
                 $given = $this->html($case, $mode === 'wikidata');
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'extracts') {
+                // Without what was put around the headings after the parser.
+                $html = preg_replace(self::HEADING_IN_DIV, '$2', $case['html'])
+                    ?? throw new Exception(preg_last_error_msg());
+                $this->write($this->json(array_replace($case, $this->extracts($html))));
                 continue;
             }
             if ($mode === 'boxes') {
@@ -724,6 +738,9 @@ class Truth extends Maintenance {
         $output = $this->parser->parse(
             $case['text'], $title, $options, true, true, $case['revision'] ?? null
         );
+        // The extension takes the page before a skin has added to it.
+        $extracts = ($case['extracts'] ?? false)
+            ? $this->extracts($output->getContentHolderText()) : [];
         $headings = [];
         foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
             $headings[] = [$one->hLevel, $one->line, $one->anchor];
@@ -737,7 +754,24 @@ class Truth extends Maintenance {
             + ($hasItems ? ['usage' => $this->usage($output)] : [])
             + ['indicators' => $this->indicators($viewed)]
             + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
-            + $this->coordinates($output);
+            + $this->coordinates($output) + $extracts;
+    }
+
+    // The text of a page's HTML, by the extension's own code.
+    private function extracts($html) {
+        $formatter = new ExtractFormatter($html);
+        $formatter->remove(
+            MediaWikiServices::getInstance()->getMainConfig()->get('ExtractsRemoveClasses')
+        );
+        $marked = $formatter->getText();
+        $api = new ReflectionClass(ApiQueryExtracts::class);
+        $query = $api->newInstanceWithoutConstructor();
+        $written = static function ($form) use ($api, $query, $marked) {
+            $api->getProperty('params')->setValue($query, ['sectionformat' => $form]);
+            return $api->getMethod('doSections')->invoke($query, $marked);
+        };
+        return ['extract' => $written('wiki'), 'plain' => $written('plain'),
+            'intro' => $api->getMethod('getFirstSection')->invoke($query, $marked, true)];
     }
 
     // Pairs of names and HTML: a name may be a number, which PHP would take for a place in a list.

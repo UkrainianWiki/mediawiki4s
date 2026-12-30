@@ -39,6 +39,12 @@
 #                                 interface by their keys, null for one that the wiki lacks
 #                                 With "imagemap":true in every line, which html and wikidata take, it
 #                                 has the image's own ImageMap
+#                                 With "extracts":true in every line it has the image's own TextExtracts
+#                                 with what Wikimedia's wikis add to its settings, and each line gets the
+#                                 page's text: "extract" with headings as in wikitext, "plain" with
+#                                 plain ones, and "intro", what stands before the first heading
+#   extracts {in.jsonl} {out.jsonl}  from lines {"id","html"} to the same with these three, of HTML
+#                                 as the mode html gives it
 #   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
 #                                 tells them, and "views": the page's HTML with its contents box
 #                                 ("box"), with only the box's place ("place") and with neither
@@ -144,7 +150,7 @@ PARTS=4
 NOT_STARTED=3
 
 usage() {
-  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
+  echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css|extracts {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh expand|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
   echo "       scripts/wikitext-truth.sh languages {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
@@ -178,7 +184,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" EXTRACTS=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -199,7 +205,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata | languages | official)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | extracts | wikidata | languages | official)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -259,15 +265,16 @@ if [ "$COMMAND" = wikidata ] &&
   ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
   fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
 fi
-# Whether the cases have "{name}":true, all or none; there may be spaces around the colon.
+# Whether the cases have "{name}":true, all or none; there may be spaces around the colon. An answer
+# has "maps" and "coordinates" in the place of these.
 all_with() {
-  local setting="\"$1\"[[:space:]]*:[[:space:]]*true"
+  local setting="\"$1\"[[:space:]]*:[[:space:]]*\(true\|{\"modules\"\|\[\)"
   if ! grep -q "$setting" "$IN"; then return 1; fi
   if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv "$setting"; then
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }
-# Cases with maps, coordinates, image maps or silent functions have a wiki of their own, so that the
+# Cases with maps, coordinates, image maps, silent functions or extracts have a wiki of their own, so that the
 # answers to all others stay as they are.
 case "$COMMAND" in
   html | wikidata)
@@ -277,6 +284,10 @@ case "$COMMAND" in
     if all_with imagemap; then IMAGE_MAPS=1; fi
     ;;
   expand) if all_with coordinates; then COORDINATES=1; fi ;;
+esac
+case "$COMMAND" in
+  html) if all_with extracts; then EXTRACTS=1; fi ;;
+  extracts) EXTRACTS=1 ;;
 esac
 case "$COMMAND" in
   html | expand) if all_with silent; then SILENT=1; fi ;;
@@ -361,6 +372,7 @@ start() {
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('ImageMap');\" >> LocalSettings.php" ||
       fail "the wiki could not be set up"
   fi
+  if [ -n "$EXTRACTS" ]; then with_extracts; fi
   case "$COMMAND" in
     css | save-style-grammar)
       docker exec "$NAME" sh -c "echo \"wfLoadExtension('TemplateStyles');\" >> LocalSettings.php" ||
@@ -461,6 +473,17 @@ wfLoadExtension( 'Kartographer' );
 $wgKartographerMapServer = 'https://maps.example.org';
 $wgJsonConfigModels['Map.JsonConfig'] = 'MediaWiki\\Extension\\JsonConfig\\JCMapDataContent';
 $wgJsonConfigs['Map.JsonConfig'] = [ 'pattern' => '/.\.map$/' ] + $wgJsonConfigs['Tabular.JsonConfig'];
+END
+    fail "the wiki could not be set up"
+}
+
+# Loads the extension of plain text, with what Wikimedia's wikis leave out of it beside its own list
+# (https://noc.wikimedia.org/conf/InitialiseSettings.php.txt).
+with_extracts() {
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+wfLoadExtension( 'TextExtracts' );
+$wgExtractsRemoveClasses = [ '.metadata', 'span.coordinates', 'span.geo-multi-punct', 'span.geo-nondefault',
+	'#coordinates' ];
 END
     fail "the wiki could not be set up"
 }
