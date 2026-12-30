@@ -34,12 +34,20 @@ private[api] enum Told:
       if written.isEmpty && main.isEmpty then ujson.Arr() else ujson.Obj.from(written ++ main)
     case Pairs(pairs) =>
       if isOld then
-        ujson.Arr.from(pairs.map((name, text) => ujson.Obj("name" -> name, Told.Main -> text)))
+        ujson.Arr.from(
+          pairs.map((name, text) => ujson.Obj("name" -> Told.key(name), Told.Main -> text))
+        )
       else ujson.Obj.from(pairs.map((name, text) => name -> ujson.Str(text)))
 
 private[api] object Told:
 
   private val Main = "*"
+
+  private val Number = "0|-?[1-9][0-9]{0,14}".r
+
+  /** A name of a PHP array: one that is a whole number is no text there. */
+  private def key(name: String): ujson.Value =
+    if Number.matches(name) then ujson.Num(name.toDouble) else ujson.Str(name)
 
   object Fields:
     def apply(fields: Vector[(String, Told)]): Told = Told.Fields(fields, None)

@@ -19,6 +19,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
   *   how deep tags may stand in one another when they are written out, as `#tag` can make them
   * @param unstripBytes
   *   how many bytes all tags together may have when they are written out
+  * @param coordinates
+  *   how many places a page may tell of (`$wgMaxCoordinatesPerPage`)
   */
 final case class Limits(
     templateDepth: Int,
@@ -27,7 +29,8 @@ final case class Limits(
     includeBytes: Long,
     expensive: Int,
     unstripDepth: Int,
-    unstripBytes: Long
+    unstripBytes: Long,
+    coordinates: Int
 ):
 
   /** How long a text may be that is held but is no template's, which MediaWiki does not bound. */
@@ -38,7 +41,9 @@ object Limits:
   /** How many times `includeBytes` a text that no limit of MediaWiki counts may have. */
   private val HeldTimes = 20
 
-  /** MediaWiki's own, which are Wikimedia's too but for `expensive`, 500 there. */
+  /** MediaWiki's own, which are Wikimedia's too but for `expensive`, 500 there, and for
+    * `coordinates`, which are Wikimedia's: MediaWiki's own are 500.
+    */
   val Default: Limits = Limits(
     templateDepth = 100,
     expandDepth = 100,
@@ -46,7 +51,8 @@ object Limits:
     includeBytes = 2_097_152L,
     expensive = 100,
     unstripDepth = 20,
-    unstripBytes = 5_000_000L
+    unstripBytes = 5_000_000L,
+    coordinates = 2_000
   )
 
   /** For pages that MediaWiki cuts because they are long, as lists of many rows and pages of many

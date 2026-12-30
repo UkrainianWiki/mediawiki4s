@@ -113,5 +113,7 @@ final class HtmlRenderer(
       led.files,
       page.switches,
       expansion.displayTitle,
-      expansion.defaultSort.map(Marks.removed)
+      expansion.defaultSort.map(Marks.removed),
+      expansion.coordinates.map(_.withoutMarks),
+      page.indicators
     )
