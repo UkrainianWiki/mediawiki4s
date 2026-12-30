@@ -281,7 +281,7 @@ What each row holds:
 
 ### The pages of our tests
 
-The tests of mediawiki4s have 8032 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 4804 do. The 3228 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 8033 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 4805 do. The 3228 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
@@ -482,7 +482,7 @@ So for a switch the count is near the truth, and for a function in a template it
 | `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 920/938, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
 | `revisionid` | function or variable | 99.8% (7,260,347, enwiki) | 100% (10,486,259, enwiktionary) | 95% (89,095, arwikisource) | 84% (29,467, enwikivoyage) | 25 | partly 3/4 | `NoVariable:revisionid` |
 | `pagename` | function or variable | >99.9% (711,668, srwiki) | >99.9% (1,277,125, dewiktionary) | 91% (363,701, ukwikisource) | 94% (32,795, enwikivoyage) | 30 | partly 22/23, **silent** | – |
-| `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 30/31 | `MessageNotKnown:немає_такого` |
+| `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 31/32 | `MessageNotKnown:немає_такого` |
 | `mw.wikibase` | Lua library | 99.4% (7,231,437, enwiki) | >99.9% (1,276,778, dewiktionary) | 99.9% (703,657, enwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 543/545, **silent** | – |
 | `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
 | `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | partly 102/104, **silent** | – |
@@ -1178,7 +1178,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `formatnum` | 33 | 96% (1,075,819, fawiki) | judge | same | yes |
 | `gender` | 33 | <0.1% (966, ukwiki) | judge | same | partly 40/72 |
 | `grammar` | 33 | 1.0% (2,648, hewikisource) | judge | same | yes |
-| `int` | 33 | >99.9% (846,716, plwiktionary) | judge | same | partly 30/31 |
+| `int` | 33 | >99.9% (846,716, plwiktionary) | judge | same | partly 31/32 |
 | `isin` | 1 | 93% (32,674, enwikivoyage) | judge | not measured | yes |
 | `language` | 33 | 44% (595,207, arwiki) | judge | same | yes |
 | `numberofwikis` | 33 | – | lacks it | lacks it | no, says so |
