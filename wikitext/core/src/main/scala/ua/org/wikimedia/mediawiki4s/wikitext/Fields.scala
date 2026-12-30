@@ -20,11 +20,22 @@ import scala.deriving.Mirror
   *
   * The text of a parameter is what [[TemplateCall.value]] gives, links and calls as they are
   * written, and that of a cell its [[TableCell.words]].
+  *
+  * A class that refuses a value in its constructor, as with `require`, throws out of [[to]] and
+  * [[over]]. A private constructor does not keep them from making one, as with any `Mirror`.
+  *
+  * Only the library implements this trait.
   */
 trait Fields:
 
   /** What there is for `name`, `None` where that is nothing. */
   private[wikitext] def field(name: String): Option[FieldValue]
+
+  /** Whether the page has a parameter or a column of that name, empty or not. */
+  private[wikitext] def has(name: String): Boolean
+
+  /** Why there is no value for a name that it does not have. */
+  private[wikitext] def lacking: String
 
   /** The names for which there may be a value, in the order of the text. */
   private[wikitext] def fieldNames: Iterable[String]

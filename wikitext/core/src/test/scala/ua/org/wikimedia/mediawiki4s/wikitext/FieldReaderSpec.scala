@@ -85,6 +85,9 @@ class FieldReaderSpec extends AnyFlatSpec with Matchers:
   it should "have no heed of blanks around it, as a parameter without a name keeps them" in {
     read[Int](" 5\n") shouldBe Right(5)
     read[BigDecimal](" 5.0 ") shouldBe Right(BigDecimal("5.0"))
+    // blanks for Java, but not for MediaWiki
+    read[Int]("\f5") shouldBe Left("not a whole number")
+    read[Int]("5\u0001") shouldBe Left("not a whole number")
     read[Int]("\u00a05") shouldBe Left("not a whole number")
   }
 

@@ -67,7 +67,7 @@ object ReadingWikitext:
     println(rows.head.to[Site](names)) // Right(Site(101,Old mill,Some(12.5)))
     rows(1).to[Site](names).left.foreach(errors => println(errors.message))
     // ID: not a whole number: new
-    // name: no value
+    // name: no such parameter
 
     case class Listed(page: String, id: String, name: String, others: Map[String, String])
 
@@ -77,6 +77,9 @@ object ReadingWikitext:
     for site <- rows(1).over(before, listed)
     do println(site.copy(others = rows(1).others(listed)))
     // Listed(Example list,new,,VectorMap(area -> 3, note -> lost))
+
+    println(listed.unseen(rows)) // Set()
+    println(FieldNames("name" -> "Name").unseen(rows)) // Set(Name)
 
     val towns = Wikitext.parse("{|\n! Town !! People\n|-\n| [[Example]] || 1200\n|}", syntax)
     val people = towns.tables.head.records.map(_.map(_.as[(Town: String, People: Int)]))

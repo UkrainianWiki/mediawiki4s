@@ -61,6 +61,10 @@ final class TemplateCall private[wikitext] (
   private[wikitext] def field(name: String): Option[FieldValue] =
     value(name).flatMap(FieldValue.present)
 
+  private[wikitext] def has(name: String): Boolean = position(name).isDefined
+
+  private[wikitext] def lacking: String = "no such parameter"
+
   private[wikitext] def fieldNames: Iterable[String] = values.keys
 
   /** Sets the parameter `name`, the last one when the name is given twice; [[Document.edited]] puts

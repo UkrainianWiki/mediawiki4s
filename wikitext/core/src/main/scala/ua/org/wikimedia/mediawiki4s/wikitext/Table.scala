@@ -69,8 +69,9 @@ final class Table private[wikitext] (
     val names = headers.map(_.cell.words)
     val isTold = headers.nonEmpty && names.distinct.size == names.size &&
       headers.forall(one => one.cell.isHeader && !one.cell.isMerged)
+    val headings = names.toSet
     Option.when(isTold)(
-      grid.rows.drop(1).map(row => TableRecord(names.zip(row.map(_.cell)).to(VectorMap)))
+      grid.rows.drop(1).map(row => TableRecord(names.zip(row.map(_.cell)).to(VectorMap), headings))
     )
 
   /** The first row, none where the grid or a second row of headers does not tell the columns. */

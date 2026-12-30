@@ -36,7 +36,9 @@ final class FieldPlan[A] @publicInBinary private[wikitext] (
         .toRight(FieldError(label(n), None, "no reader"))
         .flatMap: reader =>
           val name = called(n).getOrElse(label(n))
-          one(name, source.field(name), reader)
+          one(name, source.field(name), reader).left.map: error =>
+            val isLacking = error.reason == FieldReader.NoValue && !source.has(name)
+            if isLacking then error.copy(reason = source.lacking) else error
 
   /** The fields that `names` has, where `source` has a value for them; `before` has the others. */
   @publicInBinary private[wikitext] def over(

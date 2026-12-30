@@ -92,7 +92,7 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
     val row = call("{{Row|type=mill|city-type=town|value=5}}")
     row.to[Kind[Int]] shouldBe Right(Kind("mill", "town", 5))
     row.to[Kind[String]] shouldBe Right(Kind("mill", "town", "5"))
-    row.to[WithDefault] shouldBe errors(FieldError("note", None, "no value"))
+    row.to[WithDefault] shouldBe errors(FieldError("note", None, "no such parameter"))
   }
 
   it should "stand in a class or in a method" in {
@@ -117,7 +117,7 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
     call("{{Row|1=y|x}}").as[(`1`: String)].map(_.`1`) shouldBe Right("x")
   }
 
-  "Names" should "tell capitals apart" in {
+  "The names" should "tell capitals apart" in {
     call("{{Row|Name=A}}").as[(name: Option[String])].map(_.name) shouldBe Right(None)
   }
 
@@ -157,9 +157,51 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
     refused.getMessage should include("no FieldReader for the type of the field: thread")
   }
 
+  "A name that the page lacks" should "be told apart from an empty value" in {
+    call("{{Row|ID=101|назва=}}").to[Site](names) shouldBe
+      errors(FieldError("назва", None, "no value"))
+    call("{{Row|ID=101}}").to[Site](names) shouldBe
+      errors(FieldError("назва", None, "no such parameter"))
+    val row = places(2)
+    row.as[(назва: String)] shouldBe errors(FieldError("назва", None, "no value"))
+    row.as[(name: String)] shouldBe errors(FieldError("name", None, "no such column"))
+    call("{{Row}}").as[(name: Option[String])].map(_.name) shouldBe Right(None)
+  }
+
+  "A no-break space alone" should "be a text in a parameter, as MediaWiki has it" in {
+    val row = call("{{Row|name=\u00a0|note=\u00a0}}")
+    row.as[(name: Option[String])].map(_.name) shouldBe Right(Some("\u00a0"))
+    row.others(FieldNames("name" -> "name")) shouldBe Map("note" -> "\u00a0")
+  }
+
+  "A name that no page has" should "keep the reason of a reader of one's own" in {
+    given FieldReader[Year] = field =>
+      field
+        .toRight("the year is needed")
+        .flatMap(_.text.toIntOption.map(Year(_)).toRight("not one"))
+    call("{{Row}}").to[Dated] shouldBe errors(FieldError("built", None, "the year is needed"))
+  }
+
+  "Names" should "tell which of them no row has" in {
+    val rows = Vector(call("{{Row|ID=5}}"), call("{{Row|назва=}}"))
+    names.unseen(rows) shouldBe Set("фото")
+    names.unseen(rows.take(1)) shouldBe Set("назва", "фото")
+    names.unseen(Vector.empty) shouldBe Set("ID", "назва", "фото")
+    names.unseen(places) shouldBe Set.empty
+    names.unseen(places.drop(2).take(1)) shouldBe Set.empty
+    FieldNames("id" -> "ID", "name" -> "Назва").unseen(places) shouldBe Set("Назва")
+    FieldNames.Same.unseen(rows) shouldBe Set.empty
+  }
+
+  they should "be looked for in no more rows than needed" in {
+    val rows = LazyList.continually(call("{{Row|ID=5|назва=Mill|фото=}}"))
+    names.unseen(rows) shouldBe Set.empty
+  }
+
   "The others" should "be the parameters that no field is named for" in {
     val row = call("{{Row|x|ID=5|назва=Mill|note= a |empty=|blank= }}")
     row.others(names) shouldBe Map("1" -> "x", "note" -> "a")
+    call("{{Row|ID=5|id=7}}").others(names) shouldBe Map("id" -> "7")
     row.others(FieldNames.Same).keys.toVector shouldBe Vector("1", "ID", "назва", "note")
   }
 
@@ -270,6 +312,15 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
       Vector(Map("назва" -> "Old mill"), Map("назва" -> "Church"), Map.empty, Map.empty)
   }
 
+  it should "have many columns in their order" in {
+    val headings = Vector("z", "y", "x", "w", "c", "b", "a")
+    val row = table(
+      headings.mkString("{|\n! ", " !! ", "\n|-\n| ") + headings.mkString("", " || ", "\n|}")
+    ).head
+    row.keys.toVector shouldBe headings
+    row.others(FieldNames.Same).keys.toVector shouldBe headings
+  }
+
   it should "still be a map of its cells" in {
     val row = places.head
     row("назва").words shouldBe "Old mill"
@@ -295,7 +346,7 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
     val known = FieldNames("id" -> "ID")
     first.to[Mill](known).toString shouldBe "Right(Mill(101,Old mill,Some(12.5)))"
     second.to[Mill](known).left.map(_.message) shouldBe
-      Left("ID: not a whole number: new\nname: no value")
+      Left("ID: not a whole number: new\nname: no such parameter")
     val listed = FieldNames("id" -> "ID", "name" -> "name")
     second
       .over(Listed("Example list", "1", "", Map.empty), listed)

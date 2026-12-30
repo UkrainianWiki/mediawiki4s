@@ -75,7 +75,7 @@ object FieldReader:
     if field.isEmpty then Right(None) else reader.read(field).map(Some(_))
 
   private def ofValue[A](read: FieldValue => Either[String, A]): FieldReader[A] =
-    _.toRight("no value").flatMap(read)
+    _.toRight(NoValue).flatMap(read)
 
   /** `form` before `read`, which would take the digits of other scripts and exponents too. */
   private def number[A](form: Regex, otherwise: String)(read: String => Option[A]): FieldReader[A] =
@@ -94,6 +94,9 @@ object FieldReader:
 
   /** Making a number takes the square of its length. */
   private val MostDigits = 1000
+
+  /** The reason for an absent value; [[Fields]] has another where the page lacks the name too. */
+  private[wikitext] val NoValue = "no value"
 
   private val Spread = "the cell covers several columns"
 

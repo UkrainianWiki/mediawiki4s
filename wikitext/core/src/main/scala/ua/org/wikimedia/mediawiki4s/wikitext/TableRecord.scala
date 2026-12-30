@@ -6,8 +6,10 @@ import scala.collection.immutable.AbstractMap
   * them. The methods of [[Fields]] read it into a named tuple or a class; what is made of it as of
   * any `Map`, such as `updated`, is a `Map` without them.
   */
-final class TableRecord private[wikitext] (cells: Map[String, TableCell])
-    extends AbstractMap[String, TableCell],
+final class TableRecord private[wikitext] (
+    cells: Map[String, TableCell],
+    headings: Set[String]
+) extends AbstractMap[String, TableCell],
       Fields:
 
   def get(name: String): Option[TableCell] = cells.get(name)
@@ -22,5 +24,9 @@ final class TableRecord private[wikitext] (cells: Map[String, TableCell])
 
   private[wikitext] def field(name: String): Option[FieldValue] =
     cells.get(name).flatMap(FieldValue.present)
+
+  private[wikitext] def has(name: String): Boolean = headings(name)
+
+  private[wikitext] def lacking: String = "no such column"
 
   private[wikitext] def fieldNames: Iterable[String] = cells.keys
