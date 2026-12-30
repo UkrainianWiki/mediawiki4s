@@ -221,6 +221,12 @@ object HtmlCases:
   /** Pages with indicators, some with coordinates. */
   lazy val indicators: HtmlCases = savedIn("html/indicators.jsonl")
 
+  /** Pages of tables, for [[Outline]] too. */
+  lazy val tables: HtmlCases = savedIn("html/tables.jsonl")
+
+  /** Pages of lists. */
+  lazy val lists: HtmlCases = savedIn("html/lists.jsonl")
+
   /** Pages with functions that write nothing. */
   lazy val silent: HtmlCases = savedIn("html/silent.jsonl")
 
