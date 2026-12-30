@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.text
 
+import java.util.regex.Pattern
+
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Element, PlainTree}
 
 /** Writes the text of a page. */
@@ -7,7 +9,8 @@ private[html] object TextWriter:
 
   /** That of the HTML in `root`, by `rules`. */
   def written(root: Element, rules: TextRules): ArticleText =
-    val form = SourceForm(rules.headings)
+    val form =
+      if rules.isForReading then ReadingForm(rules.headings) else SourceForm(rules.headings)
     PlainTree.read(root, Selection(rules, form))
     form.result
 
@@ -16,10 +19,13 @@ private[text] trait TextForm:
   def opened(element: Element): Unit
   def closed(element: Element): Unit
   def read(text: String): Unit
+
+  /** `element` stands here and is not read. */
+  def leftOut(element: Element): Unit = ()
   def result: ArticleText
 
 /** Tells `form` of what `rules` do not leave out. */
-final private class Selection(rules: TextRules, form: TextForm) extends PlainTree.Reader:
+final private[text] class Selection(rules: TextRules, form: TextForm) extends PlainTree.Reader:
 
   import Selection.*
 
@@ -37,13 +43,13 @@ final private class Selection(rules: TextRules, form: TextForm) extends PlainTre
         if Captions.matches(element) then caption = Some(element)
         true
       else if isAroundHeading(element) then true
-      else if Unsupported.matches(element) then false
+      else if Unsupported.matches(element) || (rules.isForReading && isHidden(element)) then false
       else if !rules.leftOut.matches(element) then true
       else
         val isPicture = rules.hasCaptions && picture.isEmpty && Pictures.matches(element)
         if isPicture then picture = Some(element)
         isPicture
-    if isRead && !isSilent then form.opened(element)
+    if !isRead then form.leftOut(element) else if !isSilent then form.opened(element)
     isRead
 
   def closed(element: Element): Unit =
@@ -59,8 +65,8 @@ private object Selection:
   private val Unsupported = selectors(".mw4s-unsupported")
 
   /** Holds a picture or several. */
-  private val Pictures = selectors("figure", ".gallery")
-  private val Captions = selectors("figcaption", ".gallerytext", ".gallerycaption")
+  private val Pictures = selectors("figure", ".gallery", ".thumb")
+  private val Captions = selectors("figcaption", ".gallerytext", ".gallerycaption", ".thumbcaption")
 
   private def selectors(all: String*): Selectors = Selectors(all.toVector.map(TextSelector.read))
 
@@ -78,6 +84,13 @@ private object Selection:
 
   private def isOf(element: Element, level: Int): Boolean =
     PlainTree.attribute(element, "class").contains(s"mw-heading mw-heading$level")
+
+  /** Whether the page's own style shows nothing of `element`. */
+  private def isHidden(element: Element): Boolean =
+    PlainTree.attribute(element, "style").exists(Hiding.matcher(_).find())
+
+  private val Hiding =
+    Pattern.compile("(?i)(?:^|;)\\s*+(?:display\\s*+:\\s*+none|visibility\\s*+:\\s*+hidden)")
 
   /** The class of headings that a page has as HTML. */
   private val HtmlHeading = "mw-html-heading"

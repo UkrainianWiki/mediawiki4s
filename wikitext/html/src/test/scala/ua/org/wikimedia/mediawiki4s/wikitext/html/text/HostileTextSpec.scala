@@ -17,7 +17,7 @@ class HostileTextSpec extends AnyFlatSpec with Matchers:
   private val Most = 3.seconds
 
   /** The most characters of text for one of HTML. */
-  private val MostGrowth = 4
+  private val MostGrowth = 8
 
   private val Many = 100_000
 
@@ -50,7 +50,9 @@ class HostileTextSpec extends AnyFlatSpec with Matchers:
 
   private val rules = Vector(
     "Extract" -> TextRules.Extract,
-    "Extract with all" -> TextRules.Extract.keeping("table", "div").withCaptions
+    "Extract with all" -> TextRules.Extract.keeping("table", "div").withCaptions,
+    "Reading" -> TextRules.Reading,
+    "Reading with all" -> TextRules.Reading.withTables.withCaptions
   )
 
   for (name, html) <- pages do

@@ -1,12 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.text
 
-/** What of a page is in its text, and how it is written there: [[TextRules.Extract]], or that with
-  * changes. Each change gives new rules and leaves these as they are.
+/** What of a page is in its text, and how it is written there: [[TextRules.Extract]] or
+  * [[TextRules.Reading]], or one of them with changes. Each change gives new rules and leaves these
+  * as they are.
   */
 final class TextRules private (
     selectors: Vector[TextSelector],
     private[text] val headings: HeadingForm,
-    private[text] val hasCaptions: Boolean
+    private[text] val hasCaptions: Boolean,
+    private[text] val isForReading: Boolean
 ):
 
   /** What is left out. */
@@ -33,7 +35,10 @@ final class TextRules private (
     val kept = selectors.map(TextSelector.read).toSet
     changed(selectors = this.selectors.filterNot(kept))
 
-  /** With what the tables of the page say, as `keeping("table")`. */
+  /** With what the tables of the page say, as `keeping("table")`. By [[TextRules.Reading]] each row
+    * is a line with a tab between its cells, by [[TextRules.Extract]] the lines are those of the
+    * HTML. Tables that are boxes beside the article stay left out by their classes.
+    */
   def withTables: TextRules = keeping("table")
 
   /** With the words under pictures and in galleries, while the pictures themselves say nothing. */
@@ -45,7 +50,7 @@ final class TextRules private (
       selectors: Vector[TextSelector] = selectors,
       headings: HeadingForm = headings,
       hasCaptions: Boolean = hasCaptions
-  ): TextRules = TextRules(selectors, headings, hasCaptions)
+  ): TextRules = TextRules(selectors, headings, hasCaptions, isForReading)
 
 object TextRules:
 
@@ -85,4 +90,22 @@ object TextRules:
     * and footnotes. The line breaks are those of the HTML, so what stands beside each other there
     * without one runs together, and an item of a list looks like a paragraph.
     */
-  val Extract: TextRules = TextRules(ByExtension, HeadingForm.Wiki, hasCaptions = false)
+  val Extract: TextRules =
+    TextRules(ByExtension, HeadingForm.Wiki, hasCaptions = false, isForReading = false)
+
+  /** The text for reading and analysis, laid out as a browser does it. Paragraphs, lists and
+    * quotations have an empty line between them; items have `- ` or their number, two blanks for
+    * each list around them, and definitions two blanks; `<br>` begins a line; blanks are one.
+    *
+    * A `<div>` is read, but for the boxes that wikis put beside their articles, by their classes:
+    * of navigation, of facts, of notices. A wiki that has others needs them named
+    * ([[TextRules.without]]). Tables, footnotes and pictures are left out as in [[Extract]], and
+    * what the page's own style hides. A heading with nothing under it is left out.
+    */
+  val Reading: TextRules = TextRules(
+    ByExtension.filterNot(_ == TextSelector.OfTag("div")) ++
+      (NotText.selectors :+ ".mw-broken-media").map(TextSelector.read),
+    HeadingForm.Wiki,
+    hasCaptions = false,
+    isForReading = true
+  )
