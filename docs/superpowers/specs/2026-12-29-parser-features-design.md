@@ -21,7 +21,7 @@ which features do we lack, and which of them matter most?
 - **A parser is judged only on what it sets out to do.**
 - **A script updates it.** A person reviews a pull request and writes no cell by hand.
 - **Our own gaps, ranked by use**, come from the same data.
-- **No single score** for a parser: it would add up things that cannot be compared.
+- **No single score** for a parser: it would add up things that cannot be compared. Shares in percent by area and by use stand before the tables of other parsers since 2026-12-29 (the owner's wish), each with what it leaves out.
 
 ## What it would look like
 

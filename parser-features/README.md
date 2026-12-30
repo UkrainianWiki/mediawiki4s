@@ -20,6 +20,10 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | ours: whether it is the same, what it is where it is not, the problems that we tell | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
+| `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
+| `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
+| `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-29-parser-adapters/` | `run.py` |
+| `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
 | `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
 
@@ -35,7 +39,7 @@ python3 -I parser-features/make.py --check     # are they up to date?
 python3 -I -m unittest discover parser-features/tests
 ```
 
-A new case, or a new MediaWiki, needs its answers (Docker), then ours, then the page:
+A new case, or a new MediaWiki, needs its answers (Docker), then ours, then those of the other parsers, then the page:
 
 ```bash
 A=parser-features/answers
@@ -44,12 +48,15 @@ cat parser-features/cases/{names,parsers}.jsonl > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} $A/parsers-1.47.jsonl
 scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languages/{language}.jsonl {language}
 sbt "wikitextTools/run answers parser-features"
+python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text changed
 python3 -I parser-features/make.py
 ```
 
-`make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has.
+`make.py` refuses answers that are not to the cases as they are now, and a case of a name that no wiki has. So it does with the result of another parser ([how they are asked](parsers/README.md)).
 
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when we do the same, since a name that we lack would do so too; it counts when we differ. `make.py` refuses a case that is wrongly one or none.
+
+The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls and the cases whose answer is nothing, 0 or a word like `nil` (`is_telling` in `expansion.py`).
 
 **The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The English Wikipedia (7.3 million pages) took 36 minutes and 3.4 GB of memory
 on 12 threads, beside other work, the 29 others from 8 seconds to 13 minutes; the English Wiktionary took the most memory, 7.3 GB. A wiki's pages may come from another export of the same day instead: a fourth argument names the folder of its files (so was the Ukrainian Wikipedia counted, from the content export of 2026-12-01). Remove the wiki's older file: `make.py` refuses two counts of one wiki.
@@ -60,7 +67,7 @@ sbt "wikitextTools/run count {dumps}/{wiki}/{date} parser-features/siteinfo/{wik
 
 The wikis may be counted one at a time: the page tells which are still to come, and a name's largest share only grows.
 
-A change of our modules that changes an answer fails `OurAnswersSpec` until the last two are run.
+A change of our modules that changes an answer fails `OurAnswersSpec` until `run answers` and `make.py` are run.
 
 A wiki that does not answer stops `names.py`, and nothing is written.
 
