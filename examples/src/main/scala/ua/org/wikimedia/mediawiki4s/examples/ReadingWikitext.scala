@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's snippets of reading wikitext. Compiled, never run. */
+/** The snippets of `wikitext/core/README.md`. Compiled, never run. */
 object ReadingWikitext:
 
   def read(): Unit =

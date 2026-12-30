@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's streaming snippet. Compiled, never run. */
+/** The streaming snippet of `api/integrations/README.md`. Compiled, never run. */
 object Streaming:
 
   def titles(): Unit =
