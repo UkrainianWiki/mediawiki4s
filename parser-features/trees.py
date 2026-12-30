@@ -415,7 +415,9 @@ INTRODUCTION = (
     "{cases} short made-up texts on an English wiki, and compare them with what MediaWiki's own "
     "preprocessor and its lists of links tell. **mediawiki4s's authors wrote the texts**, before "
     "any parser was asked, and about half of them are nested, broken or odd ones, which real pages "
-    "seldom have: what a parser has right of the usual ones stands in the last table. Asked "
+    "seldom have: what a parser has right of the usual ones stands in the last table. "
+    "mediawiki4s was built to give the trees of this very preprocessor and is tested against it "
+    "with other texts, which the others are not, so its 100 % is what was to be expected. Asked "
     "were the parsers whose aim is a tree; the others may have one too.")
 
 HOW = "\n".join([
@@ -424,6 +426,7 @@ HOW = "\n".join([
     "MediaWiki tells no more. Comments and blanks around names do not count.",
     f"- **{NOT_TOLD}**: the parser gives such links as links of one kind; who uses it has to look "
     "at the name of the page. They are not counted against it among the links to pages.",
+    "- The title of a heading is cut out of its line for mediawiki4s, whose tree has the line.",
     "- Tables, lists, bold text and HTML have no row: MediaWiki has no tree of them to compare "
     "with.",
     "- A page is read as one that is viewed; `<noinclude>` and `<onlyinclude>` as another page "

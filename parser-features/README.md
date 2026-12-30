@@ -12,17 +12,20 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `names.json` | the names of all of them, and which wikis have each | `names.py` |
 | `asked.txt` | the day on which the wikis were asked | `names.py` |
 | `notes.tsv` | what a person has to say of a name: why it differs, why it has no judge | hand |
-| `cases/names.jsonl` | made-up pages: for a name that MediaWiki's image has as many as it needs to have three cases with the pages of our tests (`saved.jsonl`), and one for each other name | hand |
+| `cases/names.jsonl` | made-up pages: for a name that MediaWiki's image has as many as it needs to have three cases with the pages of mediawiki4s's tests (`saved.jsonl`), and one for each other name | hand |
 | `cases/languages.jsonl` | pages whose answer goes by the language of the wiki | hand |
 | `answers/mediawiki-1.47.jsonl`, `answers/languages/{language}.jsonl` | MediaWiki's answers to them; the first line has the names that it has itself (`judged`) | `scripts/wikitext-truth.sh names` |
-| `cases/parsers.jsonl` | pages for the names whose cases are all pages of our tests, for `parsers-1.47.jsonl` alone | hand |
+| `cases/parsers.jsonl` | pages for the names whose cases are all pages of mediawiki4s's tests, for `parsers-1.47.jsonl` alone | hand |
 | `answers/parsers-1.47.jsonl` | the page of each case of `names.jsonl` and `parsers.jsonl` by MediaWiki's two parsers, classic and Parsoid, which `shown.py` compares | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | those of mediawiki4s: whether it is the same, what it is where it is not, the problems that it tells | `wikitextTools` |
 | `answers/saved.jsonl` | the pages that the tests of mediawiki4s have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
-| `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
+| `answers/saved-pages.jsonl` | which pages of mediawiki4s's tests are asked of other parsers, each with its one name, and the answer of mediawiki4s where it is another | `wikitextTools` |
+| `cases/trees.jsonl` | short made-up texts for the table of trees, each for one row (`row`) and usual, one in another or broken (`sort`) | hand |
+| `answers/trees-1.47.jsonl`, `answers/ours-trees.jsonl` | what MediaWiki's preprocessor and its lists of links have of them, and the trees of mediawiki4s | `scripts/wikitext-truth.sh elements`, `wikitextTools` |
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
 | `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
+| `results/trees-{name}-{version}.tsv` | what became of each text with that parser's tree | `run.py --trees all` |
 | `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, the beginning of the ids of its probes, and the official tests that count in the place of both (`suite`) | hand |
 | `official/suites.json` | the official tests: the commit and the SHA-256 of what is downloaded, the files that are run, how many tests each has | hand |
 | `official/site.json`, `official/wikibase-items.json` | the wikis that they are run on, with their pages, files, settings and items, as MediaWiki's own set-up of them has them | hand |
@@ -66,6 +69,7 @@ for line in open(sys.argv[1]):
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed
+python3 -I parser-features/run.py {parser} --trees all     # those that have a result about trees, when one of its texts changed
 python3 -I parser-features/make.py
 ```
 

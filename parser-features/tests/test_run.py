@@ -1,6 +1,7 @@
 """Tests of run.py with made-up adapters, small Python programs. No network and no Docker."""
 
 import collections
+import io
 import json
 import pathlib
 import queue
@@ -572,6 +573,14 @@ class Question(unittest.TestCase):
         self.assertEqual(run.question(case)["pages"], {"P": "p"})
         self.assertEqual(run.question({**case, "files": {"A.jpg": {}}})["pages"],
                          {"P": "p", "Media:A.jpg": ""})
+
+
+class TreesOnly(unittest.TestCase):
+    def test_who_makes_trees_only_is_asked_for_nothing_else(self):
+        for more in ([], ["--official", "all"], ["--cases", "uk"]):
+            with unittest.mock.patch.object(sys, "stderr", io.StringIO()) as told:
+                self.assertEqual(run.main(["mwparserfromhell", *more]), 2)
+            self.assertIn("--trees all", told.getvalue())
 
 
 if __name__ == "__main__":

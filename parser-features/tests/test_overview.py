@@ -385,6 +385,12 @@ class Section(unittest.TestCase):
         self.assertNotIn("**a dump**", found)
         self.assertLess(found.index("What each row holds"), found.index("- **the language**"))
 
+    def test_a_row_of_the_trees_names_its_elements(self):
+        found, = overview.section(overview.made([row("tree", [("element", "calls")])],
+                                                [parser("P", {("element", "calls"): "yes"})],
+                                                set()), [parser("P")], lambda *_: "G")
+        self.assertIn("- **tree**: calls of templates, and where they stand.", found)
+
     def test_names_of_two_kinds_always_stand_in_one_order(self):
         names = [(kind, name) for name in "abcdefgh" for kind in ("call", "tag")]
         found, = overview.made([row(names=names)], [parser()], set())
