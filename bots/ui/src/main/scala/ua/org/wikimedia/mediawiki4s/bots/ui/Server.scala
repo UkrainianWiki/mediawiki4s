@@ -40,9 +40,9 @@ object Server:
     "Referrer-Policy" -> "no-referrer"
   )
 
-  /** Listens on 127.0.0.1 on a port the system picks, a virtual thread per request. The routes are
-    * made with the port, which they may need. A handler's failure is answered 500 without its
-    * detail and given to `failed`, which tells it where the page cannot.
+  /** Listens on 127.0.0.1 on a port the system picks, a thread per request. The routes are made
+    * with the port, which they may need. A handler's failure is answered 500 without its detail and
+    * given to `failed`, which tells it where the page cannot.
     */
   def start(routes: Int => Routes, failed: Throwable => Unit): Server =
     val bytes = new Array[Byte](TokenBytes)
@@ -52,11 +52,19 @@ object Server:
     val http = HttpServer.create(at, DefaultBacklog)
     val port = http.getAddress.getPort
     val guard = Guard(token, port, routes(port))
-    val executor = Executors.newVirtualThreadPerTaskExecutor()
+    val executor = requestThreads()
     http.createContext("/", exchange => handle(guard, failed, exchange))
     http.setExecutor(executor)
     http.start()
     new Server(http, executor, URI.create(s"http://$Loopback:${port.toString}/$token/"))
+
+  /** A thread for each request, of the system and not virtual: the JDK's server reads and writes
+    * inside `synchronized`, where a virtual thread that waits for its client holds a carrier on
+    * Java 21 to 23. A client that stops in the middle would hold up the bot's own virtual threads,
+    * its count and every time limit among them.
+    */
+  private[ui] def requestThreads(): ExecutorService =
+    Executors.newThreadPerTaskExecutor(Thread.ofPlatform.daemon.name("request-", 0).factory)
 
   private def handle(guard: Guard, failed: Throwable => Unit, exchange: HttpExchange): Unit =
     try
