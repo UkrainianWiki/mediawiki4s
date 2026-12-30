@@ -135,7 +135,7 @@ private[wikitext] object SourceLines:
 
   private def tableTag(text: String, start: Int, end: Int): Option[Tag] =
     val isEnd = text.charAt(start + 1) == '/'
-    val from = if isEnd then start + 2 else start + 1
+    val from = start + (if isEnd then "</" else "<").length
     val longest = TableNames.map(_.length).max
     val name = Stretch.lowerCase(
       text.substring(from, end.min(from + longest + 1)).takeWhile(_.isLetterOrDigit)

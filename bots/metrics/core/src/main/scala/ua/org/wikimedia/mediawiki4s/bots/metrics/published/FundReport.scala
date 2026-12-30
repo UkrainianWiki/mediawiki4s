@@ -87,8 +87,8 @@ object FundReport extends PublishedForm:
     tables match
       case Vector(one) =>
         one.table.notLaidOut.fold(readTable(one))(Partly.told(kind.place, _))
-      case Vector()    => Partly.told(kind.place, Reason.NoTable)
-      case _           => Partly.told(kind.place, Reason.SeveralTables)
+      case Vector() => Partly.told(kind.place, Reason.NoTable)
+      case _        => Partly.told(kind.place, Reason.SeveralTables)
 
   /** A column of figures, and where it stands. */
   private final case class Placed(column: FundColumn, at: Int)
