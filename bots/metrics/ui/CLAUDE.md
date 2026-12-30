@@ -9,8 +9,8 @@
 ## The project's folder
 
 - `ProjectFolder` is the one class that knows where a project's files are. It opens a file of accounts only inside the folder, links followed.
-- What is in `project.json` and changes no count (`Links`, the workbooks, the tables of expenses) is no part of the `Fingerprint`.
-- Every save is on the version that the page read. A decision is saved only on a card that the file has, inside one `Workspace.saving`; the file is replaced whole, and only when it reads back as the same (`DecisionsTable`).
+- What is in `project.json` and changes no count (`Links`, the workbooks, the tables of expenses) is no part of the `Fingerprint` and stops no count.
+- A save of the decisions, of the published report or of the budget is on the version that the page read; the settings have none. A decision is saved only on a card that the file has, inside one `Workspace.saving`; the file is replaced whole, and only when it reads back as the same (`DecisionsTable`).
 
 ## The one count
 
@@ -39,13 +39,14 @@
 
 - The tables of expenses are files that a person chose, only read. `ProjectFolder.tables` offers no file that the register names as a list of accounts, by whatever link, and none while the register does not read.
 - `ExpenseReads` keeps their rows in memory alone. No answer has a row of them, but the examples of the columns that `headings` proposes, what the column of the line has where it is no line of the budget (`ways`, `pairs`), and `PaymentsAnswer` (`GET payments/{year}`): the one answer with single payments, whom they were paid to and for what, for which the tables are read anew and nothing is kept.
+- A new column of these tables also goes in `ColumnsView.Later`, else an earlier `project.json` no longer reads, and in `ExpenseHeadingView.Columns` at its place in `ExpenseColumn`. One that tells of people goes in `Columns.withoutPeople` and `showsPeople` too, and in `PaymentsAnswer` alone.
 - `OneReading` (one reading at a time, and the lock of the files) and `HeldWrite` (several files in order, all or none) are shared with `PublishedFiles`; the two do not hold each other up.
 
 ## How it is built
 
-`web/dist/` is not committed: `botsMetricsCli/metricsPage` builds it with npm when a file there changed, for `assembly` and `run` only, which fail without Node 26 and npm; `compile` and `test` never need it.
+`web/dist/` is not committed: `botsMetricsCli/metricsPage` builds it with npm when a file there changed, for `assembly` and `run` only, which fail without npm (`the metrics page needs Node 26 and npm`); `compile` and `test` never need it.
 
 ```bash
 (cd bots/metrics/web && npm ci --ignore-scripts && npm run check && npm test)   # The metrics page's types and tests
-sbt botsMetricsCli/assembly                                                  # The metrics bot's jar, with the page built by npm
+sbt botsMetricsCli/assembly                                                  # bots/metrics/cli/target/mediawiki4s-metrics.jar, with the page built by npm
 ```

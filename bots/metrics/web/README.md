@@ -63,15 +63,15 @@ program on this computer: stop it when you are done.
   stands in one message above the filters, whatever they, the groups and the pages of 50 hide, and not below as well. As a card moves, who types goes on in its
   field and never on another card. Every count starts through
   `src/state/useStart.ts`: it waits for the saves (`settled`), checks the files, saves what was said meanwhile and lets nothing
-  more be said until the start is answered (`whileHeld`), and does not start when a save was refused or another year was chosen; *Recount* goes off only when one takes longer than a moment: a button that went off as a field is left would
+  more be said until the start is answered (`whileHeld`), and does not start when a save was refused (told on every tab) or another year was chosen; *Recount* goes off only when one takes longer than a moment: a button that went off as a field is left would
   miss the click that left it. The screen is kept alive while another tab is open. Why somebody is asked is
   told in `src/parts/decisionTexts.ts`: a sentence for each rule, and for a new editor what each of the values says. What
   the bot found comes as data (`found`), so a new rule, value or kind of finding needs its text there.
   An account's name goes only into the page and into the link to its contributions.
 - The budget is one state too, `src/state/useBudget.ts`, held in memory alone. It is asked for only while the tab
   "Budget" or "Results" is open, and nothing of it but the numbers of lines stands outside its own screen, nor
-  in an address: the results are shown to others. The screen always says "Internal: not for publishing". A link there leads to `#budget`, and which line is meant stays in
-  the state (`wanted`). Its sums are texts of digits (`moneyText`), never numbers of JavaScript.
+  in an address: the results are shown to others. A link in the results leads to `#budget`, and which line is meant stays in
+  the state (`wanted`). The budget's screen always says "Internal: not for publishing". Its sums are texts of digits (`moneyText`), never numbers of JavaScript.
   What was typed and not saved outlives another tab or year. Each form remembers what the budget had when it was opened
   (`basis`): when that changed, it says so and saves only after a choice, and what was typed for a line that is gone
   stays in `BudgetLost.vue`. A reading that waits to be kept is replaced only once a person agreed and the next one was read.
