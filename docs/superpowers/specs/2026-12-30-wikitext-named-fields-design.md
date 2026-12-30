@@ -61,7 +61,7 @@ yield monument.copy(otherParams = call.others(names))
 | `TableCell` | as a field of a table's row, for whoever needs its links or its source |
 | Any other type | a reader of one's own: `given FieldReader[Year] = FieldReader.text.emap(…)` |
 | A name twice in `FieldNames`, or a name for a field that the type does not have | refused with an `IllegalArgumentException` when the names are first used |
-| `over` and a field without a reader | keeps its value; if `FieldNames` names it, it does not compile where the names are known, and is refused otherwise |
+| `over` and a field without a reader | keeps its value; if `FieldNames` names it, it is refused as above |
 | A parameter by its number | `` `1` `` as the field's name, or in `FieldNames` |
 
 Names are compared as they are written, capitals too, since a template does so.
@@ -83,7 +83,7 @@ All in `mediawiki4s-wikitext`, in Scala 3's own means, no dependency. The part t
 
 - Cases for each line of the table above, in the package of a caller; what must not compile is tested too (`assertDoesNotCompile`), and the message for a mistyped field.
 - scalawiki's own cases for templates and tables, written again with made-up data, through a class like `Monument` with 24 fields.
-- The monument lists that are in the cache, 40 of them: `over` gives for every row what `value` gives, field by field; the count of rows with errors is looked at.
+- The monument lists that are in the cache: `over` gives for every row what `value` gives, field by field; the count of rows with errors is looked at.
 - Time beside `value`: ten fields should cost about what ten calls of `value` do.
 
 ## In what order
