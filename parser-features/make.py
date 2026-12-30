@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Joins the names of wikitext, MediaWiki's answers and ours into docs/parser-features.{md,json}.
+"""Joins the names of wikitext, MediaWiki's answers and those of mediawiki4s into docs/parser-features.{md,json}.
 
 make.py           writes both documents
 make.py --check   says whether they are up to date, and fails if not
@@ -311,7 +311,7 @@ def measured(about):
 
 
 def how_saved(others):
-    """Which pages of our modules' tests count, and what became of the others."""
+    """Which pages of mediawiki4s's tests count, and what became of the others."""
     pages, same, told = (sum(one[key] for one in others) for key in ("pages", "same", "told"))
     silent = sum(len(one["silent"]) for one in others)
     left = same + told + silent

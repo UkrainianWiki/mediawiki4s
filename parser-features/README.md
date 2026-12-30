@@ -18,7 +18,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `cases/parsers.jsonl` | pages for the names whose cases are all pages of our tests, for `parsers-1.47.jsonl` alone | hand |
 | `answers/parsers-1.47.jsonl` | the page of each case of `names.jsonl` and `parsers.jsonl` by MediaWiki's two parsers, classic and Parsoid, which `shown.py` compares | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | those of mediawiki4s: whether it is the same, what it is where it is not, the problems that it tells | `wikitextTools` |
-| `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
+| `answers/saved.jsonl` | the pages that the tests of mediawiki4s have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
 | `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
@@ -112,7 +112,7 @@ python3 -I parser-features/run.py {parser} --official all     # each folder of p
 python3 -I parser-features/make.py
 ```
 
-`official.py uncut {out.jsonl}` writes Lua's files with one cut taken back each, to see by MediaWiki that every cut is needed, and `counts` pages that tell how many tests each file has. A change of our modules that changes which tests they pass fails `OfficialAnswersSpec` until the lines with `asked`, `sbt` and `ours` are run, then `make.py`.
+`official.py uncut {out.jsonl}` writes Lua's files with one cut taken back each, to see by MediaWiki that every cut is needed, and `counts` pages that tell how many tests each file has. A change of mediawiki4s that changes which tests they pass fails `OfficialAnswersSpec` until the lines with `asked`, `sbt` and `ours` are run, then `make.py`.
 
 **The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The English Wikipedia (7.3 million pages) took 36 minutes and 3.4 GB of memory
 on 12 threads, beside other work, the 29 others from 8 seconds to 13 minutes; the English Wiktionary took the most memory, 7.3 GB. A wiki's pages may come from another export of the same day instead: a fourth argument names the folder of its files (so was the Ukrainian Wikipedia counted, from the content export of 2026-12-01). Remove the wiki's older file: `make.py` refuses two counts of one wiki.
@@ -123,7 +123,7 @@ sbt "wikitextTools/run count {dumps}/{wiki}/{date} parser-features/siteinfo/{wik
 
 The wikis may be counted one at a time: the page tells which are still to come, and a name's largest share only grows.
 
-A change of our modules that changes an answer fails `OurAnswersSpec` until `run answers` and `make.py` are run.
+A change of mediawiki4s that changes an answer fails `OurAnswersSpec` until `run answers` and `make.py` are run.
 
 A wiki that does not answer stops `names.py`, and nothing is written.
 

@@ -60,7 +60,7 @@ LIMITS = Limits(start=180.0, case=10.0)
 # A set of cases that one wiki answered: its siteinfo, the items it has, the cases.
 Cases = collections.namedtuple("Cases", ["site", "entities", "cases"])
 
-# The saved pages of our modules' tests: the set, its name in saved-pages.jsonl, its files, which
+# The saved pages of mediawiki4s's tests: the set, its name in saved-pages.jsonl, its files, which
 # one wiki answered.
 SAVED_SETS = [
     ("expansions", "expansions", ["expand/src/test/resources/expansions/mediawiki-1.47.jsonl"]),
@@ -560,7 +560,7 @@ def case_sets():
 
 
 def our_answers():
-    """Ours, in the protocol: they are compared as all others are."""
+    """Those of mediawiki4s, in the protocol: they are compared as all others are."""
     found = {}
 
     def add(prefix, cases, answers):
