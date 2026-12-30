@@ -575,7 +575,8 @@ object Snapshot:
     * before the help is paired, so the help keeps no text of it, and the manifest lists each drop
     * under `excludedValues` (the key only when there is one). `help` holds the replies of every
     * module the set keeps (it may hold others, of modules the set leaves out); an empty map, or a
-    * kept module without help, is refused before anything is written.
+    * kept module without help, is refused before anything is written, and so are two modules whose
+    * paths differ only in case.
     */
   def write(
       directory: Path,
@@ -762,7 +763,12 @@ object Snapshot:
       templated = readParameters(m, "templatedparameters")
     )
 
-  /** The set stored in a directory: modules sorted by path, their parameters by index. */
+  /** The set stored in a directory: modules sorted by path, their parameters by index. An
+    * `IllegalArgumentException` naming the place refuses a module file whose `path` is not its file
+    * name or that holds a value the set excludes, a manifest that lists a module twice or whose
+    * list differs from the files either way, and a help file that disagrees with its module or
+    * names an account.
+    */
   def read(directory: Path): SnapshotSet =
     val config = readConfig(directory)
     val manifest = readFile(directory, "manifest.json") { m =>
