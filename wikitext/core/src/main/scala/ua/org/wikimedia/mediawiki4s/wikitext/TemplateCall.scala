@@ -8,13 +8,13 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
   * only the wiki's words tell from one. Its name and values are the source's text without what
   * MediaWiki removes (comments, and the [[Node.Ignored]] of that reading of the page): templates
   * inside are left as written, and nothing is expanded. An extension's tag is kept with all that is
-  * in it.
+  * in it. The methods of [[Fields]] read its parameters into a named tuple or a class.
   */
 final class TemplateCall private[wikitext] (
     document: Document,
     // The call with its links still text.
     private[wikitext] val plain: Node.Template
-):
+) extends Fields:
 
   /** The call as it is among the nodes of the document. */
   lazy val node: Node.Template = document.withLinks(plain)
@@ -57,6 +57,11 @@ final class TemplateCall private[wikitext] (
   lazy val values: SeqMap[String, String] =
     parameters.indices.foldLeft(VectorMap.empty[String, String]): (done, n) =>
       done.updated(parameters(n).name, valueAt(n))
+
+  private[wikitext] def field(name: String): Option[FieldValue] =
+    value(name).flatMap(FieldValue.present)
+
+  private[wikitext] def fieldNames: Iterable[String] = values.keys
 
   /** Sets the parameter `name`, the last one when the name is given twice; [[Document.edited]] puts
     * the change in the page. Only the value changes: the blanks around it stay, and so do comments
