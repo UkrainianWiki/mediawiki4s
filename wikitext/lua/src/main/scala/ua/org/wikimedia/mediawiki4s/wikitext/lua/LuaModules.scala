@@ -5,7 +5,7 @@ import java.util.concurrent.{Callable, ConcurrentHashMap, ExecutionException, Fu
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Scripting, Scripts}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.ScriptRun
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.{LanguageTable, ScriptRun}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaError, LuaString}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
 
@@ -48,6 +48,10 @@ final class LuaModules private (
 
   private[mediawiki4s] def functions: Set[String] = extensions.flatMap(_.parserFunctions).toSet
   private[mediawiki4s] def variables: Set[String] = extensions.flatMap(_.variables).toSet
+
+  private[mediawiki4s] def languageName(code: String, language: Option[String]): String =
+    val name = language.fold(LanguageNames.own(code))(LanguageNames.in(code, _))
+    name.getOrElse(LanguageTable.standard(code))
 
   private[mediawiki4s] def begin(page: ScriptPage): Scripts =
     ScriptRun(page, limits, absent, extensions, read)

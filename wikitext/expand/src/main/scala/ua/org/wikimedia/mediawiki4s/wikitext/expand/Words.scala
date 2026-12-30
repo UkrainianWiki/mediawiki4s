@@ -7,13 +7,18 @@ import ua.org.wikimedia.mediawiki4s.user.UserTarget
 private[expand] object Words:
 
   val ById: Map[String, PlainCall => Result] =
-    Map("plural" -> plural, "grammar" -> grammar, "gender" -> gender)
+    Map("plural" -> plural, "grammar" -> grammar, "gender" -> gender, "language" -> language)
+
+  /** The name of a language, by default of that of the page. */
+  private def language(call: PlainCall): Result =
+    val code = if call.first.isEmpty then call.run.language.code else call.first
+    Result.Text(call.run.scripting.languageName(code, Option(call(1)).filter(_.nonEmpty)))
 
   /** The form for a number (`Language::convertPlural`). */
   private def plural(call: PlainCall): Result =
     // Without a digit it is 0, and the wiki's words for what is no number need not be known.
-    val hasDigit = call.first.exists(char => char >= '0' && char <= '9')
-    val count = if hasDigit then counted(call.run.numbers.read(call.first)) else "0"
+    val numbers = call.run.numbers
+    val count = if numbers.hasDigit(call.first) then counted(numbers.read(call.first)) else "0"
     Result.Text(formFor(count, call.rest, call.run.language))
 
   /** The one of the forms `all` for the number `count`, as PHP writes it. */
@@ -23,7 +28,7 @@ private[expand] object Words:
     exact match
       case Some(form)            => form.substring(form.indexOf('=') + 1)
       case None if forms.isEmpty => ""
-      case None                  => forms(language.pluralForm(count).min(forms.size - 1))
+      case None                  => forms(language.plural.form(count).min(forms.size - 1))
 
   /** Whether `form` is given for one number, as `0=none`: a digit stands before a `=` in it. */
   private def isNumbered(form: String): Boolean =
@@ -43,7 +48,9 @@ private[expand] object Words:
     if call.first == "@metadata" then throw Unsupported(Problem.Kind.NoFunction("grammar"))
     else
       val word = Marks.removed(call(1))
-      Result.Text(call.run.language.inCase(word, call.first))
+      call.run.language.cases.inCase(word, call.first) match
+        case WordCases.Changed.To(changed) => Result.Text(changed)
+        case WordCases.Changed.NotHere     => throw Unsupported(Problem.Kind.NoFunction("grammar"))
 
   /** The form for what an account has told of itself, which only the wiki knows. */
   private def gender(call: PlainCall): Result =

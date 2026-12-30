@@ -40,6 +40,9 @@ private[expand] object RulesTable:
 
   def codes: Vector[String] = places.keys.toVector.sorted
 
+  /** Whether MediaWiki knows the language `code`. */
+  def has(code: String): Boolean = places.contains(code)
+
   /** The rules of `code`, or of the code that took its place; `None` for one that is not known. */
   def of(code: String): Option[Row] =
     places

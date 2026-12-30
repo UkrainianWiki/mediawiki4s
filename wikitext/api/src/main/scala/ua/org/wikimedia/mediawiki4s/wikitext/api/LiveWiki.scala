@@ -43,13 +43,14 @@ final class LiveWiki private (
       messages(),
       ZoneId.of(info.general.timezone),
       Some(info.interwikiMap),
-      Some(wiki.site.specialPages)
+      Some(wiki.site.specialPages),
+      ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid)
     )
 
   lazy val rules: PageRules =
     PageRules(
       wiki.site.linkRules,
-      ReferenceRules.ofWikimedia(wiki.site.info.general.wikiid),
+      ReferenceRules.Wikimedia,
       wiki.site.fileRules,
       StyleRules.Wikimedia,
       MapsOfWikis.of(

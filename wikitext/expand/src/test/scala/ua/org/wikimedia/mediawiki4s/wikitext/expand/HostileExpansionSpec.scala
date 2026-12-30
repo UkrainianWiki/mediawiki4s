@@ -151,6 +151,20 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     soon(s"{{plural:1${"|1" * 300_000}}}").text shouldBe "1"
     soon(s"{{grammar:genitive|${"а" * 900_000}ія}}").text should endWith("аії")
     soon(s"{{grammar:genitive|${"\n" * 900_000}а}}").text should endWith("а")
+    soon(s"{{grammar:genitive|${"а" * 900_000}}}").text should endWith("а")
+  }
+
+  "Long words" should "be read once by the rules of each language" in {
+    val words = Vector("а", "ı", "s", "aь", "ıb", "s</a", "\n", " ", "ა ", "1").map(_ * 200_000)
+    for
+      code <- RulesTable.codes
+      row <- RulesTable.of(code)
+      language <- LanguageRules.of(code)
+      name <- row.texts("cases").grouped(3).map(_.head).distinct
+      word <- words
+    do
+      withClue(s"$code $name ${word.take(4)}: "):
+        Soon.within(3.seconds)(language.cases.inCase(word, name))
   }
 
   "Many times and long ones" should "be read once" in {

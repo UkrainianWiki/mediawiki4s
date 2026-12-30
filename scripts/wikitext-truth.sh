@@ -77,6 +77,12 @@
 #                                 templates expanded, in an Ukrainian wiki with ParserFunctions and
 #                                 Scribunto, or with `en` in an English one; the first line tells what the wiki
 #                                 tells of itself
+#   languages {in.jsonl} {out.jsonl}
+#                                 from lines {"id","calls","pages"} to the same after a line of what the
+#                                 wiki tells of itself, and behind them lines {"id","code","given"}: what
+#                                 each call gives in each language that MediaWiki knows; `$code` in a call
+#                                 is the language's code, "numerals":false writes the digits 0 to 9 alone.
+#                                 The file that it wrote may be given again
 #   save-expansions {seed} {out.jsonl} [en]
 #                                 writes the file of SavedExpansionsSpec: the wiki's line, the cases
 #                                 of cases.jsonl beside it and as many of 1,000 random pages of
@@ -89,7 +95,9 @@
 #                                 file begins with; a page may read 20 of them there. "order" beside
 #                                 "entities" is the text of the wiki's page with the order of properties
 #   save-languages {out.tsv}      writes the table of languages of mediawiki4s-wikitext-lua: what
-#                                 MediaWiki, with the extension cldr, knows of each (Languages.php)
+#                                 MediaWiki, with the extension cldr, knows of each (Languages.php),
+#                                 and beside it names/{language}.tsv, what cldr calls the languages in
+#                                 each that it has names in
 #   css {in.jsonl} {out.jsonl}    from lines {"id","css"} to the same with "filtered", the style sheet
 #                                 as TemplateStyles lets it through, null for one refused whole, and
 #                                 "errors", the keys of what it finds wrong, with their places
@@ -117,6 +125,7 @@ NOT_STARTED=3
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh expand|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
+  echo "       scripts/wikitext-truth.sh languages {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh save|save-transcluded {seed} {out.jsonl} [{more.jsonl}]" >&2
@@ -169,7 +178,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | wikidata | languages)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -243,7 +252,7 @@ trap 'exit 1' INT TERM HUP
 start() {
   local mounts=()
   case "$COMMAND" in
-    expand | html | boxes | names | api | wikidata | save-expansions | save-modules | save-wikidata | save-languages)
+    expand | html | boxes | names | api | wikidata | languages | save-expansions | save-modules | save-wikidata | save-languages)
       # The image has a Scribunto of its own, which is older than the files of wikitext/lua.
       SCRIBUNTO="$(scripts/extension-source.sh scribunto)" || fail "Scribunto could not be had"
       CLDR="$(scripts/extension-source.sh cldr)" || fail "cldr could not be had"
@@ -274,7 +283,7 @@ start() {
   case "$COMMAND" in
     names) with_functions && with_names ;;
     wikidata | save-wikidata) with_functions && with_wikidata ;;
-    expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
+    expand | html | boxes | api | languages | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   if [ -n "$MAPS" ]; then with_maps; fi
   case "$COMMAND" in
@@ -562,14 +571,42 @@ save_expansions() {
   echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) of $(texts "$WORK/expanded") pages to $OUT" >&2
 }
 
+in_languages() {
+  # The answers of an earlier time are made anew.
+  { grep '"calls":' "$IN" || true; } > "$WORK/asked"
+  if [ ! -s "$WORK/asked" ]; then fail "$IN has no calls" "$NOT_STARTED"; fi
+  start
+  truth expand-site 0 1 < /dev/null > "$WORK/out" || fail "MediaWiki did not describe its site"
+  cat "$WORK/asked" >> "$WORK/out" || fail "the calls could not be written"
+  : > "$WORK/given"
+  in_parts languages "$WORK/asked" "$WORK/given"
+  # Calls that name their languages have fewer answers than the others.
+  if [ "$(sed 's/","code":.*//' "$WORK/given" | LC_ALL=C sort -u | wc -l)" -ne "$(texts "$WORK/asked")" ]; then
+    fail "MediaWiki did not answer all calls"
+  fi
+  cat "$WORK/given" >> "$WORK/out" || fail "the answers could not be written"
+  publish
+}
+
 save_languages() {
   start
   docker cp -q docker/wikitext/Languages.php "$NAME:/tmp/Languages.php" ||
     fail "Languages.php could not be copied into the container"
-  docker exec -w /var/www/html "$NAME" php maintenance/run.php /tmp/Languages.php > "$WORK/out" ||
+  docker exec -w /var/www/html "$NAME" php maintenance/run.php /tmp/Languages.php > "$WORK/all" ||
     fail "MediaWiki did not tell of its languages"
+  mkdir "$WORK/names" || fail "the names could not be put apart"
+  : > "$WORK/out"
+  awk -F '\t' -v table="$WORK/out" -v names="$WORK/names/" '
+    !NF { isNames = 1; next }
+    !isNames { print > table; next }
+    $1 != last { if (last != "") close(file); last = $1; file = names $1 ".tsv" }
+    { print $2 "\t" $3 > file }' "$WORK/all" || fail "the names could not be put apart"
   publish
-  echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT" >&2
+  local names
+  names="$(dirname "$OUT")/names"
+  mkdir -p "$names" && find "$names" -maxdepth 1 -name '*.tsv' -delete &&
+    cp "$WORK/names/"*.tsv "$names/" || fail "cannot write $names"
+  echo "wikitext-truth: saved $(($(texts "$OUT") - 1)) languages to $OUT, and the names in $(find "$names" -name '*.tsv' | wc -l) of them beside it" >&2
 }
 
 save_numbers() {
@@ -621,6 +658,7 @@ case "$COMMAND" in
   save-languages) save_languages ;;
   save-numbers) save_numbers ;;
   save-language-rules) save_language_rules ;;
+  languages) in_languages ;;
   save) save trees 3000 2000000 ;;
   save-transcluded) save transcluded 1000 1000000 marked ;;
   *) trees_or_links ;;

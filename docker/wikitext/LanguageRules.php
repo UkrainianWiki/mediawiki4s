@@ -12,8 +12,9 @@
 // formatter, where they are others; "plural", CLDR's rules of the forms but the last, between `|`;
 // "months", "monthsOf" (after a day), "shortMonths", "days" and "shortDays", from January and Sunday
 // on, between `|`; "time", "date", "both" and "pretty", the formats of dates; "cases", the rules of
-// {{grammar:}} between `|`: a name after `@` with the patterns and what stands for each, or one after
-// `=` with that of the case it is another name of; "code", what a PHP class decides: "grammar", "plural" or "letters".
+// {{grammar:}} between `|`, three texts each: the name of a case, a pattern and what stands for what
+// it finds, or a name, `=` and the case that it is another name of; "code", what a PHP class
+// decides: "grammar", "plural" or "letters"; "nan", the words for what is no number.
 // In a text a tab is `\t`, a new line `\n`, a `|` `\p`, and a backslash is written twice.
 
 use MediaWiki\Languages\LanguageNameUtils;
@@ -27,7 +28,7 @@ require_once '/var/www/html/maintenance/Maintenance.php';
 class LanguageRules extends Maintenance {
     private const COLUMNS = ['code', 'now', 'decimal', 'group', 'read', 'sizes', 'from', 'digits', 'grouped',
         'plural', 'months', 'monthsOf', 'shortMonths', 'days', 'shortDays', 'time', 'date', 'both', 'pretty',
-        'cases', 'code'];
+        'cases', 'code', 'nan'];
     private const PLAIN = '0123456789';
 
     private function refuse($why) {
@@ -110,18 +111,17 @@ class LanguageRules extends Maintenance {
                 continue;
             }
             if (is_string($rules)) {
-                array_push($cases, "=$name", $rules);
+                array_push($cases, $name, '=', $rules);
                 continue;
             }
-            $cases[] = "@$name";
             foreach ($rules as [$pattern, $replacement]) {
                 if ($pattern === '@metadata') {
                     continue;
                 }
-                if ($pattern[0] === '@' || $pattern[0] === '=') {
-                    $this->refuse("$code has a rule that looks like a name");
+                if ($pattern === '=') {
+                    $this->refuse("$code has a rule that looks like another name");
                 }
-                array_push($cases, $pattern, $replacement);
+                array_push($cases, $name, $pattern, $replacement);
             }
         }
         return $this->list($cases);
@@ -132,7 +132,7 @@ class LanguageRules extends Maintenance {
         $names = $services->getLanguageNameUtils();
         $factory = $services->getLanguageFactory();
         $replaced = $this->getConfig()->get(MainConfigNames::DummyLanguageCodes);
-        $codes = array_keys($names->getLanguageNames(LanguageNameUtils::AUTONYMS, LanguageNameUtils::SUPPORTED)
+        $codes = array_keys($names->getLanguageNames(LanguageNameUtils::AUTONYMS, LanguageNameUtils::DEFINED)
             + $replaced);
         foreach ($codes as $code) {
             $codes = array_merge($codes, $services->getLanguageFallback()->getAll($code, LanguageFallbackMode::STRICT));
@@ -172,6 +172,7 @@ class LanguageRules extends Maintenance {
                     ['time', 'date', 'both', 'pretty']),
                 $this->cases($code, $language),
                 implode(',', $isCode),
+                $this->escaped(wfMessage('formatnum-nan')->inLanguage($language)->useDatabase(false)->text()),
             ];
             echo implode("\t", $row) . "\n";
         }

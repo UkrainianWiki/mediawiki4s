@@ -25,6 +25,10 @@ trait Scripting:
     */
   private[mediawiki4s] def begin(page: ScriptPage): Scripts
 
+  /** What `{{#language:code|language}}` gives: the name of a language in another, or in itself.
+    */
+  private[mediawiki4s] def languageName(code: String, language: Option[String]): String
+
   /** Runs `expand`, the expansion of a page, where there is room for calls in one another. */
   private[mediawiki4s] def expanding[A](expand: => A): A
 
@@ -36,6 +40,8 @@ object Scripting:
     private[mediawiki4s] def variables: Set[String] = Set.empty
     private[mediawiki4s] def begin(page: ScriptPage): Scripts =
       throw Unsupported(Kind.NoFunction(Functions.Invoke))
+    private[mediawiki4s] def languageName(code: String, language: Option[String]): String =
+      throw Unsupported(Kind.NoFunction("language"))
     private[mediawiki4s] def expanding[A](expand: => A): A = expand
 
 /** Runs the modules of one page. */
@@ -174,7 +180,7 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
 
   /** What `code`, a language's, decides; one that is not here is a [[Problem.Kind.NoLanguage]]. */
   def language(code: String): ScriptLanguage =
-    ScriptLanguage(run, LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code))))
+    ScriptLanguage(run, run.rulesOf(code))
 
   /** `text` with a capital or a small letter first, as the language `code` has them. */
   def capitalised(text: String, code: String): String = FirstLetter.capitalised(text, code)
@@ -199,9 +205,7 @@ private[mediawiki4s] enum TimeFault:
 /** Numbers, words and times in one language. */
 private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules: LanguageRules):
 
-  private lazy val numbers =
-    if rules.code == run.site.general.lang then run.numbersOf(rules)
-    else Numbers(rules, None, Notices.English("formatnum-nan"))
+  private lazy val numbers = run.numbersOf(rules)
 
   /** The number `text` in groups, or without them. */
   def number(text: String, isGrouped: Boolean): String =
@@ -215,8 +219,11 @@ private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules
 
   /** `word` in the case `name`. */
   def inCase(word: String, name: String): String =
-    if name == "@metadata" then throw Unsupported(Kind.NoLuaFunction("mw.language:convertGrammar"))
-    rules.inCase(word, name)
+    def notHere = throw Unsupported(Kind.NoLuaFunction("mw.language:convertGrammar"))
+    if name == "@metadata" then notHere
+    rules.cases.inCase(word, name) match
+      case WordCases.Changed.To(changed) => changed
+      case WordCases.Changed.NotHere     => notHere
 
   /** The name of the month `number`, from 1. */
   def month(number: Int): String = inMonth("F", number)

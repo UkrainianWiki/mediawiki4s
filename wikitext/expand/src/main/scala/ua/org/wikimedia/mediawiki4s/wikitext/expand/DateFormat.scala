@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import java.time.ZonedDateTime
+import java.time.{Month, ZonedDateTime}
 import java.time.format.DateTimeFormatter
 import java.time.temporal.IsoFields
 import java.util.Locale
@@ -18,13 +18,17 @@ private[expand] trait TimeNames:
   def dayShort(number: Int): String
 
 /** Writes a time by a format, as `Language::sprintfDate`: a letter stands for a part of the time,
-  * one or two after an `x` too, and a text in quotes for itself. For the languages that write
-  * numbers with the digits 0 to 9.
+  * one or two after an `x` too, and a text in quotes for itself.
   */
 private[expand] object DateFormat:
 
-  def written(format: String, time: ZonedDateTime, names: TimeNames): String =
-    DateFormat(format, time, names).written
+  /** `number` writes a number as the language does. */
+  def written(
+      format: String,
+      time: ZonedDateTime,
+      names: TimeNames,
+      number: String => String
+  ): String = DateFormat(format, time, names, number).written
 
   /** What a code stands for: a number may be written in Roman ones, a word may not. */
   private enum Part:
@@ -63,6 +67,16 @@ private[expand] object DateFormat:
 
   private def flag(isSet: Boolean): Long = if isSet then 1 else 0
 
+  /** The year of Thailand's calendar, which has the same months and days, and which began in April
+    * from 1912 to 1940.
+    */
+  private def thaiYear(time: ZonedDateTime): Int =
+    val isOfOldYear = FromApril.contains(time.getYear) && time.getMonthValue <= Month.MARCH.getValue
+    time.getYear + ThaiYears - (if isOfOldYear then 1 else 0)
+
+  private val ThaiYears = 543
+  private val FromApril = 1912 to 1940
+
   private val DaysOfWeek = 7
   private val HalfDay = 12
   private val Pair = 2
@@ -91,6 +105,7 @@ private[expand] object DateFormat:
     "y" -> padded(Pair)(_.getYear % Century),
     "L" -> number(time => flag(time.toLocalDate.isLeapYear)),
     "o" -> number(_.get(IsoFields.WEEK_BASED_YEAR)),
+    "xkY" -> number(thaiYear(_)),
     // Hours.
     "a" -> word((time, _) => halfOfDay(time)),
     "A" -> word((time, _) => halfOfDay(time).toUpperCase(Locale.ROOT)),
@@ -116,14 +131,19 @@ private[expand] object DateFormat:
   /** The letters after an `x` for which one more letter tells which part of another calendar. */
   private val CalendarLetters = "ijkmot"
 
-  /** The parts of the calendars of Iran, Israel, Islam, Thailand, Taiwan and Japan. */
+  /** The parts of the calendars of Iran, Israel, Islam, Taiwan and Japan. */
   private val OfOtherCalendars: Set[String] =
-    ("xij xiF xin xiY xiy xit xiz xjx xjj xjF xjn xjt xjY xmj xmF xmn xmY xkY xoY xtY"
+    ("xij xiF xin xiY xiy xit xiz xjx xjj xjF xjn xjt xjY xmj xmF xmn xmY xoY xtY"
       .split(' '))
       .toSet
 
 /** One time that is written. */
-private final class DateFormat(format: String, time: ZonedDateTime, names: TimeNames):
+private final class DateFormat(
+    format: String,
+    time: ZonedDateTime,
+    names: TimeNames,
+    number: String => String
+):
 
   import DateFormat.{ByCode, CalendarLetters, OfOtherCalendars, Part}
 
@@ -181,7 +201,7 @@ private final class DateFormat(format: String, time: ZonedDateTime, names: TimeN
       else if isNextRoman then
         isNextRoman = false
         out ++= Roman.written(text.toLong)
-      else out ++= text
+      else out ++= number(text)
 
 /** Roman numbers as MediaWiki writes them (`Language::romanNumeral`). */
 private[expand] object Roman:

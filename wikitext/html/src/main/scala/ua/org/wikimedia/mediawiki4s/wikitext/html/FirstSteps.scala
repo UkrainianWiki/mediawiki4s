@@ -46,7 +46,7 @@ final private[html] class FirstSteps(
   private val page = titles.parsed(title).getOrElse(Title(Namespace.Main, TitleText(title.value)))
   private val web = WebLinks(page, site, rules.links)
   private val external =
-    ExternalLinks(protocols, web, Numbers.onPage(page, site.general.lang, _))
+    ExternalLinks(protocols, web, Numbers.onPage(page, site, _))
   private val files = PageFiles(source, titles, expansion.files)
   private val links = LinkHtml(site, rules.links, titles, holders.notices)
   private val words = FileWords(site.syntax.words)

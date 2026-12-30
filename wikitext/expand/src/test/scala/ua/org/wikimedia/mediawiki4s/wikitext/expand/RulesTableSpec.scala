@@ -21,6 +21,8 @@ class RulesTableSpec extends AnyFlatSpec with Matchers:
         for format <- Vector("time", "date", "both", "pretty") do
           language.text(format) should not be empty
         language.text("decimal") should not be empty
+        language.text("nan") should not be empty
+        LanguageRules.of(code) should not be empty
         language.text("from").toIntOption should not be empty
         for digits <- Vector("digits", "grouped") do
           val found = language.text(digits)
@@ -33,6 +35,7 @@ class RulesTableSpec extends AnyFlatSpec with Matchers:
     uk.text("group") shouldBe "\u00a0"
     uk.text("sizes") shouldBe "3"
     uk.text("from") shouldBe "5"
+    uk.text("nan") shouldBe "Не число"
     uk.text("digits") shouldBe ""
     uk.texts("months") shouldBe words(
       "січень лютий березень квітень травень червень липень серпень вересень жовтень листопад грудень"
@@ -46,7 +49,7 @@ class RulesTableSpec extends AnyFlatSpec with Matchers:
     uk.texts("shortDays") shouldBe words("Нд Пн Вт Ср Чт Пт Сб")
     Vector("time", "date", "both", "pretty").map(uk.text) shouldBe
       Vector("H:i", "j xg Y", "H:i, j xg Y", "j F")
-    uk.texts("cases").take(3) shouldBe Vector("@genitive", "(.+)ія$", "$1ії")
+    uk.texts("cases").take(3) shouldBe Vector("genitive", "(.+)ія$", "$1ії")
   }
 
   it should "have English as it was written by hand" in {

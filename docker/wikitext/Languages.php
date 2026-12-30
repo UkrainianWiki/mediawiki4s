@@ -4,8 +4,11 @@
 // with texts of the interface ("texts") or any other known one ("known"), "rtl" for one written
 // from right to left; the code that took its place; its BCP 47 code where the rule for all others
 // gives another; the languages whose texts stand in for its own, but for the last, English; its
-// name in itself, in Ukrainian and in English.
+// name in itself. After an empty line the names that the extension cldr has: the language that a
+// name is in, the code of the one that it names, and the name. What a language lacks, those whose
+// texts stand in for its own may have.
 
+use MediaWiki\Extension\CLDR\LanguageNames;
 use MediaWiki\Language\LanguageCode;
 use MediaWiki\Language\LanguageFallbackMode;
 use MediaWiki\Languages\LanguageNameUtils;
@@ -26,21 +29,35 @@ class Languages extends Maintenance {
         return implode('-', $parts);
     }
 
+    // The names of cldr's own file for a language, by the codes of what they name.
+    private function namesIn($language) {
+        $load = new ReflectionMethod(LanguageNames::class, 'loadLanguage');
+        $names = $load->invoke(null, $language);
+        ksort($names, SORT_STRING);
+        return $names;
+    }
+
     public function execute() {
         $services = MediaWikiServices::getInstance();
         $names = $services->getLanguageNameUtils();
         $fallback = $services->getLanguageFallback();
+        $self = $names->getLanguageNames(LanguageNameUtils::AUTONYMS, LanguageNameUtils::ALL);
+        $files = glob('/var/www/html/extensions/cldr/i18n/LanguageNames/*.json');
         $in = [];
-        foreach (['self' => LanguageNameUtils::AUTONYMS, 'uk' => 'uk', 'en' => 'en'] as $key => $of) {
-            $in[$key] = $names->getLanguageNames($of, LanguageNameUtils::ALL);
+        foreach ($files as $file) {
+            $language = basename($file, '.json');
+            if ($language !== 'qqq') {
+                $in[$language] = $this->namesIn($language);
+            }
         }
+        ksort($in, SORT_STRING);
         $own = $names->getLanguageNames(LanguageNameUtils::AUTONYMS, LanguageNameUtils::DEFINED);
         $texts = $names->getLanguageNames(LanguageNameUtils::AUTONYMS, LanguageNameUtils::SUPPORTED);
         $replaced = LanguageCode::getDeprecatedCodeMapping();
-        $codes = array_keys($in['self'] + $in['uk'] + $in['en'] + $replaced
+        $codes = array_keys($self + array_merge(...array_values($in)) + $replaced
             + LanguageCode::getNonstandardLanguageCodeMapping());
         sort($codes, SORT_STRING);
-        echo "code\tis\tnow\tbcp47\tfallbacks\tself\tuk\ten\n";
+        echo "code\tis\tnow\tbcp47\tfallbacks\tself\n";
         foreach ($codes as $code) {
             $is = [];
             if (isset($own[$code])) {
@@ -67,10 +84,18 @@ class Languages extends Maintenance {
                 $replaced[$code] ?? '',
                 $bcp47 === $this->byRule($code) ? '' : $bcp47,
                 implode(',', $fallback->getAll($code, LanguageFallbackMode::STRICT)),
-                $in['self'][$code] ?? '',
-                $in['uk'][$code] ?? '',
-                $in['en'][$code] ?? '',
+                $self[$code] ?? '',
             ]) . "\n";
+        }
+        echo "\n";
+        foreach ($in as $language => $named) {
+            foreach ($named as $code => $name) {
+                if (strpbrk($name, "\t\n") !== false) {
+                    fwrite(STDERR, "$language names $code in several lines\n");
+                    exit(1);
+                }
+                echo "$language\t$code\t$name\n";
+            }
         }
     }
 }

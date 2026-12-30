@@ -753,6 +753,16 @@ edited by hand:
 scripts/wikitext-truth.sh save-language-rules wikitext/expand/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/expand/languages/rules.tsv
 ```
 
+What comes of them is compared in every language that MediaWiki knows, by calls on a text of the interface in it (`SavedLanguagesSpec`,
+and `ModuleLanguagesSpec` for modules). A new line of calls, `{"id","calls","pages"}`, goes before the answers, in which `$code` is the
+language; `"codes"` names the only languages to ask, and `"numerals":false` turns the digits of languages off. The answers are written again,
+never by hand:
+
+```bash
+F=wikitext/expand/src/test/resources/expansions/languages.jsonl; scripts/wikitext-truth.sh languages $F $F
+F=wikitext/lua/src/test/resources/modules/languages.jsonl; scripts/wikitext-truth.sh languages $F $F
+```
+
 Pages that call modules are compared as the pages with templates are. A new case goes into
 `wikitext/lua/src/test/resources/modules/cases.jsonl` (made-up modules only). Scribunto is taken at one pinned commit, by
 `scripts/extension-source.sh`, both for the wiki that answers and for its Lua files in the module's resources, which are
@@ -764,7 +774,7 @@ scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/m
 F=wikitext/lua/src/test/resources/modules/files.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask of files; a new case goes at its end
 F=wikitext/lua/src/test/resources/modules/titles.jsonl; scripts/wikitext-truth.sh expand $F $F  # modules that ask of titles, in the same way
 scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
-scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv
+scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv   # and names/ beside it, the names in each language
 ```
 
 What modules take from Wikidata is compared with a wiki that has Wikibase, at the commit of `scripts/wikibase-files.sh`, and items of its own.

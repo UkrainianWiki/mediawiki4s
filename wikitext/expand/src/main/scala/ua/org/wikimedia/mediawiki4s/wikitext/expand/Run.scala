@@ -42,16 +42,20 @@ private[expand] final class Run(
   lazy val titleTags: TitleTags = TitleTags(site.syntax.words.protocols)
 
   /** The rules of the language that the page is written in. */
-  lazy val language: LanguageRules =
-    val code = LanguageRules.codeOf(page, site.general.lang)
-    LanguageRules.of(code).getOrElse(throw Unsupported(Kind.NoLanguage(code)))
+  lazy val language: LanguageRules = rulesOf(LanguageRules.codeOf(page, site.general.lang))
+
+  /** The rules of the language `code`. */
+  def rulesOf(code: String): LanguageRules =
+    site.rulesOf(code).getOrElse(throw Unsupported(Kind.NoLanguage(code)))
 
   /** The numbers of that language. */
   lazy val numbers: Numbers = numbersOf(language)
 
-  /** The numbers of `rules`, with the wiki's own word for what is none. */
+  /** The numbers of `rules`, with the wiki's own words for what is none in its own language. */
   def numbersOf(rules: LanguageRules): Numbers =
-    Numbers(rules, notices.own("formatnum-nan"), notice("formatnum-nan"))
+    if rules.code == site.general.lang then
+      Numbers(rules, notices.own("formatnum-nan"), word("formatnum-nan", rules.notANumber))
+    else Numbers(rules, Some(rules.notANumber), rules.notANumber)
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)

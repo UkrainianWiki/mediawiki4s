@@ -24,8 +24,8 @@ private[wikitext] object LanguageTable:
     *   its code by the standard, where the rule for all gives another
     * @param fallbacks
     *   the languages whose texts stand in for its own, without English at the end
-    * @param names
-    *   its name in some languages, by their codes, and in itself, by `""`
+    * @param name
+    *   its name in itself, where MediaWiki has one
     */
   final case class Entry(
       code: String,
@@ -36,12 +36,8 @@ private[wikitext] object LanguageTable:
       now: Option[String],
       bcp47: Option[String],
       fallbacks: Vector[String],
-      names: Map[String, String]
+      name: Option[String]
   )
-
-  /** The languages in which the names are here, and [[Itself]] for each in its own. */
-  val Itself: String = ""
-  private val Columns = Vector(Itself, "uk", "en")
 
   lazy val all: Vector[Entry] =
     val text = Using.resource(LuaModules.getClass.getResourceAsStream("languages/languages.tsv")):
@@ -49,7 +45,7 @@ private[wikitext] object LanguageTable:
     text.linesIterator.drop(1).map(read).toVector
 
   private def read(line: String): Entry = line.split("\t", -1).toVector match
-    case code +: is +: now +: bcp47 +: fallbacks +: names =>
+    case Vector(code, is, now, bcp47, fallbacks, name) =>
       val facts = is.split(',').toSet
       Entry(
         code,
@@ -60,7 +56,7 @@ private[wikitext] object LanguageTable:
         now = Option(now).filter(_.nonEmpty),
         bcp47 = Option(bcp47).filter(_.nonEmpty),
         fallbacks = fallbacks.split(',').toVector.filter(_.nonEmpty),
-        names = Columns.zip(names).filter((_, name) => name.nonEmpty).toMap
+        name = Option(name).filter(_.nonEmpty)
       )
     case _ => sys.error(line)
 
@@ -127,6 +123,4 @@ private[wikitext] object LanguageTable:
       val own = of(code).fold(Vector.empty)(_.fallbacks)
       if isStrict || own.contains(English) then own else own :+ English
 
-  private val English = "en"
-
-  def isNamedIn(language: String): Boolean = Columns.contains(language)
+  val English: String = "en"
