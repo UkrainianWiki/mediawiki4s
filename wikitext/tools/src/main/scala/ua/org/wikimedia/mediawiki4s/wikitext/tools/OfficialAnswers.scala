@@ -9,7 +9,6 @@ import java.util.concurrent.{
 }
 
 import scala.concurrent.duration.*
-import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
@@ -25,11 +24,15 @@ object OfficialAnswers:
   /** As `LIMITS` of `parser-features/run.py`. */
   val Patience: FiniteDuration = 10.seconds
 
+  private[tools] val ThreadName: String = "official-case"
+
   /** For each case `{"id","text"}`, or `{"id","failed"}` with `slow` when it took too long. */
   def to(lines: Vector[ujson.Value], patience: FiniteDuration = Patience): Vector[ujson.Obj] =
     val (wikis, cases) = lines.partition(_.obj.contains("wiki"))
     val byName = wikis.map(wiki => wiki("wiki").str -> Wiki(wiki)).toMap
-    Using.resource(Executors.newCachedThreadPool(Daemons)): threads =>
+    val threads = Executors.newCachedThreadPool(Daemons)
+    // `close` would wait for a case that goes on after its time.
+    try
       cases.map: line =>
         val made = threads.submit(() => byName(line("site").str).expanded(PageCase.of(line)))
         val answer = ujson.Obj("id" -> line("id"))
@@ -41,11 +44,12 @@ object OfficialAnswers:
             answer("failed") = "slow"
             answer("slow") = true
         answer
+    finally threads.shutdown()
 
   /** One that goes on after its time does not keep the program. */
   private object Daemons extends ThreadFactory:
     def newThread(work: Runnable): Thread =
-      val thread = Thread(work)
+      val thread = Thread(work, ThreadName)
       thread.setDaemon(true)
       thread
 

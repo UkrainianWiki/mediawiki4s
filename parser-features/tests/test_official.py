@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -74,6 +75,24 @@ class Files(unittest.TestCase):
         again = official.files_of(suite(), self.cache, lambda _: packed(TESTS, "made-up-1/"))
         self.assertEqual(again, TESTS)
 
+    def test_files_that_another_writer_puts_there_meanwhile_stay(self):
+        place = self.cache / "made-up-1"
+
+        def fetch(_):
+            place.mkdir()
+            (place / "MadeUpTests.lua").write_bytes(b"of the other")
+            return packed(TESTS, "made-up-1/")
+        # As if the other came after the look.
+        with mock.patch.object(pathlib.Path, "exists", return_value=False):
+            self.assertEqual(official.files_of(suite(), self.cache, fetch), TESTS)
+        self.assertEqual((place / "MadeUpTests.lua").read_bytes(), b"of the other")
+        self.assertEqual(list(self.cache.iterdir()), [place])
+
+    def test_files_that_another_writer_takes_away_meanwhile_are_written(self):
+        with mock.patch.object(pathlib.Path, "exists", return_value=True):
+            official.files_of(suite(), self.cache, lambda _: packed(TESTS, "made-up-1/"))
+        self.assertEqual((self.cache / "made-up-1" / "Data.json").read_bytes(), b"{}")
+
     def test_a_path_that_leaves_the_folder_is_refused(self):
         with self.assertRaisesRegex(Refused, "leaves"):
             official.files_of(suite(), self.cache,
@@ -88,6 +107,22 @@ class Files(unittest.TestCase):
                 self.assertIn(f'"{one.sha256}"', block)
                 self.assertIn(f'"{one.version}"', block)
                 self.assertIn(one.version, one.url + one.name + "5.1")
+
+
+class KeepJudged(unittest.TestCase):
+    def test_answers_that_are_refused_change_no_file(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            (folder / "siteinfo.jsonl").write_text("as it was", encoding="utf-8")
+            (folder / "left-out.tsv").write_text("id\treason\n", encoding="utf-8")
+            (folder / "answers.jsonl").write_text('{"site": "en"}\n', encoding="utf-8")
+            some = official.cases(suite(), TESTS, "the driver", SITES)
+            with (mock.patch.multiple(official, OFFICIAL=folder, RESULTS=folder,
+                                      sites=lambda: SITES,
+                                      all_cases=lambda: {"made-up": some}),
+                  self.assertRaises(Refused)):
+                official.keep_judged(folder / "answers.jsonl")
+            self.assertEqual((folder / "siteinfo.jsonl").read_text(encoding="utf-8"), "as it was")
 
 
 class Cases(unittest.TestCase):

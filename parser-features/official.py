@@ -19,6 +19,7 @@ never go into this repository: a result has the number of a test, a hash of its 
 Run it with python3 -I.
 """
 
+import contextlib
 import collections
 import hashlib
 import io
@@ -132,7 +133,8 @@ def unpacked(suite, archive):
 
 
 def files_of(suite, folder, fetch=download):
-    """The suite's files, from the cache, or downloaded into it when they are not there as pinned."""
+    """The suite's files, from the cache, or downloaded into it when they are not there as pinned.
+    Another program, as the tests in Scala, may do the same meanwhile; then its files stay."""
     place = folder / f"{suite.name}-{suite.version}"
     if place.is_dir():
         kept = {str(path.relative_to(place)): path.read_bytes()
@@ -150,8 +152,13 @@ def files_of(suite, folder, fetch=download):
             (work / "new" / path).parent.mkdir(parents=True, exist_ok=True)
             (work / "new" / path).write_bytes(data)
         if place.exists():
-            place.rename(work / "old")
-        (work / "new").rename(place)
+            with contextlib.suppress(FileNotFoundError):
+                place.rename(work / "old")
+        try:
+            (work / "new").rename(place)
+        except OSError:
+            if not place.is_dir():
+                raise
     finally:
         shutil.rmtree(work)
     return files
@@ -529,7 +536,6 @@ def keep_judged(answers):
     # A wiki that only allows its pages less tells the same of itself.
     own = [json.dumps(one, ensure_ascii=False) for one in told if "site" in one
            if not {"entityAccessLimit", "arbitraryAccess"} & every[one["site"]].keys()]
-    (OFFICIAL / "siteinfo.jsonl").write_text("\n".join(own) + "\n", encoding="utf-8")
     why = reasons((OFFICIAL / "left-out.tsv").read_text(encoding="utf-8"))
     states = {}
     for name, some in all_cases().items():
@@ -537,6 +543,8 @@ def keep_judged(answers):
             id_: reason for id_, reason in why.items() if id_.startswith(f"official/{name}/")}))
     if not why.keys() <= states.keys():
         raise Refused(f"no test is {min(why.keys() - states.keys())}")
+    # The first line of the results is made of this file too.
+    (OFFICIAL / "siteinfo.jsonl").write_text("\n".join(own) + "\n", encoding="utf-8")
     (RESULTS / f"official-{JUDGE}.tsv").write_text(written(first_line(), states), encoding="utf-8")
 
 

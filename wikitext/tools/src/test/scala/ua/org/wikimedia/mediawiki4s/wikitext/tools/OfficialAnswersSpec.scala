@@ -56,6 +56,10 @@ class OfficialAnswersSpec extends AnyFlatSpec with Matchers:
     )
     answers.head("slow") shouldBe ujson.True
     answers.last("text") shouldBe ujson.Str("b")
+    // The endless one still runs: nobody waited for its end.
+    Thread.getAllStackTraces.keySet.asScala.map(_.getName) should contain(
+      OfficialAnswers.ThreadName
+    )
   }
 
   // The suites are not in the repository: official.py makes the cases of them.

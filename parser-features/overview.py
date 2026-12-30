@@ -373,8 +373,8 @@ ROWS = [
         "- Classic's \"yes\" is so by definition; Parsoid is compared by what a reader sees.",
         "- **The word of a group** is the mean of its rows, each row counting the same: a row "
         "gives its share of official tests, else n of m, and half for what is right in part; a \"yes\" that nobody ran gives 1, such a "
-        "\"partly\" a half, \"no\" and \"unknown\" nothing. What is not its aim or not measured "
-        "yet is left out. \"All\" is every row whole, \"most\" two thirds and more, \"some\" one "
+        "\"partly\" a half, \"no\", \"unknown\" and \"not measured\" nothing. What is not its "
+        "aim is left out, and so is the row of Wiktionary, which nobody measured yet. \"All\" is every row whole, \"most\" two thirds and more, \"some\" one "
         "third and more, \"few\" less than that, \"none\" nothing at all.",
     ]),
 ]
