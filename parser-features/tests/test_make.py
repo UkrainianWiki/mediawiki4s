@@ -5,6 +5,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import make  # noqa: E402
@@ -318,6 +319,43 @@ class Documents(unittest.TestCase):
         for part in [told["asked"], told["mediawiki"], *told["wikis_have"], "Parsoid",
                      *(one["name"] for one in told["extensions"])]:
             self.assertIn(part, page)
+
+    def test_the_sums_with_a_parser_that_has_no_result(self):
+        parsers = make.expansion.parsers
+
+        def and_one(*asked):
+            found = parsers(*asked)
+            return [*found, {**found[-1], "name": "Another", "cells": None}]
+        with unittest.mock.patch.object(make.expansion, "parsers", and_one):
+            self.check_the_sums(number_without=1)
+
+    def test_the_sums_open_the_section_of_other_parsers(self):
+        self.check_the_sums()
+
+    def check_the_sums(self, number_without=0):
+        made = make.documents()
+        told = json.loads(made["parser-features.json"])
+        page = made["parser-features.md"].split("## Other parsers")[1].split("## All names")[0]
+        self.assertLess(page.index("### Cases right, by area"), page.index("### Expansion: Text"))
+        self.assertLess(page.index("written for our own modules"), page.index("| Area |"))
+        cases = {}
+        for language, areas in told["summary"]["by_area"].items():
+            for area, number, shares in areas:
+                self.assertEqual(len(shares), len(told["parsers"]))
+                cases[area, language] = number, shares
+        # A row by name that is wholly of telling cases adds to the area what it shows.
+        text = [row for row in told["expansion"] if row["group"] == "Text"]
+        without = [at for at in range(len(told["parsers"]))
+                   if all(row["states"][at]["state"] == "not measured"
+                          for row in told["expansion"])]
+        self.assertEqual(len(without), number_without)
+        for at in without:
+            self.assertEqual({shares[at] for _, shares in cases.values()}, {None})
+        for at in set(range(len(told["parsers"]))) - set(without):
+            right = sum(row["states"][at]["telling"] for row in text)
+            whole = sum(number * shares[at] for (area, _), (number, shares) in cases.items()
+                        if area == "Text")
+            self.assertAlmostEqual(right, whole)
 
     def test_the_gaps_stand_by_their_use(self):
         made = make.documents()
