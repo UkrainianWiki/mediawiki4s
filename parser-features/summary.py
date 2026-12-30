@@ -9,7 +9,6 @@ from expansion import headed, is_telling
 from run import ADAPTER, SAME
 
 WIKIS = {"uk": "Ukrainian", "en": "English"}
-NOT_RUN = "not run yet"
 
 # An area with fewer cases has no share, and a table by use needs names that make this part of all
 # uses on each wiki.
@@ -121,14 +120,14 @@ COLUMNS = (
     "[its own comparison](#where-mediawikis-two-parsers-differ) have a name of the area, and n % "
     "of them the text of the classic parser. *By design* was not measured: Parsoid gives a page's "
     "templates to MediaWiki's own preprocessor, which is the judge here, unless a developer's "
-    f"option says otherwise. **XOWA** is {NOT_RUN}.")
+    "option says otherwise.")
 
 
 def section(cases, area_of, parsers, counts, projects, parsoid):
     """The tables. `parsoid` has for an area how many pages were compared with the classic parser's
     and how many have the same text."""
     found = made(cases, area_of, parsers, counts, projects, parsoid)
-    names = ["MediaWiki, classic", "Parsoid", *map(headed, parsers), "XOWA"]
+    names = ["MediaWiki, classic", "Parsoid", *map(headed, parsers)]
 
     def beside_parsoid(area):
         if area not in parsoid:
@@ -148,7 +147,7 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
             for _ in range(len(areas) < len(every))]
         if areas:
             parts += [f"On the {WIKIS[language]} wiki:", table(["Area", "Cases", *names], [
-                [area, str(number), "100 %", beside_parsoid(area), *map(percent, shares), NOT_RUN]
+                [area, str(number), "100 %", beside_parsoid(area), *map(percent, shares)]
                 for area, number, shares in areas])]
     if few:
         parts.append(f"Without a row, since they have fewer than {FEWEST_IN_AREA} cases: "
@@ -173,8 +172,8 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
                 ["Pages of", "Wikis", "Covered", *names],
                 [[one["project"], str(one["wikis"]), percent(one["covered"]), "100 %", "by design",
                   *(percent(None) if some is None else percent(some[0]) if some[1] == some[2]
-                    else f"{percent(some[0])} ({between(*some[1:])})" for some in one["shares"]),
-                  NOT_RUN] for one in uses])]
+                    else f"{percent(some[0])} ({between(*some[1:])})" for some in one["shares"])]
+                 for one in uses])]
     wikis = collections.Counter(projects[wiki] for wiki in counts)
     lacking = found["lua"]["lacking"]
     parts += ["### Pages that need Lua",
@@ -186,6 +185,6 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
               table(["Pages of", "Wikis", *names], [
                   [project, str(wikis[project]), "–", "–",
                    *(percent(None) if lacks is None else between(low, high) if lacks else "–"
-                     for lacks in lacking), NOT_RUN]
+                     for lacks in lacking)]
                   for project, low, high in found["lua"]["pages"]])]
     return parts
