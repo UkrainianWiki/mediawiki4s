@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
 
 import scala.collection.immutable.VectorMap
 import scala.util.Using
@@ -80,111 +81,15 @@ object WikibaseSuiteSpec:
     end
     return p"""
 
-  // The items of WikibaseDataAccessTestItemSetUpHelper.php
-
-  private def string(property: String, text: String): ujson.Obj = ujson.Obj(
-    "snaktype" -> "value",
-    "property" -> property,
-    "datatype" -> "string",
-    "datavalue" -> ujson.Obj("value" -> text, "type" -> "string")
-  )
-
-  private def statement(rank: String, snak: ujson.Obj): ujson.Obj =
-    ujson.Obj("mainsnak" -> snak, "type" -> "statement", "id" -> "kittens", "rank" -> rank)
-
-  private def preferred: ujson.Obj =
-    val made = statement("preferred", string("P342", "Lua :)"))
-    made("qualifiers") = ujson.Obj(
-      "P342" -> ujson.Arr(string("P342", "A qualifier Snak"), string("P342", "Moar qualifiers"))
-    )
-    made("qualifiers-order") = ujson.Arr("P342")
-    made("references") = Vector("A reference", "More references").map: text =>
-      ujson.Obj(
-        "hash" -> "0",
-        "snaks" -> ujson.Obj("P300" -> ujson.Arr(string("P300", text))),
-        "snaks-order" -> ujson.Arr("P300")
-      )
-    made
-
-  private def toItem: ujson.Obj = statement(
-    "normal",
-    ujson.Obj(
-      "snaktype" -> "value",
-      "property" -> "P456",
-      "datatype" -> "wikibase-item",
-      "datavalue" -> ujson.Obj(
-        "value" -> ujson.Obj("entity-type" -> "item", "numeric-id" -> 885588, "id" -> "Q885588"),
-        "type" -> "wikibase-entityid"
-      )
-    )
-  )
-
-  private def place: ujson.Obj = statement(
-    "normal",
-    ujson.Obj(
-      "snaktype" -> "value",
-      "property" -> "P625",
-      "datatype" -> "globe-coordinate",
-      "datavalue" -> ujson.Obj(
-        "value" -> ujson.Obj("latitude" -> 1, "longitude" -> 1),
-        "type" -> "globecoordinate"
-      )
-    )
-  )
-
-  private def texts(all: Seq[(String, String)]): ujson.Obj =
-    ujson.Obj.from(all.map((code, text) => code -> ujson.Obj("language" -> code, "value" -> text)))
-
-  private def item(
-      id: String,
-      labels: Seq[(String, String)],
-      claims: Seq[(String, Seq[ujson.Obj])] = Nil,
-      sitelinks: Seq[(String, String, Seq[String])] = Nil
-  ): ujson.Obj = ujson.Obj(
-    "id" -> id,
-    "type" -> "item",
-    "labels" -> texts(labels),
-    "descriptions" -> texts(Seq("de" -> s"Description of $id")),
-    "claims" -> ujson.Obj.from(claims.map((property, all) => property -> ujson.Arr.from(all))),
-    "sitelinks" -> ujson.Obj.from(sitelinks.map: (site, title, badges) =>
-      site -> ujson.Obj("site" -> site, "title" -> title, "badges" -> badges))
-  )
-
-  private def property(id: String, kind: String, label: String): ujson.Obj =
-    ujson.Obj(
-      "id" -> id,
-      "type" -> "property",
-      "datatype" -> kind,
-      "labels" -> texts(Seq("de" -> label))
-    )
-
   private val Site = "dewiki"
 
+  /** The items of WikibaseDataAccessTestItemSetUpHelper.php, which every parser of
+    * `parser-features/` gets.
+    */
   private val source =
-    val strings = property("P342", "string", "LuaTestStringProperty")
-    strings("claims") = ujson.Obj("P342" -> ujson.Arr(preferred))
-    val clearly =
-      statement("normal", string("P342", "Lua is clearly superior to the parser function"))
-    val links = Seq(
-      (Site, Linked.value, Nil),
-      ("fooSiteId", "FooBarFoo", Seq("Q10001", "Q10002"))
-    )
-    val entities = Vector(
-      strings,
-      property("P456", "wikibase-item", "LuaTestItemProperty"),
-      property("P625", "globe-coordinate", "location"),
-      item(
-        "Q32487",
-        Seq("de" -> "Lua-Test-Datenobjekt", "en" -> "Lua Test Item"),
-        Seq("P342" -> Seq(preferred, clearly)),
-        links
-      ),
-      item("Q32488", Nil, Seq("P342" -> Seq(preferred), "P456" -> Seq(toItem))),
-      item("Q32489", Nil, Seq("P342" -> Seq(preferred, preferred), "P625" -> Seq(place))),
-      item("Q199024", Seq("de" -> "Arbitrary access \\o/")),
-      item("Q885588", Seq("ku-latn" -> "Pisîk"))
-    )
-    EntityTexts.of(entities.map(ujson.write(_)), Site)
+    val items =
+      ujson.read(Files.readString(Path.of("parser-features/official/wikibase-items.json")))
+    EntityTexts.of(items("entities").arr.map(ujson.write(_)).toVector, Site)
 
   private val site =
     val saved = SavedWikidata.answers.site

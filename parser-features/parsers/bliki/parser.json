@@ -86,6 +86,12 @@
         "items in modules"
       ],
       "note": "its `mw.wikibase` is a stand-in without data, with no place to take items from, so it was given none"
+    },
+    {
+      "rows": [
+        "Scribunto's libraries"
+      ],
+      "note": "78 of the 298 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the place of the error, which it writes as `Module:A:5` without the colon that Lua puts after it"
     }
   ]
 }

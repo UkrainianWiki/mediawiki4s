@@ -124,6 +124,17 @@ object SuiteFiles:
     sha256 = "d5371341d66f99bfad5551a480f2439dd104d99b2d1bed109c4bddd959eb9a68"
   )
 
+  /** The tests of its extension ParserFunctions, at the last commit of the branch REL1_47: the same
+    * files as in MediaWiki 1.47.
+    */
+  val ParserFunctions: Suite = Suite.gitHub(
+    name = "parserfunctions",
+    repository = "wikimedia/mediawiki-extensions-ParserFunctions",
+    commit = "4564102029dd6a58d3cd3f4e036cde83ddced40b",
+    folder = "tests/parser",
+    sha256 = "4456568171c0333bb49ff7d349f69d82ea11584eff353ad6d72745b3a9980afc"
+  )
+
   /** The tests of its extension ImageMap, at a commit of the branch REL1_47: the same file as in
     * MediaWiki 1.47.1.
     */
