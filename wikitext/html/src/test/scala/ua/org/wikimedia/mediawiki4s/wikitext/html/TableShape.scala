@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Span, TableCell, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Span, Table, TableCell, TableGrid, Wikitext}
 
 import Outline.Block
 
@@ -157,11 +157,19 @@ private final class ComparedPage(id: String, page: Document, theirs: Vector[Tabl
 
   private def textsOf(shape: TableShape) = shape.caption.toVector ++ shape.rows.flatten.map(_.words)
 
-  /** Pages, tables, those with the same cells and with the same words, rows, cells, cells with the
-    * same words, tables not laid out, those with loose text, those of MediaWiki.
+  /** Pages, tables, those with the same cells and with the same words, rows, cells, texts alike; of
+    * those with other cells the ones whose grid is not whole, the ones that only have loose text
+    * and the ones of which nothing is told; of those with the same cells the ones whose grid is not
+    * whole or too large, and the ones with loose text alone; the tables of MediaWiki, and those
+    * written as HTML.
     */
   def counts: Vector[Int] =
     val matched = sameCells.map((one, other) => textsOf(ours(one)).zip(textsOf(theirs(other))))
+    val same = sameCells.map((one, _) => one).toSet
+    val (right, wrong) = tables.zipWithIndex.partition((_, at) => same(at))
+    def notWhole(some: Vector[(Table, Int)]) = some.count((table, _) => !table.grid.isWhole)
+    def loose(some: Vector[(Table, Int)]) =
+      some.count((table, _) => table.grid.isWhole && table.loose.nonEmpty)
     Vector(
       1,
       ours.size,
@@ -170,19 +178,35 @@ private final class ComparedPage(id: String, page: Document, theirs: Vector[Tabl
       ours.map(_.rows.size).sum,
       ours.flatMap(_.rows).map(_.size).sum,
       matched.flatten.count(_ == _),
-      tables.count(!_.grid.isWhole),
-      tables.count(_.loose.nonEmpty),
+      notWhole(wrong),
+      loose(wrong),
+      wrong.size - notWhole(wrong) - loose(wrong),
+      notWhole(right),
+      right.count((table, _) => table.grid.lack.contains(TableGrid.Lack.TooLarge)),
+      loose(right),
       theirs.size,
       written
     )
 
 private object ComparedPage:
 
-  private val Names =
-    """pages, tables, with the same cells, with the same words, rows, cells, texts alike, not laid
-      |out, with loose text, tables of MediaWiki, written as HTML""".stripMargin
-      .replace("\n", " ")
-      .split(", ")
+  private val Names = Vector(
+    "pages",
+    "tables",
+    "with the same cells",
+    "with the same words",
+    "rows",
+    "cells",
+    "texts alike",
+    "wrong and not whole",
+    "wrong with loose text alone",
+    "wrong and not told",
+    "right but not whole",
+    "right but too large",
+    "right with loose text alone",
+    "tables of MediaWiki",
+    "written as HTML"
+  )
 
   def summary(all: Vector[ComparedPage]): String =
     all.map(_.counts).transpose.map(_.sum).zip(Names).map((n, name) => s"$n $name").mkString(", ")

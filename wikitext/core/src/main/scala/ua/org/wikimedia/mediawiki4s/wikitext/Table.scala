@@ -9,11 +9,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext
   * on.
   *
   * What stands in no cell is in `loose`, by its places: a text before a row's first cell, a table
-  * there, a second caption, and above all a call where a row is expected. A call alone on its line
-  * after a header or the caption is a part of that cell, and is in `loose` as well: only the wiki
-  * knows whether it gives rows. So where `loose` is not empty the table may have more rows than
-  * these, which the text of the page with its templates expanded has. A call elsewhere in a cell
-  * may give cells too, and nothing tells of that.
+  * there, a second caption, and above all a call where a row is expected. Two things are in it that
+  * are also a part of the cell before them. One is a line that begins with a call: only the wiki
+  * knows whether it gives rows. The other is a tag of HTML that begins or ends a row, a cell or the
+  * caption, or a whole `<table>` that has no other end here: these make the page's rows other than
+  * the ones here, so [[grid]] is not whole then. So where `loose` is not empty the table may have
+  * more rows than these. Those of calls are in the text of the page with its templates expanded. A
+  * call elsewhere in a cell may give cells too, and nothing tells of that.
   */
 final class Table private[wikitext] (
     document: Document,
@@ -23,19 +25,24 @@ final class Table private[wikitext] (
     val rows: Vector[TableRow],
     val loose: Vector[Span],
     heading: Option[Node.Heading],
-    private[wikitext] val withIndent: Span
+    private[wikitext] val withIndent: Span,
+    isKnown: Boolean
 ):
 
   /** The heading of the section in which the table begins. */
   lazy val section: Option[Node.Heading] = heading.map(document.withLinks)
 
   /** The table laid out: each merged cell in all the places that it covers. */
-  lazy val grid: TableGrid = TableGrid.of(rows)
+  lazy val grid: TableGrid = TableGrid.of(rows, isKnown)
 
   /** The cells under the one header of the first row whose [[TableCell.words]] are `heading`, from
     * the top, a merged one once for each row that it covers. A row that ends before the column has
-    * none. `None` without such a header, with more than one, with one over several columns, and for
-    * a table whose [[grid]] is not whole.
+    * none and is left out, so the cells of two columns do not belong together by their numbers: for
+    * that there is [[records]].
+    *
+    * `None` without such a header, with more than one, with one over several columns, when the
+    * second row has headers only too, and for a table whose [[grid]] is not whole. Where [[loose]]
+    * is not empty cells may be missing.
     */
   def column(heading: String): Option[Vector[TableCell]] =
     val found = for
@@ -53,18 +60,19 @@ final class Table private[wikitext] (
     *
     * `None` when the headers do not tell the columns apart: when the first row has another cell
     * than headers, two of the same words or a merged one, when the second row has headers only and
-    * so belongs to them, and when the [[grid]] is not whole.
+    * so belongs to them, and when the [[grid]] is not whole. Where [[loose]] is not empty rows may
+    * be missing.
     */
   def records: Option[Vector[Map[String, TableCell]]] =
     val names = headers.map(_.cell.words)
     val isTold = headers.nonEmpty && names.distinct.size == names.size &&
-      headers.forall(one => one.cell.isHeader && !one.cell.isMerged) &&
-      !grid.rows.lift(1).exists(_.forall(_.cell.isHeader))
+      headers.forall(one => one.cell.isHeader && !one.cell.isMerged)
     Option.when(isTold)(grid.rows.drop(1).map(row => names.zip(row.map(_.cell)).toMap))
 
-  /** The first row, none where the grid does not tell the columns. */
+  /** The first row, none where the grid or a second row of headers does not tell the columns. */
   private def headers: Vector[GridPlace] =
-    if grid.isWhole then grid.rows.headOption.getOrElse(Vector.empty) else Vector.empty
+    val isTold = grid.isWhole && !grid.rows.lift(1).exists(_.forall(_.cell.isHeader))
+    if isTold then grid.rows.headOption.getOrElse(Vector.empty) else Vector.empty
 
 /** A row of a [[Table]], from its `|-`, or from its first cell without one, until the end of its
   * last cell. `attributes` is what stands behind the `|-`.
@@ -103,8 +111,11 @@ final class TableCell private[wikitext] (
 
   /** The source of [[content]] without comments and without blanks at its ends. Its links and marks
     * stay as they are written, and nothing in it is expanded.
+    *
+    * It is made anew each time, at the cost of its length: the text of a cell holds those of all
+    * tables in it, so to keep each would take the memory of the page once for each level of them.
     */
-  lazy val text: String = source.text(content)
+  def text: String = source.text(content)
 
   /** What a reader sees of it, in one line: the label of a link, or its target without one, and
     * characters for their codes. Left out are files, footnotes, categories, the tags of HTML, the

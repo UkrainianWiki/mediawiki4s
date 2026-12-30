@@ -14,18 +14,17 @@ import SourceLines.*
   */
 private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], syntax: WikiSyntax):
 
-  private val hasBars = syntax.variableId(Bar).isDefined
-  private val siblings = Siblings(source, flat(nodes), isBar)
+  private val siblings = Siblings(source, flat(nodes), isBar(source, syntax))
 
   /** Where the nodes end in the source. */
   val end: Int = nodes.lastOption.fold(0)(_.span.end)
 
-  val text: String = withoutTags(siblings.text)
+  private val hidden = Hidden(siblings.text)
 
-  private def isBar(node: Node): Boolean = node match
-    case Node.Template(_, Part(_, Vector(Node.Text(name))), Vector()) =>
-      hasBars && Blanks.trimmed(name.in(source)) == Bar
-    case _ => false
+  val text: String = hidden.text
+
+  /** The tags of HTML that a table is made of, in their order. */
+  def tableTags: Vector[Tag] = hidden.tableTags
 
   /** Where in the source the character at `at` stands; behind the last one, where the nodes end. */
   def place(at: Int): Int = if at < text.length then siblings.place(at) else end
@@ -56,13 +55,8 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
     if until > from && Blanks.isBlank(text.charAt(until - 1)) then beforeBlanks(from, until - 1)
     else until
 
-  /** Whether from `from` until `until` there are calls and parameters, and nothing else but blanks.
-    */
-  def isOfCalls(from: Int, until: Int): Boolean =
-    val shown = (from until until).filterNot(at => Blanks.isBlank(text.charAt(at)))
-    shown.nonEmpty && shown.forall(at => isCall(at))
-
-  private def isCall(at: Int): Boolean =
+  /** Whether the character at `at` stands for a call or a parameter. */
+  def isCall(at: Int): Boolean =
     text.charAt(at) == Siblings.Unknown && (siblings.nodeAt(at) match
       case _: (Node.Template | Node.Parameter) => true
       case _                                   => false)
@@ -79,6 +73,24 @@ private[wikitext] object SourceLines:
 
   /** The name of the variable that gives a `|`. */
   private val Bar = "!"
+
+  /** Whether a node of `source` is the `{{!}}` that gives a `|`. */
+  def isBar(source: String, syntax: WikiSyntax): Node => Boolean =
+    val hasBars = syntax.variableId(Bar).isDefined
+    node =>
+      node match
+        case Node.Template(_, Part(_, Vector(Node.Text(name))), Vector()) =>
+          hasBars && Blanks.trimmed(name.in(source)) == Bar
+        case _ => false
+
+  /** A tag of HTML from the `<` at `start` to the `>` at `end`: `</name>` when it `isEnd`,
+    * `<name/>` when it `isEmpty`.
+    */
+  final case class Tag(name: String, start: Int, end: Int, isEnd: Boolean, isEmpty: Boolean)
+
+  /** What a table in HTML is made of. */
+  val TableName: String = "table"
+  private val TableNames = Set(TableName, "caption", "tr", "td", "th")
 
   /** `nodes` with those of a heading's line in the place of the heading. No depth takes stack. */
   def flat(nodes: Vector[Node]): Vector[Node] =
@@ -101,16 +113,31 @@ private[wikitext] object SourceLines:
   /** `text` with marks for what its HTML tags hold: MediaWiki has written them anew by now, with
     * codes for what would cut a table and without ends of lines.
     */
-  private def withoutTags(text: String): String =
-    if text.indexOf('<') < 0 then text
-    else
-      val chars = text.toCharArray
-      @tailrec def from(at: Int): Unit =
-        if at >= 0 then
-          if HtmlTags.beginsAt(text, at) then
-            val end = text.indexOf('>', at)
-            (at + 1 until end).foreach(n => chars(n) = Siblings.Marker)
-            from(text.indexOf('<', end))
-          else from(text.indexOf('<', at + 1))
-      from(text.indexOf('<'))
-      String(chars)
+  private final case class Hidden(text: String, tableTags: Vector[Tag])
+
+  private object Hidden:
+
+    def apply(text: String): Hidden =
+      if text.indexOf('<') < 0 then Hidden(text, Vector.empty)
+      else
+        val tags = Vector.newBuilder[Tag]
+        val chars = text.toCharArray
+        @tailrec def from(at: Int): Unit =
+          if at >= 0 then
+            if HtmlTags.beginsAt(text, at) then
+              val end = text.indexOf('>', at)
+              tags ++= tableTag(text, at, end)
+              (at + 1 until end).foreach(n => chars(n) = Siblings.Marker)
+              from(text.indexOf('<', end))
+            else from(text.indexOf('<', at + 1))
+        from(text.indexOf('<'))
+        new Hidden(String(chars), tags.result())
+
+  private def tableTag(text: String, start: Int, end: Int): Option[Tag] =
+    val isEnd = text.charAt(start + 1) == '/'
+    val from = if isEnd then start + 2 else start + 1
+    val longest = TableNames.map(_.length).max
+    val name = Stretch.lowerCase(
+      text.substring(from, end.min(from + longest + 1)).takeWhile(_.isLetterOrDigit)
+    )
+    Option.when(TableNames(name))(Tag(name, start, end, isEnd, text.charAt(end - 1) == '/'))

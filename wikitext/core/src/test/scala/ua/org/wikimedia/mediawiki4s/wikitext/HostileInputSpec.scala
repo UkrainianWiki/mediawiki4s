@@ -352,6 +352,11 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "links to the web that do not end" -> ("{|\n| " + times("[http://a "), 1),
     "links that do not end" -> ("{|\n| " + times("[[a|"), 1),
     "tags that do not end" -> ("{|\n| " + times("<b <i "), 1),
+    "cells in HTML" -> ("{|\n| a" + times("<td>b</td>\n"), 1),
+    "HTML tables in one another" -> ("{|\n| a" + times("<table>\n") + times("</table>"), 1),
+    "lines that begin with a call" -> ("{|\n| a\n" + times("{{b}} c\n"), 1),
+    "cells that go on in one column" ->
+      ("{|\n" + times("|-\n| rowspan=65534 colspan=9 | a\n"), 1),
     "quotes" -> ("{|\n| " + times("''a'''''"), 1),
     "marks of kept pieces" -> ("{|\n| " + times("\ufffc1\ufffc{{a}}"), 1)
   )
@@ -376,6 +381,20 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
         withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
           nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
       }
+
+  /** Each text holds all those below it, so none is kept. */
+  it should "give the text of each of many cells in one another" in {
+    val times = Times / 10
+    val nanos = SmallStack:
+      val threads = ManagementFactory.getThreadMXBean
+      val before = threads.getCurrentThreadCpuTime
+      val cells = Wikitext.parse("{|\n|\n" * times, syntax).tables.flatMap(_.rows).flatMap(_.cells)
+      cells.map(_.text.length.toLong).sum should be > 5L * times * times / 3
+      cells.head.text shouldNot be theSameInstanceAs cells.head.text
+      threads.getCurrentThreadCpuTime - before
+    withClue(s"${nanos / 1_000_000} ms of CPU time: "):
+      nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+  }
 
   it should "look at a page without a table once" in {
     val text = times("{{a|b={ c }}} {{{d}}} [[e]]\n" * 4)

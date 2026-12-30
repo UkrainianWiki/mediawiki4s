@@ -8,6 +8,8 @@ import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 /** Tables laid out with their merged cells in every place that these cover. */
 class TableGridSpec extends AnyFlatSpec with Matchers:
 
+  import TableGrid.Lack
+
   private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
 
   private def grids(text: String): Vector[TableGrid] =
@@ -32,6 +34,32 @@ class TableGridSpec extends AnyFlatSpec with Matchers:
       Vector("a", "b", "c"),
       Vector("d")
     )
+  }
+
+  it should "not be whole where a cell from above stands behind a gap" in {
+    val behind = grid("| a || b || rowspan=2 | c\n|-\n| d\n|-\n| e")
+    behind.isWhole -> behind.lack shouldBe (false, Some(Lack.Gap))
+    texts(behind) shouldBe Vector(Vector("a", "b", "c"), Vector("d"), Vector("e"))
+    grid("| a || rowspan=2 | b || c\n|-\n| d").isWhole shouldBe true
+    grid("| a || b || c\n|-\n| d").isWhole shouldBe true
+  }
+
+  it should "give the lower of two cells that go on in one column, for as long as it does" in {
+    val below = "\n|-\n| f\n|-\n| g || h"
+    texts(grid(s"| a || rowspan=4 | b || c\n|-\n| colspan=2 rowspan=2 | d || e$below")) shouldBe
+      Vector(
+        Vector("a", "b", "c"),
+        Vector("d", "d", "e"),
+        Vector("d", "d", "f"),
+        Vector("g", "b", "h")
+      )
+    texts(grid(s"| a || rowspan=3 | b || c\n|-\n| colspan=2 rowspan=3 | d || e$below")) shouldBe
+      Vector(
+        Vector("a", "b", "c"),
+        Vector("d", "d", "e"),
+        Vector("d", "d", "f"),
+        Vector("d", "d", "g", "h")
+      )
   }
 
   it should "place a cell that would cover another one as a browser does" in {
@@ -61,6 +89,9 @@ class TableGridSpec extends AnyFlatSpec with Matchers:
     val row = "|-\n| rowspan=9999 colspan=999 | x || y\n"
     val both = grids(s"{|\n${row * 1000}|}\n{|\n| a\n|}")
     both.map(_.isWhole) shouldBe Vector(false, true)
+    both.map(_.lack) shouldBe Vector(Some(Lack.TooLarge), None)
+    grid("|-\n| colspan=1000 | x\n" * 101).lack shouldBe Some(Lack.TooLarge)
+    grid("|-\n| colspan=1000 | x\n" * 100).isWhole shouldBe true
     both.map(_.rows.map(_.size).distinct) shouldBe Vector(Vector(2), Vector(1))
     texts(grid("| rowspan=99999999999 | a\n|-\n| b")) shouldBe Vector(Vector("a"), Vector("a", "b"))
   }
@@ -68,4 +99,9 @@ class TableGridSpec extends AnyFlatSpec with Matchers:
   it should "not be whole where a template says how much a cell covers" in {
     grid("| rowspan={{a}} | b\n|-\n| c").isWhole shouldBe false
     grid("| class={{a}} | b\n|-\n| c").isWhole shouldBe true
+    grid("| class=\"a {{b}}\" style='{{{c}}}' | b\n|-\n| c").isWhole shouldBe true
+    grid("| {{a}} | b\n|-\n| c").isWhole shouldBe false
+    grid("| class=\"a\" {{b}} | b\n|-\n| c").isWhole shouldBe false
+    grid("| {{a}}=2 | b\n|-\n| c").isWhole shouldBe false
+    grid("| {{a}} | b\n|-\n| c").lack shouldBe Some(Lack.Unknown)
   }

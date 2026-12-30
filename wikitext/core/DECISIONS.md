@@ -64,21 +64,30 @@ A table is cut as `Parser::handleTables` does, line by line, [checked against Me
   written the attributes in codes by then). In a link they do: `[[a||b]]` is cut. `{{!}}` is the `|` that it gives.
 - **A row without a cell** is none, a table that is not closed ends with the page, and a text after `|}` belongs to the cell around the table.
 - **What is in no cell is in `loose`:** a text or a table before a row's first cell, a second caption (a cell that begins with `+` makes one by mistake,
-  `|+100`), a call where a row is expected. A call alone on its line after a header or a caption is in that cell's text and in `loose`.
-- **Merged cells** are laid out as a browser does it. Where two would cover one place, the lower one is given there. The grid is not whole when they would fill
-  more than 100,000 places, or when a call says how much a cell covers. A row ends at the first column without a cell.
-- **`column` and `records`** give nothing rather than guess: not for a heading that is there twice or stands over several columns, and no records with two rows
-  of headings.
+  `|+100`), a call where a row is expected.
+- **What may give rows is in `loose` too,** though it is in a cell's text: each line that begins with a call, whatever stands behind it, and each tag of HTML that begins
+  or ends a row, a cell or the caption, or a `<table>` that has no other end in this table. Tags in a table inside, in a call, in an extension's tag and in a
+  whole `<table>…</table>` do not count.
+- **Merged cells** are laid out as a browser does it. Where two would cover one place, the lower one is given there for as long as it goes on, then the upper one again.
+  A row ends at the first column without a cell.
+- **The grid is not whole**, with the reason in `lack`, when a cell from above goes on behind the end of a row (`Gap`: the rows are laid out, that cell is not in
+  the short one), when the merged cells would fill more than 100,000 places (`TooLarge`), and when the columns are not known (`Unknown`): there are the tags of HTML above,
+  or a call stands among a cell's attributes. In the value of another attribute (`class={{a}}`) a call does no harm.
+- **`column` and `records`** give nothing rather than guess: not for a heading that is there twice or stands over several columns, not with two rows of headings,
+  and not for a grid that is not whole. A line with a call does not make them `None`, as most such calls give a text and no rows: `loose` must be looked at.
+- **`TableCell.text` is made anew each time:** the text of a cell holds those of all tables in it, so many levels of them would keep the page as many times.
 - **`section`** is the last heading before the table, also one that stands in a cell of the table around it.
 - **Tables in tags that hold wikitext** (`<ref>`) are given too, in the order of the text.
 - **`words`** leaves out nested tables, but not the text of a `<table>` in HTML. A call and a parameter stay as they are written.
 
 Known gaps:
 
-- `<tr>`, `<td>` and `<th>` in a `{| … |}` are text of the cell before them, or in `loose`: 43 of the 317 tables of 225 expanded articles have such rows, most of them infoboxes of the
-  Arabic and the French Wikipedia. Until HTML tags are read (stage 2) nothing but `loose` tells of them, and not always.
+- `<tr>`, `<td>` and `<th>` in a `{| … |}` are text of the cell before them, or in no cell: 43 of the 317 tables of 225 expanded articles have such rows, most of them
+  infoboxes of the Arabic and the French Wikipedia. All 43 are told, by `loose` and a grid that is not whole; the rows are not read until HTML tags are (stage 2).
 - A table in an argument of a call is found in the expanded text only.
-- A call inside a cell or its attributes may give more cells or attributes, and nothing tells of it.
+- A call inside a line of a cell may give more cells, and nothing tells of it.
+- `words` takes the `;` from `; a : b` but leaves the ` : `, takes quotes away by their runs without pairing them as MediaWiki does, and leaves
+  `{{{⏎!}}` as it is written.
 - MediaWiki gives a table without any cell an empty one, and ends the outer table where an inner one stands in a row without a cell; here the first has no rows
   and the second keeps its rows.
 - `words` keeps behaviour switches and the links to other languages, and has nothing of the lists that `{{#tag:references}}` makes.

@@ -36,13 +36,14 @@ val article = Wikitext.parse(
   "[[Example|An example]] [[File:Example.jpg|thumb|From [[A]]]] [[Category:Example files|key]]",
   syntax
 )
-println(article.links.map(link => article.text(link.target.span)))
+val links = article.links // read anew each time, so keep them
+println(links.map(link => article.text(link.target.span)))
 // Vector(Example, File:Example.jpg, A, Category:Example files)
 println(article.categories.map(category => category.name -> category.sortKey))
 // Vector((Example files,Some(key)))
 ```
 
-`tables` gives the tables that the page writes as `{| … |}`, cut where MediaWiki cuts them. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the headings do not tell the columns apart. A cell's `text` is its wikitext, and `words` what a reader sees of it:
+`tables` gives the tables that the page writes as `{| … |}`, cut where MediaWiki cuts them. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the page does not tell the columns apart (`grid.isWhole` and `grid.lack` tell why). `column` leaves out the rows that lack its cell, so take two values of one row from `records`. A cell's `text` is its wikitext, and `words` what a reader sees of it:
 
 ```scala
 val results = Wikitext.parse(
@@ -63,6 +64,6 @@ println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
 println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 ```
 
-A template may make rows, and only the wiki knows them: a table with a call where a row is expected has it in `loose`. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Tables written as HTML are not read, nor are rows and cells written as `<tr>` and `<td>` in a `{| … |}`, which some infoboxes have.
+A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Tables written as HTML are not read, nor are rows and cells written as `<tr>` and `<td>` in a `{| … |}`, which some infoboxes have: their tags are in `loose`, and `column` and `records` give nothing for such a table.
 
 Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).

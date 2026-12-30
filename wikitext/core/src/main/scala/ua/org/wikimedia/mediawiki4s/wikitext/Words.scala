@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.annotation.tailrec
 import scala.collection.mutable
-import scala.util.matching.Regex
 
 import Words.*
 
@@ -15,16 +14,19 @@ private final class Words(document: Document):
 
   import document.{source, syntax}
 
+  private val isBar = SourceLines.isBar(source, syntax)
   private val kept = mutable.ArrayBuffer.empty[String]
 
-  private def of(pieces: Vector[Vector[Node]]): String =
-    val written = pieces.map(piece => marked(LinkReader.read(source, piece, syntax))).mkString("\n")
+  private def of(parts: Vector[Vector[Node]]): String =
+    val written = parts.map(piece => marked(LinkReader.read(source, piece, syntax))).mkString("\n")
     val seen = withoutQuotes(withoutTags(withoutAddresses(withoutLineMarks(written))))
-    val whole = Kept.replaceAllIn(
-      CharacterReferences.decoded(seen),
-      found => Regex.quoteReplacement(kept.lift(found.group(1).toInt).getOrElse(""))
-    )
-    Blank.replaceAllIn(whole, " ").trim
+    // The codes are read between the kept pieces, since one may give the mark of these.
+    val found = Kept.findAllMatchIn(seen).toVector
+    val between = (0 +: found.map(_.end)).zip(found.map(_.start) :+ seen.length)
+    val texts =
+      between.map((from, until) => CharacterReferences.decoded(seen.substring(from, until)))
+    val pieces = found.map(one => kept.lift(one.group(1).toInt).getOrElse(""))
+    Blank.replaceAllIn(texts.zipAll(pieces, "", "").map(_ + _).mkString, " ").trim
 
   private def keep(text: String): String =
     kept += text
@@ -41,6 +43,7 @@ private final class Words(document: Document):
       if text.contains(Mark) then text.split(Mark.toString, -1).mkString(keep(Mark.toString))
       else text
     case _: (Node.Comment | Node.Ignored)          => ""
+    case call: Node.Template if isBar(call)        => "|"
     case Node.Template(span, _, _)                 => keep(textOf(span, node))
     case Node.Parameter(span, _, _)                => keep(textOf(span, node))
     case Node.Heading(_, _, _, children)           => marked(SourceLines.flat(children))
@@ -118,8 +121,10 @@ private[wikitext] object Words:
 
   private def isEnd(char: Char): Boolean = char == ']' || char == '\n'
 
+  private val SpaceSeparator = Character.SPACE_SEPARATOR.toInt
+
   private def isNeverInAddress(char: Char): Boolean =
-    char <= ' ' || char == '\u00a0' || "[]<>\"".indexOf(char) >= 0
+    char <= ' ' || "[]<>\"".indexOf(char) >= 0 || Character.getType(char) == SpaceSeparator
 
   /** The lines after the first without the marks of lists, rules and headings: the first is no line
     * of its own in the page's HTML.

@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
-/** How many `rows` and `columns` a cell covers. Not `isKnown` when a call gives one of the two. */
+/** How many `rows` and `columns` a cell covers. Not `isKnown` when a call gives one of the two, or
+  * may give it: a call may be more than one attribute, unless it stands in the value of another.
+  */
 private[wikitext] final case class Covered(rows: Int, columns: Int, isKnown: Boolean)
 
 private[wikitext] object Covered:
@@ -18,7 +20,7 @@ private[wikitext] object Covered:
     * digits that a value begins with.
     */
   def of(attributes: String): Covered =
-    if !Named.findFirstIn(attributes).isDefined then One
+    if !attributes.contains(Siblings.Unknown) && Named.findFirstIn(attributes).isEmpty then One
     else
       val values = Attribute
         .findAllMatchIn(attributes)
@@ -36,7 +38,8 @@ private[wikitext] object Covered:
         // None at all is all that follow.
         number(Rows).fold(1)(count => if count == 0 then MostRows else count.min(MostRows)),
         number(Columns).fold(1)(_.max(1).min(MostColumns)),
-        isKnown = !Vector(Rows, Columns).flatMap(values.get).exists(_.contains(Siblings.Unknown))
+        isKnown = !(values.keys ++ Vector(Rows, Columns).flatMap(values.get))
+          .exists(_.contains(Siblings.Unknown))
       )
 
   private val Named = s"(?i)$Rows|$Columns".r

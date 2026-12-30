@@ -205,15 +205,62 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
 
   "What is in no cell" should "be told" in {
     loose("{|\na\n|-\n{{Row|One|2}}\n|-\n| Two\n|}") shouldBe Vector(Vector("a", "{{Row|One|2}}"))
-    loose("{|\n|+ Caption\ngoes on\n|-\n\n| Two\n{{goes on}}\n|}") shouldBe Vector(Vector.empty)
+    loose("{|\n|+ Caption\ngoes on\n|-\n\n| Two\ngoes on\n|}") shouldBe Vector(Vector.empty)
+    loose("{|\n|-\n{|\n| a\n|} b\n|}") shouldBe
+      Vector(Vector("{|\n| a\n|}", "b"), Vector.empty)
     loose("{|\n|-\n{|\n| a\n|}\n|}") shouldBe Vector(Vector("{|\n| a\n|}"), Vector.empty)
   }
 
-  it should "be a call after a header or the caption too, though it is also their text" in {
+  it should "be a line that begins with a call too, though it is also the text of the cell before" in {
     val text = "{|\n! a !! b\n{{Row|1}}\n{{Row|2}} {{{3}}}\n{{Row}} c\n|}"
-    loose(text) shouldBe Vector(Vector("{{Row|1}}", "{{Row|2}} {{{3}}}"))
+    loose(text) shouldBe Vector(Vector("{{Row|1}}", "{{Row|2}} {{{3}}}", "{{Row}} c"))
     only(text) shouldBe Vector(Vector("a", "b\n{{Row|1}}\n{{Row|2}} {{{3}}}\n{{Row}} c"))
     loose("{|\n|+ a\n{{Row}}\n|}") shouldBe Vector(Vector("{{Row}}"))
+    loose("{|\n! a\n{{Row|1}} || x\n|}") shouldBe Vector(Vector("{{Row|1}} || x"))
+    val data = "{|\n! a !! b\n|-\n| 1 || 2\n{{Row|3|4}}\nc {{d}}\n|-\n| 5 || 6\n|}"
+    loose(data) shouldBe Vector(Vector("{{Row|3|4}}"))
+    page(data).tables.head.records.map(_.size) shouldBe Some(2)
+  }
+
+  /** The loose text of the first table, whether its grid is whole, and its column `a`. */
+  private def told(rows: String): (Vector[String], Boolean, Option[Vector[String]]) =
+    val text = s"{|\n! a !! b\n|-\n$rows\n|}"
+    val table = page(text).tables.head
+    if !table.grid.isWhole then
+      table.records shouldBe None
+      table.grid.lack shouldBe Some(TableGrid.Lack.Unknown)
+    (loose(text).head, table.grid.isWhole, table.column("a").map(_.map(_.words)))
+
+  "Rows and cells in HTML" should "be told, and no column be given" in {
+    told("| 1<td>x</td>\n| 2") shouldBe (Vector("<td>", "</td>"), false, None)
+    told("| 1\n<TR CLASS=\"a\"><th >x\n| 2")(0) shouldBe Vector("<TR CLASS=\"a\">", "<th >")
+    told("<caption>c</caption>\n| 1 || 2") shouldBe (Vector("<caption>c</caption>"), false, None)
+    told("| 1 || 2\n</tr>") shouldBe (Vector("</tr>"), false, None)
+    told("| 1 || 2 <td<!--c--> id=\"||\">") shouldBe
+      (Vector("<td<!--c--> id=\"||\">"), false, None)
+  }
+
+  it should "be told of an HTML table that does not begin or end in the table" in {
+    told("| 1 || <table><tr><td>2</td></tr>") shouldBe (Vector("<table>"), false, None)
+    told("| 1</table> || 2") shouldBe (Vector("</table>"), false, None)
+    told("| 1 || <table><table></table>") shouldBe (Vector("<table>"), false, None)
+    told("| 1 || <table></table><td>")(0) shouldBe Vector("<td>")
+  }
+
+  it should "not be told where they stand in another table or a piece" in {
+    val whole = (Vector.empty, true, Some(Vector("1")))
+    told(
+      "| 1 || <table><tr><td>2\n<table><caption>c</caption></table></td></tr>\n</table>"
+    ) shouldBe
+      whole
+    told("| 1 || <table/>") shouldBe whole
+    told("| 1 || <ref><td></ref> {{a|<td>}} <nowiki><td></nowiki> <!--<td>--> <tdx> <b>") shouldBe
+      whole
+    told("| 1 || 2\n{|\n| <td>\n|}") shouldBe whole
+    page("{|\n| a\n{|\n| <td>\n|} </td>\n|}").tables.map(_.grid.isWhole) shouldBe
+      Vector(false, false)
+    page("<table><tr><td>\n{|\n| a\n|}\n</td></tr></table>").tables.map(_.grid.isWhole) shouldBe
+      Vector(true)
   }
 
   "A page" should "give the same tables to all who ask at once" in {
@@ -257,6 +304,9 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     words("[https://example.org a ''b''] [//example.org] [c]") shouldBe "a b //example.org [c]"
     words("[[a") shouldBe "[[a"
     words("<poem>a [[b|c]]</poem> <math>x^2</math>") shouldBe "a c x^2"
+    words("x | a {{!}} b {{ ! }} c") shouldBe "a | b | c"
+    words("[https://example.org\u2003a b] [https://example.org\u3000c]") shouldBe "a b c"
+    words("&#65532;0&#65532; {{a}} &#xFFFC;") shouldBe "\ufffc0\ufffc {{a}} \ufffc"
   }
 
   it should "have a line's words without its marks, and nothing of a table in it" in {
@@ -295,8 +345,18 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     column("! colspan=2 | a !! b\n|-\n| 1 || 2 || 3", "b") shouldBe Some(Vector("3"))
     column("| a || b\n|-\n| 1 || 2", "a") shouldBe None
     column("! rowspan=2 | a !! colspan=2 | b\n|-\n! c !! d\n|-\n| 1 || 2 || 3", "a") shouldBe
-      Some(Vector("1"))
+      None
+    column("! a !! b\n|-\n! c !! d\n|-\n| 1 || 2", "a") shouldBe None
+    column("! rowspan=2 | a !! b\n|-\n| 1\n|-\n| 2 || 3", "a") shouldBe Some(Vector("2"))
     column("! rowspan={{b}} | a\n|-\n| 1", "a") shouldBe None
+    column("! a !! b\n|-\n| {{Span}} | 1 || 2", "b") shouldBe None
+  }
+
+  it should "not be found where a cell from above stands behind a gap" in {
+    val table =
+      page("{|\n! a !! b !! c\n|-\n| 1 || 2 || rowspan=2 | 3\n|-\n| 4\n|}").tables.head
+    Vector("a", "b", "c").map(table.column) shouldBe Vector(None, None, None)
+    table.records shouldBe None
   }
 
   "The records of a table" should "be its rows by the headings" in {

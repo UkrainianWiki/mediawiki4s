@@ -23,7 +23,8 @@ object ReadingWikitext:
       "[[Example|An example]] [[File:Example.jpg|thumb|From [[A]]]] [[Category:Example files|key]]",
       syntax
     )
-    println(article.links.map(link => article.text(link.target.span)))
+    val links = article.links // read anew each time, so keep them
+    println(links.map(link => article.text(link.target.span)))
     // Vector(Example, File:Example.jpg, A, Category:Example files)
     println(article.categories.map(category => category.name -> category.sortKey))
     // Vector((Example files,Some(key)))

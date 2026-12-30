@@ -22,6 +22,7 @@ private final class TableReader(
 
   import lines.text
 
+  private val tags = lines.tableTags.iterator.buffered
   private val open = mutable.Stack.empty[OpenTable]
   private val done = Vector.newBuilder[Table]
   private val headingEnds = headings.map(_.span.end).toArray
@@ -37,6 +38,10 @@ private final class TableReader(
     val table = TableMarks.startIn(text, start, end)
     if table >= 0 then open.push(OpenTable(start, table, end)): Unit
     else if open.nonEmpty && start < end then lineOf(open.top, from, start, end)
+    // Those of a line that ends a table stand behind its end, and belong to the table around it.
+    while tags.headOption.exists(_.start < until) do
+      val tag = tags.next()
+      open.headOption.foreach(_.add(tag))
 
   private def lineOf(table: OpenTable, from: Int, start: Int, end: Int): Unit =
     // A cell ends before the end of the line above.
@@ -62,9 +67,9 @@ private final class TableReader(
   private def textIn(table: OpenTable, start: Int, end: Int): Unit =
     table.piece match
       case None => table.loose += lines.span(start, end)
-      case Some(piece) if !piece.isLoose && piece.kind != Kind.Data =>
-        // The call may give rows, or more of this text.
-        if lines.isOfCalls(start, end) then table.loose += lines.span(start, end)
+      // The call may give rows, or more of this text.
+      case Some(piece) if !piece.isLoose && lines.isCall(start) =>
+        table.loose += lines.span(start, end)
       case _ => ()
 
   /** The cells or captions of the line whose mark of `length` stands at `start`. */
@@ -135,6 +140,17 @@ private final class TableReader(
     private val attributes = lines.trimmed(start + TableMarks.Start.length, lineEnd)
     private val from = lines.place(start)
 
+    /** The `<table>`s that have not ended yet, and the tags that are of no such table. */
+    private val inside = mutable.Stack.empty[SourceLines.Tag]
+    private val own = Vector.newBuilder[SourceLines.Tag]
+
+    /** Takes a tag of HTML that stands in this table and in none in it. */
+    def add(tag: SourceLines.Tag): Unit =
+      if tag.name == SourceLines.TableName && !tag.isEnd then
+        if !tag.isEmpty then inside.push(tag): Unit
+      else if inside.isEmpty then own += tag
+      else if tag.isEnd && tag.name == SourceLines.TableName then inside.pop(): Unit
+
     /** Ends the cell or the caption that is open, if any, at `before`. */
     def endPiece(before: Int): Unit =
       piece.foreach: one =>
@@ -152,15 +168,18 @@ private final class TableReader(
 
     def made(end: Int): Table =
       val before = NodeRow.lastUpTo(headingEnds, from)
+      val tags =
+        (own.result() ++ inside).map(tag => Span(lines.place(tag.start), lines.after(tag.end)))
       Table(
         document,
         Span(from, end),
         attributes,
         caption,
         rows.result(),
-        loose.result().sortBy(_.start),
+        apart(loose.result() ++ tags),
         headings.lift(before),
-        Span(lines.place(line), end)
+        Span(lines.place(line), end),
+        isKnown = tags.isEmpty
       )
   // scalafix:on DisableSyntax.var
 
@@ -197,6 +216,12 @@ private final class TableReader(
       )
 
 private[wikitext] object TableReader:
+
+  /** `spans` in their order without those that stand in another. */
+  private def apart(spans: Vector[Span]): Vector[Span] =
+    val sorted = spans.sortBy(span => (span.start, -span.end))
+    val ends = sorted.scanLeft(0)((end, span) => end.max(span.end))
+    sorted.zip(ends).collect { case (span, end) if span.end > end => span }
 
   private enum Kind:
     case Caption, Header, Data
