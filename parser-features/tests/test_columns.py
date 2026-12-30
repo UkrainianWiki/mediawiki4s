@@ -6,10 +6,10 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import columns  # noqa: E402
-from common import NO, NOT_MEASURED, PARTLY, YES, Refused  # noqa: E402
+from common import NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, YES, Refused  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT  # noqa: E402
 
-NOTHING = {"says": [], "not_aim": []}
+NOTHING = {"says": [], "not_aim": [], "remarks": []}
 
 
 def name(kind, text, parsoid=None, cases=0, state=NOT_MEASURED):
@@ -19,7 +19,7 @@ def name(kind, text, parsoid=None, cases=0, state=NOT_MEASURED):
 
 def expanded(text, *states, language="uk"):
     return {"group": "Text", "name": text, "language": language, "states": [
-        {"state": state, "same": same, "telling": telling} for state, same, telling in states]}
+        {"state": "of all cases", "without_controls": state} for state in states]}
 
 
 class MediaWiki(unittest.TestCase):
@@ -45,24 +45,23 @@ class MediaWiki(unittest.TestCase):
 
 class Expanded(unittest.TestCase):
     def test_names_of_all_languages_together(self):
-        rows = [expanded("lc", (YES, 4, 4)), expanded("lc", (NO, 0, 0), language="en")]
+        rows = [expanded("lc", YES), expanded("lc", NO, language="en")]
         self.assertEqual(columns.of_expansion(rows, 0, {"lc"}), {("call", "lc"): PARTLY})
 
     def test_only_nothing_right_is_no_yes(self):
-        rows = [expanded("a", (YES, 4, 0)), expanded("b", (PARTLY, 2, 0))]
+        rows = [expanded("a", ONLY_NOTHING), expanded("b", NO)]
         self.assertEqual(columns.of_expansion(rows, 0, {"a", "b"}),
                          {("call", "a"): NOT_MEASURED, ("call", "b"): NO})
 
     def test_rows_of_cases_have_their_own_kind(self):
-        rows = [expanded("`mw.title`", (YES, 4, 4))]
+        rows = [expanded("`mw.title`", YES)]
         self.assertEqual(columns.of_expansion(rows, 0, {"lc"}), {("cases", "mw.title"): YES})
 
 
 class Ours(unittest.TestCase):
     def test_a_name_with_a_row_beside_the_others_is_judged_as_theirs(self):
-        rows = [name("call", "lc", state=YES), name("tag", "ref", state=YES),
-                name("call", "invoke", state=YES)]
-        found = columns.ours_names(rows, [expanded("lc", (PARTLY, 2, 2))], {"lc"})
+        rows = [name("call", "lc", state=YES), name("tag", "ref", state=YES)]
+        found = columns.ours_names(rows, [expanded("lc", PARTLY)], {"lc"})
         self.assertEqual(found, {("call", "lc"): PARTLY, ("tag", "ref"): YES})
 
     def test_a_tree_and_an_edit_are_right_when_they_are_as_expected(self):
@@ -75,6 +74,34 @@ class Ours(unittest.TestCase):
                          {"probe/tree-1": "same", "probe/edit-1": "other"})
 
 
+class Others(unittest.TestCase):
+    def test_the_columns_stand_by_their_names_after_ours(self):
+        def one(name_, cells):
+            return {"name": name_, "cells": cells, **NOTHING}
+        parsers = [one("ours", {}), one("b", None), one("C", None),
+                   one("A", {"probe/a-1": ("same", ""), "names/call-lc-1": ("other", "")})]
+        found = columns.made([], [], parsers, [], [], [], set(), columns.HERE.parent / "docs")
+        self.assertEqual([one["name"] for one in found],
+                         ["Classic", "Parsoid", "Ours", "A", "b", "C"])
+        self.assertEqual(found[3]["probes"], {"probe/a-1": "same"})
+
+    def test_each_parser_has_its_own_answers(self):
+        parsers = [{"name": name_, "cells": cells, **NOTHING} for name_, cells in (
+            ("ours", {"probe/a-1": ("other", "")}), ("B", {"probe/a-1": ("same", "")}),
+            ("A", {"probe/a-1": ("slow", "")}))]
+        found = columns.made([name("call", "lc", cases=3)], [expanded("lc", PARTLY, YES, NO)],
+                             parsers, [], [], [], set(), columns.HERE.parent / "docs")
+        key = ("call", "lc")
+        self.assertEqual([(one["name"], one["names"].get(key), one["probes"]) for one in found[2:]],
+                         [("Ours", PARTLY, {"probe/a-1": "other"}), ("A", NO, {"probe/a-1": "slow"}),
+                          ("B", YES, {"probe/a-1": "same"})])
+
+    def test_what_mediawiki_was_asked(self):
+        rows = [name("tag", "a", {"state": SAME}), name("call", "b", cases=1), name("tag", "c")]
+        self.assertEqual(columns.judged(rows, {("cases", "x")}),
+                         {("tag", "a"), ("call", "b"), ("cases", "x")})
+
+
 class Said(unittest.TestCase):
     def test_an_address_in_the_repository_leads_to_a_file_with_the_heading(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -82,7 +109,8 @@ class Said(unittest.TestCase):
             docs.mkdir()
             (docs.parent / "a.md").write_text("# A\n\n## A live wiki (`B`)\n", encoding="utf-8")
             columns.check_ours([{"url": "../a.md#a-live-wiki-b"}, {"url": "../a.md"}], docs)
-            for url in ("../b.md", "../a.md#c", "/a.md", "https://example.org/a"):
+            (docs / "c.md").write_text("", encoding="utf-8")
+            for url in ("c.md", "../b.md", "../a.md#c", "/a.md", "https://example.org/a"):
                 with self.assertRaisesRegex(Refused, "Ours"):
                     columns.check_ours([{"url": url}], docs)
 

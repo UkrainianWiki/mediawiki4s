@@ -69,6 +69,13 @@ class ByArea(unittest.TestCase):
         self.assertEqual(self.areas(cases, parser("P", {"lc": 2}, cases), "en"),
                          [("Text", 5, [0.4])])
 
+    def test_a_case_at_which_the_adapter_failed_is_left_out(self):
+        cases = some("lc")
+        cells = {case["id"]: ("same" if at < 2 else "adapter", "")
+                 for at, case in enumerate(cases)}
+        self.assertEqual(summary.share_right(cases, {"cells": cells}), 1)
+        self.assertIsNone(summary.share_right(cases[2:], {"cells": cells}))
+
     def test_a_parser_without_a_result(self):
         self.assertEqual(self.areas(CASES, {**PARSER, "cells": None})[0], ("Text", 4, [None]))
 
@@ -92,6 +99,14 @@ class ByUse(unittest.TestCase):
         found, = summary.by_use(cases, [parser("P", {"lc": 4}, cases)], counts, {"a": "P"}, "uk")
         self.assertEqual(found["shares"], [(1.0, 1.0, 1.0)])
         self.assertAlmostEqual(found["covered"], 0.75)
+
+    def test_a_name_at_which_only_the_adapter_failed_has_no_share(self):
+        cells = {id_: ("adapter", "") if "-time-" in id_ else cell
+                 for id_, cell in PARSER["cells"].items()}
+        counts = {"a": used(100, lc=30, time=10), "b": used(100, lc=1)}
+        found = summary.by_use(CASES, [{**PARSER, "cells": cells}], counts,
+                               {"a": "P1", "b": "P2"}, "uk")
+        self.assertEqual([one["shares"] for one in found], [[None], [(1.0, 1.0, 1.0)]])
 
     def test_a_wiki_whose_uses_no_case_covers_counts_for_the_coverage_alone(self):
         cases = [*CASES, *some("few", 1)]
@@ -123,6 +138,10 @@ class Lua(unittest.TestCase):
         found = summary.lua(CASES, [PARSER, parser("Q", {"invoke": 1}, CASES)], counts,
                             {"a": "P1", "b": "P1", "c": "P2"})
         self.assertEqual(found, ([True, False], [("P1", 0.7, 0.9), ("P2", 0.0, 0.0)]))
+
+    def test_nothing_is_known_where_the_adapter_failed(self):
+        cells = {id_: ("adapter", "") for id_ in PARSER["cells"]}
+        self.assertEqual(summary.lua(CASES, [{**PARSER, "cells": cells}], {}, {})[0], [None])
 
     def test_nothing_is_known_of_a_parser_without_a_result(self):
         lacking, _ = summary.lua(CASES, [{**PARSER, "cells": None}], {}, {})

@@ -9,6 +9,7 @@
     "the wiki's names of namespaces, tags of extensions and prefixes of other wikis",
     "the wiki's names of functions with a `#`, as aliases; it takes none for other functions and for variables",
     "the pages of the case, as from a dump",
+    "the wiki's own texts of some messages, as pages of the namespace MediaWiki",
     "the items and properties of the case, in the tables where it keeps what Wikidata has answered"
   ],
   "notes": [
@@ -28,9 +29,15 @@
     },
     {
       "row": "plain text",
-      "answer": "yes",
+      "answer": "partly",
       "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046",
       "note": "it takes out tags and links, but on a page that we tried the marks of bold text, headings and tables stayed"
+    },
+    {
+      "row": "change, add, remove a template's value",
+      "answer": "partly",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246",
+      "note": "`node_to_wikitext` writes a tree back as wikitext; to change the tree is left to the program, and whether the rest stays as it was is not said"
     },
     {
       "row": "variants of a script",
@@ -41,6 +48,18 @@
       "row": "a dump",
       "answer": "yes",
       "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L11"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "HTML",
+        "text and headings",
+        "links",
+        "lists and tables",
+        "pictures and galleries"
+      ],
+      "note": "one lack is behind the \"no\": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules"
     }
   ]
 }

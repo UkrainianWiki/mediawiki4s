@@ -98,6 +98,12 @@ const reachedCalls = () => {
 const instant = time => new Date(time.replace(
 	/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/u, '$1-$2-$3T$4:$5:$6Z'));
 
+// Whether this adapter threw, and not the parser: the first code of a file that is not Node's own.
+const isOurs = error => {
+	const [first] = String(error.stack).split('\n').filter(line => /^\s+at .*\//u.test(line));
+	return Boolean(first?.includes(`${__filename}:`));
+};
+
 const answer = async lines => {
 	const Parser = require('wikiparser-node');
 	const {version} = require('wikiparser-node/package.json');
@@ -137,7 +143,10 @@ const answer = async lines => {
 			const text = page.expand().toString();
 			say({id: asked.id, text, lacks: lacking.filter(name => reached.has(name.toLowerCase()))});
 		} catch (error) {
-			say({id: asked.id, failed: error.name, told: [String(error.message).slice(0, 200)]});
+			say({
+				id: asked.id, failed: error.name, told: [String(error.message).slice(0, 200)],
+				...isOurs(error) && {by: 'adapter'},
+			});
 		}
 	}
 };

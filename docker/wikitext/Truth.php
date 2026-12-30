@@ -113,7 +113,7 @@ class Truth extends Maintenance {
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
     // How many tables JsonConfig keeps.
     private const TABLES = 10;
-    // The messages that the functions of an expansion show, and two for `int:`.
+    // The messages that the functions of an expansion show, and those that cases ask `int:` for.
     private const OF_ITEMS = [
         'wikibase-error-invalid-entity-id', 'wikibase-error-exceeded-entity-access-limit',
         'wikibase-error-exceeded-referenced-entity-id-limit', 'wikibase-error-serialize-error',
@@ -150,7 +150,7 @@ class Truth extends Maintenance {
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
-        'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'edit', 'parentheses',
         'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
         'autocomment-top', 'scribunto-doc-page-name',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',

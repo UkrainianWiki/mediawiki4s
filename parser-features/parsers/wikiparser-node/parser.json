@@ -85,8 +85,14 @@
       "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37"
     },
     {
+      "row": "others",
+      "answer": "partly",
+      "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37",
+      "note": "of the row's tags `charinsert`, `indicator`, `poem` and `templatedata`, and not `categorytree`, `dynamicpagelist`, `hiero`, `inputbox`, `phonos`, `quiz` and `rss`"
+    },
+    {
       "row": "a dump",
-      "answer": "yes",
+      "answer": "partly",
       "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L216-L219",
       "note": "by the separate package lint-wiki-dumps, which looks for errors in pages"
     }

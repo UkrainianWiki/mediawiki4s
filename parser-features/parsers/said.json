@@ -36,6 +36,12 @@
         "url": "https://www.mediawiki.org/w/index.php?oldid=8757164"
       },
       {
+        "row": "Commons",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8719946",
+        "note": "by the extension Translate"
+      },
+      {
         "row": "Wikivoyage",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8753855",
@@ -69,6 +75,12 @@
         "url": "https://www.mediawiki.org/w/index.php?oldid=8699559"
       },
       {
+        "row": "change, add, remove a template's value",
+        "answer": "yes",
+        "url": "https://www.mediawiki.org/w/index.php?oldid=8699559",
+        "note": "the values stand in its HTML (`data-mw`), which it turns back into wikitext"
+      },
+      {
         "row": "the rest stays as it was",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8680118"
@@ -95,7 +107,7 @@
       },
       {
         "row": "a dump",
-        "answer": "yes",
+        "answer": "partly",
         "url": "../dumps/pages/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/pages/PageDumps.scala",
         "note": "a module beside the renderer reads the texts; nothing here joins the two yet"
       },

@@ -697,7 +697,8 @@ def documents():
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
         asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS)
-    glance = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
+    glance = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases),
+                           {row["name"].replace("`", "") for row in expanded})
     group_of = {("call" if row["name"] in of_names else "cases", row["name"].replace("`", "")):
                 f"Expansion: {row['group']}" for row in expanded}
     own_group = {(row["kind"], row["name"]): row["group"] for row in rows}
@@ -720,7 +721,8 @@ def documents():
                                    [expansion.OPENING, *summary.section(*summed),
                                     *expansion.how_to_read(of_a_name),
                                     *expansion.section(expanded, parsers)],
-                                   overview.section(glance, compared_parsers, places),
+                                   [overview.MARKS, overview.groups_table(glance, compared_parsers),
+                                    *overview.section(glance, compared_parsers, places)],
                                    overview.probes_section(asked_probes, compared_parsers)),
         "parser-features.json": one_a_line(told),
     }

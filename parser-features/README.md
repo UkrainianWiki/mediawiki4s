@@ -24,7 +24,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
 | `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
 | `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, and the beginning of the ids of its probes | hand |
-| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call | hand |
+| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `p b`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
 | `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours-probes.jsonl` | ours | `wikitextTools` |
 | `parsers/said.json` | what the documentation of MediaWiki's two parsers and of ours says, for the rows that nobody ran | hand |
@@ -67,9 +67,12 @@ The section "Other parsers" opens with sums in percent, which `summary.py` makes
 
 **The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. A cell comes from a run where there is one, then from what the parser says is not its aim, then from what its documentation says, else it is "unknown":
 
-- A run is of the row's names and probes together: "yes" when all are right, "no" when none is. A name that was not measured, or has nothing right but empty answers, does not count. Without a probe a parser has to have results for half of the row's names, or one name would speak for forty.
+- A run is of the row's names and probes together: "yes" when all are right, "no" when none is, not even in part, else "partly" with how many are right in every case, and how many in some. A name that was not measured, or has nothing right but empty answers, does not count and is told as "not measured". Without a probe a parser has to have results for half of the row's names, or one name would speak for forty.
+- The controls are left out here (`without_controls` in `expansion.py`): that a parser does something else with a call that is written wrongly does not take the name from it. The tables by name count them.
 - The cases of `#invoke` are divided into rows by `groups.tsv`, so the name itself is left out.
-- What is said (`says` in a `parser.json` and in `parsers/said.json`) needs the address where it stands: a file at a commit, or a page's revision. A `note` tells where a "yes" is less than it looks, and stands below the table. A row without an entry stays "unknown".
+- What is said (`says` in a `parser.json` and in `parsers/said.json`: `yes`, `partly` or `no`) needs the address where it stands: a file at a commit, or a page's revision. An address in the source of a program makes it "by its source", since nobody but us says it then. A `note` tells where a "yes" is less than it looks; `remarks` are of rows that were run too, for one lack that stands behind many cells. Both stand below the table. A row without an entry stays "unknown".
+- Above the rows stands a table of the ten groups (`in_short`). A cell has the state that all rows of the group have, else how many names and probes of the rows that were run are right, and how many rows were not run and what is said of them, so that neither looks like a run or like a "no".
+- A row or group of which one parser alone was run says so by itself (`alone`). The last cell of a line of `overview.tsv` is for what else is to be known of the row; it stands beside the names and probes that the row holds.
 - Every name of `names.json` has to be in a row, so a new one stops `make.py` until it is put into `overview.tsv`.
 
 **The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The English Wikipedia (7.3 million pages) took 36 minutes and 3.4 GB of memory

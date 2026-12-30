@@ -292,6 +292,9 @@ class Probes(unittest.TestCase):
                      [self.ANSWERS[0], {**self.ANSWERS[1], "text": "b"}])
         html = {"id": "probe/a-1", "as": "html", "language": "uk", "text": "a", "elements": []}
         self.refused("probe/a-1", [html], [{**html, "classic": "<p>a</p>", "parsoid": ""}])
+        # Its characters may have to be written as codes.
+        less = {**html, "text": "a<b"}
+        self.refused("probe/a-1", [less], [{**less, "classic": "<p>a&lt;b</p>", "parsoid": ""}])
         edit = {**self.CASES[2], "expect": self.CASES[2]["text"]}
         self.refused("probe/edit-1", [*self.CASES[:2], edit], self.ANSWERS)
 
@@ -407,7 +410,10 @@ class Documents(unittest.TestCase):
         heads = "|  | Classic | Parsoid | Ours | Bliki | Sweble | wikiparser-node | wikitextprocessor |"
         glance = page.split("## At a glance")[1].split("## How it was measured")[0]
         told = json.loads(made["parser-features.json"])["overview"]
-        self.assertEqual(glance.count(heads), len({one["group"] for one in told}))
+        groups = list(dict.fromkeys(one["group"] for one in told))
+        first, *opened = glance.split("<details>")
+        self.assertEqual([one.count(heads) for one in (first, *opened)], [1] * (1 + len(groups)))
+        self.assertEqual(re.findall(r"^\| \[([^\]]+)\]\(#group-", first, re.MULTILINE), groups)
         self.assertEqual([one["row"] for one in told], [row.name for row in make.overview.rows()])
         for one in told:
             for state in one["cells"].values():
@@ -419,7 +425,9 @@ class Documents(unittest.TestCase):
         page = make.documents()["parser-features.md"]
         links = set(re.findall(r"\]\((#[^)]+)\)", page))
         self.assertGreater(len(links), 10)
-        self.assertEqual(links - make.columns.anchors(page), set())
+        named = {f"#{name}" for name in re.findall(r'^<a name="([^"]+)"></a>$', page, re.MULTILINE)}
+        self.assertFalse(named & make.columns.anchors(page))
+        self.assertEqual(links - make.columns.anchors(page) - named, set())
 
     def test_the_gaps_stand_by_their_use(self):
         made = make.documents()

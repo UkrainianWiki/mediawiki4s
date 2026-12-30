@@ -14,6 +14,8 @@ COUNTED = ("uk", "en")
 
 YES, PARTLY, NO = "yes", "partly", "no"
 SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
+# A name whose right answers are all empty, 0 or a word like `nil`, which a parser may always say.
+ONLY_NOTHING = "only 0 or nothing"
 
 
 class Refused(Exception):

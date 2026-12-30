@@ -6,7 +6,7 @@ import pathlib
 import re
 
 import overview
-from common import NO, PARTLY, YES, Refused
+from common import PARTLY, YES, Refused
 from shown import DIFFERS, SAME, SAME_TEXT
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -15,19 +15,17 @@ HERE = pathlib.Path(__file__).resolve().parent
 SAID = HERE / "parsers" / "said.json"
 CLASSIC, PARSOID, OURS = "Classic", "Parsoid", "Ours"
 
-# The cases of this name are divided into rows by groups.tsv, and those rows are counted instead.
-DIVIDED = ("call", "invoke")
-
 
 def said():
-    return json.loads(SAID.read_text(encoding="utf-8"))
+    """For each parser what it says, what is not its aim and what we remark of its rows."""
+    return {name: {"remarks": [], **told}
+            for name, told in json.loads(SAID.read_text(encoding="utf-8")).items()}
 
 
 def classic(rows, cases, probes, told):
     """The judge: it has what it was asked for. `rows` are those of the names, `cases` the names of
     groups of cases."""
     names = {(row["kind"], row["name"]): YES for row in rows if row["parsoid"] or row["cases"]}
-    names.pop(DIVIDED, None)
     return {"name": CLASSIC, **told, "names": {**names, **{key: YES for key in cases}},
             "probes": {one["id"]: "same" for one in probes}}
 
@@ -38,7 +36,6 @@ def parsoid(rows, probes, told):
     states = {SAME: YES, SAME_TEXT: YES, DIFFERS: PARTLY}
     names = {(row["kind"], row["name"]): states[row["parsoid"]["state"]]
              for row in rows if row["parsoid"]}
-    names.pop(DIVIDED, None)
     return {"name": PARSOID, **told, "names": names, "probes": {
         one["id"]: "same" if overview.shows(one["classic"], one["parsoid"], one.get("elements", []))
         else "other" for one in probes}}
@@ -51,11 +48,7 @@ def of_expansion(expanded, place, calls):
     for row in expanded:
         name = row["name"].replace("`", "")
         key = ("call" if row["name"] in calls else "cases", name)
-        one = row["states"][place]
-        state = one["state"]
-        if one["same"] and not one["telling"]:
-            state = NO if state == PARTLY else overview.ONLY_NOTHING
-        found.setdefault(key, []).append(state)
+        found.setdefault(key, []).append(row["states"][place]["without_controls"])
     return {key: overview.of_languages(states) for key, states in found.items()}
 
 
@@ -63,7 +56,6 @@ def ours_names(rows, expanded, calls):
     """Ours, by the rules for the others where a name has a row beside theirs, else by our own
     table."""
     names = {(row["kind"], row["name"]): row["state"] for row in rows}
-    names.pop(DIVIDED, None)
     return {**names, **of_expansion(expanded, 0, calls)}
 
 
@@ -109,6 +101,7 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs):
         {"name": OURS, **told["ours"], "names": ours_names(rows, expanded, calls),
          "probes": {**of_probes(ours["cells"]), **of_library(library, answers)}},
         *sorted(({"name": one["name"], "says": one["says"], "not_aim": one["not_aim"],
+                  "remarks": one.get("remarks", []),
                   "names": of_expansion(expanded, place, calls),
                   "probes": of_probes(one["cells"] or {})}
                  for place, one in enumerate(others, 1)), key=lambda one: one["name"].lower())]
@@ -117,4 +110,4 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs):
 def judged(rows, cases):
     """The names of which MediaWiki's answer is known."""
     return ({(row["kind"], row["name"]) for row in rows if row["parsoid"] or row["cases"]}
-            | cases) - {DIVIDED}
+            | cases)

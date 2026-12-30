@@ -38,6 +38,10 @@ SAVED = HERE.parent / "wikitext"
 
 # A parser that does not make what is wanted at all has not run: `cannot`.
 SAME, OTHER, FAILED, SLOW, CANNOT = "same", "other", "failed", "slow", "cannot"
+# The adapter failed and not the parser, of which nothing is known then.
+ADAPTER = "adapter"
+# What `docker run` ends with when it, or the program in the container, could not be started.
+NOT_RUN = (125, 126, 127)
 
 # How many of the last lines that a program wrote beside its answers are kept for a message.
 KEPT = 20
@@ -182,6 +186,8 @@ def answered(program, case, seconds):
         answer = program.hear("id", seconds)
     except EOFError:
         code = program.process.wait()
+        if code in NOT_RUN:
+            raise Broken(f"its container did not run: it ended with {code}") from None
         return {"id": case["id"], "failed": f"died with {code}", "died": True}
     if answer is None:
         return {"id": case["id"], "failed": "slow", "slow": True}
@@ -391,7 +397,7 @@ def state_of(case, answer):
     if answer.get("slow"):
         return SLOW
     if "failed" in answer:
-        return FAILED
+        return ADAPTER if answer.get("by") == ADAPTER else FAILED
     if "cannot" in answer:
         return CANNOT
     right = shows(case["expected"], answer["html"], case["elements"]) \

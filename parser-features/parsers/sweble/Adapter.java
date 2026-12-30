@@ -71,10 +71,25 @@ public final class Adapter {
       } catch (Throwable error) {
         error.printStackTrace();
         Throwable cause = error.getCause() == null ? error : error.getCause();
-        answer.put("failed", cause.toString());
+        failed(answer, error, cause.toString());
       }
       out.println(new Gson().toJson(answer));
     }
+  }
+
+  /** Tells what failed: the parser, or this adapter, when the code that threw is its own. */
+  private static void failed(Map<String, Object> answer, Throwable error, String what) {
+    answer.put("failed", what);
+    if (isOurs(error)) answer.put("by", "adapter");
+  }
+
+  private static boolean isOurs(Throwable error) {
+    Throwable cause = error;
+    while (cause.getCause() != null) cause = cause.getCause();
+    for (StackTraceElement frame : cause.getStackTrace())
+      if (!frame.getClassName().matches("(java|javax|jdk|sun|com\\.google\\.gson)\\..*"))
+        return frame.getClassName().matches("Adapter(\\$.*)?");
+    return false;
   }
 
   private static void answer(

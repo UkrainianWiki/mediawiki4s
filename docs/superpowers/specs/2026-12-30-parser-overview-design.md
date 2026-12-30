@@ -15,6 +15,8 @@ Status: written for the owner's review, 2026-12-30. The groups and the two numbe
 
 **Not:** a score for a parser or a group; speed; anything filled in from memory.
 
+**The groups in one table,** always visible above the rows (added on 2026-12-30, so that the groups can be compared at one look): the state that all rows of a group have, else how many of the names and probes that were run are right, and how many rows were not run. It is no score: a row with many names weighs more. (At first it counted rows; then 31 right names of 33 and none of 33 looked the same.)
+
 ## The rows
 
 | Group | Rows | Whether | How well: official tests |
@@ -41,14 +43,15 @@ The groups, their rows and which names and tests each takes are one file, `parse
 
 ## A cell
 
-**Whether**, one of six:
+**Whether**, one of these:
 
 | | When |
 | --- | --- |
 | **yes** | a probe passes, or every name of the row is "yes" |
-| **partly** | some do |
+| **partly, n of m** | some do: n of the row's m names and probes are right in every case; those right in some are told beside it |
 | **no** | none does |
-| **says yes**, **says no** | the parser's documentation says so and nobody ran it; the cell has the address |
+| **says yes**, **says partly**, **says no** | the parser's documentation says so and nobody ran it; the cell has the address |
+| **yes**, **partly**, **no**, **by its source** | the same, but its authors do not say it: we read it in its code |
 | **not its aim** | its documentation promises no such thing; the address too |
 | **unknown** | none of these. It never reads as "no" |
 

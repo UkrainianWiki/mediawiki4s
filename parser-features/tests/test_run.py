@@ -173,6 +173,20 @@ class Adapters(unittest.TestCase):
         self.assertEqual(self.probe('say(id=case["id"], html="")')[0], "other")
         self.assertEqual(self.probe('say(id=case["id"], failed="Error")')[0], "failed")
 
+    def test_a_failure_of_the_adapter_is_not_the_parsers(self):
+        states, _ = self.asked("""
+            say(id=case["id"], failed="ValueError", by="adapter")
+            """, [case(1, expected="")])
+        self.assertEqual(states, ["adapter"])
+        self.assertEqual(self.probe('say(id=case["id"], failed="Error", by="adapter")')[0],
+                         "adapter")
+
+    def test_a_container_that_does_not_run_ends_the_run(self):
+        # What `docker run` ends with when it, or the program in the container, cannot be started.
+        for code in (125, 126, 127):
+            with self.assertRaisesRegex(run.Broken, str(code)):
+                self.asked(f"os._exit({code})", [case(1)])
+
     def test_one_that_cannot_make_html(self):
         self.assertEqual(self.probe('say(id=case["id"], cannot="html")')[0], "cannot")
 

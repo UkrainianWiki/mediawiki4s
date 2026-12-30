@@ -9,6 +9,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import expansion  # noqa: E402
+import run  # noqa: E402
 from common import Refused  # noqa: E402
 from run import digest, result  # noqa: E402
 
@@ -66,10 +67,31 @@ class Cells(unittest.TestCase):
     def test_what_failed_or_was_slow_is_told(self):
         self.assertEqual(shown(cases(), [SAME, FAILED, SLOW]), "partly 1/3, 1 failed, 1 slow")
 
+    def test_a_case_at_which_the_adapter_failed_does_not_count(self):
+        broken = (run.ADAPTER, "")
+        self.assertEqual(shown(cases(number=4), [SAME] * 3 + [broken]), "yes")
+        self.assertEqual(shown(cases(), [SAME, OTHER, broken]), "not measured")
+
     def test_a_control_counts_only_when_it_is_wrong(self):
         some = [*cases(), case("names/call-lc-9", control=True)]
         self.assertEqual(shown(some, [SAME] * 4), "yes")
         self.assertEqual(shown(some, [SAME] * 3 + [OTHER]), "partly 3/4")
+
+    def test_the_state_without_controls(self):
+        some = [*cases(), case("names/call-lc-9", control=True)]
+        def state(*states):
+            return found(some, states)["without_controls"]
+        self.assertEqual(state(SAME, SAME, SAME, OTHER), "yes")
+        self.assertEqual(state(SAME, SAME, OTHER, OTHER), "partly")
+        self.assertEqual(state(LACKED, OTHER, OTHER, SAME), "no, says so")
+        # Too few are left.
+        few = [*cases(number=2), case("names/call-lc-8", control=True),
+               case("names/call-lc-9", control=True)]
+        self.assertEqual(found(few, [OTHER] * 4)["without_controls"], "not measured")
+        # A parser that always gives nothing is right in all, which tells nothing.
+        empty = cases(expected="")
+        self.assertEqual(found(empty, [SAME] * 3)["without_controls"], "only 0 or nothing")
+        self.assertEqual(found(empty, [SAME, SAME, OTHER])["without_controls"], "no")
 
     def test_controls_alone_say_nothing(self):
         self.assertEqual(shown(cases(control=True), [SAME] * 3), "not measured")
@@ -118,7 +140,9 @@ class Telling(unittest.TestCase):
 
     def test_a_cell_whose_right_answers_all_tell_nothing_is_marked(self):
         some = [*cases(number=1), *(case(f"names/call-lc-{n}", expected="0") for n in (2, 3))]
-        self.assertEqual(shown(some, [OTHER, SAME, SAME]), "partly 2/3, only 0 or nothing")
+        self.assertEqual(shown(some, [OTHER, SAME, SAME]), "no (2/3 right, only 0 or nothing)")
+        self.assertEqual(shown(some, [FAILED, SAME, SAME]),
+                         "no, 1 failed (2/3 right, only 0 or nothing)")
         self.assertEqual(shown(some, [SAME, SAME, SAME]), "yes")
         self.assertEqual(shown(some[1:] * 2, [SAME] * 4), "yes, only 0 or nothing")
         self.assertEqual(shown(some, [OTHER] * 3), "no")
