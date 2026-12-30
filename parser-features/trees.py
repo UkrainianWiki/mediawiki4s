@@ -169,6 +169,8 @@ def expected(line, site=None):
 
 
 def asked():
+    """The cases as they were written. `page` has what stands in the page where the preprocessor
+    alone does not tell it: it finds no heading behind a comment, which a later step does."""
     return lines(ASKED)
 
 
@@ -182,7 +184,7 @@ def cases():
     return Cases(site, [
         {"id": one["id"], "row": one["row"], "sort": one["sort"], "title": "Sample",
          "text": one["text"], "pages": {}, "as": "tree",
-         "expected": expected(by_id[one["id"]], site)} for one in wanted])
+         "expected": one.get("page") or expected(by_id[one["id"]], site)} for one in wanted])
 
 
 # The comparing, the same for every parser.
@@ -283,12 +285,50 @@ def without_blanks(one, text):
     return {**one, "at": [start + found.start(), start + found.end()]} if found else one
 
 
+def is_text(value):
+    return isinstance(value, str)
+
+
+def is_text_or_none(value):
+    return value is None or is_text(value)
+
+
+def is_argument(value):
+    return isinstance(value, dict) and is_text(value.get("name")) and is_text(
+        value.get("value")) and isinstance(value.get("place"), bool)
+
+
+# The fields that an element of each kind has beside its place, and what they may be.
+FIELDS = {
+    "template": {"name": is_text,
+                 "args": lambda some: isinstance(some, list) and all(map(is_argument, some))},
+    "parameter": {"name": is_text, "default": is_text_or_none},
+    "tag": {"name": is_text, "content": is_text_or_none},
+    "heading": {"level": lambda value: type(value) is int, "title": is_text},
+    **{kind: {} for kind in ("comment", "includeonly", "noinclude", "onlyinclude")},
+    **{kind: {"target": is_text} for kind in ("link", "file", "category", "language")},
+}
+
+
+def is_element(one, text):
+    """Whether an adapter gave an element in the form of parsers/README.md, within the text. Some
+    writers of JSON leave out what is null."""
+    if not isinstance(one, dict) or not is_text(one.get("kind")) or one["kind"] not in FIELDS:
+        return False
+    at = one.get("at")
+    return (isinstance(at, list) and [type(place) for place in at] == [int, int]
+            and 0 <= at[0] <= at[1] <= len(text)
+            and all(is_right(one.get(key)) for key, is_right in FIELDS[one["kind"]].items()))
+
+
 def state_of(case, answer, site):
     if "failed" in answer:
         return SLOW if answer.get("slow") else ADAPTER if answer.get("by") == ADAPTER else FAILED
     lacks = answer.get("lacks", [])
     if answer.get("cannot") or ROWS[case["row"]].kind in lacks:
         return CANNOT
+    if not all(is_element(one, case["text"]) for one in answer["tree"]):
+        return ADAPTER
     found = [without_blanks(one, case["text"]) for one in answer["tree"]]
     right = of_row(case["row"], case["expected"], [], site) == \
         of_row(case["row"], found, lacks, site)
@@ -378,13 +418,14 @@ def of_rows(some):
 
 
 def states_of(parser, some):
-    """The state of each row for the first table: right in every case, in some or in none. One that
-    the parser does not tell apart is none."""
+    """The state of each row for the first table: right in every case, in some or in none, or not
+    told apart."""
     found = {}
     for row, mine in of_rows(some).items():
         right = share(mine, parser)
         if right is not None:
-            found[ELEMENT, row] = NO if right in (CANNOT, 0) else YES if right == 1 else PARTLY
+            found[ELEMENT, row] = NOT_TOLD if right == CANNOT else \
+                NO if right == 0 else YES if right == 1 else PARTLY
     return found
 
 
@@ -417,8 +458,11 @@ INTRODUCTION = (
     "any parser was asked, and about half of them are nested, broken or odd ones, which real pages "
     "seldom have: what a parser has right of the usual ones stands in the last table. "
     "mediawiki4s was built to give the trees of this very preprocessor and is tested against it "
-    "with other texts, which the others are not, so its 100 % is what was to be expected. Asked "
-    "were the parsers whose aim is a tree; the others may have one too.")
+    "with other texts, which the others are not, so its shares are what was to be expected.\n\n"
+    "**XOWA, Bliki and wikitextprocessor have trees too, and we did not ask them.** We began with "
+    "the parsers whose main product is a tree. Each of the other three needs an adapter that reads "
+    "its own kinds of nodes, and we have not written these yet. That is our lack and says "
+    "nothing of their trees.")
 
 HOW = "\n".join([
     "- **n %**: of the texts of the row, those in which every element of the kind is as "
@@ -426,6 +470,13 @@ HOW = "\n".join([
     "MediaWiki tells no more. Comments and blanks around names do not count.",
     f"- **{NOT_TOLD}**: the parser gives such links as links of one kind; who uses it has to look "
     "at the name of the page. They are not counted against it among the links to pages.",
+    "- **Where the page has something else than the preprocessor**, the page decides. We looked at "
+    "MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no "
+    "heading, and the page has one (`<!-- a -->== A ==`): it is expected here, and mediawiki4s "
+    "does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the "
+    "page. `{{{}}}` stays, as a parameter without a name.",
+    "- **The text comes back unchanged** is certain in advance for mediawiki4s and wikitextparser, "
+    "which keep the text itself. The others write it anew from their trees.",
     "- The title of a heading is cut out of its line for mediawiki4s, whose tree has the line.",
     "- Tables, lists, bold text and HTML have no row: MediaWiki has no tree of them to compare "
     "with.",

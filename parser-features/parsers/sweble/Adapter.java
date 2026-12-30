@@ -201,7 +201,9 @@ public final class Adapter {
       else super.dispatch(node);
       Map<String, Object> element = element(node);
       if (element == null) return;
-      element.put("at", List.of(start, at()));
+      // The parser writes the closing tag that a page has not: what is open ends with the page.
+      int length = source.codePointCount(0, source.length());
+      element.put("at", List.of(Math.min(start, length), Math.min(at(), length)));
       found.add(element);
     }
 

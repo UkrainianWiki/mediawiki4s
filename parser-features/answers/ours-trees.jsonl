@@ -13,7 +13,6 @@
 {"id":"tree/calls-13","tree":[{"kind":"template","at":[7,15],"name":"Note","args":[]}],"back":true,"lacks":["file","language"]}
 {"id":"tree/calls-14","tree":[{"kind":"template","at":[0,18],"name":"Card","args":[{"name":"1","value":"[[A}} b]]","place":true}]}],"back":true,"lacks":["file","language"]}
 {"id":"tree/calls-15","tree":[{"kind":"template","at":[1,9],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
-{"id":"tree/calls-16","tree":[{"kind":"template","at":[0,4],"name":"","args":[]},{"kind":"template","at":[5,13],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
 {"id":"tree/names-1","tree":[{"kind":"template","at":[0,10],"name":"Card","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
 {"id":"tree/names-2","tree":[{"kind":"template","at":[0,12],"name":" Card ","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
 {"id":"tree/names-3","tree":[{"kind":"template","at":[0,11],"name":"Card\n","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}

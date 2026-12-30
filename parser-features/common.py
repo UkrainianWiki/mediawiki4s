@@ -26,6 +26,11 @@ ONLY_NOTHING = "only 0 or nothing"
 OWN = "mediawiki4s"
 
 
+# What stands between the version of a parser and the key of a variant of it in the name of a result:
+# the parser with a setting of its own changed (variants.py).
+VARIANT = "+"
+
+
 class Refused(Exception):
     """The files do not fit together."""
 

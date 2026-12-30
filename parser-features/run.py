@@ -11,6 +11,9 @@ run.py {parser} --official {suite}    asks one suite alone, and writes no result
 run.py {parser} --trees all      asks it for the trees of texts (trees.py) and writes
                                  results/trees-{parser}.tsv
 run.py {parser} --trees {row}    asks the cases of one row alone, and writes no result
+run.py {parser} … --variant {key}     any of these but the trees with a setting of the parser
+                                 changed, as `variants` of its parser.json has it; the results are
+                                 {parser}-{version}+{key}.tsv
 
 The parser is a folder of parsers/, whose README has the protocol. The answers go to
 $XDG_CACHE_HOME/mediawiki4s/perf/2026-12-30-parser-overview/ (else ~/.cache/...), never here.
@@ -35,7 +38,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import official  # noqa: E402
 import trees  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, Refused, hashed, is_lacked, is_left, lines,
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, hashed, is_lacked, is_left, lines,
     makes_pages, once)
 from overview import shows  # noqa: E402
 
@@ -440,20 +443,38 @@ def is_told_lacked(name, answer):
     return not needed.isdisjoint(answer.get("lacks", []))
 
 
-def adapter_of(folder):
-    """The hash of an adapter, without what parser.json only tells the reader."""
+def variant_of(about, key):
+    """The setting of a parser that its parser.json calls `key`, None for the parser as it comes."""
+    if key is None:
+        return None
+    for one in about.get("variants", []):
+        if one["key"] == key:
+            return one
+    raise Refused(f"{about['name']} has no variant {key}")
+
+
+def version_of(about, variant):
+    """The version as the files of a result are called."""
+    return about["version"] + (f"{VARIANT}{variant['key']}" if variant else "")
+
+
+def adapter_of(folder, key=None):
+    """The hash of an adapter, without what parser.json only tells the reader, and with what is set
+    for the variant `key`."""
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
     files = [(str(path.relative_to(folder)), path.read_text(encoding="utf-8"))
              for path in sorted(folder.rglob("*"))
              if path.is_file() and path.name != "parser.json" and "__pycache__" not in path.parts]
-    return hashed([about["version"], about.get("host"), files])
+    variant = variant_of(about, key)
+    return hashed([about["version"], about.get("host"), files,
+                   *([variant["environment"]] if variant else [])])
 
 
-def head(folder, sets):
+def head(folder, sets, key=None):
     """What a result was made with beside its cases: the wikis, with their messages, clocks and
     items, and the adapter."""
     wiki = hashed([[name, some.site, some.entities] for name, some in sets.items()])
-    return f"# wiki {wiki}, adapter {adapter_of(folder)}"
+    return f"# wiki {wiki}, adapter {adapter_of(folder, key)}"
 
 
 def trees_head(folder):
@@ -461,9 +482,9 @@ def trees_head(folder):
     return f"# wiki {hashed(trees.cases().site)}, adapter {adapter_of(folder)}"
 
 
-def official_head(folder):
+def official_head(folder, key=None):
     """The same of a result of the official tests."""
-    return f"{official.first_line()}, {head(folder, {}).partition(', ')[2]}"
+    return f"{official.first_line()}, {head(folder, {}, key).partition(', ')[2]}"
 
 
 def result(cases, answers, first):
@@ -608,17 +629,18 @@ def official_of(start, wikis, cases, judge, limits, version):
     return ({unknown[0]: states[unknown[0]]} if unknown else states), answers
 
 
-def run_official(folder, about, suite):
+def run_official(folder, about, suite, variant=None):
     """Asks the parser the official tests: all, which makes its result, or a suite."""
     version, judge = about["version"], official.judge_states()
+    called = version_of(about, variant)
     found, wikis = official.asked_of_all(judge), official.wikis()
     if suite != "all":
         found = {suite: found[suite]}
     states = {}
-    with open(cache() / "logs" / f"{folder.name}-{version}-official.log", "wb") as log, \
-            open(cache() / "answers" / f"official-{folder.name}-{version}.{suite}.jsonl", "w",
+    with open(cache() / "logs" / f"{folder.name}-{called}-official.log", "wb") as log, \
+            open(cache() / "answers" / f"official-{folder.name}-{called}.{suite}.jsonl", "w",
                  encoding="utf-8") as file:
-        start = container(built(folder, version, log), log)
+        start = container(built(folder, version, log), log, variant)
         for name, cases in found.items():
             of_suite, answers = official_of(start, wikis, cases, judge, LIMITS, version)
             states.update(of_suite)
@@ -627,8 +649,8 @@ def run_official(folder, about, suite):
                            + "\n")
             print(f"{name}: {official.share(name, judge, states)}", flush=True)
     if suite == "all":
-        (RESULTS / f"official-{folder.name}-{version}.tsv").write_text(
-            official.written(official_head(folder), states), encoding="utf-8")
+        (RESULTS / f"official-{folder.name}-{called}.tsv").write_text(official.written(
+            official_head(folder, variant and variant["key"]), states), encoding="utf-8")
 
 
 def run_trees(folder, about, row):
@@ -660,9 +682,12 @@ def cache():
     return pathlib.Path(root) / "mediawiki4s" / "perf" / "2026-12-30-parser-overview"
 
 
-def container(image, log):
+def container(image, log, variant=None):
     """What starts the parser: no network, no folder of this computer, a disk that it cannot
-    write to, 2 GB of memory, no privileges."""
+    write to, 2 GB of memory, no privileges. A `variant` sets some of its environment."""
+    changed = [part for key, value in (variant or {}).get("environment", {}).items()
+               for part in ("--env", f"{key}={value}")]
+
     def start():
         name = f"parser-features-{uuid.uuid4().hex[:12]}"
 
@@ -673,7 +698,7 @@ def container(image, log):
             "docker", "run", "--rm", "--interactive", "--name", name, "--network", "none",
             "--read-only", "--tmpfs", "/tmp:rw,size=256m,mode=1777", "--memory", "2g",
             "--memory-swap", "2g", "--cpus", "2", "--pids-limit", "256", "--cap-drop", "ALL",
-            "--security-opt", "no-new-privileges", "--user", "65534:65534", image], log, stop)
+            "--security-opt", "no-new-privileges", "--user", "65534:65534", *changed, image], log, stop)
     return start
 
 
@@ -702,7 +727,8 @@ def report(sets, answers):
 def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
     if len(arguments) % 2 == 0 or not asked.keys() <= {
-            "--cases", "--only", "--official", "--trees"}:
+            "--cases", "--only", "--official", "--trees", "--variant"} or \
+            {"--trees", "--variant"} <= asked.keys():
         print(__doc__, file=sys.stderr)
         return 2
     folder = PARSERS / arguments[0]
@@ -710,7 +736,12 @@ def main(arguments):
     if not makes_pages(about) and "--trees" not in asked:
         print(f"run.py: {folder.name} makes trees only: ask it with --trees all", file=sys.stderr)
         return 2
-    version = about["version"]
+    try:
+        variant = variant_of(about, asked.get("--variant"))
+    except Refused as refused:
+        print(f"run.py: {refused}", file=sys.stderr)
+        return 2
+    version, called = about["version"], version_of(about, variant)
     for part in ("logs", "answers"):
         (cache() / part).mkdir(parents=True, exist_ok=True)
     if "--official" in asked or "--trees" in asked:
@@ -718,13 +749,13 @@ def main(arguments):
             if "--trees" in asked:
                 run_trees(folder, about, asked["--trees"])
             else:
-                run_official(folder, about, asked["--official"])
+                run_official(folder, about, asked["--official"], variant)
         except Broken as broken:
             print(f"run.py: {folder.name} is not measured: {broken}", file=sys.stderr)
             return 1
         return 0
     sets = case_sets()
-    first = head(folder, sets)
+    first = head(folder, sets, asked.get("--variant"))
     if "--cases" in asked:
         sets = {asked["--cases"]: sets[asked["--cases"]]}
     if "--only" in asked:
@@ -734,8 +765,8 @@ def main(arguments):
         sets = {name: some for name, some in sets.items() if some.cases}
     answers = {}
     try:
-        with open(cache() / "logs" / f"{folder.name}-{version}.log", "wb") as log:
-            start = container(built(folder, version, log), log)
+        with open(cache() / "logs" / f"{folder.name}-{called}.log", "wb") as log:
+            start = container(built(folder, version, log), log, variant)
             for some in sets.values():
                 site = {"site": some.site, "entities": some.entities}
                 found = answers_of(start, site, some.cases, LIMITS, version)
@@ -751,7 +782,7 @@ def main(arguments):
         return 0
     report(sets, answers)
     part = f".{asked['--cases']}" if "--cases" in asked else ""
-    with open(cache() / "answers" / f"{folder.name}-{version}{part}.jsonl", "w",
+    with open(cache() / "answers" / f"{folder.name}-{called}{part}.jsonl", "w",
               encoding="utf-8") as file:
         for case in cases:
             answer = answers[case["id"]]
@@ -759,7 +790,7 @@ def main(arguments):
                                   ensure_ascii=False) + "\n")
     if not part:
         RESULTS.mkdir(exist_ok=True)
-        (RESULTS / f"{folder.name}-{version}.tsv").write_text(
+        (RESULTS / f"{folder.name}-{called}.tsv").write_text(
             "\n".join(result(cases, answers, first)) + "\n", encoding="utf-8")
     return 0
 

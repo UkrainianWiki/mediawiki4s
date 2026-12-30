@@ -575,6 +575,39 @@ class Question(unittest.TestCase):
                          {"P": "p", "Media:A.jpg": ""})
 
 
+class Variants(unittest.TestCase):
+    ABOUT = {"name": "P", "version": "1", "variants": [
+        {"key": "b", "environment": {"SETTING": "b"}}]}
+
+    def test_a_variant_has_a_head_and_files_of_its_own(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+
+            def heads(about):
+                (folder / "parser.json").write_text(json.dumps(about))
+                return run.head(folder, {}), run.head(folder, {}, "b"), \
+                    run.official_head(folder, "b")
+            usual, other, official_ = heads(self.ABOUT)
+            self.assertNotEqual(usual, other)
+            self.assertEqual(other.split("adapter ")[1], official_.split("adapter ")[1])
+            changed = {**self.ABOUT, "variants": [{"key": "b", "environment": {"SETTING": "c"}}]}
+            self.assertEqual(heads(changed)[0], usual)
+            self.assertNotEqual(heads(changed)[1], other)
+            self.assertEqual(run.head(folder, {}), usual)
+        self.assertEqual(run.version_of(self.ABOUT, run.variant_of(self.ABOUT, "b")), "1+b")
+        self.assertEqual(run.version_of(self.ABOUT, run.variant_of(self.ABOUT, None)), "1")
+        with self.assertRaises(run.Refused):
+            run.variant_of(self.ABOUT, "c")
+
+    def test_its_setting_goes_into_the_container(self):
+        with unittest.mock.patch.object(run, "Program") as program:
+            run.container("image", None, self.ABOUT["variants"][0])()
+            run.container("image", None)()
+        changed, usual = (call.args[0] for call in program.call_args_list)
+        self.assertEqual(changed[-3:], ["--env", "SETTING=b", "image"])
+        self.assertNotIn("--env", usual)
+
+
 class TreesOnly(unittest.TestCase):
     def test_who_makes_trees_only_is_asked_for_nothing_else(self):
         for more in ([], ["--official", "all"], ["--cases", "uk"]):

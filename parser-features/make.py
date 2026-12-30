@@ -22,6 +22,7 @@ import overview  # noqa: E402
 import summary  # noqa: E402
 import trees  # noqa: E402
 import use  # noqa: E402
+import variants  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
     OWN, Refused, cell, code, compared, is_lacked, is_left, lines, makes_pages, once,
@@ -719,6 +720,8 @@ def documents():
     asked_probes = lines(HERE / "cases" / "probes.jsonl")
     of_trees = trees.cases().cases
     with_trees = trees.parsers(OTHER_PARSERS, RESULTS, trees_head)
+    varied = variants.read(OTHER_PARSERS, RESULTS, asked_of_all, official.judge_states(),
+                           lambda folder, key: head(folder, sets, key), official_head)
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
         asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS,
@@ -747,12 +750,12 @@ def documents():
                 for (kind, name), used in count["names"].items()]}
                 for wiki, count in counts.items()},
             "parsers": [{key: value for key, value in parser.items()
-                         if key not in ("cells", "suites", "parts", "files")} for parser in parsers],
+                         if key not in ("cells", "suites", "parts", "files", "variants")} for parser in parsers],
             "official": {parser["name"]: {
                 suite: share if isinstance(share, str) else share._asdict()
                 for suite, share in parser["suites"].items()} for parser in parsers},
             "summary": summary.made(*summed), "expansion": expanded,
-            "trees": trees.made(with_trees, of_trees)}
+            "trees": trees.made(with_trees, of_trees), "variants": variants.as_json(varied)}
     return {
         "parser-features.md": page(rows, of_lua, by_language, about, others, notes, counts,
                                    [expansion.OPENING, *summary.section(*summed),
@@ -765,7 +768,8 @@ def documents():
                                     *overview.official_section(
                                         official.pinned().values(), overview.rows(),
                                         compared_parsers, official.table_of_reasons(),
-                                        official.not_run())],
+                                        official.not_run()),
+                                    *variants.section(varied, parsers, overview.SUITES)],
                                    overview.probes_section(asked_probes, compared_parsers)),
         "parser-features.json": one_a_line(told),
         **overview.pictures(),

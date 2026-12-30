@@ -11,6 +11,9 @@ import wikitextparser
 KINDS = ("includeonly", "noinclude", "onlyinclude")
 # It has one kind of links for these too.
 LACKS = ["category", "file", "language"]
+# Tags whose content is wikitext, and those that a page as it is viewed has as if they were not there.
+HOLDING = ("abschnitt", "indicator", "poem", "ref", "references", "section",
+           "noinclude", "onlyinclude")
 
 
 def element(kind, node, **fields):
@@ -26,8 +29,21 @@ def tag(node):
     return element("tag", node, name=name, content=None if closes_itself else node.contents)
 
 
+def headings(page):
+    """Sections are the one kind that the parser looks for in the text itself alone, so what may hold
+    some is asked too: arguments, defaults, captions, and tags that hold wikitext."""
+    parts = [page, *(arg for one in page.templates for arg in one.arguments), *page.parameters,
+             *page.wikilinks, *(one.parsed_contents for one in page.get_tags()
+                                if one.name.strip().lower() in HOLDING)]
+    found = {one.span[0]: element("heading", one, level=one.level, title=one.title)
+             for part in parts for one in part.get_sections(include_subsections=False)
+             if one.level}
+    return found.values()
+
+
 def tree(page):
-    """The parser has a list of each kind, with what stands in another element too."""
+    """The parser has a list of each kind, with what stands in another element too but for
+    sections."""
     return [
         *(element("template", one, name=one.name, args=[
             {"name": arg.name.strip(), "value": arg.value, "place": arg.positional}
@@ -35,8 +51,7 @@ def tree(page):
         *(element("parameter", one, name=one.name, default=one.default)
           for one in page.parameters),
         *(element("comment", one) for one in page.comments),
-        *(element("heading", one, level=one.level, title=one.title)
-          for one in page.get_sections(include_subsections=False) if one.level),
+        *headings(page),
         *(element("link", one, target=one.target) for one in page.wikilinks),
         *map(tag, page.get_tags())]
 

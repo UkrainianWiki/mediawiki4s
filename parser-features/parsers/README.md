@@ -7,6 +7,7 @@ python3 -I parser-features/run.py {parser}                    # all cases, and t
 python3 -I parser-features/run.py {parser} --cases modules    # one set, no result
 python3 -I parser-features/run.py {parser} --only {id}        # one case, its answer beside MediaWiki's
 python3 -I parser-features/run.py {parser} --trees all        # its trees, and their result
+python3 -I parser-features/run.py {parser} --variant {key}    # all cases with another setting; with --official all the official tests
 ```
 
 ## Rules
@@ -19,7 +20,7 @@ python3 -I parser-features/run.py {parser} --trees all        # its trees, and t
 
 ## `parser.json`
 
-`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it. A row may be one of the first table too (`../overview.tsv`). `says` is what the parser's documentation or source says of a row of that table that nobody ran: the `row`, the `answer` (`yes`, `partly` or `no`) and the address (`url`) of a file at the commit of this version, or of a page's revision; `note` tells where that is less than it looks. A run overrules it. `makes`, `["tree"]`, is of a parser that makes trees and no pages: it is asked for trees only, and stands in that table alone. `remarks` are notes (`note`) on rows (`rows`) that were run too, such as one lack that makes many cells a "no".
+`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it. A row may be one of the first table too (`../overview.tsv`). `says` is what the parser's documentation or source says of a row of that table that nobody ran: the `row`, the `answer` (`yes`, `partly` or `no`) and the address (`url`) of a file at the commit of this version, or of a page's revision; `note` tells where that is less than it looks. A run overrules it. `makes`, `["tree"]`, is of a parser that makes trees and no pages: it is asked for trees only, and stands in that table alone. `remarks` are notes (`note`) on rows (`rows`) that were run too, such as one lack that makes many cells a "no". `variants` are settings of the parser's own that are worth asking beside what it does as it comes, such as another engine for Lua: the `key` for `--variant`, what the page calls both (`usual`, `name`), what a reader has to know (`about`) and the variables of the container that make it (`environment`). Its results, `{parser}-{version}+{key}.tsv` and the same of the official tests, fill no cell: `../variants.py` puts them beside the others.
 
 A rule for all, not of one parser: who lacks `#invoke` lacks `mw.wikibase` too.
 
@@ -73,7 +74,7 @@ A list of what the parser found in the page, in any order, with what stands insi
 | `link`, `file`, `category`, `language` | `target` |
 
 - `back` tells whether the parser, asked to write its tree as text, gives the page back unchanged; null when it cannot write.
-- `lacks` has the kinds that the parser does not tell apart, such as `category` when a category is a link as any other. The row of such a kind is `cannot`, and these links are left out of the row of links. An element that the parser should have and has not is simply not there: an adapter adds nothing of its own.
+- `lacks` has the kinds that the parser does not tell apart, such as `category` when a category is a link as any other. The row of such a kind is `cannot`, and these links are left out of the row of links. An element in another form than this, or with a place outside of the text, fails its case as the adapter's fault (`adapter`). An element that the parser should have and has not is simply not there: an adapter adds nothing of its own.
 - The page is one that is viewed. `noinclude` and `onlyinclude` may come from a second reading of it, as another page gets it, where the parser has one.
 
 The cases are `../cases/trees.jsonl`, and MediaWiki's answers `../answers/trees-1.47.jsonl`; `trees.py` compares them.

@@ -7,6 +7,8 @@ import gplx.Bry_;
 import gplx.Bry_bfr;
 import gplx.Bry_bfr_;
 import gplx.Datetime_now;
+import gplx.Gfo_invk_;
+import gplx.Io_url_;
 import gplx.Keyval;
 import gplx.Keyval_;
 import gplx.String_;
@@ -30,6 +32,7 @@ import gplx.xowa.wikis.domains.Xow_domain_itm_;
 import gplx.xowa.wikis.nss.Xow_ns_case_;
 import gplx.xowa.wikis.nss.Xow_ns_mgr;
 import gplx.xowa.wikis.pages.Xopg_view_mode_;
+import gplx.xowa.xtns.scribunto.Scrib_xtn_mgr;
 import gplx.xowa.xtns.wbases.Wdata_wiki_mgr;
 import gplx.xowa.xtns.wbases.dbs.Wbase_pid_tbl;
 import gplx.xowa.xtns.wbases.dbs.Wbase_qid_tbl;
@@ -65,6 +68,8 @@ public final class Adapter {
   /** The letters behind a link that belong to it, as a wiki's siteinfo writes them. */
   private static final Pattern TRAIL = Pattern.compile("\\(\\[([^\\]]*)\\]\\+\\)");
   private static final int DATA_ID = 486;
+  /** What its user may choose for modules, `lua` or, as it comes, `luaj`. */
+  private static final String ENGINE = System.getenv("ADAPTER_LUA");
 
   public static void main(String[] arguments) throws Exception {
     PrintStream out = new PrintStream(System.out, true, "UTF-8");
@@ -130,6 +135,13 @@ public final class Adapter {
       Xop_mediawiki_mgr parsers = Xop_mediawiki_mgr.New(root + "/");
       Xoae_app app = (Xoae_app) hidden(parsers, "app");
       wiki = made(parsers, app, language + ".wikipedia.org");
+      if (ENGINE != null) {
+        // Its settings would find the program by the kind of the computer.
+        app.Prog_mgr().App_lua().Exe_url_(
+            Io_url_.new_fil_(root + "/bin/linux_64/lua/lua"));
+        Gfo_invk_.Invk_by_val(wiki.Xtn_mgr().Get_or_fail(Scrib_xtn_mgr.XTN_KEY),
+            "xowa.addon.scribunto.engine", ENGINE);
+      }
       Matcher trail = TRAIL.matcher(general.get("linktrail").getAsString());
       if (trail.find())
         trail(trail.group(1).codePoints().toArray());
@@ -187,6 +199,8 @@ public final class Adapter {
         JsonObject namespace = one.getValue().getAsJsonObject();
         all.Add_new(namespace.get("id").getAsInt(), bytes(namespace.get("name").getAsString()),
             Xow_ns_case_.Tid__1st, false);
+        all.Ids_get_or_null(namespace.get("id").getAsInt())
+            .Subpages_enabled_(namespace.get("subpages").getAsBoolean());
         if (namespace.has("canonical"))
           all.Aliases_add(namespace.get("id").getAsInt(),
               namespace.get("canonical").getAsString().replace(' ', '_'));

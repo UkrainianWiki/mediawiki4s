@@ -101,5 +101,17 @@
       "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/pagebanners/Pgbnr_func.java",
       "note": "banners and listings; `<maplink>` and `<mapframe>` give nothing"
     }
+  ],
+  "variants": [
+    {
+      "key": "lua51",
+      "usual": "as it comes",
+      "name": "with its own Lua 5.1",
+      "environment": {
+        "ADAPTER_LUA": "lua",
+        "FAKETIME": "@2026-01-02 03:04:05"
+      },
+      "about": "TODO"
+    }
   ]
 }

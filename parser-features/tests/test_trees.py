@@ -95,7 +95,7 @@ class Expected(unittest.TestCase):
 
 
 def state(row, expected, tree, **more):
-    one = {"id": "tree/a-1", "row": row, "text": "", "expected": expected}
+    one = {"id": "tree/a-1", "row": row, "text": "a" * 99, "expected": expected}
     return trees.state_of(one, {"id": "tree/a-1", "tree": tree, "back": True, **more}, SITE)
 
 
@@ -138,7 +138,7 @@ class Compared(unittest.TestCase):
 
     def test_targets_as_the_wiki_reads_them_and_each_once(self):
         def links(*targets, kind="link"):
-            return [{"kind": kind, "target": target} for target in targets]
+            return [{"kind": kind, "at": [0, 9], "target": target} for target in targets]
         self.assertEqual(state("links", links("A b"), links(" a_b#c", "A b")), "same")
         self.assertEqual(state("links", links("Category:A"), links(":category:a")), "same")
         self.assertEqual(state("files", links("File:A.jpg", kind="file"),
@@ -148,13 +148,28 @@ class Compared(unittest.TestCase):
         self.assertEqual(state("links", links("A"), links("B")), "other")
 
     def test_a_parser_that_does_not_tell_kinds_apart(self):
-        given = [{"kind": "link", "target": target} for target in
+        given = [{"kind": "link", "at": [0, 9], "target": target} for target in
                  ("A", "File:B.jpg", "Category:C", "de:D", ":Category:E")]
         lacks = ["file", "category", "language"]
         expected = [{"kind": "link", "target": "A"}, {"kind": "link", "target": "Category:E"}]
         self.assertEqual(state("links", expected, given, lacks=lacks), "same")
         self.assertEqual(state("links", expected, given), "other")
         self.assertEqual(state("files", [], given, lacks=lacks), "cannot")
+
+    def test_an_element_in_no_form_is_the_adapters_fault(self):
+        good = {"kind": "tag", "at": [0, 9], "name": "ref", "content": None}
+        self.assertEqual(state("tags", [good], [{**good}]), "same")
+        del good["content"]
+        self.assertEqual(state("tags", [good | {"content": None}], [good]), "same")
+        for wrong in (5, None, {}, {**good, "kind": "tags"}, {**good, "kind": []},
+                      {**good, "at": None}, {**good, "at": [1]}, {**good, "at": [5, 4]},
+                      {**good, "at": [0, 100]}, {**good, "at": [-1, 4]}, {**good, "at": [0, "4"]},
+                      {**good, "name": None}, {**good, "content": 5},
+                      {**self.CARD, "args": None}, {**self.CARD, "args": ["a"]},
+                      {**self.CARD, "args": [{"name": 1, "value": "a", "place": True}]},
+                      {"kind": "heading", "at": [0, 9], "level": "2", "title": "A"},
+                      {"kind": "parameter", "at": [0, 9]}, {"kind": "link", "at": [0, 9]}):
+            self.assertEqual(state("tags", [good], [good, wrong]), "adapter", wrong)
 
     def test_failures(self):
         one = {"id": "a", "row": "calls", "expected": []}
@@ -181,6 +196,11 @@ class Results(unittest.TestCase):
 
 
 class Cases(unittest.TestCase):
+    def test_what_the_page_has_goes_before_the_preprocessor(self):
+        by_id = {case["id"]: case for case in trees.cases().cases}
+        self.assertEqual([one["title"] for one in by_id["tree/headings-12"]["expected"]], ["A"])
+        self.assertNotIn("{{}}", {case["text"][:4] for case in by_id.values()})
+
     def test_each_row_has_enough_and_of_each_sort(self):
         by_row = {}
         for one in trees.cases().cases:
@@ -233,7 +253,8 @@ class Page(unittest.TestCase):
             "tags": "adapter"}.get(row, "other")), self.SOME)
         self.assertEqual({row: found.get(("element", row)) for row in (
             "calls", "links", "files", "tags", "names")},
-            {"calls": "yes", "links": "partly", "files": "no", "tags": None, "names": "no"})
+            {"calls": "yes", "links": "partly", "files": "not told apart", "tags": None,
+             "names": "no"})
 
     def test_the_section_has_percentages_and_names_who_makes_trees_only(self):
         about = {"version": "1", "url": "https://example.org", "about": "of 2026",

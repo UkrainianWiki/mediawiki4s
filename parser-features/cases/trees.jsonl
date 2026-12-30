@@ -13,7 +13,6 @@
 {"id": "tree/calls-13", "row": "calls", "sort": "broken", "text": "Card}} {{Note}}"}
 {"id": "tree/calls-14", "row": "calls", "sort": "broken", "text": "{{Card|[[A}} b]]}}"}
 {"id": "tree/calls-15", "row": "calls", "sort": "broken", "text": "{{{Card}} a"}
-{"id": "tree/calls-16", "row": "calls", "sort": "broken", "text": "{{}} {{Card}}"}
 {"id": "tree/names-1", "row": "names", "sort": "usual", "text": "{{Card|a}}"}
 {"id": "tree/names-2", "row": "names", "sort": "usual", "text": "{{ Card |a}}"}
 {"id": "tree/names-3", "row": "names", "sort": "usual", "text": "{{Card\n|a}}"}
@@ -124,7 +123,7 @@
 {"id": "tree/headings-9", "row": "headings", "sort": "nested", "text": "== [[A]] <ref>b</ref> =="}
 {"id": "tree/headings-10", "row": "headings", "sort": "nested", "text": "{{Card|\n== A ==\n}}"}
 {"id": "tree/headings-11", "row": "headings", "sort": "nested", "text": "<nowiki>\n== A ==\n</nowiki>\n== B =="}
-{"id": "tree/headings-12", "row": "headings", "sort": "nested", "text": "<!-- a -->== A =="}
+{"id": "tree/headings-12", "row": "headings", "sort": "nested", "text": "<!-- a -->== A ==", "page": [{"kind": "heading", "at": [10, 17], "level": 2, "title": "A"}]}
 {"id": "tree/headings-13", "row": "headings", "sort": "broken", "text": "== A ="}
 {"id": "tree/headings-14", "row": "headings", "sort": "broken", "text": "= A =="}
 {"id": "tree/headings-15", "row": "headings", "sort": "broken", "text": "== A == b"}

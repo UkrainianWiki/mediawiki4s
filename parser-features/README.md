@@ -21,11 +21,12 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/saved.jsonl` | the pages that the tests of mediawiki4s have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
 | `answers/saved-pages.jsonl` | which pages of mediawiki4s's tests are asked of other parsers, each with its one name, and the answer of mediawiki4s where it is another | `wikitextTools` |
-| `cases/trees.jsonl` | short made-up texts for the table of trees, each for one row (`row`) and usual, one in another or broken (`sort`) | hand |
+| `cases/trees.jsonl` | short made-up texts for the table of trees, each for one row (`row`) and usual, one in another or broken (`sort`); `page` has what stands in the page where the preprocessor alone does not tell it | hand |
 | `answers/trees-1.47.jsonl`, `answers/ours-trees.jsonl` | what MediaWiki's preprocessor and its lists of links have of them, and the trees of mediawiki4s | `scripts/wikitext-truth.sh elements`, `wikitextTools` |
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
 | `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
 | `results/trees-{name}-{version}.tsv` | what became of each text with that parser's tree | `run.py --trees all` |
+| `results/{name}-{version}+{key}.tsv`, `results/official-{name}-{version}+{key}.tsv` | the same as of the parser, with a setting of its own changed (`variants` in its `parser.json`) | `run.py --variant {key}` |
 | `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, the beginning of the ids of its probes, and the official tests that count in the place of both (`suite`) | hand |
 | `official/suites.json` | the official tests: the commit and the SHA-256 of what is downloaded, the files that are run, how many tests each has | hand |
 | `official/site.json`, `official/wikibase-items.json` | the wikis that they are run on, with their pages, files, settings and items, as MediaWiki's own set-up of them has them | hand |

@@ -34,7 +34,7 @@ import tempfile
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import NOT_MEASURED, OWN, UNKNOWN, Refused, lines, once  # noqa: E402
+from common import NOT_MEASURED, OWN, UNKNOWN, VARIANT, Refused, lines, once  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 OFFICIAL = HERE / "official"
@@ -482,7 +482,9 @@ def results(parsers, folder, judge, parts=()):
     of each row by what overview.tsv calls them (`parts`), and of each file of a suite (`files`).
     `parsers` gives for a name the name of its file and the head that it must have; one without a
     file is not measured. A result that is of no parser is refused."""
-    files = {path.name for path in folder.glob("official-*.tsv")} - {f"official-{JUDGE}.tsv"}
+    # Those of a parser with another setting are read by variants.py.
+    files = {path.name for path in folder.glob("official-*.tsv") if VARIANT not in path.name}
+    files.discard(f"official-{JUDGE}.tsv")
     found = {}
     for name, (own, first) in parsers.items():
         file = f"official-{own}.tsv"

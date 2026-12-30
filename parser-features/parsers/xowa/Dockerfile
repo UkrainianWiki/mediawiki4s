@@ -19,6 +19,8 @@ RUN apt-get update \
       faketime=0.9.10-2.1 libfaketime=0.9.10-2.1 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /build/xowa /parser/xowa
+# The Lua 5.1 that comes with it, under the name that it looks for once its installer has run.
+RUN cd /parser/xowa/bin/linux_64/lua && cp lua_install lua && chmod 755 lua
 COPY --from=build /build/gson.jar /parser/
 COPY --from=build /build/native /parser/native
 COPY --from=build /build/classes /parser/classes
