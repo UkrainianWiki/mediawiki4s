@@ -76,6 +76,13 @@ class FieldReaderSpec extends AnyFlatSpec with Matchers:
       withClue(mark)(an[IllegalArgumentException] should be thrownBy FieldReader.decimal(mark))
   }
 
+  it should "refuse every blank as the mark, also those that Java has for none" in {
+    Vector('\u0000', '\u00a0', '\u2007', '\u202f').foreach: mark =>
+      withClue(mark.toInt)(
+        an[IllegalArgumentException] should be thrownBy FieldReader.decimal(mark)
+      )
+  }
+
   it should "not be of any length" in {
     read[BigDecimal]("1" * 1000).map(_.precision) shouldBe Right(1000)
     read[BigDecimal]("1" * 1001) shouldBe Left("too long a number")
@@ -215,6 +222,11 @@ class FieldReaderSpec extends AnyFlatSpec with Matchers:
     )
     errors.message shouldBe
       s"назва: no value\nплоща: not a number: 12,5 or more\nnote: too long: ${"a" * 100}…"
+  }
+
+  they should "keep to that line whatever the name and the reason are" in {
+    FieldError("a\nb", None, "too long,\r\nor too short").message shouldBe
+      "a b: too long, or too short"
   }
 
   they should "not be none" in {

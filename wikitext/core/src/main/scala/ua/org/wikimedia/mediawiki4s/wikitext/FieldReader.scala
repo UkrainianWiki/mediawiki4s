@@ -61,7 +61,7 @@ object FieldReader:
     */
   def decimal(point: Char): FieldReader[BigDecimal] =
     require(
-      !point.isLetterOrDigit && !point.isWhitespace && !Signs.contains(point),
+      !point.isLetterOrDigit && !isAnyBlank(point) && !Signs.contains(point),
       "the mark is a letter, a digit, a sign or a blank"
     )
     val form = s"[$Signs]?[0-9]+(?:${Regex.quote(point.toString)}[0-9]+)?".r
@@ -88,6 +88,10 @@ object FieldReader:
           else if field.exists(_.cell.exists(!_.isTogether)) then Left("a number with markup in it")
           else if digits.length > MostDigits then Left("too long a number")
           else read(digits).toRight("too large a number")
+
+  /** MediaWiki's blanks, Java's and the no-break ones, which are in neither. */
+  private def isAnyBlank(char: Char): Boolean =
+    Blanks.isBlank(char) || char.isWhitespace || char.isSpaceChar
 
   private val Signs = "+-"
   private val Whole = s"[$Signs]?[0-9]+".r
