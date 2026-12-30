@@ -8,7 +8,7 @@ statuses, help layout, suggestions, completion) and `mwx` (package `cli.mwx`), a
 
 - **A tool option** is a `ToolOption` in `Options.scala`, listed in `Options.Tool` (help and completion
   read that list), read by the parser in `CommandLine.scala` and carried in `Options`; its behaviour
-  is in `Run.scala`. A parameter is not an option: parameters are the action's words, read by
+  is in `Run.scala`, or in `Io` and `Main` for one that changes where lines are printed. A parameter is not an option: parameters are the action's words, read by
   `ParamReader` against the recorded docs. Add the option to `CommandLineSpec` and, when it changes
   what is sent or printed, to `RunSpec`.
 - **A hint** after an error code is a line of `Hints.Table`; the explanation of a request's own

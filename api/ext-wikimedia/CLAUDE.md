@@ -18,7 +18,7 @@ On a wiki without the extension each fails with `ModuleUnavailable`, but `SetGlo
 
 - **What a reader may not see:** a hidden account reads as missing (`None`) without `centralauth-suppress`. The server leaves out the abuse log's entries that the reader may not see, and sends others without their filter's id and details.
 - **A refused lock or hide may have been applied in part.** The refusal of `adminLockHide` comes as an HTTP 200 answer with `error`, which the decoder reads first; it carries the state as `stateAfter`. REL1_43 does not roll back, and master does not check its rollback, so the caller reads the account again with `GlobalUserInfo`.
-- **`reason` must be set** for a lock or a hide: without it master fails before anything changes. A state after the call may differ from what was asked, since `""` for `locked` or `hidden` is read as not set.
+- **`reason` must be set** on every call, an unlock too: without it master fails before anything changes. A state after the call may differ from what was asked, since `""` for `locked` or `hidden` is read as not set.
 - **A filter's id is a `FilterRef`**, `Local` or `Global`: the numbers of the two belong to different wikis.
 - **REL1_43** sends `""` for the `revid` of an abuse log entry to a reader who may not see the filter's details; it is read as `None`.
 - **`SiteMatrix` sends its own `smlangprop=site`** whatever the params set, and is continued by the older `query-continue`, which the pager follows for it.

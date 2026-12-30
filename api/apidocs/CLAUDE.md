@@ -14,11 +14,11 @@ It uses core's `ParamsSupport.instant`, which is `private[mediawiki4s]`, as the 
 
 ## Snippets
 
-`Snippet.render` writes a request as one Scala expression over the generated classes, the raw form. With `SnippetOptions.typed` it writes a call of `core`'s typed bindings where there is one (`Snippet.typed`, else a `NotTyped` reason).
+`Snippet.render` writes a request as one Scala expression over the generated classes, the raw form. With `SnippetOptions.typed` it writes a call of `core`'s typed bindings where there is one, else the raw form; `Snippet.typed` gives that call or a `NotTyped` reason.
 
-- **A secret is written as `"<redacted>"`:** the value of a parameter that `ApiRequest.isSecret` names or the docs mark `sensitive`. So do `SnippetOptions.Default` and `SnippetOptions(comments)`; only `WriteExamples` clears `redactSecrets`, for the placeholders of MediaWiki's examples.
-- **The raw form sends what the request sends,** with its post, write and token type. A value that a setter would change stays a pair (`.param(…)`): a title or a user name with `_`, an id with leading zeros.
-- **The typed form may differ only in** the library's own parameters (`Typed.LibraryParams`), what the binding adds by itself, and the order of the prop values. The packs' requests are never typed.
+- **With `redactSecrets` a secret is written as `"<redacted>"`:** the value of a parameter that `ApiRequest.isSecret` names or the docs mark `sensitive`. `SnippetOptions.Default` and `SnippetOptions(comments)` set it, and the longer forms take it from the caller. Only `WriteExamples` clears it, for the placeholders of MediaWiki's examples.
+- **The raw form builds the same request,** with `toRequest`'s post, write and token type, but for a redacted secret, file parts (left out), a name given twice (its last value) and an action that the docs do not know (a plain `ApiRequest` without those flags). A value that a setter would change stays a pair (`.param(…)`): a title or a user name with `_`, an id with leading zeros.
+- **The typed form may differ only in** the library's own parameters (`Typed.LibraryParams`), what the binding adds by itself, the order of the prop values and a redacted secret. The packs' requests are never typed.
 - **`TypedBindings` is kept by hand,** an entry for each typed binding of `core`: its shape, forms, selections, additions, refused parameters, bounds and read rules. A new binding needs its entry.
 
 `TypedBindingsSpec` checks the table against the bindings by reflection, and by running each entry on a recording backend (`BindingRuns`): it adds exactly its declared additions, and a refused parameter or a value out of a bound fails inside `F` before anything is sent.
