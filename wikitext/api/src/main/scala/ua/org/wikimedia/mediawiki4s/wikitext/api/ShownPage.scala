@@ -64,7 +64,8 @@ final private[api] class ShownPage(
     def when(prop: Prop)(told: => (String, Told)) = Option.when(props(prop))(told)
     lazy val categories = ofAll(page)
     def linked = page.links ++ target.filter(isHere).map(titles.pageTitle)
-    def called = (page.used.pages.keySet ++ page.used.missing).toVector.sortBy(_.value)
+    def called =
+      (page.used.pages.keySet ++ page.used.missing ++ page.used.sized).toVector.sortBy(_.value)
     def files = page.files.map(file => underscored(file.value))
     Vector(
       when(Prop.Langlinks)("langlinks" -> Told.Rows(page.languageLinks.map(toLanguage))),

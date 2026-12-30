@@ -16,6 +16,11 @@ enum PageAnswer:
   /** There is no such page. */
   case Missing
 
+  /** The bytes of its text, 0 without one. */
+  def size: Long = this match
+    case Found(text, _) => Escaping.bytes(text)
+    case Missing        => 0L
+
 /** Where the pages come from that an expansion needs: a dump, a database, a wiki or a map. What an
   * implementation throws ends the expansion and passes to its caller. It is asked by the thread
   * that expands, so it must be safe for as many threads as use its [[Expander]].
@@ -47,6 +52,13 @@ trait PageSource:
     * unless a source says otherwise.
     */
   def ids(@unused titles: Vector[PageTitle]): Map[PageTitle, PageId] = Map.empty
+
+  /** How many bytes the text of each of `titles` has, for `{{PAGESIZE:…}}`: 0 for a page that is
+    * not there. One the source does not know about is left out. Unless a source says otherwise, the
+    * pages are asked for with their texts.
+    */
+  def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
+    pages(titles).view.mapValues(_.size).toMap
 
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.

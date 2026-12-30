@@ -15,6 +15,8 @@ import Run.Facts
   *
   * @param page
   *   the page that is expanded, by which `{{/x}}` and `{{PAGENAME}}` go in its templates too
+  * @param text
+  *   the text of that page
   */
 private[expand] final class Run(
     val site: ExpansionSite,
@@ -25,7 +27,8 @@ private[expand] final class Run(
     at: Instant,
     val state: Option[PageState],
     val scripting: Scripting,
-    val purpose: Purpose
+    val purpose: Purpose,
+    text: String
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -52,6 +55,11 @@ private[expand] final class Run(
   /** The numbers of `rules`, with the wiki's own word for what is none. */
   def numbersOf(rules: LanguageRules): Numbers =
     Numbers(rules, notices.own("formatnum-nan"), notice("formatnum-nan"))
+
+  /** The bytes of the page's text, which MediaWiki knows of one that is saved or made into HTML. */
+  lazy val size: Long =
+    val isKnown = purpose == Purpose.Html || state.exists(_ != PageState.Unsaved)
+    if isKnown then Escaping.bytes(text) else 0L
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)

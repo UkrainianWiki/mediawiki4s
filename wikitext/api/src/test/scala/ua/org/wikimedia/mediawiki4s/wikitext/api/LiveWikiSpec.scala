@@ -77,7 +77,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       Map(PageTitle("Template:None") -> PageAnswer.Missing)
     asked.isWhole()
 
-  it should "tell from one answer what a page is, whether it is there and its number" in:
+  it should "tell from one answer what a page is, whether it is there, its number and its size" in:
     val asked = Asked(
       Step.api("action" -> "query", "prop" -> "info", "titles" -> "A|B|File:C.jpg")(
         pages(
@@ -92,9 +92,10 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       names.zip(Vector(LinkedPage.Redirect, LinkedPage.Missing, LinkedPage.Page)).toMap
     asked.live.source.exist(names) shouldBe names.zip(Vector(true, false, false)).toMap
     asked.live.source.ids(names) shouldBe Map(PageTitle("A") -> PageId(101))
+    asked.live.source.sizes(names) shouldBe names.zip(Vector(1L, 0L, 0L)).toMap
     asked.isWhole()
 
-  it should "ask for no page whose text it has whether it is there" in:
+  it should "ask for no page whose text it has whether it is there or how large" in:
     val asked = Asked(
       textsOf("Template:A", "Template:None")(
         page(101, 10, "Template:A", "a"),
@@ -104,6 +105,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     val names = Vector("Template:A", "Template:None").map(PageTitle(_))
     asked.live.source.pages(names): Unit
     asked.live.source.exist(names) shouldBe names.zip(Vector(true, false)).toMap
+    asked.live.source.sizes(names) shouldBe names.zip(Vector(1L, 0L)).toMap
     asked.isWhole()
 
   private val many = Vector.tabulate(101)(number => PageTitle(s"L$number"))

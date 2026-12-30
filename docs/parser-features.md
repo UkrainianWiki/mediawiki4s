@@ -6,9 +6,9 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 102 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| yes | 104 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
 | partly n/m | 22 | n of m answers are |
-| no | 53 | none is |
+| no | 51 | none is |
 | no, says so | 44 | the judge lacks the name, so nothing was compared; we tell that we lack it |
 | not measured | 8 | no judge and we tell nothing, or fewer than 3 cases |
 
@@ -150,7 +150,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
 | `imagemap` | tag | 67% (20,024, crhwiki) | <0.1% (2,881, enwiktionary) | <0.1% (231, dewikisource) | <0.1% (14, enwikivoyage) | 25 | no | `NoTag:imagemap` |
-| `revisionsize` | function or variable | 67% (20,007, crhwiki) | – | – | – | 2 | no | `NoVariable:revisionsize` |
 | `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
 | `קטע` | tag | <0.1% (3, hewiki) | – | 62% (171,641, hewikisource) | – | 2 | no, says so | `NoTag:קטע` |
 | `lst` | function or variable | 1.6% (117,428, enwiki) | <0.1% (6, jawiktionary) | 50% (138,628, hewikisource) | – | 20 | no, says so | `NoFunction:lst` |
@@ -159,7 +158,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
 | `filepath` | function or variable | 39% (276,722, trwiki) | – | – | – | 14 | no | `NoFunction:filepath` |
 | `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
-| `pagesize` | function or variable | 29% (456,270, zhwiki) | 0.3% (1,449, jawiktionary) | – | – | 12 | no | `NoFunction:pagesize` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
 | `formatdate` | function or variable | 0.4% (4,037, fawiki) | 15% (1,537,580, enwiktionary) | <0.1% (6, enwikisource) | <0.1% (1, enwikivoyage) | 18 | no | `NoFunction:formatdate` |
 | `revisionyear` | function or variable | 0.3% (4,642, jawiki) | <0.1% (48, enwiktionary) | 13% (39,338, dewikisource) | <0.1% (6, enwikivoyage) | 14 | no | `NoFunction:revisionyear`, `NoVariable:revisionyear` |
@@ -287,21 +285,21 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | ukwiki | 1,444,946 | `math` 72%, `pagesincategory` 31%, `disambiguation` 6.1%, `timeline` 4.9%, `imagemap` 3.5% |
 | enwiki | 7,272,048 | `shortdesc` 94%, `math` 26%, `disambiguation` 7.1%, `lst` 1.6%, `language` 1.5% |
 | dewiki | 3,168,425 | `disambiguation` 12%, `phonos` 1.2%, `math` 0.8%, `pageid` 0.8%, `imagemap` 0.8% |
-| hewiki | 409,911 | `templatedata` 71%, `pagesize` 10%, `language` 6.5%, `disambiguation` 5.3%, `poem` 4.9% |
+| hewiki | 409,911 | `templatedata` 71%, `language` 6.5%, `disambiguation` 5.3%, `poem` 4.9%, `imagemap` 3.5% |
 | arwiki | 1,341,135 | `math` 88%, `source` 85%, `language` 44%, `score` 3.8%, `disambiguation` 2.5% |
 | fawiki | 1,116,964 | `math` 5.0%, `filepath` 4.4%, `disambiguation` 2.4%, `timeline` 1.8%, `formatdate` 0.4% |
 | jawiki | 1,530,470 | `math` 9.0%, `disambiguation` 6.1%, `filepath` 2.2%, `language` 1.5%, `mw.ext.FlaggedRevs` 0.9% |
-| zhwiki | 1,568,493 | `pagesize` 29%, `math` 20%, `filepath` 7.5%, `disambiguation` 4.5%, `lst` 1.2% |
+| zhwiki | 1,568,493 | `math` 20%, `filepath` 7.5%, `disambiguation` 4.5%, `lst` 1.2%, `phonos` 0.9% |
 | hiwiki | 176,320 | `math` 1.9%, `filepath` 1.8%, `disambiguation` 0.8%, `syntaxhighlight` 0.4%, `templatedata` 0.4% |
 | bnwiki | 193,381 | `filepath` 18%, `math` 6.0%, `disambiguation` 1.4%, `language` 1.3%, `phonos` 0.8% |
 | thwiki | 190,447 | `math` 14%, `disambiguation` 2.7%, `imagemap` 2.4%, `language` 1.4%, `phonos` 0.8% |
-| srwiki | 711,758 | `math` 39%, `pagesize` 27%, `disambiguation` 6.3%, `timeline` 2.4%, `filepath` 1.2% |
+| srwiki | 711,758 | `math` 39%, `disambiguation` 6.3%, `timeline` 2.4%, `filepath` 1.2%, `section` 0.1% |
 | trwiki | 711,859 | `filepath` 39%, `math` 7.3%, `disambiguation` 2.7%, `section` 0.2%, `timeline` 0.2% |
 | kawiki | 202,490 | `disambiguation` 2.8%, `imagemap` 0.8%, `math` 0.4%, `hiero` 0.2%, `chem` 0.2% |
-| crhwiki | 29,977 | `math` 87%, `imagemap` 67%, `revisionsize` 67%, `graph` 5.8%, `disambiguation` 0.2% |
+| crhwiki | 29,977 | `math` 87%, `imagemap` 67%, `graph` 5.8%, `disambiguation` 0.2%, `poem` <0.1% |
 | ukwiktionary | 63,593 | `language` 29%, `mw.ext.TemplateStyles` <0.1%, `imagemap` <0.1%, `syntaxhighlight` <0.1%, `inputbox` <0.1% |
 | plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `math` <0.1%, `inputbox` <0.1%, `pagesincategory` <0.1% |
-| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `pagesize` 0.3% |
+| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `math` <0.1% |
 | dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1%, `imagemap` <0.1%, `language` <0.1% |
 | zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `formatdate` 3.0%, `categorytree` <0.1%, `math` <0.1%, `imagemap` <0.1% |
 | frwiktionary | 7,062,584 | `pagesincategory` 0.3%, `inputbox` <0.1%, `math` <0.1%, `hiero` <0.1%, `disambiguation` <0.1% |
@@ -417,7 +415,7 @@ On the Ukrainian wiki:
 | Addresses and links | 69 | 100 % | 99 % of 78 pages | 86 % | 1 % | 57 % | 14 % | 20 % | not run yet |
 | Titles and namespaces | 182 | 100 % | 100 % of 168 pages | 92 % | 46 % | 66 % | 64 % | 28 % | not run yet |
 | Languages | 388 | 100 % | 100 % of 46 pages | 88 % | 23 % | 43 % | 20 % | 30 % | not run yet |
-| The page and its revision | 25 | 100 % | 93 % of 56 pages | 44 % | 20 % | 20 % | 20 % | 12 % | not run yet |
+| The page and its revision | 25 | 100 % | 93 % of 56 pages | 48 % | 20 % | 20 % | 20 % | 12 % | not run yet |
 | Dates and times | 151 | 100 % | 100 % of 129 pages | 95 % | 38 % | 64 % | 46 % | 19 % | not run yet |
 | The wiki | 21 | 100 % | 100 % of 35 pages | 19 % | 0 % | 19 % | 0 % | 0 % | not run yet |
 | Conditions and calculation | 80 | 100 % | 100 % of 19 pages | 100 % | 46 % | 68 % | 61 % | 46 % | not run yet |
@@ -591,7 +589,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `categorysort` | uk | 3 | no, says so | no, says so | no, says so | no, says so | no |
 | `contentmodel` | uk | 3 | no, says so | no, says so | no, says so | partly 2/3 | no, says so |
 | `pageid` | uk | 3 | no, says so | no | no, says so | partly 2/3, only 0 or nothing | no, says so |
-| `pagesize` | uk | 3 | no, says so | no | no, says so | partly 2/3, only 0 or nothing | partly 1/3 |
+| `pagesize` | uk | 3 | yes | no | no, says so | partly 2/3, only 0 or nothing | partly 1/3 |
 | `protectionexpiry` | uk | 3 | no, says so | no | no, says so | no, says so | no, says so |
 | `protectionlevel` | uk | 3 | no, says so | no | partly 2/3, only 0 or nothing | no, says so | partly 1/3, only 0 or nothing |
 | `revisionday` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 1/3, only 0 or nothing | no, says so |
@@ -599,7 +597,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `revisionid` | uk | 4 | partly 3/4, only 0 or nothing | no | no, says so | yes, only 0 or nothing | no |
 | `revisionmonth` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 2/3, only 0 or nothing | no, says so |
 | `revisionmonth1` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 1/3, only 0 or nothing | no |
-| `revisionsize` | uk | 5 | no, says so | no, says so | no, says so | yes, only 0 or nothing | no |
+| `revisionsize` | uk | 5 | yes, only 0 or nothing | no, says so | no, says so | yes, only 0 or nothing | no |
 | `revisiontimestamp` | uk | 3 | no, says so | no | no, says so | partly 2/3, only 0 or nothing | no, says so |
 | `revisionuser` | uk | 3 | no, says so | yes, only 0 or nothing | no, says so | yes, only 0 or nothing | no |
 | `revisionyear` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 2/3, only 0 or nothing | no, says so |
@@ -944,7 +942,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 | `defaultsort` | 33 | >99.9% (10,486,159, enwiktionary) | judge | differs 1/3 | yes |
 | `displaytitle` | 33 | >99.9% (10,483,094, enwiktionary) | judge | same | yes |
 | `pageid` | 33 | 0.8% (24,124, dewiki) | judge | same | no |
-| `pagesize` | 33 | 29% (456,270, zhwiki) | judge | same | no |
+| `pagesize` | 33 | 29% (456,270, zhwiki) | judge | same | yes |
 | `pendingchangelevel` | 4 | <0.1% (60, hiwiki) | lacks it | lacks it | no, says so |
 | `protectionexpiry` | 33 | 0.9% (13,932, jawiki) | judge | same | no |
 | `protectionlevel` | 33 | 90% (356,062, ukwikisource) | judge | same | no |
@@ -953,7 +951,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 | `revisionid` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 3/4 |
 | `revisionmonth` | 33 | 13% (39,333, dewikisource) | judge | same | no |
 | `revisionmonth1` | 33 | <0.1% (5, dewikisource) | judge | same | no |
-| `revisionsize` | 33 | 67% (20,007, crhwiki) | judge | differs 3/5 | no |
+| `revisionsize` | 33 | 67% (20,007, crhwiki) | judge | differs 3/5 | yes |
 | `revisiontimestamp` | 33 | 0.8% (3,370, hewiki) | judge | same | no |
 | `revisionuser` | 33 | 0.2% (308, bnwiki) | judge | same | no |
 | `revisionyear` | 33 | 13% (39,338, dewikisource) | judge | same | no |

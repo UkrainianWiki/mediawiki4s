@@ -97,7 +97,10 @@ final class LiveWiki private (
       val told = texts.here(titles).view.mapValues(_ != PageAnswer.Missing).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
-      states(titles).collect { case (title, State(_, Some(id))) => title -> id }
+      states(titles).collect { case (title, State(_, Some(id), _)) => title -> id }
+    override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
+      val told = texts.here(titles).view.mapValues(_.size).toMap
+      told ++ states(titles.filterNot(told.contains)).view.mapValues(_.size)
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
     override def linkedFrom(
@@ -215,8 +218,8 @@ object LiveWiki:
   private val MainSlot = "main"
   private val TextFields = Revisions.ids ++ Revisions.slots
 
-  /** What a page is to a link, and its number when it is there. */
-  final private case class State(shown: LinkedPage, id: Option[PageId])
+  /** What a page is to a link, its number when it is there, and the bytes of its text. */
+  final private case class State(shown: LinkedPage, id: Option[PageId], size: Long)
 
   /** The most requests by names for which the links of a page are not asked for together. */
   private val FewRequests = 2
@@ -227,9 +230,9 @@ object LiveWiki:
     batch.pages.collect {
       case PageResult.Found(id, _, title, page, _) =>
         val shown = if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page
-        title -> State(shown, Some(id))
-      case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None)
-      case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None)
+        title -> State(shown, Some(id), page.info.length.toLong)
+      case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None, 0L)
+      case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None, 0L)
     }.toMap
 
   /** What `generator` gives of `pages`. */

@@ -87,6 +87,15 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
   start of a line hands that down to a call that its own text begins with: MediaWiki does so with `$wgUseParsoidParser`, which is on by default since 1.47. A
   wiki that turns it off gives one empty line more there.
 
+## Sizes (`{{PAGESIZE:}}`, `{{REVISIONSIZE}}`)
+
+- **`PageSource.sizes` tells them**, in bytes of UTF-8. Unless a source says otherwise, it asks for the pages' texts. A page that the expansion has read already is not asked for again. One that the
+  source does not know about leaves the call as it is written, with the problem `PageNotKnown`.
+- **Each page costs one of the page's expensive questions, once**, a special page too. Past the limit the size is 0, as in MediaWiki, with the problem `OverLimit("expensive")`.
+- **`Used.sized` has the pages asked about**, since MediaWiki counts them among the page's templates.
+- **`{{REVISIONSIZE}}` is the size of the text given**, when that is saved or made into HTML, and 0 in a text that is only expanded, as `action=expandtemplates` has it. Of a saved redirect that is
+  made into HTML it lacks the line of the redirect, which our API takes off first.
+
 ## Coordinates (`{{#coordinates:}}`)
 
 - **They are as the extension GeoData makes them** on the branch REL1_47, for a wiki that has the function. `Expansion.coordinates` has them, the primary ones first; the text has only the
