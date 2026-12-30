@@ -233,8 +233,11 @@ private[lua] final class Host(
 
   // What the files ask of the host
 
+  /** The library of styles is no file that is found by its name: it puts itself where `require`
+    * looks first, when the wiki has it.
+    */
   private def loadPackage(name: String): Value =
-    LuaFiles.required(name) match
+    LuaFiles.required(name).filter(_ => name != LuaFiles.Styles) match
       case Some(chunk) => machine.load(chunk, machine.globals)
       case None        =>
         if name.startsWith("mw.") && isElsewhere(name.stripPrefix("mw.")) then refuse(name)

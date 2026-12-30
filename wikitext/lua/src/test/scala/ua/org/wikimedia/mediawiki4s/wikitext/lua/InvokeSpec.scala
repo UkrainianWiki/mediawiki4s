@@ -97,15 +97,25 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not be there on a wiki without the tag" in {
-    val module = f("return tostring(mw.ext.TemplateStyles)")
     val syntax = saved.site.syntax
     val words = syntax.words.copy(extensionTags = syntax.words.extensionTags - "templatestyles")
     val without = saved.site.copy(syntax = WikiSyntax.of(syntax.titles, words))
-    kinds(
-      Expander(without, source(Map("M" -> module)), Limits.Default, LuaModules())
-        .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
-    ) shouldBe Vector(Kind.NoLuaLibrary("mw.ext.TemplateStyles"))
-    expand("{{#invoke:M|f}}", module, without = Set("mw.ext")).text shouldBe "nil"
+    val asked = f("return tostring(mw.ext.TemplateStyles)")
+    val required = f("return tostring(select(2, pcall(require, 'mw.ext.TemplateStyles')))")
+    for module <- Vector(asked, required) do
+      kinds(
+        Expander(without, source(Map("M" -> module)), Limits.Default, LuaModules())
+          .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      ) shouldBe Vector(Kind.NoLuaLibrary("mw.ext.TemplateStyles"))
+    for library <- Vector("mw.ext", "mw.ext.TemplateStyles") do
+      expand("{{#invoke:M|f}}", asked, without = Set(library)).text shouldBe "nil"
+      expand("{{#invoke:M|f}}", required, without = Set(library)).text should
+        include("module 'mw.ext.TemplateStyles' not found")
+  }
+
+  it should "be the same one by its name" in {
+    val module = f("return tostring(require('mw.ext.TemplateStyles') == mw.ext.TemplateStyles)")
+    expand("{{#invoke:M|f}}", module).text shouldBe "true"
   }
 
   "Numbers of a language" should "not be written as the page's language has them" in {
