@@ -153,6 +153,7 @@ object TagsOfPageSpec:
         def read(tag: Tag, place: TagPlace): Boolean =
           tags :+= WeakReference(tag)
           inner.read(tag, place)
+        def nowiki(tag: Tag): Option[String] = None
         def undo(): () => Unit = inner.undo()
         def ended(): Unit =
           System.gc()
@@ -166,6 +167,7 @@ object TagsOfPageSpec:
     def read(tag: Tag, place: TagPlace): Boolean =
       if tag.name == "ref" then texts :+= text(place, tag.content.getOrElse(""))
       false
+    def nowiki(tag: Tag): Option[String] = None
     def undo(): () => Unit = () => ()
     def ended(): Unit = ()
 
@@ -193,6 +195,7 @@ object TagsOfPageSpec:
         else if readsList then list()
         isVolatile
 
+      def nowiki(tag: Tag): Option[String] = None
       def undo(): () => Unit =
         val before = waiting
         () => waiting = before

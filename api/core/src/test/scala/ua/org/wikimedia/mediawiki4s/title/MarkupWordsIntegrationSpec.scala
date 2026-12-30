@@ -5,7 +5,9 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.modules.ExpandTemplates
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 
-/** Asks two wikis whether the list of the functions that take no `#` still holds. */
+/** Asks two wikis whether the lists of the functions with a `#` and of those without still hold:
+  * one that stands in neither has a word that calls it and fails.
+  */
 class MarkupWordsIntegrationSpec extends AnyFlatSpec with Matchers:
 
   private val Between = "@@"

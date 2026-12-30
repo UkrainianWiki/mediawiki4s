@@ -6,10 +6,14 @@
 #   jsonconfig  tables of Commons, for modules
 #   kartographer  maps, <mapframe> and <maplink>
 #   geodata     coordinates, {{#coordinates:}}
+#   geocrumbs, insider, relatedarticles, wikidatapagebanner, pageassessments
+#               functions that a page calls and that write nothing in it, as {{#isin:}}
+#   disambiguator  a switch of an extension, __DISAMBIG__
 #   wikibase    what pages take from Wikidata; it needs libraries too: scripts/wikibase-source.sh
 # The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
-# first three, Kartographer only for cases with maps, GeoData only for those with coordinates, and
-# Wikibase only in its mode `wikidata`. To take another commit, change COMMIT and SHA256
+# first three, Kartographer only for cases with maps, GeoData only for those with coordinates,
+# the six after it only for those with silent functions, and Wikibase for these and in its mode
+# `wikidata`. To take another commit, change COMMIT and SHA256
 # (of Wikibase, its lock file too: scripts/wikibase-source.sh lock).
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
 set -euo pipefail
@@ -41,6 +45,36 @@ case "$NAME" in
     COMMIT=f25cffb0661892a25a64a6ce0fca5c8f887a6a16
     SHA256=f9993ca3e6a6848d5f407998c7651d7966367cbcea9ea5a277d5259d84decc88
     ;;
+  geocrumbs)
+    REPOSITORY=mediawiki-extensions-GeoCrumbs
+    COMMIT=98dd9861135ad56760d784e46ec315bce13368a2
+    SHA256=386754e36dc5e02dbe7226344d14d0d4e0bdbb922ec545c5bb0545505dca24e3
+    ;;
+  insider)
+    REPOSITORY=mediawiki-extensions-Insider
+    COMMIT=037108457e0aa9ef390fdd635b14cae5c1e42cd1
+    SHA256=d419e8cf785f7efd1ba5f88808b84874bdf1bd028274fd94a4d18df1b31918bb
+    ;;
+  relatedarticles)
+    REPOSITORY=mediawiki-extensions-RelatedArticles
+    COMMIT=a559afcf946070115f0281bcccb3077a601c8577
+    SHA256=2e6cdbe4f355531b8311685a058922f5f10c2d620a2cb096cda5446a8265ce04
+    ;;
+  wikidatapagebanner)
+    REPOSITORY=mediawiki-extensions-WikidataPageBanner
+    COMMIT=96cb88f34c52eb63fc4bcc9611eb73ecba249414
+    SHA256=c54ffac8930dd3c3de2b15786724af5c8d1cb744387cf6420da5663f5547041c
+    ;;
+  pageassessments)
+    REPOSITORY=mediawiki-extensions-PageAssessments
+    COMMIT=ab5421edffb9762c92656a5b02f2c9010732daf6
+    SHA256=474303ba22a4544a1da3bd246af0d8dff7a7aca0746841031f508ce9546c13d4
+    ;;
+  disambiguator)
+    REPOSITORY=mediawiki-extensions-Disambiguator
+    COMMIT=b5b25b1611be34238906ff085206f17e2c97fd07
+    SHA256=cdd4f861eb0a7b45b0652ce9674048adc3bc9c8d0a3111814f4d46ae7664ad1f
+    ;;
   wikibase)
     REPOSITORY=mediawiki-extensions-Wikibase
     COMMIT=551f71f0ea5a44eb83663fe24cb13761ca9db330
@@ -49,7 +83,7 @@ case "$NAME" in
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|wikibase" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|wikibase" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"

@@ -134,6 +134,24 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     kinds(rendered("[[MediaWiki:abc]]", source, known)) shouldBe empty
   }
 
+  it should "be blue or red as the source tells, which is asked once about all" in {
+    val names = Vector("Abc", "Def", "Def/de", "Page")
+    val shown = names.map(name => s"MediaWiki:$name" -> LinkedPage.Missing).toMap +
+      ("MediaWiki:Page" -> LinkedPage.Page)
+    val questions = mutable.ArrayBuffer.empty[Vector[String]]
+    val source = new Knowing(shown):
+      override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+        questions += keys
+        keys.map(_ -> MessageAnswer.Missing).toMap + ("abc" -> MessageAnswer.Found("a"))
+    def red(name: String): Boolean =
+      rendered(s"[[MediaWiki:$name]]", source).html.contains("redlink")
+    names.filter(red) shouldBe Vector("Def")
+    questions.clear()
+    val page = rendered(names.map(name => s"[[MediaWiki:$name]]").mkString, source)
+    kinds(page) shouldBe Vector(MessageNotKnown("def/de"))
+    questions.toVector shouldBe Vector(Vector("abc", "def", "def/de"))
+  }
+
   "A file" should "be shown as it is written, be read no further, and be a problem" in {
     val page = rendered("a [[Файл:b.jpg|thumb|''c'' <b>d</b> [[E]] <nowiki>''f''</nowiki>]]ґ")
     page.html shouldBe "<p>a <span class=\"mw4s-unsupported\">[[Файл:b.jpg|thumb|''c'' " +

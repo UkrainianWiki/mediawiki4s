@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.files
 
+import scala.collection.mutable
 import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -78,6 +79,23 @@ class ImageMapsSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind) shouldBe
       Vector(Problem.Kind.NoFile(FileName("Example.jpg")))
     page.problems.map(_.call.in(text)) shouldBe Vector(text)
+  }
+
+  "The message for a file that is not there" should "be no question and no problem of a map" in {
+    val text = map("rect 0 0 9 9 [[Є]]")
+    val known = source(text)
+    val asked = mutable.ArrayBuffer.empty[String]
+    val counting = new PageSource:
+      export known.{exist, pages}
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] = known.files(names)
+      override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
+        known.linked(titles)
+      override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+        asked ++= keys
+        Map.empty
+    val without = wiki.site.copy(messages = wiki.site.messages - "imagemap_invalid_image")
+    render(counting, text, Limits.Default, without).problems shouldBe empty
+    asked shouldBe empty
   }
 
   "Image maps" should "not be held without a bound" in {

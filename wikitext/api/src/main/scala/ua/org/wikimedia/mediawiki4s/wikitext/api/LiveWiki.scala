@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, Instant, ZoneId}
 
 import scala.concurrent.duration.DurationInt
@@ -18,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, St
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{Wikidata, WikidataSettings}
-import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
+import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
 
 /** A wiki that is asked through its API while pages are rendered, with the settings of Wikimedia's
   * wikis for footnotes, styles and maps.
@@ -45,7 +46,7 @@ final class LiveWiki private (
     ExpansionSite(
       info.general,
       WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords),
-      messages(),
+      usualMessages.collect { case (key, MessageAnswer.Found(text)) => key -> text },
       ZoneId.of(info.general.timezone),
       Some(info.interwikiMap),
       Some(wiki.site.specialPages),
@@ -80,21 +81,26 @@ final class LiveWiki private (
       modules.having(Wikidata(entities, WikidataSettings.wikimedia(info.general.wikiid)))
     else modules.without(Set(WikibaseLibrary))
 
-  private def messages(): Map[String, String] =
-    val found = for
-      keys <- WikitextApi.MessageKeys.grouped(MessagesAtOnce)
-      asked = QueryParams().meta("allmessages").toParams ++
-        AllMessagesParams().messages(keys*).toParams
-      message <- wiki.request(QueryParams.meta.request(asked)).body("query")("allmessages").arr
-      text <- message.obj.get("content")
-    yield message("name").str -> text.str
-    found.toMap
+  /** Those that errors, links and footnotes show, which nearly every page may need. */
+  private lazy val usualMessages: Map[String, MessageAnswer] = toldOf(WikitextApi.MessageKeys)
 
-  private val texts = Kept[PageTitle, PageAnswer](clock)(textsOf(wiki, _))
+  private def toldOf(keys: Vector[String]): Map[String, MessageAnswer] =
+    val told = for
+      some <- keys.grouped(MessagesAtOnce)
+      asked = QueryParams().meta("allmessages").toParams ++
+        AllMessagesParams().messages(some*).toParams
+      message <- wiki.request(QueryParams.meta.request(asked)).body("query")("allmessages").arr
+      text = message.obj.get("content").map(text => MessageAnswer.Found(text.str))
+      answer <- text.orElse(message.obj.get("missing").map(_ => MessageAnswer.Missing))
+    yield message("name").str -> answer
+    told.toMap
+
+  private val texts = Kept[PageTitle, Option[SavedPage]](clock)(savedOf(wiki, _))
   private val tables = Kept[TitleText, PageAnswer](clock): titles =>
     val pages = titles.map(title => PageTitle(s"$Data:$title") -> title).toMap
-    val found = textsOf(commons, pages.keys.toVector)
+    val found = answers(savedOf(commons, pages.keys.toVector))
     pages.flatMap((page, title) => found.get(page).map(title -> _))
+  private val messages = Kept[String, MessageAnswer](clock)(toldOf)
   private val states = Kept[PageTitle, State](clock)(statesOf)
   private lazy val drawn =
     for
@@ -113,14 +119,17 @@ final class LiveWiki private (
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
 
   val source: PageSource = new PageSource:
-    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = texts(titles)
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+      answers(texts(titles))
     def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
-      val told = texts.here(titles).view.mapValues(_ != PageAnswer.Missing).toMap
+      val told = texts.here(titles).view.mapValues(_.isDefined).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
       states(titles).collect { case (title, State(_, Some(id), _)) => title -> id }
+    override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
+      texts(titles).collect { case (title, Some(page)) => title -> page.model }
     override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
-      val told = texts.here(titles).view.mapValues(_.size).toMap
+      val told = answers(texts.here(titles)).view.mapValues(_.size).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.size)
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
@@ -136,6 +145,19 @@ final class LiveWiki private (
     override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] = tables(titles)
     override def timelines(asked: Vector[TimelineAsked]): Map[String, TimelineFile] =
       drawn.fold(Map.empty)(_(asked))
+    override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+      val (absent, left) = keys.filter(mayBeAsked).partition(isAbsent)
+      val told =
+        try LiveWiki.this.messages(left)
+        catch case _: ApiError => Map.empty
+      told ++ absent.map(_ -> MessageAnswer.Missing)
+
+  /** Whether the wiki is known not to have the message `key` without asking for it again: it said
+    * so of a usual one, and no message has a longer name than a page may have.
+    */
+  private def isAbsent(key: String): Boolean =
+    key.getBytes(UTF_8).length > LongestTitle || WikitextApi.MessageKeys.contains(key) &&
+      usualMessages.get(key).contains(MessageAnswer.Missing)
 
   def saved(page: PageAsked): Option[SavedPage] = page match
     case PageAsked.Title(title)       => newest(wiki.query.titles(Vector(title)))
@@ -158,7 +180,7 @@ final class LiveWiki private (
   private def newest(asked: Asked): Option[SavedPage] =
     val found = savedPages(asked)
     // A module that reads the page finds the same text.
-    texts.keep(answers(found))
+    texts.keep(found.toMap)
     found.collectFirst { case (_, Some(page)) => page }
 
   /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
@@ -175,14 +197,14 @@ final class LiveWiki private (
       if texts.lacks(called).nonEmpty then keepTemplatesOf(Vector(page))
       val left = texts.lacks(called)
       if left.nonEmpty then
-        val found = texts(left).collect { case (title, _: PageAnswer.Found) => title }.toVector
+        val found = texts(left).collect { case (title, Some(_)) => title }.toVector
         if found.nonEmpty then keepTemplatesOf(found)
 
   private def keepTemplatesOf(pages: Vector[PageTitle]): Unit =
     pages
       .grouped(wiki.multiValueLimit)
       .foreach(some =>
-        texts.keep(answers(savedPages(wiki.query.generator(OfPages(Templates.generator(), some)))))
+        texts.keep(savedPages(wiki.query.generator(OfPages(Templates.generator(), some))).toMap)
       )
 
   /** What the pages are that the saved `page` has links to: the wiki gives ten times as many of
@@ -272,6 +294,12 @@ object LiveWiki:
   /** The most messages that a request without a login may ask for. */
   private val MessagesAtOnce = 50
 
+  /** The most bytes of a page's title without its namespace. */
+  private val LongestTitle = 255
+
+  /** A `*` asks for all messages of the wiki, and U+001F stands between two keys. */
+  private def mayBeAsked(key: String): Boolean = key != "*" && !key.contains('\u001f')
+
   private val Data = "Data"
   private val MainSlot = "main"
   private val TextFields = Revisions.ids ++ Revisions.slots
@@ -335,10 +363,12 @@ object LiveWiki:
       model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
     yield SavedPage(id, revision.revid, title, model, text)
 
-  private def answers(pages: Vector[(PageTitle, Option[SavedPage])]): Map[PageTitle, PageAnswer] =
-    pages.toMap.view
+  private def answers(pages: Map[PageTitle, Option[SavedPage]]): Map[PageTitle, PageAnswer] =
+    pages.view
       .mapValues(_.fold(PageAnswer.Missing)(one => PageAnswer.Found(one.text, Some(one.revision))))
       .toMap
 
-  private def textsOf(wiki: Wiki[Identity], titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
-    answers(savedPages(wiki.query.titles(titles)))
+  private def savedOf(
+      wiki: Wiki[Identity],
+      titles: Vector[PageTitle]
+  ): Map[PageTitle, Option[SavedPage]] = savedPages(wiki.query.titles(titles)).toMap

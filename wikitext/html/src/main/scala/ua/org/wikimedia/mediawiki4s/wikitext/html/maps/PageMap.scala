@@ -14,6 +14,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
   *   the words in place of the picture of a map
   * @param isNowhere
   *   whether a link has neither a place nor words
+  * @param colour
+  *   the one of a link, `#` and its digits
   */
 final private[html] class PageMap(
     val arguments: MapArguments,
@@ -21,5 +23,9 @@ final private[html] class PageMap(
     val words: Part,
     val titles: Vector[Passage],
     val alt: String,
-    val isNowhere: Boolean
-)
+    val isNowhere: Boolean,
+    val colour: Option[String]
+):
+
+  /** Whether it has data that no other map can show by a name. */
+  def isPrivate: Boolean = data.items.nonEmpty && arguments.group.isEmpty
