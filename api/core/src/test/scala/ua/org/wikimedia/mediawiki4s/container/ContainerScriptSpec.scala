@@ -59,7 +59,7 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
 
   private def golden(command: String): String =
     Files.readString(
-      RepositoryRoot.find().resolve(s"core/src/test/resources/container/$command.trace")
+      RepositoryRoot.find().resolve(s"api/core/src/test/resources/container/$command.trace")
     )
 
   "mediawiki-container.sh without options" should "trace the golden commands" in {

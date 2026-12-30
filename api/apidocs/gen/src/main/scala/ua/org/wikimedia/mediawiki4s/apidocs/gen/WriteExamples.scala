@@ -36,11 +36,12 @@ object WriteExamples:
   val Package: String = s"${classOf[ApiDocs].getPackageName}.generated"
 
   /** Where the files go, from the repository root. */
-  val Directory: Path = Path.of("apidocs", "src", "test", "scala").resolve(packagePath(Package))
+  val Directory: Path =
+    Path.of("api", "apidocs", "src", "test", "scala").resolve(packagePath(Package))
 
   /** Where a set's docs resource is, from the repository root. */
   private def resource(set: String): String =
-    s"apidocs/src/main/resources/${packagePath(classOf[ApiDocs].getPackageName)}/$set/docs.json"
+    s"api/apidocs/src/main/resources/${packagePath(classOf[ApiDocs].getPackageName)}/$set/docs.json"
 
   private def packagePath(pkg: String): String = pkg.replace('.', '/')
 

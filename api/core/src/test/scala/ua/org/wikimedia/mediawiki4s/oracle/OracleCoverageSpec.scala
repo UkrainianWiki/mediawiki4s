@@ -491,7 +491,7 @@ object OracleCoverageSpec:
   private val Selected = "selected"
 
   private lazy val files = BindingStyle.bindingFiles(
-    BindingStyle.sourceDir("core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
+    BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
   )
   private lazy val tiers = BindingStyle.statedTiers(files)
 

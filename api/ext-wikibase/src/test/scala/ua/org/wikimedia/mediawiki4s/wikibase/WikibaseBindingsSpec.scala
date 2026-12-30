@@ -417,7 +417,10 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
   // The binding style, as BindingStyleSpec checks it for core
 
   private val files: Vector[Path] = BindingStyle.bindingFiles(
-    BindingStyle.sourceDir("ext-wikibase", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase")
+    BindingStyle.sourceDir(
+      "api/ext-wikibase",
+      "src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase"
+    )
   )
 
   private val objects: Vector[Class[?]] =

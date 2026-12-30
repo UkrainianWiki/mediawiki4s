@@ -894,7 +894,10 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     * generated class.
     */
   private val files: Vector[Path] = BindingStyle.bindingFiles(
-    BindingStyle.sourceDir("ext-wikimedia", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia")
+    BindingStyle.sourceDir(
+      "api/ext-wikimedia",
+      "src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia"
+    )
   )
 
   private val objects: Vector[Class[?]] =

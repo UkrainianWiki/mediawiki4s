@@ -27,7 +27,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   /** The binding files: the files directly in `modules/` that export a generated class. */
   private lazy val bindingFiles: Vector[Path] =
     BindingStyle.bindingFiles(
-      BindingStyle.sourceDir("core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
+      BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
     )
 
   /** The tier each binding states: a selection of fields, or a fixed row or model. */

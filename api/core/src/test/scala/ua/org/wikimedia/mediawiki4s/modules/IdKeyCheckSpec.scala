@@ -160,7 +160,7 @@ class IdKeyCheckSpec extends AnyFlatSpec with Matchers:
 
   private val objects: Vector[Class[?]] = BindingStyle.bindingObjects(
     BindingStyle.bindingFiles(
-      BindingStyle.sourceDir("core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
+      BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
     ),
     "ua.org.wikimedia.mediawiki4s.modules"
   )

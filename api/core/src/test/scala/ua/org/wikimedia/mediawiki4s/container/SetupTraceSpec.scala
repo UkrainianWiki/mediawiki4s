@@ -38,7 +38,7 @@ class SetupTraceSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
 
   "setup.sh on 1.47" should "trace exactly the golden actions" in {
     SetupTrace.run("1.47") shouldBe Files.readString(
-      RepositoryRoot.find().resolve("core/src/test/resources/container/setup-1.47.trace")
+      RepositoryRoot.find().resolve("api/core/src/test/resources/container/setup-1.47.trace")
     )
   }
 

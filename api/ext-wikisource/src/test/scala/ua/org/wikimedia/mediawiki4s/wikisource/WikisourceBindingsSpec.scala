@@ -270,7 +270,7 @@ class WikisourceBindingsSpec extends AnyFlatSpec with Matchers:
 
   private val files: Vector[Path] = BindingStyle.bindingFiles(
     BindingStyle
-      .sourceDir("ext-wikisource", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource")
+      .sourceDir("api/ext-wikisource", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource")
   )
 
   private val objects: Vector[Class[?]] =

@@ -31,7 +31,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
   /** The core binding files that state a typed tier, by name. */
   private lazy val typedBindings: Set[String] =
     val files = BindingStyle.bindingFiles(
-      BindingStyle.sourceDir("core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
+      BindingStyle.sourceDir("api/core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
     )
     BindingStyle.statedTiers(files).collect { case (name, tier) if TypedTiers(tier) => name }.toSet
 
