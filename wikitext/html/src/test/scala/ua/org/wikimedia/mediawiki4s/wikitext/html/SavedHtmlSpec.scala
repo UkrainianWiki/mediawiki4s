@@ -28,7 +28,9 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       "" -> HtmlCases.moduleFiles,
       " of indicators" -> HtmlCases.indicators,
       " of maps" -> HtmlCases.maps,
-      " of maps" -> HtmlCases.englishMaps
+      " of maps" -> HtmlCases.englishMaps,
+      " of tables" -> HtmlCases.tables,
+      " of lists" -> HtmlCases.lists
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do
