@@ -8,6 +8,9 @@ run.py {parser} --only {id}      asks one case, and prints its answer beside Med
 run.py {parser} --official all   asks it MediaWiki's own tests (official.py) and writes
                                  results/official-{parser}.tsv
 run.py {parser} --official {suite}    asks one suite alone, and writes no result
+run.py {parser} --trees all      asks it for the trees of texts (trees.py) and writes
+                                 results/trees-{parser}.tsv
+run.py {parser} --trees {row}    asks the cases of one row alone, and writes no result
 
 The parser is a folder of parsers/, whose README has the protocol. The answers go to
 $XDG_CACHE_HOME/mediawiki4s/perf/2026-12-30-parser-overview/ (else ~/.cache/...), never here.
@@ -30,8 +33,9 @@ import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import official  # noqa: E402
+import trees  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, Refused, is_lacked, is_left, lines, once)
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, Refused, hashed, is_lacked, is_left, lines, once)
 from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -203,7 +207,8 @@ def answered(program, case, seconds):
         raise Broken(f"asked {case['id']}, it answered {answer['id']}")
     want = wanted(case)
     cannot = want != "text" and answer.get("cannot") == want
-    if not (cannot or isinstance(answer.get(want), str) or isinstance(answer.get("failed"), str)):
+    given = isinstance(answer.get(want), list if want == "tree" else str)
+    if not (cannot or given or isinstance(answer.get("failed"), str)):
         raise Broken(f"its answer to {case['id']} has neither `{want}` nor why it failed")
     return answer
 
@@ -378,9 +383,9 @@ def at_our_address(answer, site, host):
     if host is None or "text" not in answer:
         return answer
     general = site["query"]["general"]
-    own = re.escape(host.replace("{language}", general["lang"])) + r"(?![\w-]|\.\w)"
+    own = re.escape(host.replace("{language}", general["lang"])) + r"(?![A-Za-z0-9_-]|\.\w)"
     text = re.sub(rf"(?:https?:)?//{own}", lambda _: general["server"], answer["text"])
-    text = re.sub(rf"(?<![\w./-]){own}", lambda _: general["servername"], text)
+    text = re.sub(rf"(?<![A-Za-z0-9_./-]){own}", lambda _: general["servername"], text)
     return {**answer, "text": text}
 
 
@@ -434,19 +439,25 @@ def is_told_lacked(name, answer):
     return not needed.isdisjoint(answer.get("lacks", []))
 
 
-def hashed(value):
-    return hashlib.sha256(json.dumps(value).encode("ascii")).hexdigest()[:8]
-
-
-def head(folder, sets):
-    """What a result was made with beside its cases: the wikis, with their messages, clocks and
-    items, and the adapter, without what parser.json only tells the reader."""
+def adapter_of(folder):
+    """The hash of an adapter, without what parser.json only tells the reader."""
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
     files = [(str(path.relative_to(folder)), path.read_text(encoding="utf-8"))
              for path in sorted(folder.rglob("*"))
              if path.is_file() and path.name != "parser.json" and "__pycache__" not in path.parts]
+    return hashed([about["version"], about.get("host"), files])
+
+
+def head(folder, sets):
+    """What a result was made with beside its cases: the wikis, with their messages, clocks and
+    items, and the adapter."""
     wiki = hashed([[name, some.site, some.entities] for name, some in sets.items()])
-    return f"# wiki {wiki}, adapter {hashed([about['version'], about.get('host'), files])}"
+    return f"# wiki {wiki}, adapter {adapter_of(folder)}"
+
+
+def trees_head(folder):
+    """The same of a result of the trees: their wiki, and the adapter."""
+    return f"# wiki {hashed(trees.cases().site)}, adapter {adapter_of(folder)}"
 
 
 def official_head(folder):
@@ -619,6 +630,30 @@ def run_official(folder, about, suite):
             official.written(official_head(folder), states), encoding="utf-8")
 
 
+def run_trees(folder, about, row):
+    """Asks the parser for trees: of all cases, which makes its result, or of a row."""
+    version, (site, cases) = about["version"], trees.cases()
+    if row != "all":
+        cases = [case for case in cases if case["row"] == row]
+    with open(cache() / "logs" / f"{folder.name}-{version}-trees.log", "wb") as log:
+        answers = answers_of(container(built(folder, version, log), log),
+                             {"site": site, "entities": []}, cases, LIMITS, version)
+    with open(cache() / "answers" / f"trees-{folder.name}-{version}.{row}.jsonl", "w",
+              encoding="utf-8") as file:
+        for case in cases:
+            answer = answers[case["id"]]
+            file.write(json.dumps({"state": trees.state_of(case, answer, site), **case,
+                                   "answer": answer}, ensure_ascii=False) + "\n")
+    for name in dict.fromkeys(case["row"] for case in cases):
+        states = collections.Counter(trees.state_of(case, answers[case["id"]], site)
+                                     for case in cases if case["row"] == name)
+        print(f"{name}: " + ", ".join(f"{state} {number}" for state, number in states.items()))
+    if row == "all":
+        (RESULTS / f"trees-{folder.name}-{version}.tsv").write_text(
+            "\n".join(trees.result(cases, answers, site, trees_head(folder))) + "\n",
+            encoding="utf-8")
+
+
 def cache():
     root = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
     return pathlib.Path(root) / "mediawiki4s" / "perf" / "2026-12-30-parser-overview"
@@ -641,8 +676,14 @@ def container(image, log):
     return start
 
 
+def image_of(folder, version):
+    """The name of a parser's image, another for each adapter: a run in another checkout does not
+    put its image in the place of this one."""
+    return f"mediawiki4s-parser-features/{folder.name}:{version.lower()}-{adapter_of(folder)}"
+
+
 def built(folder, version, log):
-    image = f"mediawiki4s-parser-features/{folder.name}:{version.lower()}"
+    image = image_of(folder, version)
     found = subprocess.run(["docker", "build", "--tag", image, str(folder)], stdout=log,
                            stderr=log, check=False)
     if found.returncode:
@@ -659,7 +700,8 @@ def report(sets, answers):
 
 def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
-    if len(arguments) % 2 == 0 or not asked.keys() <= {"--cases", "--only", "--official"}:
+    if len(arguments) % 2 == 0 or not asked.keys() <= {
+            "--cases", "--only", "--official", "--trees"}:
         print(__doc__, file=sys.stderr)
         return 2
     folder = PARSERS / arguments[0]
@@ -667,9 +709,12 @@ def main(arguments):
     version = about["version"]
     for part in ("logs", "answers"):
         (cache() / part).mkdir(parents=True, exist_ok=True)
-    if "--official" in asked:
+    if "--official" in asked or "--trees" in asked:
         try:
-            run_official(folder, about, asked["--official"])
+            if "--trees" in asked:
+                run_trees(folder, about, asked["--trees"])
+            else:
+                run_official(folder, about, asked["--official"])
         except Broken as broken:
             print(f"run.py: {folder.name} is not measured: {broken}", file=sys.stderr)
             return 1

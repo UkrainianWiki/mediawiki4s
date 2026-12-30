@@ -226,6 +226,17 @@ class Adapters(unittest.TestCase):
         self.assertEqual(self.probe('say(id=case["id"], html="")')[0], "other")
         self.assertEqual(self.probe('say(id=case["id"], failed="Error")')[0], "failed")
 
+    def test_a_case_that_wants_a_tree(self):
+        some = [{**case(1), "as": "tree"}]
+        # trees.py says whether it is right.
+        with unittest.mock.patch.object(run, "state_of"):
+            _, answers = self.asked("""
+                say(id=case["id"], tree=[{"kind": case["want"]}], back=True)
+                """, some)
+        self.assertEqual(answers["a-1"]["tree"], [{"kind": "tree"}])
+        with self.assertRaises(run.Broken):
+            self.asked("""say(id=case["id"], tree="a")""", some)
+
     def test_a_failure_of_the_adapter_is_not_the_parsers(self):
         states, _ = self.asked("""
             say(id=case["id"], failed="ValueError", by="adapter")
@@ -391,6 +402,8 @@ class Addresses(unittest.TestCase):
         self.assertEqual(self.text("//uk.wikipedia.org/wiki/A uk.wikipedia.org"),
                          "https://wiki.example.org/wiki/A wiki.example.org")
         self.assertEqual(self.text("https://uk.wikipedia.org/w"), "https://wiki.example.org/w")
+        self.assertEqual(self.text("аhttps://uk.wikipedia.orgб аuk.wikipedia.orgб"),
+                         "аhttps://wiki.example.orgб аwiki.example.orgб")
 
     def test_other_addresses_stay(self):
         self.assertEqual(self.text("//de.wikipedia.org uk.wikipedia.org.example"),
@@ -421,6 +434,20 @@ class Results(unittest.TestCase):
                           head({"a": sets["a"]._replace(site={"query": {}, "time": "2"})}),
                           head({"a": sets["a"]._replace(entities=[1])})):
                 self.assertNotEqual(other, one)
+
+    def test_two_adapters_of_one_version_have_two_images(self):
+        with tempfile.TemporaryDirectory() as made:
+            folder = pathlib.Path(made) / "parser-a"
+            folder.mkdir()
+
+            def image(adapter):
+                (folder / "parser.json").write_text('{"version": "1.0-RC"}', encoding="utf-8")
+                (folder / "adapter.py").write_text(adapter, encoding="utf-8")
+                return run.image_of(folder, "1.0-RC")
+            self.assertRegex(image("a"),
+                             r"\Amediawiki4s-parser-features/parser-a:1\.0-rc-[0-9a-f]{8}\Z")
+            self.assertNotEqual(image("a"), image("b"))
+            self.assertEqual(image("a"), image("a"))
 
     def test_who_lacks_modules_lacks_their_items_too(self):
         some = [case(1, name="mw.wikibase"), case(2, name="lc")]

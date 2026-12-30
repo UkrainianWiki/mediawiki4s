@@ -1,5 +1,6 @@
 """What make.py, run.py and expansion.py share: the files' lines, the states, the cells."""
 
+import hashlib
 import json
 import re
 
@@ -50,6 +51,11 @@ def is_left(case):
     given, links = re.subn(r"\[\[:[^\[\]:]+:[^\[\]]*\]\]", "", case["given"]["text"])
     return calls > 0 and links + given.count("{{") == calls and (
         given == "" or (given.startswith("{{") and given in case["text"]))
+
+
+def hashed(value):
+    """What tells that a value is another now."""
+    return hashlib.sha256(json.dumps(value).encode("ascii")).hexdigest()[:8]
 
 
 def compared(same, cases):

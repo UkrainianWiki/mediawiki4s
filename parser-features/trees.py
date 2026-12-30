@@ -1,0 +1,313 @@
+"""The cases about trees: what a page has in it, and where. MediaWiki's answers as elements, the
+comparing, and the section "Trees" of docs/parser-features.md. run.py and make.py call this."""
+
+import collections
+import json
+import pathlib
+import re
+
+from common import Refused, hashed, lines, once, percent, table
+
+HERE = pathlib.Path(__file__).resolve().parent
+ASKED = HERE / "cases" / "trees.jsonl"
+ANSWERED = HERE / "answers" / "trees-1.47.jsonl"
+
+SAME, OTHER, FAILED, SLOW, CANNOT, ADAPTER = \
+    "same", "other", "failed", "slow", "cannot", "adapter"
+
+# What a row is called, which kind of elements it compares, and what of them.
+Row = collections.namedtuple("Row", "name kind fields")
+ROWS = {
+    "calls": Row("calls of templates, and where they stand", "template", ("at",)),
+    "names": Row("names of the templates", "template", ("name",)),
+    "arguments": Row("arguments, their names and values", "template", ("args",)),
+    "parameters": Row("parameters of a template, with defaults", "parameter",
+                      ("at", "name", "default")),
+    "tags": Row("tags of extensions, as `<ref>`", "tag", ("at", "name", "content")),
+    "nowiki": Row("`<nowiki>`", "tag", ("at", "content")),
+    "comments": Row("comments", "comment", ("at",)),
+    "headings": Row("headings", "heading", ("level", "title")),
+    "includeonly": Row("`<includeonly>`", "includeonly", ("at",)),
+    "noinclude": Row("`<noinclude>`", "noinclude", ("at",)),
+    "onlyinclude": Row("`<onlyinclude>`", "onlyinclude", ("at",)),
+    "links": Row("links to pages", "link", ("target",)),
+    "categories": Row("categories", "category", ("target",)),
+    "files": Row("files", "file", ("target",)),
+    "languages": Row("links to other languages", "language", ("target",)),
+}
+# The kinds of links as MediaWiki records them. Some parsers have one kind for all of them.
+LINKS = {"local": "link", "special": "link", "interwiki": "link", "media": "file",
+         "category": "category", "language": "language"}
+FILE, CATEGORY, TEMPLATE = 6, 14, 10
+
+Cases = collections.namedtuple("Cases", ["site", "cases"])
+
+
+# MediaWiki's answers as elements.
+
+def source(node):
+    """The text that a node was read from: the preprocessor keeps every character."""
+    if isinstance(node, str):
+        return node
+    kind, *rest = node
+    if kind in ("comment", "ignore"):
+        return rest[0]
+    if kind == "ext":
+        return rest[1]
+    if kind == "h":
+        return joined(rest[1])
+    marks = {"template": 2, "tplarg": 3}[kind]
+    name, arguments = rest
+    return "{" * marks + joined(name) + "".join(
+        "|" + ("" if one is None else joined(one) + "=") + joined(value)
+        for one, value in arguments) + "}" * marks
+
+
+def joined(nodes):
+    return "".join(map(source, nodes))
+
+
+COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+
+
+def placed(nodes, start):
+    """Every node that is no text, from outside to inside, with the place where it begins."""
+    for node in nodes:
+        if not isinstance(node, str):
+            yield node, start
+            kind, *rest = node
+            if kind == "h":
+                yield from placed(rest[1], start)
+            elif kind == "ext" and rest[3] is not None:
+                close = re.search(r"</[^<>]*>\Z", rest[1])
+                end = start + (close.start() if close else len(rest[1]))
+                yield from placed(rest[3], end - len(rest[2]))
+            elif kind in ("template", "tplarg"):
+                at = start + (2 if kind == "template" else 3)
+                yield from placed(rest[0], at)
+                at += len(joined(rest[0]))
+                for name, value in rest[1]:
+                    at += 1
+                    if name is not None:
+                        yield from placed(name, at)
+                        at += len(joined(name)) + 1
+                    yield from placed(value, at)
+                    at += len(joined(value))
+        start += len(source(node))
+
+
+def arguments_of(some):
+    found, place = [], 0
+    for name, value in some:
+        place += name is None
+        found.append({"name": str(place) if name is None else joined(name),
+                      "value": joined(value), "place": name is None})
+    return found
+
+
+def title_of(level, text):
+    """The words of a heading: without the comments and blanks after it and its marks."""
+    text = COMMENT.sub("", text).strip()
+    return text[level:len(text) - level].strip()
+
+
+def element(node, start):
+    """A node as an element; None for one that is none of a page as it is viewed."""
+    kind, *rest = node
+    at = [start, start + len(source(node))]
+    if kind == "template":
+        return {"kind": "template", "at": at, "name": joined(rest[0]),
+                "args": arguments_of(rest[1])}
+    if kind == "tplarg":
+        first = rest[1][0] if rest[1] else None
+        return {"kind": "parameter", "at": at, "name": joined(rest[0]),
+                "default": None if first is None else
+                "=".join(joined(part) for part in first if part is not None)}
+    if kind == "ext":
+        return {"kind": "tag", "at": at, "name": rest[0], "content": rest[2]}
+    if kind == "h":
+        return {"kind": "heading", "at": at, "level": rest[0],
+                "title": title_of(rest[0], joined(rest[1]))}
+    if kind == "comment":
+        # Blanks around a comment that stands alone in its line go with it.
+        found = COMMENT.search(rest[0])
+        return {"kind": "comment", "at": [start + found.start(), start + found.end()]}
+    if re.match(r"<includeonly\b", rest[0], re.IGNORECASE):
+        return {"kind": "includeonly", "at": at}
+    return None
+
+
+OPEN, CLOSE = "<onlyinclude>", "</onlyinclude>"
+
+
+def of_transcluded(nodes):
+    """What other pages do not get of a text, and what they get alone: MediaWiki tells it when it
+    reads the text for them."""
+    ignored = [(node[1], start) for node, start in placed(nodes, 0) if node[0] == "ignore"]
+    begun = [start + len(text) - len(OPEN) for text, start in ignored if text.endswith(OPEN)]
+    ended = [start + len(CLOSE) for text, start in ignored if text.startswith(CLOSE)]
+    return [
+        *({"kind": "noinclude", "at": [start, start + len(text)]} for text, start in ignored
+          if re.match(r"<noinclude\b", text, re.IGNORECASE)),
+        *({"kind": "onlyinclude", "at": list(one)} for one in zip(begun, ended))]
+
+
+def expected(line, site=None):
+    """The elements of the kind of a case's row that MediaWiki found, in the order of the text."""
+    for tree in (line["tree"], line["transcluded"]):
+        if tree and joined(tree) != line["text"]:
+            raise Refused(f"{line['id']}: MediaWiki's tree is not of this text")
+    found = [element(node, start) for node, start in placed(line["tree"], 0)]
+    found += of_transcluded(line["transcluded"])
+    if site:
+        names = namespaces(site)[1]
+        for type_, some in line["links"].items():
+            for id_, name, wiki in some:
+                title = f"{names[id_]}:{name}" if id_ else name
+                found.append({"kind": LINKS[type_], "target": f"{wiki}:{name}" if wiki else title})
+    return [one for one in found if one and one["kind"] == ROWS[line["row"]].kind]
+
+
+def asked():
+    return lines(ASKED)
+
+
+def cases():
+    """The wiki, and the cases with MediaWiki's answers in the place of its trees."""
+    site, *answers = lines(ANSWERED)
+    by_id, wanted = once(answers), asked()
+    if [(one["id"], one["row"], one["text"]) for one in wanted] != \
+            [(one["id"], one["row"], one["text"]) for one in answers]:
+        raise Refused(f"{ANSWERED.name} does not answer the cases of {ASKED.name}")
+    return Cases(site, [
+        {"id": one["id"], "row": one["row"], "sort": one["sort"], "title": "Sample",
+         "text": one["text"], "pages": {}, "as": "tree",
+         "expected": expected(by_id[one["id"]], site)} for one in wanted])
+
+
+# The comparing, the same for every parser.
+
+def namespaces(site):
+    """The ids of the namespaces by their names in small letters, and their names by the ids."""
+    query = site["query"]
+    some = query["namespaces"].values()
+    ids = {one[key].lower(): one["id"] for one in some for key in ("canonical", "name")
+           if one.get(key)}
+    ids.update({one["alias"].lower(): one["id"] for one in query["namespacealiases"]})
+    return ids, {one["id"]: one["name"] for one in some}
+
+
+def without_comments(text):
+    return COMMENT.sub("", text)
+
+
+def read_title(text, site, namespace=0):
+    """A title as the wiki reads it: whether a colon stands before it, its wiki, the id of its
+    namespace, its name. `namespace` is that of a title that names none."""
+    ids, _ = namespaces(site)
+    text = " ".join(without_comments(text).partition("#")[0].replace("_", " ").split())
+    has_colon = text.startswith(":")
+    text = text[has_colon:].strip()
+    prefix, colon, name = (part.strip() for part in text.partition(":"))
+    wikis = {one["prefix"] for one in site["query"]["interwikimap"]}
+    if colon and prefix.lower() in ids:
+        return has_colon, "", ids[prefix.lower()], name[:1].upper() + name[1:]
+    if colon and prefix.lower() in wikis:
+        return has_colon, prefix.lower(), 0, name
+    return has_colon, "", 0 if has_colon else namespace, text[:1].upper() + text[1:]
+
+
+def called(name, site):
+    """The name of a template: the page that it calls, unless something is expanded in it."""
+    name = without_comments(name).strip()
+    return name if "{" in name else read_title(name, site, TEMPLATE)[1:]
+
+
+def argument(one):
+    value = without_comments(one["value"])
+    return (without_comments(one["name"]).strip(), value if one["place"] else value.strip(),
+            one["place"])
+
+
+def compared(one, field, site):
+    """What is compared of a field of an element."""
+    value = one.get(field)
+    if field == "name" and one["kind"] == "template":
+        return called(value, site)
+    if field == "args":
+        return tuple(map(argument, value))
+    if field == "target":
+        return read_title(value, site)[1:]
+    if field == "name":
+        return without_comments(value).strip().lower() if one["kind"] == "tag" else \
+            without_comments(value).strip()
+    if field == "default":
+        return None if value is None else without_comments(value)
+    if field == "title":
+        return without_comments(value).strip()
+    return tuple(value) if isinstance(value, list) else value
+
+
+def kind_of(one, lacks, site):
+    """The kind of an element. Who has one kind for all links gives a file as a link: it is not
+    counted among the links to pages, nor as a file."""
+    if one["kind"] != "link" or not lacks:
+        return one["kind"]
+    has_colon, wiki, id_, _ = read_title(one["target"], site)
+    languages = {other["prefix"] for other in site["query"]["interwikimap"] if "language" in other}
+    kind = "link" if has_colon else "language" if wiki in languages else \
+        {FILE: "file", CATEGORY: "category"}.get(id_, "link")
+    return kind if kind in lacks else "link"
+
+
+def of_row(row, elements, lacks, site):
+    """What a row compares of some elements: in the order of the text, or, of links, each target
+    once, since MediaWiki tells no more of them."""
+    kind, fields = ROWS[row].kind, ROWS[row].fields
+    tags = {tag.strip("<>") for tag in site["query"]["extensiontags"]}
+    some = [one for one in elements if kind_of(one, lacks, site) == kind
+            and (kind != "tag" or one["name"].lower() in ({"nowiki"} if row == "nowiki" else tags))]
+    if fields == ("target",):
+        return sorted({compared(one, "target", site) for one in some})
+    return [tuple(compared(one, field, site) for field in fields)
+            for one in sorted(some, key=lambda one: one["at"])]
+
+
+def state_of(case, answer, site):
+    if "failed" in answer:
+        return SLOW if answer.get("slow") else ADAPTER if answer.get("by") == ADAPTER else FAILED
+    lacks = answer.get("lacks", [])
+    if answer.get("cannot") or ROWS[case["row"]].kind in lacks:
+        return CANNOT
+    right = of_row(case["row"], case["expected"], [], site) == \
+        of_row(case["row"], answer["tree"], lacks, site)
+    return SAME if right else OTHER
+
+
+# The results.
+
+def digest(case):
+    return hashed([case["row"], case["text"], case["expected"]])
+
+
+BACK = {True: "yes", False: "no", None: "cannot"}
+
+
+def result(some, answers, site, first):
+    """The lines of results/trees-{parser}-{version}.tsv: `first`, its head, and for each case what
+    became of it, and whether the parser gives the text back as it was."""
+    return [first, "id\tcase\tstate\tback", *(
+        "\t".join([case["id"], digest(case), state_of(case, answer, site),
+                   "" if "failed" in answer else BACK[answer.get("back")]])
+        for case in some for answer in [answers[case["id"]]])]
+
+
+def read(path, first, some):
+    """The states of a result by the ids of the cases, with whether the text came back."""
+    head, _, *rows = path.read_text(encoding="utf-8").splitlines()
+    if head != first:
+        raise Refused(f"{path.name} is of another wiki or adapter: run run.py --trees again")
+    found = [row.split("\t") for row in rows]
+    if [row[:2] for row in found] != [[case["id"], digest(case)] for case in some]:
+        raise Refused(f"{path.name} is of other cases: run run.py --trees again")
+    return {id_: (state, back) for id_, _, state, back in found}
