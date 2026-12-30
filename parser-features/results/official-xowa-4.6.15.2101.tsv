@@ -1,4 +1,4 @@
-# tests 6cd7da8f, adapter 8b347feb
+# tests 6cd7da8f, adapter ede22439
 id	case	state	answer
 official/lua/calls	bc464796	passed	
 official/lua/closure	2213ad9a	slow	
@@ -436,12 +436,12 @@ official/scribunto/TitleLibrary/23	118bc9f1	passed
 official/scribunto/TitleLibrary/24	ffc01464	passed	
 official/scribunto/TitleLibrary/25	743567d8	failed	
 official/scribunto/TitleLibrary/26	f8320a2f	failed	
-official/scribunto/TitleLibrary/27	50aaf76d	failed	
+official/scribunto/TitleLibrary/27	50aaf76d	passed	
 official/scribunto/TitleLibrary/28	d0b3b3a6	passed	
 official/scribunto/TitleLibrary/29	fa8510df	passed	
-official/scribunto/TitleLibrary/30	a0a6bb32	failed	
-official/scribunto/TitleLibrary/31	1ded7280	failed	
-official/scribunto/TitleLibrary/32	5702aae7	failed	
+official/scribunto/TitleLibrary/30	a0a6bb32	passed	
+official/scribunto/TitleLibrary/31	1ded7280	passed	
+official/scribunto/TitleLibrary/32	5702aae7	passed	
 official/scribunto/TitleLibrary/33	7ab11ef2	passed	
 official/scribunto/TitleLibrary/34	8c6a538b	failed	
 official/scribunto/TitleLibrary/35	ceec99fe	failed	

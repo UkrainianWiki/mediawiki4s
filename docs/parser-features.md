@@ -7,21 +7,21 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 ## At a glance
 
 - One word for each group of things a parser may do: it does **all**, **most**, **some**, **few** or **none** of them. **not its aim**: it leaves them to others.
-- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is unknown and counts as not there. **unknown**: not run, and we found no word of it.
+- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is unknown and counts as not there. **unknown**: not run, and we found no word of it. "All" has to be run wherever any parser was.
 - Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. [The others](#what-the-parsers-were-told) stand by the mean of their shares of [four suites of official tests](#the-official-tests), which mediawiki4s was built with.
 - mediawiki4s's authors write this page and chose the names and cases where there are no official tests. A group's name leads to its rows and [their counts](#the-rows-and-their-counts).
 
 |  | &nbsp;&nbsp;Classic&nbsp;&nbsp; | &nbsp;&nbsp;Parsoid&nbsp;&nbsp; | mediawiki4s | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;XOWA&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | wikitext&#8203;processor | &nbsp;&nbsp;&nbsp;&nbsp;Bliki&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;Sweble&nbsp;&nbsp;&nbsp; | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Output](#group-output) | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![all](parser-features/all.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\* |
-| [Editing](#group-editing) | ![unknown](parser-features/unknown.svg) | ![all](parser-features/all.svg)&nbsp;\* | ![all](parser-features/all.svg) | ![unknown](parser-features/unknown.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![unknown](parser-features/unknown.svg) | ![some](parser-features/some.svg)&nbsp;\*? | ![all](parser-features/all.svg)&nbsp;\* |
+| [Output](#group-output) | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\* | ![all](parser-features/all.svg)&nbsp;\* |
+| [Editing](#group-editing) | ![unknown](parser-features/unknown.svg) | ![most](parser-features/most.svg)&nbsp;\* | ![all](parser-features/all.svg) | ![unknown](parser-features/unknown.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![unknown](parser-features/unknown.svg) | ![some](parser-features/some.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* |
 | [Basic markup in HTML](#group-basic-markup-in-html) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![none](parser-features/none.svg) | ![most](parser-features/most.svg) | ![most](parser-features/most.svg) | ![most](parser-features/most.svg) |
 | [Templates](#group-templates) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) |
 | [Lua](#group-lua) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) |
 | [Wikidata](#group-wikidata) | ![all](parser-features/all.svg) | ![unknown](parser-features/unknown.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) |
-| [Tags of extensions](#group-tags-of-extensions) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;? | ![some](parser-features/some.svg) | ![some](parser-features/some.svg)&nbsp;\*? | ![unknown](parser-features/unknown.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\* |
+| [Tags of extensions](#group-tags-of-extensions) | ![most](parser-features/most.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;? | ![some](parser-features/some.svg) | ![some](parser-features/some.svg)&nbsp;\*? | ![unknown](parser-features/unknown.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\* |
 | [Languages and settings](#group-languages-and-settings) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![most](parser-features/most.svg) |
-| [Families of wikis](#group-families-of-wikis) | ![all](parser-features/all.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) | ![few](parser-features/few.svg) | ![some](parser-features/some.svg)&nbsp;\*? | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) |
+| [Families of wikis](#group-families-of-wikis) | ![most](parser-features/most.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) | ![few](parser-features/few.svg) | ![some](parser-features/some.svg)&nbsp;\*? | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) |
 | [Where the data comes from](#group-where-the-data-comes-from) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? |
 
 ### The rows and their counts
@@ -31,10 +31,11 @@ Open a group to see its rows, the most widely supported first.
 - **tests n %**: the share of [the official tests](#the-official-tests) of the row that the parser passes, or their number where they are fewer than ten. Our own cases do not count there; they are [below](#cases-right-by-area). Parsoid was not asked these tests.
 - **yes**, **partly, n of m**, **no**: we ran it, mostly as a Ukrainian wiki. A row stands for some names (tags, functions, variables, areas of Lua) and probes (small pages made for this table). Of the m that were measured n are right in every case. One that is right in some cases only is not among the n; it counts as "in part". So "0 of 7 (6 in part)" works for many pages: [the share of cases](#cases-right-by-area) tells how many, for an English wiki too. "Yes" is all m, "no" is none, not even in part.
 - **not measured**: so many names and probes of the row are not in m. MediaWiki or the parser was not asked for them, or for too few cases, or all that was right was 0 or nothing, which a parser may always say. A "yes" does not speak for them.
+- **not told apart**: the parser has them, as one kind with others. They are not among the m, as in the [table of trees](#trees).
 - **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own documentation says so, at the link. **yes**, **partly** or **no, by its source**: its authors do not say it, we read it in its code, at the link.
 - **unknown** does not mean "no". **only … was run**: the others were not asked, so they had no chance to show it.
 - Classic's "yes" is so by definition; Parsoid is compared by what a reader sees.
-- **The word of a group** is the mean of its rows, each row counting the same: a row gives its share of official tests, else n of m, and half for what is right in part; a "yes" that nobody ran gives 1, such a "partly" a half, "no", "unknown" and "not measured" nothing. What is not its aim is left out, and so is the row of Wiktionary, which nobody measured yet. "All" is every row whole, "most" two thirds and more, "some" one third and more, "few" less than that, "none" nothing at all.
+- **The word of a group** is the mean of its rows, each row counting the same: a row gives its share of official tests, else n of m, and half for what is right in part; a "yes" that nobody ran gives 1, such a "partly" a half, "no", "unknown" and "not measured" nothing. What is not its aim is left out, and so is the row of Wiktionary, which nobody measured yet. "All" is every row whole, and needs a run of each row that any parser was run for: resting on documentation or source there, it is "most" at best. "Most" is two thirds and more, "some" one third and more, "few" less than that, "none" nothing at all.
 
 <a name="group-output"></a>
 
@@ -45,7 +46,7 @@ Open a group to see its rows, the most widely supported first.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | expanded text | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
 | rows and cells of tables | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | [says yes](../wikitext/core/README.md#reading-wikitext) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/parsers/tblws/Xop_tblw_td_tkn.java) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L540-L546) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/WPTable.java#L63) | [yes, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/nodes/WtTable.java) | [yes, by its source](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/table/index.ts#L428) |
-| tree | [yes](#trees) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | [partly, 13 of 15](#trees) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/parsers/Xop_root_tkn.java) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [partly, 5 of 15 (8 in part)](#trees) | [partly, 12 of 15 (2 in part)](#trees) |
+| tree | [yes](#trees) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | [partly, 12 of 13 (1 in part, 2 not told apart)](#trees) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/parsers/Xop_root_tkn.java) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [partly, 7 of 13 (6 in part, 2 not told apart)](#trees) | [yes (1 not told apart)](#trees) |
 | HTML | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
 | plain text | [says yes](https://www.mediawiki.org/w/index.php?oldid=8341926) | unknown | [says no](../wikitext/html/DECISIONS.md) | unknown | [partly, by its source](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [partly, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-example-basic/src/main/java/org/sweble/wikitext/example/TextConverter.java#L84-L86) | [yes, by its source](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/index.ts#L1361-L1371) |
 
@@ -146,10 +147,11 @@ What each row holds:
 
 |  | Classic | Parsoid | mediawiki4s | XOWA | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Scribunto's libraries | [yes](#the-probes) | [yes (8 not measured)](#the-probes) | [tests 95 %](#the-official-tests) | [tests 70 %](#the-official-tests) | [tests 36 %](#the-official-tests) | [tests 68 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
+| Scribunto's libraries | [yes](#the-probes) | [yes (8 not measured)](#the-probes) | [tests 95 %](#the-official-tests) | [tests 71 %](#the-official-tests) | [tests 36 %](#the-official-tests) | [tests 68 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
 | the language | [yes](#the-probes) | [yes (3 not measured)](#the-probes) | [tests 75 %](#the-official-tests) | [tests 50 %](#the-official-tests) | [tests 83 %](#the-official-tests) | [tests 33 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
 
 - **mediawiki4s**, Scribunto's libraries: 29 of the 47 tests that it does not pass are all those of `mw.site`: it refuses on purpose to tell the wiki's numbers (`mw.site.stats`), which it is not given, and the file of these tests asks for them as it begins, so none of them runs.
+- **XOWA**, Scribunto's libraries: 68 of the 270 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the line before it and the list of calls behind it.
 - **wikitextprocessor**, Scribunto's libraries: 272 of the 588 tests that it does not pass are of `mw.uri`, one library that has 30 % of Scribunto's tests: its `mw.uri.new` gives nothing back, and does not end for an address with a `?` (107 tests ran past our 10 seconds, alone too). 30 others ask for the text of an error, and all that it has otherwise there is how it writes the place of the error.
 - **Bliki**, Scribunto's libraries: 78 of the 298 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the place of the error, which it writes as `Module:A:5` without the colon that Lua puts after it.
 
@@ -171,6 +173,7 @@ What each row holds:
 | values in the text | [yes](#modules-and-wikidata) | unknown | [yes (1 not measured)](#expansion-modules-and-wikidata) | [partly, 0 of 2 (1 in part, 1 not measured)](#expansion-modules-and-wikidata) | [partly, 0 of 2 (1 in part, 1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) |
 
 - **mediawiki4s**, items in modules: the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and answers where MediaWiki refuses.
+- **XOWA**, items in modules: 39 of the 84 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the line before it and the list of calls behind it.
 - **Bliki**, items in modules: its `mw.wikibase` is a stand-in without data, with no place to take items from, so it was given none.
 
 What each row holds:
@@ -298,7 +301,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 | Tests | Rows | How many | Left out | mediawiki4s | XOWA | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Lua 5.1](https://www.lua.org/tests/) | the language | 12 | 1 | 75 %, 9 of 12 | 50 %, 6 of 12 | 83 %, 10 of 12 | 33 %, 4 of 12 | runs no Lua | runs no Lua |
-| [Scribunto](https://github.com/wikimedia/mediawiki-extensions-Scribunto/tree/dd9f03d3c410917c1c43b79efa830d8a4eb5135c/tests/phpunit/Engines/LuaCommon) | Scribunto's libraries | 923 | 19 | 95 %, 876 of 923 | 70 %, 649 of 923 | 36 %, 335 of 923 | 68 %, 625 of 923 | runs no Lua | runs no Lua |
+| [Scribunto](https://github.com/wikimedia/mediawiki-extensions-Scribunto/tree/dd9f03d3c410917c1c43b79efa830d8a4eb5135c/tests/phpunit/Engines/LuaCommon) | Scribunto's libraries | 923 | 19 | 95 %, 876 of 923 | 71 %, 653 of 923 | 36 %, 335 of 923 | 68 %, 625 of 923 | runs no Lua | runs no Lua |
 | [Wikibase](https://github.com/wikimedia/mediawiki-extensions-Wikibase/tree/551f71f0ea5a44eb83663fe24cb13761ca9db330/client/tests/phpunit/integration/includes/DataAccess/Scribunto) | items in modules | 208 | 0 | 97 %, 202 of 208 | 60 %, 124 of 208 | 21 %, 44 of 208 | 1 %, 3 of 208 | runs no Lua | runs no Lua |
 | [ParserFunctions](https://github.com/wikimedia/mediawiki-extensions-ParserFunctions/tree/4564102029dd6a58d3cd3f4e036cde83ddced40b/tests/parser) | conditions and calculation, text functions, dates | 43 | 0 | 86 %, 37 of 43 | 51 %, 22 of 43 | 58 %, 25 of 43 | 44 %, 19 of 43 | 70 %, 30 of 43 | 53 %, 23 of 43 |
 
@@ -313,7 +316,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 | `mw.ustring` | 186, 20 % of all | 100 %, 186 | 83 %, 155 | 91 %, 169 | 86 %, 160 |
 | `mw.text` | 108, 12 % of all | 100 %, 108 | 57 %, 62 | 42 %, 45 | 43 %, 46 |
 | the frame, `require` and the rest | 71, 8 % of all | 92 %, 65 | 39 %, 28 | 46 %, 33 | 39 %, 28 |
-| `mw.title` | 69, 7 % of all | 90 %, 62 | 51 %, 35 | not loaded | 25 %, 17 |
+| `mw.title` | 69, 7 % of all | 90 %, 62 | 57 %, 39 | not loaded | 25 %, 17 |
 | `mw.html` | 63, 7 % of all | 100 %, 63 | 63 %, 40 | 51 %, 32 | 63 %, 40 |
 | `mw.language` | 57, 6 % of all | 96 %, 55 | 26 %, 15 | 14 %, 8 | 16 %, 9 |
 | `libraryUtil` | 43, 5 % of all | 100 %, 43 | 40 %, 17 | 53 %, 23 | 40 %, 17 |
@@ -356,6 +359,17 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
   - What the suites test in PHP, which no page can ask.
 
 </details>
+
+**XOWA with its own Lua 5.1.** XOWA has a second engine for modules, which its user can choose in its settings: a program of Lua 5.1 that comes with it. All other tables are of Luaj, which it uses if nothing is chosen. Here everything was asked once more with the program. It waits for the program by the clock, so the clock was not held at the time of the cases, but went on from there. It is worse with tables of Commons (`mw.ext.data`): nearly all of them end in an error, since it cannot hand such a table to the program.
+
+|  | XOWA as it comes, with Luaj | XOWA with its own Lua 5.1 |
+| --- | --- | --- |
+| Lua 5.1 | 50 %, 6 of 12 | 92 %, 11 of 12 |
+| Scribunto | 71 %, 653 of 923 | 80 %, 736 of 923 |
+| Wikibase | 60 %, 124 of 208 | 78 %, 163 of 208 |
+| ParserFunctions | 51 %, 22 of 43 | 51 %, 22 of 43 |
+| Our cases of Lua modules | 45 % | 43 % |
+| Our cases of modules and Wikidata | 28 % | 29 % |
 
 ## How it was measured
 
@@ -996,12 +1010,12 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `mw.ext.ParserFunctions` | uk | 4 | yes | partly 2/4 | partly 2/4 | no, 4 failed | no, says so | no, says so |
 | `#invoke`: environment, errors, limits | uk | 36 | yes | partly 15/36, 1 slow | partly 9/36, 1 failed | partly 9/36, 9 failed, 2 slow | no, says so | no, says so |
 | data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`) | uk | 51 | yes | partly 16/51 | partly 9/51 | partly 14/51, 32 failed | no, says so | no, says so |
-| `mw.ustring` and bytes | uk | 23 | yes | partly 6/23, 4 slow | partly 1/23 | partly 3/23, 15 slow | no, says so | no, says so |
+| `mw.ustring` and bytes | uk | 23 | yes | partly 6/23, 2 slow | partly 1/23 | partly 3/23, 15 slow | no, says so | no, says so |
 | `mw.svg` | uk | 25 | yes | no | no | no, 25 failed | no, says so | no, says so |
 | `mw.site` | uk | 38 | yes | partly 11/38 | partly 13/38 | partly 9/38, 4 failed | no, says so | no, says so |
 | `mw.language` | uk | 190 | partly 186/190 | partly 117/190 | partly 73/190 | partly 36/190 | no, says so | no, says so |
 | `mw.message` | uk | 32 | partly 29/32 | partly 16/32 | partly 14/32 | partly 12/32 | no, says so | no, says so |
-| `mw.title` | uk | 193 | partly 188/193 | partly 86/193 | partly 41/193 | partly 10/193, 1 failed | no, says so | no, says so |
+| `mw.title` | uk | 193 | partly 188/193 | partly 88/193 | partly 41/193 | partly 10/193, 1 failed | no, says so | no, says so |
 | `mw.ext.data` | uk | 111 | partly 109/111 | partly 34/111 | no | no, 110 failed | no, says so | no, says so |
 
 ### Expansion: Modules and Wikidata
@@ -1033,8 +1047,8 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
   - It was told the wiki's name, its names of namespaces, the prefixes of other wikis, the letters behind a link that belong to it, and the wiki's own names of the functions and variables that it has; the wiki's texts of messages, and the pages of the case, as pages of its own database; the items and properties as pages of a wiki `www.wikidata.org`, and pages of tables as those of `commons.wikimedia.org`, where it looks for them; the clock and the wiki's time zone, as those of the computer.
   - It is a program to read whole wikis offline, not a library. Its own class for programs that want its parser, `Xop_mediawiki_mgr`, was asked, without its window and without a dump.
   - It follows MediaWiki, Scribunto and Wikibase of about 2020 and is compared with those of 2026: a function that came later counts as wrong.
-  - It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's, but not in the official tests, whose modules compare for themselves: some ten of them fail for that. Addresses of pages on other made-up wikis lack its `/wiki/`.
-  - The text of an error has XOWA's own words, or the line of the module and the list of calls, also when the module catches it. So it is never the same as MediaWiki's, and most of Scribunto's tests about wrong arguments fail for that.
+  - It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's, but not in the official tests, whose modules compare for themselves: three of them fail for that alone. Addresses of pages on other made-up wikis lack its `/wiki/`.
+  - As it comes it runs modules in Luaj, a Lua written in Java, and all tables but one are of that. There the text of an error has the line of the module before it and the list of calls behind it, also when the module catches it, so it is never the same as MediaWiki's. With [its other Lua](#the-official-tests) it mostly is.
   - `{{#property:}}` and `{{#statements:}}` give one value of a property, the first or the preferred one, where MediaWiki gives all of the best rank.
   - Modules get their own title with the English name of the namespace (`Module:`) on every wiki.
 - **[wikitextprocessor 76598f8](https://github.com/tatuylonen/wikitextprocessor)**, of 2026-12, the newest commit.
@@ -1066,40 +1080,44 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Trees
 
-What a parser finds in a page, and where: we asked for the calls, tags, links and the like of 224 short made-up texts on an English wiki, and compare them with what MediaWiki's own preprocessor and its lists of links tell. **mediawiki4s's authors wrote the texts**, before any parser was asked, and about half of them are nested, broken or odd ones, which real pages seldom have: what a parser has right of the usual ones stands in the last table. mediawiki4s was built to give the trees of this very preprocessor and is tested against it with other texts, which the others are not, so its 100 % is what was to be expected. Asked were the parsers whose aim is a tree; the others may have one too.
+What a parser finds in a page, and where: we asked for the calls, tags, links and the like of 223 short made-up texts on an English wiki, and compare them with what MediaWiki's own preprocessor and its lists of links tell. **mediawiki4s's authors wrote the texts**, before any parser was asked, and about half of them are nested, broken or odd ones, which real pages seldom have: what a parser has right of the usual ones stands in the last table. mediawiki4s was built to give the trees of this very preprocessor and is tested against it with other texts, which the others are not, so its shares are what was to be expected.
+
+**XOWA, Bliki and wikitextprocessor have trees too, and we did not ask them.** We began with the parsers whose main product is a tree. Each of the other three needs an adapter that reads its own kinds of nodes, and we have not written these yet. That is our lack and says nothing of their trees.
 
 - **n %**: of the texts of the row, those in which every element of the kind is as MediaWiki has it, with no more and no fewer. Of links only the pages are compared, since MediaWiki tells no more. Comments and blanks around names do not count.
 - **not told apart**: the parser gives such links as links of one kind; who uses it has to look at the name of the page. They are not counted against it among the links to pages.
+- **Where the page has something else than the preprocessor**, the page decides. We looked at MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no heading, and the page has one (`<!-- a -->== A ==`): it is expected here, and mediawiki4s does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the page. `{{{}}}` stays, as a parameter without a name.
+- **The text comes back unchanged** is certain in advance for mediawiki4s and wikitextparser, which keep the text itself. The others write it anew from their trees.
 - The title of a heading is cut out of its line for mediawiki4s, whose tree has the line.
 - Tables, lists, bold text and HTML have no row: MediaWiki has no tree of them to compare with.
 - A page is read as one that is viewed; `<noinclude>` and `<onlyinclude>` as another page gets it, by who can read it so.
 
 | What | Texts | mediawiki4s | mwparserfromhell 0.7.3 | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextparser 4.0.7 |
 | --- | --- | --- | --- | --- | --- | --- |
-| calls of templates, and where they stand | 16 | 100 % | 88 % | 94 % | 94 % | 88 % |
+| calls of templates, and where they stand | 15 | 100 % | 93 % | 93 % | 100 % | 93 % |
 | names of the templates | 13 | 100 % | 100 % | 100 % | 100 % | 92 % |
 | arguments, their names and values | 25 | 100 % | 92 % | 92 % | 100 % | 96 % |
 | parameters of a template, with defaults | 15 | 100 % | 93 % | 100 % | 100 % | 87 % |
 | tags of extensions, as `<ref>` | 18 | 100 % | 89 % | 94 % | 100 % | 100 % |
 | `<nowiki>` | 13 | 100 % | 100 % | 92 % | 100 % | 100 % |
 | comments | 15 | 100 % | 87 % | 100 % | 100 % | 100 % |
-| headings | 20 | 100 % | 85 % | 80 % | 95 % | 90 % |
-| `<includeonly>` | 10 | 100 % | 90 % | 90 % | 100 % | 90 % |
-| `<noinclude>` | 10 | 100 % | 80 % | 80 % | 100 % | 80 % |
+| headings | 20 | 95 % | 80 % | 85 % | 100 % | 100 % |
+| `<includeonly>` | 10 | 100 % | 90 % | 100 % | 100 % | 90 % |
+| `<noinclude>` | 10 | 100 % | 80 % | 100 % | 100 % | 80 % |
 | `<onlyinclude>` | 8 | 100 % | 100 % | 100 % | 100 % | 100 % |
 | links to pages | 24 | 100 % | 92 % | 92 % | 100 % | 92 % |
 | categories | 12 | 100 % | not told apart | not told apart | 100 % | not told apart |
 | files | 13 | not told apart | not told apart | 100 % | 100 % | not told apart |
 | links to other languages | 12 | not told apart | not told apart | not told apart | not told apart | not told apart |
-| the text comes back unchanged | 224 | 100 % | 100 % | over 99 % | 100 % | 100 % |
+| the text comes back unchanged | 223 | 100 % | 100 % | over 99 % | 100 % | 100 % |
 
 The same by the sort of the text, all rows together:
 
 | Texts | How many | mediawiki4s | mwparserfromhell 0.7.3 | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextparser 4.0.7 |
 | --- | --- | --- | --- | --- | --- | --- |
 | usual | 96 | 100 % | 99 % | 99 % | 100 % | 99 % |
-| one in another | 61 | 100 % | 94 % | 89 % | 98 % | 94 % |
-| broken or odd | 67 | 100 % | 77 % | 88 % | 98 % | 84 % |
+| one in another | 61 | 98 % | 92 % | 91 % | 100 % | 98 % |
+| broken or odd | 66 | 100 % | 78 % | 93 % | 100 % | 85 % |
 
 Only asked for trees:
 

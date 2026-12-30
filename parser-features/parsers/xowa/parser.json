@@ -13,8 +13,8 @@
   "notes": [
     "It is a program to read whole wikis offline, not a library. Its own class for programs that want its parser, `Xop_mediawiki_mgr`, was asked, without its window and without a dump.",
     "It follows MediaWiki, Scribunto and Wikibase of about 2020 and is compared with those of 2026: a function that came later counts as wrong.",
-    "It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's, but not in the official tests, whose modules compare for themselves: some ten of them fail for that. Addresses of pages on other made-up wikis lack its `/wiki/`.",
-    "The text of an error has XOWA's own words, or the line of the module and the list of calls, also when the module catches it. So it is never the same as MediaWiki's, and most of Scribunto's tests about wrong arguments fail for that.",
+    "It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's, but not in the official tests, whose modules compare for themselves: three of them fail for that alone. Addresses of pages on other made-up wikis lack its `/wiki/`.",
+    "As it comes it runs modules in Luaj, a Lua written in Java, and all tables but one are of that. There the text of an error has the line of the module before it and the list of calls behind it, also when the module catches it, so it is never the same as MediaWiki's. With [its other Lua](#the-official-tests) it mostly is.",
     "`{{#property:}}` and `{{#statements:}}` give one value of a property, the first or the preferred one, where MediaWiki gives all of the best rank.",
     "Modules get their own title with the English name of the namespace (`Module:`) on every wiki."
   ],
@@ -24,6 +24,18 @@
         "pictures and galleries"
       ],
       "note": "captions and frames are there, but its pictures have an empty address: it takes them from databases of pictures of its own, and we found no way to tell it of a file"
+    },
+    {
+      "rows": [
+        "Scribunto's libraries"
+      ],
+      "note": "68 of the 270 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the line before it and the list of calls behind it"
+    },
+    {
+      "rows": [
+        "items in modules"
+      ],
+      "note": "39 of the 84 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the line before it and the list of calls behind it"
     }
   ],
   "not_aim": [],
@@ -105,13 +117,13 @@
   "variants": [
     {
       "key": "lua51",
-      "usual": "as it comes",
+      "usual": "as it comes, with Luaj",
       "name": "with its own Lua 5.1",
       "environment": {
         "ADAPTER_LUA": "lua",
         "FAKETIME": "@2026-01-02 03:04:05"
       },
-      "about": "TODO"
+      "about": "XOWA has a second engine for modules, which its user can choose in its settings: a program of Lua 5.1 that comes with it. All other tables are of Luaj, which it uses if nothing is chosen. Here everything was asked once more with the program. It waits for the program by the clock, so the clock was not held at the time of the cases, but went on from there. It is worse with tables of Commons (`mw.ext.data`): nearly all of them end in an error, since it cannot hand such a table to the program."
     }
   ]
 }

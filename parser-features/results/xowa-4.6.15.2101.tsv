@@ -1,4 +1,4 @@
-# wiki 5e61fad6, adapter 8b347feb
+# wiki 5e61fad6, adapter ede22439
 id	case	state	lacks
 names/call-=-1	81dc9411	other	yes
 names/call-=-2	7f4f11fc	other	yes
@@ -1964,8 +1964,8 @@ modules/class-6	16842b57	same
 modules/class-7	6ef2ad51	other	
 modules/class-8	17dbcbbc	other	
 modules/class-9	7090e5b9	same	
-modules/case-1	e66f4746	slow	
-modules/case-2	d2ee2031	slow	
+modules/case-1	e66f4746	other	
+modules/case-2	d2ee2031	other	
 modules/form-1	39eca3a9	slow	
 modules/form-2	0261e035	slow	
 modules/form-3	9dbd0774	other	
@@ -2516,8 +2516,8 @@ modules/title methods-4	8456930a	same
 modules/title methods-5	2fb3bda7	same	
 modules/title methods-6	54a897d5	same	
 modules/title methods-7	8c9935b4	same	
-modules/title methods-8	9b015626	other	
-modules/title methods-9	98dbb571	other	
+modules/title methods-8	9b015626	same	
+modules/title methods-9	98dbb571	same	
 modules/title methods-10	7eebaa92	same	
 modules/title methods-11	45f63d11	same	
 modules/title methods-12	c5368760	same	
