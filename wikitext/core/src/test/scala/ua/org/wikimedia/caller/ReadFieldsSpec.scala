@@ -238,6 +238,31 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
     row shouldBe Map.from(row)
   }
 
+  "The README" should "say what the methods give" in {
+    given FieldReader[BigDecimal] = FieldReader.text.emap: text =>
+      text.replace(',', '.').toDoubleOption.map(BigDecimal(_)).toRight("not an area")
+    final case class Mill(id: Int, name: String, area: Option[BigDecimal])
+    final case class Listed(page: String, id: String, name: String, others: Map[String, String])
+    val Vector(first, second) = Wikitext
+      .parse(
+        "{{Row|ID=101|name=Old mill|area=12,5|photo=}} {{Row|ID=new|area=3|note=lost}}",
+        syntax
+      )
+      .templates("Row"): @unchecked
+    val known = FieldNames("id" -> "ID")
+    first.to[Mill](known).toString shouldBe "Right(Mill(101,Old mill,Some(12.5)))"
+    second.to[Mill](known).left.map(_.message) shouldBe
+      Left("ID: not a whole number: new\nname: no value")
+    val listed = FieldNames("id" -> "ID", "name" -> "name")
+    second
+      .over(Listed("Example list", "1", "", Map.empty), listed)
+      .map(_.copy(others = second.others(listed)).toString) shouldBe
+      Right("Listed(Example list,new,,VectorMap(area -> 3, note -> lost))")
+    table("{|\n! Town !! People\n|-\n| [[Example]] || 1200\n|}")
+      .map(_.as[(Town: String, People: Int)])
+      .toString shouldBe "Vector(Right((Example,1200)))"
+  }
+
   "What the inlined code needs" should "be hidden from a caller" in {
     typeCheckErrors("ua.org.wikimedia.mediawiki4s.wikitext.FieldPlan.ofClass[Site]") should
       not be empty

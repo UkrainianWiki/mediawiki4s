@@ -45,3 +45,41 @@ object ReadingWikitext:
     println(table.column("Name").map(_.map(_.words))) // Some(Vector(Example, Another))
     println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
     println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
+
+  def fields(): Unit =
+    import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+    import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, FieldReader, WikiSyntax, Wikitext}
+
+    val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+    val sites = Wikitext.parse(
+      "{{Row|ID=101|name=Old mill|area=12,5|photo=}} {{Row|ID=new|area=3|note=lost}}",
+      syntax
+    )
+    val rows = sites.templates("Row")
+    for row <- rows.head.as[(name: String, photo: Option[String])]
+    do println(s"${row.name}, ${row.photo}") // Old mill, None
+
+    case class Site(id: Int, name: String, area: Option[BigDecimal])
+
+    // this wiki writes 12,5
+    given FieldReader[BigDecimal] = FieldReader.text.emap { text =>
+      text.replace(',', '.').toDoubleOption.map(BigDecimal(_)).toRight("not an area")
+    }
+    val names = FieldNames("id" -> "ID")
+    println(rows.head.to[Site](names)) // Right(Site(101,Old mill,Some(12.5)))
+    rows(1).to[Site](names).left.foreach(errors => println(errors.message))
+    // ID: not a whole number: new
+    // name: no value
+
+    case class Listed(page: String, id: String, name: String, others: Map[String, String])
+
+    val settings = Map("id" -> "ID", "name" -> "name") // from a file
+    val listed = FieldNames.of(settings)
+    val before = Listed(page = "Example list", id = "1", name = "", others = Map.empty)
+    for site <- rows(1).over(before, listed)
+    do println(site.copy(others = rows(1).others(listed)))
+    // Listed(Example list,new,,VectorMap(area -> 3, note -> lost))
+
+    val towns = Wikitext.parse("{|\n! Town !! People\n|-\n| [[Example]] || 1200\n|}", syntax)
+    val people = towns.tables.head.records.map(_.map(_.as[(Town: String, People: Int)]))
+    println(people) // Some(Vector(Right((Example,1200))))

@@ -67,3 +67,64 @@ println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Tables written as HTML are not read, nor are rows and cells written as `<tr>` and `<td>` in a `{| … |}`, which some infoboxes have: their tags are in `loose`, and `column` and `records` give nothing for such a table.
 
 Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+
+## Parameters and rows as values of your own
+
+`as` reads the parameters of a call into a named tuple, whose type tells the names and what each is. A name that the type lacks, such as `row.nmae`, does not compile:
+
+```scala
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, FieldReader, WikiSyntax, Wikitext}
+
+val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+val sites = Wikitext.parse(
+  "{{Row|ID=101|name=Old mill|area=12,5|photo=}} {{Row|ID=new|area=3|note=lost}}",
+  syntax
+)
+val rows = sites.templates("Row")
+for row <- rows.head.as[(name: String, photo: Option[String])]
+do println(s"${row.name}, ${row.photo}") // Old mill, None
+```
+
+`to` reads them into a case class. `FieldNames` has the wiki's names for the fields that are called otherwise there; a parameter without a name has its number. A parameter that is absent, empty or only blanks is `None` for an `Option`, and for any other type an error, also where the class has a default value. All the errors of a call are told at once. `String`, `Int`, `Long`, `BigDecimal` and an `Option` of these can be read; for other types, and for a wiki that writes numbers in its own way, make a `FieldReader`:
+
+```scala
+case class Site(id: Int, name: String, area: Option[BigDecimal])
+
+// this wiki writes 12,5
+given FieldReader[BigDecimal] = FieldReader.text.emap { text =>
+  text.replace(',', '.').toDoubleOption.map(BigDecimal(_)).toRight("not an area")
+}
+val names = FieldNames("id" -> "ID")
+println(rows.head.to[Site](names)) // Right(Site(101,Old mill,Some(12.5)))
+rows(1).to[Site](names).left.foreach(errors => println(errors.message))
+// ID: not a whole number: new
+// name: no value
+```
+
+A number is digits with a sign and a point: `1 200`, `12,5` and `about 5` are errors, for only you know what they mean on your pages.
+
+`over` changes a value that you have. It reads only the fields that `FieldNames` has, so the others need no reader, and a field keeps its value where the page has none. `others` gives the parameters that no field is named for:
+
+```scala
+case class Listed(page: String, id: String, name: String, others: Map[String, String])
+
+val settings = Map("id" -> "ID", "name" -> "name") // from a file
+val listed = FieldNames.of(settings)
+val before = Listed(page = "Example list", id = "1", name = "", others = Map.empty)
+for site <- rows(1).over(before, listed)
+do println(site.copy(others = rows(1).others(listed)))
+// Listed(Example list,new,,VectorMap(area -> 3, note -> lost))
+```
+
+A name in `FieldNames` that is no field of the type is refused with an `IllegalArgumentException`. One that the page does not have is not: every such field is empty, and the parameter that you meant is among the `others`.
+
+A row that `records` gives for a table has the same methods, with the `words` of its cells as the texts:
+
+```scala
+val towns = Wikitext.parse("{|\n! Town !! People\n|-\n| [[Example]] || 1200\n|}", syntax)
+val people = towns.tables.head.records.map(_.map(_.as[(Town: String, People: Int)]))
+println(people) // Some(Vector(Right((Example,1200))))
+```
+
+A cell with a picture and no words is an error for every type but `TableCell`, which gives you the cell with its links and its source.

@@ -93,6 +93,30 @@ Known gaps:
 - A call in a value without quotes may give a blank and another attribute: `style={{a}}` with `red colspan=2` covers two columns, and nothing tells of it. In quotes it cannot.
 - `words` keeps behaviour switches and the links to other languages, and has nothing of the lists that `{{#tag:references}}` makes.
 
+### Parameters and rows as values (`Fields`)
+
+[The design](../../docs/superpowers/specs/2026-12-30-wikitext-named-fields-design.md).
+
+- **Absent, empty and only blanks are one:** `None` for an `Option`, else an error. Never a default in silence, so the default values of a class are not looked at; `over` has a value to
+  begin with. Blanks are those that MediaWiki cuts, so a no-break space in a parameter is a text; in a cell it is none, as for `words`.
+- **`over` reads the fields that `FieldNames` has, and no others.** Otherwise a list's `page` parameter would take the place of the field `page`, which the program knows. An empty parameter keeps
+  the value that was there, also one that is not empty; an error is only for a text that cannot be read.
+- **`others` leaves out empty parameters**, as they are absent everywhere else here. It knows the names in `FieldNames` only, not the fields that are read by their own names.
+- **A number** is digits with a sign and a point between digits. `1 200`, `12,5`, `about 5`, `.5`, `1e9` and digits of other scripts are errors, and so are more than 1,000 characters. Of the
+  9,206 rows of the Ukrainian lists of natural monuments 61 % write the area with a comma: a reader of the caller's own reads those. Blanks around a number do not count, since
+  a parameter without a name keeps them (`{{t| 5 }}`); a `String` has them, as `value` does.
+- **A cell without words that is not empty** (only a picture, a footnote, a table inside, a `<br>`) is an error, also for an `Option`, since `None` would hide it. Its error and `others` have its source.
+- **`FieldNames` that do not fit the type** are refused when they are used and not when they are made, so the settings of one wiki do not stop a program that reads another. Two fields may read one
+  parameter.
+- **`Table.records` gives `TableRecord`s**, maps with the methods of `Fields`. Extension methods on `Map[String, TableCell]` could not have been called `to`: `Map` has a `to` of its own, and the
+  compiler does not look further.
+
+Known gaps:
+
+- A name in `FieldNames` that the page lacks, a mistyped one too, tells nothing: the field is empty in every row. `others` has the parameter that was meant.
+- Classes in classes are not read, and nothing is written back: an edit for each field that differs may come later.
+- A named tuple or a class is read from Scala only. Java's records are for the Java module (`call.to(Site.class)`), by the same `FieldReader`s.
+
 ### What a text uses (`Document.markupUsed`)
 
 Looked up in MediaWiki 1.47 (`scripts/wikitext-truth.sh names`).
