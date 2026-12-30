@@ -1,0 +1,24 @@
+# mediawiki4s-wikitext-html
+
+[How to depend on it](../../README.md#install).
+
+## Rendering pages
+
+`mediawiki4s-wikitext-html` makes the HTML of a page as MediaWiki 1.47 does, without asking the wiki to. Give it the same `ExpansionSite` and `PageSource` as an `Expander`, the wiki's `PageRules` and, when templates call modules, a `LuaModules`. With the `live` of [Expanding templates](../expand/README.md#expanding-templates):
+
+```scala
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Limits, PageState}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.HtmlRenderer
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+
+val limits = Limits.Default
+val renderer = HtmlRenderer(live.site, live.rules, live.source, limits, LuaModules())
+// the text and its revision by one reading: most citations ask whether a text is saved
+val saved = wiki.pages.text(title)
+val state = saved.fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
+val shown = renderer.render(title, saved.fold("")(_.content), Instant.now(), state)
+println(shown.html)
+println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
+```
+
+No page makes it fail. Templates of citations, as `{{Cite web}}`, ask whether the page is saved (`{{REVISIONID}}`): without a `PageState` each of them is shown as it is written, with a problem. They also read a table of Commons, so they need `data`. **Sound, video, books and TIFF pictures, and the tags of extensions but `<ref>`, `<references>`, `<gallery>`, `<templatestyles>`, `<mapframe>` and `<maplink>` are not there yet**: each is shown as it is written, in `<span class="mw4s-unsupported">`, as a call is that could not be expanded, and `problems` tells what and where. The source is asked once for all pages that the page has links to (`linked`), so that links to missing ones are red; a page that it does not know about gets a plain link and a problem. It is asked for the files that the page shows in the same way (`files`: their sizes and kinds), and `FileRules` (`wiki.site.fileRules`) has the wiki's sizes and addresses of pictures. `ReferenceRules` tells whether the wiki puts long lists of footnotes in columns: `Wikimedia` for most of its wikis, `Default` as MediaWiki comes. The style sheets of templates (`<templatestyles>`) are asked of the source as pages, and stand in the page with only what MediaWiki lets through; `StyleRules` has the addresses that they may ask for, `Wikimedia` those of its wikis. Maps are shown as a picture and a link where `PageRules` has `MapRules`, which `live.rules` has for a wiki of Wikimedia with maps; the pictures are those of Wikimedia's map server, which sites outside its projects [may not show without permission](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use_for_Wikimedia_Maps). A page that is too long is cut where MediaWiki cuts it, with its words in the place; `Limits.Large` instead of `Limits.Default` shows long lists and pages of thousands of pictures whole. The HTML has only the tags, attributes and addresses that MediaWiki lets a page have, whatever its text is. It is the content of a page without the wiki's styles, contents box and links for editing; `headings` has what a contents box needs, and beside it are the `categories`, `links`, `languageLinks` and `webLinks` of the page. Where the module does otherwise than MediaWiki is in [its list of decisions](DECISIONS.md).

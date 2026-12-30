@@ -7,8 +7,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
 
-/** The README's snippets of expanding a page's templates, running its Lua modules, making its HTML
-  * and answering as MediaWiki's API. Compiled, never run.
+/** The snippets of the READMEs of `wikitext/expand`, `lua`, `html` and `api`. Compiled, never run.
   */
 object ExpandingWikitext:
 
