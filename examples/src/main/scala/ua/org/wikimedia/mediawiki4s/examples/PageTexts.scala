@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's page texts snippets. Compiled, never run. */
+/** The snippets of `dumps/pages/README.md`. Compiled, never run. */
 object PageTexts:
 
   def articles(): Unit =

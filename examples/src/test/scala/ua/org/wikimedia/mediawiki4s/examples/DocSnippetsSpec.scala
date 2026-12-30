@@ -93,20 +93,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
     headings shouldBe Vector(
       "Install",
       "Quick start",
-      "Streaming",
-      "Logging in and editing",
-      "Three response tiers",
-      "Extension packs",
-      "Keeping answers",
-      "Reading wikitext",
-      "Expanding templates",
-      "Rendering pages",
-      "Answering as the API",
-      "Page views",
-      "Database dumps",
-      "The wiki replicas",
-      "API help and request checks",
-      "mwx, the command line",
+      "Bots and apps",
       "Etiquette defaults",
       "Compatibility",
       "Not in scope",
@@ -158,7 +145,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "twenty-eight",
       "twenty-nine"
     )
-    val rows = all.count(_.matches("""^\| `mediawiki4s-[a-z-]+` \|.*"""))
+    val rows = all.count(_.matches("""^\| \[`mediawiki4s-[a-z-]+`\]\([a-z0-9/-]+\) \|.*"""))
     stated.map(word => Words.indexOf(word) + 1) shouldBe Some(rows)
   }
 

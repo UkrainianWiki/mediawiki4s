@@ -18,7 +18,7 @@ class DocumentsSpec extends AnyFlatSpec with Matchers:
   private val Default = 20_000
 
   /** The files with another limit. A limit is only ever lowered. */
-  private val Limits: Map[String, Int] = Map("CLAUDE.md" -> 280_000, "README.md" -> 75_000)
+  private val Limits: Map[String, Int] = Map("CLAUDE.md" -> 280_000, "README.md" -> 15_000)
 
   private lazy val instructions: Vector[Path] =
     Documents.markdown.filter(_.getFileName == Instructions)

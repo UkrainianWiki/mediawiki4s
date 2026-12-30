@@ -593,7 +593,7 @@ statuses, help layout, suggestions, completion) and `mwx` (package `cli.mwx`), a
   its definitions with `private[mediawiki4s]`. Its specs share one recording `RecordingIo` in the
   test sources, which `examples` reaches through `cli % "test->test"`.
 
-Every line of the README's `mwx` section that starts with `mwx ` is parsed by `MwxReadmeSpec`
+Every line of [`mwx`'s README](README.md) that starts with `mwx ` is parsed by `MwxReadmeSpec`
 (`examples`), and the Container spec `MwxContainerSpec` runs the tool against the disposable wiki
 with the other Container specs. The tool's command line is not promised before 1.0
 ([docs/compatibility.md](docs/compatibility.md)).
@@ -645,7 +645,7 @@ The output of this `env` contains a generated password too: do not print or save
 
 When `env` fails, because a server is not running or its set-up did not finish, `eval` sets nothing and `sbt` passes with these specs silently excluded: check that they ran.
 
-None of these asks Wikimedia's replicas: only the specs tagged `Replica` do, by hand with `MEDIAWIKI4S_REPLICA=1`, a tunnel and one's own account ([README](README.md#the-wiki-replicas)).
+None of these asks Wikimedia's replicas: only the specs tagged `Replica` do, by hand with `MEDIAWIKI4S_REPLICA=1`, a tunnel and one's own account ([README](database/README.md#the-wiki-replicas)).
 
 A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/mediawiki/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.
 

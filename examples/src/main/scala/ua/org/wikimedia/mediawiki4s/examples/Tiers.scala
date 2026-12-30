@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's three response tiers and extension packs. Compiled, never run. */
+/** The response tiers of `api/core/README.md` and the packs of `api/README.md`. Compiled, never
+  * run.
+  */
 object Tiers:
 
   def tiers(): Unit =
