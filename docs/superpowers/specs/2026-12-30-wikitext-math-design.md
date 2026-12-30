@@ -1,6 +1,6 @@
 # Formulas (`<math>`, `<chem>`) without a wiki
 
-Status: proposed 2026-12-30, awaits the owner. The plan is written once this is approved.
+Status: approved 2026-12-30; [the plan](../plans/2026-12-30-wikitext-math.md).
 
 ## Why
 
@@ -57,7 +57,7 @@ How A reads a formula:
 
 ## What would be built
 
-A module of its own, `wikitext/math` (`mediawiki4s-wikitext-math`), with no dependency on the wikitext modules, so that a program can turn TeX into MathML with it alone; `wikitext-html` takes it as Lua is taken, as an option. Without it a formula stays the problem that it is.
+A module of its own, `wikitext/math` (`mediawiki4s-wikitext-math`), with no dependency on the wikitext modules, so that a program can turn TeX into MathML with it alone; `wikitext-html` takes it as Lua is taken, as an option (the plan proposes a plain dependency instead).
 
 ```scala
 Formula.mathMl("\\frac{a}{b}", Formula.Options(isBlock = true)): Either[FormulaError, String]
