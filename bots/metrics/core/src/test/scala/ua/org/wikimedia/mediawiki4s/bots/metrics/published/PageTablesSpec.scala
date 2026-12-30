@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import java.time.Duration
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -112,6 +114,33 @@ class PageTablesSpec extends AnyFlatSpec with Matchers:
       Vector("a"),
       Vector("a", "b")
     )
+  }
+
+  it should "tell why it is not laid out" in {
+    def reasons(rows: String) = PageTables.read(s"{|\n$rows\n|}").map(_.notLaidOut)
+    reasons("|-\n| rowspan=9999 colspan=999 | x || y\n" * 1000) shouldBe Vector(
+      Some(Reason.WideTable)
+    )
+    reasons("| a\n|-\n| b") shouldBe Vector(None)
+    val unknown = Vector(Some(Reason.UnknownCells))
+    reasons("| rowspan={{Two}} | a\n|-\n| b") shouldBe unknown
+    reasons("| {{Span}} | a\n|-\n| b") shouldBe unknown
+    reasons("| a<td>b</td>\n|-\n| c") shouldBe unknown
+    // The rows that lack a cell are told one by one.
+    reasons("| a || b || rowspan=2 | c\n|-\n| d\n|-\n| e") shouldBe Vector(None)
+  }
+
+  it should "be read soon with many tables, comments and calls in one cell" in {
+    val times = 50_000
+    val texts = Vector(
+      "{|\n| b<!--c-->\n|}\n<!--d-->\n" * times,
+      "<!--c-->\n" * times + "{|\n| b\n|}\n" * times,
+      "{{Row}}\n" * times + "|-\n| b\n" * times
+    )
+    for (text, at) <- texts.zipWithIndex do
+      withClue(at):
+        LargeTable.worked(PageTables.read(s"{|\n| a\n$text|}")) should be <
+          Duration.ofSeconds(5).toNanos
   }
 
   it should "tell that it has text in no cell" in {

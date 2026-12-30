@@ -32,23 +32,31 @@ private[metrics] final case class PageCell(
 /** The cells of a row, one for each column, up to the first column that has none. */
 private[metrics] final case class PageTableRow(cells: Vector[PageCell])
 
-/** A table, with the heading of the section in which it stands. It is not `isLaidOut` when its
-  * merged cells would make it huge: each of them is then only in its own row, and a cell's place is
-  * not its column. `hasLooseText` tells of text in no cell, as that of a template that makes rows.
+/** A table, with the heading of the section in which it stands. It is `notLaidOut` when its merged
+  * cells would make it huge, or when the page does not tell the columns of its cells: each cell is
+  * then only in its own row, and its place is not its column. `hasLooseText` tells of text in no
+  * cell, as that of a template that makes rows.
   */
 private[metrics] final case class PageTable(
     section: Option[String],
     caption: Option[String],
     rows: Vector[PageTableRow],
-    isLaidOut: Boolean,
+    notLaidOut: Option[Reason],
     hasLooseText: Boolean
-)
+):
+
+  private[published] def isLaidOut: Boolean = notLaidOut.isEmpty
 
 /** The tables of a page as [[Wikitext]] reads them, in the bot's words. */
 private[metrics] object PageTables:
 
   private val Quotes = "'{2,}".r
   private val TableStart = "{|"
+
+  /** Where a row only lacks a cell, the row itself is told. */
+  private val NotLaidOut: PartialFunction[TableGrid.Lack, Reason] =
+    case TableGrid.Lack.TooLarge => Reason.WideTable
+    case TableGrid.Lack.Unknown  => Reason.UnknownCells
 
   /** Only the names of namespaces depend on it, and a table has none. */
   private val Syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty, Vector.empty))
@@ -63,7 +71,10 @@ private[metrics] object PageTables:
 
   private def tableOf(page: Shown, table: Table): PageTable =
     val cells = table.rows.flatMap(_.cells).map(cell => cell -> cellOf(page, cell)).toMap
-    val own = table.caption.toVector ++ table.rows.flatMap(_.cells)
+    val own =
+      (table.caption.toVector ++ table.rows.flatMap(_.cells))
+        .map(cell => cell.span.start -> cell.span)
+        .to(TreeMap)
     PageTable(
       table.section.map(heading => plain(withoutMarks(page.lines(heading.span, Vector.empty)))),
       table.caption.map(it => plain(page.lines(it.content, it.tables))),
@@ -73,8 +84,9 @@ private[metrics] object PageTables:
           if place.isCovered then cell.repeated else cell
         ))
       ),
-      isLaidOut = table.grid.isWhole,
-      hasLooseText = table.loose.exists(it => !own.exists(cell => isIn(it, cell.span)))
+      notLaidOut = table.grid.lack.collect(NotLaidOut),
+      hasLooseText =
+        table.loose.exists(it => !own.maxBefore(it.start + 1).exists((_, cell) => isIn(it, cell)))
     )
 
   private def cellOf(page: Shown, cell: TableCell): PageCell =
@@ -110,13 +122,10 @@ private[metrics] object PageTables:
       * each of `tables`. The lines in a template stay as they are.
       */
     def lines(span: Span, tables: Vector[Table]): String =
-      val inTables = tables.map(_.span)
+      val inTables = tables.map(_.span).sortBy(_.start)
+      val besides = (span.start +: inTables.map(_.end)).zip(inTables.map(_.start) :+ span.end)
       val cut = inTables.map(_ -> s"\n$TableStart\n") ++
-        comments
-          .range(span.start, span.end)
-          .values
-          .filterNot(it => inTables.exists(isIn(it, _)))
-          .map(_ -> "")
+        besides.flatMap(comments.range(_, _).values).map(_ -> "")
       val parts = cut.sortBy((it, _) => it.start)
       val starts = span.start +: parts.map((it, _) => it.end)
       val ends = parts.map((it, _) => it.start) :+ span.end
