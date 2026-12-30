@@ -48,6 +48,13 @@ program on this computer: stop it when you are done.
   more entry of the list `tabs` of `ResultsTabs.vue`. The open tabs are in the address (`src/state/address.ts`: `#results/pages`).
   While a count runs the rows keep the register's order, and those that say the same as before are the same objects
   (`src/state/shared.ts`), so that a new report every few seconds changes only what differs.
+- The activities of a report and of a running count stand under the directions and their sections or programmes by one
+  function, `groupsOf` (`src/parts/groups.ts`), so that every list has the same groups.
+- All screens share one check of the files (`useCheck`) and one recount (`useRecount`). Until a person picks a year, which
+  is then that of all screens, the first screen opens on a year of its own, and the results and the decisions on theirs (`useProject`).
+- The report of a count that runs goes through the parts of a finished one. `useLive` asks for it only when its number
+  changes and the screen is open on its year, never by a timer. The mark `waiting` tells the parts that something of a
+  figure is still to be counted.
 - The decisions are one state for all screens, `src/state/useDecisions.ts`, since the tab's name has their number. That
   number is a request of its own that names nobody (`getUndecided`); the names are asked for only while the tab is open. What a
   person typed or chose stands in `unsaved` until the bot has saved it, by the year and the card, so it outlives a
@@ -63,7 +70,7 @@ program on this computer: stop it when you are done.
   An account's name goes only into the page and into the link to its contributions.
 - The budget is one state too, `src/state/useBudget.ts`, held in memory alone. It is asked for only while the tab
   "Budget" or "Results" is open, and nothing of it but the numbers of lines stands outside its own screen, nor
-  in an address: the results are shown to others. A link there leads to `#budget`, and which line is meant stays in
+  in an address: the results are shown to others. The screen always says "Internal: not for publishing". A link there leads to `#budget`, and which line is meant stays in
   the state (`wanted`). Its sums are texts of digits (`moneyText`), never numbers of JavaScript.
   What was typed and not saved outlives another tab or year. Each form remembers what the budget had when it was opened
   (`basis`): when that changed, it says so and saves only after a choice, and what was typed for a line that is gone
