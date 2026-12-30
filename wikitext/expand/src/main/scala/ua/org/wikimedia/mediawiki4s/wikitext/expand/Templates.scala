@@ -34,14 +34,17 @@ private[expand] final class Templates(
     source: PageSource,
     cache: TemplateCache,
     site: ExpansionSite,
-    titles: Titles
+    titles: Titles,
+    messages: Messages
 ):
   /** What the source told of each page: it is asked once, so all that is put in is of one time. */
   private val answers = mutable.Map.empty[PageTitle, Option[PageAnswer]]
   private val reached = mutable.Map.empty[PageTitle, Reached]
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
+  private val sizes = mutable.Map.empty[PageTitle, Long]
   private val ids = mutable.Map.empty[PageTitle, PageId]
+  private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
@@ -62,7 +65,8 @@ private[expand] final class Templates(
       tables.toMap,
       missingTables.toSet,
       readsItself,
-      entities.toSet
+      entities.toSet,
+      sizes.keySet.toSet
     )
 
   /** Keeps that the page took this of Wikidata. */
@@ -88,6 +92,11 @@ private[expand] final class Templates(
   def id(title: Title): PageId =
     val name = titles.pageTitle(title)
     ids.getOrElseUpdate(name, source.ids(Vector(name)).getOrElse(name, notKnownTo(name)))
+
+  /** What the page `title`, which is there, holds. */
+  def model(title: Title): String =
+    val name = titles.pageTitle(title)
+    models.getOrElseUpdate(name, source.models(Vector(name)).getOrElse(name, notKnownTo(name)))
 
   /** Whether there is the file that `title` names, one of `Media:`. */
   def askForFile(title: Title): Boolean =
@@ -139,7 +148,23 @@ private[expand] final class Templates(
     throw Unsupported(Kind.PageNotKnown(name))
 
   /** Whether nothing is asked any more for the newest revision of `title`. */
-  def isRead(title: Title): Boolean = answers.contains(titles.pageTitle(title))
+  def isRead(title: Title): Boolean =
+    val name = titles.pageTitle(title)
+    answers.contains(name) || sizes.contains(name)
+
+  /** The bytes of the newest text of `title`, 0 when there is no such page. */
+  def size(title: Title): Long =
+    val name = titles.pageTitle(title)
+    if answers.contains(name) then answer(title).map(_.size).getOrElse(notKnownTo(name))
+    else
+      sizes.getOrElseUpdate(
+        name,
+        if title.ns.value < Namespace.Main.value then 0L
+        else source.sizes(Vector(name)).getOrElse(name, notKnownTo(name))
+      )
+
+  /** Counts `title` among the pages that were asked for their `size`, which is known. */
+  def sized(title: Title, size: Long): Long = sizes.getOrElseUpdate(titles.pageTitle(title), size)
 
   /** The number of the newest revision of `title`, `None` when there is no such page. */
   def revision(title: Title): Option[RevisionId] =
@@ -213,9 +238,14 @@ private[expand] final class Templates(
         case None => notKnownTo(name)
 
   /** A message that no page of the wiki changes still has its text. */
-  private def message(title: Title): Option[String] = Option.when(title.ns == Namespace.MediaWiki):
-    val key = Templates.messageKey(title.text.value)
-    site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
+  private def message(title: Title): Option[String] =
+    if title.ns != Namespace.MediaWiki then None
+    else
+      val key = Messages.keyOf(title.text.value)
+      messages(key) match
+        case Some(MessageAnswer.Found(text))                               => Some(text)
+        case Some(MessageAnswer.Missing) if !Messages.mayBeOfLanguage(key) => None
+        case _ => throw Unsupported(Kind.MessageNotKnown(key))
 
 private[wikitext] object Templates:
 
@@ -233,12 +263,3 @@ private[wikitext] object Templates:
 
   /** How many redirects MediaWiki follows before it takes the text it has reached. */
   private val Redirects = 2
-
-  /** The key of the message whose page is called `name`: with a small first letter. */
-  def messageKey(name: String): String =
-    val written = name.replace(' ', '_')
-    if written.isEmpty then ""
-    else
-      val first = written.codePointAt(0)
-      Character.toString(Character.toLowerCase(first)) +
-        written.substring(Character.charCount(first))

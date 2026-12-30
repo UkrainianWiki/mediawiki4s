@@ -109,17 +109,26 @@ object SavedCases:
       of("expansions in English", Answers.savedInEnglish),
       withModules("coordinates", Answers.savedCoordinates),
       withModules("coordinates in English", Answers.savedCoordinatesInEnglish),
+      of("silent functions", Answers.savedSilent),
+      of("messages", Answers.savedMessages),
       withModules("modules", SavedModules.answers),
+      withModules("messages of modules", Answers.savedIn("/modules/messages.jsonl")),
+      withModules("pages of data", Answers.savedIn("/modules/json.jsonl")),
       items
     ) ++ Vector(
       "pages" -> HtmlCases.saved,
       "footnotes" -> HtmlCases.footnotes,
+      "labels of footnotes" -> HtmlCases.groupLabels,
       "pictures" -> HtmlCases.pictures,
       "pictures by modules" -> HtmlCases.moduleFiles,
+      "nowiki read by modules" -> HtmlCases.moduleNowiki,
       "styles" -> HtmlCases.styles,
       "maps" -> HtmlCases.maps,
       "maps in English" -> HtmlCases.englishMaps,
-      "indicators" -> HtmlCases.indicators
+      "maps in groups" -> HtmlCases.groupedMaps,
+      "maps without groups" -> HtmlCases.ungroupedMaps,
+      "indicators" -> HtmlCases.indicators,
+      "silent functions and switches" -> HtmlCases.silent
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */
@@ -236,8 +245,9 @@ object SavedCases:
     case Problem.Kind.NoFunction(lacked) => lacked == name
     case Problem.Kind.NoVariable(lacked) => lacked == name
     case Problem.Kind.NoTag(lacked)      => lacked == name
-    case Problem.Kind.MapErrors          => true
-    case _                               => false
+    case Problem.Kind.MapErrors | Problem.Kind.TimelineNotSeen | Problem.Kind.TimelineNotDrawn =>
+      true
+    case _ => false
 
   /** The one name of `uses`, `None` when there are others or none. */
   private def only(uses: MarkupUse): Option[(String, String)] =

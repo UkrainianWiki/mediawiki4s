@@ -52,7 +52,7 @@ object ParserTestWiki:
 
   /** Those of MediaWiki itself and of the runner. */
   private val Tags = Vector("pre", "nowiki", "gallery", "indicator", "langconvert") ++
-    Vector("ref", "references", "mapframe", "maplink") ++
+    Vector("ref", "references", "mapframe", "maplink", "imagemap") ++
     Vector("tag", "tåg", "statictag", "asidetag", "divtag", "spantag", "spantaglegacy", "pwraptest")
 
   private val subpages = wiki(hasSubpages = true)
@@ -164,10 +164,20 @@ object ParserTestWiki:
       references,
       filesOf(one),
       StyleRules.Default,
-      Some(MapRules.ofWikimedia("example.org", "Special:Map"))
+      Some(
+        MapRules
+          .ofWikimedia("example.org", "Special:Map")
+          .copy(
+            groups = one.settings.get(Groups).contains("true"),
+            markerColours = one.settings.get(Colours).contains("true")
+          )
+      )
     )
     HtmlRenderer(site, rules, known)
       .render(title, one.text, Now, PageState.Saved(Revision))
+
+  private val Groups = "wgKartographerWikivoyageMode"
+  private val Colours = "wgKartographerUseMarkerStyle"
 
   private val Redirect = "#REDIRECT ?\\[\\[File:(.*)\\]\\]".r
 

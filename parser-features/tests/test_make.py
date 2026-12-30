@@ -407,12 +407,13 @@ class Documents(unittest.TestCase):
         page = made["parser-features.md"]
         self.assertLess(page.index("## At a glance"), page.index("## How it was measured"))
         self.assertLess(page.index("## All names"), page.index("| State | Names | Meaning |"))
-        heads = ("|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | "
-                 "wikitextprocessor |")
+        order = list(json.loads(made["parser-features.json"])["official"])
+        heads = f"|  | Classic | Parsoid | {' | '.join(order)} |"
         glance = page.split("## At a glance")[1].split("## How it was measured")[0]
         told = json.loads(made["parser-features.json"])["overview"]
         groups = list(dict.fromkeys(one["group"] for one in told))
         first, *opened = glance.split("<details>")
+        opened = [re.sub("&#8203;", "", one) for one in opened if one.count("<b>")]
         self.assertEqual([one.count(heads) for one in opened], [1] * len(groups))
         plain = re.sub("&nbsp;|&#8203;", "", first)
         self.assertEqual(plain.count(heads), 1)
@@ -435,14 +436,20 @@ class Documents(unittest.TestCase):
         for one in told:
             for state in one["cells"].values():
                 self.assertEqual("from" in state, state["state"] != "unknown")
-                self.assertEqual("url" in state, state.get("from") != "run" and "from" in state
+                self.assertEqual("url" in state, state.get("from") not in ("run", "tests") and "from" in state
                                  or "says" in state or state["state"] == "not its aim")
 
     def test_mediawiki4s_is_a_parser_like_the_others(self):
         made = make.documents()
         page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
-        self.assertEqual([one["name"] for one in told["parsers"]], [
+        order = [one["name"] for one in told["parsers"]]
+        self.assertEqual(sorted(order, key=str.lower), [
             "Bliki", "mediawiki4s", "Sweble", "wikiparser-node", "wikitextprocessor"])
+
+        def mean(name):
+            return sum(0 if isinstance(one, str) else one["passed"] / one["of"]
+                       for one in told["official"][name].values())
+        self.assertEqual(order, sorted(order, key=lambda name: (-mean(name), name.lower())))
         for one in told["parsers"]:
             self.assertLessEqual({"name", "version", "about", "url", "told", "notes", "not_aim",
                                   "says"}, set(one), one["name"])
@@ -451,11 +458,38 @@ class Documents(unittest.TestCase):
             "Classic", "Parsoid", *(one["name"] for one in told["parsers"]))})
         for line in page.splitlines():
             if line.startswith(("| Name | Wiki |", "| Area |", "| Pages of |", "| Probe |")):
-                self.assertLess(line.index("Bliki"), line.index("mediawiki4s"), line)
-                self.assertLess(line.index("mediawiki4s"), line.index("Sweble"), line)
+                places = [line.index(name) for name in order]
+                self.assertEqual(places, sorted(places), line)
         # "We" are those who made the page, not a parser.
         self.assertEqual(re.findall(r"\b(?:[Oo]urs|[Oo]ur (?:own )?(?:wikitext )?modules|[Ww]e "
                                     r"(?:tell|lack|do|believe|differ))\b", page), [])
+
+    def test_the_official_tests_have_the_same_place_for_all(self):
+        made = make.documents()
+        page = made["parser-features.md"].split("### The official tests")[1].split("\n## ")[0]
+        page = page.replace("&#8203;", "")
+        told = json.loads(made["parser-features.json"])["official"]
+        self.assertEqual(page.count(f"| Left out | {' | '.join(told)} |"), 1)
+        self.assertEqual({len(suites) for suites in told.values()}, {4})
+        # Each test is of one row, and each suite in the order once.
+        make.official.check_parts([row.suite for row in make.overview.rows() if row.suite],
+                                  make.official.judge_states(), make.official.pinned())
+        # What is left out and what is not run is told line by line, with its reason.
+        for tests, reason in make.official.table_of_reasons():
+            self.assertRegex(page, rf"(?m)^  - .*: {re.escape(reason)}\.$")
+        for path, reason in make.official.not_run().items():
+            self.assertIn(f"`{path.split('/')[1]}`: {reason}.", page)
+
+    def test_a_row_of_times_does_not_speak_for_conditions(self):
+        rows = {row.name: row.suite for row in make.overview.rows()}
+        self.assertEqual({name: len(make.official.part_of(rows[name])[1]) for name in (
+            "conditions and calculation", "dates", "text functions")},
+            {"conditions and calculation": 18, "dates": 17, "text functions": 8})
+
+    def test_mediawiki4s_has_remarks_as_the_others(self):
+        page = make.documents()["parser-features.md"]
+        self.assertRegex(page, r"(?m)^- \*\*mediawiki4s\*\*, Scribunto's libraries: .*`mw\.site`")
+        self.assertRegex(page, r"(?m)^- \*\*mediawiki4s\*\*, items in modules: ")
 
     def test_every_link_within_the_page_leads_to_a_heading(self):
         page = make.documents()["parser-features.md"]

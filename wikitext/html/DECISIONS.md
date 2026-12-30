@@ -38,13 +38,15 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
   galleries are missing at the end of a page of some 4,500 pictures. `Limits.Large` shows them, and longer lists of rows, where a page need not be cut as the wiki cuts it.
 - **Conversion between scripts** (`-{…}-`, and whole pages in Serbian, Chinese, Crimean Tatar and other languages with variants) is not done: `-{abc}-` stays in the text, where MediaWiki
   gives `abc`, and a title given by `-{T|…}-` is not told. The problem `ScriptConversion` tells where such a text stands ([decided for the expansion](../expand/DECISIONS.md)).
+- **The hint of a link for editing a section** (`editsectionhint`) has the heading in it as often as the wiki's own message has `$1`, without a bound, as in MediaWiki. It is written after the page is made, by the view of a skin
+  (`PageViews`), where no problem can be told any more. Only a message with very many `$1`, which the wiki's administrators write, makes it long.
 
 ## Links to pages, categories and other wikis
 
 - **All links of a page are asked about in one question** (`PageSource.linked`), each page once, after the page is read. A page that the source does not know
   about gets a plain link and the problem `PageNotKnown`, never a red one.
 - **What the wiki shows without a page** is asked about where it can be: a file of a shared repository by `filesExist`, a message of the software by the
-  site's messages. When neither tells, the link is plain, with a problem.
+  site's messages and `messages`, all in one question. When neither tells, the link is plain, with a problem.
 - **A link to a special page** has the wiki's own name for it, as MediaWiki writes it (`ExpansionSite.specialPages`). One that the list does not have gets a plain
   link under the name that the page writes, and the problem `SpecialPage`; MediaWiki links it in red. It is not red here, since a list from another day or
   another wiki would make a good link red without a word.
@@ -92,19 +94,42 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading in the caption of a gallery** (`Example.jpg|== a ==`) is told once in the title of its picture. MediaWiki tells it twice there, by the words of its link to edit the
   section. Of 12,000 random pages of galleries four differ, all by this.
 - **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
+- **A width over 1,000,000,000** (`[[File:A.jpg|99999999999999999999px]]`, in a caption of `<imagemap>` too) is taken as so many. MediaWiki counts in 64 bits: it writes such a width as it is, and past them
+  `width="-9223372036854775808"`, of which an image map says that it has no picture. A height past them (`50x99999999999999999999px`) costs the picture its address for finer screens there.
 - **A gallery whose `widths` no whole number of 64 bits holds** has the address for finer screens, which MediaWiki leaves out.
+
+## Image maps (`<imagemap>`)
+
+- **They are as ImageMap of MediaWiki 1.47 makes them**: the picture is made as any other (`Pictures`), its HTML is read into a tree and written again with what the extension adds. 341 of
+  343 saved cases are the same to the byte (the other two are the width below), and so was the HTML of 3,000 random pages. These are made of image maps with pictures of five files and nine sets of
+  options, ten links in six shapes, eight wrong lines, footnotes, galleries, and maps in the captions of maps up to three deep; they have no Lua, no long pages and no numbers out of the ordinary.
+- **The first thing that is wrong ends the tag**, and its message stands there alone. The links and the footnotes of the picture's caption still count for the page, those of the parts do not.
+- **A file that the source does not know about** leaves the tag as it is written, with the problem `NoFile`. One that is missing, or that has no size, has MediaWiki's message.
+- **What a script does** (`ext.imagemap`: a map that follows a picture whose size the reader's window changes) is not in `Rendered`. The classes that it looks for are there.
+- **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
+- **The list of pictures that are not shown** is not read, as for other pictures.
+- **A tag in the caption that is not supported** (`<math>`) is shown as it is written, where MediaWiki has what the extension makes.
+
+## Timelines (`<timeline>`)
+
+- **They are as Wikimedia's wikis show them, not as MediaWiki 1.47 does.** Its EasyTimeline (commit `e4f3fc2d1283`) gives an SVG picture under another name than the PNG of 1.47. So the judge is not the container but uk.wikipedia, whose answers for made-up texts `scripts/live-timelines.py` saved (`html/timelines.jsonl`): the 14 timelines that it draws are the same to the byte.
+- **Nothing is drawn here.** The name of the picture follows from the text (a SHA-1), so its address is known without asking. Whether the wiki has drawn it, and which parts of it are links, the source is asked in one question for a page (`PageSource.timelines`).
+- **When the source did not look**, the page has the picture's address without the links, with the problem `TimelineNotSeen`. When there is no picture (`TimelineNotDrawn`), the tag is shown as it is written: its text may be wrong, for which the wiki shows a message, or the wiki has not shown it since the text was changed.
+- **Of the file with the links** only `<area>` with the attributes that EasyTimeline allows gets into a page, and an address only when it begins with `/` or a protocol of the wiki. Its XML is read without definitions of its own. A file that does not read is told as `TimelineNotDrawn`, where the wiki has a message.
+- **A text over 200,000 bytes, or with another tag in it** (only `{{#tag:timeline|…}}` can have one), has no picture that could be found, and is told so.
+- **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
 
 ## Switches
 
-- **The switches of extensions** (`__DISAMBIG__`, `__NOTALK__`, `__EXPECTED_UNCONNECTED_PAGE__`) stay in the text, where a wiki with the extension takes them out, and no problem tells it. MediaWiki's own are taken out.
+- **The switches of extensions** (`__DISAMBIG__`, `__NOTALK__`, `__EXPECTED_UNCONNECTED_PAGE__`) are taken out when the wiki tells of them (`siprop=doubleunderscores`, `MarkupWords.switches`), and `Rendered.switches` names them, as `prop=properties` of the API does. With words that do not tell of any, as those of `WikiSyntax.wikimedia` or an answer kept from before, only MediaWiki's own are known, and an extension's stay in the text without a problem.
 
 ## Footnotes (`<ref>`, `<references>`)
 
 - **They are read while the page is expanded** (`PageTags`), since their numbers go by the order in which MediaWiki comes to them: a `<ref>` in a condition that is not taken may
   count. Each text goes through the first steps of a page by itself, and what stands for the tag is put into the page as other tags are.
 - **Three things are a wiki's own.** Whether a long list stands in columns is `ReferenceRules.responsive` (`citeresponsivereferences` in `siteinfo`). The labels of a
-  group are the message `cite_link_label_group-{group}`: those of six usual groups are asked for (`MessageKeys`), and any other group is numbered plainly, without a
-  problem. All other texts are messages too. A footnote without `dir` gets none: a wiki that turns `$wgCiteDefaultRefDirAuto` on is not known by its `siteinfo`.
+  group are the message `cite_link_label_group-{group}`: those of six usual groups come with the site (`MessageKeys`), the source is asked about all others of a page in one
+  question after the page is expanded (`PageSource.messages`), and a group of which it does not know is numbered plainly, with the problem `MessageNotKnown`. All other texts are messages too. A footnote without `dir` gets none: a wiki that turns `$wgCiteDefaultRefDirAuto` on is not known by its `siteinfo`.
 - **Footnotes are numbered as the wiki's language does**: its digits and what stands before a fraction come from a table that MediaWiki writes (`cite/numbers.tsv`, `scripts/wikitext-truth.sh save-numbers`). A wiki may have turned its own digits off (`ExpansionSite.ownDigits`), as [19 of Wikimedia's have](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/InitialiseSettings.php) (`wgTranslateNumerals`, a list kept by hand, read on 2026-12-29); `siteinfo` does not tell it.
 - **The letters of links back** (`↑ а б в`) are the older ones, from the message `cite_references_link_many_format_backlink_labels` or as numbers (`1,0`). No Wikimedia wiki has
   turned them off (`$wgCiteUseLegacyBacklinkLabels`); the newer ones need the alphabet of every language, which is not here.
@@ -144,7 +169,8 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **The list of what is wrong with a map's data** is not there. MediaWiki lists every message of its library of JSON schemas under the error, 23 lines for one missing key. Here the error stands without the list, and the
   problem `MapErrors` tells it. Whether the data is wrong is the same.
 - **What a script needs to make the map move** (`wgKartographerLiveData`, the modules) is not in `Rendered`: a map is its picture and its link.
-- **Groups of maps from other tags (`show=`) and coloured numbers** are not there. Wikivoyage and mediawiki.org have them on, so `LiveWiki` gives no `MapRules` for these, and their maps are told as `NoTag`.
+- **Groups of maps (`group=`, `show=`) and coloured numbers** are there where the wiki has them on, which Wikivoyage and mediawiki.org do (`MapRules.groups`, `MapRules.markerColours`). The picture names the groups, whose data the server of maps asks the
+  wiki for by the page's saved revision: groups of a text that is not saved are not in its picture, as in a preview. That a map shows a group that no map of the page has is no error, as in MediaWiki.
 - **A page that is not saved** (`PageState.Unsaved`) has pictures without the number of a revision, as a preview has.
 - **Newer versions of Kartographer** make a coordinate out of range an error, where 1.47 reads it as not given, and have other names for some messages. Which of it a live wiki has is not told by it.
 - **A link in the title of a marker** that has the place of the last link of the page: MediaWiki counts such links anew for each title, and in one of the 569 saved cases (`counter-29`) puts a link of the page in the place of one of the title. Here each link stays where it is.
@@ -167,10 +193,10 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## MediaWiki's own tests of its parser
 
-- **`ParserTestsSpec` runs the 1,755 of 2,181** that show a page of an English wiki, those of its extensions Cite and Kartographer with them. The others are of another language, of something else than a page (a section, a
+- **`ParserTestsSpec` runs the 1,774 of 2,202** that show a page of an English wiki, those of its extensions Cite, Kartographer and ImageMap with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,626 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 58 a call that
-  needs the wiki and is told as a problem, 3 have settings of Wikivoyage's maps, one the list of a map's errors, and 5 have a reason of their own.
+- **1,649 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 57 a call that
+  needs the wiki and is told as a problem, one has the list of a map's errors, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.
 - **`<pre format="wikitext">`** shows its text as it is. MediaWiki reads it as wikitext.

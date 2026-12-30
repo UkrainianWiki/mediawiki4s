@@ -175,5 +175,6 @@ object WikiSyntax:
     functions = magic(CaseSensitiveFunctions, AnyCaseFunctions),
     variables = magic(CaseSensitiveVariables, AnyCaseVariables),
     others = magic(CaseSensitiveOthers, AnyCaseOthers),
-    protocols = split(Protocols)
+    protocols = split(Protocols),
+    switches = Set.empty
   )

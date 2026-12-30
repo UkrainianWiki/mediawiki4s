@@ -17,8 +17,6 @@ call	talkpagenamee	A title that begins with `ß`: the image of MediaWiki writes 
 switch	nomediaviewercarousel	MediaWiki's image has its extension, MultimediaViewer, but it was not loaded: it puts attributes on every picture of a page.
 switch	archivedtalk	MediaWiki's image has its extension, DiscussionTools, but it was not loaded: it needs VisualEditor, Linter and tables of its own.
 switch	notalk	As `archivedtalk`.
-switch	disambiguation	Of the extension Disambiguator, which MediaWiki's image lacks.
-switch	expectedUnconnectedPage	Of the extension WikibaseClient, which MediaWiki's image lacks.
 switch	noglobal	Of the extension GlobalUserPage, which MediaWiki's image lacks.
 switch	expectwithoutscans	Of the extension ProofreadPage, which MediaWiki's image lacks.
 page	mark-4	MediaWiki numbers the marks of a page with modules from 1, which only a page that cuts a mark shows.

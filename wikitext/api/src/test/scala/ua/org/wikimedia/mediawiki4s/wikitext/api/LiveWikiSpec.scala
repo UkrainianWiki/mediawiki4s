@@ -11,7 +11,12 @@ import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{FileAnswer, LinkedPage, PageAnswer}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
+  FileAnswer,
+  LinkedPage,
+  MessageAnswer,
+  PageAnswer
+}
 
 class LiveWikiSpec extends AnyFlatSpec with Matchers:
 
@@ -65,6 +70,17 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     text shouldBe PageAnswer.Found("new", Some(RevisionId(7101)))
     asked.isWhole()
 
+  it should "tell the model of a page with its text, for no request more" in:
+    val asked = Asked(
+      textsOf("Example data")(
+        page(101, 0, "Example data", "a").replace("wikitext", "json")
+      )
+    )
+    val title = PageTitle("Example data")
+    asked.live.source.pages(Vector(title)).keySet shouldBe Set(title)
+    asked.live.source.models(Vector(title)) shouldBe Map(title -> "json")
+    asked.isWhole()
+
   it should "tell a missing page and one whose text it may not read apart" in:
     val asked = Asked(
       textsOf("Template:None", "Template:Hidden")(
@@ -77,7 +93,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       Map(PageTitle("Template:None") -> PageAnswer.Missing)
     asked.isWhole()
 
-  it should "tell from one answer what a page is, whether it is there and its number" in:
+  it should "tell from one answer what a page is, whether it is there, its number and its size" in:
     val asked = Asked(
       Step.api("action" -> "query", "prop" -> "info", "titles" -> "A|B|File:C.jpg")(
         pages(
@@ -92,9 +108,10 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       names.zip(Vector(LinkedPage.Redirect, LinkedPage.Missing, LinkedPage.Page)).toMap
     asked.live.source.exist(names) shouldBe names.zip(Vector(true, false, false)).toMap
     asked.live.source.ids(names) shouldBe Map(PageTitle("A") -> PageId(101))
+    asked.live.source.sizes(names) shouldBe names.zip(Vector(1L, 0L, 0L)).toMap
     asked.isWhole()
 
-  it should "ask for no page whose text it has whether it is there" in:
+  it should "ask for no page whose text it has whether it is there or how large" in:
     val asked = Asked(
       textsOf("Template:A", "Template:None")(
         page(101, 10, "Template:A", "a"),
@@ -104,6 +121,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     val names = Vector("Template:A", "Template:None").map(PageTitle(_))
     asked.live.source.pages(names): Unit
     asked.live.source.exist(names) shouldBe names.zip(Vector(true, false)).toMap
+    asked.live.source.sizes(names) shouldBe names.zip(Vector(1L, 0L)).toMap
     asked.isWhole()
 
   private val many = Vector.tabulate(101)(number => PageTitle(s"L$number"))
@@ -202,6 +220,87 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     Asked.withCommons(ScriptedBackend.sync(step))().live.source.data(Vector(title)) shouldBe
       Map(title -> PageAnswer.Found("{}", Some(RevisionId(7101))))
 
+  private def messagesOf(keys: String)(all: String*) =
+    Step.api("action" -> "query", "meta" -> "allmessages", "ammessages" -> keys)(
+      Reply.json(s"""{"batchcomplete":true,"query":{"allmessages":[${all.mkString(",")}]}}""")
+    )
+
+  it should "ask once for the messages that a page needs, also when they are not there" in:
+    val found = """{"name":"zz-one","normalizedname":"zz-one","content":"a $1"}"""
+    val missing = """{"name":"zz-two","normalizedname":"zz-two","missing":true}"""
+    val asked = Asked(
+      messagesOf("zz-one|zz-two|zz-three")(found, missing),
+      messagesOf("zz-one")(found)
+    )
+    val keys = Vector("zz-one", "zz-two", "zz-three")
+    val told = Map("zz-one" -> MessageAnswer.Found("a $1"), "zz-two" -> MessageAnswer.Missing)
+    asked.live.source.messages(keys) shouldBe told
+    asked.live.source.messages(keys) shouldBe told
+    asked.now = Start.plus(LiveWiki.KeptFor)
+    asked.live.source.messages(keys.take(1)).keySet shouldBe Set("zz-one")
+    asked.isWhole()
+
+  it should "ask for a message by any key that a page may name, and never for all" in:
+    val asked = Asked(
+      messagesOf("\u001fzz|a\u001f../zz\u001fzz\na\u001fzz&amtitle=b")(
+        """{"name":"zz|a","missing":true}"""
+      )
+    )
+    val long = "z" * 300
+    val keys = Vector("*", "zz|a", long, "../zz", "zz\na", "zz&amtitle=b", "zz\u001f*")
+    asked.live.source.messages(keys) shouldBe
+      Map("zz|a" -> MessageAnswer.Missing, long -> MessageAnswer.Missing)
+    asked.isWhole()
+
+  it should "ask for no more messages at once than anybody may" in:
+    val keys = Vector.tabulate(51)(number => s"zz-$number")
+    val asked = Asked(
+      keys
+        .grouped(50)
+        .toVector
+        .map(some =>
+          messagesOf(some.mkString("|"))(some.map(key => s"""{"name":"$key","missing":true}""")*)
+        )*
+    )
+    asked.live.source.messages(keys).size shouldBe 51
+    asked.isWhole()
+
+  it should "take a usual message for missing only when the wiki said so" in:
+    val missing = Vector("toc", "editsection")
+    val usual = WikitextApi.MessageKeys.grouped(50).toVector
+    val asked = Asked(
+      (usual.map(some =>
+        messagesOf(some.mkString("|"))(
+          some.filter(_ == "toc").map(key => s"""{"name":"$key","missing":true}""")*
+        )
+      ) :+ messagesOf("editsection")("""{"name":"editsection","content":"edit"}"""))*
+    )
+    asked.live.source.messages(missing) shouldBe
+      Map("toc" -> MessageAnswer.Missing, "editsection" -> MessageAnswer.Found("edit"))
+    asked.isWhole()
+
+  it should "tell of a message in another language as the wiki does" in:
+    val asked = Asked(
+      messagesOf("sunday/de|zz/de")(
+        """{"name":"sunday/de","content":"Sonntag"}""",
+        """{"name":"zz/de","missing":true}"""
+      )
+    )
+    asked.live.source.messages(Vector("sunday/de", "zz/de")) shouldBe
+      Map("sunday/de" -> MessageAnswer.Found("Sonntag"), "zz/de" -> MessageAnswer.Missing)
+    asked.isWhole()
+
+  it should "not know the messages for which the wiki gives an error, and ask again" in:
+    val asked = Asked(
+      Step.api("action" -> "query", "meta" -> "allmessages", "ammessages" -> "zz")(
+        Reply.json("""{"errors":[{"code":"internal_api_error_Example"}]}""")
+      ),
+      messagesOf("zz")("""{"name":"zz","missing":true}""")
+    )
+    asked.live.source.messages(Vector("zz")) shouldBe empty
+    asked.live.source.messages(Vector("zz")).keySet shouldBe Set("zz")
+    asked.isWhole()
+
   it should "ask for a page itself anew each time" in:
     val step = textsOf("Example")(page(101, 0, "Example", "text"))
     val asked = Asked(step, step)
@@ -210,6 +309,21 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
     asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
     asked.isWhole()
+
+  it should "tell of a revision whether it is the newest of its page" in:
+    for (latest, isNewest) <- Vector(7101 -> true, 7102 -> false) do
+      val about = known(101, "Example", "\"redirect\":false").replace("7001", s"$latest")
+      val both = about.dropRight(1) + "," + "\"revisions\":" +
+        page(101, 0, "Example", "text").dropWhile(_ != '[')
+      val asked = Asked(
+        Step.api(
+          (("action" -> "query") +: ("revids" -> "7101") +: Texts.drop(1)) :+
+            ("prop" -> "revisions|info")*
+        )(pages(both))
+      )
+      asked.live.saved(PageAsked.Revision(RevisionId(7101))).map(_.isNewest) shouldBe
+        Some(isNewest)
+      asked.isWhole()
 
   it should "show a module the text of a page that a request named, not an older one" in:
     val asked = Asked(
@@ -238,6 +352,7 @@ private object LiveWikiSpec:
       Wiki(TestWiki.config, own),
       Wiki(TestWiki.config, commons),
       Wiki(TestWiki.config.copy(retry = RetryPolicy(maxAttempts = 1)), wikidata),
+      None,
       () => now
     )
     def isWhole(): Unit =

@@ -34,15 +34,16 @@ final private[html] class MapTags(
       data <- reader.read(tag.content.getOrElse(""))
     yield (arguments, data)
 
-  /** The map of `data`, whose first marker shows `marker`. `passage` reads its words. */
+  /** The map of `data`, whose first marker that is counted is `marker`. `passage` reads its words.
+    */
   def map(
       arguments: MapArguments,
       data: MapData,
       titles: Vector[Passage],
-      marker: Option[String]
+      marker: Option[MapData.Marker]
   )(passage: String => Passage): PageMap =
     val isLink = arguments.frame.isEmpty
-    val text = arguments.text.orElse(marker.filter(_ => isLink))
+    val text = arguments.text.orElse(marker.filter(_ => isLink).map(_.words))
     val words = text.map: text =>
       if text.forall(isPlain) then Part.Html(text) else Part.Of(passage(text))
     def usual = if isLink then Part.Html(placeOf(arguments)) else Part.Html("")
@@ -54,7 +55,8 @@ final private[html] class MapTags(
       words.getOrElse(usual),
       titles,
       alt,
-      isNowhere = arguments.place.isEmpty && text.isEmpty
+      isNowhere = arguments.place.isEmpty && text.isEmpty,
+      colour = marker.flatMap(_.colour).filter(_ => isLink && rules.markerColours)
     )
 
   private def placeOf(arguments: MapArguments): String =

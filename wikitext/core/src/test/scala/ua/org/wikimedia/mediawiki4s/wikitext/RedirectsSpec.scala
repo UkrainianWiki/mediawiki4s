@@ -30,7 +30,7 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
         )
       )
     ),
-    MarkupWords(Set.empty, Map.empty, Map.empty, Map("redirect" -> words), Vector.empty)
+    MarkupWords(Set.empty, Map.empty, Map.empty, Map("redirect" -> words), Vector.empty, Set.empty)
   )
 
   "Wikitext.redirect" should "give the page that a redirect names" in {

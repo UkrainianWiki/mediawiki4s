@@ -111,7 +111,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   such only for a first letter (`ucfirst`).
 - `require('ustring')` gives the functions of `mw.ustring`. In Scribunto it is a version in Lua, with some other errors; its other files
   (`ustring/upper` and so on) are not there.
-- `mw.text.unstrip` gives a `<nowiki>` with its tags, as `action=expandtemplates` does; in a page as it is viewed only the text is left.
+- `mw.text.unstrip` gives a `<nowiki>` with its tags where only calls are expanded, as `action=expandtemplates` does, and in a page as it is viewed (`HtmlRenderer`)
+  its text alone. So the hidden data of a citation has no tag. Where they are too deep in one another or too long, the call stays as it is written.
 - `mw.text.jsonEncode` writes a number as PHP does.
 - Scribunto's own tests of these libraries run in `ScribuntoSuiteSpec`; those that need what LuaSandbox 4.1.4 does not have are listed with the reason in
   `src/test/resources/suites/scribunto.tsv`.
@@ -148,13 +149,19 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `mw.site.stylePath` is `{scriptPath}/skins`, MediaWiki's default, since `meta=siteinfo` does not tell it. The `aliases` of a namespace stand in the
   order of `meta=siteinfo`, which sorts them.
 
+## `mw.loadJsonData`
+
+- **A page whose title tells that it is JSON** (`Module:….json`, and such pages of `MediaWiki:` and of users) is read without a question about its content model. Of any other page that is there `PageSource.models` is asked: `json` is read, another model is Lua's
+  error, as in MediaWiki, and one that the source does not know is the problem `PageNotKnown`. A page with such a title but another content model is read as JSON here, while MediaWiki refuses it.
+- `mw.title`'s `contentModel` goes by the title alone.
+
 ## `mw.ext.data`
 
 - **The tables of Commons** (the extension JsonConfig, as every wiki of Wikimedia has it) come from `PageSource.data`. One that the source does not know
   about is the problem `PageNotKnown` with the name `Data:…`, and one that is not there is `false`, as in MediaWiki. A table is asked for once a page and
   then counts as one expensive question; MediaWiki forgets the oldest of over 10 and counts it again.
 - **Only tables** (`….tab`): a map or a chart is the problem `NoLuaFunction`. Any other name is Lua's error, as there.
-- **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` may have for the wiki's
+- **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` or `PageSource.messages` may have for the wiki's
   own language (`jsonconfig-license-name-CC0-1.0`, `jsonconfig-license-url-CC0-1.0`). One that is not known stops only a module that reads it, with the
   problem `MessageNotKnown`; `pairs` over the licence passes it by. `mw.clone` keeps that but where a table in the copy has a metamethod for
   it (`__newindex`, `__pairs`, `__metatable`): there a licence that is not known reads as `nil`. `getmetatable` does not tell that the licence is watched so, since `mw.loadData` takes no table
@@ -184,7 +191,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   The first language of the chain whose names are not known decides: in Crimean Tatar, whose own file is `crh-latn`, with 4 names, Java has none, so it is a problem
   although Java has Turkish ones. With the module, or with `LanguageNames.None`, Java is never asked.
 - `formatDuration` is the problem `NoLuaFunction`; `getDurationIntervals` is here.
-- **A message is known when the site has its text** (`ExpansionSite.messages`), in the wiki's own language. Any other is the problem `MessageNotKnown`,
-  also where a module only asks whether there is one, and in another language `NoLanguage`.
+- **A message is known when the site has its text or the source tells of it** (`ExpansionSite.messages`, `PageSource.messages`), in the wiki's own language. Any
+  other is the problem `MessageNotKnown`, also where a module only asks whether there is one, and in another language `NoLanguage`.
   So is every message by its key with `useDatabase(false)`, which asks for the software's own text: only the wiki's is known.
 - `gender` knows nothing of accounts: for a name that may be one it is a problem, as `{{gender:}}` is.

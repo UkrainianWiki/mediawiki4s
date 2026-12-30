@@ -41,3 +41,28 @@ class LiveWikiIntegrationSpec extends AnyFlatSpec with Matchers:
       titles(ours.json("parse")("templates")) shouldBe titles(theirs("templates"))
       titles(ours.json("parse")("links")) shouldBe titles(theirs("links"))
     }
+
+  it should "show a timeline as the wiki does, which has drawn it" taggedAs Integration in {
+    val wiki = Wiki("en.wikipedia.org")
+    val backend = DefaultSyncBackend()
+    val live = LiveWiki(wiki, Wiki("commons.wikimedia.org"), Wiki("www.wikidata.org"), backend)
+    val api = WikitextApi(live, live.scripting, Limits.Default, () => Instant.now())
+    val text = """<timeline>
+      |ImageSize = width:300 height:120
+      |PlotArea = left:60 bottom:20 right:10 top:10
+      |DateFormat = yyyy
+      |Period = from:2000 till:2010
+      |TimeAxis = orientation:horizontal
+      |PlotData=
+      |  bar:A from:2001 till:2005 text:"[[Kilometre|a & b]]"
+      |</timeline>""".stripMargin
+    val asked = Vector("contentmodel" -> "wikitext", "prop" -> "text", "text" -> text) :+
+      "disablelimitreport" -> "1"
+    val sent = asked.map((name, value) => name -> Single(value))
+    // The wiki draws it when it is asked first.
+    val theirs = wiki.request(ApiRequest("parse", sent)).body("parse")
+    val ours = api.answer(("action" -> "parse") +: asked :+ "formatversion" -> "2")
+    ours.problems shouldBe empty
+    ours.json("parse")("text") shouldBe theirs("text")
+    theirs("text").str should include("<area ")
+  }

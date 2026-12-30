@@ -21,6 +21,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
   *   how many bytes all tags together may have when they are written out
   * @param coordinates
   *   how many places a page may tell of (`$wgMaxCoordinatesPerPage`)
+  * @param messages
+  *   how many different messages a page may ask its [[PageSource]] for, which MediaWiki does not
+  *   bound: each may be a request to a wiki
   */
 final case class Limits(
     templateDepth: Int,
@@ -30,7 +33,8 @@ final case class Limits(
     expensive: Int,
     unstripDepth: Int,
     unstripBytes: Long,
-    coordinates: Int
+    coordinates: Int,
+    messages: Int
 ):
 
   /** How long a text may be that is held but is no template's, which MediaWiki does not bound. */
@@ -52,7 +56,8 @@ object Limits:
     expensive = 100,
     unstripDepth = 20,
     unstripBytes = 5_000_000L,
-    coordinates = 2_000
+    coordinates = 2_000,
+    messages = 1_000
   )
 
   /** For pages that MediaWiki cuts because they are long, as lists of many rows and pages of many
@@ -63,5 +68,6 @@ object Limits:
     nodes = 5_000_000,
     includeBytes = 10_485_760L,
     expensive = 5_000,
+    messages = 5_000,
     unstripBytes = 50_000_000L
   )
