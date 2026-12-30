@@ -18,9 +18,9 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.item.{EntityAnswer, Summary}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{EntityAnswer, Summary}
 
 class LiveEntitiesSpec extends AnyFlatSpec with Matchers:
 

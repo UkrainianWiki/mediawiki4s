@@ -13,6 +13,7 @@ import sttp.model.Uri
   * {db}/{yyyyMMdd}/dumpstatus.json
   * {db}/{yyyyMMdd}/{db}-{yyyyMMdd}-{table}.sql.gz
   * {db}/{yyyyMMdd}/{db}-{yyyyMMdd}-siteinfo-namespaces.json.gz
+  * wikidatawiki/entities/{yyyyMMdd}/wikidata-{yyyyMMdd}-all.json.bz2
   * other/mediawiki_history/{version}/{db}/{file}
   * other/pageview_complete/{path of DumpFile}
   * other/mediawiki_content_current/{db}/{yyyy-MM-dd}/xml/bzip2/{file}
@@ -51,6 +52,11 @@ private[mediawiki4s] object SiteLayout:
   def table(database: String, date: LocalDate, name: String): Vector[String] =
     val folder = run(database, date)
     folder :+ s"${filePrefix(folder)}$name$TableSuffix"
+
+  /** The file of all items and properties of Wikidata of the day `date`. */
+  def entities(date: LocalDate): Vector[String] =
+    val day = date.format(BASIC_ISO_DATE)
+    Vector("wikidatawiki", "entities", day, s"wikidata-$day-all.json.bz2")
 
   /** What the names of the files of the run in the folder `run` start with: `{db}-{yyyyMMdd}-`. */
   def filePrefix(run: Vector[String]): String = run.mkString("", "-", "-")
