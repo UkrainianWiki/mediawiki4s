@@ -50,6 +50,9 @@ final case class Tag(
   *   MediaWiki does not count it among the page's templates
   * @param entities
   *   what the page took of Wikidata
+  * @param sized
+  *   the pages whose sizes the page tells and that are not among `pages`, whether they are there or
+  *   not: MediaWiki counts them among its templates
   */
 final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
@@ -60,7 +63,8 @@ final case class Used(
     tables: Map[TitleText, Option[RevisionId]],
     missingTables: Set[TitleText],
     readsItself: Boolean,
-    entities: Set[EntityUse]
+    entities: Set[EntityUse],
+    sized: Set[PageTitle]
 )
 
 /** What a page took of an item or a property of Wikidata, as Wikibase records it.

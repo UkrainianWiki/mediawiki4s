@@ -135,6 +135,17 @@ object SuiteFiles:
     sha256 = "4456568171c0333bb49ff7d349f69d82ea11584eff353ad6d72745b3a9980afc"
   )
 
+  /** The tests of its extension ImageMap, at a commit of the branch REL1_47: the same file as in
+    * MediaWiki 1.47.1.
+    */
+  val ImageMap: Suite = Suite.gitHub(
+    name = "imagemap",
+    repository = "wikimedia/mediawiki-extensions-ImageMap",
+    commit = "87bf6e54bb3368926ed3e3eb7a0137ba29d6ffa9",
+    folder = "tests/parser",
+    sha256 = "d6f51f4fe37787d27789ce3236a95c91dadbc10517f3ede36ae6a86e114c539b"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

@@ -52,6 +52,13 @@ final private[html] class Pictures(
           case _ => facts.map(file => Some(html.shown(file, options)))
         written.getOrElse(Some(html.missing(name, options))).map(_.replace('\n', ' '))
 
+  /** Counts the file `name` among those of the page. */
+  def record(name: FileName): Unit = files.record(name)
+
+  /** The width and the height of the file `name` together, `None` when it is not there. */
+  def sidesOf(name: FileName): Option[Long] =
+    files.of(name).collect { case FileAnswer.Found(facts) => facts.width.toLong + facts.height }
+
   /** The link to the file `name` itself with `inside`, HTML; `None` when nobody knows the file. */
   def linkTo(name: FileName, inside: String): Option[String] =
     files

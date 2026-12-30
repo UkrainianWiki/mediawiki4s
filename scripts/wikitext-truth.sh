@@ -31,6 +31,8 @@
 #                                 of its saved text
 #                                 With "coordinates":true in every line, which expand takes too, it has
 #                                 GeoData, and each line gets "coordinates" and "allCoordinates"
+#                                 With "imagemap":true in every line, which html and wikidata take, it
+#                                 has the image's own ImageMap
 #   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
 #                                 tells them, and "views": the page's HTML with its contents box
 #                                 ("box"), with only the box's place ("place") and with neither
@@ -170,7 +172,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" COORDINATES=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" COORDINATES="" IMAGE_MAPS=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -251,19 +253,21 @@ if [ "$COMMAND" = wikidata ] &&
   ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
   fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
 fi
-# Whether the cases have "{name}":true, all or none.
+# Whether the cases have "{name}":true, all or none; there may be spaces around the colon.
 all_with() {
-  if ! grep -q "\"$1\":true" "$IN"; then return 1; fi
-  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv "\"$1\":true"; then
+  local setting="\"$1\"[[:space:]]*:[[:space:]]*true"
+  if ! grep -q "$setting" "$IN"; then return 1; fi
+  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv "$setting"; then
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }
-# Cases with maps or coordinates have a wiki of their own, so that the answers to all others stay as
-# they are.
+# Cases with maps, coordinates or image maps have a wiki of their own, so that the answers to all
+# others stay as they are.
 case "$COMMAND" in
   html | wikidata)
     if all_with maps; then MAPS=1; fi
     if all_with coordinates; then COORDINATES=1; fi
+    if all_with imagemap; then IMAGE_MAPS=1; fi
     ;;
   expand) if all_with coordinates; then COORDINATES=1; fi ;;
 esac
@@ -328,6 +332,10 @@ start() {
   if [ -n "$COORDINATES" ]; then
     # So many as Wikimedia's wikis have.
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('GeoData'); \\\$wgMaxCoordinatesPerPage = 2000;\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
+  if [ -n "$IMAGE_MAPS" ]; then
+    docker exec "$NAME" sh -c "echo \"wfLoadExtension('ImageMap');\" >> LocalSettings.php" ||
       fail "the wiki could not be set up"
   fi
   case "$COMMAND" in

@@ -16,7 +16,10 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     // headings, their links for editing and the place of a contents box.
     "text-31" -> HtmlCases.indicators,
     "text-32" -> HtmlCases.indicators,
-    "text-34" -> HtmlCases.indicators
+    "text-34" -> HtmlCases.indicators,
+    // A width above a thousand million is taken as so many; MediaWiki has one of 64 bits.
+    "imagemap-342" -> HtmlCases.imageMaps,
+    "imagemap-345" -> HtmlCases.imageMaps
   )
 
   for
@@ -28,7 +31,8 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       "" -> HtmlCases.moduleFiles,
       " of indicators" -> HtmlCases.indicators,
       " of maps" -> HtmlCases.maps,
-      " of maps" -> HtmlCases.englishMaps
+      " of maps" -> HtmlCases.englishMaps,
+      " of image maps" -> HtmlCases.imageMaps
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do

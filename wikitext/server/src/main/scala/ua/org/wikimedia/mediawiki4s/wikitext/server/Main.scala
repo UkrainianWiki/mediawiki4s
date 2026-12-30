@@ -58,7 +58,7 @@ object Main:
   /** The wiki at `host`, with the tables of Commons and the items of Wikidata. */
   private[server] def liveWiki(host: String, backend: Backend[Identity]): LiveWiki =
     def wikiAt(host: String) = Wiki(WikiConfig.forHost(host).copy(retry = Retry), backend)
-    LiveWiki(wikiAt(host), wikiAt(Commons), wikidata(backend))
+    LiveWiki(wikiAt(host), wikiAt(Commons), wikidata(backend), backend)
 
   /** Starts a server for the wiki of `command`, which is asked for nothing before the first
     * request.

@@ -7,6 +7,7 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.PlainTree
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.PageFiles
 
 /** The links of a page that wait until all of them are asked about at once (`LinkHolderArray`). A
@@ -86,8 +87,31 @@ final private[html] class LinkHolders(
     * apart from the page.
     */
   def wordsWith(text: String)(putBack: String => String): String =
-    replaced(putBack(words(text))): link =>
+    val whole = replaced(putBack(words(text))): link =>
       if link.isApart then link.inside else ""
+    openings(whole)(_ => "<a>")
+
+  /** `html` with each link as a tag that has the link's number alone, for what reads the HTML and
+    * writes it again (see [[PlainTree]]).
+    */
+  def asTags(html: String): String =
+    if !html.contains(Start) then html
+    else
+      Holder
+        .matcher(html)
+        .replaceAll: found =>
+          val link = held(found.group(1).toInt)
+          Matcher.quoteReplacement(s"<a $Number=\"${found.group(1)}\">${link.inside}</a>")
+
+  /** `html` with the opening tags that wait in it as tags too, those of an image map in another. */
+  def openedAsTags(html: String): String =
+    if !html.contains(Opened) then html
+    else Opening.matcher(html).replaceAll(s"<a $Number=\"$$1\">")
+
+  /** `html` with the links that [[asTags]] has made waiting again, but for their words. */
+  def asComments(html: String): String =
+    if !html.contains(Number) then html
+    else Numbered.matcher(html).replaceAll(s"$Opened$$1-->")
 
   /** `text` with its links and with what `putBack` puts in, and what could not be told of the links
     * filled in so far. A link that comes back so is one only when its text was parsed apart from
@@ -102,7 +126,23 @@ final private[html] class LinkHolders(
           case None         => html.toPage(link.title, link.inside, known.look(link))
       val whole = replaced(putBack(replaced(text)(written))): link =>
         if link.isApart then written(link) else ""
-      (whole, problems.toVector)
+      (openings(whole)(link => openingOf(written(link))), problems.toVector)
+
+  /** The opening tag of `link`, HTML, as [[PlainTree]] writes one. */
+  private def openingOf(link: String): String =
+    PlainTree
+      .elements(PlainTree.of(link))
+      .nextOption()
+      .fold("")(one => PlainTree.opening(one.tag.name, PlainTree.attributes(one)))
+
+  /** `text` with what `write` gives for each link of which only the opening tag waits. */
+  private def openings(text: String)(write: Held => String): String =
+    if !text.contains(Opened) then text
+    else
+      Opening
+        .matcher(text)
+        .replaceAll: found =>
+          Matcher.quoteReplacement(write(held(found.group(1).toInt)))
 
   /** `used` and what the source was asked for the links. */
   def withUsed(used: Used): Used =
@@ -195,3 +235,9 @@ private[html] object LinkHolders:
 
   private val Start = "<!--LINK'\" "
   private val Holder = Pattern.compile(s"$Start([0-9]++)-->")
+
+  /** The attribute of a tag that stands for a link: no tag of a page may be an `<a>`. */
+  private val Number = "data-mw4s-link"
+  private val Numbered = Pattern.compile(s"<a $Number=\"([0-9]++)\">")
+  private val Opened = "<!--OPEN'\" "
+  private val Opening = Pattern.compile(s"$Opened([0-9]++)-->")
