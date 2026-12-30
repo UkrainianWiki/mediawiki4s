@@ -4,9 +4,11 @@ parser, in the form that overview.py joins into rows. make.py calls this."""
 import json
 import pathlib
 import re
+from fractions import Fraction
 
+import official
 import overview
-from common import NO, OWN, PARTLY, YES, Refused, by_name
+from common import NO, OWN, PARTLY, YES, Refused
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -90,9 +92,19 @@ def check_own(entries, docs):
             raise Refused(f"{OWN}: nothing is at {entry['url']}")
 
 
+def by_tests(parsers):
+    """The parsers by the mean of their shares of the official tests, the highest first. A suite
+    without a share gives nothing, so that nobody gains by it; equal ones stand by their names."""
+    def mean(one):
+        shares = [Fraction(share.passed, share.of) if isinstance(share, official.Share)
+                  else Fraction(0) for share in one["suites"].values()]
+        return sum(shares, Fraction(0)) / len(shares)
+    return sorted(parsers, key=lambda one: (-mean(one), one["name"].lower()))
+
+
 def made(rows, expanded, parsers, probes, library, answers, cases, docs):
-    """The columns in their order: MediaWiki's two parsers, then the others by their names.
-    `parsers` are those of the tables of expansion, in the order of their states there; `library`
+    """The columns in their order: MediaWiki's two parsers, then the others as `parsers` has them, those
+    of the tables of expansion in the order of their states there; `library`
     are the probes of a tree and of changes with the `answers` of mediawiki4s, which alone was asked
     them; `cases` are the names of groups of cases."""
     told = said()
@@ -105,9 +117,10 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs):
             names = own_names(rows, expanded, place, calls)
             given = {**given, **of_library(library, answers)}
         others.append({"name": one["name"], "says": one["says"], "not_aim": one["not_aim"],
-                       "remarks": one.get("remarks", []), "names": names, "probes": given})
+                       "remarks": one.get("remarks", []), "names": names, "probes": given,
+                       **({"suites": one["suites"]} if "suites" in one else {})})
     return [classic(rows, cases, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
-            *by_name(others)]
+            *others]
 
 
 def judged(rows, cases):

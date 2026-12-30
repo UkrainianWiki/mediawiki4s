@@ -104,7 +104,7 @@ A group is one line and opens to its rows (`<details>`, which GitHub shows). Its
 
 ## Columns
 
-MediaWiki classic and Parsoid, then all others by their names: Bliki, mediawiki4s, Sweble, wikiparser-node, wikitextprocessor. They are not sorted by support yet, since that would go by cases that mediawiki4s's authors chose; it can come with the official tests. Then those that [the plan of adapters](../plans/2026-12-29-parser-adapters.md) has next: XOWA, mwparserfromhell, wikitextparser. A parser without an adapter may have a column of "says" and "unknown" only when it is planned; else the table fills with question marks.
+MediaWiki classic and Parsoid, then all others by their names: Bliki, mediawiki4s, Sweble, wikiparser-node, wikitextprocessor. That was the order while only cases that mediawiki4s's authors chose could sort them. Since step 2 the others stand by the mean of their shares of the official tests, the highest first. Then those that [the plan of adapters](../plans/2026-12-29-parser-adapters.md) has next: XOWA, mwparserfromhell, wikitextparser. A parser without an adapter may have a column of "says" and "unknown" only when it is planned; else the table fills with question marks.
 
 ## Approaches
 

@@ -1,0 +1,48 @@
+# tests cc6dc74e, adapter b2d79f49
+id	case	state	answer
+official/lua/calls	bc464796	no Lua	
+official/scribunto/Common/load	9500dd4c	no Lua	
+official/wikibase/WikibaseLibrary/load	915f552d	no Lua	
+official/parserfunctions/funcsParserTests/1	bd088f14	failed	
+official/parserfunctions/funcsParserTests/2	59dcbac1	failed	
+official/parserfunctions/funcsParserTests/3	6b7c470c	failed	
+official/parserfunctions/funcsParserTests/4	bddebcc4	failed	
+official/parserfunctions/funcsParserTests/5	54dd4f02	failed	
+official/parserfunctions/funcsParserTests/6	4dadcfdb	failed	
+official/parserfunctions/funcsParserTests/7	90aadc9a	failed	
+official/parserfunctions/funcsParserTests/8	3e37922e	failed	
+official/parserfunctions/funcsParserTests/9	67310e50	failed	
+official/parserfunctions/funcsParserTests/10	ed52c551	failed	
+official/parserfunctions/funcsParserTests/11	54a53b49	failed	
+official/parserfunctions/funcsParserTests/12	8f76de7f	failed	
+official/parserfunctions/funcsParserTests/13	6a68be43	failed	
+official/parserfunctions/funcsParserTests/14	57500e34	failed	
+official/parserfunctions/funcsParserTests/15	be2ef317	failed	
+official/parserfunctions/funcsParserTests/16	8f2c0467	failed	
+official/parserfunctions/funcsParserTests/17	a8b4466c	failed	
+official/parserfunctions/funcsParserTests/18	95d2dcc4	passed	
+official/parserfunctions/funcsParserTests/19	0d59fb68	passed	
+official/parserfunctions/funcsParserTests/20	00c78169	passed	
+official/parserfunctions/funcsParserTests/21	28761e92	passed	
+official/parserfunctions/funcsParserTests/22	8bf47ea3	passed	
+official/parserfunctions/funcsParserTests/23	0b9bf461	passed	
+official/parserfunctions/funcsParserTests/24	d53f4225	passed	
+official/parserfunctions/funcsParserTests/25	fb1f44e8	failed	
+official/parserfunctions/funcsParserTests/26	6a004d10	failed	
+official/parserfunctions/funcsParserTests/27	f13864cc	passed	
+official/parserfunctions/funcsParserTests/28	597463c2	passed	
+official/parserfunctions/funcsParserTests/29	2cc2dfd4	passed	
+official/parserfunctions/funcsParserTests/30	6b1b7295	passed	
+official/parserfunctions/funcsParserTests/31	572544f6	passed	
+official/parserfunctions/funcsParserTests/32	264fd6b0	passed	
+official/parserfunctions/funcsParserTests/33	185f8492	failed	
+official/parserfunctions/funcsParserTests/34	047c7c58	passed	
+official/parserfunctions/funcsParserTests/35	9bc9f15e	passed	
+official/parserfunctions/funcsParserTests/36	734a014d	passed	
+official/parserfunctions/funcsParserTests/37	c426c21a	passed	
+official/parserfunctions/stringFunctionTests/1	1f3568d1	passed	
+official/parserfunctions/stringFunctionTests/2	58be5292	passed	
+official/parserfunctions/stringFunctionTests/3	ece36213	passed	
+official/parserfunctions/stringFunctionTests/4	e2b69bda	passed	
+official/parserfunctions/stringFunctionTests/5	b9d94fd6	passed	
+official/parserfunctions/stringFunctionTests/6	e3cb3a4a	passed	

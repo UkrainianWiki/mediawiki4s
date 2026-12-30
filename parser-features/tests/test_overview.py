@@ -7,6 +7,7 @@ import unittest
 import xml.etree.ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import official  # noqa: E402
 import overview  # noqa: E402
 from common import Refused  # noqa: E402
 
@@ -35,8 +36,8 @@ class Rows(unittest.TestCase):
     def rows(self, lines, names=NAMES):
         with tempfile.TemporaryDirectory() as folder:
             path = pathlib.Path(folder) / "overview.tsv"
-            path.write_text("\n".join(["group\trow\tnames\tprobes\tnote",
-                                       *("\t".join([*line, ""] if len(line) == 4 else line)
+            path.write_text("\n".join(["group\trow\tnames\tprobes\tsuite\tnote",
+                                       *("\t".join([*line, "", ""] if len(line) == 4 else line)
                                          for line in lines)]) + "\n",
                             encoding="utf-8")
             return {row.name: row for row in overview.rows_of(path, names)}
@@ -190,7 +191,7 @@ class Shows(unittest.TestCase):
 
 
 def row(name="a dump", names=(), probes="", group="Lua", note=""):
-    return overview.Row(group, name, frozenset(names), probes, note)
+    return overview.Row(group, name, frozenset(names), probes, "", note)
 
 
 def parser(name="Other", names=None, probes=None, says=(), not_aim=(), remarks=()):
@@ -521,6 +522,67 @@ class Glance(unittest.TestCase):
                    parser("Q", {A: "no", B: "partly", C: "partly", ("tag", "d"): "no"})]
         found = overview.by_support(overview.made(rows, parsers, set()), {"Classic"})
         self.assertEqual([one["row"] for one in found], ["b", "c", "a", "d", "z"])
+
+
+def share(passed, of, not_loaded=()):
+    return official.Share(passed, of, 1, list(not_loaded))
+
+
+class OfficialTests(unittest.TestCase):
+    """A row with official tests goes by them, and not by the cases of this page."""
+    ROW = row("libraries", [A])._replace(suite="scribunto")
+
+    def cell(self, found, names=None):
+        one = {**parser("P", names or {A: "yes"}), "suites": {"scribunto": found}}
+        return overview.cell_of(self.ROW, one, {A})
+
+    def test_the_share_stands_in_the_place_of_our_count(self):
+        for found, words in ((share(93, 100), "tests 93 %"), (share(999, 1000), "tests over 99 %"),
+                             (share(1, 1000), "tests under 1 %"), (share(10, 10), "tests 100 %"),
+                             (share(0, 10), "tests 0 %"), (share(7, 9), "7 of 9 tests")):
+            self.assertEqual(overview.words(self.cell(found)), words)
+
+    def test_who_has_no_share_says_why(self):
+        for found, words, part in (("no Lua", "no", 0), ("not measured", "not measured", 0),
+                                   ("unknown", "unknown", 0)):
+            cell = self.cell(found)
+            self.assertEqual((overview.words(cell), overview.share_of(cell)), (words, part))
+
+    def test_the_word_of_the_group_goes_by_the_tests(self):
+        for found, word in ((share(10, 10), "all"), (share(99, 100), "most"), (share(1, 2), "some"),
+                            (share(1, 9), "few"), (share(0, 9), "none"), ("no Lua", "none"),
+                            ("not measured", "unknown")):
+            self.assertEqual(overview.in_short([self.cell(found)])["word"], word)
+        self.assertTrue(overview.in_short([self.cell(share(1, 1)), self.cell("unknown")])["unknown"])
+
+    def test_a_remark_stands_beside_a_share(self):
+        one = {**parser("P", remarks=[{"rows": ["libraries"], "note": "a"}]),
+               "suites": {"scribunto": share(7, 9)}}
+        self.assertEqual(overview.cell_of(self.ROW, one, {A})["remark"], "a")
+
+    def test_who_was_not_to_be_asked_keeps_its_cell(self):
+        cell = overview.cell_of(self.ROW, parser("Parsoid", {A: "yes"}), {A})
+        self.assertEqual(overview.words(cell), "yes")
+
+    def test_a_cell_leads_to_the_tests(self):
+        self.assertEqual(overview.link_of(self.cell(share(7, 9)), "P", None), "#the-official-tests")
+        self.assertEqual(overview.link_of(self.cell("no Lua"), "P", None), "#the-official-tests")
+
+    def test_the_row_says_that_it_goes_by_the_tests(self):
+        made = overview.made([self.ROW], [parser("P", {A: "yes"})], {A})
+        self.assertEqual(overview.holds(made[0]), "- **libraries**: the official tests of Scribunto; "
+                         "for Parsoid `a`.")
+
+    def test_the_table_of_the_suites(self):
+        suites = [official.Suite("scribunto", "1", "", "", "", "modules",
+                                 "https://example.org/s", {})]
+        parsers = [{"name": "P", "suites": {"scribunto": share(93, 100, ["Site"])}},
+                   {"name": "Q", "suites": {"scribunto": "no Lua"}}, {"name": "Parsoid"}]
+        table = overview.official_table(suites, {"scribunto": "libraries"}, parsers)
+        self.assertEqual(table.splitlines()[0], "| Tests | Row | How many | Left out | P | Q |")
+        self.assertEqual(table.splitlines()[2],
+                         "| [Scribunto](https://example.org/s) | libraries | 100 | 1 | 93 %, 93 of 100; "
+                         "not loaded: Site | runs no Lua |")
 
 
 class Pictures(unittest.TestCase):

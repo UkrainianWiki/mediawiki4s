@@ -8,15 +8,16 @@ import pathlib
 import re
 from fractions import Fraction
 
-from common import (NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, YES, Refused, cell as escaped,
-                    code, table)
+import official
+from common import (NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES, Refused,
+                    cell as escaped, code, percent, table)
 from shown import HIDDEN, VOID, Shown
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-UNKNOWN, NOT_AIM = "unknown", "not its aim"
+NOT_AIM = "not its aim"
 # What a cell comes from.
-RUN, SAYS, AIM = "run", "says", "not_aim"
+RUN, SAYS, AIM, TESTS = "run", "says", "not_aim", "tests"
 # An address of a program's source, where nobody says it but we read it so.
 SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|py|scala|ts)(?:#.*)?")
 
@@ -25,8 +26,9 @@ KINDS = ("tag", "call", "switch", "cases")
 FAMILIES = "Families of wikis"
 
 # A row of overview.tsv: `names` are pairs of a kind and a name, `probes` is the beginning of the ids
-# of its probes or nothing, `note` what a reader has to know of the row.
-Row = collections.namedtuple("Row", "group name names probes note")
+# of its probes or nothing, `suite` the official tests that speak for the row in the place of them,
+# or nothing, `note` what a reader has to know of the row.
+Row = collections.namedtuple("Row", "group name names probes suite note")
 
 
 def tsv(path):
@@ -49,8 +51,8 @@ def rows_of(path, names):
     for line in lines:
         if len(line) != len(Row._fields):
             raise Refused(f"overview.tsv: {' '.join(line)} has not {len(Row._fields)} cells")
-    entries = [(group, row, re.split(r", (?=[a-z]+:)", some) if some else [], probes, note)
-               for group, row, some, probes, note in lines]
+    entries = [(group, row, re.split(r", (?=[a-z]+:)", some) if some else [], probes, suite, note)
+               for group, row, some, probes, suite, note in lines]
     of_families = {key for _, _, some, *_ in entries for entry in some
                    if entry.startswith("only:") for key in of_project[entry[len("only:"):]]}
 
@@ -67,7 +69,7 @@ def rows_of(path, names):
             raise Refused(f"overview.tsv: nothing is called {entry}")
         return found
     rows = [Row(group, row, frozenset(key for entry in some for key in taken(entry)), probes,
-                note) for group, row, some, probes, note in entries]
+                suite, note) for group, row, some, probes, suite, note in entries]
     seen, by_name = set(), {}
     for row in rows:
         if row.name in seen:
@@ -242,6 +244,20 @@ def of_said(entry):
     return f"{answer}, by its source" if SOURCE.fullmatch(entry["url"]) else f"says {answer}"
 
 
+# With fewer tests a cell has their number, and no share.
+FEWEST_TESTS = 10
+
+
+def of_tests(share, behind):
+    """The cell of a row that goes by official tests. A parser without Lua lacks the row whole; what
+    `by_run` found stands `behind` and does not count."""
+    if not isinstance(share, official.Share):
+        return {"state": NO if share == official.NO_LUA else share, "from": TESTS, **behind}
+    return {"state": f"tests {percent(share.passed / share.of)}" if share.of >= FEWEST_TESTS
+            else f"{share.passed} of {share.of} tests", "from": TESTS, **behind,
+            "tests": share._asdict()}
+
+
 def cell_of(row, parser, judged):
     """The state of a row for a parser and what it comes from: a run, then what is not its aim, then
     what its documentation says. What a run overrules stays beside it."""
@@ -249,6 +265,9 @@ def cell_of(row, parser, judged):
     said = next((entry for entry in parser["says"] if entry["row"] == row.name), None)
     aim = next((one for one in parser["not_aim"] if row.name in one["rows"]), None)
     remark = next((one["note"] for one in parser["remarks"] if row.name in one["rows"]), None)
+    if row.suite and "suites" in parser:
+        return of_tests(parser["suites"][row.suite], {
+            **behind, **({"remark": remark} if remark else {})})
     found = {**behind,
              **({"says": said["answer"]} if said else {}),
              **({"url": (aim or said)["url"]} if aim or said else {}),
@@ -274,7 +293,7 @@ def made(rows, parsers, judged, others=frozenset()):
         return sorted((id_.removeprefix("probe/") for id_ in ids),
                       key=lambda id_: [int(part) if part.isdigit() else part
                                        for part in re.split(r"(\d+)", id_)])
-    return [{"group": row.group, "row": row.name, "note": row.note,
+    return [{"group": row.group, "row": row.name, "note": row.note, "suite": row.suite,
              "names": [list(key) for key in sorted(
                  row.names, key=lambda key: (key[1].lower(), key))],
              "probes": probes(row),
@@ -292,13 +311,15 @@ def anchor(heading):
     return "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 
-PROBES_HEADING = "The probes"
+PROBES_HEADING, TESTS_HEADING = "The probes", "The official tests"
 
 
 def link_of(cell, parser, places):
     """Where the page has what a cell comes from: a table of names when there is no probe, or when a
     name takes away from the state; else the probes. `places` gives the heading of a name's table
     for a parser."""
+    if cell.get("from") == TESTS:
+        return anchor(TESTS_HEADING)
     if cell.get("from") != RUN:
         return cell.get("url")
     names = [((kind, name), state) for kind, name, state in cell.get("names", [])
@@ -317,21 +338,24 @@ def of_languages(states):
 
 HOW_TO_READ = "\n".join([
     "- One word for each group of things that a parser may do: it does **all**, **most**, "
-    "**some**, **few** or **none** of them.",
+    "**some**, **few** or **none** of them. **not its aim**: it leaves them to others.",
     "- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is "
-    "unknown and counts as not there, so it may do more.",
-    "- **unknown**: not run, and we found no word of it. **not its aim**: the parser leaves it to "
-    "others.",
-    "- Classic and Parsoid are MediaWiki's own two parsers, and Classic is the judge. "
-    "[The others](#what-the-parsers-were-told) stand by their names.",
-    "- This page is written by mediawiki4s's authors, who chose the names, cases and probes. A "
-    "group's name leads to its rows, where [the counts](#the-rows-and-their-counts) are.",
+    "unknown and counts as not there. **unknown**: not run, and we found no word of it.",
+    "- Classic and Parsoid are MediaWiki's own two parsers, and Classic is the judge. [The "
+    "others](#what-the-parsers-were-told) stand by their shares of [official "
+    "tests](#the-official-tests), which mediawiki4s was built with.",
+    "- mediawiki4s's authors write this page and chose the names and cases where there are no "
+    "official tests. A group's name leads to its rows and [their "
+    "counts](#the-rows-and-their-counts).",
 ])
 
 ROWS = [
     "### The rows and their counts",
     "Open a group to see its rows, the most widely supported first.",
     "\n".join([
+        "- **tests n %**: the share of [the official tests](#the-official-tests) of the row that "
+        "the parser passes, or their number where they are fewer than ten. Our own cases do not "
+        "count there; they are [below](#cases-right-by-area). Parsoid was not asked these tests.",
         "- **yes**, **partly, n of m**, **no**: we ran it, mostly as a Ukrainian wiki. A row "
         "stands for some names (tags, functions, variables, areas of Lua) and probes (small pages "
         "made for this table). Of the m that were measured n are right in every case. One that is right in "
@@ -348,7 +372,7 @@ ROWS = [
         "they had no chance to show it.",
         "- Classic's \"yes\" is so by definition; Parsoid is compared by what a reader sees.",
         "- **The word of a group** is the mean of its rows, each row counting the same: a row "
-        "gives n of m, and half for what is right in part; a \"yes\" that nobody ran gives 1, such a "
+        "gives its share of official tests, else n of m, and half for what is right in part; a \"yes\" that nobody ran gives 1, such a "
         "\"partly\" a half, \"no\" and \"unknown\" nothing. What is not its aim or not measured "
         "yet is left out. \"All\" is every row whole, \"most\" two thirds and more, \"some\" one "
         "third and more, \"few\" less than that, \"none\" nothing at all.",
@@ -379,6 +403,59 @@ def probes_section(cases, parsers):
             for case in cases])]
 
 
+SUITES = {"lua": "Lua 5.1", "scribunto": "Scribunto", "wikibase": "Wikibase",
+          "parserfunctions": "ParserFunctions"}
+
+
+def official_table(suites, rows, parsers):
+    """The suites, and what each parser that was asked has of each. `rows` are the names of the rows
+    that they speak for, by the suites."""
+    asked = [parser for parser in parsers if "suites" in parser]
+
+    def told(share):
+        if not isinstance(share, official.Share):
+            return "runs no Lua" if share == official.NO_LUA else share
+        count = f"{share.passed} of {share.of}"
+        return (f"{percent(share.passed / share.of)}, {count}" if share.of >= FEWEST_TESTS
+                else count) + (f"; not loaded: {', '.join(share.not_loaded)}"
+                               if share.not_loaded else "")
+
+    def line(suite):
+        found = [parser["suites"][suite.name] for parser in asked]
+        some = next(one for one in found if isinstance(one, official.Share))
+        return [f"[{SUITES[suite.name]}]({suite.about})", rows[suite.name], str(some.of),
+                str(some.left_out), *map(told, found)]
+    return table(["Tests", "Row", "How many", "Left out", *(one["name"] for one in asked)],
+                 map(line, suites))
+
+
+def official_section(suites, rows, parsers, reasons):
+    """`reasons` are pairs of tests and why they are left out."""
+    def names(tests):
+        return re.sub(r"^official/[^/]+/", "", tests).replace("/", " ")
+    return [
+        "Lua's authors and MediaWiki's developers wrote these tests, for their own programs. We "
+        "took them as they are, each at one commit, and ask every parser the same pages: those that "
+        "MediaWiki 1.47 passes in our container, and no others.",
+        official_table(suites, {row.suite: row.name for row in rows if row.suite}, parsers),
+        "\n".join([
+            "- **mediawiki4s was built with these tests at hand**, and mended where it failed them. "
+            "Whether another parser's authors used them is not known. So its share says more of "
+            "that work than of pages that nobody has tried.",
+            "- A test counts when its whole answer is right. Lua's own tests are few and long: one "
+            "mistake fails a whole file.",
+            "- **runs no Lua**: such a parser was not asked further; its cell is \"no\". **not "
+            "loaded**: files of tests of which nothing ran, since something that they need as "
+            "they begin is lacking; all their tests count as not passed.",
+            "- The tests ask for some things that Wikimedia's wikis have switched off, such as "
+            "`setfenv` in modules and `{{#len:}}`.",
+            "- **Left out**, since MediaWiki does not pass them here: "
+            + "; ".join(f"{names(tests)}: {reason}" for tests, reason in reasons)
+            + ". Lines of Lua's files that no wiki could run are "
+              "[cut](../parser-features/official/lua-cuts.tsv), for all parsers alike.",
+            "- [How they are run](../parser-features/README.md#the-official-tests)."])]
+
+
 def words(cell):
     """A cell of a row."""
     if cell.get("from") != RUN:
@@ -407,7 +484,9 @@ def share_of(cell):
     gives nothing, so that nobody gains by it."""
     if cell.get("from") == RUN:
         return (cell["right"] + HALF * cell["in_part"]) / cell["of"]
-    if cell["state"] in (UNKNOWN, NOT_AIM):
+    if "tests" in cell:
+        return Fraction(cell["tests"]["passed"], cell["tests"]["of"])
+    if cell["state"] in (UNKNOWN, NOT_MEASURED, NOT_AIM):
         return None if cell["state"] == NOT_AIM else Fraction(0)
     return OF_SAID[SAID.search(cell["state"])[0]]
 
@@ -416,7 +495,7 @@ def in_short(cells):
     """The cells of a group's rows in one word, with the share that it goes by, and whether some row
     was `said` and not run, or is `unknown`."""
     shares = [share for share in map(share_of, cells) if share is not None]
-    unknown = [cell for cell in cells if cell["state"] == UNKNOWN]
+    unknown = [cell for cell in cells if cell["state"] in (UNKNOWN, NOT_MEASURED)]
     if not shares or len(unknown) == len(shares):
         return {"word": UNKNOWN if unknown else NOT_AIM, "said": False, "unknown": False}
     mean = Fraction(sum(shares)) / len(shares)
@@ -525,6 +604,8 @@ def holds(one):
     between = "; " if any(kind == "cases" for kind, _ in one["names"]) else ", "
     parts = [between.join(names), f"probes {', '.join(probes)}" if probes else ""]
     text = "; ".join(filter(None, parts))
+    if one.get("suite"):
+        text = f"the official tests of {SUITES[one['suite']]}; for Parsoid {text}"
     note = f"{one['note'][:1].upper()}{one['note'][1:]}." if one["note"] else ""
     text = " ".join(filter(None, [f"{text}." if text else "", note]))
     return f"- **{one['row']}**: {text}" if text else None

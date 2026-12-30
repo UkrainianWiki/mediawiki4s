@@ -407,8 +407,8 @@ class Documents(unittest.TestCase):
         page = made["parser-features.md"]
         self.assertLess(page.index("## At a glance"), page.index("## How it was measured"))
         self.assertLess(page.index("## All names"), page.index("| State | Names | Meaning |"))
-        heads = ("|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | "
-                 "wikitextprocessor |")
+        order = list(json.loads(made["parser-features.json"])["official"])
+        heads = f"|  | Classic | Parsoid | {' | '.join(order)} |"
         glance = page.split("## At a glance")[1].split("## How it was measured")[0]
         told = json.loads(made["parser-features.json"])["overview"]
         groups = list(dict.fromkeys(one["group"] for one in told))
@@ -435,14 +435,20 @@ class Documents(unittest.TestCase):
         for one in told:
             for state in one["cells"].values():
                 self.assertEqual("from" in state, state["state"] != "unknown")
-                self.assertEqual("url" in state, state.get("from") != "run" and "from" in state
+                self.assertEqual("url" in state, state.get("from") not in ("run", "tests") and "from" in state
                                  or "says" in state or state["state"] == "not its aim")
 
     def test_mediawiki4s_is_a_parser_like_the_others(self):
         made = make.documents()
         page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
-        self.assertEqual([one["name"] for one in told["parsers"]], [
+        order = [one["name"] for one in told["parsers"]]
+        self.assertEqual(sorted(order, key=str.lower), [
             "Bliki", "mediawiki4s", "Sweble", "wikiparser-node", "wikitextprocessor"])
+
+        def mean(name):
+            return sum(0 if isinstance(one, str) else one["passed"] / one["of"]
+                       for one in told["official"][name].values())
+        self.assertEqual(order, sorted(order, key=lambda name: (-mean(name), name.lower())))
         for one in told["parsers"]:
             self.assertLessEqual({"name", "version", "about", "url", "told", "notes", "not_aim",
                                   "says"}, set(one), one["name"])
@@ -451,11 +457,21 @@ class Documents(unittest.TestCase):
             "Classic", "Parsoid", *(one["name"] for one in told["parsers"]))})
         for line in page.splitlines():
             if line.startswith(("| Name | Wiki |", "| Area |", "| Pages of |", "| Probe |")):
-                self.assertLess(line.index("Bliki"), line.index("mediawiki4s"), line)
-                self.assertLess(line.index("mediawiki4s"), line.index("Sweble"), line)
+                places = [line.index(name) for name in order]
+                self.assertEqual(places, sorted(places), line)
         # "We" are those who made the page, not a parser.
         self.assertEqual(re.findall(r"\b(?:[Oo]urs|[Oo]ur (?:own )?(?:wikitext )?modules|[Ww]e "
                                     r"(?:tell|lack|do|believe|differ))\b", page), [])
+
+    def test_the_official_tests_have_the_same_place_for_all(self):
+        made = make.documents()
+        page = made["parser-features.md"].split("### The official tests")[1].split("\n## ")[0]
+        told = json.loads(made["parser-features.json"])["official"]
+        self.assertEqual(page.count(f"| Left out | {' | '.join(told)} |"), 1)
+        self.assertEqual({len(suites) for suites in told.values()}, {4})
+        # Each suite has a row, and each row at most one suite.
+        self.assertEqual(sorted(row.suite for row in make.overview.rows() if row.suite),
+                         sorted(make.official.pinned()))
 
     def test_every_link_within_the_page_leads_to_a_heading(self):
         page = make.documents()["parser-features.md"]
