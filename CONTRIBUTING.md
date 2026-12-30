@@ -233,6 +233,8 @@ In [wikitext/CONTRIBUTING.md](wikitext/CONTRIBUTING.md).
 
 ## Benchmarks
 
+`benchmarks` (`benchmarks/`, packages `pageviews` and `dumps`): unpublished JMH benchmarks (sbt-jmh) of the page views' hot paths, a dump row's parsing (against the `split` it replaced, `DumpRows.splitParse`), the tally's table (`PageTable`: built, merged, ranked) and the counting collector's map (`MapBenchmark`: views summed by page id and title in Scala's, Java's, Eclipse Collections', fastutil's and HPPC's maps and a hand-written one, over rows that repeat a page as a real month does, `KeyedRows`; the three libraries are the benchmarks' only), on rows made up from a fixed seed (`DumpRows`), and of reading a dump table (`dumps.TableBenchmark`: `foreach` and `fold` over made-up `categorylinks` rows, `CategoryLinksText`); `sbt "benchmarks/Jmh/run"` runs them, at least 16 s each. The root aggregates it, so it compiles and is checked with the build; nothing depends on it.
+
 `benchmarks/` holds JMH benchmarks (sbt-jmh) of the page views' hot paths: a dump row's parsing,
 against the `split` parser it replaced, and the tally's `PageTable` built, merged and ranked; and of
 reading a dump table by its columns (`TableBenchmark`). They run on rows made up from a fixed seed,
