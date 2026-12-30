@@ -19,15 +19,15 @@ import ua.org.wikimedia.mediawiki4s.cli.mwx.Run
 import ua.org.wikimedia.mediawiki4s.cli.mwx.TempFolders
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 
-/** Every command of the README's `mwx` section, written as a shell would pass it, is read by the
-  * tool's own parser, and run offline on a backend that fails on any request: with `--check` (no
-  * wiki is asked) for an action or a replay, as it stands for `examples`. `whoami` (it refuses
-  * `--check`), the line that resumes a read from a token the README only names, and the confirmed
-  * write (it needs credentials) are checked by reading only.
+/** Every command of `mwx`'s README, written as a shell would pass it, is read by the tool's own
+  * parser, and run offline on a backend that fails on any request: with `--check` (no wiki is
+  * asked) for an action or a replay, as it stands for `examples`. `whoami` (it refuses `--check`),
+  * the line that resumes a read from a token the README only names, and the confirmed write (it
+  * needs credentials) are checked by reading only.
   */
 class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
-  private val Heading = "## mwx, the command line"
+  private val Readme = Paths.get("api/cli/README.md")
   private val Program = "mwx "
   private val Quotes = Set('\'', '"')
 
@@ -39,8 +39,7 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private val env = Map("MWX_WIKI" -> "example.org", "HOME" -> homeFolder.toString)
 
   private def section: Vector[String] =
-    val all = Files.readAllLines(Paths.get("README.md")).asScala.toVector
-    all.dropWhile(_.trim != Heading).drop(1).takeWhile(!_.startsWith("## "))
+    Files.readAllLines(Readme).asScala.toVector
 
   /** The words of a shell line: whitespace separates, single and double quotes group (a quote
     * inside a word joins its parts, as `--resume='{token}'` does).
@@ -72,7 +71,7 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val status = Run.line(checked, env, io, backend, Facts.default, StopSignal())
     (status, io.outText ++ io.errText, backend.sent.size)
 
-  "the README's mwx section" should "hold commands" in {
+  "mwx's README" should "hold commands" in {
     commands.length should be >= 8
   }
 

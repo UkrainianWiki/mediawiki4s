@@ -12,7 +12,7 @@
 # cannot commit hand-written code, and it never touches .github/. The branch is replaced on every
 # run, so the step refuses when a commit on it was authored or committed by anyone but the workflow
 # (an amended commit keeps its author, not its committer), and it pushes with a lease on the commit
-# it checked, so nothing that arrives in between is overwritten (see CONTRIBUTING.md, "Generated
+# it checked, so nothing that arrives in between is overwritten (see codegen/CONTRIBUTING.md, "Generated
 # code"). A failed compile after regeneration is reported in the pull request, where a person fixes
 # the hand-written side.
 #

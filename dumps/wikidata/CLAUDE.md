@@ -1,0 +1,3 @@
+# dumps/wikidata
+
+`dumpsWikidata` (`dumps/wikidata`, `mediawiki4s-dumps-wikidata`, package `dumps.wikidata`, on `dumpsCore`): the items and properties that chosen wikis use, taken from Wikidata's dump in one pass into a store on the disk ([the plan](../../docs/superpowers/plans/2026-12-29-wikidata-items-from-dump.md); decisions and gaps in [dumps/wikidata/DECISIONS.md](DECISIONS.md)). `ItemDump` reads the dump entity by entity (`ItemLine`), one that is still being downloaded too; `ItemExtract` makes the store of what the wikis' tables `wbc_entity_usage` name, their pages' items and every property; `ItemStore.open(folder).of(site)` is the `item.EntitySource` of one wiki, for any number of threads. What the store cannot know it leaves out of its answers, never `Missing`.

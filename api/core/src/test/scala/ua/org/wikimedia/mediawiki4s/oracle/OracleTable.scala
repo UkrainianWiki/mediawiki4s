@@ -12,7 +12,7 @@ object OracleTable:
   /** Keys the module sends that the binding has no field for: the raw tier has them. */
   private val NoField = "no field of the binding reads it: the raw tier has it"
 
-  /** Props of `parse` and `expandtemplates` without fields (CLAUDE.md, "Known gaps"). */
+  /** Props of `parse` and `expandtemplates` without fields (api/core/DECISIONS.md). */
   private val PropWithoutFields = "a prop without fields (a known gap): the raw tier has it"
 
   private val RedirectHit =
