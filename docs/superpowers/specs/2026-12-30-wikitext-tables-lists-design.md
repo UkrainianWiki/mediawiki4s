@@ -37,6 +37,33 @@ The last line is an upper bound, of the tables that the article itself begins; a
 
 What 3 would add comes with 2 as well: the text that `Expander` gives is wikitext, so its tables are read by the same call.
 
+## How others do it
+
+Read in their sources and, for the first two, tried with one table and one list (2026-12-30).
+
+| Parser | Our way 1, 2 or 3 | A table | Merged cells | A list | A template that makes a row |
+| --- | --- | --- | --- | --- | --- |
+| [mwparserfromhell](https://github.com/earwig/mwparserfromhell) 0.7.3 | 1 | tags `table`, `tr`, `td` in the tree, looked for by filters | left to the caller | only its marks: no items, no levels | lost: an empty row |
+| [wikitextparser](https://github.com/5j9/wikitextparser) 4.0.4 | 2 | `tables[0].data()`, texts by row and column; `cells()` | filled in, or not if asked | `items`, `sublists()` | lost, no word of it |
+| [wtf_wikipedia](https://github.com/spencermountain/wtf_wikipedia) | 2 | rows with the headings as keys | filled in | texts | its own versions of some templates; [the others break columns](https://github.com/spencermountain/wtf_wikipedia/issues/599) |
+| [wikitextprocessor](https://github.com/tatuylonen/wikitextprocessor) | 1 | nodes in the tree | left to the caller | nodes, one in another | made first: templates that it finds to change tables are expanded before |
+| [wikiparser-node](https://github.com/bhsd-harry/wikiparser-node) | 1, with a layout asked for apart | tokens; much for editing (rows, columns, merging) | from the layout | marks | not read |
+| Sweble | 1 | nodes in the tree | left to the caller | nodes | its engine can expand first |
+| JWPL's old parser | 1 | elements with a row and a column number | not read | nested lists | not read |
+
+**What their users write.** 24 programs from GitHub's code search, so examples and no measure:
+
+| They | For instance | We need |
+| --- | --- | --- |
+| take the first table and go by the number of the column | [LokasBot](https://github.com/LokasWiki/LokasBot), [Osmose](https://github.com/osmose-qa/osmose-backend) | `rows`, `grid` |
+| make rows with the headings as keys, by hand | [indiastats](https://github.com/dculussoftwares/indiastats-cms) | **`records`, added** |
+| clean each cell of links and bold marks | Wiktextract, WikiTabLLM and most others | **`words`, added** |
+| throw all tables away to have the text | [Citation Detective](https://github.com/AikoChou/citationdetective), a program of Google Research | the plain text of an article, planned apart |
+| sort or move rows and save the page | [wiki-scripts](https://github.com/lahwaacz/wiki-scripts) | places in the source; edits later |
+| read tables that templates and modules make, after expanding | [Wiktextract](https://github.com/tatuylonen/wiktextract) | `Expander`, then `tables` |
+
+So those with a tree make their users write the same loop again: find rows, find cells, count merged ones, clean. Those with a table of its own (2) give rows at once, and one line is enough. **This speaks for way 2.** What none of the first three does is tell of a row that it could not read; `loose` does. The first two also keep `[[a||b]]` in one cell, where MediaWiki cuts.
+
 ## What it looks like
 
 ```scala
@@ -47,6 +74,7 @@ for table <- page.tables; row <- table.rows do println(row.cells.map(_.text))
 val results = page.tables.head
 results.grid                    // rows of equal columns, a merged cell in each place that it covers
 results.column("Name")          // the cells under a heading, None without such a heading
+results.records                 // rows with the headings as keys, None where headings repeat
 results.caption; results.section
 
 for list <- page.lists; item <- list.items do println(item.text)
@@ -54,14 +82,14 @@ for list <- page.lists; item <- list.items do println(item.text)
 
 | Type | Has |
 | --- | --- |
-| `Table` | `span`, `attributes`, `caption`, `rows`, `section` (the heading above it), `grid`, `column`, `loose` |
+| `Table` | `span`, `attributes`, `caption`, `rows`, `section` (the heading above it), `grid`, `column`, `records`, `loose` |
 | `TableRow` | `span`, `attributes`, `cells` |
-| `TableCell` | `span`, `isHeader`, `attributes`, `content` (its place without them), `text`, `rowspan`, `colspan`, `tables` (those in it) |
+| `TableCell` | `span`, `isHeader`, `attributes`, `content` (its place without them), `text`, `words`, `rowspan`, `colspan`, `tables` (those in it) |
 | `TableGrid` | `rows` of places: the cell, and whether it is only covered here; `isWhole` |
 | `WikiList` | `span`, `kind` (`Bullets`, `Numbers`, `Definitions`), `items` |
-| `ListItem` | `span`, `content`, `text`, `isTerm`, `lists` (those under it) |
+| `ListItem` | `span`, `content`, `text`, `words`, `isTerm`, `lists` (those under it) |
 
-`text` is the source of the piece without comments and blanks at its ends: `[[A|B]]` stays, as `value` of a template's parameter does. Links and calls of a cell are those of the page whose place is in it: `page.links.filter(cell.contains)`.
+`text` is the source of the piece without comments and blanks at its ends: `[[A|B]]` stays, as `value` of a template's parameter does. `words` is what it says: a link by its label, no bold or italic marks, no footnotes, comments or tags; a call stays as written, since only the expanded page knows its words. Links and calls of a cell are those of the page whose place is in it: `page.links.filter(cell.contains)`.
 
 **What cannot be known is told.** `loose` has the pieces of a table that are in no cell, above all a call where a row is expected. With such a piece the rows are those that the page writes, and the caller expands the page to have the others.
 

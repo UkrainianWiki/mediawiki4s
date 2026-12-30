@@ -35,21 +35,22 @@ final class Table:
   def loose: Vector[Span]
   def grid: TableGrid
   def column(heading: String): Option[Vector[TableCell]]
+  def records: Option[Vector[Map[String, TableCell]]]
 final class TableRow:   def span: Span; def attributes: Span; def cells: Vector[TableCell]
 final class TableCell:
   def span: Span; def content: Span; def attributes: Span
   def isHeader: Boolean; def rowspan: Int; def colspan: Int
-  def text: String; def contains(node: Node): Boolean; def tables: Vector[Table]
+  def text: String; def words: String; def contains(node: Node): Boolean; def tables: Vector[Table]
 final case class TableGrid(rows: Vector[Vector[GridPlace]], isWhole: Boolean)
 final case class GridPlace(cell: TableCell, isCovered: Boolean)
 
 enum ListKind: case Bullets, Numbers, Definitions
 final class WikiList:   def span: Span; def kind: ListKind; def items: Vector[ListItem]
 final class ListItem:
-  def span: Span; def content: Span; def text: String; def isTerm: Boolean; def lists: Vector[WikiList]
+  def span: Span; def content: Span; def text: String; def words: String; def isTerm: Boolean; def lists: Vector[WikiList]
 ```
 
-`attributes` is an empty span where there are none. `rowspan="0"` is 65,534, as in a browser. `column` compares the text of the first row's header cells without bold and italic marks; it takes the cells by the grid, those of the rows after, each merged cell once for each row it covers, and is `None` when the grid is not whole or no heading, or more than one, is so named.
+`attributes` is an empty span where there are none. `rowspan="0"` is 65,534, as in a browser. `column` compares the `words` of the first row's header cells; it takes the cells by the grid, those of the rows after, each merged cell once for each row it covers, and is `None` when the grid is not whole or no heading, or more than one, is so named. `records` has the same rows with the `words` of the headings as keys, by the same rules; a row that ends early lacks the keys. `words`: a link's label, or its target without one; no file, footnote, comment, HTML tag or `''` marks; `<br>` as a blank; codes of characters decoded; a call as written.
 
 ## Review Focus
 
@@ -85,6 +86,7 @@ final class ListItem:
 
 - [ ] The cases of the bot's `PageTablesSpec` that are of tables first, written for the new types; see them fail
 - [ ] Write; the layout is the bot's `Grid`, with its tests
+- [ ] `words` and `records`: cases by hand, among them `[[A|B]]`, `[[A]]s`, `'''''x'''''`, a footnote in a heading, `&nbsp;`, `{{t|a}}`, two headings alike, headings in two rows (`None`)
 - [ ] Hostile: 100,000 `{|` in each other, 2 MB of `||` in one line, `rowspan=99999999999 colspan=99999999999`, 100,000 rows each with a covered cell: each under a second on a small stack (`SmallStack`)
 - [ ] Commit
 
@@ -106,7 +108,7 @@ final class ListItem:
 - Modify: `wikitext/core/{README,DECISIONS}.md`, `bots/metrics/DECISIONS.md` if it tells of the reader, the parser design's stage 3 (a line that leads to this design), `parser-features` rows for reading tables
 
 **Interfaces:**
-- `PageTables.read(text: String): Vector[PageTable]` stays as the bot's face and becomes a translation of `Document.tables`: a cell's words without bold marks, a `#switch` as what it gives, no empty lines. The cutting, `RawTable`, `Tables` and `Grid` go
+- `PageTables.read(text: String): Vector[PageTable]` stays as the bot's face and becomes a translation of `Document.tables`: a cell's text without bold marks (links stay as written, so not `words`), a `#switch` as what it gives, no empty lines. The cutting, `RawTable`, `Tables` and `Grid` go
 
 - [ ] `PageTablesSpec` passes unchanged; a case that cannot is one where the bot read otherwise than MediaWiki, and is told in the pull request
 - [ ] The pages of contests and funds that the cache has are read by the old and the new code, and the results are equal; any difference is told to the owner before the change
