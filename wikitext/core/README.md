@@ -43,7 +43,7 @@ println(article.categories.map(category => category.name -> category.sortKey))
 // Vector((Example files,Some(key)))
 ```
 
-`tables` gives the tables that the page writes as `{| … |}`, cut where MediaWiki cuts them. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the page does not tell the columns apart (`grid.isWhole` and `grid.lack` tell why). `column` leaves out the rows that lack its cell, so take two values of one row from `records`. A cell's `text` is its wikitext, and `words` what a reader sees of it:
+`tables` gives the tables that the page writes as `{| … |}`, cut where MediaWiki cuts them. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the page does not tell the columns apart (`grid.isWhole` and `grid.lack` tell why), and where the headings do not name them: one is there twice, stands over several columns or has a second row of headings below it. `column` leaves out the rows that lack its cell, so take two values of one row from `records`. A cell's `text` is its wikitext, and `words` what a reader sees of it:
 
 ```scala
 val results = Wikitext.parse(

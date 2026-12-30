@@ -95,6 +95,9 @@ class PageTablesSpec extends AnyFlatSpec with Matchers:
       PageTables.read("{|\n| a || rowspan=2 | b\n|-\n| c\n|}").flatMap(_.rows).map(_.cells)
     cells.map(_.map(_.isMerged)) shouldBe Vector(Vector(false, true), Vector(false, true))
     cells.map(_.map(_.isRepeated)) shouldBe Vector(Vector(false, false), Vector(false, true))
+    // One cell in all its rows but the first, so its name is read once.
+    val merged = PageTables.read("{|\n| rowspan=3 | a\n|-\n| b\n|-\n| c\n|}").head.rows
+    merged(1).cells.head should be theSameInstanceAs merged(2).cells.head
   }
 
   it should "end a row where a cell is lacking, though one from above comes later" in {

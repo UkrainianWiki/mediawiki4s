@@ -39,6 +39,10 @@ private final class TableReader(
     if table >= 0 then open.push(OpenTable(start, table, end)): Unit
     else if open.nonEmpty && start < end then lineOf(open.top, from, start, end)
     // Those of a line that ends a table stand behind its end, and belong to the table around it.
+    tagsBefore(until)
+
+  /** Gives the innermost table the tags that begin before `until` and that no table has yet. */
+  private def tagsBefore(until: Int): Unit =
     while tags.headOption.exists(_.start < until) do
       val tag = tags.next()
       open.headOption.foreach(_.add(tag))
@@ -89,6 +93,7 @@ private final class TableReader(
 
     @tailrec def next(mark: Int, at: Int, endBefore: Int): Unit =
       val cut = line.indexOf(TableMarks.Cells, at)
+      tagsBefore(endBefore)
       table.endPiece(endBefore)
       begin(table, kind, mark, from + at, line.substring(at, if cut < 0 then line.length else cut))
       if cut >= 0 then next(from + cut, cut + TableMarks.Cells.length, from + cut)
@@ -140,19 +145,24 @@ private final class TableReader(
     private val attributes = lines.trimmed(start + TableMarks.Start.length, lineEnd)
     private val from = lines.place(start)
 
-    /** The `<table>`s that have not ended yet, and the tags that are of no such table. */
+    /** The `<table>`s that have not ended yet in the open cell, and the tags that are of none that
+      * ends in its cell.
+      */
     private val inside = mutable.Stack.empty[SourceLines.Tag]
     private val own = Vector.newBuilder[SourceLines.Tag]
 
     /** Takes a tag of HTML that stands in this table and in none in it. */
     def add(tag: SourceLines.Tag): Unit =
-      if tag.name == SourceLines.TableName && !tag.isEnd then
-        if !tag.isEmpty then inside.push(tag): Unit
+      if tag.name == SourceLines.TableName && !tag.isEnd then inside.push(tag): Unit
       else if inside.isEmpty then own += tag
       else if tag.isEnd && tag.name == SourceLines.TableName then inside.pop(): Unit
 
-    /** Ends the cell or the caption that is open, if any, at `before`. */
+    /** Ends the cell or the caption that is open, if any, at `before`. A `<table>` that goes on
+      * behind it takes the next cells into its own.
+      */
     def endPiece(before: Int): Unit =
+      own ++= inside
+      inside.clear()
       piece.foreach: one =>
         val cell = one.made(before)
         if one.isLoose then loose += cell.span
@@ -168,8 +178,7 @@ private final class TableReader(
 
     def made(end: Int): Table =
       val before = NodeRow.lastUpTo(headingEnds, from)
-      val tags =
-        (own.result() ++ inside).map(tag => Span(lines.place(tag.start), lines.after(tag.end)))
+      val tags = own.result().map(tag => Span(lines.place(tag.start), lines.after(tag.end)))
       Table(
         document,
         Span(from, end),
@@ -256,8 +265,12 @@ private[wikitext] object TableReader:
   private def mayHoldTables(source: String): Boolean =
     @tailrec def from(at: Int): Boolean =
       val open = source.indexOf('{', at)
-      open >= 0 && (Halves.exists(source.startsWith(_, open + 1)) || from(open + 1))
+      open >= 0 && (isHalf(source, open + 1) || from(open + 1))
     from(0)
 
-  /** `|`, what may be no text and stand before it, and the beginning of `{{!}}`. */
-  private val Halves = Vector("|", "<", "{{!", "{{ ")
+  /** Whether a `|`, what may be no text and stand before it, or a `{{!}}` begins at `at`. */
+  private def isHalf(source: String, at: Int): Boolean =
+    source.startsWith("|", at) || source.startsWith("<", at) || (source.startsWith(Call, at) &&
+      source.startsWith("!", source.indexWhere(!Blanks.isBlank(_), at + Call.length)))
+
+  private val Call = "{{"

@@ -83,10 +83,10 @@ private[wikitext] object SourceLines:
           hasBars && Blanks.trimmed(name.in(source)) == Bar
         case _ => false
 
-  /** A tag of HTML from the `<` at `start` to the `>` at `end`: `</name>` when it `isEnd`,
-    * `<name/>` when it `isEmpty`.
+  /** A tag of HTML from the `<` at `start` to the `>` at `end`: `</name>` when it `isEnd`.
+    * `<name/>` begins one, as in HTML.
     */
-  final case class Tag(name: String, start: Int, end: Int, isEnd: Boolean, isEmpty: Boolean)
+  final case class Tag(name: String, start: Int, end: Int, isEnd: Boolean)
 
   /** What a table in HTML is made of. */
   val TableName: String = "table"
@@ -140,4 +140,4 @@ private[wikitext] object SourceLines:
     val name = Stretch.lowerCase(
       text.substring(from, end.min(from + longest + 1)).takeWhile(_.isLetterOrDigit)
     )
-    Option.when(TableNames(name))(Tag(name, start, end, isEnd, text.charAt(end - 1) == '/'))
+    Option.when(TableNames(name))(Tag(name, start, end, isEnd))

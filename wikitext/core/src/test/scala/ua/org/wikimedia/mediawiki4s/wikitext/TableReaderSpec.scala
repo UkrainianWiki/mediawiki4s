@@ -231,6 +231,17 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
       table.grid.lack shouldBe Some(TableGrid.Lack.Unknown)
     (loose(text).head, table.grid.isWhole, table.column("a").map(_.map(_.words)))
 
+  "A cell without a text" should "be a cell, though it is the only one" in {
+    page("{|\n|\n|}").tables.map(_.rows.map(_.cells.map(_.text))) shouldBe Vector(
+      Vector(Vector(""))
+    )
+  }
+
+  "A table that begins with a call for `|`" should "be found with any blanks in the call" in {
+    Vector("{{!}}", "{{ ! }}", "{{\t!}}", "{{\n!\n}}").foreach: bar =>
+      withClue(bar)(page(s"{$bar\n| a\n|}").tables should have size 1)
+  }
+
   "Rows and cells in HTML" should "be told, and no column be given" in {
     told("| 1<td>x</td>\n| 2") shouldBe (Vector("<td>", "</td>"), false, None)
     told("| 1\n<TR CLASS=\"a\"><th >x\n| 2")(0) shouldBe Vector("<TR CLASS=\"a\">", "<th >")
@@ -247,13 +258,21 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     told("| 1 || <table></table><td>")(0) shouldBe Vector("<td>")
   }
 
+  it should "be told of an HTML table that ends in another cell" in {
+    val tags = (Vector("<table>", "</table>"), false, None)
+    told("| <table><tr><td>1</td></tr> || 2 </table>") shouldBe tags
+    told("| <table> || 2 </table>") shouldBe tags
+    told("| <table>\n| 2 </table>") shouldBe tags
+    told("| 1 || <table>\n|-\n| 2 </table>") shouldBe tags
+    told("| 1 || 2 <table/>") shouldBe (Vector("<table/>"), false, None)
+  }
+
   it should "not be told where they stand in another table or a piece" in {
     val whole = (Vector.empty, true, Some(Vector("1")))
     told(
       "| 1 || <table><tr><td>2\n<table><caption>c</caption></table></td></tr>\n</table>"
     ) shouldBe
       whole
-    told("| 1 || <table/>") shouldBe whole
     told("| 1 || <ref><td></ref> {{a|<td>}} <nowiki><td></nowiki> <!--<td>--> <tdx> <b>") shouldBe
       whole
     told("| 1 || 2\n{|\n| <td>\n|}") shouldBe whole
@@ -307,6 +326,9 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     words("x | a {{!}} b {{ ! }} c") shouldBe "a | b | c"
     words("[https://example.org\u2003a b] [https://example.org\u3000c]") shouldBe "a b c"
     words("&#65532;0&#65532; {{a}} &#xFFFC;") shouldBe "\ufffc0\ufffc {{a}} \ufffc"
+    words("[[O%27%27Brien]] [[a''b]]") shouldBe "O''Brien a''b"
+    words("{{a}} [[%EF%BF%BC0%EF%BF%BC]] [[b {{c}}%20d]]") shouldBe
+      "{{a}} \ufffc0\ufffc b {{c}} d"
   }
 
   it should "have a line's words without its marks, and nothing of a table in it" in {

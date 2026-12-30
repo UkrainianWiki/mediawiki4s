@@ -27,7 +27,8 @@ private[metrics] final case class PageCell(
   private[published] lazy val isBlank: Boolean = PublishedText.isBlank(PublishedText.short(text))
 
   /** The cell as it stands in all rows but its first, the same one in each. */
-  private[published] def repeated: PageCell = if isRepeated then this else copy(isRepeated = true)
+  private[published] lazy val repeated: PageCell =
+    if isRepeated then this else copy(isRepeated = true)
 
 /** The cells of a row, one for each column, up to the first column that has none. */
 private[metrics] final case class PageTableRow(cells: Vector[PageCell])

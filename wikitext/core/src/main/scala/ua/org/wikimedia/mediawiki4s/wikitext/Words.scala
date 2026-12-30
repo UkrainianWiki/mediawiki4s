@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.annotation.tailrec
 import scala.collection.mutable
+import scala.util.matching.Regex.Match
 
 import Words.*
 
@@ -20,13 +21,9 @@ private final class Words(document: Document):
   private def of(parts: Vector[Vector[Node]]): String =
     val written = parts.map(piece => marked(LinkReader.read(source, piece, syntax))).mkString("\n")
     val seen = withoutQuotes(withoutTags(withoutAddresses(withoutLineMarks(written))))
-    // The codes are read between the kept pieces, since one may give the mark of these.
-    val found = Kept.findAllMatchIn(seen).toVector
-    val between = (0 +: found.map(_.end)).zip(found.map(_.start) :+ seen.length)
-    val texts =
-      between.map((from, until) => CharacterReferences.decoded(seen.substring(from, until)))
-    val pieces = found.map(one => kept.lift(one.group(1).toInt).getOrElse(""))
-    Blank.replaceAllIn(texts.zipAll(pieces, "", "").map(_ + _).mkString, " ").trim
+    val all = betweenKept(seen)(CharacterReferences.decoded): one =>
+      kept.lift(one.group(1).toInt).getOrElse("")
+    Blank.replaceAllIn(all, " ").trim
 
   private def keep(text: String): String =
     kept += text
@@ -65,7 +62,10 @@ private final class Words(document: Document):
         case None        =>
           // A call in it stays; the `:` before a file or a category is no part of its name.
           val name = marked(link.target.nodes)
-          Escapes.percentDecoded(name.dropWhile(_ == ' ').stripPrefix(":"))
+          // What its codes give is text: `%27%27` makes nothing italic.
+          betweenKept(name.dropWhile(_ == ' ').stripPrefix(":"))(text =>
+            keep(CharacterReferences.decoded(Escapes.percentDecoded(text)))
+          )(_.matched)
 
   /** Whether the page shows no text for a link to `target`: a file, or its own category. */
   private def isHidden(target: String): Boolean =
@@ -112,6 +112,15 @@ private[wikitext] object Words:
   /** Stands before and after the number of a piece that is kept. */
   private val Mark = Siblings.Unknown
   private val Kept = s"$Mark([0-9]{1,9})$Mark".r
+
+  /** `text` with its kept pieces as `piece` gives them and what stands between them as `read` does:
+    * a code in it may give the mark of a kept piece.
+    */
+  private def betweenKept(text: String)(read: String => String)(piece: Match => String): String =
+    val found = Kept.findAllMatchIn(text).toVector
+    val between = (0 +: found.map(_.end)).zip(found.map(_.start) :+ text.length)
+    val texts = between.map((from, until) => read(text.substring(from, until)))
+    texts.zipAll(found.map(piece), "", "").map(_ + _).mkString
 
   private val Blank = """[\s\u00a0]++""".r
 
