@@ -41,8 +41,8 @@ println(shown.plainText(more).text)
 ```
 
 - **`TextRules.Extract`**, which `plainText` without rules goes by, gives what `prop=extracts&explaintext=1` of a wiki of Wikimedia gives ([TextExtracts](https://www.mediawiki.org/wiki/Extension:TextExtracts)): to compare with it, or to take its place. Items of lists have no marks there, and a `<div>` is left out with all that is in it.
-- **`TextRules.Reading`** is for reading and for counting words: paragraphs stand apart, lists have their marks and numbers, and footnotes, infoboxes, navigation, notices and what a reader does not see are left out. Tables and captions are too, unless `withTables` (a line for each row, tabs between the cells) and `withCaptions` ask for them.
-- **`without`** and **`keeping`** change what is left out, by a tag, a class, an id or a tag with a class (`table`, `.navbox`, `#toc`, `div.note`). `headings(HeadingForm.Plain)` writes headings without their `==`.
+- **`TextRules.Reading`** is for reading and for counting words: paragraphs stand apart, lists have their marks and numbers, powers are raised (`10⁶`), and footnotes, infoboxes, navigation, notices and what a reader does not see are left out. Tables and captions are too, unless `withTables` (a line for each row, a tab between its cells, an empty cell for each place that a wide or a high one covers) and `withCaptions` ask for them.
+- **`without`** and **`keeping`** change what is left out, by a tag, a class, an id or a tag with a class (`table`, `.navbox`, `#toc`, `div.note`). `leftOut` shows the list; `keeping` refuses what is not on it. `headings(HeadingForm.Plain)` writes headings without their `==`.
 - What the renderer does not support is never in the text, and nothing tells its place there: see `problems`.
 
 The boxes of the wikis are known by their classes, counted on 13 wikis: on another one, look at a few pages first and add its own with `without`. What the text does not have is in [the list of decisions](DECISIONS.md#the-text-of-an-article-text).
