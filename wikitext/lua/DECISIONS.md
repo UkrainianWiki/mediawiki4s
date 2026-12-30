@@ -148,6 +148,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `mw.site.stylePath` is `{scriptPath}/skins`, MediaWiki's default, since `meta=siteinfo` does not tell it. The `aliases` of a namespace stand in the
   order of `meta=siteinfo`, which sorts them.
 
+## `mw.loadJsonData`
+
+- **A page whose title tells that it is JSON** (`Module:….json`, and such pages of `MediaWiki:` and of users) is read without a question about its content model. Of any other page that is there `PageSource.models` is asked: `json` is read, another model is Lua's
+  error, as in MediaWiki, and one that the source does not know is the problem `PageNotKnown`. A page with such a title but another content model is read as JSON here, while MediaWiki refuses it.
+- `mw.title`'s `contentModel` goes by the title alone.
+
 ## `mw.ext.data`
 
 - **The tables of Commons** (the extension JsonConfig, as every wiki of Wikimedia has it) come from `PageSource.data`. One that the source does not know

@@ -10,7 +10,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 /** A page to expand, the texts of the other pages of its wiki in their order, and the wiki's files:
   * a line of what `scripts/wikitext-truth.sh` reads. Any other file is missing. `messages` has
   * texts of the interface, `None` for one that the wiki lacks. It lacks the labels of a group of
-  * footnotes that are not among them; of any other nothing is known.
+  * footnotes that are not among them; of any other nothing is known. `models` has the content
+  * models of pages whose titles do not tell them; without one a page holds wikitext.
   */
 final case class PageCase(
     id: String,
@@ -18,7 +19,8 @@ final case class PageCase(
     text: String,
     pages: Map[String, String],
     files: Map[FileName, FileFacts] = Map.empty,
-    messages: Map[String, Option[String]] = Map.empty
+    messages: Map[String, Option[String]] = Map.empty,
+    models: Map[String, String] = Map.empty
 ):
 
   /** Its pages, which have their numbers and those of their revisions in their order, as
@@ -48,6 +50,10 @@ final case class PageCase(
         source.linked(titles)
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
         numbers.view.filterKeys(titles.contains).toMap
+      override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
+        titles
+          .map(title => title -> PageCase.this.models.getOrElse(title.value, "wikitext"))
+          .toMap
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         names.map(name => name -> PageCase.this.files.contains(name)).toMap
       override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
@@ -109,7 +115,8 @@ object PageCase:
       .fold(Map.empty): files =>
         files.obj.map((name, one) => FileName(name) -> facts(name, one)).toMap,
     // MediaWiki writes `[]` when there are none.
-    json.obj.get("messages").flatMap(_.objOpt).fold(Map.empty)(_.view.mapValues(_.strOpt).toMap)
+    json.obj.get("messages").flatMap(_.objOpt).fold(Map.empty)(_.view.mapValues(_.strOpt).toMap),
+    json.obj.get("models").flatMap(_.objOpt).fold(Map.empty)(_.view.mapValues(_.str).toMap)
   )
 
   private def facts(asked: String, json: ujson.Value): FileFacts = FileFacts(

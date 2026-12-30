@@ -113,6 +113,7 @@ object SavedCases:
       of("messages", Answers.savedMessages),
       withModules("modules", SavedModules.answers),
       withModules("messages of modules", Answers.savedIn("/modules/messages.jsonl")),
+      withModules("pages of data", Answers.savedIn("/modules/json.jsonl")),
       items
     ) ++ Vector(
       "pages" -> HtmlCases.saved,

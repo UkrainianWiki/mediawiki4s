@@ -89,22 +89,25 @@ final class LiveWiki private (
     yield message("name").str -> answer
     told.toMap
 
-  private val texts = Kept[PageTitle, PageAnswer](clock)(textsOf(wiki, _))
+  private val texts = Kept[PageTitle, Option[SavedPage]](clock)(savedOf(wiki, _))
   private val tables = Kept[TitleText, PageAnswer](clock): titles =>
     val pages = titles.map(title => PageTitle(s"$Data:$title") -> title).toMap
-    val found = textsOf(commons, pages.keys.toVector)
+    val found = answers(savedOf(commons, pages.keys.toVector))
     pages.flatMap((page, title) => found.get(page).map(title -> _))
   private val messages = Kept[String, MessageAnswer](clock)(toldOf)
   private val states = Kept[PageTitle, State](clock)(statesOf)
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
 
   val source: PageSource = new PageSource:
-    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] = texts(titles)
+    def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
+      answers(texts(titles))
     def exist(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
-      val told = texts.here(titles).view.mapValues(_ != PageAnswer.Missing).toMap
+      val told = texts.here(titles).view.mapValues(_.isDefined).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
       states(titles).collect { case (title, State(_, Some(id))) => title -> id }
+    override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
+      texts(titles).collect { case (title, Some(page)) => title -> page.model }
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
     override def linkedFrom(
@@ -137,7 +140,7 @@ final class LiveWiki private (
       case PageAsked.Revision(revision) => wiki.query.revIds(Vector(revision))
     val found = savedPages(asked)
     // A module that reads the page finds the same text.
-    if !page.isInstanceOf[PageAsked.Revision] then texts.keep(answers(found))
+    if !page.isInstanceOf[PageAsked.Revision] then texts.keep(found.toMap)
     found.collectFirst { case (_, Some(page)) => page }
 
   /** Asks for the templates that the wiki knows `page` to have, then for those of `called` that are
@@ -154,14 +157,14 @@ final class LiveWiki private (
       if texts.lacks(called).nonEmpty then keepTemplatesOf(Vector(page))
       val left = texts.lacks(called)
       if left.nonEmpty then
-        val found = texts(left).collect { case (title, _: PageAnswer.Found) => title }.toVector
+        val found = texts(left).collect { case (title, Some(_)) => title }.toVector
         if found.nonEmpty then keepTemplatesOf(found)
 
   private def keepTemplatesOf(pages: Vector[PageTitle]): Unit =
     pages
       .grouped(wiki.multiValueLimit)
       .foreach(some =>
-        texts.keep(answers(savedPages(wiki.query.generator(OfPages(Templates.generator(), some)))))
+        texts.keep(savedPages(wiki.query.generator(OfPages(Templates.generator(), some))).toMap)
       )
 
   /** What the pages are that the saved `page` has links to: the wiki gives ten times as many of
@@ -293,10 +296,12 @@ object LiveWiki:
       yield title -> Some(SavedPage(id, revision.revid, title, model, text))
     case _ => None
 
-  private def answers(pages: Vector[(PageTitle, Option[SavedPage])]): Map[PageTitle, PageAnswer] =
-    pages.toMap.view
+  private def answers(pages: Map[PageTitle, Option[SavedPage]]): Map[PageTitle, PageAnswer] =
+    pages.view
       .mapValues(_.fold(PageAnswer.Missing)(one => PageAnswer.Found(one.text, Some(one.revision))))
       .toMap
 
-  private def textsOf(wiki: Wiki[Identity], titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
-    answers(savedPages(wiki.query.titles(titles)))
+  private def savedOf(
+      wiki: Wiki[Identity],
+      titles: Vector[PageTitle]
+  ): Map[PageTitle, Option[SavedPage]] = savedPages(wiki.query.titles(titles)).toMap

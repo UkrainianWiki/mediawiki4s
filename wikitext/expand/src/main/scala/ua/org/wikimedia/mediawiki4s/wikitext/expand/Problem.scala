@@ -42,7 +42,8 @@ object Problem:
     case NoLuaLibrary(name: String)
 
     /** The [[PageSource]] does not know about this page, which `{{…}}`, `#ifexist` or a link needs.
-      * The link looks as one to a page that is there.
+      * The link looks as one to a page that is there. Also when only the page's content model is
+      * not known, which `mw.loadJsonData` needs.
       */
     case PageNotKnown(title: PageTitle)
 

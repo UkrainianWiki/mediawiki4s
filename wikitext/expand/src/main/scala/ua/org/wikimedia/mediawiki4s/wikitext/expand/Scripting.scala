@@ -174,6 +174,10 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   /** The number of the page `title`, which is there. */
   def id(title: Title): Long = run.pages.id(title).value
 
+  /** The content model of the page `title`, which is there; one that nobody knows is a [[Problem]].
+    */
+  def model(title: Title): String = run.pages.model(title)
+
   /** The page that the wikitext `text` is only a redirect to. */
   def redirect(text: String): Option[Title] = run.pages.redirect(text)
 

@@ -70,6 +70,17 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     text shouldBe PageAnswer.Found("new", Some(RevisionId(7101)))
     asked.isWhole()
 
+  it should "tell the model of a page with its text, for no request more" in:
+    val asked = Asked(
+      textsOf("Example data")(
+        page(101, 0, "Example data", "a").replace("wikitext", "json")
+      )
+    )
+    val title = PageTitle("Example data")
+    asked.live.source.pages(Vector(title)).keySet shouldBe Set(title)
+    asked.live.source.models(Vector(title)) shouldBe Map(title -> "json")
+    asked.isWhole()
+
   it should "tell a missing page and one whose text it may not read apart" in:
     val asked = Asked(
       textsOf("Template:None", "Template:Hidden")(

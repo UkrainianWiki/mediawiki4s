@@ -48,6 +48,13 @@ trait PageSource:
     */
   def ids(@unused titles: Vector[PageTitle]): Map[PageTitle, PageId] = Map.empty
 
+  /** The content models of those of `titles` that are there, MediaWiki's words for what a page
+    * holds (`wikitext`, `json`), for a module that reads a page as data (`mw.loadJsonData`) whose
+    * title does not tell that it is JSON. One the source does not know about is left out, and so is
+    * every one unless a source says otherwise.
+    */
+  def models(@unused titles: Vector[PageTitle]): Map[PageTitle, String] = Map.empty
+
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.
     */

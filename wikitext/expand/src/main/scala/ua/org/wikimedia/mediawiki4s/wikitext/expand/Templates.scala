@@ -43,6 +43,7 @@ private[expand] final class Templates(
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
   private val ids = mutable.Map.empty[PageTitle, PageId]
+  private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
@@ -89,6 +90,11 @@ private[expand] final class Templates(
   def id(title: Title): PageId =
     val name = titles.pageTitle(title)
     ids.getOrElseUpdate(name, source.ids(Vector(name)).getOrElse(name, notKnownTo(name)))
+
+  /** What the page `title`, which is there, holds. */
+  def model(title: Title): String =
+    val name = titles.pageTitle(title)
+    models.getOrElseUpdate(name, source.models(Vector(name)).getOrElse(name, notKnownTo(name)))
 
   /** Whether there is the file that `title` names, one of `Media:`. */
   def askForFile(title: Title): Boolean =

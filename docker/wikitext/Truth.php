@@ -29,7 +29,8 @@
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
 //            With "messages" in a line (`expand`, `html`) the wiki has these texts of its interface,
-//            {"key": "text"}; one that is null it lacks, as our source is to tell
+//            {"key": "text"}; one that is null it lacks, as our source is to tell. "models" has the
+//            content models of pages that have another than their titles tell, {"title": "json"}
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -898,7 +899,8 @@ class Truth extends Maintenance {
                 continue;
             }
             $title = Title::newFromTextThrow($name);
-            $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
+            $model = $case['models'][$name]
+                ?? $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
             $content = ContentHandler::makeContent($text, $title, $model);
             $record->setContent(SlotRecord::MAIN, $content);
