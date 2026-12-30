@@ -11,9 +11,9 @@ The popular-articles bot: the most read articles of a wiki over a period, as a l
 
 ## How a count goes
 
-`Engine` runs it, for the command line and for the page:
+`Engine.run` is the command line's whole run; the page calls the same steps one at a time (`Workspace`, `Publisher`):
 
-1. `LiveSources` reads the page views and the redirect tables from one `DumpSource`; `Tally` sums them.
+1. `LiveSources` reads the page views and the redirect tables from one `DumpSource`; `Tally` sums the views.
 2. `Ranker` joins redirects to today's articles through the port `PageDirectory`: `CachedDirectory` (kept for a day) over `DumpedRedirects` (the newest dump and the changes since) over `WikiPageDirectory` (the API).
 3. `review` applies a person's decisions, `Render` writes the list and the notes.
 4. `cards` draws the SVGs: `CardText`, `CardSvg`, `FontMeasure`; `Glyphs` for the published ones.
@@ -25,8 +25,9 @@ Publishing:
 
 - The bot writes to a wiki only with `--publish-list` or `--publish-cards` and `--confirm`. Without `--confirm` it is a dry run on `WikiConfig.dryRun`.
 - The page publishes through the same `Engine` calls, and only what a preview showed: the very same count and account, once.
-- Credentials and rights are checked when `LivePublishing` opens: on the command line after the login and before the count, on the page at the preview and again at the write. What is missing is a `UsageError`, for a right with its name and its grant.
-- The list goes first. In a confirmed run a list that was not saved uploads no card. A card that exists (without `--replace-cards`) or whose text the outlines cannot draw (`OutlineCheck`) uploads none; a warning or refusal of the wiki stops the rest.
+- `LivePublishing.open` refuses `--confirm` without credentials, and an account that lacks a right: on the command line before the count, on the page at the preview and again at the write. Each is a `UsageError`, a right's with its name and its grant. A dry run without credentials reads anonymously.
+- On the command line the list goes first, and in a confirmed run a list that was not saved uploads no card. The page publishes each alone; its cards link the list's page only when the same count's list was saved from it.
+- A card that exists (without `--replace-cards`) or whose text the outlines cannot draw (`OutlineCheck`) uploads none; a warning or refusal of the wiki stops the rest.
 - A failure whose outcome is not known is thrown, never told as a refusal; the page's line says that it is not known.
 - Each write is in a `StopSignal` write window: a stop lets the one in flight finish and starts no other.
 - The text around the list's markers is kept; a page without them is refused.
@@ -39,7 +40,7 @@ Counting:
 
 The rest:
 
-- The desktop app relies on `--no-browser`, `--sign-in-from-input`, the lines of `Pipes` and `Ui.WritePatience`: change them only together with it. It is in Rust, so no compiler finds a break.
+- The desktop app starts `ui --no-browser --sign-in-from-input`, reads the bare address from the first line of the standard output, then the lines of `Pipes`, and ends the bot by closing its input, killing it after 5 s (`PATIENCE` in `bot.rs`); so a write in flight has `Ui.WritePatience`, 4 s. Change these only together with the app: it is in Rust, so no compiler finds a break.
 - The main code does not use `java.awt`: a native executable would need its libraries beside it.
 
 ## The page
@@ -48,7 +49,7 @@ A `Workspace` is the run of one server, never global state, with one count at a 
 
 ## Tests and the native executable
 
-- `cli.offline` starts the bot as a process against a stand-in for the sites. **A request the bot newly makes needs an answer in `OfflineSites`.** In `Scenarios` the killed run stays last: the tracing agent lets no other start after it.
+- `cli.offline` starts the bot as a process against a stand-in for the sites. **A request the bot newly makes needs an answer in `OfflineSites`**, and a check in `Scenarios`: a new `prop` of a known page is left out without a word. In `Scenarios` the killed run stays last: the tracing agent lets no other start after it.
 - `OfflineRunSpec` runs the scenarios from the classes, `NativeTrace` under the tracing agent, `NativeCheck` compares the executable with the jar byte for byte.
 - `sbt botsPopularCli/nativeImage` needs `GRAALVM_HOME`, the kit [the README](README.md#the-native-executable) names. Its `reachability-metadata.json` is recorded by `sbt botsPopularCli/nativeTrace`, never edited, and recorded again when a dependency changes.
 - CI's `Native` workflow checks three targets, and macOS only for a release's tag or by hand; the build job builds and starts the jar (`sbt botsPopularCli/assembly`).
