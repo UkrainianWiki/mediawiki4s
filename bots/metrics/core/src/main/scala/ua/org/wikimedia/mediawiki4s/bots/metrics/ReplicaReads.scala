@@ -336,8 +336,9 @@ final class ReplicaReads private[metrics] (
         else own ++ ask(Commons, _.lag)(_.uploads(shared))
 
     /** `title`, written with or without the prefix of `ns`, as the wiki writes it. A prefix of
-      * another namespace is a part of the name. `None` for a text that is no title there, or that
-      * only the wiki itself can tell.
+      * another namespace is a part of the name. Its letters are composed (Unicode's NFC) and its
+      * direction marks taken off first, as the wiki does. `None` for a text that is no title there,
+      * or that only the wiki itself can tell.
       */
     private def titleIn(ns: Namespace, title: String): Option[Title] =
       val codec = titles(wiki)
