@@ -1,10 +1,14 @@
 # api/integrations
 
-- `cats`: `import ua.org.wikimedia.mediawiki4s.cats.syntax.{*, given}` brings in the `ApiRuntime` for any `cats.effect.Async` and `pager.stream`, an fs2 `Stream`; the stream method needs only `cats.Functor[F]`.
-- `zio`: the same for `Task` (`ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}`) with `pager.zstream`.
-- `pekko`: `ua.org.wikimedia.mediawiki4s.pekko.syntax.*` adds `pager.source`, a pekko-stream `Source`, to a `Pager[Future, A]`.
-- `ox`: `import ua.org.wikimedia.mediawiki4s.ox.syntax.*` adds `pager.flow`, an ox `Flow` over a `Pager[Identity, A]`; the runtime is core's `identityRuntime` on the sync backend, and a failure caused by an interrupt (ox's cancellation) is never retried. sttp's own `ox` module is not used.
+The adapters of the effect libraries, `cats`, `zio`, `pekko` and `ox`, each in the folder of its name; the unpublished project `integrations` aggregates them.
 
-The effect-library adapters (`cats`, `zio`, `pekko`, `ox`) live in `api/integrations/{name}/`; the unpublished project `integrations` aggregates them, and `api` aggregates it.
+They are written once for each library, over `Pager`, so a new module binding adds no stream code. Scala 3's wildcard imports skip givens, so the imports of cats and zio need `{*, given}`.
 
-Scala 3 wildcard imports skip givens, so the cats and zio imports need `{*, given}`. A new module binding adds no stream code: the adapters are written once per effect library, over `Pager`.
+| Library | Import, after `ua.org.wikimedia.` | What it adds |
+|---|---|---|
+| `cats` | `mediawiki4s.cats.syntax.{*, given}` | the `ApiRuntime` of any `cats.effect.Async`; `pager.stream`, an fs2 `Stream`, which needs only `cats.Functor[F]` |
+| `zio` | `mediawiki4s.zio.syntax.{*, given}` | the `ApiRuntime` of `Task`; `pager.zstream` |
+| `pekko` | `mediawiki4s.pekko.syntax.*` | `pager.source`, a `Source`, for a `Pager[Future, A]` |
+| `ox` | `mediawiki4s.ox.syntax.*` | `pager.flow`, a `Flow`, for a `Pager[Identity, A]` |
+
+`ox` runs on core's `identityRuntime` and the sync backend, and sttp's own `ox` module is not used. A failure that an interrupt caused (ox's cancellation) is never retried.
