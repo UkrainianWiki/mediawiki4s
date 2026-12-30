@@ -49,11 +49,24 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 ## The language
 
-- `formatnum`, `plural` and `grammar` have the rules of **Ukrainian and English**. On a wiki in another language, and in a text of the interface for one
-  (`MediaWiki:Sunday/pl`), they are the problem `NoLanguage`.
-- They were compared with MediaWiki in each of the two languages on 60,000 random numbers and 30,000 random calls of `plural` and `grammar`, with no
-  difference. What looks like a mistake is MediaWiki's: `{{formatnum:1e20}}` stays `1e20` in Ukrainian, and `{{formatnum:12345678901234567890}}` ends with
-  three zeros.
+- `formatnum`, `plural`, `grammar`, `#time` and `#timef` have the rules of **every language that MediaWiki 1.47 knows** (598 codes), from a table that MediaWiki
+  writes itself (`languages/rules.tsv`, `scripts/wikitext-truth.sh save-language-rules`): the digits and signs of a number and its groups, CLDR's rules of plural
+  forms, the names of months and days, the formats of dates, and the rules of `{{grammar:}}`. A page reads only the lines of its own languages. A code that is not
+  there is the problem `NoLanguage`.
+- They are compared with MediaWiki's answers to about 29,000 calls, in all those languages (`SavedLanguagesSpec`), and in Ukrainian and in English also on 60,000 random numbers and
+  30,000 random calls of `plural` and `grammar`. No language is left out and no call differs. Two are as odd here as there: in Levantine Arabic (`apc`) a number is read back with the
+  digits 1 to 9 as Arabic ones (`{{formatnum:12345|R}}` is `١٢٣٤٥`), and in Colognian (`ksh`) only a whole 1 or 0 has a form of its own, while `1.0`, `1,000`, `-1`, `∞` and
+  what is no number have the form of many.
+- A number too large for PHP (`{{formatnum:1e400}}`) is `INF` or `∞`, as ICU has it for the language, and a language's own digits are read also on a wiki that writes 0 to 9.
+- What looks like a mistake is MediaWiki's: `{{formatnum:1e20}}` stays `1e20` in Ukrainian, and `{{formatnum:12345678901234567890}}` ends with three zeros.
+- **The cases of `{{grammar:}}`** are there for the 12 languages whose rules MediaWiki has as data (az et he ka ku mn nb nn rsk ru sv uk). For the 17 whose rules are PHP code
+  (bs cu dsb fi ga hsb hu hy kaa kk ksh la os se sl smn tyv, with the languages that take theirs, as `sh` and `vot`) a call is the problem `NoFunction("grammar")`, never a
+  word in a wrong case. In any other language the word stays as it is, as in MediaWiki.
+- **A wiki may write with the digits 0 to 9 although its language has others** (`$wgTranslateNumerals`), which `siteinfo` does not tell: `ExpansionSite.ownDigits`. The 19 wikis of
+  Wikimedia that do are a list kept by hand (`ExpansionSite.ownDigitsOn`).
+- **A text for each way of writing** (`-{zh-hans:…; zh-hant:…}-`) is not made into one: on a wiki whose language has several (Chinese, Serbian, Crimean Tatar and 12 more) it stays as
+  it is written, with the problem `ScriptConversion` at the call that brought it or at the stretch of the page's own text. A text without the marks is right in the language
+  itself, which MediaWiki shows as it is written; for a reader's choice of one way it changes the whole page, which is not here.
 - `{{plural:}}` knows a form for one number (`0=none`) but no names of forms: `few=b` is a plain form with that text. So it is
   while `$wgUseLeximorph` is off, as it is by default in 1.47.
 - `{{gender:Name|a|b|c}}` is a problem for a name that an account may have, since only the wiki knows what the account has told of itself. For an address, a
@@ -66,11 +79,11 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - `{{#time:}}` reads a date as PHP does, so a **month's name only in English**: `1 січня 2020` is an error in MediaWiki too, while `1 January 2020` is
   not. It writes the names in the wiki's language, or in the one that the call names. The reader was compared with PHP 8.3 on 1.2 million random dates
-  and the functions with MediaWiki on 90,000 random calls in each of the two languages, with no difference.
+  and the functions with MediaWiki on 90,000 random calls in Ukrainian and as many in English, with no difference.
 - Four digits alone are a year (`{{#time:Y|2020}}`), as MediaWiki has it; for PHP they are an hour and minutes.
-- The parts of **other calendars** (`xj`, `xi`, `xm`, `xk`, `xo`, `xt` with a letter, and `xh`) are the problem `NoFunction("time")`.
-- A third argument of `#time` that is a language MediaWiki does not know (`123`) gives the page's language there. Here it is the problem `NoLanguage`, as for
-  any language but Ukrainian and English: which ones a wiki knows depends on its extensions.
+- The parts of **other calendars** (`xj`, `xi`, `xm`, `xo`, `xt` with a letter, `xh`, and of `xk` all but the Thai year `xkY`, with which Thai dates are written) are the problem `NoFunction("time")`.
+- A third argument of `#time` that is a language MediaWiki does not know (`123`) gives the page's language there. Here it is the problem `NoLanguage`, since which
+  ones a wiki knows depends on its extensions.
 - The rules of the zones are those of the **Java that runs the module**, which has them from the same database as PHP, but maybe from another year. So they
   differ where a country has changed its clocks lately: Java's of 2026f and PHP's of 2026.1 for Morocco, much of Canada and Cuba, from the end of 2026 on. Before
   1970 some zones differ, which Java's data has merged.
@@ -154,8 +167,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   goes to the last one that has it, unless it is the first name of another, as MediaWiki decides it. Whether one that is not listed exists is the problem
   `SpecialPage`: a site made without the list knows none. `siteinfo` gives the pages in the order of the software's own list, while MediaWiki decides by the
   order of the names in the wiki's language, so a name that two pages have further on in their lists may lead to the other of them here.
-- `{{CURRENTYEAR}}` and its like are given for the languages that write them with the digits 0 to 9, and `{{CURRENTTIME}}` for those that write `03:04`; for
-  the others the variable is a problem, as it is in a year without four digits. The two lists in `Clock` were measured with 1.47.
+- `{{CURRENTYEAR}}` and its like are a problem in a year without four digits.
 - A title that a page gives itself (`{{DISPLAYTITLE:}}`) is **HTML**, with the bold and italic, the tags and the styles that MediaWiki lets a title have, all of them
   closed (`TitleTags`). One that is not the page's own, or has a tag that no title may have (`<div>`, `<br>`), is dropped without a problem; MediaWiki
   warns the editor and puts the page into a category, which `Expansion.categories` does not have. It was compared with MediaWiki on 20,000 random titles, with no difference.

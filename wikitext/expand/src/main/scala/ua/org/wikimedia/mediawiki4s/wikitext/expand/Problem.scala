@@ -31,6 +31,11 @@ object Problem:
       */
     case NoLanguage(code: String)
 
+    /** What languages are called in the language `code`: the [[LanguageNames]] given do not have
+      * it, and none were given perhaps.
+      */
+    case NoLanguageNames(code: String)
+
     /** A function or a field of Scribunto's libraries that this library does not have, by its name
       * in Lua (`mw.title.getContent`).
       */
@@ -90,6 +95,11 @@ object Problem:
       * text is as if it had found none.
       */
     case Variants(title: PageTitle)
+
+    /** The text has `-{…}-`, one text for each way of writing the wiki's language, as Chinese and
+      * Serbian have several. It stays as it is written, where the page of a wiki shows one of them.
+      */
+    case ScriptConversion
 
     /** One of the [[Limits]] was passed, by its field's name, or one of the modules of the page:
       * `luaWork`, `luaMemory`, or `luaDepth` for calls deeper in one another than there is room

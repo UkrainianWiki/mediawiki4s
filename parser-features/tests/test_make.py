@@ -2,6 +2,7 @@
 
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -262,6 +263,50 @@ class ByParsoid(unittest.TestCase):
             self.found(("", ""), judged=("a", "b"))
 
 
+class Probes(unittest.TestCase):
+    CASES = [
+        {"id": "probe/a-1", "as": "html", "language": "uk", "text": "'''a'''", "elements": ["b"]},
+        {"id": "probe/b-1", "as": "text", "language": "uk", "text": "{{a}}"},
+        {"id": "probe/edit-1", "as": "edit", "language": "uk", "text": "{{a|1}}",
+         "expect": "{{a|2}}"}]
+    ANSWERS = [
+        {**CASES[0], "classic": "<p><b>a</b></p>", "parsoid": "<p><b>a</b></p>"},
+        {**CASES[1], "expanded": "b", "classic": "<p>b</p>", "parsoid": "<p>b</p>"}]
+
+    def refused(self, text, cases, answers):
+        with self.assertRaisesRegex(make.Refused, text):
+            make.check_probes(cases, answers)
+
+    def test_the_same(self):
+        make.check_probes(self.CASES, self.ANSWERS)
+
+    def test_answers_of_other_probes(self):
+        self.refused("probe/a-1", [{**self.CASES[0], "text": "'''b'''"}, *self.CASES[1:]],
+                     self.ANSWERS)
+        self.refused("probe/b-1", self.CASES, self.ANSWERS[:1])
+        self.refused("probe/b-1", [self.CASES[0], self.CASES[2]], self.ANSWERS)
+
+    def test_a_probe_that_its_own_source_would_pass(self):
+        text = {**self.CASES[1], "text": "b"}
+        self.refused("probe/b-1", [self.CASES[0], text],
+                     [self.ANSWERS[0], {**self.ANSWERS[1], "text": "b"}])
+        html = {"id": "probe/a-1", "as": "html", "language": "uk", "text": "a", "elements": []}
+        self.refused("probe/a-1", [html], [{**html, "classic": "<p>a</p>", "parsoid": ""}])
+        # Its characters may have to be written as codes.
+        less = {**html, "text": "a<b"}
+        self.refused("probe/a-1", [less], [{**less, "classic": "<p>a&lt;b</p>", "parsoid": ""}])
+        edit = {**self.CASES[2], "expect": self.CASES[2]["text"]}
+        self.refused("probe/edit-1", [*self.CASES[:2], edit], self.ANSWERS)
+
+    def test_a_probe_whose_elements_mediawiki_does_not_make(self):
+        case = {**self.CASES[0], "elements": ["i"]}
+        self.refused("probe/a-1", [case], [{**self.ANSWERS[0], "elements": ["i"]}])
+
+    def test_those_that_are_there(self):
+        make.check_probes(make.lines(make.HERE / "cases" / "probes.jsonl"),
+                          make.lines(make.ANSWERS / "probes-1.47.jsonl"))
+
+
 class Answers(unittest.TestCase):
     """What is joined by the id of a case."""
 
@@ -337,7 +382,7 @@ class Documents(unittest.TestCase):
         told = json.loads(made["parser-features.json"])
         page = made["parser-features.md"].split("## Other parsers")[1].split("## All names")[0]
         self.assertLess(page.index("### Cases right, by area"), page.index("### Expansion: Text"))
-        self.assertLess(page.index("written for our own modules"), page.index("| Area |"))
+        self.assertLess(page.index("written for mediawiki4s"), page.index("| Area |"))
         cases = {}
         for language, areas in told["summary"]["by_area"].items():
             for area, number, shares in areas:
@@ -356,6 +401,69 @@ class Documents(unittest.TestCase):
             whole = sum(number * shares[at] for (area, _), (number, shares) in cases.items()
                         if area == "Text")
             self.assertAlmostEqual(right, whole)
+
+    def test_the_page_opens_with_the_parsers_at_a_glance(self):
+        made = make.documents()
+        page = made["parser-features.md"]
+        self.assertLess(page.index("## At a glance"), page.index("## How it was measured"))
+        self.assertLess(page.index("## All names"), page.index("| State | Names | Meaning |"))
+        heads = ("|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | "
+                 "wikitextprocessor |")
+        glance = page.split("## At a glance")[1].split("## How it was measured")[0]
+        told = json.loads(made["parser-features.json"])["overview"]
+        groups = list(dict.fromkeys(one["group"] for one in told))
+        first, *opened = glance.split("<details>")
+        self.assertEqual([one.count(heads) for one in opened], [1] * len(groups))
+        plain = re.sub("&nbsp;|&#8203;", "", first)
+        self.assertEqual(plain.count(heads), 1)
+        self.assertEqual(re.findall(r"^\| \[([^\]]+)\]\(#group-", first, re.MULTILINE), groups)
+        self.assertEqual(groups, list(dict.fromkeys(row.group for row in make.overview.rows())))
+        self.assertEqual(sorted(one["row"] for one in told),
+                         sorted(row.name for row in make.overview.rows()))
+        # The guide is short, and each cell is one word, as a picture that is there.
+        self.assertEqual(first.count("&#8203;"), 1)
+        guide = first[:first.index("|  |")].strip().splitlines()
+        self.assertLessEqual(len(guide), 5)
+        cells = re.findall(r"^\| \[.*", first, re.MULTILINE)
+        self.assertEqual(len(cells), len(groups))
+        for line in cells:
+            for cell in line.split(" | ")[1:]:
+                found = re.fullmatch(r"!\[([a-z ]+)\]\((parser-features/[a-z-]+\.svg)\)"
+                                     r"(?:&nbsp;(?:\\\*)?\??)?(?: \|)?", cell)
+                self.assertTrue(found, cell)
+                self.assertIn(f">{found[1]}</text>", made[found[2]])
+        for one in told:
+            for state in one["cells"].values():
+                self.assertEqual("from" in state, state["state"] != "unknown")
+                self.assertEqual("url" in state, state.get("from") != "run" and "from" in state
+                                 or "says" in state or state["state"] == "not its aim")
+
+    def test_mediawiki4s_is_a_parser_like_the_others(self):
+        made = make.documents()
+        page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
+        self.assertEqual([one["name"] for one in told["parsers"]], [
+            "Bliki", "mediawiki4s", "Sweble", "wikiparser-node", "wikitextprocessor"])
+        for one in told["parsers"]:
+            self.assertLessEqual({"name", "version", "about", "url", "told", "notes", "not_aim",
+                                  "says"}, set(one), one["name"])
+            self.assertIn(f"- **[{one['name']} {one['version']}]({one['url']})**", page)
+        self.assertEqual({tuple(one["cells"]) for one in told["overview"]}, {(
+            "Classic", "Parsoid", *(one["name"] for one in told["parsers"]))})
+        for line in page.splitlines():
+            if line.startswith(("| Name | Wiki |", "| Area |", "| Pages of |", "| Probe |")):
+                self.assertLess(line.index("Bliki"), line.index("mediawiki4s"), line)
+                self.assertLess(line.index("mediawiki4s"), line.index("Sweble"), line)
+        # "We" are those who made the page, not a parser.
+        self.assertEqual(re.findall(r"\b(?:[Oo]urs|[Oo]ur (?:own )?(?:wikitext )?modules|[Ww]e "
+                                    r"(?:tell|lack|do|believe|differ))\b", page), [])
+
+    def test_every_link_within_the_page_leads_to_a_heading(self):
+        page = make.documents()["parser-features.md"]
+        links = set(re.findall(r"\]\((#[^)]+)\)", page))
+        self.assertGreater(len(links), 10)
+        named = {f"#{name}" for name in re.findall(r'^<a name="([^"]+)"></a>$', page, re.MULTILINE)}
+        self.assertFalse(named & make.columns.anchors(page))
+        self.assertEqual(links - make.columns.anchors(page) - named, set())
 
     def test_the_gaps_stand_by_their_use(self):
         made = make.documents()

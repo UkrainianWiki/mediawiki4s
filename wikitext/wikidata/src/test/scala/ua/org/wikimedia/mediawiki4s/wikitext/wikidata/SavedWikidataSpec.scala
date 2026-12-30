@@ -13,13 +13,16 @@ import ua.org.wikimedia.mediawiki4s.item.EntitySource
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, Compared}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 
-/** What `scripts/wikitext-truth.sh save-wikidata` saved: a wiki, its items, and pages with modules
-  * that read them, each with what it gives and what it took of which item.
+/** What `scripts/wikitext-truth.sh save-wikidata` saved. */
+object SavedWikidata extends SavedWikidata("mediawiki-1.47.jsonl", "ukwiki")
+
+/** What `scripts/wikitext-truth.sh` saved in `file`: a wiki, its items, and pages that read them,
+  * each with what it gives and what it took of which item.
   */
-object SavedWikidata:
+class SavedWikidata(file: String, site: String):
 
   private val lines: Vector[String] =
-    Using.resource(getClass.getResourceAsStream("/wikidata/mediawiki-1.47.jsonl")): in =>
+    Using.resource(classOf[SavedWikidata].getResourceAsStream(s"/wikidata/$file")): in =>
       Source.fromInputStream(in, UTF_8.name).getLines().toVector
 
   private val first = ujson.read(lines(1))
@@ -27,13 +30,20 @@ object SavedWikidata:
   /** The items and properties. */
   val entities: Vector[String] = first("entities").arr.map(ujson.write(_)).toVector
 
-  private val own = "MediaWiki:Wikibase-SortedProperties" -> first("order").str
+  private val own =
+    first.obj.get("order").map("MediaWiki:Wikibase-SortedProperties" -> _.str)
 
   /** The pages, each with the wiki's own order of properties. */
   val answers: Answers =
     val read = Answers.read((lines.take(1) ++ lines.drop(2)).iterator)
+    val titles = read.site.syntax.titles
+    // The wiki's own name of a namespace, where a case has the English one
+    def named(title: String): String =
+      titles.read(title).fold(_ => title, titles.format)
+    def pagesOf(answer: Answer): Map[String, String] =
+      VectorMap.from(answer.page.pages.map((title, text) => named(title) -> text)) ++ own
     read.copy(pages = read.pages.map: answer =>
-      answer.copy(page = answer.page.copy(pages = VectorMap.from(answer.page.pages) + own)))
+      answer.copy(page = answer.page.copy(pages = pagesOf(answer))))
 
   private val usage: Map[String, Set[String]] = lines
     .drop(2)
@@ -43,7 +53,7 @@ object SavedWikidata:
 
   /** The settings of the wiki that answered. */
   val Settings: WikidataSettings =
-    WikidataSettings("ukwiki", 20, "https://wiki.example.org", "ExampleWiki", hasMaps = false)
+    WikidataSettings(site, 20, "https://wiki.example.org", "ExampleWiki", hasMaps = false)
 
   val source: EntitySource = EntityTexts.of(entities, Settings.site)
 
@@ -60,7 +70,7 @@ object SavedWikidata:
     val theirs = usage(answer.page.id)
     made.difference.orElse:
       Option.unless(ours == theirs):
-        s"""${answer.page.id}: ${answer.page.pages.values.head}
+        s"""${answer.page.id}: ${answer.page.text}
            |  only ours:   ${(ours -- theirs).toVector.sorted}
            |  only theirs: ${(theirs -- ours).toVector.sorted}""".stripMargin
 
@@ -69,7 +79,6 @@ class SavedWikidataSpec extends AnyFlatSpec with Matchers:
 
   /** Answers that we do not give, with the reason. */
   private val Others = Map(
-    "label by language-29" -> "a label in another script of Chinese is converted",
     "plain wrong snak-6" -> "a statement's own datatype is believed, where Wikibase asks its property",
     "rich wrong snak-6" -> "the same"
   )

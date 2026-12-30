@@ -592,7 +592,7 @@ sbt botsPopularCli/nativeImage       # bots/popular/cli/target/native/popular, i
 bots/popular/cli/target/native/popular --help
 ```
 
-It takes the jar's command line and is about 80 MB, the dates and numbers of every language included.
+It takes the jar's command line and is about 86 MB, the dates and numbers of every language included.
 Its build options are in `cli/native-image.args`.
 
 What the bot reaches by name (classes, resources) must be known when it is compiled. That list,

@@ -28,7 +28,7 @@ val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
-// Only the core of Jetty, without servlets, for the server of the wikitext API.
+// Only the core of Jetty, without servlets: the server of the wikitext API and of the bots' pages.
 val JettyVersion = "12.1.16"
 val MariadbVersion = "3.5.3"
 // The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
@@ -92,11 +92,27 @@ lazy val wikitextExpand = project
     )
   )
 
+// What languages are called in all languages: files alone, for a caller who wants them.
+lazy val wikitextLanguageNames = project
+  .in(file("wikitext/language-names"))
+  .dependsOn(wikitextExpand)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-language-names",
+    description := "What languages are called in each language, as on Wikimedia's wikis, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // The Lua modules of a wiki (Scribunto) run without it, by a Lua 5.1 of our own; its specs read
 // cases in JSON and unpack Lua's own test suite.
 lazy val wikitextLua = project
   .in(file("wikitext/lua"))
-  .dependsOn(wikitextExpand % "compile->compile;test->test", wikitextCore % "test->test")
+  .dependsOn(
+    wikitextExpand % "compile->compile;test->test",
+    wikitextCore % "test->test",
+    wikitextLanguageNames % Test
+  )
   .settings(
     compatSettings,
     styleChecks,
@@ -150,6 +166,7 @@ lazy val wikitextApi = project
   .dependsOn(
     wikitextExpand % "compile->compile;test->test",
     wikitextHtml % "compile->compile;test->test",
+    wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
     extWikibase,
@@ -194,6 +211,7 @@ lazy val wikitextTools = project
     wikitextHtml % "compile->test",
     wikitextLua % "compile->test",
     wikitextWikidata % "compile->test",
+    wikitextLanguageNames,
     core,
     dumpsPages % "compile->compile;test->test"
   )
@@ -214,6 +232,7 @@ lazy val wikitext = project
   .aggregate(
     wikitextCore,
     wikitextExpand,
+    wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
     wikitextHtml,
@@ -538,6 +557,7 @@ lazy val examples = project
     cache,
     wikitextCore,
     wikitextExpand,
+    wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
     wikitextHtml,
@@ -836,7 +856,12 @@ lazy val botsUi = project
     botsChecks,
     name := "mediawiki4s-bots-ui",
     publish / skip := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      "org.eclipse.jetty" % "jetty-server" % JettyVersion,
+      // Jetty logs through slf4j: what fails is told by the server itself.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 // The popular bot's local web UI, on the engine.
@@ -874,7 +899,11 @@ lazy val botsPopularCli = project
     run / fork := true,
     // OfflineRunSpec starts the bot from the class path of the JVM it runs in.
     Test / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    libraryDependencies ++= Seq(
+      // As for botsUi, whose Runtime libraries do not come with it into the jar.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
     botJar,
     assembly / assemblyJarName := "mediawiki4s-popular.jar",
     nativeExecutable
@@ -1072,6 +1101,8 @@ lazy val botJar: Seq[Setting[?]] = Seq(
     case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
     // Libraries find their parts by these files: every line of each is kept.
     case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
+    // Only the Scala compiler reads these, a third of the jar. The published artifacts keep theirs.
+    case other if other.endsWith(".tasty") => MergeStrategy.discard
     case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
       MergeStrategy.rename
     case other =>

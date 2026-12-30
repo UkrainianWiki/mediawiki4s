@@ -33,12 +33,12 @@ final private[html] class PageTags(
     page.unmarked(_)(_ => Some("")),
     page.source
   )
-  private val texts = ReferenceTexts(page, site, rules.ownDigits)
+  private val texts = ReferenceTexts(page, site)
   private val titles = Titles.of(site)
   private val styles = TemplateStyles(page, titles, sheets)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
 
-  private val maps = mapRules.map(MapTags(page, site, _, language, rules.ownDigits))
+  private val maps = mapRules.map(MapTags(page, site, _, language))
 
   /** Whether the tag `name` is read here. */
   def isRead(name: String): Boolean = Always(name) || isMap(name)

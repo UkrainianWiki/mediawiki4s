@@ -26,6 +26,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   what the wiki calls its special pages (`wiki.site.specialPages`), for the links to them;
   *   without them, and for a page that they do not list, a link keeps the name that it has, and a
   *   [[Problem]] tells so
+  * @param ownDigits
+  *   whether numbers have the digits of the language where it has its own (`$wgTranslateNumerals`).
+  *   A wiki does not tell it in its `siteinfo`; `{{formatnum:1}}` shows it, and
+  *   [[ExpansionSite.ownDigitsOn]] knows it of Wikimedia's wikis
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
@@ -33,8 +37,15 @@ final case class ExpansionSite(
     messages: Map[String, String],
     zone: ZoneId,
     interwiki: Option[Vector[SiteInfo.Interwiki]],
-    specialPages: Option[SpecialPages]
+    specialPages: Option[SpecialPages],
+    ownDigits: Boolean
 ):
+
+  /** The rules of the language `code` as this wiki has them, `None` for one that MediaWiki does not
+    * know.
+    */
+  private[wikitext] def rulesOf(code: String): Option[LanguageRules] =
+    LanguageRules.of(code).map(rules => if ownDigits then rules else rules.withPlainDigits)
 
   /** `title` by the wiki's name for it, `None` when it is no special page that the wiki lists. */
   private[wikitext] def specialPage(title: Title): Option[Title] =
@@ -66,3 +77,31 @@ object ExpansionSite:
   val MessageKeys: Vector[String] =
     (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
       ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys :+ "blanknamespace").sorted
+
+  /** Whether the wiki `wikiId` of Wikimedia (`wikiid` among the general facts of `meta=siteinfo`,
+    * `arwiki`) writes numbers with the digits of its language.
+    */
+  def ownDigitsOn(wikiId: String): Boolean = !PlainDigits(wikiId)
+
+  /** `wgTranslateNumerals` in Wikimedia's `InitialiseSettings.php` on 2026-12-30. */
+  private val PlainDigits = Set(
+    "arwiki",
+    "arwikibooks",
+    "arwikinews",
+    "arwikiquote",
+    "arwikisource",
+    "arwikiversity",
+    "arwiktionary",
+    "aswiki",
+    "bhwiki",
+    "hiwiki",
+    "hiwikiversity",
+    "kswiki",
+    "lowiki",
+    "mlwiki",
+    "sdwiki",
+    "tewiki",
+    "tewikibooks",
+    "tewikiquote",
+    "tewiktionary"
+  )

@@ -32,9 +32,9 @@ private[wikidata] final class EntityReads(
   /** The label or description of `id` for the wiki's language, and the language it is in. */
   def term(id: EntityId, kind: TermKind): Option[(String, String)] =
     val names = kept.names(id, TermLanguages.chain(language), calls.steps)
-    val (asked, text) = TermLanguages.first(language)(kind.of(names).get)
+    val (asked, found) = TermLanguages.first(language)(kind.of(names).get)
     asked.foreach(code => uses(id, names.mergedInto, s"${kind.aspect}.$code"))
-    text.map(_ -> asked.last)
+    found
 
   /** The one in the language `code` alone. */
   def termIn(id: EntityId, code: String, kind: TermKind): Option[String] =

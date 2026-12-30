@@ -46,6 +46,10 @@
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
+//   languages  {"id","code","given"}: what each of the "calls" of {"id","calls","pages"} gives in the
+//            language of each code that MediaWiki knows, on a text of the interface in it; `$code` in a
+//            call is that code; "codes" in a line names the only ones to ask. "numerals":false in a line writes no digits but 0 to 9
+//            ($wgTranslateNumerals)
 //   version  the version of MediaWiki
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
@@ -62,6 +66,8 @@ use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Language\Language;
+use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\BlockLevelPass;
@@ -106,8 +112,9 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
-    // Texts of the interface that a case has, null without any.
-    private $messages = null;
+    // Texts of the interface that the case has, of its own or as pages of the namespace MediaWiki, by the
+    // names of these pages.
+    private $messages = [];
 
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
     private const TAGS = [
@@ -122,7 +129,7 @@ class Truth extends Maintenance {
     private const WIKITEXT_TAGS = ['abschnitt', 'indicator', 'poem', 'ref', 'references', 'section'];
     // How many tables JsonConfig keeps.
     private const TABLES = 10;
-    // The messages that the functions of an expansion show, and two for `int:`.
+    // The messages that the functions of an expansion show, and those that cases ask `int:` for.
     private const OF_ITEMS = [
         'wikibase-error-invalid-entity-id', 'wikibase-error-exceeded-entity-access-limit',
         'wikibase-error-exceeded-referenced-entity-id-limit', 'wikibase-error-serialize-error',
@@ -159,7 +166,8 @@ class Truth extends Maintenance {
         'pfunc_expr_unrecognised_punctuation', 'pfunc_expr_unclosed_bracket',
         'pfunc_expr_division_by_zero', 'pfunc_expr_invalid_argument',
         'pfunc_expr_invalid_argument_ln', 'pfunc_expr_not_a_number',
-        'invalid-indicator-name', 'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning', 'sunday', 'parentheses',
+        'invalid-indicator-name', 'blanknamespace', 'unstrip-depth-warning', 'unstrip-size-warning',
+        'sunday', 'edit', 'parentheses',
         'redirectto', 'pagecategories', 'pagecategorieslink', 'hidden-categories', 'newsectionsummary',
         'autocomment-top', 'scribunto-doc-page-name',
         'formatnum-nan', 'pfunc_time_error', 'pfunc_time_too_long', 'pfunc_time_too_big',
@@ -287,6 +295,9 @@ class Truth extends Maintenance {
             'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
+        } elseif ($mode === 'languages') {
+            $this->prepare($mode);
+            $this->inLanguages();
         } elseif ($mode === 'expand-site') {
             $leftOut = @file_get_contents('/tmp/left-out.json');
             $this->write($this->json($this->expandSite()
@@ -362,6 +373,13 @@ class Truth extends Maintenance {
     }
 
     private function read($mode) {
+        // The wiki's own messages are pages, which a case gives and the database lacks.
+        MediaWikiServices::getInstance()->getHookContainer()->register(
+            'MessagesPreLoad',
+            function ($title, &$message) {
+                $message = $this->messages[strtr($title, ' ', '_')] ?? $message;
+            }
+        );
         $part = (int)getenv('PART');
         $of = (int)(getenv('OF') ?: 1);
         $tracking = $mode === 'links' ? $this->trackingCategories() : [];
@@ -450,6 +468,34 @@ class Truth extends Maintenance {
                 $text = $this->withoutCalls($this->tree($case['text']));
                 $this->write($this->json(['id' => $id, 'text' => $text]
                     + $this->links($text, $tracking)));
+            }
+        }
+    }
+
+    private function inLanguages() {
+        $part = (int)getenv('PART');
+        $of = (int)(getenv('OF') ?: 1);
+        $services = MediaWikiServices::getInstance();
+        $codes = array_keys($services->getLanguageNameUtils()->getLanguageNames(
+            LanguageNameUtils::AUTONYMS, LanguageNameUtils::DEFINED));
+        $formatter = new ReflectionProperty(Language::class, 'numberFormatter');
+        $in = fopen('php://stdin', 'r');
+        for ($n = 0; ($line = fgets($in)) !== false;) {
+            $case = json_decode($line, true, 16, JSON_THROW_ON_ERROR);
+            $GLOBALS['wgTranslateNumerals'] = $case['numerals'] ?? true;
+            foreach ($case['codes'] ?? $codes as $code) {
+                if ($n++ % $of !== $part) {
+                    continue;
+                }
+                // It is made once for each language.
+                $formatter->setValue($services->getLanguageFactory()->getLanguage($code), null);
+                [$title, $options] = $this->wikiOf(['title' => "MediaWiki:Sunday/$code"] + $case);
+                $given = [];
+                foreach ($case['calls'] as $call) {
+                    $text = str_replace('$code', $code, $call);
+                    $given[] = $this->parser->preprocess($text, $title, $options);
+                }
+                $this->write($this->json(['id' => $case['id'], 'code' => $code, 'given' => $given]));
             }
         }
     }
@@ -748,20 +794,35 @@ class Truth extends Maintenance {
             'given' => ['html' => $html, 'title' => $shown, 'switches' => $switches]];
     }
 
-    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds.
+    // The HTML of a case's page by each of MediaWiki's two parsers, without what a skin adds. A probe,
+    // which is about no name, has the page expanded too when it asks for that.
     private function byBoth($case) {
-        if (!in_array($case['name'], $this->names[$case['kind']], true)) {
+        $isProbe = !isset($case['name']);
+        if (!$isProbe && !in_array($case['name'], $this->names[$case['kind']], true)) {
             return ['judged' => false];
         }
         $classic = $this->html($case)['html'];
         [$title, $options] = $this->wikiOf($case);
         $options->setUseParsoid(true);
-        $parsoid = MediaWikiServices::getInstance()->getParsoidParserFactory()->create();
+        $services = MediaWikiServices::getInstance();
+        if ($isProbe) {
+            // The script in which a reader who chose none sees the page. The classic parser takes it
+            // by itself.
+            $language = $services->getLanguageFactory()->getLanguage(
+                $services->getLanguageConverterFactory()->getLanguageConverter(
+                    $title->getPageLanguage()
+                )->getPreferredVariant()
+            );
+            $options->setVariant($language);
+        }
+        $parsoid = $services->getParsoidParserFactory()->create();
         $output = $parsoid->parse($case['text'], $title, $options);
         $html = $output->runOutputPipeline($options, [
             'injectTOC' => false, 'enableSectionEditLinks' => false, 'unwrap' => true,
         ])->getContentHolderText();
-        return ['judged' => true, 'classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
+        return ($isProbe ? [] : ['judged' => true])
+            + ($isProbe && $case['as'] === 'text' ? ['expanded' => $this->expanded($case)['expanded']] : [])
+            + ['classic' => $this->withoutReport($classic), 'parsoid' => $this->withoutReport($html)];
     }
 
     // The sections of a page, and its HTML with and without what a skin adds: "box" with the
@@ -880,7 +941,7 @@ class Truth extends Maintenance {
 
     // Makes the pages of the case those of the wiki, and gives its title and the options.
     private function wikiOf($case) {
-        $this->haveMessages($case['messages'] ?? null);
+        $this->haveMessages($case['messages'] ?? []);
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
@@ -899,6 +960,9 @@ class Truth extends Maintenance {
                 continue;
             }
             $title = Title::newFromTextThrow($name);
+            if ($title->getNamespace() === NS_MEDIAWIKI) {
+                $this->messages[$title->getDBkey()] = $text;
+            }
             $model = $case['models'][$name]
                 ?? $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
@@ -927,20 +991,14 @@ class Truth extends Maintenance {
 
     // Gives the wiki the messages of the case, and forgets those of the case before.
     private function haveMessages($messages) {
-        if ($messages === null) {
-            return;
-        }
-        if ($this->messages === null) {
-            MediaWikiServices::getInstance()->getHookContainer()->register('MessagesPreLoad',
-                function ($title, &$message) {
-                    $message = $this->messages[$title] ?? $message;
-                });
-        }
+        $isOther = $messages || $this->messages;
         $this->messages = [];
         foreach ($messages as $key => $text) {
             $this->messages[mb_strtoupper(mb_substr($key, 0, 1)) . mb_substr($key, 1)] = $text;
         }
-        MediaWikiServices::getInstance()->getMessageCache()->clear();
+        if ($isOther) {
+            MediaWikiServices::getInstance()->getMessageCache()->clear();
+        }
     }
 
     // Makes the files of the case those of the wiki, which looks for a file in this store first.
