@@ -56,7 +56,17 @@
 {"from":"coordinates","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"coordinates","kind":"tag","name":"ref","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"coordinates in English","kind":"call","name":"coordinates","same":116,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"PAGEBANNER","same":13,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"assessment","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"insider","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"isin","same":12,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"noexternallanglinks","same":4,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"related","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions","kind":"call","name":"shortdesc","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"messages","kind":"call","name":"int","same":30,"told":0,"silent":[],"problems":[]}
 {"from":"modules","kind":"call","name":"invoke","same":828,"told":16,"silent":["table-of-commons-88","table-of-commons-89"],"problems":["MessageNotKnown:x{{C}}","MessageNotKnown:zz-nothing","NoLanguage:en","NoLuaFunction:mw.language:formatDuration","NoLuaFunction:mw.title.new(id)","SpecialPage:Нема"]}
+{"from":"messages of modules","kind":"call","name":"invoke","same":46,"told":0,"silent":[],"problems":[]}
+{"from":"pages of data","kind":"call","name":"invoke","same":21,"told":0,"silent":[],"problems":[]}
 {"from":"items","kind":"library","name":"mw.wikibase","same":543,"told":0,"silent":["plain wrong snak-6","rich wrong snak-6"],"problems":[]}
 {"from":"items","kind":"call","name":"property","same":87,"told":0,"silent":[],"problems":[]}
 {"from":"items","kind":"call","name":"statements","same":87,"told":0,"silent":[],"problems":[]}
@@ -70,15 +80,17 @@
 {"from":"pages","kind":"tag","name":"pre","same":38,"told":0,"silent":[],"problems":[]}
 {"from":"footnotes","kind":"tag","name":"ref","same":26,"told":0,"silent":[],"problems":[]}
 {"from":"footnotes","kind":"tag","name":"references","same":10,"told":0,"silent":[],"problems":[]}
+{"from":"labels of footnotes","kind":"tag","name":"ref","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"call","name":"!","same":3,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"switch","name":"notoc","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"switch","name":"toc","same":1,"told":0,"silent":[],"problems":[]}
-{"from":"pictures","kind":"tag","name":"gallery","same":78,"told":0,"silent":[],"problems":[]}
+{"from":"pictures","kind":"tag","name":"gallery","same":97,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"tag","name":"nowiki","same":6,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"pictures","kind":"tag","name":"ref","same":3,"told":0,"silent":[],"problems":[]}
 {"from":"pictures by modules","kind":"call","name":"invoke","same":24,"told":0,"silent":[],"problems":[]}
 {"from":"pictures by modules","kind":"tag","name":"gallery","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"nowiki read by modules","kind":"call","name":"invoke","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"gallery","same":2,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"styles","kind":"tag","name":"pre","same":1,"told":0,"silent":[],"problems":[]}
@@ -91,7 +103,21 @@
 {"from":"maps","kind":"tag","name":"references","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"maps in English","kind":"tag","name":"mapframe","same":5,"told":0,"silent":[],"problems":[]}
 {"from":"maps in English","kind":"tag","name":"maplink","same":6,"told":1,"silent":[],"problems":["MapErrors"]}
+{"from":"maps in groups","kind":"tag","name":"mapframe","same":44,"told":0,"silent":[],"problems":[]}
+{"from":"maps in groups","kind":"tag","name":"maplink","same":82,"told":7,"silent":[],"problems":["MapErrors"]}
+{"from":"maps without groups","kind":"tag","name":"mapframe","same":44,"told":0,"silent":[],"problems":[]}
+{"from":"maps without groups","kind":"tag","name":"maplink","same":82,"told":7,"silent":[],"problems":["MapErrors"]}
 {"from":"indicators","kind":"call","name":"if","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"indicators","kind":"tag","name":"gallery","same":1,"told":0,"silent":[],"problems":[]}
 {"from":"indicators","kind":"tag","name":"indicator","same":99,"told":0,"silent":["text-31","text-32"],"problems":[]}
 {"from":"indicators","kind":"tag","name":"nowiki","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"call","name":"PAGEBANNER","same":13,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"call","name":"assessment","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"call","name":"insider","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"call","name":"isin","same":12,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"call","name":"related","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"call","name":"shortdesc","same":11,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"switch","name":"disambiguation","same":10,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"switch","name":"expectedUnconnectedPage","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"switch","name":"notoc","same":1,"told":0,"silent":[],"problems":[]}
+{"from":"silent functions and switches","kind":"switch","name":"toc","same":2,"told":0,"silent":[],"problems":[]}

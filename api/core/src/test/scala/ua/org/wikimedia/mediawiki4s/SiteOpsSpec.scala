@@ -143,7 +143,7 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
   private val markupWords = Step.api(
     "action" -> "query",
     "meta" -> "siteinfo",
-    "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords"
+    "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords|doubleunderscores"
   )
 
   "site.markupWords" should "be asked once per Wiki, again after a failed answer" in {

@@ -13,9 +13,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   its namespaces and its words, with those of its own language (`WikiSyntax.of`)
   * @param messages
   *   texts of its interface by their keys, with `$1` still in them, as `meta=allmessages` gives
-  *   them: those that a page asks for by `{{int:…}}`, and the [[ExpansionSite.MessageKeys]]. Of the
-  *   latter one that is not here is written as MediaWiki has it for the language, a notice of an
-  *   error in English, and a [[Problem]] tells so.
+  *   them: the [[ExpansionSite.MessageKeys]], and any that pages often ask for by `{{int:…}}`; of
+  *   others [[PageSource.messages]] is asked. Of the former one that is not here is written as
+  *   MediaWiki has it for the language, a notice of an error in English, and a [[Problem]] tells
+  *   so.
   * @param zone
   *   its time zone (`$wgLocaltimezone`), for `{{LOCALTIME}}`, `{{#timel:}}` and their like
   * @param interwiki

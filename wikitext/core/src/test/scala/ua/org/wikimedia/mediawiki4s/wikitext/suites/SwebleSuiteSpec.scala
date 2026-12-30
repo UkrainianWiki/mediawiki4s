@@ -30,7 +30,8 @@ class SwebleSuiteSpec extends AnyFlatSpec with Matchers with WholeTexts:
       functions = Map.empty,
       variables = Map.empty,
       others = Map.empty,
-      protocols = Vector("http://", "https://", "mail:")
+      protocols = Vector("http://", "https://", "mail:"),
+      switches = Set.empty
     )
   )
 

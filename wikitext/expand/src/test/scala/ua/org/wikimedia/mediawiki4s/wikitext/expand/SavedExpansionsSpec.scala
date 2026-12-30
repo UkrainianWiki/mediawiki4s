@@ -30,6 +30,8 @@ class SavedExpansionsSpec extends AnyFlatSpec with Matchers:
       "Ukrainian" -> Answers.savedTitles,
       "Ukrainian" -> Answers.savedCoordinates,
       "English" -> Answers.savedCoordinatesInEnglish,
+      "Ukrainian" -> Answers.savedSilent,
+      "Ukrainian" -> Answers.savedMessages,
       "Ukrainian" -> Answers.savedSizes,
       "English" -> Answers.savedSizesInEnglish
     )

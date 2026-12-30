@@ -47,7 +47,8 @@ class MarkupUseSpec extends AnyFlatSpec with Matchers:
         "safesubst" -> words("SAFESUBST:"),
         "msgnw" -> words("MSGNW:")
       ),
-      protocols = Vector("https://")
+      protocols = Vector("https://"),
+      switches = Set.empty
     )
   )
 
@@ -165,7 +166,14 @@ class MarkupUseSpec extends AnyFlatSpec with Matchers:
   it should "find the words of a Turkish wiki" in {
     val turkish = WikiSyntax.of(
       TitleCodec(Vector(templates)),
-      MarkupWords(Set.empty, Map("int" -> words("İNT", "INT")), Map.empty, Map.empty, Vector.empty)
+      MarkupWords(
+        Set.empty,
+        Map("int" -> words("İNT", "INT")),
+        Map.empty,
+        Map.empty,
+        Vector.empty,
+        Set.empty
+      )
     )
     def isCalled(text: String) =
       Wikitext.parse(text, turkish).markupUsed(Set.empty) == functions("int")
