@@ -10,9 +10,9 @@ final case class Argument(name: Option[Part], value: Part)
 
 /** A piece of a page's source as the parser reads it. New cases may be added in any release, so a
   * `match` needs a last `case _`. Until the first release that reads HTML tags and links to the
-  * web, a case may get new fields too, such as the attributes of an [[Extension]]. So
-  * match a case by its type and read its fields by their names, `case tag: Node.Extension =>
-  * tag.content`; its constructor, its `copy` and a pattern with all its fields may change.
+  * web, a case may get new fields too, such as the attributes of an [[Extension]]. So match a case
+  * by its type and read its fields by their names, `case tag: Node.Extension => tag.content`; its
+  * constructor, its `copy` and a pattern with all its fields may change.
   *
   * `==`, `hashCode` and `toString` call themselves for each level of nodes, so they are for small
   * trees only: a hostile page nests tens of thousands of nodes. [[Document.all]] walks any tree.

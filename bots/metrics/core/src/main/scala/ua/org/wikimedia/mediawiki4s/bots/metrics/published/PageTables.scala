@@ -1,15 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import scala.collection.immutable.TreeMap
+
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
-import ua.org.wikimedia.mediawiki4s.wikitext.{
-  Document,
-  Node,
-  Span,
-  Table,
-  TableCell,
-  WikiSyntax,
-  Wikitext
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.*
 
 /** A cell of a page's table. `text` is what it says, without its attributes and bold marks and with
   * a `#switch` replaced by what it gives; `source` is all that the page has for it. A cell that
@@ -108,7 +102,9 @@ private[metrics] object PageTables:
   /** A page without its comments. */
   private final class Shown(page: Document):
 
-    private val comments = page.all.collect { case Node.Comment(span) => span }.toVector
+    /** By their beginnings, so that no cell looks through all of them. */
+    private val comments =
+      page.all.collect { case Node.Comment(span) => span.start -> span }.to(TreeMap)
 
     /** The lines of `span` that have a text, without the blanks around each and with a mark for
       * each of `tables`. The lines in a template stay as they are.
@@ -117,7 +113,9 @@ private[metrics] object PageTables:
       val inTables = tables.map(_.span)
       val cut = inTables.map(_ -> s"\n$TableStart\n") ++
         comments
-          .filter(it => isIn(it, span) && !inTables.exists(isIn(it, _)))
+          .range(span.start, span.end)
+          .values
+          .filterNot(it => inTables.exists(isIn(it, _)))
           .map(_ -> "")
       val parts = cut.sortBy((it, _) => it.start)
       val starts = span.start +: parts.map((it, _) => it.end)
