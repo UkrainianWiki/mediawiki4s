@@ -21,7 +21,13 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   `PageSource.messages`, once a page. One that the wiki lacks is `⧼key⧽`, as in MediaWiki; one that nobody knows about leaves the call as it is written, with the
   problem `MessageNotKnown`. The notices of MediaWiki itself are only looked for in `ExpansionSite.messages`, since they are fetched together.
 - **A page `MediaWiki:Key/de`** may show the message `key` in German, for which the source is not asked: that it has no message by the whole key does not
-  make the page missing, so the call stays as it is written, with the same problem.
+  make the page missing, so the call stays as it is written, with the same problem. `{{int:key/de}}` and `mw.message` do ask by the whole key, for which MediaWiki
+  has the German text too: a source that answers `Missing` says that there is none in that language either (the API tells it so), and one that cannot tell leaves the key out.
+- **A page may ask its source for `Limits.messages` different messages**, 1,000, where MediaWiki has no bound: each may be a request to a wiki, and a message can name new ones without an end.
+  Past that the call stays as it is written, with the problem `OverLimit("messages")`. The messages that the page's own text names by `{{int:}}` are asked for in one question before it is expanded,
+  also in a branch that is not taken; those that templates, modules and other messages name are asked for one by one. Links to pages `MediaWiki:…` are not counted: they are one question.
+- **A message with calls or tags in it and with `$1`** is read again at each call. All that is read so may have twice `includeBytes` characters; past that the call stays as it is written, with the
+  problem `OverLimit("includeBytes")`, where MediaWiki goes on. Any other message is read once, and what has no room is seen to have none, as in MediaWiki.
 - **`&#32;`, `&nbsp;`, `&#160;` and `&shy;` in a message** become the characters that they stand for before anything else reads it, as MediaWiki's `MessageCache::get` has it, so a source
   may give the text of the message's page as well as what the API tells.
 - The texts of messages count together against `Limits.mostText`, as other texts that are held.
@@ -125,8 +131,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 ## Functions that write nothing
 
-- `{{SHORTDESC:}}`, `{{#isin:}}`, `{{#assessment:}}`, `{{#related:}}`, `{{#insider:}}` and `{{PAGEBANNER:}}` give an empty text, on a wiki that has them, and **what they tell the wiki is not
-  kept**: the short description, the place above, the assessments, the pages beside. Their arguments are read as those of any function, so a sort key in one counts, as in MediaWiki, and a
+- `{{SHORTDESC:}}`, `{{#isin:}}`, `{{#assessment:}}`, `{{#related:}}`, `{{#insider:}}`, `{{PAGEBANNER:}}` and `{{noexternallanglinks}}` (also with a `:`) give an empty text, on a wiki that has them, and **what they tell the wiki is not
+  kept**: the short description, the place above, the assessments, the pages beside, the languages not to be linked. Their arguments are read as those of any function, so a sort key in one counts, as in MediaWiki, and a
   footnote or a category goes with the text.
 - **A banner is not shown** (`{{PAGEBANNER:}}`): MediaWiki's skin puts it above the page, outside the text. A picture that it names is not among the files of the page, where MediaWiki has it, nor is the category
   of pages whose banner has unknown parameters.
@@ -169,6 +175,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   goes to the last one that has it, unless it is the first name of another, as MediaWiki decides it. Whether one that is not listed exists is the problem
   `SpecialPage`: a site made without the list knows none. `siteinfo` gives the pages in the order of the software's own list, while MediaWiki decides by the
   order of the names in the wiki's language, so a name that two pages have further on in their lists may lead to the other of them here.
+- `{{:#name:x}}`, which names only a part of a page, stays as it is written; MediaWiki writes `[[:]]`.
 - `{{CURRENTYEAR}}` and its like are a problem in a year without four digits.
 - A title that a page gives itself (`{{DISPLAYTITLE:}}`) is **HTML**, with the bold and italic, the tags and the styles that MediaWiki lets a title have, all of them
   closed (`TitleTags`). One that is not the page's own, or has a tag that no title may have (`<div>`, `<br>`), is dropped without a problem; MediaWiki

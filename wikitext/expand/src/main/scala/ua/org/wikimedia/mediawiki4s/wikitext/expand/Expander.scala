@@ -73,7 +73,7 @@ final class Expander(
     val page = titles
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
-    val messages = Messages(site.messages, source, limits.mostText)
+    val messages = Messages(site, source, limits)
     val pages = Templates(source, templates, site, titles, messages)
     val run = Run(site, page, titles, pages, messages, limits, at, state, scripting, purpose)
     val tags = begin(TagPage(run))

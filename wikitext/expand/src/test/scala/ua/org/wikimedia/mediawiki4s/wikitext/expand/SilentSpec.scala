@@ -28,7 +28,15 @@ class SilentSpec extends AnyFlatSpec with Matchers:
     site.copy(syntax = WikiSyntax.of(site.syntax.titles, all))
 
   "A function that writes nothing" should "be no problem, whatever it is given" in {
-    val calls = Vector("shortdesc", "isin", "assessment", "related", "insider", "PAGEBANNER")
+    val calls = Vector(
+      "shortdesc",
+      "isin",
+      "assessment",
+      "related",
+      "insider",
+      "PAGEBANNER",
+      "noexternallanglinks"
+    )
     for id <- calls; word <- wiki.site.syntax.words.functions(id) do
       withClue(id):
         val page = expand(s"a{{${word.text}:b|c|d=e<ref>f</ref>}}g", wiki.site)

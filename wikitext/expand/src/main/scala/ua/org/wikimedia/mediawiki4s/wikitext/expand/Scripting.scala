@@ -339,7 +339,9 @@ private[mediawiki4s] final class ScriptFrame private[expand] (
         Functions.result(id, FunctionCall(first, rest, frame)) match
           case Result.Text(text)     => Some(text)
           case Result.Wikitext(text) => Some(expanded(Wikitext.parse(text, run.site.syntax), rest))
-          case Result.NotFound       => None
+          case Result.Message(message, values) =>
+            Some(expanded(run.messages.document(message, values), rest))
+          case Result.NotFound => None
 
   private def expanded(document: Document, arguments: Vector[Ready]): String =
     frame

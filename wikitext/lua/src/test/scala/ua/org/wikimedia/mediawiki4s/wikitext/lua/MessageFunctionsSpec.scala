@@ -28,6 +28,21 @@ class MessageFunctionsSpec extends AnyFlatSpec with Matchers:
     Expander(saved.site, page.source, Limits.Default, LuaModules())
       .expand(Expanding.Page, page.text, saved.at)
 
+  "A module that asks for very many messages" should "be stopped" in {
+    val many = "(function() for i = 1, 5000 do mw.message.new('k' .. i):exists() end end)()"
+    val done = told(many, (1 to 5000).map(n => s"k$n" -> None)*)
+    done.text shouldBe "{{#invoke:M|f}}"
+    done.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("messages"))
+  }
+
+  "A message in another language by its key" should "be as the source tells of the whole key" in {
+    val asked = "mw.message.new('one/de'):plain()"
+    told(asked, "one/de" -> Some("eins")).text shouldBe "eins"
+    told(asked, "one/de" -> None).text shouldBe "⧼one/de⧽"
+    told(asked, "one" -> Some("a")).problems.map(_.kind) shouldBe
+      Vector(Kind.MessageNotKnown("one/de"))
+  }
+
   "A message that nobody knows about" should "stop the module, also when it is the second" in {
     val asked = "mw.message.newFallbackSequence('one', 'two')"
     for what <- Vector("plain", "exists", "isBlank", "isDisabled") do

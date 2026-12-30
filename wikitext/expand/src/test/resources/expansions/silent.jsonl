@@ -123,3 +123,8 @@
 {"id":"pagebanner-20","title":"Example","text":"а{{PAGEBANNER:Немає такої <b>сторінки|<div>}}б","pages":{"Шаблон:А":"[{{{1|а}}}]<ref>Шаблону</ref>[[Категорія:Шаблону]]"},"silent":true,"expanded":"аб","defaultSort":null,"displayTitle":null,"usage":[]}
 {"id":"pagebanner-21","title":"Example","text":"а{{PAGEBANNER:Example.jpg|pgname=Назва|icon-unesco=Сторінка|toc=yes|origin=0,0|bottomtoc=yes|hack=1}}б","pages":{"Шаблон:А":"[{{{1|а}}}]<ref>Шаблону</ref>[[Категорія:Шаблону]]"},"silent":true,"expanded":"аб","defaultSort":null,"displayTitle":null,"usage":[]}
 {"id":"pagebanner-22","title":"Example","text":"а{{PAGEBANNER:Немає.jpg|disclaimer=x}}б","pages":{"Шаблон:А":"[{{{1|а}}}]<ref>Шаблону</ref>[[Категорія:Шаблону]]"},"silent":true,"expanded":"аб","defaultSort":null,"displayTitle":null,"usage":[]}
+{"id":"noexternallanglinks-1","title":"Example","text":"а{{noexternallanglinks}}б","pages":{},"silent":true,"expanded":"аб","defaultSort":null,"displayTitle":null,"usage":[]}
+{"id":"noexternallanglinks-2","title":"Example","text":"а{{noexternallanglinks:de|fr}}б","pages":{},"silent":true,"expanded":"аб","defaultSort":null,"displayTitle":null,"usage":[]}
+{"id":"noexternallanglinks-3","title":"Example","text":"а{{noexternallanglinks:*}}б","pages":{},"silent":true,"expanded":"аб","defaultSort":null,"displayTitle":null,"usage":[]}
+{"id":"noexternallanglinks-4","title":"Example","text":"а{{беззовнішніхпосилань}}{{беззовнішніхпосилань:de}}б","pages":{},"silent":true,"expanded":"аб","defaultSort":null,"displayTitle":null,"usage":[]}
+{"id":"noexternallanglinks-5","title":"Example","text":"а{{noexternallanglinks:{{DEFAULTSORT:в}}}}б{{NoExternalLangLinks}}","pages":{},"silent":true,"expanded":"аб","defaultSort":"в","displayTitle":null,"usage":[]}

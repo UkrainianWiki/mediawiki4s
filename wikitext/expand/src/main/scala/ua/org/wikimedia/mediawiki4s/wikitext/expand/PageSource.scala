@@ -78,8 +78,10 @@ trait PageSource:
   /** Texts of the wiki's interface in its own language, for a page that asks for one that
     * [[ExpansionSite.messages]] does not have (`{{int:…}}`, `mw.message`). A key is as a page
     * writes it, with `_` for each blank and a small first letter; it may have any characters and
-    * any length. One the source does not know about is left out, and so is every one unless a
-    * source says otherwise.
+    * any length. `sunday/de` is `sunday` in German, also when there is no page
+    * `MediaWiki:Sunday/de`, so [[MessageAnswer.Missing]] says that the wiki has none in that
+    * language either: a source that knows the wiki's own pages alone leaves such a key out, as any
+    * other that it does not know about. Every one is left out unless a source says otherwise.
     */
   def messages(@unused keys: Vector[String]): Map[String, MessageAnswer] = Map.empty
 
@@ -115,7 +117,9 @@ enum LinkedPage:
 object PageSource:
 
   /** All the pages that a wiki has: any other is missing. Of files it knows nothing. Of redirects
-    * it knows those that begin with `#REDIRECT`, not with the word of the wiki's language.
+    * it knows those that begin with `#REDIRECT`, not with the word of the wiki's language. Of
+    * messages it knows those that have a page, by the English name `MediaWiki:` of the namespace,
+    * and not whether the software has any other.
     */
   def of(pages: Map[PageTitle, String]): PageSource =
     OfMap(pages, InEnglish.findPrefixOf(_).isDefined)
@@ -124,10 +128,20 @@ object PageSource:
   def of(pages: Map[PageTitle, String], syntax: WikiSyntax): PageSource =
     OfMap(pages, Wikitext.redirect(_, syntax).isDefined)
 
+  private val OfMessages = "MediaWiki:"
+
   private val InEnglish = "(?i)\\s*+#redirect\\b".r
 
   private final class OfMap(texts: Map[PageTitle, String], isRedirect: String => Boolean)
       extends PageSource:
+
+    private lazy val changed: Map[String, MessageAnswer] =
+      texts.collect:
+        case (title, text) if title.value.startsWith(OfMessages) =>
+          Messages.keyOf(title.value.stripPrefix(OfMessages)) -> MessageAnswer.Found(text)
+
+    override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+      keys.flatMap(key => changed.get(key).map(key -> _)).toMap
 
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       titles

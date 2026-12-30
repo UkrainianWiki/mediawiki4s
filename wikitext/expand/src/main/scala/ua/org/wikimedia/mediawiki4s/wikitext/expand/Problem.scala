@@ -106,7 +106,8 @@ object Problem:
       * for, where the call stays as it is written. The text has MediaWiki's notice at that place,
       * as the wiki's would, with its number written as 5000000; past `expensive`, `#ifexist` takes
       * a page for a missing one, without a notice. For a text that is not a template's and grows
-      * past twenty times `includeBytes`, such as an argument, the call stays as it is written.
+      * past twenty times `includeBytes`, such as an argument, the call stays as it is written, and
+      * so does one that needs a message more than `messages`, which is no limit of MediaWiki.
       * `formatting` is no limit of MediaWiki: a tag such as `<b>` that is not closed begins again
       * in every paragraph, and after 200,000 of these the rest of the page is not formatted, nor
       * that of a title of its own after 10,000.
