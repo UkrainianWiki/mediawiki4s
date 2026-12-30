@@ -33,6 +33,9 @@ export generated.ParseParams
   * is refused inside `F`, before anything is sent: its answer holds only the transformed text,
   * without the title every selection reads.
   *
+  * There is no `default` selection: the server's default props include some without a field here.
+  * Nor is there an `apply()`: the params must name the page or the text.
+  *
   * Failures are `ApiError`s: `missingtitle` (no such page), `nosuchrevid` (no such revision),
   * `nosuchsection`, `permissiondenied` (a revision whose text is hidden from this reader, asked by
   * `oldid`), `missingcontent-revid` and `missingcontent-pageid` (the content cannot be loaded).
