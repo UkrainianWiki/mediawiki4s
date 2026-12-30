@@ -10,7 +10,7 @@ An id, a namespace, a title and a user's name are opaque types: `PageId(101)`, `
 
 - **Each compares with `==` only with its own kind,** by a `CanEqual` given in its companion, which a new type needs too. The build does not turn on `strictEquality` ([why](../docs/code-style-tooling.md)).
 - **Titles and names read every `_` as a space and fold nothing else.** The rest is the wiki's business (`TitleCodec`). A pattern's literal is compared as written: `PageTitle("Example_page")` never matches.
-- Every id, namespace, title and user of the library and the bots is one of them, but the titles of `CategoryGraph` and of the topics tool, which are `String`s with underscores.
+- **What the library answers and takes is one of them,** by the bindings, the generated setters and the dump tables; [docs/compatibility.md](../docs/compatibility.md#ids) names the setters that still take a `String` or a `Long`. Not yet typed are the titles of `CategoryGraph` and of the topics tool (`String`s with underscores) and some titles and names in the ports of the metrics and the popular bot.
 
 | Package | What it holds |
 |---|---|
@@ -20,8 +20,8 @@ An id, a namespace, a title and a user's name are opaque types: `PageId(101)`, `
 | `record` | a page, a revision, a file and an account from any source: what a source may not carry is an `Option` |
 | `item` | `EntitySource`, the port for items |
 
-- A user's or a global account's id from a wiki is never 0. `UserLookup.MissingId` echoes the number that the caller asked for.
-- `Namespace` has no `IdNumber`, since 0 is the main namespace.
+- A user's or a global account's id from a wiki is never 0. `UserLookup.MissingId` of `core` echoes the number that the caller asked for.
+- `Namespace` has no `IdNumber` (`core`'s, for ids that are never 0), since 0 is the main namespace.
 - A selection's id and title keys get their types from codegen's `id-keys.tsv`, which `IdKeyCheck` checks.
 
 ## Titles

@@ -11,7 +11,7 @@ A row described once as typed columns and written in any format: `tables` is the
 - **A column has a plain cell, which every format escapes.** Only a markup column (`Column.markup`) has text that is written as given, and only by `WikiTable`. So what came from a wiki or a person never goes into a markup column unescaped.
 - **What each format escapes** is in its scaladoc: `WikiTable` whatever could change the table or the page (`WikiTable.Markup`; a link to a category or a file gets a leading `:`), `HtmlTable` everything, `Tsv` a tab and a line break as spaces.
 - **`Csv` keeps a spreadsheet's formulas out only when asked** (`neutraliseFormulas`), on text cells and headers.
-- Two columns with one header are refused. Every format writes its header for no rows.
+- Two columns with one header are refused. For no rows a format with a header writes it, `JsonLines` nothing and `JsonArray` `[]`.
 - `TextTable` takes its widths from the first `SampleRows` (100) rows, and cuts only when it is given a width.
 - `Csv` is not buffered: a row's record is in the writer when `onRow` runs.
 - **Reading** (`Field`, `Record`, `Tsv.records`, `Csv.records`) goes by the header. A column named twice or a missing required one is refused before any row, with a `ReadError`.

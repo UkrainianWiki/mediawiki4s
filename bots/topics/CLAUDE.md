@@ -20,8 +20,8 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 `Preparation` makes a run's `CategoryGraph` and fetches Wikidata's `Statements`, once, into `Kept` (`$XDG_CACHE_HOME/mediawiki4s/topics`, else `~/.cache/…`).
 
 - **A run asked for that cannot be used is a `PrepareError.NoRun`** that names the nearest complete ones. It is never replaced by another.
-- **What is known of a graph's files** is an empty file beside it: `.checked`, or `.mounted` for a mounted copy of the site, whose SHA-1s are not compared. Without either every command says so, and `prepare` without `--folder` makes the graph again, unless the site no longer has the run. For a mounted one only `prepare` and `status` say so; `prepare` keeps it on the mount and makes it again from the site.
-- **`StatementSource`** counts each set first and asks again when it does not come whole, since the service cuts long answers. A file of another wiki is refused. A kept file that lacks a set the rulebook needs is fetched anew.
+- **What is known of a graph's files** is an empty file beside it: `.checked`, or `.mounted` for a mounted copy of the site, whose SHA-1s are not compared. Without either every command says so, and `prepare` without `--folder` makes the graph again, unless the site no longer has the run. For a mounted one only `prepare` and `status` say so; it is kept while `prepare` reads a mounted copy, and made again when it reads the site.
+- **`StatementSource`** counts each set first and asks again when it does not come whole, since the service cuts long answers. A file of another wiki is refused. `prepare` fetches again unless today's file has every set that the rulebook needs.
 - A User-Agent set without a contact is refused; with `--folder` none is needed.
 - A command warns when the statements are over 45 days from the run (`Prepared.Near`).
 
