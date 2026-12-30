@@ -41,7 +41,8 @@ final case class PageHead(
   *   there, which [[textMissing]] tells
   * @param bytes
   *   the size that the wiki gives the text, also a hidden one. For most models that is the length
-  *   of `text` in UTF-8, but not for all: Wikisource's `proofread-page` is one that differs
+  *   of `text` in UTF-8, but not for all: Wikisource's `proofread-page` and `proofread-index`
+  *   differ, and so do a few `wikitext` pages
   * @param sha1
   *   that of `text`, as the file gives it, not checked against the text; `None` for an empty page
   *   and in files that do not give it on the text itself: the revision's own `<sha1>` element is

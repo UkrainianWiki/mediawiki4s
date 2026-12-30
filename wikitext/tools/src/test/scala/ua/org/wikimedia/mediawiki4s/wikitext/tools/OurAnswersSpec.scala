@@ -10,14 +10,17 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
 
 class OurAnswersSpec extends AnyFlatSpec with Matchers:
 
-  private val ours = OurAnswers(
+  private val ours = withSwitches(Set.empty)
+
+  private def withSwitches(ids: Set[String]) = OurAnswers(
     Answers.saved,
     MarkupWords(
       Set.empty,
-      Map("assessment" -> Set(MarkupWords.Word("#assessment", caseSensitive = false))),
+      Map("mentor" -> Set(MarkupWords.Word("#mentor", caseSensitive = false))),
       Map.empty,
       Map("disambiguation" -> Set(MarkupWords.Word("__DISAMBIG__", caseSensitive = false))),
-      Vector.empty
+      Vector.empty,
+      ids
     )
   )
 
@@ -65,8 +68,8 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
   it should "tell the problems, those of a name without a judge too" in {
     val told = ours.of(line("pagesincategory", "{{PAGESINCATEGORY:A}}", text("x")))
     told("problems") shouldBe ujson.Arr("NoFunction:pagesincategory")
-    ours.of(line("assessment", "{{#assessment:1|2}}", ujson.Null)) shouldBe
-      ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr("NoFunction:assessment"))
+    ours.of(line("mentor", "{{#mentor:1|2}}", ujson.Null)) shouldBe
+      ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr("NoFunction:mentor"))
   }
 
   it should "give the HTML of a page, and that with all that a skin adds" in {
@@ -82,6 +85,12 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
   it should "tell that a switch without a judge stays in the text" in {
     ours.of(line("disambiguation", "__DISAMBIG__", ujson.Null, "view", "switch")) shouldBe
       ujson.Obj("id" -> "a-1", "stays" -> true, "problems" -> ujson.Arr())
+  }
+
+  it should "tell nothing of one that a wiki with the extension takes out" in {
+    withSwitches(Set("disambiguation"))
+      .of(line("disambiguation", "__DISAMBIG__", ujson.Null, "view", "switch")) shouldBe
+      ujson.Obj("id" -> "a-1", "problems" -> ujson.Arr())
   }
 
   it should "tell a case that throws, and go on" in {

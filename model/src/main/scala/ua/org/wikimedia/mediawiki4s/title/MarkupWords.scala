@@ -9,6 +9,8 @@ import java.util.Locale
   * `mailto:`), as the wiki lists them. The words are by the name that MediaWiki has for what they
   * mean, which is the same on every wiki: `if`, `pagename`, `subst`. A function's word is all that
   * a call has before the `:`: `#if` with its `#`, which most functions need, and `lc` without.
+  * `switches` are the names of those of the `others` that a page writes as `__NOTOC__`, the ones of
+  * extensions with them (`disambiguation`); none when the wiki does not tell them.
   *
   * `wiki.site.markupWords` asks a wiki for its own.
   */
@@ -17,7 +19,8 @@ final case class MarkupWords(
     functions: Map[String, Set[MarkupWords.Word]],
     variables: Map[String, Set[MarkupWords.Word]],
     others: Map[String, Set[MarkupWords.Word]],
-    protocols: Vector[String]
+    protocols: Vector[String],
+    switches: Set[String]
 )
 
 object MarkupWords:

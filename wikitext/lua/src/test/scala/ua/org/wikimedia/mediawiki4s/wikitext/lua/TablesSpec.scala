@@ -97,6 +97,24 @@ class TablesSpec extends AnyFlatSpec with Matchers:
       Vector(Kind.MessageNotKnown("jsonconfig-license-url-CC0-1.0"))
   }
 
+  it should "tell its licence by the messages that the source knows" in {
+    val module = f(
+      "local l = mw.ext.data.get('Numbers.tab').license return tostring(l.text) .. '|' .. l.url"
+    )
+    val name = "jsonconfig-license-name-CC0-1.0"
+    val address = "jsonconfig-license-url-CC0-1.0"
+    val site = saved.site.copy(messages = saved.site.messages - name - address)
+    val source = Tables(module, Map("Numbers.tab" -> Numbers))
+    val told = new PageSource:
+      export source.{exist, pages}
+      override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] = source.data(titles)
+      override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+        Map(name -> MessageAnswer.Found("Free"), address -> MessageAnswer.Missing)
+    Expander(site, told, Limits.Default, LuaModules())
+      .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+      .text shouldBe s"Free|⧼$address⧽"
+  }
+
   it should "be data for mw.loadData, though its licence is not known whole" in {
     def read(of: String) =
       val module = f(s"return mw.loadData('Модуль:D').$of")

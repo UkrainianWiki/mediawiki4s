@@ -80,7 +80,17 @@ private[lua] final class ModulePages(
 
   /** The text of the data on the page called `name`. */
   def json(name: String): Option[String] =
-    titles.read(name).filter(isJson).flatMap(page.source).filter(_.nonEmpty)
+    titles
+      .read(name)
+      .filter(title => title.interwiki.isEmpty && title.ns.value >= 0)
+      .flatMap(title => page.source(title).filter(_ => holdsJson(title)))
+      .filterNot(isEmpty)
+
+  private def holdsJson(title: Title): Boolean =
+    isJson(title) || page.model(title) == Json
+
+  /** What PHP takes for no text. */
+  private def isEmpty(text: String): Boolean = text.isEmpty || text == "0"
 
 private[lua] object ModulePages:
 
@@ -88,5 +98,8 @@ private[lua] object ModulePages:
   val Module: Namespace = Namespace(828)
 
   private val JsonEnd = ".json"
+
+  /** The content model of data. */
+  private val Json = "json"
   private val MostRedirects = 2
   private val Redirect = "^return require \\[\\[(.*?)\\]\\]".r
