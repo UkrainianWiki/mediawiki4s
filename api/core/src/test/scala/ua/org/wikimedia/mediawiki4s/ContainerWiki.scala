@@ -84,7 +84,9 @@ object ContainerWiki:
     */
   def credentials: Credentials.BotPassword = botPassword(BotUserVariable, BotPasswordVariable)
 
-  /** The account `ExampleVandal`, which has no rights beyond a user's. */
+  /** The account `ExampleVandal`, which has no rights beyond a user's. With [[patroller]] it stages
+    * the edits of `RevisionDeleteContainerSpec` and of the oversight bot's end-to-end run.
+    */
   def vandal: Credentials.BotPassword = botPassword(VandalUserVariable, VandalPasswordVariable)
 
   /** The sysop `ExamplePatroller`. */

@@ -23,7 +23,8 @@ export generated.RedirectsParams
   * Rows are the redirects that lead to a page, with the selected fields, in a page's row as
   * `(redirects: Vector[row])`, empty for a page that no redirect leads to. The server leaves out
   * interwiki redirects. `limit` defaults to `max`; the rows of all the pages of a request share it,
-  * and the query engine follows the rest.
+  * and the query engine follows the rest. With them a caller can add what was counted for a page's
+  * redirects (views, links) to the page's own.
   * {{{
   * wiki.query.titles(Seq(PageTitle("Example"))).prop(Redirects()).pages
   * }}}
