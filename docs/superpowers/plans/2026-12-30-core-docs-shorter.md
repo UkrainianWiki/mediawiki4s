@@ -8,7 +8,7 @@
 
 **Tech Stack:** Markdown, scaladoc; the spec `DocumentsSpec`; Python 3 for the table.
 
-**Spec:** [the design](../specs/2026-12-30-docs-per-folder-design.md), "Two stages", 2.
+**Spec:** [the design](../specs/2026-12-30-docs-per-folder-design.md), its second stage ("The text gets shorter")
 
 ## What was measured
 
@@ -45,7 +45,7 @@ On 2026-12-30 a script (`coverage.py`, in the folder below) compared each senten
 Remove `"api/core/CLAUDE.md" -> 52_000` from `Limits`.
 
 Run: `sbt "examples/testOnly *DocumentsSpec"`
-Expected: `api/core/CLAUDE.md has 51491 bytes, more than 20000`.
+Expected: `api/core/CLAUDE.md has 51491 bytes, more than 20000: move or shorten, …`.
 
 - [ ] **Step 2: Make the table**
 
@@ -108,7 +108,7 @@ These stay in the file in so many words, whatever a scaladoc says: a write is ne
 - [ ] **Step 4: Check and commit**
 
 Run: `sbt scalafmtAll "examples/testOnly *DocumentsSpec"`; `wc -c api/core/CLAUDE.md`
-Expected: the links pass, the size still fails; about 27,000 bytes.
+Expected: the links pass, the size still fails; about 27,000 bytes. The change of `DocumentsSpec` stays out of this commit and goes in task 3's, where it passes.
 
 Commit: `api/core: how it works, in the words the scaladoc lacks`.
 
@@ -121,11 +121,11 @@ Commit: `api/core: how it works, in the words the scaladoc lacks`.
 
 - [ ] **Step 1: "Adding a New API Action"**
 
-From about 8,000 bytes to 5,200. It is a procedure, so its steps and the seven kinds (`prop=`, `list=`, call, model, fixtures, oracle line, write) stay, each with the file to follow. Shorter: the entry points become a table of three rows (fixed, selection, keyed by a value) with one sentence on those without `apply()`, whose list of names goes, since each object shows it. The rule for response types stays word for word.
+From 7,458 bytes to 4,900. It is a procedure, so its steps and the seven kinds (`prop=`, `list=`, call, model, fixtures, oracle line, write) stay, each with the file to follow. Shorter: the entry points become a table of three rows (fixed, selection, keyed by a value) with one sentence on those without `apply()`, whose list of names goes, since each object shows it. The rule for response types stays word for word.
 
 - [ ] **Step 2: "Tests"**
 
-From about 7,600 bytes to 2,400. Each tool gets a line with its purpose and when it matters, and its scaladoc has the rest:
+From 8,424 bytes to 2,200. Each tool gets a line with its purpose and when it matters, and its scaladoc has the rest:
 
 | Tool | What stays |
 |---|---|
