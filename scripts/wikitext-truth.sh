@@ -246,10 +246,11 @@ if [ "$COMMAND" = wikidata ] &&
   ! awk '/^{"query":\{/ || !NF { next } { found = /^{"entities":/; exit } END { exit !found }' "$IN"; then
   fail "the first line of $IN has no items: {\"entities\":[…]}" "$NOT_STARTED"
 fi
-# Whether the cases have "{name}":true, all or none.
+# Whether the cases have "{name}":true, all or none; there may be spaces around the colon.
 all_with() {
-  if ! grep -q "\"$1\":true" "$IN"; then return 1; fi
-  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv "\"$1\":true"; then
+  local setting="\"$1\"[[:space:]]*:[[:space:]]*true"
+  if ! grep -q "$setting" "$IN"; then return 1; fi
+  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv "$setting"; then
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }

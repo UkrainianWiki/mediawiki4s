@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-/** The messages of MediaWiki's extension ImageMap 1.47 in English. */
+/** The messages of MediaWiki's extension ImageMap 1.47 in English, taken from its `i18n/en.json`;
+  * the extension is under GPL-2.0-or-later.
+  */
 private[wikitext] object ImageMapMessages:
 
   val NoImage: String = "imagemap_no_image"
