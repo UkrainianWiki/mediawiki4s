@@ -112,6 +112,15 @@ class HostileExpansionSpec extends AnyFlatSpec with Matchers:
     expansion.text should startWith("aExampleWiki:Зразок")
   }
 
+  "Many texts for each way of writing" should "be found in one pass" in {
+    val chinese = Expanding.site.copy(general = Expanding.site.general.copy(lang = "zh"))
+    val expansion = Soon.within(5.seconds):
+      Expander(chinese, templates())
+        .expand(Expanding.Page, "-{a}-{{lc:A}}" * 40_000, Answers.saved.at)
+    expansion.problems.map(_.kind).distinct shouldBe Vector(Kind.ScriptConversion)
+    expansion.problems should have size 40_000
+  }
+
   "Large tags of a small page" should "not be held without a bound" in {
     val large = "<ref>" + "a" * 1_000_000 + "</ref>"
     val held = soon("{{A|x}}" * 20_000, "A" -> large)

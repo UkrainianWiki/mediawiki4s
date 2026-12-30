@@ -3,11 +3,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import PluralRules.Count
+
 class PluralRulesSpec extends AnyFlatSpec with Matchers:
 
   private def forms(rules: String, numbers: String*): Vector[Int] =
-    val read = PluralRules.parse(rules)
-    numbers.toVector.map(read.form)
+    val read = PluralRules.parse(rules, isOfWhole = false)
+    numbers.toVector.map(number => read.form(Count(number, isWhole = true)))
 
   "The rules of plurals" should "give the first form whose rule holds, and the last for none" in {
     forms("n = 1|n = 2", "1", "2", "3") shouldBe Vector(0, 1, 2)
@@ -34,8 +36,17 @@ class PluralRulesSpec extends AnyFlatSpec with Matchers:
     forms("n != 5", "99999999999999999999999") shouldBe Vector(0)
   }
 
+  they should "give the form of many for a fraction and a negative number where they are PHP code" in {
+    val rules = PluralRules.parse("n = 1|n != 0", isOfWhole = true)
+    Vector("1", "2", "0")
+      .map(text => rules.form(Count(text, isWhole = true))) shouldBe Vector(0, 1, 2)
+    rules.form(Count("-1", isWhole = true)) shouldBe 1
+    Vector("1", "0", "INF")
+      .map(text => rules.form(Count(text, isWhole = false))) shouldBe Vector(1, 1, 1)
+  }
+
   they should "be refused when they do not read" in {
     for rules <- Vector("n", "n = ", "n = 1 and", "x = 1", "n = 1 n = 2", "n ~ 1", "n % 0 = 1") do
       withClue(rules):
-        an[IllegalArgumentException] should be thrownBy PluralRules.parse(rules)
+        an[IllegalArgumentException] should be thrownBy PluralRules.parse(rules, isOfWhole = false)
   }

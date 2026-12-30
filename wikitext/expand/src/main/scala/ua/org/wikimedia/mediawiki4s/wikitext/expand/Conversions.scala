@@ -18,13 +18,13 @@ private[expand] object Conversions:
     if starts.isEmpty then Vector.empty
     else
       val stretches = stretchesOf(pieces, text.length, length)
+      // Both are in order, so that one pass finds the stretch of each.
+      val left = stretches.iterator.buffered
       starts
-        .foldLeft((stretches, Vector.empty[Span])):
-          case ((left, found), start) =>
-            val here = left.dropWhile((result, _) => result.end <= start)
-            (here, found ++ here.headOption.map((_, source) => source))
-      match
-        case (_, found) => found.distinct
+        .flatMap: start =>
+          while left.headOption.exists((result, _) => result.end <= start) do left.next(): Unit
+          left.headOption.map((_, source) => source)
+        .distinct
 
   /** What each call and each stretch between two gave, with its own place, in order. */
   private def stretchesOf(pieces: Vector[Piece], whole: Int, length: Int): Vector[(Span, Span)] =

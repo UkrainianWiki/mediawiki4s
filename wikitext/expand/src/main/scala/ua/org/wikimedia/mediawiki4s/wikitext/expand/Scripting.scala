@@ -215,8 +215,11 @@ private[mediawiki4s] final class ScriptLanguage private[expand] (run: Run, rules
   /** What [[number]] was before. */
   def read(text: String): String = numbers.read(text)
 
-  /** The one of `forms` for `number`. */
-  def plural(number: String, forms: Seq[String]): String = Words.formFor(number, forms, rules)
+  /** The one of `forms` for `number`, a text as PHP writes numbers, and whether it is a whole one
+    * there.
+    */
+  def plural(number: String, isWhole: Boolean, forms: Seq[String]): String =
+    Words.formFor(PluralRules.Count(number, isWhole), forms, rules)
 
   /** `word` in the case `name`. */
   def inCase(word: String, name: String): String =

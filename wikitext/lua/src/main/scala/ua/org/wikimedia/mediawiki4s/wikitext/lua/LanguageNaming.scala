@@ -28,19 +28,23 @@ private[wikitext] final class LanguageNaming private[lua] (
   def own(code: String): Option[String] =
     LanguageTable.of(LanguageTable.codeOf(code)).flatMap(_.name)
 
-  /** Its name in `language`, or in those whose texts stand in for that one's, of which English is
-    * the last; else in itself.
+  /** Its name in the language of the code `in`, or in those whose texts stand in for that one's, of
+    * which English is the last; else in itself.
     */
-  def in(code: String, language: String): Option[String] =
+  def in(code: String, in: String): Option[String] =
+    val language = target(in)
     val asked = LanguageTable.codeOf(code)
     def self = LanguageTable.of(asked).flatMap(_.name)
     def named = chain(language).flatMap(nameOf(asked, _)).nextOption()
-    if asked == language then self.orElse(named) else named.orElse(self)
+    if asked == Jest && language == LanguageTable.English then None
+    else if asked == language then self.orElse(named)
+    else named.orElse(self)
 
-  /** The codes and the names of all languages in `language`, and those that a language has for
-    * itself alone without one.
+  /** The codes and the names of all languages in that of the code `in`, and those that a language
+    * has for itself alone without one.
     */
-  def all(language: Option[String]): Vector[(String, String)] =
+  def all(in: Option[String]): Vector[(String, String)] =
+    val language = in.map(target)
     val selves = LanguageTable.all.flatMap(entry => entry.name.map(entry.code -> _)).toMap
     val found = language.fold(selves): language =>
       val named = chain(language).map(names).foldRight(selves)((from, found) => found ++ from)
@@ -74,11 +78,13 @@ private[wikitext] object LanguageNaming:
   def withoutNames(ofJava: JavaNames): LanguageNaming =
     LanguageNaming(LanguageNames.None, Some(ofJava))
 
+  /** The language that MediaWiki names in when it is asked for `code`: English for no code. */
+  private def target(code: String): String =
+    Some(LanguageTable.codeOf(code)).filter(LanguageTable.isValid).getOrElse(LanguageTable.English)
+
   /** `language`, and those whose texts stand in for its own. */
   private def chain(language: String): Iterator[String] =
-    val valid = if LanguageTable.isValid(language) then language else LanguageTable.English
-    val asked = LanguageTable.of(valid).flatMap(_.now).getOrElse(valid)
-    (asked +: LanguageTable.fallbacks(asked, isStrict = false)).iterator
+    (language +: LanguageTable.fallbacks(language, isStrict = false)).iterator
 
   /** A language that MediaWiki lists only where a wiki has turned it on; the lists in other
     * languages have it from the English file all the same.

@@ -30,7 +30,7 @@ private[expand] final class Numbers(
 
   /** Whether `text` has a digit that this language reads. */
   def hasDigit(text: String): Boolean =
-    text.exists(Digits.isPlain) || rules.digits.isIn(text)
+    text.exists(Digits.isPlain) || rules.readDigits.isIn(text)
 
   /** What `written` was before it was written so. */
   def read(written: String): String =
@@ -53,7 +53,7 @@ private[expand] final class Numbers(
     val own = rules.read.getOrElse(Separators.Plain)
     val signs =
       Vector(own.decimal -> ".", own.group -> "", "," -> "").filter((sign, _) => sign.nonEmpty)
-    rules.digits
+    rules.readDigits
       .read(text)
       .codePoints
       .toArray
@@ -93,7 +93,7 @@ private[expand] final class Numbers(
   private def formatted(number: String): String =
     val value = number.trim.toDouble
     val sign = if value < 0 || 1 / value < 0 then "-" else ""
-    if value.isInfinite then sign + Numbers.Infinite
+    if value.isInfinite then sign + rules.infinite
     else
       val decimal = BigDecimal(value.toString).abs
       number match

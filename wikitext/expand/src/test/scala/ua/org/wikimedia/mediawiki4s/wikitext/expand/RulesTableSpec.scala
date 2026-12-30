@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets.UTF_8
 import java.util.zip.GZIPOutputStream
+
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -81,6 +84,14 @@ class RulesTableSpec extends AnyFlatSpec with Matchers:
     row("bgn").texts("monthsOf").last shouldBe "ڈ\tسمبر"
     row("ku").texts("cases") should contain("(11|[02-9])$")
     row("ku").texts("cases") should contain("(\\w)$")
+  }
+
+  it should "lie in the jar with the licence that its notice names" in {
+    def text(name: String) =
+      Using.resource(RulesTable.getClass.getResourceAsStream(s"languages/$name")): in =>
+        String(in.readAllBytes, UTF_8)
+    text("NOTICE.md") should include("(`LICENSE`)")
+    text("LICENSE") should include("UNICODE LICENSE V3")
   }
 
   it should "be of the size that a jar may grow by" in {

@@ -165,7 +165,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 ## `mw.language` and `mw.message`
 
 - **Numbers, words and dates are written in every language that MediaWiki knows**, by the rules of the expansion (`languages/rules.tsv` of
-  `mediawiki4s-wikitext-expand`), in a module as in `{{formatnum:}}`; what differs there differs here (`apc`, `ksh`). A code that MediaWiki does not have is the
+  `mediawiki4s-wikitext-expand`), in a module as in `{{formatnum:}}`. A code that MediaWiki does not have is the
   problem `NoLanguage`.
 - **Codes are known of all languages**, from a table that MediaWiki writes itself (`languages/languages.tsv`): its fallbacks, its direction and its name in
   itself. The table is that of a wiki with the extension `cldr`, which all wikis of Wikimedia have; without it MediaWiki gives each language's own name only.

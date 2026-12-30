@@ -198,7 +198,10 @@ private[lua] final class LanguageFunctions(
       .number("convertPlural", call, 1)
       .getOrElse(failType("convertPlural", 1, "number", call(1)))
     machine.meter.steps(Meter.StepsOfWords)
-    text(page.language(code).plural(Exchange.written(number), forms(call)))
+    val isWhole = Php.number(number) match
+      case Php.Whole(_) => true
+      case _            => false
+    text(page.language(code).plural(Exchange.written(number), isWhole, forms(call)))
 
   /** How many of each unit of time a number of seconds has. */
   private def intervals(call: Arguments): Value =

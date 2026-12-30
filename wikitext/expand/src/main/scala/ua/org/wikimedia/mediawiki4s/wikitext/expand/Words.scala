@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
+import PluralRules.Count
+
 /** The functions that choose or change words by the wiki's language. */
 private[expand] object Words:
 
@@ -18,13 +20,16 @@ private[expand] object Words:
   private def plural(call: PlainCall): Result =
     // Without a digit it is 0, and the wiki's words for what is no number need not be known.
     val numbers = call.run.numbers
-    val count = if numbers.hasDigit(call.first) then counted(numbers.read(call.first)) else "0"
+    val count = if numbers.hasDigit(call.first) then counted(numbers.read(call.first)) else NoCount
     Result.Text(formFor(count, call.rest, call.run.language))
 
-  /** The one of the forms `all` for the number `count`, as PHP writes it. */
-  def formFor(count: String, all: Seq[String], language: => LanguageRules): String =
+  /** What PHP makes of a text without a number. */
+  private val NoCount = Count("0", isWhole = false)
+
+  /** The one of the forms `all` for the number `count`. */
+  def formFor(count: Count, all: Seq[String], language: => LanguageRules): String =
     val (numbered, forms) = all.partition(isNumbered)
-    val exact = numbered.find(form => form.substring(0, form.indexOf('=')) == count)
+    val exact = numbered.find(form => form.substring(0, form.indexOf('=')) == count.text)
     exact match
       case Some(form)            => form.substring(form.indexOf('=') + 1)
       case None if forms.isEmpty => ""
@@ -37,11 +42,11 @@ private[expand] object Words:
       .exists: (char, next) =>
         next == '=' && char >= '0' && char <= '9'
 
-  /** The number that `text` begins with, as PHP writes it. */
-  private def counted(text: String): String =
+  /** The number that `text` begins with. */
+  private def counted(text: String): Count =
     if text.nonEmpty && text.forall(char => char >= '0' && char <= '9') then
-      text.toLongOption.getOrElse(Long.MaxValue).toString
-    else PhpNumber.text(PhpNumber.number(text))
+      Count(text.toLongOption.getOrElse(Long.MaxValue).toString, isWhole = true)
+    else Count(PhpNumber.text(PhpNumber.number(text)), isWhole = false)
 
   private def grammar(call: PlainCall): Result =
     // The rules' authors stand under this name, and MediaWiki takes them for rules.

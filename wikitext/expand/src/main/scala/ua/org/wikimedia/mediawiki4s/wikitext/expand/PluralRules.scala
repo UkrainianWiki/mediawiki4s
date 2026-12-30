@@ -2,15 +2,27 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import scala.util.matching.Regex
 
-import PluralRules.{Number, Whole}
+import PluralRules.{Count, Number, Whole}
 
 /** Which form of a word goes with a number: the first whose rule holds, and the one after all of
   * them when none does.
+  *
+  * @param isOfWhole
+  *   whether they are for whole numbers alone, from 0 on, as PHP code has them for `ksh`: any other
+  *   number, a fraction that is one by its value too, has the form of many
   */
-final private[expand] class PluralRules private (rules: Vector[Number => Boolean]):
+final private[expand] class PluralRules private (
+    rules: Vector[Number => Boolean],
+    isOfWhole: Boolean
+):
 
-  /** Which form, from 0, a word has after `number`, a text as PHP writes numbers. */
-  def form(number: String): Int = number match
+  /** Which form, from 0, a word has after `count`. */
+  def form(count: Count): Int =
+    if isOfWhole && !(count.isWhole && !count.text.startsWith("-")) then PluralRules.Many
+    else form(count.text)
+
+  /** Which form it has after `number`, a text as PHP writes numbers. */
+  private def form(number: String): Int = number match
     case Whole(whole, fraction) =>
       val read = Number(whole, Option(fraction).getOrElse(""))
       val found = rules.indexWhere(_(read))
@@ -21,6 +33,14 @@ final private[expand] class PluralRules private (rules: Vector[Number => Boolean
   * as MediaWiki's table has them: conditions of `=`, `!=` and `%`, joined by `and` and `or`.
   */
 private[expand] object PluralRules:
+
+  /** A number as PHP writes it, and whether it is a whole one there: `1.0` is not, though PHP
+    * writes it as `1`.
+    */
+  final case class Count(text: String, isWhole: Boolean)
+
+  /** Where the form of many is among those of a language whose rules are PHP code. */
+  private val Many = 1
 
   private val Whole = "-?([0-9]+)(?:\\.([0-9]+))?".r
 
@@ -42,8 +62,8 @@ private[expand] object PluralRules:
       case "t" => ofDigits(shortFraction)
 
   /** The rules of all forms but the last, with a `|` between two; none for an empty text. */
-  def parse(text: String): PluralRules =
-    PluralRules(text.split('|').toVector.filter(_.nonEmpty).map(either))
+  def parse(text: String, isOfWhole: Boolean): PluralRules =
+    PluralRules(text.split('|').toVector.filter(_.nonEmpty).map(either), isOfWhole)
 
   private def either(rule: String): Number => Boolean =
     val any = rule.split(" or ", -1).toVector.map(all)

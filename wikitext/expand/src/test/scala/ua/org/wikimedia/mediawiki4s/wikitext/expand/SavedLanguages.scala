@@ -37,17 +37,15 @@ final class SavedLanguages(wiki: Answers, asked: Vector[ujson.Value], answers: V
       val ours = expander.expand(PageTitle(s"MediaWiki:Sunday/$code"), text, wiki.at)
       Given(code, text, ours.text, theirs.str, ours.problems.map(_.kind).distinct)
 
-  /** Fails unless the calls `id` give here what they give there in all languages but `differs`, and
-    * in each of those something else.
-    */
-  def check(id: String, scripting: Scripting, differs: Set[String]): Assertion =
-    val (known, wrong) =
-      compared(id, scripting).filterNot(_.isSame).partition(one => differs(one.code))
+  /** Fails unless the calls `id` give here what they give there, in every language. */
+  def check(id: String, scripting: Scripting): Assertion =
+    val all = compared(id, scripting)
+    val wrong = all.filterNot(_.isSame)
     if wrong.nonEmpty then
       val examples = wrong.take(Shown).map(_.shown).mkString("\n")
       val codes = wrong.map(_.code).distinct
-      fail(s"\n${codes.size} languages: ${codes.mkString(" ")}\n$examples")
-    assert(known.map(_.code).toSet == differs)
+      fail(s"\n${wrong.size} calls in ${codes.size} languages: ${codes.mkString(" ")}\n$examples")
+    assert(all.nonEmpty)
 
 object SavedLanguages:
 

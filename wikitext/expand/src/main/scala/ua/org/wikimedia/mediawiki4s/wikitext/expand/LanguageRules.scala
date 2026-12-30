@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 
-import LanguageRules.{Digits, Separators}
+import LanguageRules.{Digits, ReadDigits, Separators}
 
 /** What a language decides about numbers, words and dates in MediaWiki 1.47.
   *
@@ -25,6 +25,10 @@ import LanguageRules.{Digits, Separators}
   *   its digits
   * @param groupedDigits
   *   those of a number that is written in groups
+  * @param infinite
+  *   what stands in groups for a number that is too large for PHP, `1e400`
+  * @param readDigits
+  *   what each of its digits is when a number is read back, whatever the wiki writes with
   * @param notANumber
   *   its words for what PHP calls `NAN`
   * @param plural
@@ -42,6 +46,8 @@ private[wikitext] final case class LanguageRules private[expand] (
     private[expand] val leastGrouped: Int,
     private[expand] val digits: Digits,
     private[expand] val groupedDigits: Digits,
+    private[expand] val infinite: String,
+    private[expand] val readDigits: ReadDigits,
     private[expand] val notANumber: String,
     private[expand] val plural: PluralRules,
     private[expand] val cases: WordCases,
@@ -49,13 +55,14 @@ private[wikitext] final case class LanguageRules private[expand] (
 ):
 
   /** The same with the digits 0 to 9, for a wiki that has turned the others off. MediaWiki writes
-    * such numbers with the signs that it reads.
+    * such numbers with the signs that it reads, and still reads the language's own digits.
     */
   def withPlainDigits: LanguageRules =
     copy(
       separators = if read.isEmpty then Separators.Plain else separators,
       digits = Digits.Plain,
-      groupedDigits = Digits.Plain
+      groupedDigits = Digits.Plain,
+      infinite = LanguageRules.PlainInfinite
     )
 
 private[wikitext] object LanguageRules:
@@ -68,29 +75,20 @@ private[wikitext] object LanguageRules:
     /** Those of a number in a program. */
     val Plain: Separators = Separators(".", ",")
 
+  /** What a number too large for PHP is where the wiki writes 0 to 9. */
+  private val PlainInfinite = "INF"
+
   /** Digits of a language, from 0 to 9. */
   final private[expand] class Digits(own: Vector[String]):
-
-    private val values = own.zipWithIndex.map((digit, value) => digit -> ('0' + value).toChar).toMap
 
     /** `text` with these in place of 0 to 9. */
     def written(text: String): String =
       if own.isEmpty then text
       else text.flatMap(char => if Digits.isPlain(char) then own(char - '0') else char.toString)
 
-    /** `text` with 0 to 9 in place of these. */
-    def read(text: String): String =
-      if !isIn(text) then text
-      else
-        val out = StringBuilder()
-        eachIn(text)(sign => out ++= values.get(sign).fold(sign)(_.toString))
-        out.result()
-
-    /** Whether `text` has one of these. */
-    def isIn(text: String): Boolean = own.nonEmpty && own.exists(text.contains(_))
-
-    private def eachIn(text: String)(use: String => Unit): Unit =
-      text.codePoints.forEach(sign => use(Character.toString(sign)))
+    /** What each of these is when it is read. */
+    def toRead: ReadDigits =
+      ReadDigits(own.zipWithIndex.map((digit, value) => digit -> value.toString).toMap)
 
   private[expand] object Digits:
 
@@ -101,6 +99,28 @@ private[wikitext] object LanguageRules:
       Digits(text.codePoints.toArray.toVector.map(Character.toString(_)))
 
     def isPlain(char: Char): Boolean = char >= '0' && char <= '9'
+
+  /** What stands for each sign of `values` when a number is read back. */
+  final private[expand] class ReadDigits(values: Map[String, String]):
+
+    def read(text: String): String =
+      if !isIn(text) then text
+      else
+        val out = StringBuilder()
+        text.codePoints.forEach: sign =>
+          val written = Character.toString(sign)
+          out ++= values.getOrElse(written, written)
+        out.result()
+
+    /** Whether `text` has a sign that is read as another. */
+    def isIn(text: String): Boolean = values.keysIterator.exists(text.contains(_))
+
+  private[expand] object ReadDigits:
+
+    /** Those of a language that reads 0 to 9 as the signs of `text`. */
+    def ofPlain(text: String): ReadDigits =
+      val signs = text.codePoints.toArray.toVector.map(Character.toString(_))
+      ReadDigits(signs.zipWithIndex.map((sign, value) => value.toString -> sign).toMap)
 
   /** The names of months, after a day too (`monthsOf`), and of days, from Sunday on, as MediaWiki
     * has them where a wiki does not change them, and the formats of `#timef` by their names.
@@ -142,8 +162,12 @@ private[wikitext] object LanguageRules:
       groupedDigits = row.text("grouped") match
         case ""   => digits
         case text => Digits.of(text),
+      infinite = row.text("infinite"),
+      readDigits = row.text("back") match
+        case ""   => digits.toRead
+        case text => ReadDigits.ofPlain(text),
       notANumber = row.text("nan"),
-      plural = PluralRules.parse(row.text("plural")),
+      plural = PluralRules.parse(row.text("plural"), isOfWhole = isCode("plural")),
       cases = WordCases.read(row.texts("cases"), isCode("grammar")),
       time = TimeWords(
         months = row.texts("months"),

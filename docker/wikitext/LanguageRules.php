@@ -9,7 +9,8 @@
 // for `.` and `,`; "sizes", the digits of the last group and of the others, none when the language never
 // groups; "from", how many digits a number has at least that goes through ICU's formatter;
 // "digits", from 0 to 9, none for 0 to 9 themselves; "grouped", those of numbers that went through the
-// formatter, where they are others; "plural", CLDR's rules of the forms but the last, between `|`;
+// formatter, where they are others; "infinite", what the formatter writes for a number too large for PHP;
+// "back", what 0 to 9 are read back as, where that is not themselves; "plural", CLDR's rules of the forms but the last, between `|`;
 // "months", "monthsOf" (after a day), "shortMonths", "days" and "shortDays", from January and Sunday
 // on, between `|`; "time", "date", "both" and "pretty", the formats of dates; "cases", the rules of
 // {{grammar:}} between `|`, three texts each: the name of a case, a pattern and what stands for what
@@ -28,7 +29,7 @@ require_once '/var/www/html/maintenance/Maintenance.php';
 
 class LanguageRules extends Maintenance {
     private const COLUMNS = ['code', 'now', 'decimal', 'group', 'read', 'sizes', 'from', 'digits', 'grouped',
-        'plural', 'months', 'monthsOf', 'shortMonths', 'days', 'shortDays', 'time', 'date', 'both', 'pretty',
+        'infinite', 'back', 'plural', 'months', 'monthsOf', 'shortMonths', 'days', 'shortDays', 'time', 'date', 'both', 'pretty',
         'cases', 'code', 'nan', 'valueDate', 'valueMonth'];
     private const PLAIN = '0123456789';
 
@@ -77,6 +78,12 @@ class LanguageRules extends Maintenance {
         if (mb_strlen($digits) !== 10 || mb_strlen($grouped) !== 10) {
             $this->refuse("$code has digits of its own that are not ten");
         }
+        // As `parseFormattedNumber` has it.
+        $signs = array_flip(array_filter($language->digitTransformTable() ?: []));
+        $back = strtr(self::PLAIN, $signs);
+        if ($digits !== self::PLAIN && strtr($digits, $signs) !== self::PLAIN) {
+            $this->refuse("$code does not read its own digits");
+        }
         return [
             $decimal,
             $group,
@@ -85,6 +92,8 @@ class LanguageRules extends Maintenance {
             $least > 1 ? $least + $sizes[0] : 0,
             $digits === self::PLAIN ? '' : $digits,
             $grouped === $digits ? '' : $grouped,
+            $isGrouped ? $formatter->format(INF) : '',
+            $back === self::PLAIN ? '' : $back,
         ];
     }
 

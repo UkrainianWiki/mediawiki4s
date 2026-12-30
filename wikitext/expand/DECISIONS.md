@@ -48,9 +48,11 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   writes itself (`languages/rules.tsv`, `scripts/wikitext-truth.sh save-language-rules`): the digits and signs of a number and its groups, CLDR's rules of plural
   forms, the names of months and days, the formats of dates, and the rules of `{{grammar:}}`. A page reads only the lines of its own languages. A code that is not
   there is the problem `NoLanguage`.
-- They are compared with MediaWiki's answers to about 12,000 calls, in all those languages (`SavedLanguagesSpec`), and in Ukrainian and in English also on 60,000 random numbers and
-  30,000 random calls of `plural` and `grammar`. Two languages differ. In Levantine Arabic (`apc`) MediaWiki reads a number back by other digits than it writes. In Colognian (`ksh`)
-  the form of a word is chosen by PHP code, which takes only a whole 1 for one, where `1.0`, `-1` and what is no number have it here too.
+- They are compared with MediaWiki's answers to about 29,000 calls, in all those languages (`SavedLanguagesSpec`), and in Ukrainian and in English also on 60,000 random numbers and
+  30,000 random calls of `plural` and `grammar`. No language is left out and no call differs. Two are as odd here as there: in Levantine Arabic (`apc`) a number is read back with the
+  digits 1 to 9 as Arabic ones (`{{formatnum:12345|R}}` is `١٢٣٤٥`), and in Colognian (`ksh`) only a whole 1 or 0 has a form of its own, while `1.0`, `1,000`, `-1`, `∞` and
+  what is no number have the form of many.
+- A number too large for PHP (`{{formatnum:1e400}}`) is `INF` or `∞`, as ICU has it for the language, and a language's own digits are read also on a wiki that writes 0 to 9.
 - What looks like a mistake is MediaWiki's: `{{formatnum:1e20}}` stays `1e20` in Ukrainian, and `{{formatnum:12345678901234567890}}` ends with three zeros.
 - **The cases of `{{grammar:}}`** are there for the 12 languages whose rules MediaWiki has as data (az et he ka ku mn nb nn rsk ru sv uk). For the 17 whose rules are PHP code
   (bs cu dsb fi ga hsb hu hy kaa kk ksh la os se sl smn tyv, with the languages that take theirs, as `sh` and `vot`) a call is the problem `NoFunction("grammar")`, never a
