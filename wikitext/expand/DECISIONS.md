@@ -106,8 +106,13 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   source does not know about leaves the call as it is written, with the problem `PageNotKnown`.
 - **Each page costs one of the page's expensive questions, once**, a special page too. Past the limit the size is 0, as in MediaWiki, with the problem `OverLimit("expensive")`.
 - **`Used.sized` has the pages asked about**, since MediaWiki counts them among the page's templates.
-- **`{{REVISIONSIZE}}` is the size of the text given**, when that is saved or made into HTML, and 0 in a text that is only expanded, as `action=expandtemplates` has it. Of a saved redirect that is
-  made into HTML it lacks the line of the redirect, which our API takes off first.
+- **`{{REVISIONSIZE}}` is the size of the revision** that the page's state names (`PageState.Saved`), else of the text given when that is made into HTML, and 0 in a text that is only expanded,
+  as `action=expandtemplates` has it. Whoever renders only a part of a revision, or another text in its name, tells the size of the whole with the state (`size`), as our API does: for a
+  redirect, whose first line it takes off, and for `expandtemplates` with `revid`.
+- **What a page asks of itself** (`{{PAGESIZE:}}` or `{{REVISIONID:}}` with its own name) is answered from the revision that is expanded, when the state tells that this is the newest
+  (`OwnRevision.Newest`): it costs no expensive question, and the page is not listed among its own templates. For an older revision MediaWiki gives the old one's size, but counts and lists it
+  (`Older`). A text that is not saved, or whose state tells nothing, is asked about as any other page (`OfSource`).
+- **`#ifexist` of a page that was asked for its size or revision is not counted again**, as MediaWiki's cache of links knows then whether there is one.
 
 ## Coordinates (`{{#coordinates:}}`)
 

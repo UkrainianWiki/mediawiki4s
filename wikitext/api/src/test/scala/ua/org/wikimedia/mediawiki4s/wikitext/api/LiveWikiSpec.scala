@@ -213,6 +213,21 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
     asked.isWhole()
 
+  it should "tell of a revision whether it is the newest of its page" in:
+    for (latest, isNewest) <- Vector(7101 -> true, 7102 -> false) do
+      val about = known(101, "Example", "\"redirect\":false").replace("7001", s"$latest")
+      val both = about.dropRight(1) + "," + "\"revisions\":" +
+        page(101, 0, "Example", "text").dropWhile(_ != '[')
+      val asked = Asked(
+        Step.api(
+          (("action" -> "query") +: ("revids" -> "7101") +: Texts.drop(1)) :+
+            ("prop" -> "revisions|info")*
+        )(pages(both))
+      )
+      asked.live.saved(PageAsked.Revision(RevisionId(7101))).map(_.isNewest) shouldBe
+        Some(isNewest)
+      asked.isWhole()
+
   it should "show a module the text of a page that a request named, not an older one" in:
     val asked = Asked(
       textsOf("Example")(page(101, 0, "Example", "old")),

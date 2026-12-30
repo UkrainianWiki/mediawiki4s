@@ -3,7 +3,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.modules.generated.ExpandTemplatesParams.Prop
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, Expansion, PageState, Purpose}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
+  Expander,
+  Expansion,
+  OwnRevision,
+  PageState,
+  Purpose
+}
 
 /** Answers `action=expandtemplates` (`ApiExpandTemplates`). */
 final private[api] class ExpandAnswer(wiki: ServedWiki, pages: AskedPages, expander: Expander):
@@ -14,7 +20,7 @@ final private[api] class ExpandAnswer(wiki: ServedWiki, pages: AskedPages, expan
     pages
       .context(Action, asked.title, asked.revision)
       .map: context =>
-        val state = asked.revision.fold(PageState.Unsaved)(PageState.Saved(_))
+        val state = context.saved.fold(PageState.Unsaved)(_.state(OwnRevision.OfSource))
         def expansion =
           CalledPages.tell(wiki, context.title, asked.text)
           expander.expansionOf(

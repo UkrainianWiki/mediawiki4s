@@ -156,6 +156,9 @@ private[expand] final class Templates(
         else source.sizes(Vector(name)).getOrElse(name, notKnownTo(name))
       )
 
+  /** Counts `title` among the pages that were asked for their `size`, which is known. */
+  def sized(title: Title, size: Long): Long = sizes.getOrElseUpdate(titles.pageTitle(title), size)
+
   /** The number of the newest revision of `title`, `None` when there is no such page. */
   def revision(title: Title): Option[RevisionId] =
     val name = titles.pageTitle(title)
