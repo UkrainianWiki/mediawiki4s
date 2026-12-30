@@ -14,7 +14,7 @@ object Soon:
   private val Stack = 1L << 20
 
   /** Beyond it the work is taken for endless, also on a computer with much else to do. */
-  private val Patience = 90.seconds
+  val Patience: FiniteDuration = 90.seconds
 
   /** What `body` gives, when it takes no more than `most` of the processor's time. */
   def within[A](most: FiniteDuration)(body: => A): A =

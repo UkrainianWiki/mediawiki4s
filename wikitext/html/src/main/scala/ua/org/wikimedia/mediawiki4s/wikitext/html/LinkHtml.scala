@@ -37,6 +37,10 @@ final private[html] class LinkHtml(
         val name = titles.format(title)
         (addressOf(title, name), name)
 
+  /** Where `title` lies, a special page under the name that it is called by. */
+  def addressOf(title: Title): String =
+    title.interwiki.fold(addressOf(title, titles.format(title)))(addressIn(_, title))
+
   private def addressOf(title: Title, name: String): String =
     val section = title.fragment.filter(_.nonEmpty).fold("")(part => s"#${Anchors.id(part)}")
     // A link to a part of the page itself has nothing else in its address.

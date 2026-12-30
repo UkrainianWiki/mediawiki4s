@@ -14,6 +14,8 @@ COUNTED = ("uk", "en")
 
 YES, PARTLY, NO = "yes", "partly", "no"
 SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
+# An adapter failed, and nothing is known of its parser.
+UNKNOWN = "unknown"
 # A name whose right answers are all empty, 0 or a word like `nil`, which a parser may always say.
 ONLY_NOTHING = "only 0 or nothing"
 
@@ -21,10 +23,6 @@ ONLY_NOTHING = "only 0 or nothing"
 # This repository's parser. The page is made by its authors, and it stands in the tables by its name
 # as the others do.
 OWN = "mediawiki4s"
-
-
-def by_name(parsers):
-    return sorted(parsers, key=lambda one: one["name"].lower())
 
 
 class Refused(Exception):
@@ -66,6 +64,16 @@ def once(answers):
             raise Refused(f"an answer to {answer['id']} is there twice")
         by_id[answer["id"]] = answer
     return by_id
+
+
+def percent(share):
+    """A share in a cell. One that is nearly all or nearly nothing is not rounded to it."""
+    if share is None:
+        return NOT_MEASURED
+    whole = round(100 * share)
+    if whole == 100 and share < 1:
+        return "over 99 %"
+    return "under 1 %" if whole == 0 and share > 0 else f"{whole} %"
 
 
 def cell(text):
