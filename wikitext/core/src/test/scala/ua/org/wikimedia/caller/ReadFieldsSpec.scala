@@ -5,23 +5,29 @@ import scala.compiletime.testing.typeCheckErrors
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.wikitext.{
   FieldError,
   FieldErrors,
   FieldNames,
   FieldReader,
+  TableCell,
+  TableRecord,
   TemplateCall,
   WikiSyntax,
   Wikitext
 }
 
-/** What code outside the library reads from the parameters of a template. */
+/** What code outside the library reads into its own types. */
 class ReadFieldsSpec extends AnyFlatSpec with Matchers:
 
   import ReadFieldsSpec.*
 
-  private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+  private val syntax = WikiSyntax.wikimedia(
+    TitleCodec(
+      Vector(NamespaceInfo(Namespace.File, "File", None, NamespaceInfo.Case.FirstLetter))
+    )
+  )
 
   private def call(text: String): TemplateCall = Wikitext.parse(text, syntax).templates.head
 
@@ -149,6 +155,87 @@ class ReadFieldsSpec extends AnyFlatSpec with Matchers:
     val row = call("{{Row|x|ID=5|назва=Mill|note= a |empty=|blank= }}")
     row.others(names) shouldBe Map("1" -> "x", "note" -> "a")
     row.others(FieldNames.Same).keys.toVector shouldBe Vector("1", "ID", "назва", "note")
+  }
+
+  private val places = table(
+    """{| class="wikitable"
+      |! ID !! назва !! фото
+      ||-
+      || 101 || [[Mill|Old mill]] || rowspan="2" | A.jpg
+      ||-
+      || 102 || Church
+      ||-
+      || 103
+      ||-
+      || about 5 || <!-- none --> || &nbsp;
+      ||}""".stripMargin
+  )
+
+  private def table(text: String): Vector[TableRecord] =
+    Wikitext.parse(text, syntax).tables.head.records.getOrElse(fail("no records"))
+
+  "A table's row" should "be read as a template is" in {
+    places.head.to[Site](names) shouldBe Right(Site(101, "Old mill", Some("A.jpg")))
+    places.head.to[Site](names) shouldBe
+      call("{{Row|ID=101|назва=Old mill|фото=A.jpg}}").to[Site](names)
+    places.head.as[(ID: Int, назва: String)].map(_.назва) shouldBe Right("Old mill")
+    places.map(_.to[Site](names)).drop(1) shouldBe Vector(
+      Right(Site(102, "Church", Some("A.jpg"))),
+      errors(FieldError("назва", None, "no value")),
+      errors(
+        FieldError("ID", Some("about 5"), "not a whole number"),
+        FieldError("назва", None, "no value")
+      )
+    )
+  }
+
+  it should "be read by the fields' own names" in {
+    val row = table("{|\n! id !! name\n|-\n| 101 || Mill\n|}").head
+    row.to[Site] shouldBe Right(Site(101, "Mill", None))
+  }
+
+  it should "give a cell for its links and its source" in {
+    val read = places.head.as[(назва: TableCell, фото: Option[TableCell])]
+    read.map(_.назва.text) shouldBe Right("[[Mill|Old mill]]")
+    read.map(_.фото.map(_.words)) shouldBe Right(Some("A.jpg"))
+    places(2).as[(фото: Option[TableCell])].map(_.фото) shouldBe Right(None)
+    call("{{Row|назва=Mill}}").as[(назва: TableCell)] shouldBe
+      errors(FieldError("назва", Some("Mill"), "not a cell of a table"))
+  }
+
+  it should "tell a cell that has a picture and no words" in {
+    val row =
+      table("{|\n! name !! photo !! map\n|-\n| A || [[File:A.jpg]] || [[File:B.png]]\n|}").head
+    row.as[(name: String, photo: Option[String])] shouldBe errors(
+      FieldError(
+        "photo",
+        Some("[[File:A.jpg]]"),
+        "no words in the cell, but a picture or something else"
+      )
+    )
+    row.others(FieldNames("a" -> "name", "b" -> "photo")) shouldBe Map("map" -> "[[File:B.png]]")
+  }
+
+  it should "change a value from before, and give the others" in {
+    val before = Site(1, "", Some("before"))
+    places.map(_.over(before, names)) shouldBe Vector(
+      Right(Site(101, "Old mill", Some("A.jpg"))),
+      Right(Site(102, "Church", Some("A.jpg"))),
+      Right(Site(103, "", Some("before"))),
+      errors(FieldError("ID", Some("about 5"), "not a whole number"))
+    )
+    places.map(_.others(FieldNames("id" -> "ID", "photo" -> "фото"))) shouldBe
+      Vector(Map("назва" -> "Old mill"), Map("назва" -> "Church"), Map.empty, Map.empty)
+  }
+
+  it should "still be a map of its cells" in {
+    val row = places.head
+    row("назва").words shouldBe "Old mill"
+    row.keySet shouldBe Set("ID", "назва", "фото")
+    row.to(List) should have size 3
+    (row - "ID").keySet shouldBe Set("назва", "фото")
+    row.updated("note", 1).keySet should contain("note")
+    row shouldBe Map.from(row)
   }
 
   "What the inlined code needs" should "be hidden from a caller" in {

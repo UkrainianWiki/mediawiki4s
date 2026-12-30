@@ -5,7 +5,7 @@ import scala.collection.immutable.VectorMap
 import scala.deriving.Mirror
 
 /** Texts by names, which are read into a named tuple or a class: the parameters of a
-  * [[TemplateCall]] or a row of a table, a `TableRecord`.
+  * [[TemplateCall]] or a row of a table, a [[TableRecord]].
   * {{{
   * for row <- call.as[(name: String, area: Option[BigDecimal])]
   * yield row.name
