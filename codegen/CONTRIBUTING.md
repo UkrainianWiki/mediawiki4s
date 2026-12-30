@@ -103,7 +103,8 @@ follows no redirect, and fails when the wiki's version does not match the `media
 An unchanged wiki leaves the tree unchanged. Its one line of output gives the module count, the
 version, the help files, the unpaired texts, the dropped examples and the dropped keys.
 
-The `generated` job of the `Build` workflow runs `sbt generateModules` on the pull request and fails
+The `generated` job of the `Build` workflow runs `sbt generateModules` and `sbt coverageReport` on
+the pull request (so a change that alters `docs/coverage.md` carries it) and fails
 when `git status` then shows any modified or untracked file: generated sources that differ from the
 snapshot, or a source file that is not formatted (`sbt generateModules` also formats). Run
 `sbt generateModules` locally on Java 21 (Temurin), the major version CI uses: the generator's word
@@ -178,15 +179,15 @@ described under [The dump tables](#the-dump-tables); the others are:
 - `title-params.tsv`: `{module path or *}<TAB>{unprefixed parameter name}<TAB>{form}`. The `string`
   or `title` parameter a line names takes a title type of `mediawiki4s-model`, and its docs
   resource entry gives the form as `titleForm`. The form is one of `page` (a `PageTitle`, a
-  `FileName` or a `CategoryName`), `file-title` and `category-title` (a file or a category, sent as
-  the title with its prefix), `file-name` and `category-name` (the same, sent as the name without
-  the prefix) and `text` (a `TitleText`, a title's text without its namespace). A module is a path
+  `FileName` or a `CategoryName`), `file-title` and `category-title` (a file or a category in
+  either form, a `FileForm` or a `CategoryForm`, sent as the title with its prefix), `file-name` and
+  `category-name` (the same, sent as the name without the prefix) and `text` (a `TitleText`, a title's text without its namespace). A module is a path
   or `*` alone, as in `id-params.tsv`. `sbt generateModules` fails for an unknown form, for a line
   that matches a parameter of another type and for two lines that match one parameter.
   `NameFilesSpec` also fails for a line that matches no parameter of any set, and for a parameter
   of type `title`, or a `string` one named like a title (`TitleLike` there has the names), that is
   neither in the file nor in its `TitleLeftOut` table with the reason (a user, a message name, a
-  section's heading).
+  section's heading), or for an entry of that table that no parameter needs.
 - `id-keys.tsv`: `{module path or *}<TAB>{key path}<TAB>{type}`, the response side's table, the
   type one of `id-params.tsv`'s, `Namespace` or a title type (`PageTitle`, `FileTitle`,
   `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`): the key a binding's selection reads in the answer
@@ -199,11 +200,12 @@ described under [The dump tables](#the-dump-tables); the others are:
   (a name ending in `title`) read as a plain value
   that is neither in the file nor in its `LeftOut` table, and for a line no field reads. A nested
   path is read by a model's own reader, out of the check's sight, and is listed in its `Nested`
-  table with that reader. A new id field of a selection gets a line here.
+  table with that reader. A new id, namespace or title field of a selection gets a line here.
 
 ### MediaWiki added or changed a parameter
 
-1. `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`,
+1. When the container's version moved, set `mediawiki` in `snapshots/core/set.json` to it.
+   `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`,
    then `scripts/mediawiki-container.sh down`. Read `git diff snapshots/`: it is the upstream
    change, the help files' diff included. Read `unpairedHelp`, `droppedExamples` and
    `excludedValues` in the manifest (each entry of `excludedValues` must be a value the recording
