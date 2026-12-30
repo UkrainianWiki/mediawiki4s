@@ -120,6 +120,6 @@ class SuiteFilesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send the library's own User-Agent, which names the project page only" in {
-    val config = "core/src/main/scala/ua/org/wikimedia/mediawiki4s/WikiConfig.scala"
+    val config = "api/core/src/main/scala/ua/org/wikimedia/mediawiki4s/WikiConfig.scala"
     Files.readString(Path.of(config)) should include(s"UserAgent(\"${SuiteFiles.UserAgent}\")")
   }
