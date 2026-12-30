@@ -160,7 +160,7 @@ What each row holds:
 | values in the text | [yes](#modules-and-wikidata) | unknown | [yes (1 not measured)](#expansion-modules-and-wikidata) | [partly, 0 of 2 (1 in part, 1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) |
 | items in modules | [yes](#expansion-modules-and-wikidata) | unknown | [tests 97 %](#the-official-tests) | [tests 21 %](#the-official-tests) | [tests 1 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
 
-- **mediawiki4s**, items in modules: the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and gives the items there too.
+- **mediawiki4s**, items in modules: the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and answers where MediaWiki refuses.
 - **Bliki**, items in modules: its `mw.wikibase` is a stand-in without data, with no place to take items from, so it was given none.
 
 What each row holds:

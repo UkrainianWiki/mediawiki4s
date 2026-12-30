@@ -151,7 +151,7 @@
         "rows": [
           "items in modules"
         ],
-        "note": "the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and gives the items there too"
+        "note": "the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and answers where MediaWiki refuses"
       }
     ]
   }
