@@ -42,5 +42,5 @@ that [the table of features](../parser-features.md) gives for `imagemap` on this
 
 ## Time
 
-The longest monument list (282,000 characters, 984,000 of HTML) has neither tag. Warm medians of four runs in turn: 0.79, 1.03, 1.33 and 1.34 s now, 0.85, 0.90, 1.11 and 1.64 s before, with much other work on the computer. The difference is within the noise. "Now" has
+The longest monument list (282,000 characters, 984,000 of HTML) has neither tag. Warm medians of five runs in turn: 0.77, 0.79, 1.03, 1.33 and 1.34 s now, 0.85, 0.90, 0.90, 1.11 and 1.64 s before, with much other work on the computer. The difference is within the noise. "Now" has
 the rules of all languages (#215) too.
