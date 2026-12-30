@@ -16,11 +16,14 @@ final case class Batch[+A](
   *
   * The position in the result is the whole `continue` object of an answer: the next request is the
   * first one with every key of it set, and no key is read or named here (`ApiResponse.next` has the
-  * older `query-continue`). It is stack-safe for every `F`.
+  * older `query-continue`). The pagers of `wiki.query` add a key of their own, the place in the page
+  * set, which is never sent, so their position may hold it alone. To a caller a [[Continuation]] is
+  * opaque: it is given back whole. The loop is stack-safe for every `F`.
   */
 trait Pager[F[_], A]:
 
-  /** One request, from the start or from a continuation. An answer whose continuation is the one it
+  /** One step, from the start or from a continuation: one request, but for `pages` and `batches` of
+    * `wiki.query`, whose step sends as many as a batch takes to be complete. An answer whose continuation is the one it
     * was asked with does not advance and fails with `DecodeError`.
     */
   def step(continuation: Option[Continuation]): F[Batch[A]]
