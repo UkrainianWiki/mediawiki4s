@@ -27,7 +27,7 @@ private[expand] final class Messages(
     * does not know about it.
     */
   def apply(key: String): Option[MessageAnswer] =
-    known.get(key).map(MessageAnswer.Found(_)).orElse {
+    known.get(key).map(text => MessageAnswer.Found(Messages.withSpaces(text))).orElse {
       ask(Vector(key))
       if tooLong(key) then throw Unsupported.TooLong
       told.get(key).flatten
@@ -49,10 +49,22 @@ private[expand] final class Messages(
     case MessageAnswer.Found(text) =>
       length += text.length
       // Nothing in it can be taken for the mark of a tag.
-      Some(MessageAnswer.Found(Siblings.readFrom(text)))
+      Some(MessageAnswer.Found(Siblings.readFrom(Messages.withSpaces(text))))
     case MessageAnswer.Missing => Some(answer)
 
 private[wikitext] object Messages:
+
+  /** The codes that MediaWiki reads in every message before anything else does
+    * (`MessageCache::get`).
+    */
+  private val Spaces =
+    Vector("&#32;" -> " ", "&nbsp;" -> "\u00a0", "&#160;" -> "\u00a0", "&shy;" -> "\u00ad")
+
+  /** `text`, that of a message's page, as MediaWiki has the message; one that a wiki told of itself
+    * is so already.
+    */
+  private def withSpaces(text: String): String =
+    Spaces.foldLeft(text) { case (made, (code, space)) => made.replace(code, space) }
 
   /** The key of the message that a page calls `name` (`MessageCache::normalizeKey`). */
   def keyOf(name: String): String = FirstLetter.uncapitalised(name.replace(' ', '_'), "")

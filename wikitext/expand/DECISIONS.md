@@ -22,6 +22,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   problem `MessageNotKnown`. The notices of MediaWiki itself are only looked for in `ExpansionSite.messages`, since they are fetched together.
 - **A page `MediaWiki:Key/de`** may show the message `key` in German, for which the source is not asked: that it has no message by the whole key does not
   make the page missing, so the call stays as it is written, with the same problem.
+- **`&#32;`, `&nbsp;`, `&#160;` and `&shy;` in a message** become the characters that they stand for before anything else reads it, as MediaWiki's `MessageCache::get` has it, so a source
+  may give the text of the message's page as well as what the API tells.
 - The texts of messages count together against `Limits.mostText`, as other texts that are held.
 
 ## Marks
