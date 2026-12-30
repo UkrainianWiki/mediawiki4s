@@ -85,9 +85,9 @@ trait PageSource:
     */
   def revisions(@unused titles: Vector[PageTitle]): Map[PageTitle, LastRevision] = Map.empty
 
-  /** What the wiki counts (`wiki.site.numbers`), for `{{NUMBEROFARTICLES}}` and its like and for modules
-    * (`mw.site.stats`). It is asked for once a page, and only by a page that needs it; `None`, when
-    * the source does not know it, unless a source says otherwise.
+  /** What the wiki counts (`wiki.site.numbers`), for `{{NUMBEROFARTICLES}}` and its like and for
+    * modules (`mw.site.stats`). It is asked for once a page, and only by a page that needs it;
+    * `None`, when the source does not know it, unless a source says otherwise.
     */
   def numbers: Option[SiteInfo.Numbers] = None
 
