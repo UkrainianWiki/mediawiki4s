@@ -10,13 +10,10 @@ import scala.util.control.NonFatal
 import org.eclipse.jetty.http.UriCompliance
 import org.eclipse.jetty.io.Content
 import org.eclipse.jetty.server.{
-  Handler,
-  HttpConfiguration,
-  HttpConnectionFactory,
   Request as JettyRequest,
   Response as JettyResponse,
   Server as JettyServer,
-  ServerConnector
+  *
 }
 import org.eclipse.jetty.util.Callback
 import org.eclipse.jetty.util.thread.{QueuedThreadPool, ScheduledExecutorScheduler}
