@@ -1,5 +1,49 @@
 # model
 
-`model` (`mediawiki4s-model`): the shared model, packages `id`, `title`, `user`, `record` and `item` (the port `EntitySource` of Wikidata's items); depends on no library (JSON included: its ids' codecs are `core`'s `json.IdCodecs`), and `core` depends on it.
+`mediawiki4s-model`: ids, titles, users, records and the port for Wikidata's items, which every group shares. Decisions and gaps are in [DECISIONS.md](DECISIONS.md).
 
-**Shared model** (`id/`, `title/`, `user/`, `record/`): `id` holds `PageId`, `RevisionId`, `UserId`, `GlobalUserId`, `LogId`, `RecentChangeId`, `BlockId`, `AbuseLogId`, `AbuseFilterId` and `FileArchiveId`, a page's, a revision's, a user's (on one wiki), a CentralAuth global account's, a log entry's, a recent change's, a block's, an AbuseFilter log entry's, an AbuseFilter filter's (on the wiki that keeps it) and a deleted file version's id as opaque types over `Long` (`PageId(101)`, `RevisionId(7001)`, `UserId(1001)`, `GlobalUserId(7001)`, `LogId(7001)`, `.value`, matched as `PageId(101L)`, printed as the number; read and written as the number through `core`'s `json.IdCodecs`), which every page, revision, user, global account and log id of the library and the bots is (a user or global account id that the wiki sends is never 0; `UserLookup.MissingId` echoes the number the caller asked for); each compares with `==` only with its own kind (a `CanEqual` given in its companion; the build does not turn on `strictEquality`, `docs/code-style-tooling.md` says why); `title` holds `Namespace` (an opaque type over `Int`: the core namespaces as constants, `Namespace.Main` to `Namespace.CategoryTalk` with `Media` and `Special`, `Namespace(100)` for a wiki's own, `.value`, read and written as the number through `json.IdCodecs`, comparing with `==` only with another namespace, and no `IdNumber`, since 0 is the main namespace; every page's namespace of the library and the bots, the generated setters' included), `NamespaceInfo` (a siteinfo namespace: id, name, canonical name, case rule), `SiteInfo`, `Title` (a parsed title: its `text` a `TitleText`, `user` the `UserTarget` of a user or user-talk page, `talk` and `subject`) and `TitleCodec` (`read`, `title(ns, text)` an `Option[PageTitle]`, `None` for a namespace it does not list, `asFile` and `asCategory`, which apply the case rule and leave out a fragment, and `forLanguage`, for a codec made of parts; the first letter is `FirstLetter`'s, MediaWiki's rule by the wiki's language), and the titles as opaque types over `String`, each reading every `_` as a space and folding nothing else, `.value`, comparing with `==` only within its own type: `PageTitle` (a page's prefixed title, as the API writes it), its subtypes `FileTitle` and `CategoryTitle` (built by `File(name)` and `Category(name)` from the name without the prefix, with the canonical one), `FileName` and `CategoryName` (the name without the prefix, `.title` its prefixed title) and `TitleText` (a title's text without its namespace; `.inMain` its page's title in the main namespace); an entry point that takes either form of a file or a category takes an `A` with a `title.FileForm[A]` or `CategoryForm[A]` (`PageForm` for any page); `user.UserName.page` and `talkPage` give the user's pages. Every title of an answer, of the hand-written entry points, of the generated setters, of the dump tables but `CategoryGraph` and of the bots is one of them (`id-keys.tsv` gives a selection's title key its type, which `IdKeyCheck` checks as it does an id); `user` holds `UserName` (an account's name, an opaque type over `String` whose constructor reads every `_` as a space and folds nothing else, so `UserName("Example_user") == UserName("Example user")`; `.value`; `UserName.typed(text)` the name that a person typed or pasted, `None` for a blank: NFC, no direction marks, spaces collapsed, a capital first and no `User:`, and `TitleCodec.userName(text)` the same without that wiki's own names of the namespace; comparing with `==` only with another name) and `UserTarget` (a sealed type of what a `user` parameter names: `Name`, `Temp` (a temporary account), `Ip`, `Interwiki` (an imported user, `prefix>Name`), `Range` (`192.0.2.0/24`) and `Id` (`#1001`), its `wire` the text sent; `UserTarget.Actor` the four that act, each with `account`, the `UserName` of a named or temporary account; no validation in the constructors; `UserTarget.parse(text)` the form a text has as a `user` parameter by the order of MediaWiki's `UserDef::processUser`, a temporary account's name read as a `Name`, `Actor.parse` the same for an actor (`None` for a range or an id), `Ip.parse` and `Range.parse`, `Ip.isLike(name)` whether a name has the form of an address, one with its end hidden (`192.0.2.xxx`) too, as `UserNameUtils::isIP`), which every account name and every answer's user of the library and the bots is; `record` holds `Sha1`, `Contributor`, `Visibility`, `PageRecord`, `RevisionRecord`, `FileVersionRecord`, `FileSummary` and `AccountRecord`. They live in the sbt project `model` (`mediawiki4s-model`, depending on no library), so compiling it without sttp or upickle enforces that they import nothing from the API layers or a JSON library, and a dump reader or a database module can produce them without `core`. Their names may equal a binding's (`title.SiteInfo` and `modules.SiteInfo`, `model.CategoryInfo` and `modules.CategoryInfo`, `session.UserInfo` and `modules.UserInfo`): they live in different packages, a binding object is named after its module, and a caller who needs both imports one under an alias. `Revisions`, `ImageInfo` and `Users` offer a `recordFields` selection and a pure `toRecord` (`Users.toRecord` leaves `globalId` as `None`); `Info.toRecord` converts its `default` row.
+**It depends on no library, JSON included.** `core` depends on it, and has the codecs of its types (`json.IdCodecs`). As a project of its own it cannot import anything of the API or of a JSON library, so a dump reader or a database module can produce its values without `core`.
+
+## The opaque types
+
+An id, a namespace, a title and a user's name are opaque types: `PageId(101)`, `.value`, matched as `PageId(101L)`. Each prints as what it holds and is sent and read as that.
+
+- **Each compares with `==` only with its own kind,** by a `CanEqual` given in its companion, which a new type needs too. The build does not turn on `strictEquality` ([why](../docs/code-style-tooling.md)).
+- **Titles and names read every `_` as a space and fold nothing else.** The rest is the wiki's business (`TitleCodec`). A pattern's literal is compared as written: `PageTitle("Example_page")` never matches.
+- Every id, namespace, title and user of the library and the bots is one of them, but the titles of `CategoryGraph` and of the topics tool, which are `String`s with underscores.
+
+| Package | What it holds |
+|---|---|
+| `id` | the ids, each by its own name (`AbuseFilterId` is on the wiki that keeps the filter); `EntityId` of an item or a property, which only `parse` makes |
+| `title` | `Namespace`; the titles, below; `TitleCodec`, one wiki's rules, from a `SiteInfo`; what else a wiki decides (`LinkRules`, `FileRules`, `MarkupWords`, `SpecialPages`) |
+| `user` | `UserName`, `UserTarget`, `TemporaryNames` |
+| `record` | a page, a revision, a file and an account from any source: what a source may not carry is an `Option` |
+| `item` | `EntitySource`, the port for items |
+
+- A user's or a global account's id from a wiki is never 0. `UserLookup.MissingId` echoes the number that the caller asked for.
+- `Namespace` has no `IdNumber`, since 0 is the main namespace.
+- A selection's id and title keys get their types from codegen's `id-keys.tsv`, which `IdKeyCheck` checks.
+
+## Titles
+
+| Type | What it is |
+|---|---|
+| `PageTitle` | a page's title with its prefix, as the API writes it |
+| `FileTitle`, `CategoryTitle` | its subtypes, always with the canonical prefix; made by `File(name)` and `Category(name)` |
+| `FileName`, `CategoryName` | the name without the prefix; `.title` gives the title |
+| `TitleText` | a title's text without its namespace; `.inMain` its title in the main one |
+
+- An entry point that takes a file or a category in either form takes an `A` with a `FileForm[A]` or `CategoryForm[A]`, and `PageForm` for any page.
+- `TitleCodec.title` is `None` for a namespace that the codec does not list. `asFile` and `asCategory` of the codec apply the wiki's case rule and leave out a fragment; those of `PageTitle` keep the text.
+- The first letter is `FirstLetter`'s, MediaWiki's rule by the wiki's language. A codec made of parts knows the language only by `forLanguage`.
+
+## Users
+
+- `UserTarget` is what a `user` parameter names; `UserTarget.Actor` are the four that act. The constructors check nothing: the wiki refuses.
+- `UserTarget.parse` reads a form by the text alone, so a temporary account's name is a `Name`; only the wiki's `TemporaryNames` tell.
+- `UserName.typed` is for a name that a person typed, `TitleCodec.userName` the same without that wiki's own prefixes. The constructor is for a name that a wiki gave.
+
+## Records
+
+- `Revisions`, `ImageInfo` and `Users` of `core` offer `recordFields` and a pure `toRecord`; `Info.toRecord` converts its `default` row. `Users.toRecord` leaves `globalId` as `None`.
+- A name may equal a binding's (`title.SiteInfo` and `modules.SiteInfo`, `session.UserInfo` and `modules.UserInfo`): a binding is named after its module, and a caller who needs both imports one under an alias.

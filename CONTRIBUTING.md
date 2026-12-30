@@ -162,6 +162,25 @@ In [codegen/CONTRIBUTING.md](codegen/CONTRIBUTING.md); the views of the wiki rep
 
 In [codegen/CONTRIBUTING.md](codegen/CONTRIBUTING.md).
 
+## A new module
+
+A published module is a project in the folder of its group, and these name it too:
+
+- `build.sbt`: the project with `compatSettings` and `styleChecks`, its `name` and `description`, in
+  its group's aggregate (or the root's), and in `examples`' `dependsOn` when its README has Scala code.
+  One that is not published has `compatNotPublished` and `publish / skip := true` instead.
+- Its folder: a `README.md` (how it is used), a `CLAUDE.md` (what the code does not say) and a
+  `DECISIONS.md` once there is a decision or a gap. The group's `README.md` and `CLAUDE.md` name it.
+- The root `README.md` (the table and the number of artifacts) and `CLAUDE.md` (the map, which
+  `DocumentsSpec` checks, and the number at `compatCheck`).
+- [docs/compatibility.md](docs/compatibility.md): the list of artifacts, and what the module does not
+  promise.
+- [docs/releasing.md](docs/releasing.md): the number of artifacts, twice.
+- `smoke/`: the artifact in `smoke/build.sbt`, and a use of it in `Smoke.scala`.
+
+A module that reads a new kind of dump file takes its place on the site from `SiteLayout`
+(`dumps/core`), so that a mirror and a mounted copy work too.
+
 ## Compatibility
 
 The policy for the published artifacts, and what a snapshot refresh may change, is in
