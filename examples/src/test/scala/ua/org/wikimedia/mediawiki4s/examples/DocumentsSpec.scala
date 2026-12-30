@@ -22,7 +22,6 @@ class DocumentsSpec extends AnyFlatSpec with Matchers:
     */
   private val Limits: Map[String, Int] = Map(
     "README.md" -> 15_000,
-    "api/core/CLAUDE.md" -> 52_000,
     "bots/metrics/CLAUDE.md" -> 30_000
   )
 

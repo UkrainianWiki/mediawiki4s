@@ -141,8 +141,7 @@ private[apidocs] object TypedBindings:
   private val Generator = EntryForm.Named("generator")
 
   /** The unprefixed `continue` of a prop module, which `BindingSupport.propForm` refuses in the
-    * prop form (api/core/CLAUDE.md, "Refused inside `F`": a caller's `{prefix}continue` in the prop
-    * form).
+    * prop form.
     */
   private val PropRefused: Set[String] = Set("continue")
 
@@ -227,8 +226,8 @@ private[apidocs] object TypedBindings:
     ).copy(
       additions = Vector(MainSlot),
       reads = Vector(ReadsMainSlot),
-      // The enumeration-only parameters `Revisions.propForm` refuses in the prop form (api/core/CLAUDE.md,
-      // "Refused inside `F`"; `Revisions.EnumerationOnly` is private, so they are listed here).
+      // The enumeration-only parameters `Revisions.propForm` refuses in the prop form
+      // (`Revisions.EnumerationOnly`, which is private, so they are listed here).
       refused = PropRefused ++
         Set("limit", "dir", "start", "end", "startid", "endid", "user", "excludeuser")
     ),
@@ -270,7 +269,7 @@ private[apidocs] object TypedBindings:
     ).copy(
       refused = PropRefused,
       // `ImageInfo.wire` refuses a thumbnail width or height that is not one whole number of at
-      // least 1 pixel (api/core/CLAUDE.md, "Refused inside `F`").
+      // least 1 pixel.
       bounds = Vector(Bound("urlwidth", 1), Bound("urlheight", 1))
     ),
     selected(
@@ -403,7 +402,7 @@ private[apidocs] object TypedBindings:
       Set(EntryForm.Params),
       Some(EntryForm.Params)
     ).copy(
-      // `Backlinks.apply` refuses `blredirect` (api/core/CLAUDE.md, "Bindings": `throughRedirects` sends it).
+      // `Backlinks.apply` refuses `blredirect`: `throughRedirects` sends it.
       refused = Set("redirect")
     ),
     selected(
@@ -632,7 +631,7 @@ private[apidocs] object TypedBindings:
       ),
       None
     ).copy(
-      // api/core/CLAUDE.md, "Refused inside `F`": `onlypst` in `Parse` (its answer has no title).
+      // `Parse` refuses `onlypst`: its answer has no title.
       refused = Set("onlypst")
     ),
     selected(
@@ -671,7 +670,7 @@ private[apidocs] object TypedBindings:
       ),
       Some("default")
     ).copy(
-      // api/core/CLAUDE.md, "Refused inside `F`": `slots` in `Compare` (its answer has `bodies`).
+      // `Compare` refuses `slots`: its answer has `bodies`, not `body`.
       refused = Set("slots")
     )
   )
@@ -679,7 +678,7 @@ private[apidocs] object TypedBindings:
   private val writes: Vector[TypedBinding] = Vector(
     fixed("edit", Edit, Shape.Write, Set(EntryForm.Params), None),
     fixed("upload", Upload, Shape.Write, Set(EntryForm.Named("publish")), None).copy(
-      // api/core/CLAUDE.md, "Refused inside `F`": `async`, `checkstatus`, and `stash` in `Upload.publish`.
+      // `Upload` refuses `async` and `checkstatus`, `Upload.publish` also `stash`.
       // A file part is refused too, but `file` and `chunk` set as text parameters are sent as they
       // are (TypedBindingsSpec runs it), so they are read conditions below.
       refused = Set("async", "checkstatus", "stash"),
