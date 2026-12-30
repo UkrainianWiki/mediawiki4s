@@ -284,7 +284,7 @@ start() {
   fi
   if [ -n "$SILENT" ]; then
     local one source
-    for one in GeoCrumbs Insider RelatedArticles WikidataPageBanner PageAssessments; do
+    for one in GeoCrumbs Insider RelatedArticles WikidataPageBanner PageAssessments Disambiguator; do
       source="$(scripts/extension-source.sh "${one,,}")" || fail "$one could not be had"
       mounts+=(-v "$source:/var/www/html/extensions/$one:ro")
     done
@@ -421,7 +421,8 @@ END
 # wiki has to be told to have, as the English Wikipedia is.
 with_silent() {
   docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
-foreach ( [ 'GeoCrumbs', 'Insider', 'RelatedArticles', 'WikidataPageBanner', 'PageAssessments' ] as $one ) {
+foreach ( [ 'GeoCrumbs', 'Insider', 'RelatedArticles', 'WikidataPageBanner', 'PageAssessments',
+	'Disambiguator' ] as $one ) {
 	wfLoadExtension( $one );
 }
 END

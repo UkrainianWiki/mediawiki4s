@@ -56,12 +56,12 @@ object SiteInfo:
     }
 
   /** The words of the wiki's markup (`siprop=extensiontags|functionhooks|variables|protocols|
-    * magicwords`). A function or a variable is every alias of the magic word of its name, a
-    * function's with the `#` that a call needs and without a closing colon, or, when the wiki lists
-    * no such magic word, its name in any case. Whether a call needs the `#` no wiki tells: a
-    * function that the library does not know has its words both with it and without. A section the
-    * answer lacks is empty. A malformed magic word fails with an `IllegalArgumentException` that
-    * names it.
+    * magicwords|doubleunderscores`). A function or a variable is every alias of the magic word of
+    * its name, a function's with the `#` that a call needs and without a closing colon, or, when
+    * the wiki lists no such magic word, its name in any case. Whether a call needs the `#` no wiki
+    * tells: a function that the library does not know has its words both with it and without. A
+    * section the answer lacks is empty. A malformed magic word fails with an
+    * `IllegalArgumentException` that names it.
     */
   def markupWords(): ApiCall[MarkupWords] =
     val params = SiteInfoParams().prop(
@@ -69,7 +69,8 @@ object SiteInfo:
       SiteInfoParams.Prop.Functionhooks,
       SiteInfoParams.Prop.Variables,
       SiteInfoParams.Prop.Protocols,
-      SiteInfoParams.Prop.Magicwords
+      SiteInfoParams.Prop.Magicwords,
+      SiteInfoParams.Prop.Doubleunderscores
     )
     ApiCall(ApiRequest("query", ("meta" -> Single("siteinfo")) +: params.toParams)) { response =>
       readMarkupWords(response.body.obj.get("query").fold(ujson.Obj())(q => ujson.Obj(q.obj)))
@@ -93,7 +94,8 @@ object SiteInfo:
       functions = functions.map(name => name -> functionWords(magicWords, name).toSet).toMap,
       variables = variables.map(name => name -> wordsOf(magicWords, name).toSet).toMap,
       others = (magicWords -- functions -- variables).view.mapValues(_.toSet).toMap,
-      protocols = strings("protocols")
+      protocols = strings("protocols"),
+      switches = strings("doubleunderscores").toSet
     )
 
   /** What the wiki decides about links (`siprop=general|interwikimap`). A wiki that does not tell

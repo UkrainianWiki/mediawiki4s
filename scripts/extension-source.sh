@@ -8,10 +8,11 @@
 #   geodata     coordinates, {{#coordinates:}}
 #   geocrumbs, insider, relatedarticles, wikidatapagebanner, pageassessments
 #               functions that a page calls and that write nothing in it, as {{#isin:}}
+#   disambiguator  a switch of an extension, __DISAMBIG__
 #   wikibase    what pages take from Wikidata; it needs libraries too: scripts/wikibase-source.sh
 # The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
 # first three, Kartographer only for cases with maps, GeoData only for those with coordinates,
-# the five of silent functions only for those with these, and Wikibase for these and in its mode
+# the six after it only for those with silent functions, and Wikibase for these and in its mode
 # `wikidata`. To take another commit, change COMMIT and SHA256
 # (of Wikibase, its lock file too: scripts/wikibase-source.sh lock).
 # Exit status: 0 done, 1 a failure (nothing is kept), 2 a usage error.
@@ -69,6 +70,11 @@ case "$NAME" in
     COMMIT=ab5421edffb9762c92656a5b02f2c9010732daf6
     SHA256=474303ba22a4544a1da3bd246af0d8dff7a7aca0746841031f508ce9546c13d4
     ;;
+  disambiguator)
+    REPOSITORY=mediawiki-extensions-Disambiguator
+    COMMIT=b5b25b1611be34238906ff085206f17e2c97fd07
+    SHA256=cdd4f861eb0a7b45b0652ce9674048adc3bc9c8d0a3111814f4d46ae7664ad1f
+    ;;
   wikibase)
     REPOSITORY=mediawiki-extensions-Wikibase
     COMMIT=551f71f0ea5a44eb83663fe24cb13761ca9db330
@@ -77,7 +83,7 @@ case "$NAME" in
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|wikibase" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|wikibase" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"

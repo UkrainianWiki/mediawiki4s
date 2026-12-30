@@ -14,7 +14,7 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
       Step.api(
         "action" -> "query",
         "meta" -> "siteinfo",
-        "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords"
+        "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords|doubleunderscores"
       )(Reply.json(answer))
     )
     val words = Wiki(TestWiki.config, backend).call(modules.SiteInfo.markupWords())
@@ -27,6 +27,7 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
       |"functionhooks":["if","ns","example","bcp47","lc"],
       |"variables":["pagename"],
       |"protocols":["ftp://","https://"],
+      |"doubleunderscores":["toc","disambiguation"],
       |"magicwords":[
       |{"name":"if","aliases":["якщо","if"],"case-sensitive":false},
       |{"name":"ns","aliases":["ПН:","NS:"],"case-sensitive":false},
@@ -36,12 +37,13 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
       |{"name":"pagename","aliases":["НАЗВА_СТОРІНКИ","PAGENAME"],"case-sensitive":true}
       |]}}""".stripMargin
 
-  "SiteInfo.markupWords" should "read the wiki's extension tags, variables and protocols" in {
+  "SiteInfo.markupWords" should "read the wiki's extension tags, variables, protocols and switches" in {
     val words = read(answer)
     words.extensionTags shouldBe Set("pre", "ref")
     words.variables shouldBe
       Map("pagename" -> Set(Word("НАЗВА_СТОРІНКИ", true), Word("PAGENAME", true)))
     words.protocols shouldBe Vector("ftp://", "https://")
+    words.switches shouldBe Set("toc", "disambiguation")
   }
 
   it should "write a function's word with the # that a call of it needs, and without a colon" in {
@@ -87,14 +89,15 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
 
   it should "give nothing for a section the answer lacks" in {
     read("""{"batchcomplete":true,"query":{}}""") shouldBe
-      MarkupWords(Set.empty, Map.empty, Map.empty, Map.empty, Vector.empty)
+      MarkupWords(Set.empty, Map.empty, Map.empty, Map.empty, Vector.empty, Set.empty)
     read("""{"batchcomplete":true,"query":{"functionhooks":["if"]}}""") shouldBe
       MarkupWords(
         Set.empty,
         Map("if" -> Set(Word("#if", false))),
         Map.empty,
         Map.empty,
-        Vector.empty
+        Vector.empty,
+        Set.empty
       )
   }
 

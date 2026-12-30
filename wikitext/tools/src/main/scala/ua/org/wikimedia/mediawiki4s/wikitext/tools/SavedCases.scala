@@ -109,6 +109,7 @@ object SavedCases:
       of("expansions in English", Answers.savedInEnglish),
       withModules("coordinates", Answers.savedCoordinates),
       withModules("coordinates in English", Answers.savedCoordinatesInEnglish),
+      of("silent functions", Answers.savedSilent),
       withModules("modules", SavedModules.answers),
       items
     ) ++ Vector(
@@ -119,7 +120,8 @@ object SavedCases:
       "styles" -> HtmlCases.styles,
       "maps" -> HtmlCases.maps,
       "maps in English" -> HtmlCases.englishMaps,
-      "indicators" -> HtmlCases.indicators
+      "indicators" -> HtmlCases.indicators,
+      "silent functions and switches" -> HtmlCases.silent
     ).map(of(_, _))
 
   /** Those among the pages of `wiki`, which the name `from` stands for. */

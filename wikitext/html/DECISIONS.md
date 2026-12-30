@@ -95,7 +95,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## Switches
 
-- **The switches of extensions** (`__DISAMBIG__`, `__NOTALK__`, `__EXPECTED_UNCONNECTED_PAGE__`) stay in the text, where a wiki with the extension takes them out, and no problem tells it. MediaWiki's own are taken out.
+- **The switches of extensions** (`__DISAMBIG__`, `__NOTALK__`, `__EXPECTED_UNCONNECTED_PAGE__`) are taken out when the wiki tells of them (`siprop=doubleunderscores`, `MarkupWords.switches`), and `Rendered.switches` names them, as `prop=properties` of the API does. With words that do not tell of any, as those of `WikiSyntax.wikimedia` or an answer kept from before, only MediaWiki's own are known, and an extension's stay in the text without a problem.
 
 ## Footnotes (`<ref>`, `<references>`)
 
