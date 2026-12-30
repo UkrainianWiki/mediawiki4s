@@ -77,7 +77,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       Map(PageTitle("Template:None") -> PageAnswer.Missing)
     asked.isWhole()
 
-  it should "tell from one answer what a page is, whether it is there and its number" in:
+  it should "tell from one answer what a page is, whether it is there, its number and its size" in:
     val asked = Asked(
       Step.api("action" -> "query", "prop" -> "info", "titles" -> "A|B|File:C.jpg")(
         pages(
@@ -92,9 +92,10 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       names.zip(Vector(LinkedPage.Redirect, LinkedPage.Missing, LinkedPage.Page)).toMap
     asked.live.source.exist(names) shouldBe names.zip(Vector(true, false, false)).toMap
     asked.live.source.ids(names) shouldBe Map(PageTitle("A") -> PageId(101))
+    asked.live.source.sizes(names) shouldBe names.zip(Vector(1L, 0L, 0L)).toMap
     asked.isWhole()
 
-  it should "ask for no page whose text it has whether it is there" in:
+  it should "ask for no page whose text it has whether it is there or how large" in:
     val asked = Asked(
       textsOf("Template:A", "Template:None")(
         page(101, 10, "Template:A", "a"),
@@ -104,6 +105,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     val names = Vector("Template:A", "Template:None").map(PageTitle(_))
     asked.live.source.pages(names): Unit
     asked.live.source.exist(names) shouldBe names.zip(Vector(true, false)).toMap
+    asked.live.source.sizes(names) shouldBe names.zip(Vector(1L, 0L)).toMap
     asked.isWhole()
 
   private val many = Vector.tabulate(101)(number => PageTitle(s"L$number"))
@@ -211,6 +213,21 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
     asked.isWhole()
 
+  it should "tell of a revision whether it is the newest of its page" in:
+    for (latest, isNewest) <- Vector(7101 -> true, 7102 -> false) do
+      val about = known(101, "Example", "\"redirect\":false").replace("7001", s"$latest")
+      val both = about.dropRight(1) + "," + "\"revisions\":" +
+        page(101, 0, "Example", "text").dropWhile(_ != '[')
+      val asked = Asked(
+        Step.api(
+          (("action" -> "query") +: ("revids" -> "7101") +: Texts.drop(1)) :+
+            ("prop" -> "revisions|info")*
+        )(pages(both))
+      )
+      asked.live.saved(PageAsked.Revision(RevisionId(7101))).map(_.isNewest) shouldBe
+        Some(isNewest)
+      asked.isWhole()
+
   it should "show a module the text of a page that a request named, not an older one" in:
     val asked = Asked(
       textsOf("Example")(page(101, 0, "Example", "old")),
@@ -238,6 +255,7 @@ private object LiveWikiSpec:
       Wiki(TestWiki.config, own),
       Wiki(TestWiki.config, commons),
       Wiki(TestWiki.config.copy(retry = RetryPolicy(maxAttempts = 1)), wikidata),
+      None,
       () => now
     )
     def isWhole(): Unit =

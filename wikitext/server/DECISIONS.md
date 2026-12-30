@@ -22,6 +22,7 @@
 ## What is asked of the wiki
 
 - **Wikidata and Commons are asked too**, for items and for tables, with nothing of the client's but what its page names: a text that asks for an item sends its id, or the label of a property, to Wikidata.
+- **So is `upload.wikimedia.org`**, whether it has the pictures of a page's timelines: it is sent the names that follow from their texts.
 - **`action=query` and `action=paraminfo` are passed on**, by POST, three at a time, with nothing of the client's but the parameters. Pywikibot stops without `paraminfo`. Every other action is refused, and so is a request with a parameter that may hold a secret, or with a name of other characters than letters, digits, `_` and `-`: PHP drops a space before a name and cuts it at a NUL, so the wiki would read a parameter that was not seen here.
 - **What a read asks about its user is answered here**: `userinfo` as for somebody who is not logged in, with the address `127.0.0.1`, and of its other properties only `groups` and `rights`; every token of MediaWiki's own types is `+\`, another type gives none and no warning. `globaluserinfo` without `guiuser` tells the server's address and is refused. `assert` is left to the wiki, which nobody is logged in to.
 - **Gap:** should the server's address be blocked on the wiki, `prop=info` with `intestactionsdetail=full` may tell it in the reason.

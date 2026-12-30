@@ -74,7 +74,7 @@ final class Expander(
       .parsed(title)
       .getOrElse(Title(Namespace.Main, TitleText(Siblings.readFrom(title.value))))
     val pages = Templates(source, templates, site, titles)
-    val run = Run(site, page, titles, pages, limits, at, state, scripting, purpose)
+    val run = Run(site, page, titles, pages, limits, at, state, scripting, purpose, text)
     val tags = begin(TagPage(run))
     val document = Wikitext.parse(Siblings.readFrom(text), site.syntax)
     (scripting.expanding(run.expansion(document, tags)), tags)
