@@ -30,6 +30,7 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       "" -> HtmlCases.pictures,
       "" -> HtmlCases.styles,
       "" -> HtmlCases.moduleFiles,
+      " that ask for styles" -> HtmlCases.moduleStyles,
       " read by modules" -> HtmlCases.moduleNowiki,
       " of silent functions" -> HtmlCases.silent,
       " of indicators" -> HtmlCases.indicators,

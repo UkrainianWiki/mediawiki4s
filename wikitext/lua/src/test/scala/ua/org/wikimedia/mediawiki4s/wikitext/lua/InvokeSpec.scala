@@ -89,6 +89,25 @@ class InvokeSpec extends AnyFlatSpec with Matchers:
     told("mw.message.newRawMessage('$1', 'a'):useDatabase(false):plain()") shouldBe Vector.empty
   }
 
+  "The library of styles" should "be a problem without a name, for which MediaWiki shows no page" in {
+    for call <- Vector("link()", "link(nil)", "link({})") do
+      val module = f(s"return tostring(pcall(function() mw.ext.TemplateStyles.$call end))")
+      kinds(expand("{{#invoke:M|f}}", module)) shouldBe
+        Vector(Kind.NoLuaFunction("mw.ext.TemplateStyles.link"))
+  }
+
+  it should "not be there on a wiki without the tag" in {
+    val module = f("return tostring(mw.ext.TemplateStyles)")
+    val syntax = saved.site.syntax
+    val words = syntax.words.copy(extensionTags = syntax.words.extensionTags - "templatestyles")
+    val without = saved.site.copy(syntax = WikiSyntax.of(syntax.titles, words))
+    kinds(
+      Expander(without, source(Map("M" -> module)), Limits.Default, LuaModules())
+        .expand(Expanding.Page, "{{#invoke:M|f}}", saved.at)
+    ) shouldBe Vector(Kind.NoLuaLibrary("mw.ext.TemplateStyles"))
+    expand("{{#invoke:M|f}}", module, without = Set("mw.ext")).text shouldBe "nil"
+  }
+
   "Numbers of a language" should "not be written as the page's language has them" in {
     val module = f("return mw.language.new('uk'):formatNum(1234567.5)")
     def on(page: String) =

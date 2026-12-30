@@ -108,7 +108,8 @@ never edited by hand. The names of languages come from the extension `cldr`, and
 scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
 F=wikitext/lua/src/test/resources/modules/files.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask of files; a new case goes at its end
 F=wikitext/lua/src/test/resources/modules/titles.jsonl; scripts/wikitext-truth.sh expand $F $F  # modules that ask of titles, in the same way
-scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
+F=wikitext/lua/src/test/resources/modules/template-styles.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask for styles; their pages as HTML are html/module-styles.jsonl (mode html)
+scripts/scribunto-files.sh                                     # writes the Lua files again, that of TemplateStyles too, after a new pin
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv \
   wikitext/language-names/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/languagenames/names   # the names of languages, those in English and Ukrainian beside the table too
 ```

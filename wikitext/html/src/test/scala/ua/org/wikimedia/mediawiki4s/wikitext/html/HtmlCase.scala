@@ -201,6 +201,9 @@ object HtmlCases:
   /** Pages with styles of templates. */
   lazy val styles: HtmlCases = savedIn("html/styles.jsonl")
 
+  /** Pages whose modules ask for styles. */
+  lazy val moduleStyles: HtmlCases = savedIn("html/module-styles.jsonl")
+
   /** Pages with modules that place pictures by their sizes. */
   lazy val moduleFiles: HtmlCases = savedIn("html/module-files.jsonl")
 

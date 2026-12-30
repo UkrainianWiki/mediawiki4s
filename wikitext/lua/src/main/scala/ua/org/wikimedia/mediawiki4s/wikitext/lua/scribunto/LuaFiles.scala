@@ -6,7 +6,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
 
-/** Scribunto's own Lua files, and one of ours in place of its `ustring`, each read once. */
+/** Scribunto's own Lua files, that of TemplateStyles, and one of ours in place of Scribunto's
+  * `ustring`, each read once.
+  */
 private[lua] object LuaFiles:
 
   /** What sets the libraries up, in this order. */
@@ -22,6 +24,7 @@ private[lua] object LuaFiles:
   val Title: String = "mw.title"
   val Language: String = "mw.language"
   val Message: String = "mw.message"
+  val Styles: String = "mw.ext.TemplateStyles"
 
   /** The files that `require` finds by these names. */
   private val ByName: Map[String, String] = Map(
@@ -37,7 +40,7 @@ private[lua] object LuaFiles:
 
   /** Those that are named in errors as they are, and not as a path. */
   private val Libraries =
-    Vector(Init, Mw, Ustring, Text, Uri, Html, Hash, Svg, Site, Title, Language, Message)
+    Vector(Init, Mw, Ustring, Text, Uri, Html, Hash, Svg, Site, Title, Language, Message, Styles)
 
   private val OurUstring = "ustring"
 

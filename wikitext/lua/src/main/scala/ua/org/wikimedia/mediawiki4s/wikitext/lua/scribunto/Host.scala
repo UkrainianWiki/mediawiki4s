@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNaming
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.{Calls, Library, OnPage, Stopped}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Value}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Num, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.*
 
 import Host.*
@@ -114,7 +114,7 @@ private[lua] final class Host(
     setUpLibrary(LuaFiles.Svg, svg.functions, svg.options)
     val extensions = LuaTable(machine.meter, 0, 0)
     set(extensions, "ParserFunctions", library("expr" -> expression))
-    if !absent.exists(library => library == "mw.ext" || library == DataLibrary) then
+    if !isAbsent(DataLibrary) then
       val tables = library(exchange.counted(data.functions)*)
       set(extensions, "data", tables)
       field(machine.globals, "package") match
@@ -124,6 +124,8 @@ private[lua] final class Host(
             case _                => ()
         case _ => ()
     set(mw, "ext", extensions)
+    if page.site.syntax.words.extensionTags(TagOfStyles) && !isAbsent(LuaFiles.Styles) then
+      setUpLibrary(LuaFiles.Styles, Vector("makeTag" -> tagOfStyles), exchange.table())
     others.foreach((library, onPage) => if library.isLoaded then setUpOther(library, onPage): Unit)
     watch(extensions, "mw.ext", _ => true)
     watch(mw, "mw", Elsewhere)
@@ -224,8 +226,10 @@ private[lua] final class Host(
 
   /** Stops at the library `name`, unless the wiki does not have it either. */
   private def refuse(name: String): Unit =
-    val isAbsent = absent.exists(library => name == library || name.startsWith(s"$library."))
-    if !isAbsent then throw Unsupported(Kind.NoLuaLibrary(name))
+    if !isAbsent(name) then throw Unsupported(Kind.NoLuaLibrary(name))
+
+  private def isAbsent(name: String): Boolean =
+    absent.exists(library => name == library || name.startsWith(s"$library."))
 
   // What the files ask of the host
 
@@ -286,6 +290,17 @@ private[lua] final class Host(
           s"(string expected, got ${other.kind})"
       )
 
+  /** The tag that asks for the style sheet of a name. Without a name MediaWiki fails to show the
+    * page.
+    */
+  private def tagOfStyles(call: Arguments): Array[Value] =
+    val name = call(1) match
+      case _: LuaString => string(call, 1)
+      case number: Num  => Exchange.written(number.value)
+      case truth: Bool  => if truth eq Bool.True then "1" else ""
+      case _            => throw Unsupported(Kind.NoLuaFunction(s"${LuaFiles.Styles}.link"))
+    Array(text(frames.function("empty", s"#tag:$TagOfStyles", Vector(1L -> "", "src" -> name))))
+
   // Values
 
   private def none: Array[Value] = Array.empty
@@ -327,6 +342,9 @@ private object Host:
   /** The numbers of arguments. */
   private val Second = 2
   private val Third = 3
+
+  /** The tag of the extension TemplateStyles. */
+  private val TagOfStyles = "templatestyles"
 
   /** The tables of Commons, of the extension JsonConfig. */
   private val DataLibrary = "mw.ext.data"

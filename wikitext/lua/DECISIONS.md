@@ -82,7 +82,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `mw.loadData` looks through the data by a function of the host too (`DataCheck`), for the work that Scribunto's own `validateData` costs. What it finds wrong,
   a table with a metatable, or one more than a hundred tables deep goes to Scribunto's own, which tells what is wrong. It is found by its name, a local
   variable of `mw.lua`; when a new version of the file has none, no module runs and the tests fail.
-- **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
+- **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions`, `data` and, where the wiki has the tag, `TemplateStyles`, or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
   `nil`, and `pairs(mw)` does not have the libraries that are missing.
