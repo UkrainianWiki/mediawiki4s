@@ -216,16 +216,24 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
       all.count(header(_, "MediaWiki-API-Error").isEmpty) shouldBe 2
 
   it should "give up a request that takes too long, and interrupt it" in:
+    val begun = CountDownLatch(1)
     val interrupted = CountDownLatch(1)
     val endless = answering: _ =>
+      begun.countDown()
       try CountDownLatch(1).await()
       catch
         case e: InterruptedException =>
           interrupted.countDown()
           throw e
     served(_.copy(within = 50.millis), endless): server =>
-      val answer = sent(asked(server, "action=parse&format=json"))
-      header(answer, "MediaWiki-API-Error") shouldBe Some("mediawiki4s-timeout")
+      def isGivenUp() =
+        val answer = sent(asked(server, "action=parse&format=json"))
+        header(answer, "MediaWiki-API-Error") shouldBe Some("mediawiki4s-timeout")
+      isGivenUp()
+      // On a busy computer the time may be over before the work has begun, which leaves nothing to
+      // interrupt: then it is asked again.
+      val limit = 10.seconds.fromNow
+      while begun.getCount > 0 && limit.hasTimeLeft() do isGivenUp()
       interrupted.await(10, TimeUnit.SECONDS) shouldBe true
 
   it should "tell a failure without what it says" in:
