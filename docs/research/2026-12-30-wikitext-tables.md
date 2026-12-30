@@ -30,6 +30,18 @@ Another 352 tables of these articles are written as `<table>`, more than with `{
 - **All 43 tables with other rows or cells** have rows or cells written as `<tr>`, `<td>` or `<th>` in a `{| … |}`. They are infoboxes (21 of the 25 Arabic articles have one), brackets of tournaments and tables of results.
 - **The five with other words:** two have a list made by `{{#tag:references}}` in a cell, two a `<table>` in a cell, whose words are the cell's here, and in one the comparison leaves the number of a footnote out of MediaWiki's words.
 
+What the parser says of these 317 tables. A table is told when its grid is not whole, so `column` and `records` give nothing, or when it has loose text:
+
+| | Tables |
+| --- | ---: |
+| right, nothing told | 259 |
+| right, with loose text alone | 14 |
+| right, but the grid is not whole | 1 |
+| wrong, and the grid is not whole | 43 |
+| wrong, and nothing told | 0 |
+
+The tables of the pages as they are written, with their templates not expanded, have more calls. Of the 245 on the articles of the nine wikis 62 have something loose: 48 have it in no cell, 15 have a line in a cell that begins with a call. Of the 2,710 on the metrics bot's pages (below) 6 have it, all in no cell. So the lines that begin with a call make little noise.
+
 ## Time
 
 Processor time, the median of 15 runs after 30 others, on a computer busy with other work, so only for comparison:
@@ -49,5 +61,5 @@ Hostile texts (`HostileInputSpec`), each with all its cells' words and places: 1
 Its own reader was held against the new one before it was replaced, on 1,225 kept texts (885 answers of the wikis, 83 files of its research, 257 pages of the nine wikis) and 338 pages read for this: reports of funds on Meta and pages of contests on Commons.
 
 - **On the kept answers and the research files** nothing differs, but for blanks at the ends of a cell's source, which are trimmed where it is read.
-- **On the 338 pages** every figure is the same, for each year from 2012 to 2026. One report has a cell that begins with `+` (`|+100`), which MediaWiki takes for a second caption and does not show: the bot now says that the table has text in no cell, where it was silent. In another report a table that nobody closed hides no heading any more, so four tables have their right section, which changes no figure.
+- **On the 338 pages** every figure is the same, for each year from 2012 to 2026. One report has a cell that begins with `+` (`|+100`), which MediaWiki takes for a second caption, so its HTML has two and the row lacks a cell: the bot now says that the table has text in no cell, where it was silent. In another report a table that nobody closed hides no heading any more, so four tables have their right section, which changes no figure.
 - **On the pages of the nine wikis**, which the bot does not read, 70 differ: nearly all are templates, whose `<noinclude>` and `<includeonly>` the old reader took for text.
