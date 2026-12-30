@@ -50,8 +50,9 @@ private[expand] final class Numbers(
       text.nonEmpty && !hasDigit(text) && text == notANumber
 
   private def unseparated(text: String): String =
-    val Separators(decimal, group) = rules.read.getOrElse(Separators.Plain)
-    val signs = Vector(decimal -> ".", group -> "", "," -> "").filter((sign, _) => sign.nonEmpty)
+    val own = rules.read.getOrElse(Separators.Plain)
+    val signs =
+      Vector(own.decimal -> ".", own.group -> "", "," -> "").filter((sign, _) => sign.nonEmpty)
     rules.digits
       .read(text)
       .codePoints

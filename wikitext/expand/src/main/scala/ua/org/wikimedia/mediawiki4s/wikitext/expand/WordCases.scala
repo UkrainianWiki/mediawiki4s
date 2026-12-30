@@ -45,12 +45,15 @@ private[expand] object WordCases:
   /** What stands for the pattern of a case that is another name of one. */
   private val SameAs = "="
 
+  /** The case, a pattern and what stands for what it finds. */
+  private val TextsOfRule = 3
+
   /** Reads what [[RulesTable]] has, three texts for each rule: the case, a pattern and what stands
     * for what it finds.
     */
   def read(texts: Vector[String], isCode: Boolean): WordCases =
     val lines = texts
-      .grouped(3)
+      .grouped(TextsOfRule)
       .toVector
       .collect:
         case Vector(name, pattern, to) => (name, pattern, to)

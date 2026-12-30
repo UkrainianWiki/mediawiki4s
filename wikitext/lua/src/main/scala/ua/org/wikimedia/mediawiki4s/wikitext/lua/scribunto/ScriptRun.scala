@@ -6,11 +6,10 @@ import java.util.HexFormat
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNaming
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{LuaError, LuaString, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Chunk, Machine, Meter}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaExtension, LuaLimits}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LanguageNaming, LuaExtension, LuaLimits}
 
 import ScriptRun.*
 

@@ -11,12 +11,12 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.LanguageTable
 import LanguageNaming.*
 
 /** What MediaWiki calls languages: in themselves, in English and in Ukrainian by files of this
-  * module, in others by `others`. When those do not know a language, `java` is asked for one name
+  * module, in others by `others`. When those do not know a language, `ofJava` is asked for one name
   * in it, and what that lacks too is a [[Kind.NoLanguageNames]].
   */
 private[wikitext] final class LanguageNaming private[lua] (
     others: LanguageNames,
-    java: Option[JavaNames]
+    ofJava: Option[JavaNames]
 ):
 
   /** One by the names that a caller gives. Java is not asked then, for a name that they lack
@@ -53,7 +53,7 @@ private[wikitext] final class LanguageNaming private[lua] (
   private def nameOf(code: String, language: String): Option[String] =
     known(language) match
       case Some(names) => names.get(code)
-      case None        => java.flatMap(_.in(code, language)).orElse(missing(language))
+      case None        => ofJava.flatMap(_.in(code, language)).orElse(missing(language))
 
   /** All that `language` itself has. */
   private def names(language: String): Map[String, String] =
@@ -71,8 +71,8 @@ private[wikitext] final class LanguageNaming private[lua] (
 private[wikitext] object LanguageNaming:
 
   /** One for who gives no names. */
-  def withoutNames(java: JavaNames): LanguageNaming =
-    LanguageNaming(LanguageNames.None, Some(java))
+  def withoutNames(ofJava: JavaNames): LanguageNaming =
+    LanguageNaming(LanguageNames.None, Some(ofJava))
 
   /** `language`, and those whose texts stand in for its own. */
   private def chain(language: String): Iterator[String] =

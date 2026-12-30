@@ -4,8 +4,8 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.{Calls, Library, OnPage, Stopped}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNaming
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.{Calls, Library, OnPage, Stopped}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.*
 

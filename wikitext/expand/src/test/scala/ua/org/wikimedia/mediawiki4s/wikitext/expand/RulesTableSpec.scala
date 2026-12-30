@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -82,8 +85,8 @@ class RulesTableSpec extends AnyFlatSpec with Matchers:
 
   it should "be of the size that a jar may grow by" in {
     val in = RulesTable.getClass.getResourceAsStream("languages/rules.tsv")
-    val out = java.io.ByteArrayOutputStream()
-    val packed = java.util.zip.GZIPOutputStream(out)
+    val out = ByteArrayOutputStream()
+    val packed = GZIPOutputStream(out)
     try in.transferTo(packed)
     finally
       in.close()

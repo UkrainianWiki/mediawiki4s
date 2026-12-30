@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import java.time.{Month, ZonedDateTime}
 import java.time.format.DateTimeFormatter
 import java.time.temporal.IsoFields
+import java.time.{Month, ZonedDateTime}
 import java.util.Locale
 
 /** The names of months and days in a language: a month by its number from 1, a day by its number
