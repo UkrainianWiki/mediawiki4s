@@ -74,7 +74,43 @@ object TokenSuite:
       ,
       tags = expected.elements
         .filter(isExtension(text, _, syntax))
-        .map(it => Tag(tagName(text, it), content(text, it)))
+        .map(it => Tag(tagName(text, it), content(text, it))),
+      tables = expected.elements
+        .filter(it => isOfTable(it) && (nameOf(text, it) != "tr" || hasCell(expected, it)))
+        .map(tablePart(text, _))
+    )
+
+  // Tables
+
+  private def isOfTable(it: Element): Boolean = isTag(it) && markup(it).exists(TableMarks)
+
+  private val TableMarks = Set("{|", "|-", "|", "||", "!", "!!")
+
+  /** The element that a mark of a table stands for: `||` in a line of `!` is a header's. */
+  private def nameOf(text: String, it: Element): String = markup(it) match
+    case Some("{|") => "table"
+    case Some("|-") => "tr"
+    case _          =>
+      val line = text.substring(text.lastIndexOf('\n', it.start - 1) + 1, it.start + 1)
+      if line.trim.startsWith("!") then "th" else "td"
+
+  /** MediaWiki makes no row of a `|-` without cells, and neither does the parser. */
+  private def hasCell(all: TokenText, row: Element): Boolean = all.elements.exists: it =>
+    isOfTable(it) && nameOf(
+      all.text,
+      it
+    ) != "tr" && it.start > row.start && it.start < row.contentEnd
+
+  private def tablePart(text: String, it: Element): TablePart =
+    val name = nameOf(text, it)
+    val from = it.start + markup(it).fold(0)(_.length)
+    val opened = it.marks.find(_.token.name == "TagCloseOpen")
+    TablePart(
+      name,
+      opened.fold("")(mark => text.substring(from, mark.start).trim),
+      Option.when(name != "table" && name != "tr")(
+        text.substring(opened.fold(from)(_.end), it.contentEnd).trim
+      )
     )
 
   /** What stands before the first mark of an element and what after it. */
@@ -125,6 +161,7 @@ object TokenSuite:
       case "TagOpenOpen"                          =>
         markup(it) match
           case Some(quotes) if quotes.startsWith("''") => Some(Inline)
+          case Some(mark) if TableMarks(mark)          => None
           case Some(_)                                 => Some(Blocks)
           case None                                    =>
             // The names and values of attributes are read from the second stage on.

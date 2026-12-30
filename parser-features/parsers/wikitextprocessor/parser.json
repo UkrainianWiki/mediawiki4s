@@ -34,6 +34,12 @@
       "note": "it takes out tags and links, but on a page that we tried the marks of bold text, headings and tables stayed"
     },
     {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L540-L546",
+      "note": "nodes of the tree; merged cells are left to the caller"
+    },
+    {
       "row": "change, add, remove a template's value",
       "answer": "partly",
       "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246",
