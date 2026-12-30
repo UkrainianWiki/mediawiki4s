@@ -131,7 +131,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
   Each title costs one of the page's expensive questions, once, as there.
-- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), categories and protection of a page and `mw.site.stats`. A special page exists when the wiki lists its
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), the categories of a page, what protects it from another page (`cascadingProtection`) and `mw.site.stats.pagesInCategory` and `pagesInNamespace`. Its own protections (`protectionLevels`) are those of `PageSource.protections`, and the numbers of `mw.site.stats` those of
+  `PageSource.numbers`, asked for when a module first reads one. A special page exists when the wiki lists its
   name (`ExpansionSite.specialPages`); whether another does is the problem `SpecialPage`. The address of a page by a prefix that `ExpansionSite.interwiki` lacks is the problem `OtherWiki`.
 - **What a module asks of a file** (`mw.title.new('File:…').file`) is what `PageSource.files` tells: `exists`, `width`, `height`, `mimeType`, `size` and
   `length`. When that does not know the file, `filesExist` is asked: a file that is missing by either is missing. Any other is the problem

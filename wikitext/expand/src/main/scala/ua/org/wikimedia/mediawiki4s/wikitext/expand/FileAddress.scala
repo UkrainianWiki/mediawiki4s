@@ -25,7 +25,7 @@ private[expand] object FileAddress:
     val run = call.run
     val rules = run.site.files.getOrElse(throw Unsupported(Kind.NoFunction(Id)))
     val isBefore = call(1) == Nowiki
-    val size = Size.read(call(if isBefore then 2 else 1), run.site.syntax)
+    val size = Size.read(call(if isBefore then Second else 1), run.site.syntax)
     val found = for
       title <- fileOf(call.first, run.titles)
       facts <- run.pages.fileOfAddress(title)
@@ -33,10 +33,13 @@ private[expand] object FileAddress:
       val url = urlOf(facts, size, rules)
         .getOrElse(throw Unsupported(Kind.NoFile(nameOf(title))))
       val whole = if isOfServer(url) then run.site.general.server + url else url
-      if isBefore || call(2) == Nowiki then run.escaped(whole) else whole
+      if isBefore || call(Second) == Nowiki then run.escaped(whole) else whole
     found.getOrElse("")
 
   private val Nowiki = "nowiki"
+
+  /** The number of the argument after the first one that may be a size. */
+  private val Second = 2
 
   /** Whether `url` is one on the wiki's own server, which it does not name. */
   private def isOfServer(url: String): Boolean = url.startsWith("/") && !url.startsWith("//")

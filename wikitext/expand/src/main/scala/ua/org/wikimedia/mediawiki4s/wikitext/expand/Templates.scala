@@ -43,6 +43,8 @@ private[expand] final class Templates(
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
   private val sizes = mutable.Map.empty[PageTitle, Long]
+  private val made = mutable.Map.empty[PageTitle, Option[LastRevision]]
+  private val guarded = mutable.Map.empty[PageTitle, Vector[OwnProtection]]
   private val ids = mutable.Map.empty[PageTitle, PageId]
   private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
@@ -58,6 +60,7 @@ private[expand] final class Templates(
   private val entities = mutable.Set.empty[EntityUse]
   // scalafix:off DisableSyntax.var
   private var readsItself = false
+  private var counted: Option[Option[WikiNumbers]] = None
 
   /** The files that the page asks about by itself, until the first of them is needed. */
   private var expected = Vector.empty[FileName]
@@ -75,7 +78,9 @@ private[expand] final class Templates(
       missingTables.toSet,
       readsItself,
       entities.toSet,
-      sizes.keySet.toSet
+      sizes.keySet.toSet ++ made.keySet,
+      guarded.keySet.toSet,
+      counted.isDefined
     )
 
   /** Keeps that the page took this of Wikidata. */
@@ -175,7 +180,7 @@ private[expand] final class Templates(
   /** Whether nothing is asked any more for the newest revision of `title`. */
   def isRead(title: Title): Boolean =
     val name = titles.pageTitle(title)
-    answers.contains(name) || sizes.contains(name)
+    answers.contains(name) || sizes.contains(name) || made.contains(name)
 
   /** The bytes of the newest text of `title`, 0 when there is no such page. */
   def size(title: Title): Long =
@@ -198,6 +203,37 @@ private[expand] final class Templates(
       case Some(PageAnswer.Found(_, Some(id))) => Some(id)
       case Some(PageAnswer.Missing)            => None
       case _                                   => notKnownTo(name)
+
+  /** When the newest revision of `title` was saved and by whom, `None` when there is no such page.
+    */
+  def lastRevision(title: Title): Option[LastRevision] =
+    val name = titles.pageTitle(title)
+    made.getOrElseUpdate(
+      name,
+      if title.ns.value < Namespace.Main.value || known(title).contains(false) then None
+      else
+        source
+          .revisions(Vector(name))
+          .get(name)
+          .orElse(if ask(title) then notKnownTo(name) else None)
+    )
+
+  /** Whether [[protections]] of `title` are known. */
+  def isProtectionRead(title: Title): Boolean = guarded.contains(titles.pageTitle(title))
+
+  /** The protections of `title`, which may be no page that is there. */
+  def protections(title: Title): Vector[OwnProtection] =
+    val name = titles.pageTitle(title)
+    guarded.getOrElseUpdate(
+      name,
+      source.protections(Vector(name)).getOrElse(name, notKnownTo(name))
+    )
+
+  /** What the wiki counts; asked for once. */
+  def numbers: Option[WikiNumbers] =
+    val told = counted.getOrElse(source.numbers)
+    counted = Some(told)
+    told
 
   /** What `{{title}}` puts in, a page called `name` (`Parser::getTemplateDom`). */
   def template(title: Title, name: PageTitle): Reached =

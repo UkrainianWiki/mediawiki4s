@@ -114,6 +114,25 @@ object SiteInfo:
     *   an entry without it fails to decode. `name`, `version` and `url` are sent only when the
     *   extension declares them.
     */
+  /** What a wiki counts.
+    *
+    * @param articles
+    *   the pages that the wiki counts as articles
+    * @param inGroups
+    *   the members of each group of accounts, by its name; a group that every account or every
+    *   reader is in by itself (`user`, `autoconfirmed`) may be left out
+    */
+  final case class Numbers(
+      pages: Long,
+      articles: Long,
+      edits: Long,
+      files: Long,
+      users: Long,
+      activeUsers: Long,
+      admins: Long,
+      inGroups: Map[String, Long]
+  )
+
   final case class Extension(
       name: Option[String],
       `type`: String,

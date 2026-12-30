@@ -117,6 +117,9 @@ private[expand] object Functions:
         PageFacts.ById,
         FileAddress.ById,
         FormattedDates.ById,
+        Protection.ById,
+        RevisionFacts.ById,
+        NumberFunctions.ById,
         Silent.ById
       )
         .reduce(_ ++ _)
@@ -136,7 +139,8 @@ private[expand] object Variables:
 
   private val ById: Map[String, Run => String] =
     PageNames.Variables ++ Texts.Variables ++ Urls.Variables ++ Clock.Variables ++
-      Times.Variables ++ PageFacts.Variables ++ Silent.Variables
+      Times.Variables ++ PageFacts.Variables ++ RevisionFacts.Variables ++
+      NumberFunctions.Variables ++ Silent.Variables
 
   def text(id: String, run: Run): String =
     ById.get(id) match

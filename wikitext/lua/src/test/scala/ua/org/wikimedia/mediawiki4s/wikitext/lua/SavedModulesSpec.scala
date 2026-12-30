@@ -5,13 +5,13 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, Compared}
 
-/** What `scripts/wikitext-truth.sh save-modules` saved, and the pages about titles and styles of
-  * templates, which have files of their own and the same wiki.
+/** What `scripts/wikitext-truth.sh save-modules` saved, and the pages about titles, styles of
+  * templates, protections and the wiki's numbers, which have files of their own and the same wiki.
   */
 object SavedModules:
 
   lazy val answers: Answers =
-    val ofFiles = Vector("titles", "template-styles").map: file =>
+    val ofFiles = Vector("titles", "template-styles", "facts").map: file =>
       Answers.savedIn(s"/modules/$file.jsonl")
     val others = Answers.savedIn("/modules/mediawiki-1.47.jsonl")
     others.copy(pages = others.pages ++ ofFiles.flatMap(_.pages))

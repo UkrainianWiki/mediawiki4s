@@ -33,7 +33,7 @@ SiteLibrary	interwikiMap (unknown filter 1)	the addresses of other wikis are not
 SiteLibrary	interwikiMap (unknown filter 2)	the addresses of other wikis are not here: a module that asks for them is a problem
 TitleLibrary	title.new with nonexistent pageid	a page asked for by its number, which no source is asked for: a problem
 TitleLibrary	title.new with existing pageid	a page asked for by its number, which no source is asked for: a problem
-TitleLibrary	.protectionLevels	only the wiki can tell it, which is a problem
+TitleLibrary	.protectionLevels	the test gives pages that are not there protections from edits and moves, which a wiki does not have; `modules/facts.jsonl` has the real ones
 TitleLibrary	.cascadingProtection	only the wiki can tell it, which is a problem
 TitleLibrary	Title.categories	only the wiki can tell it, which is a problem
 TitleLibrary	Title.visibleCategories	only the wiki can tell it, which is a problem

@@ -1,10 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.Instant
+
 import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 
 /** What a [[PageSource]] knows about a page. */
@@ -67,6 +70,27 @@ trait PageSource:
   def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
     pages(titles).view.mapValues(_.size).toMap
 
+  /** The protections of each of `titles`, a page that is not there too, for
+    * `{{PROTECTIONLEVEL:…}}`, `{{PROTECTIONEXPIRY:…}}` and modules
+    * (`mw.title.new(…).protectionLevels`): its own, not those that it has from a page that is
+    * protected with all that it shows. A page without one has an empty list; one the source does
+    * not know about is left out, and so is every one unless a source says otherwise.
+    */
+  def protections(@unused titles: Vector[PageTitle]): Map[PageTitle, Vector[OwnProtection]] =
+    Map.empty
+
+  /** The newest revisions of those of `titles` that are there, for `{{REVISIONUSER:…}}` and its
+    * like. One the source does not know about is left out, and so is every one unless a source says
+    * otherwise.
+    */
+  def revisions(@unused titles: Vector[PageTitle]): Map[PageTitle, LastRevision] = Map.empty
+
+  /** What the wiki counts, for `{{NUMBEROFARTICLES}}` and its like and for modules
+    * (`mw.site.stats`). It is asked for once a page, and only by a page that needs it; `None`, when
+    * the source does not know it, unless a source says otherwise.
+    */
+  def numbers: Option[WikiNumbers] = None
+
   /** What each of `titles`, the pages that a page has links to, is. One the source does not know
     * about is left out, and so is every one unless a source says otherwise.
     */
@@ -102,6 +126,21 @@ trait PageSource:
     * otherwise.
     */
   def timelines(@unused asked: Vector[TimelineAsked]): Map[String, TimelineFile] = Map.empty
+
+/** A protection of a page.
+  *
+  * @param action
+  *   what it is of, by MediaWiki's name: `edit`, `move`, `upload`, or `create` for a page that is
+  *   not there
+  * @param level
+  *   who may still do it, by MediaWiki's name: `sysop`, `autoconfirmed`
+  * @param expiry
+  *   `None` for one without an end
+  */
+final case class OwnProtection(action: String, level: String, expiry: Option[Instant])
+
+/** When a revision was saved, and by whom, `None` when that is hidden. */
+final case class LastRevision(at: Instant, user: Option[UserTarget.Actor])
 
 /** What a [[PageSource]] knows about a message. */
 enum MessageAnswer:

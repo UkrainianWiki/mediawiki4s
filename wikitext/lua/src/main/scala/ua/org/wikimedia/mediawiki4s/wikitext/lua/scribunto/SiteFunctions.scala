@@ -2,14 +2,14 @@ package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported, WikiNumbers}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, LuaTable}
 
 import SiteFunctions.*
 
 /** What `mw.site` asks of the host (`SiteLibrary.php`): what the wiki is called and its namespaces.
-  * What a wiki counts in its database is not here.
+  * The pages of a category or a namespace are not counted here.
   */
 private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
 
@@ -25,9 +25,31 @@ private[lua] final class SiteFunctions(page: ScriptPage, exchange: Exchange):
         titles.namespace(Utf8.repaired(name)).fold[Value](Bool.False)(space => Num(space.value))
       )
     ),
-    "loadStats" -> notHere("mw.site.stats"),
+    "loadStats" -> (_ =>
+      Array(
+        table(
+          "pages" -> Num(numbers.pages.toDouble),
+          "articles" -> Num(numbers.articles.toDouble),
+          "files" -> Num(numbers.files.toDouble),
+          "edits" -> Num(numbers.edits.toDouble),
+          "users" -> Num(numbers.users.toDouble),
+          "activeUsers" -> Num(numbers.activeUsers.toDouble),
+          "admins" -> Num(numbers.admins.toDouble)
+        )
+      )
+    ),
+    "usersInGroup" -> (call =>
+      val group = Utf8.repaired(exchange.string("usersInGroup", call, 1))
+      Array(Num(numbers.inGroup(group).toDouble))
+    ),
+    "pagesInCategory" -> notHere("mw.site.stats.pagesInCategory"),
+    "pagesInNamespace" -> notHere("mw.site.stats.pagesInNamespace"),
     "interwikiMap" -> interwikiMap
   )
+
+  /** What the wiki counts, which is asked for only by a module that reads it. */
+  private def numbers: WikiNumbers =
+    page.numbers.getOrElse(throw Unsupported(Kind.NoLuaFunction("mw.site.stats")))
 
   private def interwikiMap(call: Arguments): Array[Value] =
     val isWanted: SiteInfo.Interwiki => Boolean = call(1) match

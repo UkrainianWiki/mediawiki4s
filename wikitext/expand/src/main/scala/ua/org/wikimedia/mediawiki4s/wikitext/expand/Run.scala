@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import java.time.Instant
+import java.time.{Instant, ZoneOffset}
 
 import scala.collection.mutable
 
@@ -65,12 +65,17 @@ private[expand] final class Run(
     * or made into HTML.
     */
   lazy val size: Long = state match
-    case Some(PageState.Saved(_, size, _)) => size.getOrElse(Escaping.bytes(text))
-    case _                                 =>
+    case Some(saved: PageState.Saved) => saved.size.getOrElse(Escaping.bytes(text))
+    case _                            =>
       if purpose == Purpose.Html then Escaping.bytes(text) else 0L
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)
+
+  /** How far the wiki's clocks are from UTC now. MediaWiki has only that for the time at which a
+    * page was saved, also in the other half of the year.
+    */
+  def presentOffset: ZoneOffset = site.zone.getRules.getOffset(at)
 
   /** What runs the modules that the page calls. */
   def scripts: Scripts =

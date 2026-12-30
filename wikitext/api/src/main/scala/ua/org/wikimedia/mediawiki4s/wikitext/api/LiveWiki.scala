@@ -9,7 +9,8 @@ import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
+import ua.org.wikimedia.mediawiki4s.model.Protection
+import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoParams, QueryParams}
 import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Links, Revisions, Templates}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
@@ -118,6 +119,12 @@ final class LiveWiki private (
     )
 
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
+  private val guarded = Kept[PageTitle, Vector[OwnProtection]](clock)(protectionsOf)
+
+  /** What the wiki counts, on a shelf for one. */
+  private val counted =
+    val shelf = Kept.Shelf[WikiNumbers](1, _ => NumbersKeptFor)
+    Kept.onShelves[Unit, WikiNumbers](clock, _ => shelf)(_ => Map(() -> countedNow))
 
   val source: PageSource = new PageSource:
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
@@ -132,6 +139,15 @@ final class LiveWiki private (
     override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
       val told = answers(texts.here(titles)).view.mapValues(_.size).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.size)
+    override def protections(
+        titles: Vector[PageTitle]
+    ): Map[PageTitle, Vector[OwnProtection]] = guarded(titles)
+    override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
+      for
+        case (title, Some(page)) <- texts(titles)
+        made <- page.made
+      yield title -> made
+    override def numbers: Option[WikiNumbers] = counted(Vector(())).get(())
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
     override def linkedFrom(
@@ -230,6 +246,48 @@ final class LiveWiki private (
     yield title -> state
     found.toMap
 
+  /** With what the pages are. Of a page that is not there the query tells nothing more, so whether
+    * it is protected from being made is asked by itself.
+    */
+  private def protectionsOf(titles: Vector[PageTitle]): Map[PageTitle, Vector[OwnProtection]] =
+    val found = for
+      batch <- wiki.query.titles(titles).prop(Info(Info.default ++ Info.protection)).batches.all
+      known = batch.pages.collect { case PageResult.Found(_, _, title, page, _) =>
+        title -> page.info.protection.flatMap(ownOf)
+      }.toMap
+      missing = batch.pages.collect { case PageResult.Missing(Some(title), _) => title }.toVector
+      _ = states.keep(missing.map(_ -> State(LinkedPage.Missing, None, 0L)).toMap)
+      all = known ++ (if missing.isEmpty then Map.empty else protectionsOfMissing(missing))
+      title <- titles
+      own <- all.get(batch.titles.resolve(title))
+    yield title -> own
+    found.toMap
+
+  private def protectionsOfMissing(
+      titles: Vector[PageTitle]
+  ): Map[PageTitle, Vector[OwnProtection]] =
+    val asked = QueryParams().titles(titles*).prop("info").toParams ++
+      InfoParams().prop(InfoParams.Prop.Protection).toParams
+    val pages = wiki.request(QueryParams.meta.request(asked)).body("query")("pages").arr
+    pages
+      .map: page =>
+        val all = page("protection").arr.map(upickle.default.read[Protection](_))
+        PageTitle(page("title").str) -> all.toVector.flatMap(ownOf)
+      .toMap
+
+  private def countedNow: WikiNumbers =
+    val now = wiki.site.numbers
+    WikiNumbers(
+      pages = now.pages,
+      articles = now.articles,
+      edits = now.edits,
+      files = now.files,
+      users = now.users,
+      activeUsers = now.activeUsers,
+      admins = now.admins,
+      inGroups = now.inGroups
+    )
+
   private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =
     val found = for
       batch <- wiki.query.titles(names).prop(ImageInfo.facts()).batches.all
@@ -249,6 +307,9 @@ object LiveWiki:
     * was told of properties is for [[LiveEntities.PropertiesKeptFor]].
     */
   val KeptFor: Duration = Duration.ofMinutes(5)
+
+  /** How long what a wiki counts is used again. */
+  val NumbersKeptFor: Duration = Duration.ofHours(1)
 
   /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`),
     * `wikidata` the items; give its `WikiConfig` no `maxLag`, which there also tells how far the
@@ -303,7 +364,8 @@ object LiveWiki:
 
   private val Data = "Data"
   private val MainSlot = "main"
-  private val TextFields = Revisions.ids ++ Revisions.slots
+  private val TextFields =
+    Revisions.ids ++ Revisions.slots ++ Revisions.timestamp ++ Revisions.user
 
   /** What a page is to a link, its number when it is there, and the bytes of its text. */
   final private case class State(shown: LinkedPage, id: Option[PageId], size: Long)
@@ -322,6 +384,17 @@ object LiveWiki:
       case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None, 0L)
       case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None, 0L)
     }.toMap
+
+  /** `None` for one that the page has from another, which is protected with all that it shows. */
+  private def ownOf(one: Protection): Option[OwnProtection] =
+    Option.when(one.source.isEmpty):
+      OwnProtection(
+        one.`type`,
+        one.level,
+        Option.when(one.expiry != Endless)(Instant.parse(one.expiry))
+      )
+
+  private val Endless = "infinity"
 
   /** What `generator` gives of `pages`. */
   final private class OfPages(generator: GeneratorModule, pages: Vector[PageTitle])
@@ -362,7 +435,8 @@ object LiveWiki:
       slot <- revision.slots.get(MainSlot)
       text <- slot.content
       model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
-    yield SavedPage(id, revision.revid, title, model, text)
+      made = LastRevision(revision.timestamp, revision.user)
+    yield SavedPage(id, revision.revid, title, model, text, made = Some(made))
 
   private def answers(pages: Map[PageTitle, Option[SavedPage]]): Map[PageTitle, PageAnswer] =
     pages.view

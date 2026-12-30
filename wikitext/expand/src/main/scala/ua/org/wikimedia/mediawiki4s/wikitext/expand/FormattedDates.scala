@@ -19,7 +19,9 @@ private[expand] object FormattedDates:
     val all: Vector[String] = names.zip(short).flatMap((name, short) => Vector(name, short))
 
     private val numbers =
-      all.zipWithIndex.map((name, index) => lower(name) -> (index / 2 + 1)).toMap
+      Vector(names, short).transpose.zipWithIndex
+        .flatMap((both, index) => both.map(name => lower(name) -> (index + 1)))
+        .toMap
 
     /** The number of the month called `name`. Of two called so it is the later one. */
     def numberOf(name: String): Option[Int] = numbers.get(lower(name))
@@ -134,18 +136,24 @@ private[expand] object FormattedDates:
       months
         .numberOf(month)
         .map: found =>
-          Date(day, padded(number(day), 2), padded(found, 2), year, year.map(isoYear))
+          Date(
+            day,
+            padded(number(day), DayDigits),
+            padded(found, DayDigits),
+            year,
+            year.map(isoYear)
+          )
 
     private def dayMonth(at: Int): Iterator[(String, String, Int)] =
       for
-        (day, after) <- digits(at, 2)
+        (day, after) <- digits(at, DayDigits)
         (month, end) <- gap(after).flatMap(month)
       yield (day, month, end)
 
     private def monthDay(at: Int): Iterator[(String, String, Int)] =
       for
         (month, after) <- month(at)
-        (day, end) <- gap(after).flatMap(digits(_, 2))
+        (day, end) <- gap(after).flatMap(digits(_, DayDigits))
       yield (day, month, end)
 
     /** One to `most` digits, as many as there are first. */
@@ -193,6 +201,9 @@ private[expand] object FormattedDates:
 
   private val Era = "BC"
   private val YearDigits = 4
+
+  /** The most digits of a day, and those that ISO 8601 has for a day and a month. */
+  private val DayDigits = 2
   private val IsoDate = """(-?\p{Nd}{4})-(\p{Nd}{2})-(\p{Nd}{2})""".r
 
   private def padded(number: Long, digits: Int): String =

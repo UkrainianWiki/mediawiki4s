@@ -83,6 +83,12 @@ object Answers:
   lazy val savedDateForms: Answers = savedIn("/expansions/date-forms.jsonl")
   lazy val savedDateFormsInEnglish: Answers = savedIn("/expansions/date-forms-en.jsonl")
 
+  /** Of a Ukrainian wiki: what pages tell of protections, of revisions and of the wiki's numbers.
+    */
+  lazy val savedProtections: Answers = savedIn("/expansions/protection.jsonl")
+  lazy val savedRevisions: Answers = savedIn("/expansions/revisions.jsonl")
+  lazy val savedNumbers: Answers = savedIn("/expansions/numbers-of-wiki.jsonl")
+
   /** Of a Ukrainian wiki: pages with the addresses of files. */
   lazy val savedFileAddresses: Answers = savedIn("/expansions/file-paths.jsonl")
 

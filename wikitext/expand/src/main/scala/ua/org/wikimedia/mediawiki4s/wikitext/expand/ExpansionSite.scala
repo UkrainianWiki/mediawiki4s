@@ -2,14 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.ZoneId
 
-import ua.org.wikimedia.mediawiki4s.title.{
-  FileRules,
-  Namespace,
-  SiteInfo,
-  SpecialPages,
-  Title,
-  TitleText
-}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** What an expansion needs to know about the wiki.

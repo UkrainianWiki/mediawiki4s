@@ -51,8 +51,12 @@ final case class Tag(
   * @param entities
   *   what the page took of Wikidata
   * @param sized
-  *   the pages whose sizes the page tells and that are not among `pages`, whether they are there or
-  *   not: MediaWiki counts them among its templates
+  *   the pages of which the page tells the size, or when and by whom they were saved, and that are
+  *   not among `pages`, whether they are there or not: MediaWiki counts them among its templates
+  * @param guarded
+  *   the pages whose protection the page asked for, whether they are there or not
+  * @param readsNumbers
+  *   whether the page asked for what the wiki counts
   */
 final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
@@ -64,7 +68,9 @@ final case class Used(
     missingTables: Set[TitleText],
     readsItself: Boolean,
     entities: Set[EntityUse],
-    sized: Set[PageTitle]
+    sized: Set[PageTitle],
+    guarded: Set[PageTitle],
+    readsNumbers: Boolean
 )
 
 /** What a page took of an item or a property of Wikidata, as Wikibase records it.

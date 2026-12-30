@@ -153,6 +153,35 @@ object SiteInfo:
       requiredStr(ujson.Obj(query("general").obj), "lang")
     )
 
+  /** What the wiki counts (`siprop=statistics|usergroups`), as its database has it now or had it
+    * some hours ago. A number that the answer lacks fails the call.
+    */
+  def numbers(): ApiCall[title.SiteInfo.Numbers] =
+    val params = SiteInfoParams()
+      .prop(SiteInfoParams.Prop.Statistics, SiteInfoParams.Prop.Usergroups)
+      .numberingroup()
+    ApiCall(ApiRequest("query", ("meta" -> Single("siteinfo")) +: params.toParams)) { response =>
+      readNumbers(ujson.Obj(response.body("query").obj))
+    }
+
+  private[mediawiki4s] def readNumbers(query: ujson.Obj): title.SiteInfo.Numbers =
+    val counted = query("statistics").obj
+    def number(key: String): Long =
+      long(counted, key)
+        .getOrElse(throw IllegalArgumentException(s"siteinfo statistics: '$key' is missing"))
+    title.SiteInfo.Numbers(
+      pages = number("pages"),
+      articles = number("articles"),
+      edits = number("edits"),
+      files = number("images"),
+      users = number("users"),
+      activeUsers = number("activeusers"),
+      admins = number("admins"),
+      inGroups = arraySection(query, "usergroups") { (i, group) =>
+        entry("usergroups", s"#$i")(group("name").str -> long(group.obj, "number"))
+      }.collect { case (name, Some(number)) => name -> number }.toMap
+    )
+
   private val MagicLinks = Set("ISBN", "PMID", "RFC")
 
   private type MagicWords = Map[String, Vector[MarkupWords.Word]]

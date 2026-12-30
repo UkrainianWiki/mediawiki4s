@@ -182,6 +182,13 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   def file(title: Title): Option[FileFacts] =
     run.pages.file(title.copy(ns = Namespace.Media, fragment = None))
 
+  /** The levels of protection of `title` for each action; `None` when the page may ask no more. */
+  def protections(title: Title): Option[Vector[(String, Vector[String])]] =
+    Protection.of(run, title).map(_.all)
+
+  /** What the wiki counts, `None` when the source does not know it. */
+  def numbers: Option[WikiNumbers] = run.pages.numbers
+
   /** The number of the page `title`, which is there. */
   def id(title: Title): Long = run.pages.id(title).value
 
