@@ -507,7 +507,8 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         f"Every tag, parser function, variable and behaviour switch that {about['wikis']} of "
         "Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give "
         "what MediaWiki gives, for made-up cases and for the pages that the tests of our modules "
-        "have.",
+        "have. The first tables set them beside MediaWiki itself and other parsers of "
+        "wikitext.",
         "## At a glance",
         overview.HOW_TO_READ,
         *glance,

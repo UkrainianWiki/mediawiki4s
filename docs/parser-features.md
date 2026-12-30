@@ -2,15 +2,15 @@
 
 Written by `parser-features/make.py`: change what it reads, not this page ([how](../parser-features/README.md)). Every figure is in [parser-features.json](parser-features.json).
 
-Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give what MediaWiki gives, for made-up cases and for the pages that the tests of our modules have.
+Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give what MediaWiki gives, for made-up cases and for the pages that the tests of our modules have. The first tables set them beside MediaWiki itself and other parsers of wikitext.
 
 ## At a glance
 
-- A linked **yes**, **partly** or **no** is what we ran: every name and probe of the row was right, some were, or none. The link leads to them.
-- **says yes** and **says no** were not run: the parser's own documentation or source says so, at the link. A note below the table tells where that is less than it looks.
-- **not its aim** is what the parser says it leaves to others. **unknown** means that nobody ran it and that we found no word of it. It does not mean "no".
-- **Classic** and **Parsoid** are MediaWiki's two parsers. Classic is the judge, so its "yes" is so by definition; Parsoid is compared by what a reader sees.
-- **Ours** has an advantage: the names, cases and probes were chosen by those who write it. A "yes" stands for a few cases, not for every page.
+- **The columns:** Classic and Parsoid are MediaWiki's own two parsers, Ours the modules of this repository, the rest [four others](#what-the-other-parsers-were-told). Classic is the judge, so its "yes" is so by definition; Parsoid is compared by what a reader sees.
+- **yes**, **partly**, **no**: we ran it. Every name and probe of the row was right, some were, or none. **"Partly" may be nearly all or very little**: [the sums in percent](#cases-right-by-area) tell which.
+- **says yes**, **says no**: nobody ran it here. The parser's own documentation or source says so, at the link. A note below the table tells where that is less than it looks.
+- **not its aim** is what the parser leaves to others. **unknown**: what the row stands for was not run, and we found no word of it. It does not mean "no".
+- **Ours has an advantage:** the names, cases and probes (small pages made for this table) were chosen by those who write it. A "yes" stands for a few cases, not for every page.
 
 <details>
 <summary><b>Output</b>: Classic yes 2, says yes 2; Parsoid yes 2, says yes 1, unknown 1; Ours yes 3, says no 1; Bliki yes 2, says yes 2; Sweble yes 2, says yes 2; wikiparser-node yes 2, says yes 2; wikitextprocessor yes 1, says yes 2, no 1</summary>
