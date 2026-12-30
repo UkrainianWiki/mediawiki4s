@@ -44,6 +44,13 @@ class HostileTextSpec extends AnyFlatSpec with Matchers:
     "classes" -> (s"<p class=\"${"a " * 1_000_000}\">b</p>"),
     "elements with classes" -> ("<b class=\"a b c d e f\">a</b>" * Many),
     "empty cells" -> ("<table><tr>" + "<td></td>" * Many + "<td>a</td></tr></table>"),
+    "wide cells" -> ("<table>" + "<tr><td colspan=\"1000\">a</td><td>b</td></tr>" * 20_000),
+    "high and wide cells" -> ("<table><tr><td colspan=\"1000\" rowspan=\"65534\">a</td></tr>" +
+      "<tr><td>b</td></tr>" * Many),
+    "high cells" -> ("<table>" + "<tr><td rowspan=\"65534\">a</td></tr>" * 20_000),
+    "powers" -> ("<sup>1" * Many),
+    "powers beside each other" -> ("<sup>1</sup>" * Many),
+    "readings" -> ("<ruby><rt>a" * 10_000),
     "styles" -> ("<i style=\"display: " + " " * 1_000_000 + "none\">a</i>"),
     "preformatted" -> ("<pre>" + "a\n\n\n   " * Many + "</pre>")
   )
@@ -61,5 +68,5 @@ class HostileTextSpec extends AnyFlatSpec with Matchers:
       for (of, one) <- rules do
         withClue(s"$of: "):
           val text = Soon.within(Most)(TextWriter.written(tree, one))
-          text.text.length should be <= (html.length * MostGrowth)
+          text.text.length should be <= (html.length * MostGrowth + TableGrid.MostCovered)
     }

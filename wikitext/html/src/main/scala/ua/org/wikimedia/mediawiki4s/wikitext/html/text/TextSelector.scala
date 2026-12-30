@@ -11,6 +11,14 @@ private[text] enum TextSelector:
   case OfId(id: String)
   case OfTagWithClass(tag: String, name: String)
 
+  /** As [[TextSelector.read]] takes it. */
+  override def toString: String = this match
+    case OfTag(tag)                => TextSelector.escaped(tag)
+    case OfClass(name)             => s".${TextSelector.escaped(name)}"
+    case OfId(id)                  => s"#${TextSelector.escaped(id)}"
+    case OfTagWithClass(tag, name) =>
+      s"${TextSelector.escaped(tag)}.${TextSelector.escaped(name)}"
+
 private[text] object TextSelector:
 
   /** A character after a stroke is itself, as in CSS. */
@@ -32,6 +40,9 @@ private[text] object TextSelector:
       )
 
   private def tagOf(name: String): String = plain(name).toLowerCase
+
+  private def escaped(name: String): String =
+    name.replaceAll("""[^\p{L}\p{N}_-]""", """\\$0""")
 
   private def plain(name: String): String = name.replaceAll("""\\(.)""", "$1")
 
@@ -61,9 +72,12 @@ private[text] object Selectors:
 
   private val Blanks = Pattern.compile("[ \\t\\n\\f\\r]+")
 
-  def classesOf(element: Element): Iterator[String] =
+  def classesOf(element: Element): Iterator[String] = wordsOf(element, "class")
+
+  /** The words of the attribute `name`. */
+  def wordsOf(element: Element, name: String): Iterator[String] =
     PlainTree
-      .attribute(element, "class")
+      .attribute(element, name)
       .iterator
       .flatMap(Blanks.split(_))
       .filter(_.nonEmpty)

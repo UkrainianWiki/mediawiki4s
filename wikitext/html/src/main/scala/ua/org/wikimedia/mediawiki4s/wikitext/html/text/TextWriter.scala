@@ -20,8 +20,12 @@ private[text] trait TextForm:
   def closed(element: Element): Unit
   def read(text: String): Unit
 
-  /** `element` stands here and is not read. */
-  def leftOut(element: Element): Unit = ()
+  /** `element` stands here and is not read.
+    *
+    * @param isShown
+    *   whether a reader of the page sees it
+    */
+  def leftOut(element: Element, isShown: Boolean): Unit = ()
   def result: ArticleText
 
 /** Tells `form` of what `rules` do not leave out. */
@@ -39,17 +43,22 @@ final private[text] class Selection(rules: TextRules, form: TextForm) extends Pl
 
   def opened(element: Element): Boolean =
     val isRead =
-      if isSilent then
+      if isSilent && hasNoCaption(element) then false
+      else if isSilent then
         if Captions.matches(element) then caption = Some(element)
         true
       else if isAroundHeading(element) then true
       else if Unsupported.matches(element) || (rules.isForReading && isHidden(element)) then false
-      else if !rules.leftOut.matches(element) then true
+      else if !rules.selection.matches(element) then true
       else
-        val isPicture = rules.hasCaptions && picture.isEmpty && Pictures.matches(element)
+        val isPicture =
+          rules.hasCaptions && picture.isEmpty && Pictures.matches(element) && !hasNoCaption(
+            element
+          )
         if isPicture then picture = Some(element)
         isPicture
-    if !isRead then form.leftOut(element) else if !isSilent then form.opened(element)
+    if !isSilent then
+      if isRead then form.opened(element) else form.leftOut(element, !isGone(element))
     isRead
 
   def closed(element: Element): Unit =
@@ -85,15 +94,36 @@ private object Selection:
   private def isOf(element: Element, level: Int): Boolean =
     PlainTree.attribute(element, "class").contains(s"mw-heading mw-heading$level")
 
+  /** Whether `element` is a picture whose caption, if it has one, MediaWiki's styles do not show
+    * (`content.media-common.less`).
+    */
+  private def hasNoCaption(element: Element): Boolean =
+    element.tag.name == "figure" &&
+      !Selectors.wordsOf(element, "typeof").exists(WithCaption)
+
+  private val WithCaption = Set("mw:File/Thumb", "mw:File/Frame")
+
   /** Whether the page's own style shows nothing of `element`. */
   private def isHidden(element: Element): Boolean =
-    PlainTree.attribute(element, "style").exists(Hiding.matcher(_).find())
+    isGone(element) || Styles.has(element, Invisible)
 
-  private val Hiding =
-    Pattern.compile("(?i)(?:^|;)\\s*+(?:display\\s*+:\\s*+none|visibility\\s*+:\\s*+hidden)")
+  /** Whether `element` has not even a place in the page. */
+  private def isGone(element: Element): Boolean = Styles.has(element, Gone)
+
+  private val Gone = Styles.pattern("display", "none")
+  private val Invisible = Styles.pattern("visibility", "hidden")
 
   /** The class of headings that a page has as HTML. */
   private val HtmlHeading = "mw-html-heading"
+
+/** What the `style` of an element itself says. */
+private[text] object Styles:
+
+  def pattern(property: String, value: String): Pattern =
+    Pattern.compile(s"(?i)(?:^|;)\\s*+$property\\s*+:\\s*+(?:$value)(?![\\w-])")
+
+  def has(element: Element, pattern: Pattern): Boolean =
+    PlainTree.attribute(element, "style").exists(pattern.matcher(_).find())
 
 private[text] object Heading:
 

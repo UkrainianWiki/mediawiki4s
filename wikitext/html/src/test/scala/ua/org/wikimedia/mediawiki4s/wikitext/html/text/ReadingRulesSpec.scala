@@ -40,7 +40,7 @@ class ReadingRulesSpec extends AnyFlatSpec with Matchers:
   )
 
   /** The marks that this form writes and the page has not: of items and of quotations. */
-  private val Marks = "-.\"0123456789".toSet
+  private val Marks = "-.\"()0123456789".toSet
 
   /** What `written` has beside `shown`, or `None` where it does not have all of that in order. */
   private def added(shown: String, written: String): Option[Set[Char]] =
@@ -49,6 +49,13 @@ class ReadingRulesSpec extends AnyFlatSpec with Matchers:
       else if at < shown.length && shown(at) == written(in) then from(at + 1, in + 1, more)
       else from(at, in + 1, more + written(in))
     from(0, 0, Set.empty)
+
+  /** Raised digits and signs as the page has them. */
+  private def lowered(text: String): String =
+    text.map: one =>
+      "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻−".indexOf(one) match
+        case -1 => one
+        case at => "0123456789+--".charAt(at)
 
   private def isBlank(one: Char) = one.isWhitespace || one == '\u00a0'
 
@@ -65,10 +72,12 @@ class ReadingRulesSpec extends AnyFlatSpec with Matchers:
         PlainTree.read(tree, Selection(one, source))
         val form = ReadingForm(HeadingForm.Plain)
         PlainTree.read(tree, Selection(one, form))
-        val shown = source.result.text.filterNot(isBlank)
-        added(shown, form.whole.text.filterNot(isBlank)).map(_ -- Marks) shouldBe Some(Set.empty)
+        val shown = lowered(source.result.text).filterNot(isBlank)
+        added(shown, lowered(form.whole.text).filterNot(isBlank)).map(_ -- Marks) shouldBe Some(
+          Set.empty
+        )
         read.text should not include "\n\n\n"
-        read.text.headOption.exists(isBlank) shouldBe false
+        read.text should not startWith "\n"
         read.text.lastOption.exists(isBlank) shouldBe false
         read.text.linesIterator.exists(_.lastOption.exists(isBlank)) shouldBe false
         val parts = read.introduction +: read.sections.flatMap: section =>

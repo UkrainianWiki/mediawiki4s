@@ -11,8 +11,13 @@ final class TextRules private (
     private[text] val isForReading: Boolean
 ):
 
-  /** What is left out. */
-  private[text] val leftOut: Selectors = Selectors(selectors)
+  private[text] val selection: Selectors = Selectors(selectors)
+
+  /** The selectors of what is left out, each in the form that [[without]] and [[keeping]] take.
+    * What the renderer does not support and, in [[TextRules.Reading]], what the page's own style
+    * hides are left out beside them.
+    */
+  def leftOut: Vector[String] = selectors.map(_.toString)
 
   /** Leaves out the elements that `selectors` name, with all that is in them.
     *
@@ -25,23 +30,36 @@ final class TextRules private (
   def without(selectors: String*): TextRules =
     changed(selectors = (this.selectors ++ selectors.map(TextSelector.read)).distinct)
 
-  /** Takes `selectors` from the list of what is left out, each as it is on the list: after
-    * `keeping("div")` a `<div class="noprint">` is still left out, by its class.
+  /** Takes `selectors` from [[leftOut]], each as it is there: after `keeping("div")` a
+    * `<div class="noprint">` is still left out, by its class.
     *
     * @throws java.lang.IllegalArgumentException
-    *   for one that is no selector
+    *   for one that is not there, or is no selector
     */
   def keeping(selectors: String*): TextRules =
-    val kept = selectors.map(TextSelector.read).toSet
-    changed(selectors = this.selectors.filterNot(kept))
+    val kept = selectors.map(TextSelector.read)
+    val unknown = kept.filterNot(this.selectors.contains)
+    if unknown.nonEmpty then
+      val names = unknown.map(one => s"\"$one\"").mkString(", ")
+      throw IllegalArgumentException(s"$names: not left out by these rules, see leftOut")
+    changed(selectors = this.selectors.diff(kept))
 
-  /** With what the tables of the page say, as `keeping("table")`. By [[TextRules.Reading]] each row
-    * is a line with a tab between its cells, by [[TextRules.Extract]] the lines are those of the
-    * HTML. Tables that are boxes beside the article stay left out by their classes.
+  /** With what the tables of the page say.
+    *
+    * By [[TextRules.Reading]] each row is a line with a tab between its cells. A cell over several
+    * columns or rows stands in the first of its places and leaves the others empty, so that what is
+    * under a heading in the page has as many tabs before it as the heading. Empty cells at the end
+    * of a row are not written, nor is a row of nothing else, and after 100,000 covered places in a
+    * page cells cover no more. The words of a cell are on one line, those of a table in it too.
+    *
+    * By [[TextRules.Extract]] the lines are those of the HTML. Tables that are boxes beside the
+    * article stay left out by their classes.
     */
-  def withTables: TextRules = keeping("table")
+  def withTables: TextRules = changed(selectors = selectors.filterNot(_ == TextRules.Tables))
 
-  /** With the words under pictures and in galleries, while the pictures themselves say nothing. */
+  /** With the words under pictures and in galleries that a reader sees, while the pictures
+    * themselves say nothing: a picture without a frame has a caption that no page shows.
+    */
   def withCaptions: TextRules = changed(hasCaptions = true)
 
   def headings(form: HeadingForm): TextRules = changed(headings = form)
@@ -53,6 +71,14 @@ final class TextRules private (
   ): TextRules = TextRules(selectors, headings, hasCaptions, isForReading)
 
 object TextRules:
+
+  private val Tables = TextSelector.OfTag("table")
+
+  /** What an extract goes without, though it is a part of the article: the sound of a word, a
+    * legend.
+    */
+  private val OnlyInArticle =
+    Set("div", ".noexcerpt", ".nomobile").map(TextSelector.read)
 
   /** What the extension TextExtracts leaves out (`ExtractFormatter`, `ExtractsRemoveClasses`), and
     * what Wikimedia's wikis add.
@@ -95,7 +121,8 @@ object TextRules:
 
   /** The text for reading and analysis, laid out as a browser does it. Paragraphs, lists and
     * quotations have an empty line between them; items have `- ` or their number, two blanks for
-    * each list around them, and definitions two blanks; `<br>` begins a line; blanks are one.
+    * each list around them, and definitions two blanks; `<br>` begins a line; blanks are one. A
+    * power has raised characters (`10⁶`, `m²`), and how a word is read stands in brackets after it.
     *
     * A `<div>` is read, but for the boxes that wikis put beside their articles, by their classes:
     * of navigation, of facts, of notices. A wiki that has others needs them named
@@ -103,7 +130,7 @@ object TextRules:
     * what the page's own style hides. A heading with nothing under it is left out.
     */
   val Reading: TextRules = TextRules(
-    ByExtension.filterNot(_ == TextSelector.OfTag("div")) ++
+    ByExtension.filterNot(OnlyInArticle) ++
       (NotText.selectors :+ ".mw-broken-media").map(TextSelector.read),
     HeadingForm.Wiki,
     hasCaptions = false,

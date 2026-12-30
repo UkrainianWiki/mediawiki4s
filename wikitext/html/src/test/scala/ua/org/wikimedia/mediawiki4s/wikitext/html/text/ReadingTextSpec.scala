@@ -45,16 +45,20 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     of("<ul><li>a\n<ul><li>b</li></ul></li><li>c</li></ul>") shouldBe "- a\n  - b\n- c"
     of("<ul><li>a<ol><li>b</li><li>c<ul><li>d</li></ul></li></ol></li></ul>") shouldBe
       "- a\n  1. b\n  2. c\n    - d"
-    of("<ul><li><ul><li>a</li></ul></li></ul>") shouldBe "- a"
+    of("<ul><li><ul><li>a</li></ul></li></ul>") shouldBe "  - a"
     of("<ul><li>b</li><li><ul><li>a</li></ul></li></ul>") shouldBe "- b\n  - a"
     of("<ul><li>a</li><li><span class=\"noprint\">b</span></li><li>c</li></ul>") shouldBe "- a\n- c"
     of("<ul><li><p>a</p><p>b</p></li><li>c</li></ul>") shouldBe "- a\n  b\n- c"
     of("<li>a</li>") shouldBe "- a"
+    of("<ul><li></li></ul><p>x</p>") shouldBe "x"
+    val deep = "<ul><li>a" * 6 + "</li></ul>" * 6
+    of(deep) shouldBe "- a\n  - a\n    - a\n      - a\n        - a\n          - a"
   }
 
   "Numbered lists" should "count as a browser does" in {
     of("<ol><li>a</li><li>b</li></ol>") shouldBe "1. a\n2. b"
     of("<ol start=\"5\"><li>a</li><li>b</li></ol>") shouldBe "5. a\n6. b"
+    of("<ol start=\"100\"><li>a</li><li>b</li></ol>") shouldBe "100. a\n101. b"
     of("<ol start=\"-1\"><li>a</li><li>b</li></ol>") shouldBe "-1. a\n0. b"
     of("<ol reversed=\"\"><li>a</li><li>b</li></ol>") shouldBe "2. a\n1. b"
     of("<ol reversed=\"\" start=\"9\"><li>a</li><li>b</li></ol>") shouldBe "9. a\n8. b"
@@ -68,6 +72,7 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     of("<dl><dt>a</dt><dd>b</dd><dd>c</dd></dl><p>d</p>") shouldBe "a\n  b\n  c\n\nd"
     of("<p>x</p><dl><dd>a<dl><dd>b</dd></dl></dd></dl>") shouldBe "x\n\n  a\n    b"
     of("<p>x</p><dl><dd><ul><li>a</li></ul></dd></dl>") shouldBe "x\n\n  - a"
+    of("<dl><dd>a</dd><dd>b</dd></dl>") shouldBe "  a\n  b"
   }
 
   "Quotations" should "stand apart, and have their marks in a line" in {
@@ -78,7 +83,7 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
   "Preformatted text" should "stay as it stands" in {
     of("<p>x</p><pre>a  b\n  c\n\n d \n</pre><p>e</p>") shouldBe "x\n\na  b\n  c\n\n d\n\ne"
     of("<p>x</p><pre>\ta\n\n\n\n\nb</pre>") shouldBe "x\n\n\ta\n\nb"
-    of("<pre>  a\n  b</pre>") shouldBe "a\n  b"
+    of("<pre>  a\n  b</pre>") shouldBe "  a\n  b"
   }
 
   "Tables" should "be there when they are asked for, a line for each row" in {
@@ -100,6 +105,36 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
       ""
   }
 
+  it should "have an empty cell for each place that a wide or a high cell covers" in {
+    def table(rows: String*) =
+      of(rows.mkString("<table><tr>", "</tr><tr>", "</tr></table>"), TextRules.Reading.withTables)
+    table("<td>a</td><td></td><td></td><td>d</td>") shouldBe "a\t\t\td"
+    table("<th rowspan=\"2\">a</th><th>b</th>", "<td>c</td>") shouldBe "a\tb\n\tc"
+    table("<th colspan=\"2\">a</th><th>b</th>", "<td>c</td><td>d</td><td>e</td>") shouldBe
+      "a\t\tb\nc\td\te"
+    table(
+      "<td>a</td><td rowspan=\"3\" colspan=\"2\">b</td><td>c</td>",
+      "<td>d</td><td>e</td>"
+    ) shouldBe
+      "a\tb\t\tc\nd\t\t\te"
+    // to the end of the rows, but not into the next part of the table
+    of(
+      "<table><tbody><tr><td rowspan=\"0\">a</td><td>b</td></tr><tr><td>c</td></tr></tbody>" +
+        "<tbody><tr><td>d</td></tr></tbody></table>",
+      TextRules.Reading.withTables
+    ) shouldBe "a\tb\n\tc\nd"
+    // a cell that is left out keeps its place, and one that is not shown has none
+    table("<td>a</td><td class=\"noprint\">b</td><td>c</td>") shouldBe "a\t\tc"
+    table("<td>a</td><td style=\"display:none\">b</td><td>c</td>") shouldBe "a\tc"
+    // a table in a cell does not move the cells after it
+    table(
+      "<td>a<table><tr><td rowspan=\"2\">b</td></tr></table></td><td>c</td>",
+      "<td>d</td><td>e</td>"
+    ) shouldBe "a b\tc\nd\te"
+    for one <- Vector("x", "-1", "0", "1") do
+      table(s"<td colspan=\"$one\">a</td><td>b</td>") shouldBe "a\tb"
+  }
+
   "Captions" should "be there when they are asked for" in {
     val picture =
       "<figure typeof=\"mw:File/Thumb\"><a href=\"a\"><span class=\"mw-broken-media\">" +
@@ -115,6 +150,17 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
       captions
     ) shouldBe "b"
     of(s"<ul><li>a$picture</li></ul>", captions) shouldBe "- a\n  b c"
+    def figure(kind: String) =
+      of(s"<figure typeof=\"$kind\"><figcaption>a</figcaption></figure>", captions)
+    figure("mw:File/Frame") shouldBe "a"
+    figure("mw:Error mw:File/Thumb") shouldBe "a"
+    // the styles of MediaWiki do not show these
+    figure("mw:File") shouldBe ""
+    figure("mw:File/Frameless") shouldBe ""
+    of(
+      s"<div class=\"thumb\"><figure typeof=\"mw:File\"><figcaption>a</figcaption></figure></div>",
+      captions
+    ) shouldBe ""
   }
 
   "A picture that is not there" should "say nothing" in {
@@ -156,6 +202,8 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     // hidden by the style sheets of the wikis' own templates
     of("<p>a<span class=\"cs1-maint citation-comment\">b</span></p>") shouldBe "a"
     of("<p>1°N<span class=\"geo-multi-punct\"> / </span></p>") shouldBe "1°N"
+    of("<p>a <span class=\"cs1-visible-error citation-comment\">b</span></p>") shouldBe "a"
+    of("<p>a<sup class=\"noexcerpt need_ref_tag\">b</sup></p>") shouldBe "a"
   }
 
   "Boxes" should "not be read, and a <div> with the article in it is" in {
@@ -166,6 +214,48 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
       "b"
     of("<div class=\"hatnote\">a</div>b", TextRules.Reading.keeping(".hatnote")) shouldBe "a\nb"
     of("<p>a</p><div class=\"mine\">b</div>", TextRules.Reading.without(".mine")) shouldBe "a"
+  }
+
+  "Words that only an extract goes without" should "be read" in {
+    of("<p>a<span class=\"IPA noexcerpt\">[b]</span>, c</p>") shouldBe "a[b], c"
+    of("<div class=\"nomobile\">a</div>") shouldBe "a"
+  }
+
+  "Powers" should "have raised digits and signs" in {
+    of("<p>10<sup>6</sup> m<sup>2</sup></p>") shouldBe "10⁶ m²"
+    of("<p>10<sup>−3</sup> 10<sup>-45</sup> Na<sup>+</sup></p>") shouldBe "10⁻³ 10⁻⁴⁵ Na⁺"
+    of("<p><sup><b>1</b>789</sup><sup>0</sup></p>") shouldBe "¹⁷⁸⁹⁰"
+    of("<p>XIX<sup>e</sup> a<sup>1,5</sup> H<sub>2</sub>O</p>") shouldBe "XIXe a1,5 H2O"
+    // no character stands higher than a raised one
+    of("<p>2<sup>2<sup>3</sup></sup></p>") shouldBe "223"
+    of("<p>a<sup class=\"reference\">1</sup> b<sup></sup>1</p>") shouldBe "a b1"
+    of("<p>10<sup>6</sup></p>", TextRules.Extract) shouldBe "106"
+  }
+
+  "The reading of a word" should "stand in brackets after it" in {
+    of("<ruby>漢<rt>a</rt></ruby>字") shouldBe "漢(a)字"
+    of("<ruby>漢<rt> a\n</rt>字<rt>b</rt></ruby>") shouldBe "漢(a)字(b)"
+    of("<ruby>漢<rp>（</rp><rt>a</rt><rp>）</rp></ruby>") shouldBe "漢（a）"
+    of("<ruby>漢<rt></rt></ruby>字") shouldBe "漢字"
+    of("<ruby>漢<rt><span class=\"noprint\">a</span></rt></ruby>字") shouldBe "漢字"
+  }
+
+  "An element that its style makes a block" should "have lines of its own" in {
+    of("<blockquote>a<cite style=\"display:block\">b</cite></blockquote>c") shouldBe "a\nb\n\nc"
+    of("a<span style=\"color:red; Display: block\">b</span>c") shouldBe "a\nb\nc"
+    of("a<span style=\"display:inline-block\">b</span>c") shouldBe "abc"
+  }
+
+  "The list of what is left out" should "be seen, and refuse to give what it has not" in {
+    TextRules.Reading.leftOut should contain allOf ("table", ".noprint", "sup.reference", ".navbox")
+    TextRules.Reading.leftOut should contain noneOf ("div", ".noexcerpt", ".nomobile")
+    TextRules.Extract.leftOut should contain allOf ("div", ".noexcerpt", "mw\\:editsection")
+    TextRules.Extract.without(".a").keeping("div").leftOut shouldBe
+      TextRules.Extract.leftOut.filterNot(_ == "div") :+ ".a"
+    val error = the[IllegalArgumentException] thrownBy TextRules.Extract.keeping("DIV", ".navbox")
+    error.getMessage should include("\".navbox\"")
+    error.getMessage should not include "div"
+    TextRules.Reading.withTables.withTables.leftOut should not contain "table"
   }
 
   "A page without words" should "have no text" in {

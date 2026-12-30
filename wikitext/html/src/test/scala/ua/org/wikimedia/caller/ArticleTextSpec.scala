@@ -53,7 +53,7 @@ class ArticleTextSpec extends AnyFlatSpec with Matchers:
     )
     page.plainText.text shouldBe "a b \n\n\n== e ==\nf"
     page.plainText(TextRules.Extract.without("span.x", "h2")).text shouldBe "a  \n\nf"
-    page.plainText(TextRules.Extract.keeping(".noprint", "div", ".x")).text shouldBe
+    page.plainText(TextRules.Extract.keeping(".noprint", "div")).text shouldBe
       "a b c\n\nd\n\n\n== e ==\nf"
     page.plainText(TextRules.Extract.headings(HeadingForm.Plain)).text shouldBe "a b \n\n\ne\nf"
     // The rules that were changed are as they were.
@@ -74,7 +74,7 @@ class ArticleTextSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind) should contain(Problem.Kind.NoTag("poem"))
     for rules <- Vector(
         TextRules.Extract,
-        TextRules.Extract.keeping(".mw4s-unsupported", "div", "table", "span")
+        TextRules.Extract.keeping("div", "table")
       )
     do page.plainText(rules).text.split("\\s+") shouldBe Array("a", "e")
   }

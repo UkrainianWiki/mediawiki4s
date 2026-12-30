@@ -33,6 +33,11 @@ class TextSelectorSpec extends AnyFlatSpec with Matchers:
     TextSelector.read(".шапка-2_а") shouldBe TextSelector.OfClass("шапка-2_а")
   }
 
+  it should "be written as it is read" in {
+    for one <- Vector("mw\\:editsection", ".a\\.b", "#c", "p.шапка", ".a\\\\b") do
+      TextSelector.read(one).toString shouldBe one
+  }
+
   it should "be refused in any other form, by its name" in {
     val wrong = Vector(
       "",

@@ -16,6 +16,7 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
 
   private val introduction = Written()
   private val sections = ArrayBuffer.empty[Begun]
+  private val covered = TableGrid.Budget()
 
   // scalafix:off DisableSyntax.var
   /** What is written now: the introduction, a section or a heading. */
@@ -32,10 +33,21 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
   private var depth = 0
   private var preformatted = 0
 
-  /** The cells that are open, one in another, and whether a row has had a cell. */
+  /** The cells that are open, one in another, and the tables that are not in a cell. */
   private var cells = 0
-  private var isRowBegun = false
+  private var grids: List[TableGrid] = Nil
   private var heading: Option[Element] = None
+
+  /** The outermost `<sup>` that is open, and whether its digits are raised. */
+  private var raised: Option[Element] = None
+  private var isPower = false
+
+  /** Whether each `<ruby>` that is open has brackets of its own, the `<rt>` that needs some, and
+    * whether its first one is written.
+    */
+  private var rubies: List[Boolean] = Nil
+  private var reading: Option[Element] = None
+  private var isBracketOpen = false
   // scalafix:on DisableSyntax.var
 
   /** Whether all stands on one line, as in a heading and in a cell. */
@@ -44,6 +56,9 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
   def opened(element: Element): Unit = element.tag.name match
     case "br"                                 => lineBreak()
     case "q"                                  => put('"')
+    case "sup"                                => beginRaised(element)
+    case "ruby"                               => rubies = hasBrackets(element) :: rubies
+    case "rt"                                 => beginReading(element)
     case _ if isOnOneLine && !isCell(element) => around(element)
     case "ul" | "ol"                          => beginList(element)
     case "li"                                 => beginItem(element)
@@ -51,15 +66,24 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
     case "pre"                                =>
       around(element)
       preformatted += 1
-    case "tr" =>
+    case "table" =>
       around(element)
-      isRowBegun = false
-    case "td" | "th"                            => beginCell()
+      grids = TableGrid(covered) :: grids
+    case "thead" | "tbody" | "tfoot" => grids.headOption.foreach(_.beginPart())
+    case "tr"                        =>
+      around(element)
+      grids.headOption.foreach(_.beginRow())
+    case "td" | "th" =>
+      beginCell(element)
+      cells += 1
     case _ if Heading.levelOf(element).nonEmpty => beginHeading(element)
     case _                                      => around(element)
 
   def closed(element: Element): Unit = element.tag.name match
     case "q"                               => put('"')
+    case "sup"                             => endRaised(element)
+    case "ruby"                            => rubies = rubies.drop(1)
+    case "rt"                              => endReading(element)
     case _ if heading.exists(_ eq element) => endHeading()
     case "td" | "th" if heading.isEmpty    => cells -= 1
     case _ if isOnOneLine                  => around(element)
@@ -70,13 +94,19 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
     case "li" =>
       mark = None
       around(element)
+    case "table" =>
+      grids = grids.drop(1)
+      around(element)
     case "dd"  => indented(-1)
     case "pre" =>
       preformatted -= 1
       around(element)
     case _ => around(element)
 
-  override def leftOut(element: Element): Unit = around(element)
+  /** A cell that is left out has its place, or those after it would stand under a wrong heading. */
+  override def leftOut(element: Element, isShown: Boolean): Unit =
+    if !isCell(element) then around(element)
+    else if isShown then beginCell(element)
 
   def read(text: String): Unit =
     if preformatted > 0 && !isOnOneLine then
@@ -92,7 +122,8 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
   /** Parts what stands before a beginning or an end of `element` from what stands after it. */
   private def around(element: Element): Unit =
     val name = element.tag.name
-    if StandsApart(name) then break(ApartBreaks) else if Block(name) then break(1)
+    if StandsApart(name) then break(ApartBreaks)
+    else if Block(name) || Styles.has(element, AsBlock) then break(1)
 
   /** Asks for `count` line breaks; in a list one is enough. */
   private def break(count: Int): Unit =
@@ -113,13 +144,18 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
 
   /** Any blanks but those of preformatted text are one, and none at the beginning of a line. */
   private def blank(): Unit =
-    val isAtBeginning = out.isEmpty || breaks > 0 || tabs > 0
+    val isAtBeginning =
+      out.isEmpty || breaks > 0 || tabs > 0 || (reading.nonEmpty && !isBracketOpen)
     if !isAtBeginning && blanks.isEmpty then blanks.append(' '): Unit
 
   private def put(one: Char): Unit =
     if out.isEmpty || breaks > 0 then beginLine()
     if tabs > 0 then out.append("\t".repeat(tabs)): Unit
-    out.append(blanks).append(one)
+    out.append(blanks)
+    if reading.nonEmpty && !isBracketOpen then
+      out.append('(')
+      isBracketOpen = true
+    out.append(if isPower then Raised.getOrElse(one, one) else one)
     dropBlanks()
 
   private def beginLine(): Unit =
@@ -146,13 +182,44 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
     break(1)
     depth += by
 
-  private def beginCell(): Unit =
+  private def beginCell(cell: Element): Unit =
     if cells == 0 then
       blanks.setLength(0)
-      if isRowBegun then tabs += 1
-      isRowBegun = true
+      grids.headOption.foreach(grid => tabs += grid.place(cell))
     else blank()
-    cells += 1
+
+  /** Digits and signs are raised where nothing else is, or `XIX<sup>e</sup>` would be half raised;
+    * and where nothing is raised further, which no character is.
+    */
+  private def beginRaised(element: Element): Unit =
+    if raised.isEmpty then
+      raised = Some(element)
+      isPower = PlainTree.text(element).forall(one => Raised.contains(one) || Blanks.isOne(one)) &&
+        !PlainTree
+          .elements(element)
+          .exists(one => (one ne element) && (one.tag.name == "sup" || one.tag.name == "sub"))
+
+  private def endRaised(element: Element): Unit =
+    if raised.exists(_ eq element) then
+      raised = None
+      isPower = false
+
+  private def hasBrackets(ruby: Element): Boolean = ruby.children.exists:
+    case element: Element => element.tag.name == "rp"
+    case _                => false
+
+  private def beginReading(element: Element): Unit =
+    if reading.isEmpty && rubies.headOption.contains(false) then
+      blanks.setLength(0)
+      reading = Some(element)
+
+  private def endReading(element: Element): Unit =
+    if reading.exists(_ eq element) then
+      reading = None
+      if isBracketOpen then
+        blanks.setLength(0)
+        put(')')
+      isBracketOpen = false
 
   private def beginHeading(element: Element): Unit =
     val begun = Begun(Heading.levelOf(element).getOrElse(1), Written(), Written())
@@ -177,7 +244,7 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
     if hasSections || !one.text.isEmpty then one +: after else after)
 
   private def articleOf(shown: Vector[Begun]): ArticleText =
-    val before = introduction.toString.dropWhile(Blanks.isOne)
+    val before = introduction.toString
     val all = Written(before)
     for one <- shown do
       if !all.isEmpty then all.append(Apart): Unit
@@ -197,6 +264,11 @@ private object ReadingForm:
     Set("p", "ul", "ol", "dl", "blockquote", "pre", "table", "hr", "figure", "figcaption") ++
       Set("h1", "h2", "h3", "h4", "h5", "h6")
   private val Block = Set("div", "center", "li", "dt", "dd", "tr", "caption", "td", "th")
+  private val AsBlock = Styles.pattern("display", "block|flex|grid|table|flow-root|list-item")
+
+  /** Unicode's raised characters. */
+  private val Raised: Map[Char, Char] =
+    "0123456789+-−".zip("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻").toMap
 
   private val Bullet = "- "
 

@@ -47,6 +47,7 @@ ul.navigation-not-searchable	de
 .thumb	ar de de.wikivoyage en fr hi ja nl pl
 #medic-no-res	ar
 .cs1-hidden-error	ar uk
+.cs1-visible-error	ar en hi ja uk
 .cs1-maint	ar en hi
 .geo-nondefault	ar en es hi ja pl uk
 .geo-multi-punct	ar en es hi ja pl uk
@@ -55,3 +56,4 @@ ul.navigation-not-searchable	de
 .error-deadlink	en.wikivoyage
 .voy-listing-lastedit	de.wikivoyage
 .voy-listing-item-dummy	de.wikivoyage
+.need_ref_tag	fr
