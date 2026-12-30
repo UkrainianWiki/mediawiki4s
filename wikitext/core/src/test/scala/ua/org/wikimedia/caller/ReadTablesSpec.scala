@@ -26,3 +26,22 @@ class ReadTablesSpec extends AnyFlatSpec with Matchers:
     table.loose shouldBe Vector.empty[Span]
     page.links.filter(table.rows(1).cells.head.contains) should have size 1
   }
+
+  it should "get what the README says" in {
+    val results = Wikitext.parse(
+      """== Results ==
+        |{| class="wikitable"
+        |! Name !! Place !! Photos
+        ||-
+        || [[User:ExampleUser|Example]] || rowspan="2" | 1 || 12
+        ||-
+        || Another || 12
+        ||}""".stripMargin,
+      WikiSyntax.wikimedia(TitleCodec(Vector.empty))
+    )
+    val table = results.tables.head
+    table.rows(2).cells.map(_.text) shouldBe Vector("Another", "12")
+    table.column("Name").map(_.map(_.words)) shouldBe Some(Vector("Example", "Another"))
+    table.grid.rows(2).map(_.cell.words) shouldBe Vector("Another", "1", "12")
+    table.records.map(_.map(_("Photos").words)) shouldBe Some(Vector("12", "12"))
+  }

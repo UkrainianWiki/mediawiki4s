@@ -42,4 +42,27 @@ println(article.categories.map(category => category.name -> category.sortKey))
 // Vector((Example files,Some(key)))
 ```
 
-Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Tables, lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+`tables` gives the tables that the page writes as `{| … |}`, cut where MediaWiki cuts them. `rows` has the cells as the page has them, and `grid` a merged cell in every place that it covers. `column` gives the cells under a heading, and `records` the rows by their headings; both are `None` where the headings do not tell the columns apart. A cell's `text` is its wikitext, and `words` what a reader sees of it:
+
+```scala
+val results = Wikitext.parse(
+  """== Results ==
+    |{| class="wikitable"
+    |! Name !! Place !! Photos
+    ||-
+    || [[User:ExampleUser|Example]] || rowspan="2" | 1 || 12
+    ||-
+    || Another || 12
+    ||}""".stripMargin,
+  syntax
+)
+val table = results.tables.head
+println(table.rows(2).cells.map(_.text)) // Vector(Another, 12)
+println(table.column("Name").map(_.map(_.words))) // Some(Vector(Example, Another))
+println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
+println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
+```
+
+A template may make rows, and only the wiki knows them: a table with a call where a row is expected has it in `loose`. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Tables written as HTML are not read, nor are rows and cells written as `<tr>` and `<td>` in a `{| … |}`, which some infoboxes have.
+
+Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).

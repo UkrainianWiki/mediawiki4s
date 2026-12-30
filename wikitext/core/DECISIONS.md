@@ -56,6 +56,33 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 - The headings are the preprocessor's, which are the page's sections. One between `<noinclude>` marks on its own line (`<noinclude>== a ==</noinclude>`)
   is none, though the page shows one.
 
+### Tables (`Document.tables`)
+
+A table is cut as `Parser::handleTables` does, line by line, [checked against MediaWiki](../../docs/research/2026-12-30-wikitext-tables.md).
+
+- **One piece:** no `|`, `!!` or end of a line counts in a call, a parameter, a comment, an extension's tag, or a tag of HTML that MediaWiki allows (it has
+  written the attributes in codes by then). In a link they do: `[[a||b]]` is cut. `{{!}}` is the `|` that it gives.
+- **A row without a cell** is none, a table that is not closed ends with the page, and a text after `|}` belongs to the cell around the table.
+- **What is in no cell is in `loose`:** a text or a table before a row's first cell, a second caption (a cell that begins with `+` makes one by mistake,
+  `|+100`), a call where a row is expected. A call alone on its line after a header or a caption is in that cell's text and in `loose`.
+- **Merged cells** are laid out as a browser does it. Where two would cover one place, the lower one is given there. The grid is not whole when they would fill
+  more than 100,000 places, or when a call says how much a cell covers. A row ends at the first column without a cell.
+- **`column` and `records`** give nothing rather than guess: not for a heading that is there twice or stands over several columns, and no records with two rows
+  of headings.
+- **`section`** is the last heading before the table, also one that stands in a cell of the table around it.
+- **Tables in tags that hold wikitext** (`<ref>`) are given too, in the order of the text.
+- **`words`** leaves out nested tables, but not the text of a `<table>` in HTML. A call and a parameter stay as they are written.
+
+Known gaps:
+
+- `<tr>`, `<td>` and `<th>` in a `{| … |}` are text of the cell before them, or in `loose`: 43 of the 317 tables of 225 expanded articles have such rows, most of them infoboxes of the
+  Arabic and the French Wikipedia. Until HTML tags are read (stage 2) nothing but `loose` tells of them, and not always.
+- A table in an argument of a call is found in the expanded text only.
+- A call inside a cell or its attributes may give more cells or attributes, and nothing tells of it.
+- MediaWiki gives a table without any cell an empty one, and ends the outer table where an inner one stands in a row without a cell; here the first has no rows
+  and the second keeps its rows.
+- `words` keeps behaviour switches and the links to other languages, and has nothing of the lists that `{{#tag:references}}` makes.
+
 ### What a text uses (`Document.markupUsed`)
 
 Looked up in MediaWiki 1.47 (`scripts/wikitext-truth.sh names`).
@@ -86,9 +113,10 @@ Until stage 2:
 - A link in an HTML tag (`<span title="[[a]]">`) is given, though the page has none.
 - A comment after a tag that does not close (`<ref <!-- … -->`) stays text.
 
-Until stage 3:
+Lists are text until they are read ([their design](../../docs/superpowers/specs/2026-12-30-wikitext-tables-lists-design.md)).
 
-- A link on a table's own line (`|- [[a]]`) is given, and one over two cells (`| [[a||b]]`) is read as one link.
+`Document.links` heeds no table: a link on a table's own line (`|- [[a]]`) is given, and so is one over two cells (`| [[a||b]]`), which stands in neither
+cell.
 
 ### No reading without a tree
 
