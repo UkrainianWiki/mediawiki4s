@@ -150,6 +150,9 @@ jobs:
           java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar --help > /dev/null
           java -jar bots/topics/cli/target/mediawiki4s-topics.jar --help > /dev/null
           java -jar wikitext/server/target/mediawiki4s-wikitext-server.jar --help > /dev/null
+          for jar in {bots/*/cli,wikitext/server}/target/mediawiki4s-*.jar; do
+            if unzip -l "$jar" | grep --quiet '\.tasty$'; then echo "$jar has the compiler's files"; exit 1; fi
+          done
           mkdir "$RUNNER_TEMP/project"
           coproc BOT {
             exec java -jar bots/metrics/cli/target/mediawiki4s-metrics.jar ui "$RUNNER_TEMP/project" --no-browser
