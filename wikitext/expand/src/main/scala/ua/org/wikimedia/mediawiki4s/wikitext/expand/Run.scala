@@ -104,6 +104,12 @@ private[expand] final class Run(
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
     tags.ended()
+    if Languages.hasVariants(site.general.lang) then
+      Conversions
+        .places(marked, pieces.toVector, document.source.length)
+        .foreach: place =>
+          call = place
+          note(Kind.ScriptConversion)
     val text = marks.writtenOut(marked)
     Expansion(
       site.syntax,

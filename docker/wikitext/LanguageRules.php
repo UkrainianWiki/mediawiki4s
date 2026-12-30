@@ -14,7 +14,8 @@
 // on, between `|`; "time", "date", "both" and "pretty", the formats of dates; "cases", the rules of
 // {{grammar:}} between `|`, three texts each: the name of a case, a pattern and what stands for what
 // it finds, or a name, `=` and the case that it is another name of; "code", what a PHP class
-// decides: "grammar", "plural" or "letters"; "nan", the words for what is no number.
+// decides: "grammar", "plural" or "letters"; "nan", the words for what is no number;
+// "valueDate" and "valueMonth", the formats that Wikibase takes the day and the month of a value from.
 // In a text a tab is `\t`, a new line `\n`, a `|` `\p`, and a backslash is written twice.
 
 use MediaWiki\Languages\LanguageNameUtils;
@@ -28,7 +29,7 @@ require_once '/var/www/html/maintenance/Maintenance.php';
 class LanguageRules extends Maintenance {
     private const COLUMNS = ['code', 'now', 'decimal', 'group', 'read', 'sizes', 'from', 'digits', 'grouped',
         'plural', 'months', 'monthsOf', 'shortMonths', 'days', 'shortDays', 'time', 'date', 'both', 'pretty',
-        'cases', 'code', 'nan'];
+        'cases', 'code', 'nan', 'valueDate', 'valueMonth'];
     private const PLAIN = '0123456789';
 
     private function refuse($why) {
@@ -173,6 +174,8 @@ class LanguageRules extends Maintenance {
                 $this->cases($code, $language),
                 implode(',', $isCode),
                 $this->escaped(wfMessage('formatnum-nan')->inLanguage($language)->useDatabase(false)->text()),
+                ...array_map(fn ($type) => $this->escaped($language->getDateFormatString($type,
+                    in_array('dmy', $language->getDatePreferences() ?: []) ? 'dmy' : 'default')), ['date', 'monthonly']),
             ];
             echo implode("\t", $row) . "\n";
         }

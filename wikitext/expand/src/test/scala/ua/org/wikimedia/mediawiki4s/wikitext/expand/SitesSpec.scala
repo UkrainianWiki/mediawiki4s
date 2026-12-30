@@ -40,6 +40,21 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     expand(in("uk"), text).problems shouldBe empty
   }
 
+  "A text for several ways of writing" should "be told of where the language has them" in {
+    val source = templates("A" -> "x -{y}- z", "B" -> "b", "C" -> "-{")
+    def told(language: String, text: String) =
+      val expansion = Expander(in(language), source).expand(Page, text, Answers.saved.at)
+      expansion.problems.map(problem => problem.kind -> problem.call.in(text))
+    val one = Kind.ScriptConversion
+    told("zh", "a {{A}} b {{B}}") shouldBe Vector(one -> "{{A}}")
+    told("sr", "a -{x}- b {{B}} -{y}- -{z}-") shouldBe
+      Vector(one -> "a -{x}- b ", one -> " -{y}- -{z}-")
+    told("crh", "-{{{A}}}-").map((kind, _) => kind) shouldBe Vector(one)
+    for text <- Vector("a -{ b", "<nowiki>-{x}-</nowiki>", "}- -{", "{{B}}", "-{{B}}-") do
+      withClue(text)(told("zh", text) shouldBe empty)
+    told("uk", "a -{x}- {{A}}") shouldBe empty
+  }
+
   "The site's own texts" should "not be taken for tags" in {
     val wiki = site.copy(
       general = site.general.copy(sitename = s"a$Mark"),

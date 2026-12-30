@@ -114,8 +114,9 @@ private[wikitext] object LanguageRules:
       formats: Map[String, String]
   )
 
-  /** The names of the formats of dates. */
-  private[expand] val Formats: Vector[String] = Vector("time", "date", "both", "pretty")
+  /** The names of the formats of dates, the last two those that values of items are written by. */
+  private[expand] val Formats: Vector[String] =
+    Vector("time", "date", "both", "pretty", "valueDate", "valueMonth")
 
   /** Those that were asked for: no more than MediaWiki knows. */
   private val known = ConcurrentHashMap[String, LanguageRules]()

@@ -265,10 +265,10 @@
 {"id":"call-isbn-4","same":false,"given":{"text":"{{#isbn:0-306-40615-2}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:isbn"]}
 {"id":"call-isbn-5","same":false,"given":{"text":"{{#isbn:978 0 306 40615 7}}б","defaultSort":null,"displayTitle":null},"problems":["NoFunction:isbn"]}
 {"id":"call-isin-1","problems":["NoFunction:isin"]}
-{"id":"call-language-1","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"id":"call-language-2","same":false,"given":{"text":"{{#МОВА:de|en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"id":"call-language-3","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"id":"call-language-4","same":false,"given":{"text":"{{#language:немає}}{{#language:crh|uk}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"id":"call-language-1","same":true,"problems":[]}
+{"id":"call-language-2","same":true,"problems":[]}
+{"id":"call-language-3","same":true,"problems":[]}
+{"id":"call-language-4","same":true,"problems":[]}
 {"id":"call-lcfirst-1","same":true,"problems":[]}
 {"id":"call-lcfirst-2","same":true,"problems":[]}
 {"id":"call-lcfirst-3","same":true,"problems":[]}
