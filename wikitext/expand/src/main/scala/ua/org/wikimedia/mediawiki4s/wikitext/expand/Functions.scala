@@ -111,7 +111,8 @@ private[expand] object Functions:
         Texts.ById,
         Urls.ById,
         Words.ById,
-        PageFacts.ById
+        PageFacts.ById,
+        Silent.ById
       )
         .reduce(_ ++ _)
         .map((id, function) => id -> withAllExpanded(function))

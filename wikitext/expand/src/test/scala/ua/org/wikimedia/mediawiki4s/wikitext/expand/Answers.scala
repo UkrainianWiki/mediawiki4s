@@ -69,6 +69,9 @@ object Answers:
   lazy val savedCoordinates: Answers = savedIn("/expansions/coordinates.jsonl")
   lazy val savedCoordinatesInEnglish: Answers = savedIn("/expansions/coordinates-en.jsonl")
 
+  /** Of a Ukrainian wiki with the functions that write nothing. */
+  lazy val savedSilent: Answers = savedIn("/expansions/silent.jsonl")
+
   def savedIn(file: String): Answers =
     Using.resource(getClass.getResourceAsStream(file)): in =>
       read(Source.fromInputStream(in, UTF_8.name).getLines())

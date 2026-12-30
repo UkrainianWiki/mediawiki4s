@@ -103,6 +103,16 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../../CONTRIBU
 - **A number that is not written with the digits 0 to 9 and a point** (`1,5`) is read by the rules of the wiki's language, and where these are not here (`LanguageRules`) its call stays as it is written, with the
   problem `NoLanguage`.
 
+## Functions that write nothing
+
+- `{{SHORTDESC:}}`, `{{#isin:}}`, `{{#assessment:}}`, `{{#related:}}`, `{{#insider:}}` and `{{PAGEBANNER:}}` give an empty text, on a wiki that has them, and **what they tell the wiki is not
+  kept**: the short description, the place above, the assessments, the pages beside. Their arguments are read as those of any function, so a sort key in one counts, as in MediaWiki, and a
+  footnote or a category goes with the text.
+- **A banner is not shown** (`{{PAGEBANNER:}}`): MediaWiki's skin puts it above the page, outside the text. A picture that it names is not among the files of the page, where MediaWiki has it, nor is the category
+  of pages whose banner has unknown parameters.
+- **Whether a function is called with a `#`** no wiki tells. The library knows it of those of Wikimedia's wikis; of another both `{{#name:}}` and `{{name:}}` are taken for its call, and
+  stay as they are written with the problem `NoFunction`. So on such a wiki a template of that name with a colon in it is told as a function.
+
 ## Limits, files and redirects
 
 - A template's text that is longer than `includeBytes` is left out, as in MediaWiki, and is not held while it grows. Any other text, such as an argument, may

@@ -48,7 +48,7 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
     read(answer).functions shouldBe Map(
       "if" -> Set(Word("#якщо", false), Word("#if", false)),
       "ns" -> Set(Word("ПН", false), Word("NS", false)),
-      "example" -> Set(Word("#example", false)),
+      "example" -> Set(Word("#example", false), Word("example", false)),
       "bcp47" -> Set(Word("#bcp47", true)),
       "lc" -> Set(Word("LC", false))
     )
@@ -66,6 +66,23 @@ class MarkupWordsSpec extends AnyFlatSpec with Matchers:
     )
     words.functions shouldBe
       Map("pagesinnamespace" -> Set(Word("PAGESINNAMESPACE", true), Word("PAGESINNS", true)))
+  }
+
+  it should "know that a banner is called without the #" in {
+    read("""{"query":{"functionhooks":["PAGEBANNER"]}}""").functions shouldBe
+      Map("PAGEBANNER" -> Set(Word("PAGEBANNER", false)))
+  }
+
+  it should "give a function that it does not know both ways of calling it" in {
+    val words = read(
+      """{"query":{"functionhooks":["examplehook","#other"],"magicwords":[
+        |{"name":"examplehook","aliases":["приклад:","examplehook"],"case-sensitive":true}]}}""".stripMargin
+    )
+    words.functions shouldBe Map(
+      "examplehook" -> Set("#приклад", "приклад", "#examplehook", "examplehook")
+        .map(Word(_, true)),
+      "#other" -> Set(Word("#other", false))
+    )
   }
 
   it should "give nothing for a section the answer lacks" in {

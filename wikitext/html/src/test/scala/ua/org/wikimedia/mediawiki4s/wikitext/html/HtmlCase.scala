@@ -180,7 +180,7 @@ object HtmlCases:
     * in footnotes, scripts and templates.
     */
   private val OfTracking =
-    "Сторінки з петлями шаблонів|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з петлями шаблонів|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|WikidataPageBanner з невідомими параметрами|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -211,6 +211,9 @@ object HtmlCases:
 
   /** Pages with indicators, some with coordinates. */
   lazy val indicators: HtmlCases = savedIn("html/indicators.jsonl")
+
+  /** Pages with functions that write nothing. */
+  lazy val silent: HtmlCases = savedIn("html/silent.jsonl")
 
   private def savedIn(file: String): HtmlCases =
     Using.resource(Source.fromResource(file)(using "UTF-8"))(in => read(in.getLines()))

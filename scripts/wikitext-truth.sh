@@ -31,6 +31,9 @@
 #                                 of its saved text
 #                                 With "coordinates":true in every line, which expand takes too, it has
 #                                 GeoData, and each line gets "coordinates" and "allCoordinates"
+#                                 With "silent":true in every line, which expand takes too, it has the
+#                                 functions that write nothing in a page, as {{#isin:}} and
+#                                 {{SHORTDESC:}}, for which it has Wikibase too
 #   boxes {in.jsonl} {out.jsonl} [en] from the same lines to the same with "sections", as action=parse
 #                                 tells them, and "views": the page's HTML with its contents box
 #                                 ("box"), with only the box's place ("place") and with neither
@@ -146,7 +149,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" COORDINATES=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -223,14 +226,18 @@ all_with() {
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }
-# Cases with maps or coordinates have a wiki of their own, so that the answers to all others stay as
-# they are.
+# Cases with maps, coordinates or silent functions have a wiki of their own, so that the answers to
+# all others stay as they are.
 case "$COMMAND" in
   html | wikidata)
     if all_with maps; then MAPS=1; fi
+    if all_with groups; then GROUPS_OF_MAPS=1; fi
     if all_with coordinates; then COORDINATES=1; fi
     ;;
   expand) if all_with coordinates; then COORDINATES=1; fi ;;
+esac
+case "$COMMAND" in
+  html | expand) if all_with silent; then SILENT=1; fi ;;
 esac
 if [ ! -d "$(dirname "$OUT")" ]; then fail "no folder $(dirname "$OUT")" "$NOT_STARTED"; fi
 if ! docker version > /dev/null 2>&1; then fail "docker does not answer" "$NOT_STARTED"; fi
@@ -263,7 +270,7 @@ start() {
       )
       ;;
   esac
-  if [ "$COMMAND" = wikidata ] || [ "$COMMAND" = save-wikidata ]; then
+  if [ "$COMMAND" = wikidata ] || [ "$COMMAND" = save-wikidata ] || [ -n "$SILENT" ]; then
     WIKIBASE="$(scripts/wikibase-source.sh)" || fail "Wikibase could not be had"
     mounts+=(-v "$WIKIBASE:/var/www/html/extensions/Wikibase:ro")
   fi
@@ -274,6 +281,13 @@ start() {
   if [ -n "$COORDINATES" ]; then
     GEODATA="$(scripts/extension-source.sh geodata)" || fail "GeoData could not be had"
     mounts+=(-v "$GEODATA:/var/www/html/extensions/GeoData:ro")
+  fi
+  if [ -n "$SILENT" ]; then
+    local one source
+    for one in GeoCrumbs Insider RelatedArticles WikidataPageBanner PageAssessments; do
+      source="$(scripts/extension-source.sh "${one,,}")" || fail "$one could not be had"
+      mounts+=(-v "$source:/var/www/html/extensions/$one:ro")
+    done
   fi
   STARTED=1
   docker run -d --rm --name "$NAME" --network none "${mounts[@]}" "$IMAGE" sleep infinity > /dev/null ||
@@ -289,6 +303,11 @@ start() {
     expand | html | boxes | api | save-expansions | save-modules | save-languages) with_functions ;;
   esac
   if [ -n "$MAPS" ]; then with_maps; fi
+  if [ -n "$GROUPS_OF_MAPS" ]; then
+    docker exec "$NAME" sh -c 'echo "\$wgKartographerWikivoyageMode = \$wgKartographerUseMarkerStyle = true;" >> LocalSettings.php' ||
+      fail "the wiki could not be set up"
+  fi
+  if [ -n "$SILENT" ]; then with_silent; fi
   if [ -n "$COORDINATES" ]; then
     # So many as Wikimedia's wikis have.
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('GeoData'); \\\$wgMaxCoordinatesPerPage = 2000;\" >> LocalSettings.php" ||
@@ -395,6 +414,21 @@ $wgKartographerMapServer = 'https://maps.example.org';
 $wgJsonConfigModels['Map.JsonConfig'] = 'MediaWiki\\Extension\\JsonConfig\\JCMapDataContent';
 $wgJsonConfigs['Map.JsonConfig'] = [ 'pattern' => '/.\.map$/' ] + $wgJsonConfigs['Tabular.JsonConfig'];
 END
+    fail "the wiki could not be set up"
+}
+
+# Gives the wiki the functions that write nothing in a page. {{SHORTDESC:}} is Wikibase's, which a
+# wiki has to be told to have, as the English Wikipedia is.
+with_silent() {
+  docker exec -i -w /var/www/html "$NAME" sh -c 'cat >> LocalSettings.php' << 'END' ||
+foreach ( [ 'GeoCrumbs', 'Insider', 'RelatedArticles', 'WikidataPageBanner', 'PageAssessments' ] as $one ) {
+	wfLoadExtension( $one );
+}
+END
+    fail "the wiki could not be set up"
+  with_wikidata
+  docker exec "$NAME" sh -c \
+    "echo \"\\\$wgWBClientSettings['allowLocalShortDesc'] = true;\" >> LocalSettings.php" ||
     fail "the wiki could not be set up"
 }
 
