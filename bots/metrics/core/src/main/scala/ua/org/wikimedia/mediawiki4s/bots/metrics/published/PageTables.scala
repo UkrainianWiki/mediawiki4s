@@ -1,7 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import scala.annotation.tailrec
-import scala.util.matching.Regex
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.wikitext.{
+  Document,
+  Node,
+  Span,
+  Table,
+  TableCell,
+  WikiSyntax,
+  Wikitext
+}
 
 /** A cell of a page's table. `text` is what it says, without its attributes and bold marks and with
   * a `#switch` replaced by what it gives; `source` is all that the page has for it. A cell that
@@ -42,185 +50,79 @@ private[metrics] final case class PageTable(
     hasLooseText: Boolean
 )
 
-/** Reads the tables of a page's wikitext, as MediaWiki cuts them. */
+/** The tables of a page as [[Wikitext]] reads them, in the bot's words. */
 private[metrics] object PageTables:
 
-  private val CommentStart = "<!--"
-  private val CommentEnd = "-->"
   private val Quotes = "'{2,}".r
-
   private val TableStart = "{|"
-  private val TableEnd = "|}"
-  private val RowStart = "|-"
-  private val CaptionMark = "|+"
-  private val HeaderMark = "!"
-  private val CellMark = "|"
-  private val Link = "[["
-  private val HeadingMark = "="
 
-  private val Rowspan = """(?i)(?<![\w-])rowspan\s*+=\s*+["']?+\s*+([0-9]+)""".r
-  private val Colspan = """(?i)(?<![\w-])colspan\s*+=\s*+["']?+\s*+([0-9]+)""".r
-
-  /** As many rows and columns as a browser lets one cell cover. */
-  private val MostRows = 65534
-  private val MostColumns = 1000
-
-  /** The places that the merged cells of one table may fill: more than any real one has. */
-  private val MostRepeated = 100_000L
+  /** Only the names of namespaces depend on it, and a table has none. */
+  private val Syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty, Vector.empty))
 
   /** All tables, in the order in which they begin. The table in a cell is one of its own, and the
     * cell keeps the mark of its beginning.
     */
   def read(text: String): Vector[PageTable] =
-    WikiTemplates
-      .hidden(withoutComments(text, 0, Vector.empty))
-      .linesIterator
-      .map(_.trim)
-      .foldLeft(Tables(Vector.empty, Nil, None))(_.next(_))
-      .all
-      .map(_.laid)
+    val page = Wikitext.parse(text, Syntax)
+    val source = Shown(page)
+    page.tables.map(tableOf(source, _))
 
-  /** A comment that does not end hides all that follows, as on the wiki. */
-  @tailrec
-  private def withoutComments(text: String, from: Int, before: Vector[String]): String =
-    val start = text.indexOf(CommentStart, from)
-    val shown = before :+ text.substring(from, if start < 0 then text.length else start)
-    val end = if start < 0 then start else text.indexOf(CommentEnd, start + CommentStart.length)
-    if end < 0 then shown.mkString
-    else withoutComments(text, end + CommentEnd.length, shown)
+  private def tableOf(page: Shown, table: Table): PageTable =
+    val cells = table.rows.flatMap(_.cells).map(cell => cell -> cellOf(page, cell)).toMap
+    val own = table.caption.toVector ++ table.rows.flatMap(_.cells)
+    PageTable(
+      table.section.map(heading => plain(withoutMarks(page.lines(heading.span, Vector.empty)))),
+      table.caption.map(it => plain(page.lines(it.content, it.tables))),
+      table.grid.rows.map(row =>
+        PageTableRow(row.map(place =>
+          val cell = cells(place.cell)
+          if place.isCovered then cell.repeated else cell
+        ))
+      ),
+      isLaidOut = table.grid.isWhole,
+      hasLooseText = table.loose.exists(it => !own.exists(cell => isIn(it, cell.span)))
+    )
 
-  /** What a text says without its marks. */
-  private def plain(text: String): String =
-    Quotes.replaceAllIn(WikiTemplates.resolved(WikiTemplates.shown(text)), "").trim
-
-  /** The text of a cell or a caption without the attributes before it. */
-  private def content(line: String): String =
-    attributes(line).fold(line)(of => line.drop(of.length + 1))
-
-  /** What stands before the first `|`, unless that is a link's. */
-  private def attributes(line: String): Option[String] =
-    Option(line.indexOf('|')).filter(_ >= 0).map(line.take).filterNot(_.contains(Link))
-
-  /** A cell's lines as the page has them, the first with its attributes. */
-  private final case class RawCell(first: String, more: Vector[String], isHeader: Boolean):
-
-    /** With a line that belongs to it. */
-    def continued(line: String): RawCell = copy(more = more :+ line)
-
-    /** Worked out once, when the cell has all its lines. */
-    lazy val rows: Int = span(Rowspan, MostRows) match
-      case 0     => MostRows
-      case count => count
-
-    lazy val columns: Int = span(Colspan, MostColumns).max(1)
-
-    def cell: PageCell = PageCell(
-      plain((content(first) +: more).mkString("\n")),
-      WikiTemplates.shown((first +: more).mkString("\n")),
-      isHeader,
-      isMerged = rows > 1 || columns > 1,
+  private def cellOf(page: Shown, cell: TableCell): PageCell =
+    val start = cell.attributes.start.min(cell.content.start)
+    PageCell(
+      plain(page.lines(cell.content, cell.tables)),
+      page.lines(Span(start, cell.span.end), cell.tables),
+      cell.isHeader,
+      isMerged = cell.rowspan > 1 || cell.colspan > 1,
       isRepeated = false
     )
 
-    private def span(name: Regex, most: Int): Int =
-      attributes(first)
-        .flatMap(name.findFirstMatchIn)
-        .fold(1)(found => found.group(1).toIntOption.getOrElse(most).min(most))
+  /** A heading without the `=` around it. */
+  private def withoutMarks(heading: String): String =
+    val text = heading.dropWhile(_ == '=')
+    text.take(text.lastIndexWhere(_ != '=') + 1)
 
-  private final case class RawTable(
-      section: Option[String],
-      caption: Option[Vector[String]],
-      isInCaption: Boolean,
-      rows: Vector[Vector[RawCell]],
-      hasLooseText: Boolean
-  ):
+  private def isIn(part: Span, whole: Span): Boolean =
+    part.start >= whole.start && part.end <= whole.end
 
-    def next(line: String): RawTable =
-      if line.startsWith(RowStart) then newRow
-      else if line.startsWith(CaptionMark) then
-        val own = Vector(content(line.drop(CaptionMark.length)))
-        newRow.copy(caption = caption.orElse(Some(own)), isInCaption = caption.isEmpty)
-      else if line.startsWith(HeaderMark) then
-        withCells(cells(line.replace("!!", "||"), isHeader = true))
-      else if line.startsWith(CellMark) then withCells(cells(line, isHeader = false))
-      else continued(line)
+  /** What a text says without its marks. */
+  private def plain(text: String): String =
+    Quotes.replaceAllIn(WikiTemplates.resolved(text), "").trim
 
-    def continued(line: String): RawTable =
-      if isInCaption then copy(caption = caption.map(_ :+ line))
-      else if rows.lastOption.forall(_.isEmpty) then copy(hasLooseText = true)
-      else withLast(row => row.dropRight(1) ++ row.lastOption.map(_.continued(line)))
+  /** A page without its comments. */
+  private final class Shown(page: Document):
 
-    /** Laid out as a grid; a row without a cell is none, as in the page itself. */
-    def laid: PageTable =
-      val filled = rows.filter(_.nonEmpty)
-      val grid = filled.foldLeft(Option(Grid(Vector.empty, Map.empty, 0)))((grid, row) =>
-        grid.flatMap(_.next(row))
+    private val comments = page.all.collect { case Node.Comment(span) => span }.toVector
+
+    /** The lines of `span` that have a text, without the blanks around each and with a mark for
+      * each of `tables`. The lines in a template stay as they are.
+      */
+    def lines(span: Span, tables: Vector[Table]): String =
+      val inTables = tables.map(_.span)
+      val cut = inTables.map(_ -> s"\n$TableStart\n") ++
+        comments
+          .filter(it => isIn(it, span) && !inTables.exists(isIn(it, _)))
+          .map(_ -> "")
+      val parts = cut.sortBy((it, _) => it.start)
+      val starts = span.start +: parts.map((it, _) => it.end)
+      val ends = parts.map((it, _) => it.start) :+ span.end
+      val kept = starts.zip(ends).map((from, until) => page.text(Span(from, until)))
+      WikiTemplates.trimmedLines(
+        kept.zipAll(parts.map((_, mark) => mark), "", "").map(_ + _).mkString
       )
-      PageTable(
-        section,
-        caption.map(lines => plain(lines.mkString("\n"))),
-        grid.fold(filled.map(row => PageTableRow(row.map(_.cell))))(_.rows),
-        isLaidOut = grid.isDefined,
-        hasLooseText
-      )
-
-    private def newRow: RawTable = copy(isInCaption = false, rows = rows :+ Vector.empty)
-
-    private def withCells(more: Vector[RawCell]): RawTable =
-      val started = if rows.isEmpty then newRow else this
-      started.withLast(_ ++ more).copy(isInCaption = false)
-
-    private def withLast(change: Vector[RawCell] => Vector[RawCell]): RawTable =
-      copy(rows = rows.dropRight(1) ++ rows.lastOption.map(change))
-
-  /** The cells of a line, cut as MediaWiki does it, which looks at no link. */
-  private def cells(line: String, isHeader: Boolean): Vector[RawCell] =
-    line.drop(1).split("""\|\|""", -1).toVector.map(RawCell(_, Vector.empty, isHeader))
-
-  /** The tables so far, those that go on by their numbers, the innermost first, and the last
-    * heading.
-    */
-  private final case class Tables(all: Vector[RawTable], open: List[Int], section: Option[String]):
-
-    def next(line: String): Tables = open match
-      case _ if line.startsWith(TableStart) =>
-        val outer = open.headOption.fold(this)(of => changed(of)(_.continued(TableStart)))
-        Tables(
-          outer.all :+ RawTable(section, None, false, Vector.empty, false),
-          all.size :: open,
-          section
-        )
-      case Nil if line.startsWith(HeadingMark) && line.endsWith(HeadingMark) =>
-        copy(section = Some(plain(line.dropWhile(_ == '=').reverse.dropWhile(_ == '=').reverse)))
-      case Nil                                     => this
-      case _ if line.isEmpty                       => this
-      case _ :: outer if line.startsWith(TableEnd) => copy(open = outer)
-      case innermost :: _                          => changed(innermost)(_.next(line))
-
-    private def changed(table: Int)(change: RawTable => RawTable): Tables =
-      copy(all = all.updated(table, change(all(table))))
-
-  /** A cell that goes on for so many `rows` more. */
-  private final case class Held(cell: PageCell, rows: Int)
-
-  /** The rows laid out so far, and by their columns the cells that go on in the next one. */
-  private final case class Grid(rows: Vector[PageTableRow], held: Map[Int, Held], repeated: Long):
-
-    /** With a row more, `None` when the merged cells fill too many places. */
-    def next(row: Vector[RawCell]): Option[Grid] =
-      val filled = repeated + held.size + row.map(_.columns - 1L).sum
-      Option.when(filled <= MostRepeated) {
-        val own = Iterator.from(0).filterNot(held.contains).zip(row.flatMap(places)).toMap
-        val all = own ++ held
-        val cells = Iterator.from(0).map(all.get).takeWhile(_.isDefined).flatten.map(_.cell)
-        val next = all.collect {
-          case (column, Held(cell, left)) if left > 1 =>
-            column -> Held(cell.repeated, left - 1)
-        }
-        Grid(rows :+ PageTableRow(cells.toVector), next, filled)
-      }
-
-    /** The cell in each of the columns that it covers. */
-    private def places(raw: RawCell): Vector[Held] =
-      val cell = raw.cell
-      Vector.tabulate(raw.columns)(at => Held(cell.copy(isRepeated = at > 0), raw.rows))

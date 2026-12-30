@@ -125,6 +125,16 @@ class PageTablesSpec extends AnyFlatSpec with Matchers:
     texts("{|\n| a\n|}\n<!-- {|\n| b\n|}") shouldBe Vector(Vector(Vector("a")))
   }
 
+  it should "be read after a comment's beginning in a nowiki" in {
+    texts("<nowiki><!--</nowiki>\n{|\n| a\n|}") shouldBe Vector(Vector(Vector("a")))
+  }
+
+  it should "tell that a cell with a + at its beginning is lost, a second caption" in {
+    val tables = PageTables.read("{|\n|+ Caption\n|-\n| a\n|+100 new\n|}")
+    tables.map(_.caption) shouldBe Vector(Some("Caption"))
+    tables.map(_.hasLooseText) shouldBe Vector(true)
+  }
+
   it should "not be cut inside a template" in {
     only("""{|
            || {{Example
