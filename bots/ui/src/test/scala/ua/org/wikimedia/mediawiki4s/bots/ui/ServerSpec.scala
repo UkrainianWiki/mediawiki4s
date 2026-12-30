@@ -215,6 +215,17 @@ class ServerSpec extends AnyFlatSpec with Matchers:
     finally server.stop()
   }
 
+  it should "refuse a body as soon as it is too large, also from a client that then stops" in {
+    val server = Server.start(routes, _ => (), idle)
+    try
+      val at = server.address
+      val beginning = s"POST ${at.getPath}echo HTTP/1.1\r\nHost: ${at.getAuthority}\r\n" +
+        s"Content-Length: ${(Server.MaxBody + 10).toString}\r\n\r\n" + "x" * (Server.MaxBody + 1)
+      StalledClients.letGo(at.getHost, at.getPort, beginning)(()).head should
+        startWith("HTTP/1.1 413")
+    finally server.stop()
+  }
+
   it should "let a client go that stops in the middle of the head" in {
     val server = Server.start(routes, _ => (), idle)
     try
@@ -233,11 +244,12 @@ class ServerSpec extends AnyFlatSpec with Matchers:
       def allowed(path: Vector[String]): Vector[Method] = Method.values.toVector
     val server = Server.start(_ => slow, _ => (), idle)
     try
-      Using.resource(HttpClient.newHttpClient()) { client =>
+      // A client each: a connection used again may be closed for its silence between the requests.
+      Using.resource(HttpClient.newHttpClient()): client =>
         get(client, server.address).body shouldBe "at last"
+      Using.resource(HttpClient.newHttpClient()): client =>
         val posted = sending(client, "POST", server.address, "{}".getBytes(UTF_8))
         String(posted.body, UTF_8) shouldBe "at last"
-      }
     finally server.stop()
   }
 

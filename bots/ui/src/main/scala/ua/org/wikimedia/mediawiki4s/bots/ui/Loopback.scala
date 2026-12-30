@@ -123,7 +123,11 @@ private[ui] object Loopback:
 
     /** The first `most` bytes of the body, or 408 when the client stops sending it. */
     def body(most: Int): Either[Response, Array[Byte]] =
-      try Right(Content.Source.asInputStream(request).readNBytes(most))
+      try
+        val bytes = new Array[Byte](most)
+        // Into an array: the other `readNBytes` asks once more for 0 bytes, for which Jetty waits.
+        val read = Content.Source.asInputStream(request).readNBytes(bytes, 0, most)
+        Right(bytes.take(read))
       catch
         case late: IOException if late.getCause.isInstanceOf[TimeoutException] =>
           Left(Response.refused(TimedOut, "the rest of the request did not come"))
