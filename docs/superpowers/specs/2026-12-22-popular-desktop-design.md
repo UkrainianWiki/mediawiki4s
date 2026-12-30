@@ -110,7 +110,7 @@ which also shrinks a later `jlink` image.
 ### 2. The local UI
 
 As `2026-12-22-popular-ui-design.md` describes it, unchanged: the JDK's `HttpServer`, which the spike
-showed works natively. Two additions for the app: `popular ui --no-browser` prints the page's address
+showed works natively (Jetty since 2026-12-30, which does too). Two additions for the app: `popular ui --no-browser` prints the page's address
 (with its token) on its own line on stdout and opens no browser, and the server stops when its stdin
 closes, so the app's window ends it. As built, the server heeds its stdin only with `--no-browser`: a
 plain `popular ui` started as a service, its stdin at an end, keeps serving.

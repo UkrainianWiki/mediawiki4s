@@ -268,7 +268,56 @@
       "type": "java.lang.Object[][]"
     },
     {
+      "type": "java.lang.SecurityManager",
+      "methods": [
+        {
+          "name": "checkPermission",
+          "parameterTypes": [
+            "java.security.Permission"
+          ]
+        }
+      ]
+    },
+    {
       "type": "java.lang.String[]"
+    },
+    {
+      "type": "java.lang.System",
+      "methods": [
+        {
+          "name": "getSecurityManager",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Thread",
+      "methods": [
+        {
+          "name": "ofVirtual",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Thread$Builder",
+      "methods": [
+        {
+          "name": "factory",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.security.AccessController",
+      "methods": [
+        {
+          "name": "doPrivileged",
+          "parameterTypes": [
+            "java.security.PrivilegedAction"
+          ]
+        }
+      ]
     },
     {
       "type": "java.security.AlgorithmParametersSpi"
@@ -283,33 +332,42 @@
       "type": "java.security.interfaces.ECPublicKey"
     },
     {
-      "type": "org.apache.commons.logging.LogFactory"
-    },
-    {
-      "type": "org.apache.commons.logging.impl.Jdk14Logger",
+      "type": "java.util.concurrent.Executors",
       "methods": [
         {
-          "name": "<init>",
+          "name": "newThreadPerTaskExecutor",
           "parameterTypes": [
-            "java.lang.String"
+            "java.util.concurrent.ThreadFactory"
           ]
         }
       ]
     },
     {
+      "type": "javax.security.auth.Subject",
+      "methods": [
+        {
+          "name": "callAs",
+          "parameterTypes": [
+            "javax.security.auth.Subject",
+            "java.util.concurrent.Callable"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.apache.commons.logging.LogFactory"
+    },
+    {
       "type": "org.apache.commons.logging.impl.Log4jApiLogFactory"
     },
     {
-      "type": "org.apache.commons.logging.impl.LogFactoryImpl",
+      "type": "org.apache.commons.logging.impl.Slf4jLogFactory",
       "methods": [
         {
           "name": "<init>",
           "parameterTypes": []
         }
       ]
-    },
-    {
-      "type": "org.apache.commons.logging.impl.Slf4jLogFactory"
     },
     {
       "type": "org.apache.commons.logging.impl.WeakHashtable",
@@ -322,6 +380,61 @@
     },
     {
       "type": "org.apache.logging.slf4j.SLF4JProvider"
+    },
+    {
+      "type": "org.eclipse.jetty.http.Http10FieldPreEncoder"
+    },
+    {
+      "type": "org.eclipse.jetty.http.Http11FieldPreEncoder"
+    },
+    {
+      "type": "org.eclipse.jetty.util.TypeUtil",
+      "methods": [
+        {
+          "name": "getClassLoaderLocation",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getCodeSourceLocation",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getModuleLocation",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        },
+        {
+          "name": "getSystemClassLoaderLocation",
+          "parameterTypes": [
+            "java.lang.Class"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.eclipse.jetty.util.Utf8StringBuilder",
+      "methods": [
+        {
+          "name": "errorActionIgnore",
+          "parameterTypes": []
+        },
+        {
+          "name": "errorActionReplace",
+          "parameterTypes": []
+        },
+        {
+          "name": "errorActionReport",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.slf4j.nop.NOPServiceProvider"
     },
     {
       "type": "ox.NonEmptyChunk",
@@ -827,9 +940,6 @@
       "type": "sun.text.resources.FormatData_en"
     },
     {
-      "type": "sun.text.resources.FormatData_en_US"
-    },
-    {
       "type": "sun.text.resources.JavaTimeSupplementary"
     },
     {
@@ -843,15 +953,6 @@
     },
     {
       "type": "sun.util.resources.cldr.CalendarData"
-    },
-    {
-      "type": "sun.util.resources.cldr.TimeZoneNames"
-    },
-    {
-      "type": "sun.util.resources.cldr.TimeZoneNames_en"
-    },
-    {
-      "type": "sun.util.resources.cldr.TimeZoneNames_en_US"
     },
     {
       "type": "ua.org.wikimedia.mediawiki4s.PageOps",
@@ -868,10 +969,25 @@
           "name": "cell$lzy1"
         },
         {
+          "name": "files$lzy1"
+        },
+        {
           "name": "given_MonadError_F$lzy1"
         },
         {
           "name": "known$lzy1"
+        },
+        {
+          "name": "links$lzy1"
+        },
+        {
+          "name": "markup$lzy1"
+        },
+        {
+          "name": "special$lzy1"
+        },
+        {
+          "name": "temporary$lzy1"
         }
       ]
     },
@@ -914,6 +1030,17 @@
           "name": "all$lzy1"
         }
       ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.dumps.DumpRun",
+      "fields": [
+        {
+          "name": "titleCodec$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "ua.org.wikimedia.mediawiki4s.dumps.TableFields$Cell[]"
     },
     {
       "type": "ua.org.wikimedia.mediawiki4s.id.PageId$package$PageId$",
@@ -1200,6 +1327,17 @@
       ]
     },
     {
+      "type": "ua.org.wikimedia.mediawiki4s.title.Titles$package$TitleText$",
+      "fields": [
+        {
+          "name": "given_CanEqual_TitleText_TitleText$lzy1"
+        },
+        {
+          "name": "given_Ordering_TitleText$lzy1"
+        }
+      ]
+    },
+    {
       "type": "ua.org.wikimedia.mediawiki4s.user.UserName$package$UserName$",
       "fields": [
         {
@@ -1245,9 +1383,6 @@
   ],
   "resources": [
     {
-      "glob": "META-INF/services/com.sun.net.httpserver.spi.HttpServerProvider"
-    },
-    {
       "glob": "META-INF/services/java.net.spi.URLStreamHandlerProvider"
     },
     {
@@ -1263,7 +1398,22 @@
       "glob": "META-INF/services/org.apache.commons.logging.LogFactory"
     },
     {
+      "glob": "META-INF/services/org.eclipse.jetty.http.HttpFieldPreEncoder"
+    },
+    {
+      "glob": "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"
+    },
+    {
       "glob": "commons-logging.properties"
+    },
+    {
+      "glob": "org/eclipse/jetty/http/encoding.properties"
+    },
+    {
+      "glob": "org/eclipse/jetty/http/mime.properties"
+    },
+    {
+      "glob": "org/eclipse/jetty/version/build.properties"
     },
     {
       "glob": "ua/org/wikimedia/mediawiki4s/bots/popular/i18n/en.json"
