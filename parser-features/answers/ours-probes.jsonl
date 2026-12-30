@@ -26,10 +26,10 @@
 {"id":"probe/lua-libraries-3","text":"Зразок 0 uk","problems":[]}
 {"id":"probe/language-rules-1","text":"1 234 567,5; міста; 8 березня 2025","problems":[]}
 {"id":"probe/language-rules-2","text":"1,234,567.5; cities; 8 March 2025","problems":[]}
-{"id":"probe/language-rules-3","text":"{{formatnum:1234567.5}}; {{plural:3|Stadt|Städte}}; {{#time:j. F Y|2025-03-08}}","problems":["NoLanguage:de"]}
-{"id":"probe/language-rules-4","text":"{{formatnum:1234567.5}}; {{plural:3|أ|ب|ج|د|ه|و}}; {{#time:j F Y|2025-03-08}}","problems":["NoLanguage:ar"]}
-{"id":"probe/language-rules-5","text":"{{formatnum:1234567.5}}; {{plural:3|şehir|şehirler}}; {{#time:j F Y|2025-03-08}}","problems":["NoLanguage:tr"]}
+{"id":"probe/language-rules-3","text":"1.234.567,5; Städte; 8. März 2025","problems":[]}
+{"id":"probe/language-rules-4","text":"١٬٢٣٤٬٥٦٧٫٥; د; ٨ مارس ٢٠٢٥","problems":[]}
+{"id":"probe/language-rules-5","text":"1.234.567,5; şehirler; 8 Mart 2025","problems":[]}
 {"id":"probe/right-to-left-1","text":"MediaWiki{{DIRECTIONMARK}} 1.47","problems":["NoVariable:directionmark"]}
-{"id":"probe/variants-1","html":"<p>Реч: -{sr-ec:<b>ћирилица</b>;sr-el:<b>latinica</b>}-.\n</p>","problems":[]}
+{"id":"probe/variants-1","html":"<p>Реч: -{sr-ec:<b>ћирилица</b>;sr-el:<b>latinica</b>}-.\n</p>","problems":["ScriptConversion"]}
 {"id":"probe/own-names-1","text":"м. Київ так А","problems":[]}
 {"id":"probe/own-names-2","text":"(день сонця; Вітаємо у місті Київ!)","problems":[]}

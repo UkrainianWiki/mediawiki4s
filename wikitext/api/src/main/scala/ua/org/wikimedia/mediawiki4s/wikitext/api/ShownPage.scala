@@ -9,7 +9,8 @@ import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.Span
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
-import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNames
+import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNaming
 
 /** Renders the page `title` and tells what is asked of it, in the order and the form of MediaWiki's
   * answers.
@@ -107,8 +108,8 @@ final private[api] class ShownPage(
     val code = link.prefix
     Told.Fields(
       Vector("lang" -> Told.text(code), "url" -> Told.text(whole(target))) ++
-        LanguageNames.in(code, language).map("langname" -> Told.text(_)) ++
-        LanguageNames.own(code).map("autonym" -> Told.text(_)),
+        Naming.in(code, language).map("langname" -> Told.text(_)) ++
+        Naming.own(code).map("autonym" -> Told.text(_)),
       Some("title" -> (link.title.value + link.section.fold("")("#" + _)))
     )
 
@@ -238,6 +239,8 @@ final private[api] class ShownPage(
     )
 
 private[api] object ShownPage:
+
+  private val Naming = LanguageNaming(AllLanguageNames)
 
   /** What is told of a page: its HTML, all else that is asked of it, and its properties, which come
     * last.

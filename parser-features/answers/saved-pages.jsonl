@@ -1994,7 +1994,7 @@
 {"from":"items","id":"label by language-26","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"label by language-27","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"label by language-28","kind":"library","name":"mw.wikibase"}
-{"from":"items","id":"label by language-29","kind":"library","name":"mw.wikibase","text":"{{#invoke:M|f}}"}
+{"from":"items","id":"label by language-29","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"label by language-30","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"label by language-31","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"description by language-1","kind":"library","name":"mw.wikibase"}

@@ -1,38 +1,38 @@
-{"language":"ar","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-currentyear-1","same":false,"given":{"text":"{{CURRENTYEAR}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currentyear"]}
-{"language":"ar","id":"call-currenttime-1","same":false,"given":{"text":"{{CURRENTTIME}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currenttime"]}
+{"language":"ar","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"ar","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"ar","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"ar","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"ar","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"ar","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"ar","id":"call-plural-1","same":true,"problems":[]}
+{"language":"ar","id":"call-plural-2","same":true,"problems":[]}
+{"language":"ar","id":"call-plural-3","same":true,"problems":[]}
+{"language":"ar","id":"call-plural-4","same":true,"problems":[]}
+{"language":"ar","id":"call-time-1","same":true,"problems":[]}
+{"language":"ar","id":"call-time-2","same":true,"problems":[]}
+{"language":"ar","id":"call-time-3","same":true,"problems":[]}
+{"language":"ar","id":"call-time-4","same":true,"problems":[]}
+{"language":"ar","id":"call-time-5","same":true,"problems":[]}
+{"language":"ar","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ar","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ar","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ar","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ar","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ar","id":"call-time-11","same":true,"problems":[]}
+{"language":"ar","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"ar","id":"call-currentdayname-1","same":true,"problems":[]}
+{"language":"ar","id":"call-currentyear-1","same":true,"problems":[]}
+{"language":"ar","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"ar","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"ar","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"ar","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"ar","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"ar","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
+{"language":"ar","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"ar","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"ar","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
-{"language":"ar","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ar"]}
+{"language":"ar","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"ar","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"ar","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"ar","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"ar","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"ar","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"ar","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -92,8 +92,8 @@
 {"language":"ar","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"ar","id":"call-ns-1","same":true,"problems":[]}
 {"language":"ar","id":"call-int-1","same":true,"problems":[]}
-{"language":"ar","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"ar","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"ar","id":"call-language-1","same":true,"problems":[]}
+{"language":"ar","id":"call-language-2","same":true,"problems":[]}
 {"language":"ar","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"ar","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"ar","id":"html-ref-1","same":true,"problems":[]}
@@ -108,41 +108,41 @@
 {"language":"ar","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"ar","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"ar","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"bn","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-currentyear-1","same":false,"given":{"text":"{{CURRENTYEAR}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currentyear"]}
-{"language":"bn","id":"call-currenttime-1","same":false,"given":{"text":"{{CURRENTTIME}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currenttime"]}
+{"language":"bn","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"bn","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"bn","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"bn","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"bn","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"bn","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"bn","id":"call-plural-1","same":true,"problems":[]}
+{"language":"bn","id":"call-plural-2","same":true,"problems":[]}
+{"language":"bn","id":"call-plural-3","same":true,"problems":[]}
+{"language":"bn","id":"call-plural-4","same":true,"problems":[]}
+{"language":"bn","id":"call-time-1","same":true,"problems":[]}
+{"language":"bn","id":"call-time-2","same":true,"problems":[]}
+{"language":"bn","id":"call-time-3","same":true,"problems":[]}
+{"language":"bn","id":"call-time-4","same":true,"problems":[]}
+{"language":"bn","id":"call-time-5","same":true,"problems":[]}
+{"language":"bn","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"bn","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"bn","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"bn","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"bn","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"bn","id":"call-time-11","same":true,"problems":[]}
+{"language":"bn","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"bn","id":"call-currentdayname-1","same":true,"problems":[]}
+{"language":"bn","id":"call-currentyear-1","same":true,"problems":[]}
+{"language":"bn","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"bn","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"bn","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"bn","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"bn","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"bn","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
+{"language":"bn","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"bn","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"bn","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
-{"language":"bn","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:bn"]}
+{"language":"bn","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"bn","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"bn","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"bn","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"bn","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"bn","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"bn","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -202,8 +202,8 @@
 {"language":"bn","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"bn","id":"call-ns-1","same":true,"problems":[]}
 {"language":"bn","id":"call-int-1","same":true,"problems":[]}
-{"language":"bn","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"bn","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"bn","id":"call-language-1","same":true,"problems":[]}
+{"language":"bn","id":"call-language-2","same":true,"problems":[]}
 {"language":"bn","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"bn","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"bn","id":"html-ref-1","same":true,"problems":[]}
@@ -218,41 +218,41 @@
 {"language":"bn","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"bn","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"bn","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"crh","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
+{"language":"crh","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"crh","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"crh","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"crh","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"crh","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"crh","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"crh","id":"call-plural-1","same":true,"problems":[]}
+{"language":"crh","id":"call-plural-2","same":true,"problems":[]}
+{"language":"crh","id":"call-plural-3","same":true,"problems":[]}
+{"language":"crh","id":"call-plural-4","same":true,"problems":[]}
+{"language":"crh","id":"call-time-1","same":true,"problems":[]}
+{"language":"crh","id":"call-time-2","same":true,"problems":[]}
+{"language":"crh","id":"call-time-3","same":true,"problems":[]}
+{"language":"crh","id":"call-time-4","same":true,"problems":[]}
+{"language":"crh","id":"call-time-5","same":true,"problems":[]}
+{"language":"crh","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"crh","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"crh","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"crh","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"crh","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"crh","id":"call-time-11","same":true,"problems":[]}
+{"language":"crh","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"crh","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"crh","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"crh","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"crh","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"crh","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"crh","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"crh","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"crh","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
+{"language":"crh","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"crh","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"crh","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
-{"language":"crh","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:crh"]}
+{"language":"crh","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"crh","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"crh","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"crh","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"crh","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"crh","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"crh","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -312,57 +312,57 @@
 {"language":"crh","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"crh","id":"call-ns-1","same":true,"problems":[]}
 {"language":"crh","id":"call-int-1","same":true,"problems":[]}
-{"language":"crh","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"crh","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"crh","id":"call-language-1","same":true,"problems":[]}
+{"language":"crh","id":"call-language-2","same":true,"problems":[]}
 {"language":"crh","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"crh","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"crh","id":"html-ref-1","same":true,"problems":[]}
-{"language":"crh","id":"switch-nocontentconvert-1","same":false,"given":{"html":"<p>-{abc}-\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"crh","id":"switch-nocontentconvert-2","same":false,"given":{"html":"<p>-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-\n</p>","title":"Zz","switches":[]},"problems":[]}
+{"language":"crh","id":"switch-nocontentconvert-1","same":false,"given":{"html":"<p>-{abc}-\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-nocontentconvert-2","same":false,"given":{"html":"<p>-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
 {"language":"crh","id":"switch-nocontentconvert-3","same":true,"problems":[]}
-{"language":"crh","id":"switch-nocontentconvert-4","same":true,"problems":[]}
-{"language":"crh","id":"switch-notitleconvert-1","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"crh","id":"switch-notitleconvert-2","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"crh","id":"switch-notitleconvert-3","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"crh","id":"switch-notitleconvert-4","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"crh","id":"switch-notitleconvert-5","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"crh","id":"switch-notitleconvert-6","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"crh","id":"switch-notitleconvert-7","same":false,"given":{"html":"<p>-{x}-\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"de","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
+{"language":"crh","id":"switch-nocontentconvert-4","same":true,"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-notitleconvert-1","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-notitleconvert-2","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-notitleconvert-3","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-notitleconvert-4","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-notitleconvert-5","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-notitleconvert-6","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"crh","id":"switch-notitleconvert-7","same":false,"given":{"html":"<p>-{x}-\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"de","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"de","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"de","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"de","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"de","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"de","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"de","id":"call-plural-1","same":true,"problems":[]}
+{"language":"de","id":"call-plural-2","same":true,"problems":[]}
+{"language":"de","id":"call-plural-3","same":true,"problems":[]}
+{"language":"de","id":"call-plural-4","same":true,"problems":[]}
+{"language":"de","id":"call-time-1","same":true,"problems":[]}
+{"language":"de","id":"call-time-2","same":true,"problems":[]}
+{"language":"de","id":"call-time-3","same":true,"problems":[]}
+{"language":"de","id":"call-time-4","same":true,"problems":[]}
+{"language":"de","id":"call-time-5","same":true,"problems":[]}
+{"language":"de","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"de","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"de","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"de","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"de","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"de","id":"call-time-11","same":true,"problems":[]}
+{"language":"de","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"de","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"de","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"de","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"de","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"de","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"de","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"de","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"de","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
+{"language":"de","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"de","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"de","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
-{"language":"de","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:de"]}
+{"language":"de","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"de","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"de","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"de","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"de","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"de","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"de","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -422,8 +422,8 @@
 {"language":"de","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"de","id":"call-ns-1","same":true,"problems":[]}
 {"language":"de","id":"call-int-1","same":true,"problems":[]}
-{"language":"de","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"de","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"de","id":"call-language-1","same":true,"problems":[]}
+{"language":"de","id":"call-language-2","same":true,"problems":[]}
 {"language":"de","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"de","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"de","id":"html-ref-1","same":true,"problems":[]}
@@ -532,8 +532,8 @@
 {"language":"en","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"en","id":"call-ns-1","same":true,"problems":[]}
 {"language":"en","id":"call-int-1","same":true,"problems":[]}
-{"language":"en","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"en","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"en","id":"call-language-1","same":true,"problems":[]}
+{"language":"en","id":"call-language-2","same":true,"problems":[]}
 {"language":"en","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"en","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"en","id":"html-ref-1","same":true,"problems":[]}
@@ -548,41 +548,41 @@
 {"language":"en","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"en","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"en","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"fa","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-currentyear-1","same":false,"given":{"text":"{{CURRENTYEAR}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currentyear"]}
-{"language":"fa","id":"call-currenttime-1","same":false,"given":{"text":"{{CURRENTTIME}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currenttime"]}
+{"language":"fa","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"fa","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"fa","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"fa","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"fa","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"fa","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"fa","id":"call-plural-1","same":true,"problems":[]}
+{"language":"fa","id":"call-plural-2","same":true,"problems":[]}
+{"language":"fa","id":"call-plural-3","same":true,"problems":[]}
+{"language":"fa","id":"call-plural-4","same":true,"problems":[]}
+{"language":"fa","id":"call-time-1","same":true,"problems":[]}
+{"language":"fa","id":"call-time-2","same":true,"problems":[]}
+{"language":"fa","id":"call-time-3","same":true,"problems":[]}
+{"language":"fa","id":"call-time-4","same":true,"problems":[]}
+{"language":"fa","id":"call-time-5","same":true,"problems":[]}
+{"language":"fa","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fa","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fa","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fa","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fa","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fa","id":"call-time-11","same":true,"problems":[]}
+{"language":"fa","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"fa","id":"call-currentdayname-1","same":true,"problems":[]}
+{"language":"fa","id":"call-currentyear-1","same":true,"problems":[]}
+{"language":"fa","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"fa","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"fa","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"fa","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"fa","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"fa","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
+{"language":"fa","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"fa","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"fa","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
-{"language":"fa","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fa"]}
+{"language":"fa","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"fa","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"fa","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"fa","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"fa","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"fa","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"fa","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -642,8 +642,8 @@
 {"language":"fa","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"fa","id":"call-ns-1","same":true,"problems":[]}
 {"language":"fa","id":"call-int-1","same":true,"problems":[]}
-{"language":"fa","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"fa","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"fa","id":"call-language-1","same":true,"problems":[]}
+{"language":"fa","id":"call-language-2","same":true,"problems":[]}
 {"language":"fa","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"fa","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"fa","id":"html-ref-1","same":true,"problems":[]}
@@ -658,41 +658,41 @@
 {"language":"fa","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"fa","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"fa","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"fr","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
+{"language":"fr","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"fr","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"fr","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"fr","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"fr","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"fr","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"fr","id":"call-plural-1","same":true,"problems":[]}
+{"language":"fr","id":"call-plural-2","same":true,"problems":[]}
+{"language":"fr","id":"call-plural-3","same":true,"problems":[]}
+{"language":"fr","id":"call-plural-4","same":true,"problems":[]}
+{"language":"fr","id":"call-time-1","same":true,"problems":[]}
+{"language":"fr","id":"call-time-2","same":true,"problems":[]}
+{"language":"fr","id":"call-time-3","same":true,"problems":[]}
+{"language":"fr","id":"call-time-4","same":true,"problems":[]}
+{"language":"fr","id":"call-time-5","same":true,"problems":[]}
+{"language":"fr","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fr","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fr","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fr","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fr","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"fr","id":"call-time-11","same":true,"problems":[]}
+{"language":"fr","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"fr","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"fr","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"fr","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"fr","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"fr","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"fr","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"fr","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"fr","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
+{"language":"fr","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"fr","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"fr","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
-{"language":"fr","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:fr"]}
+{"language":"fr","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"fr","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"fr","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"fr","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"fr","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"fr","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"fr","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -752,8 +752,8 @@
 {"language":"fr","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"fr","id":"call-ns-1","same":true,"problems":[]}
 {"language":"fr","id":"call-int-1","same":true,"problems":[]}
-{"language":"fr","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"fr","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"fr","id":"call-language-1","same":true,"problems":[]}
+{"language":"fr","id":"call-language-2","same":true,"problems":[]}
 {"language":"fr","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"fr","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"fr","id":"html-ref-1","same":true,"problems":[]}
@@ -768,41 +768,41 @@
 {"language":"fr","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"fr","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"fr","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"he","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
+{"language":"he","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"he","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"he","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"he","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"he","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"he","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"he","id":"call-plural-1","same":true,"problems":[]}
+{"language":"he","id":"call-plural-2","same":true,"problems":[]}
+{"language":"he","id":"call-plural-3","same":true,"problems":[]}
+{"language":"he","id":"call-plural-4","same":true,"problems":[]}
+{"language":"he","id":"call-time-1","same":true,"problems":[]}
+{"language":"he","id":"call-time-2","same":true,"problems":[]}
+{"language":"he","id":"call-time-3","same":true,"problems":[]}
+{"language":"he","id":"call-time-4","same":true,"problems":[]}
+{"language":"he","id":"call-time-5","same":true,"problems":[]}
+{"language":"he","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"he","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"he","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"he","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"he","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"he","id":"call-time-11","same":true,"problems":[]}
+{"language":"he","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"he","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"he","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"he","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"he","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"he","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"he","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"he","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"he","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
+{"language":"he","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"he","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"he","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
-{"language":"he","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:he"]}
+{"language":"he","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"he","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"he","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"he","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"he","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"he","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"he","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -862,8 +862,8 @@
 {"language":"he","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"he","id":"call-ns-1","same":true,"problems":[]}
 {"language":"he","id":"call-int-1","same":true,"problems":[]}
-{"language":"he","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"he","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"he","id":"call-language-1","same":true,"problems":[]}
+{"language":"he","id":"call-language-2","same":true,"problems":[]}
 {"language":"he","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"he","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"he","id":"html-ref-1","same":true,"problems":[]}
@@ -878,41 +878,41 @@
 {"language":"he","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"he","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"he","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"hi","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-currentyear-1","same":false,"given":{"text":"{{CURRENTYEAR}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currentyear"]}
-{"language":"hi","id":"call-currenttime-1","same":false,"given":{"text":"{{CURRENTTIME}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currenttime"]}
+{"language":"hi","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"hi","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"hi","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"hi","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"hi","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"hi","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"hi","id":"call-plural-1","same":true,"problems":[]}
+{"language":"hi","id":"call-plural-2","same":true,"problems":[]}
+{"language":"hi","id":"call-plural-3","same":true,"problems":[]}
+{"language":"hi","id":"call-plural-4","same":true,"problems":[]}
+{"language":"hi","id":"call-time-1","same":true,"problems":[]}
+{"language":"hi","id":"call-time-2","same":true,"problems":[]}
+{"language":"hi","id":"call-time-3","same":true,"problems":[]}
+{"language":"hi","id":"call-time-4","same":true,"problems":[]}
+{"language":"hi","id":"call-time-5","same":true,"problems":[]}
+{"language":"hi","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"hi","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"hi","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"hi","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"hi","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"hi","id":"call-time-11","same":true,"problems":[]}
+{"language":"hi","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"hi","id":"call-currentdayname-1","same":true,"problems":[]}
+{"language":"hi","id":"call-currentyear-1","same":true,"problems":[]}
+{"language":"hi","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"hi","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"hi","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"hi","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"hi","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"hi","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
+{"language":"hi","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"hi","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"hi","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
-{"language":"hi","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:hi"]}
+{"language":"hi","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"hi","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"hi","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"hi","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"hi","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"hi","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"hi","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -972,8 +972,8 @@
 {"language":"hi","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"hi","id":"call-ns-1","same":true,"problems":[]}
 {"language":"hi","id":"call-int-1","same":true,"problems":[]}
-{"language":"hi","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"hi","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"hi","id":"call-language-1","same":true,"problems":[]}
+{"language":"hi","id":"call-language-2","same":true,"problems":[]}
 {"language":"hi","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"hi","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"hi","id":"html-ref-1","same":true,"problems":[]}
@@ -988,41 +988,41 @@
 {"language":"hi","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"hi","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"hi","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"ja","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
+{"language":"ja","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"ja","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"ja","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"ja","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"ja","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"ja","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"ja","id":"call-plural-1","same":true,"problems":[]}
+{"language":"ja","id":"call-plural-2","same":true,"problems":[]}
+{"language":"ja","id":"call-plural-3","same":true,"problems":[]}
+{"language":"ja","id":"call-plural-4","same":true,"problems":[]}
+{"language":"ja","id":"call-time-1","same":true,"problems":[]}
+{"language":"ja","id":"call-time-2","same":true,"problems":[]}
+{"language":"ja","id":"call-time-3","same":true,"problems":[]}
+{"language":"ja","id":"call-time-4","same":true,"problems":[]}
+{"language":"ja","id":"call-time-5","same":true,"problems":[]}
+{"language":"ja","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ja","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ja","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ja","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ja","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ja","id":"call-time-11","same":true,"problems":[]}
+{"language":"ja","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"ja","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"ja","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"ja","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"ja","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"ja","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"ja","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"ja","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"ja","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
+{"language":"ja","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"ja","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"ja","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
-{"language":"ja","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ja"]}
+{"language":"ja","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"ja","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"ja","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"ja","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"ja","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"ja","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"ja","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -1082,8 +1082,8 @@
 {"language":"ja","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"ja","id":"call-ns-1","same":true,"problems":[]}
 {"language":"ja","id":"call-int-1","same":true,"problems":[]}
-{"language":"ja","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"ja","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"ja","id":"call-language-1","same":true,"problems":[]}
+{"language":"ja","id":"call-language-2","same":true,"problems":[]}
 {"language":"ja","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"ja","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"ja","id":"html-ref-1","same":true,"problems":[]}
@@ -1098,41 +1098,41 @@
 {"language":"ja","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"ja","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"ja","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"ka","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
+{"language":"ka","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"ka","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"ka","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"ka","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"ka","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"ka","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"ka","id":"call-plural-1","same":true,"problems":[]}
+{"language":"ka","id":"call-plural-2","same":true,"problems":[]}
+{"language":"ka","id":"call-plural-3","same":true,"problems":[]}
+{"language":"ka","id":"call-plural-4","same":true,"problems":[]}
+{"language":"ka","id":"call-time-1","same":true,"problems":[]}
+{"language":"ka","id":"call-time-2","same":true,"problems":[]}
+{"language":"ka","id":"call-time-3","same":true,"problems":[]}
+{"language":"ka","id":"call-time-4","same":true,"problems":[]}
+{"language":"ka","id":"call-time-5","same":true,"problems":[]}
+{"language":"ka","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ka","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ka","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ka","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ka","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"ka","id":"call-time-11","same":true,"problems":[]}
+{"language":"ka","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"ka","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"ka","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"ka","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"ka","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"ka","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"ka","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"ka","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"ka","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
+{"language":"ka","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"ka","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"ka","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
-{"language":"ka","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:ka"]}
+{"language":"ka","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"ka","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"ka","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"ka","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"ka","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"ka","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"ka","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -1192,8 +1192,8 @@
 {"language":"ka","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"ka","id":"call-ns-1","same":true,"problems":[]}
 {"language":"ka","id":"call-int-1","same":true,"problems":[]}
-{"language":"ka","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"ka","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"ka","id":"call-language-1","same":true,"problems":[]}
+{"language":"ka","id":"call-language-2","same":true,"problems":[]}
 {"language":"ka","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"ka","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"ka","id":"html-ref-1","same":true,"problems":[]}
@@ -1208,41 +1208,41 @@
 {"language":"ka","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"ka","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"ka","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"pl","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
+{"language":"pl","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"pl","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"pl","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"pl","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"pl","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"pl","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"pl","id":"call-plural-1","same":true,"problems":[]}
+{"language":"pl","id":"call-plural-2","same":true,"problems":[]}
+{"language":"pl","id":"call-plural-3","same":true,"problems":[]}
+{"language":"pl","id":"call-plural-4","same":true,"problems":[]}
+{"language":"pl","id":"call-time-1","same":true,"problems":[]}
+{"language":"pl","id":"call-time-2","same":true,"problems":[]}
+{"language":"pl","id":"call-time-3","same":true,"problems":[]}
+{"language":"pl","id":"call-time-4","same":true,"problems":[]}
+{"language":"pl","id":"call-time-5","same":true,"problems":[]}
+{"language":"pl","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"pl","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"pl","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"pl","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"pl","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"pl","id":"call-time-11","same":true,"problems":[]}
+{"language":"pl","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"pl","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"pl","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"pl","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"pl","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"pl","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"pl","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"pl","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"pl","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
+{"language":"pl","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"pl","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"pl","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
-{"language":"pl","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:pl"]}
+{"language":"pl","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"pl","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"pl","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"pl","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"pl","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"pl","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"pl","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -1302,8 +1302,8 @@
 {"language":"pl","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"pl","id":"call-ns-1","same":true,"problems":[]}
 {"language":"pl","id":"call-int-1","same":true,"problems":[]}
-{"language":"pl","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"pl","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"pl","id":"call-language-1","same":true,"problems":[]}
+{"language":"pl","id":"call-language-2","same":true,"problems":[]}
 {"language":"pl","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"pl","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"pl","id":"html-ref-1","same":true,"problems":[]}
@@ -1318,41 +1318,41 @@
 {"language":"pl","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"pl","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"pl","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"sr","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
+{"language":"sr","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"sr","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"sr","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"sr","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"sr","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"sr","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"sr","id":"call-plural-1","same":true,"problems":[]}
+{"language":"sr","id":"call-plural-2","same":true,"problems":[]}
+{"language":"sr","id":"call-plural-3","same":true,"problems":[]}
+{"language":"sr","id":"call-plural-4","same":true,"problems":[]}
+{"language":"sr","id":"call-time-1","same":true,"problems":[]}
+{"language":"sr","id":"call-time-2","same":true,"problems":[]}
+{"language":"sr","id":"call-time-3","same":true,"problems":[]}
+{"language":"sr","id":"call-time-4","same":true,"problems":[]}
+{"language":"sr","id":"call-time-5","same":true,"problems":[]}
+{"language":"sr","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"sr","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"sr","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"sr","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"sr","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"sr","id":"call-time-11","same":true,"problems":[]}
+{"language":"sr","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"sr","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"sr","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"sr","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"sr","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"sr","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"sr","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"sr","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"sr","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
+{"language":"sr","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"sr","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"sr","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
-{"language":"sr","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:sr"]}
+{"language":"sr","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"sr","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"sr","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"sr","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"sr","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"sr","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"sr","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -1412,57 +1412,57 @@
 {"language":"sr","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"sr","id":"call-ns-1","same":true,"problems":[]}
 {"language":"sr","id":"call-int-1","same":true,"problems":[]}
-{"language":"sr","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"sr","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"sr","id":"call-language-1","same":true,"problems":[]}
+{"language":"sr","id":"call-language-2","same":true,"problems":[]}
 {"language":"sr","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"sr","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"sr","id":"html-ref-1","same":true,"problems":[]}
-{"language":"sr","id":"switch-nocontentconvert-1","same":false,"given":{"html":"<p>-{abc}-\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"sr","id":"switch-nocontentconvert-2","same":false,"given":{"html":"<p>-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-\n</p>","title":"Zz","switches":[]},"problems":[]}
+{"language":"sr","id":"switch-nocontentconvert-1","same":false,"given":{"html":"<p>-{abc}-\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-nocontentconvert-2","same":false,"given":{"html":"<p>-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
 {"language":"sr","id":"switch-nocontentconvert-3","same":true,"problems":[]}
-{"language":"sr","id":"switch-nocontentconvert-4","same":true,"problems":[]}
-{"language":"sr","id":"switch-notitleconvert-1","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"sr","id":"switch-notitleconvert-2","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"sr","id":"switch-notitleconvert-3","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"sr","id":"switch-notitleconvert-4","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"sr","id":"switch-notitleconvert-5","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"sr","id":"switch-notitleconvert-6","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"sr","id":"switch-notitleconvert-7","same":false,"given":{"html":"<p>-{x}-\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"th","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
+{"language":"sr","id":"switch-nocontentconvert-4","same":true,"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-notitleconvert-1","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-notitleconvert-2","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-notitleconvert-3","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-notitleconvert-4","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-notitleconvert-5","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-notitleconvert-6","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"sr","id":"switch-notitleconvert-7","same":false,"given":{"html":"<p>-{x}-\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"th","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"th","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"th","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"th","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"th","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"th","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"th","id":"call-plural-1","same":true,"problems":[]}
+{"language":"th","id":"call-plural-2","same":true,"problems":[]}
+{"language":"th","id":"call-plural-3","same":true,"problems":[]}
+{"language":"th","id":"call-plural-4","same":true,"problems":[]}
+{"language":"th","id":"call-time-1","same":true,"problems":[]}
+{"language":"th","id":"call-time-2","same":true,"problems":[]}
+{"language":"th","id":"call-time-3","same":true,"problems":[]}
+{"language":"th","id":"call-time-4","same":true,"problems":[]}
+{"language":"th","id":"call-time-5","same":true,"problems":[]}
+{"language":"th","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"th","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"th","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"th","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"th","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"th","id":"call-time-11","same":true,"problems":[]}
+{"language":"th","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"th","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"th","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"th","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"th","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"th","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"th","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"th","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"th","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
+{"language":"th","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"th","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"th","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
-{"language":"th","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:th"]}
+{"language":"th","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"th","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"th","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"th","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"th","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"th","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"th","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -1522,8 +1522,8 @@
 {"language":"th","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"th","id":"call-ns-1","same":true,"problems":[]}
 {"language":"th","id":"call-int-1","same":true,"problems":[]}
-{"language":"th","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"th","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"th","id":"call-language-1","same":true,"problems":[]}
+{"language":"th","id":"call-language-2","same":true,"problems":[]}
 {"language":"th","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"th","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"th","id":"html-ref-1","same":true,"problems":[]}
@@ -1538,41 +1538,41 @@
 {"language":"th","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"th","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"th","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"tr","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
+{"language":"tr","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"tr","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"tr","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"tr","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"tr","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"tr","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"tr","id":"call-plural-1","same":true,"problems":[]}
+{"language":"tr","id":"call-plural-2","same":true,"problems":[]}
+{"language":"tr","id":"call-plural-3","same":true,"problems":[]}
+{"language":"tr","id":"call-plural-4","same":true,"problems":[]}
+{"language":"tr","id":"call-time-1","same":true,"problems":[]}
+{"language":"tr","id":"call-time-2","same":true,"problems":[]}
+{"language":"tr","id":"call-time-3","same":true,"problems":[]}
+{"language":"tr","id":"call-time-4","same":true,"problems":[]}
+{"language":"tr","id":"call-time-5","same":true,"problems":[]}
+{"language":"tr","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"tr","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"tr","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"tr","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"tr","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"tr","id":"call-time-11","same":true,"problems":[]}
+{"language":"tr","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"tr","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"tr","id":"call-currentyear-1","same":true,"problems":[]}
-{"language":"tr","id":"call-currenttime-1","same":false,"given":{"text":"{{CURRENTTIME}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:currenttime"]}
+{"language":"tr","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"tr","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"tr","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"tr","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"tr","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"tr","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
+{"language":"tr","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"tr","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"tr","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
-{"language":"tr","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:tr"]}
+{"language":"tr","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"tr","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"tr","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"tr","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"tr","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"tr","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"tr","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -1632,8 +1632,8 @@
 {"language":"tr","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"tr","id":"call-ns-1","same":true,"problems":[]}
 {"language":"tr","id":"call-int-1","same":true,"problems":[]}
-{"language":"tr","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"tr","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"tr","id":"call-language-1","same":true,"problems":[]}
+{"language":"tr","id":"call-language-2","same":true,"problems":[]}
 {"language":"tr","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"tr","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"tr","id":"html-ref-1","same":true,"problems":[]}
@@ -1742,8 +1742,8 @@
 {"language":"uk","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"uk","id":"call-ns-1","same":true,"problems":[]}
 {"language":"uk","id":"call-int-1","same":true,"problems":[]}
-{"language":"uk","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"uk","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"uk","id":"call-language-1","same":true,"problems":[]}
+{"language":"uk","id":"call-language-2","same":true,"problems":[]}
 {"language":"uk","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"uk","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"uk","id":"html-ref-1","same":true,"problems":[]}
@@ -1758,41 +1758,41 @@
 {"language":"uk","id":"switch-notitleconvert-5","same":true,"problems":[]}
 {"language":"uk","id":"switch-notitleconvert-6","same":true,"problems":[]}
 {"language":"uk","id":"switch-notitleconvert-7","same":true,"problems":[]}
-{"language":"zh","id":"call-formatnum-1","same":false,"given":{"text":"{{formatnum:1234567.891}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-formatnum-2","same":false,"given":{"text":"{{formatnum:1234}}|{{formatnum:12345}}|{{formatnum:-0.5}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-formatnum-3","same":false,"given":{"text":"{{formatnum:1234567.891|NOSEP}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-formatnum-4","same":false,"given":{"text":"{{formatnum:{{formatnum:1234567.891}}|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-formatnum-5","same":false,"given":{"text":"{{formatnum:1,234.5|R}}|{{formatnum:1.234,5|R}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-formatnum-6","same":false,"given":{"text":"{{formatnum:abc 12}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-plural-1","same":false,"given":{"text":"{{plural:0|a|b}} {{plural:1|a|b}} {{plural:2|a|b}} {{plural:3|a|b}} {{plural:5|a|b}} {{plural:11|a|b}} {{plural:21|a|b}} {{plural:100|a|b}} {{plural:1.5|a|b}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-plural-2","same":false,"given":{"text":"{{plural:0|a|b|c}} {{plural:1|a|b|c}} {{plural:2|a|b|c}} {{plural:3|a|b|c}} {{plural:5|a|b|c}} {{plural:11|a|b|c}} {{plural:21|a|b|c}} {{plural:100|a|b|c}} {{plural:1.5|a|b|c}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-plural-3","same":false,"given":{"text":"{{plural:0|a|b|c|d|e|f}} {{plural:1|a|b|c|d|e|f}} {{plural:2|a|b|c|d|e|f}} {{plural:3|a|b|c|d|e|f}} {{plural:5|a|b|c|d|e|f}} {{plural:11|a|b|c|d|e|f}} {{plural:21|a|b|c|d|e|f}} {{plural:100|a|b|c|d|e|f}} {{plural:1.5|a|b|c|d|e|f}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-plural-4","same":false,"given":{"text":"{{plural:0|a|b|0=n|11=l}} {{plural:1|a|b|0=n|11=l}} {{plural:2|a|b|0=n|11=l}} {{plural:3|a|b|0=n|11=l}} {{plural:5|a|b|0=n|11=l}} {{plural:11|a|b|0=n|11=l}} {{plural:21|a|b|0=n|11=l}} {{plural:100|a|b|0=n|11=l}} {{plural:1.5|a|b|0=n|11=l}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-1","same":false,"given":{"text":"{{#time:F|2026-01-15}} {{#time:F|2026-02-15}} {{#time:F|2026-03-15}} {{#time:F|2026-04-15}} {{#time:F|2026-05-15}} {{#time:F|2026-06-15}} {{#time:F|2026-07-15}} {{#time:F|2026-08-15}} {{#time:F|2026-09-15}} {{#time:F|2026-10-15}} {{#time:F|2026-11-15}} {{#time:F|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-2","same":false,"given":{"text":"{{#time:M|2026-01-15}} {{#time:M|2026-02-15}} {{#time:M|2026-03-15}} {{#time:M|2026-04-15}} {{#time:M|2026-05-15}} {{#time:M|2026-06-15}} {{#time:M|2026-07-15}} {{#time:M|2026-08-15}} {{#time:M|2026-09-15}} {{#time:M|2026-10-15}} {{#time:M|2026-11-15}} {{#time:M|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-3","same":false,"given":{"text":"{{#time:xg|2026-01-15}} {{#time:xg|2026-02-15}} {{#time:xg|2026-03-15}} {{#time:xg|2026-04-15}} {{#time:xg|2026-05-15}} {{#time:xg|2026-06-15}} {{#time:xg|2026-07-15}} {{#time:xg|2026-08-15}} {{#time:xg|2026-09-15}} {{#time:xg|2026-10-15}} {{#time:xg|2026-11-15}} {{#time:xg|2026-12-15}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-4","same":false,"given":{"text":"{{#time:l, D|2026-03-01}} {{#time:l, D|2026-03-02}} {{#time:l, D|2026-03-03}} {{#time:l, D|2026-03-04}} {{#time:l, D|2026-03-05}} {{#time:l, D|2026-03-06}} {{#time:l, D|2026-03-07}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-5","same":false,"given":{"text":"{{#time:j F Y, H:i|2026-03-05 07:08}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-time-11","same":false,"given":{"text":"{{#time:a A|2026-03-05 15:00}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-currentmonthname-1","same":false,"given":{"text":"{{CURRENTMONTHNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-currentdayname-1","same":false,"given":{"text":"{{CURRENTDAYNAME}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
+{"language":"zh","id":"call-formatnum-1","same":true,"problems":[]}
+{"language":"zh","id":"call-formatnum-2","same":true,"problems":[]}
+{"language":"zh","id":"call-formatnum-3","same":true,"problems":[]}
+{"language":"zh","id":"call-formatnum-4","same":true,"problems":[]}
+{"language":"zh","id":"call-formatnum-5","same":true,"problems":[]}
+{"language":"zh","id":"call-formatnum-6","same":true,"problems":[]}
+{"language":"zh","id":"call-plural-1","same":true,"problems":[]}
+{"language":"zh","id":"call-plural-2","same":true,"problems":[]}
+{"language":"zh","id":"call-plural-3","same":true,"problems":[]}
+{"language":"zh","id":"call-plural-4","same":true,"problems":[]}
+{"language":"zh","id":"call-time-1","same":true,"problems":[]}
+{"language":"zh","id":"call-time-2","same":true,"problems":[]}
+{"language":"zh","id":"call-time-3","same":true,"problems":[]}
+{"language":"zh","id":"call-time-4","same":true,"problems":[]}
+{"language":"zh","id":"call-time-5","same":true,"problems":[]}
+{"language":"zh","id":"call-time-6","same":false,"given":{"text":"{{#time:xnY xNY xrY xhY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"zh","id":"call-time-7","same":false,"given":{"text":"{{#time:xjj xjF xjn xjY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"zh","id":"call-time-8","same":false,"given":{"text":"{{#time:xij xiF xin xiY xiy|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"zh","id":"call-time-9","same":false,"given":{"text":"{{#time:xkY xoY xtY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"zh","id":"call-time-10","same":false,"given":{"text":"{{#time:xmj xmF xmn xmY|2026-03-05}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:time"]}
+{"language":"zh","id":"call-time-11","same":true,"problems":[]}
+{"language":"zh","id":"call-currentmonthname-1","same":true,"problems":[]}
+{"language":"zh","id":"call-currentdayname-1","same":true,"problems":[]}
 {"language":"zh","id":"call-currentyear-1","same":true,"problems":[]}
 {"language":"zh","id":"call-currenttime-1","same":true,"problems":[]}
 {"language":"zh","id":"call-directionmark-1","same":false,"given":{"text":"a{{DIRMARK}}b","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"zh","id":"call-directionmark-2","same":false,"given":{"text":"{{DIRECTIONMARK}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:directionmark"]}
 {"language":"zh","id":"call-dir-1","same":false,"given":{"text":"{{#dir:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
 {"language":"zh","id":"call-dir-2","same":false,"given":{"text":"{{#dir:ar}}{{#dir:en}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:dir"]}
-{"language":"zh","id":"call-padleft-1","same":false,"given":{"text":"{{padleft:{{formatnum:7}}|3|{{formatnum:0}}}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
+{"language":"zh","id":"call-padleft-1","same":true,"problems":[]}
 {"language":"zh","id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"language":"zh","id":"call-grammar-1","same":false,"given":{"text":"{{grammar:genitive|Wikipedia}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-grammar-2","same":false,"given":{"text":"{{grammar:місцевий|Вікіпедія}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-grammar-3","same":false,"given":{"text":"{{grammar:genitive|Википедија}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
-{"language":"zh","id":"call-grammar-4","same":false,"given":{"text":"{{grammar:dative|Вікісловник}}","defaultSort":null,"displayTitle":null},"problems":["NoLanguage:zh"]}
+{"language":"zh","id":"call-grammar-1","same":true,"problems":[]}
+{"language":"zh","id":"call-grammar-2","same":true,"problems":[]}
+{"language":"zh","id":"call-grammar-3","same":true,"problems":[]}
+{"language":"zh","id":"call-grammar-4","same":true,"problems":[]}
 {"language":"zh","id":"call-ucfirst-1","same":true,"problems":[]}
 {"language":"zh","id":"call-ucfirst-2","same":true,"problems":[]}
 {"language":"zh","id":"call-ucfirst-3","same":true,"problems":[]}
@@ -1852,19 +1852,19 @@
 {"language":"zh","id":"call-localurl-1","same":true,"problems":[]}
 {"language":"zh","id":"call-ns-1","same":true,"problems":[]}
 {"language":"zh","id":"call-int-1","same":true,"problems":[]}
-{"language":"zh","id":"call-language-1","same":false,"given":{"text":"{{#language:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
-{"language":"zh","id":"call-language-2","same":false,"given":{"text":"{{#language:de}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:language"]}
+{"language":"zh","id":"call-language-1","same":true,"problems":[]}
+{"language":"zh","id":"call-language-2","same":true,"problems":[]}
 {"language":"zh","id":"call-sitename-1","same":true,"problems":[]}
 {"language":"zh","id":"html-langconvert-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;langconvert from=\"sr-ec\" to=\"sr-el\"&gt;Абв&lt;/langconvert&gt;</span>\n</p>"},"problems":["NoTag:langconvert"]}
 {"language":"zh","id":"html-ref-1","same":true,"problems":[]}
-{"language":"zh","id":"switch-nocontentconvert-1","same":false,"given":{"html":"<p>-{abc}-\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"zh","id":"switch-nocontentconvert-2","same":false,"given":{"html":"<p>-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-\n</p>","title":"Zz","switches":[]},"problems":[]}
+{"language":"zh","id":"switch-nocontentconvert-1","same":false,"given":{"html":"<p>-{abc}-\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-nocontentconvert-2","same":false,"given":{"html":"<p>-{sr-ec:а; sr-el:b; zh-hans:国; zh-hant:國; crh-latn:c; crh-cyrl:ц}-\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
 {"language":"zh","id":"switch-nocontentconvert-3","same":true,"problems":[]}
-{"language":"zh","id":"switch-nocontentconvert-4","same":true,"problems":[]}
-{"language":"zh","id":"switch-notitleconvert-1","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"zh","id":"switch-notitleconvert-2","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"zh","id":"switch-notitleconvert-3","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"zh","id":"switch-notitleconvert-4","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"zh","id":"switch-notitleconvert-5","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":[]},"problems":[]}
-{"language":"zh","id":"switch-notitleconvert-6","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
-{"language":"zh","id":"switch-notitleconvert-7","same":false,"given":{"html":"<p>-{x}-\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":[]}
+{"language":"zh","id":"switch-nocontentconvert-4","same":true,"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-notitleconvert-1","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-notitleconvert-2","same":false,"given":{"html":"<p>-{T|zh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-notitleconvert-3","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-notitleconvert-4","same":false,"given":{"html":"<p>-{T|sr:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-notitleconvert-5","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":[]},"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-notitleconvert-6","same":false,"given":{"html":"<p>-{T|crh:x}-а\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
+{"language":"zh","id":"switch-notitleconvert-7","same":false,"given":{"html":"<p>-{x}-\n</p>","title":"Zz","switches":["notitleconvert"]},"problems":["ScriptConversion"]}
