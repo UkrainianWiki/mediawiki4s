@@ -31,4 +31,4 @@ COPY --from=build /build/classes /parser/classes
 ENV TZ=UTC LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 \
     FAKETIME="2026-01-02 03:04:05" FAKETIME_DONT_FAKE_MONOTONIC=1
 WORKDIR /tmp
-ENTRYPOINT ["java", "-Xmx1g", "-Xss16m", "-Dfile.encoding=UTF-8", "-cp", "/parser/classes:/parser/lib/*", "Adapter"]
+ENTRYPOINT ["java", "-Xmx1g", "-Xss16m", "-XX:-OmitStackTraceInFastThrow", "-Dfile.encoding=UTF-8", "-cp", "/parser/classes:/parser/lib/*", "Adapter"]

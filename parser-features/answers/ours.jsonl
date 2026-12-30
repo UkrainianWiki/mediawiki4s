@@ -244,9 +244,9 @@
 {"id":"call-geoLink-1","problems":["NoFunction:geoLink"]}
 {"id":"call-ifexist-1","same":true,"problems":[]}
 {"id":"call-insider-1","problems":["NoFunction:insider"]}
-{"id":"call-int-1","same":false,"given":{"text":"{{int:edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"id":"call-int-1","same":true,"problems":[]}
 {"id":"call-int-2","same":false,"given":{"text":"{{ВНУТР:немає такого}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:немає_такого"]}
-{"id":"call-int-3","same":false,"given":{"text":"{{int:Edit}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:edit"]}
+{"id":"call-int-3","same":true,"problems":[]}
 {"id":"call-int-4","same":true,"problems":[]}
 {"id":"call-interlanguagelink-1","same":false,"given":{"text":"а{{#interlanguagelink:de|A}}б","defaultSort":null,"displayTitle":null},"problems":["NoFunction:interlanguagelink"]}
 {"id":"call-interlanguagelink-2","same":false,"given":{"text":"{{#interlanguagelink:de|A|б}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:interlanguagelink"]}

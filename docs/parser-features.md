@@ -1,44 +1,295 @@
-# What our wikitext modules support
+# What mediawiki4s and other parsers of wikitext support
 
 Written by `parser-features/make.py`: change what it reads, not this page ([how](../parser-features/README.md)). Every figure is in [parser-features.json](parser-features.json).
 
-Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give what MediaWiki gives, for made-up cases and for the pages that the tests of our modules have.
+Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's wikis have, and whether `mediawiki4s-wikitext` and the modules on it give what MediaWiki gives, for made-up cases and for the pages that its own tests have. The [first tables](#at-a-glance) and [Other parsers](#other-parsers) compare it with MediaWiki itself and other parsers of wikitext; the rest goes through its names one by one.
 
-| State | Names | Meaning |
-| --- | --- | --- |
-| yes | 104 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
-| partly n/m | 22 | n of m answers are |
-| no | 51 | none is |
-| no, says so | 44 | the judge lacks the name, so nothing was compared; we tell that we lack it |
-| not measured | 8 | no judge and we tell nothing, or fewer than 3 cases |
+## At a glance
 
-[Other parsers](#other-parsers) are asked the same cases of functions, variables, Lua and Wikidata.
+- One word for each group of things that a parser may do: it does **all**, **most**, **some**, **few** or **none** of them.
+- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is unknown and counts as not there, so it may do more.
+- **unknown**: not run, and we found no word of it. **not its aim**: the parser leaves it to others.
+- Classic and Parsoid are MediaWiki's own two parsers, and Classic is the judge. [The others](#what-the-parsers-were-told) stand by their names.
+- This page is written by mediawiki4s's authors, who chose the names, cases and probes. A group's name leads to its rows, where [the counts](#the-rows-and-their-counts) are.
 
-**Silent** is an answer that is not MediaWiki's while we tell no problem. All others that differ are told (`Problem`), so a caller knows of them.
+|  | &nbsp;&nbsp;Classic&nbsp;&nbsp; | &nbsp;&nbsp;Parsoid&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;Bliki&nbsp;&nbsp;&nbsp;&nbsp; | mediawiki4s | &nbsp;&nbsp;&nbsp;Sweble&nbsp;&nbsp;&nbsp; | wikiparser-node | wikitext&#8203;processor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [Output](#group-output) | ![all](parser-features/all.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\*? | ![all](parser-features/all.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\* | ![most](parser-features/most.svg)&nbsp;\* | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\* |
+| [Editing](#group-editing) | ![unknown](parser-features/unknown.svg) | ![all](parser-features/all.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) | ![all](parser-features/all.svg) | ![some](parser-features/some.svg)&nbsp;\*? | ![all](parser-features/all.svg)&nbsp;\* | ![few](parser-features/few.svg)&nbsp;\*? |
+| [Basic markup in HTML](#group-basic-markup-in-html) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![most](parser-features/most.svg) | ![none](parser-features/none.svg) |
+| [Templates](#group-templates) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) |
+| [Lua](#group-lua) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![some](parser-features/some.svg) | ![most](parser-features/most.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) | ![some](parser-features/some.svg) |
+| [Wikidata](#group-wikidata) | ![all](parser-features/all.svg) | ![unknown](parser-features/unknown.svg) | ![none](parser-features/none.svg) | ![most](parser-features/most.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) | ![few](parser-features/few.svg) |
+| [Tags of extensions](#group-tags-of-extensions) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;? | ![few](parser-features/few.svg)&nbsp;\*? | ![few](parser-features/few.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) |
+| [Languages and settings](#group-languages-and-settings) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![most](parser-features/most.svg) | ![few](parser-features/few.svg) |
+| [Families of wikis](#group-families-of-wikis) | ![all](parser-features/all.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![none](parser-features/none.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) |
+| [Where the data comes from](#group-where-the-data-comes-from) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? |
 
-What the page does not say is that a name is right in every case. A "yes" stands for its cases, at least 3, asked on a Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name and leaves its call in the text is a control: it counts only when we differ. The numbers of a wiki (`numberofedits`) were asked of an empty one.
+### The rows and their counts
 
-Of a switch, "yes" means that it is taken out of the text, that the page looks the same, and that `Rendered.switches` tells of it. Some change nothing in the page itself (`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is left to the caller.
+Open a group to see its rows, the most widely supported first.
+
+- **yes**, **partly, n of m**, **no**: we ran it, mostly as a Ukrainian wiki. A row stands for some names (tags, functions, variables, areas of Lua) and probes (small pages made for this table). Of the m that were measured n are right in every case. One that is right in some cases only is not among the n; it counts as "in part". So "0 of 7 (6 in part)" works for many pages: [the share of cases](#cases-right-by-area) tells how many, for an English wiki too. "Yes" is all m, "no" is none, not even in part.
+- **not measured**: so many names and probes of the row are not in m. MediaWiki or the parser was not asked for them, or for too few cases, or all that was right was 0 or nothing, which a parser may always say. A "yes" does not speak for them.
+- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own documentation says so, at the link. **yes**, **partly** or **no, by its source**: its authors do not say it, we read it in its code, at the link.
+- **unknown** does not mean "no". **only … was run**: the others were not asked, so they had no chance to show it.
+- Classic's "yes" is so by definition; Parsoid is compared by what a reader sees.
+- **The word of a group** is the mean of its rows, each row counting the same: a row gives n of m, and half for what is right in part; a "yes" that nobody ran gives 1, such a "partly" a half, "no" and "unknown" nothing. What is not its aim or not measured yet is left out. "All" is every row whole, "most" two thirds and more, "some" one third and more, "few" less than that, "none" nothing at all.
+
+<a name="group-output"></a>
+
+<details>
+<summary><b>Output</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| tree (only mediawiki4s was run) | [says yes](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L431) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [yes](#the-probes) | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L41-L64) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L20-L25) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13) |
+| expanded text | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
+| HTML | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+| plain text | [says yes](https://www.mediawiki.org/w/index.php?oldid=8341926) | unknown | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [says no](../wikitext/html/DECISIONS.md) | [partly, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-example-basic/src/main/java/org/sweble/wikitext/example/TextConverter.java#L84-L86) | [yes, by its source](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/index.ts#L1361-L1371) | [partly, by its source](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046) |
+
+- **Classic**, plain text: extracts of pages, by the extension TextExtracts.
+- **Sweble**, plain text: an example beside the library.
+- **wikitextprocessor**, plain text: it takes out tags and links, but on a page that we tried the marks of bold text, headings and tables stayed.
+- **Parsoid**, expanded text: it gives no expanded text, so the words of its page were compared.
+- **wikitextprocessor**, HTML: one lack is behind the "no": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules.
+
+What each row holds:
+
+- **tree**: probes `tree-1`. Only mediawiki4s was asked, with a page and a right answer that its authors wrote.
+- **expanded text**: probes `expanded-text-1`, `expanded-text-2`.
+- **HTML**: probes `html-1`, `html-2`.
+
+</details>
+
+<a name="group-editing"></a>
+
+<details>
+<summary><b>Editing</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| the rest stays as it was (only mediawiki4s was run) | unknown | [says yes](https://www.mediawiki.org/w/index.php?oldid=8680118) | unknown | [yes](#the-probes) | [yes, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/utils/WtRtDataPrettyPrinter.java#L44-L68) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208) | unknown |
+| change, add, remove a template's value (only mediawiki4s was run) | [not its aim](https://www.mediawiki.org/w/index.php?oldid=8562458) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | unknown | [yes](#the-probes) | unknown | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208) | [says partly](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246) |
+
+- **Sweble**, the rest stays as it was: but for what the parser itself had to repair, by the same lines.
+- **Parsoid**, change, add, remove a template's value: the values stand in its HTML (`data-mw`), which it turns back into wikitext.
+- **wikitextprocessor**, change, add, remove a template's value: `node_to_wikitext` writes a tree back as wikitext; to change the tree is left to the program, and whether the rest stays as it was is not said.
+
+What each row holds:
+
+- **the rest stays as it was**: probes `edit-same`. Only mediawiki4s was asked, with a page and a right answer that its authors wrote.
+- **change, add, remove a template's value**: probes `edit-1`, `edit-2`, `edit-3`. Only mediawiki4s was asked, with pages and right answers that its authors wrote.
+
+</details>
+
+<a name="group-basic-markup-in-html"></a>
+
+<details>
+<summary><b>Basic markup in HTML</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| text and headings | [yes](#the-probes) | [yes](#the-probes) | [yes (6 not measured)](#the-probes) | [yes](#the-probes) | [yes (6 not measured)](#the-probes) | [yes (6 not measured)](#the-probes) | [no (6 not measured)](#the-probes) |
+| lists and tables | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) |
+| links | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 2 of 3](#the-probes) | [no](#the-probes) |
+| pictures and galleries | [yes](#the-probes) | [yes](#the-probes) | [partly, 2 of 3 (1 not measured)](#the-probes) | [yes](#the-probes) | [partly, 2 of 3 (1 not measured)](#the-probes) | [yes (1 not measured)](#the-probes) | [no (1 not measured)](#the-probes) |
+
+- **wikitextprocessor**, text and headings, lists and tables, links, pictures and galleries: one lack is behind the "no": its `node_to_html` leaves the marks of wikitext (`'''`, `==`, `[[`, `{|`) as they are, as a comment in its code says. Its strength is the expansion of templates and modules.
+
+What each row holds:
+
+- **text and headings**: `forcetoc`, `noeditsection`, `notoc`, `<nowiki>`, `<pre>`, `toc`; probes `headings-1`, `headings-2`.
+- **lists and tables**: probes `lists-tables-1`, `lists-tables-2`.
+- **links**: probes `links-1`, `links-2`, `links-3`.
+- **pictures and galleries**: `<gallery>`; probes `pictures-1`, `pictures-2`, `pictures-3`.
+
+</details>
+
+<a name="group-templates"></a>
+
+<details>
+<summary><b>Templates</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| parameters | [yes](#the-probes) | [yes](#the-probes) | [partly, 2 of 4 (1 in part)](#expansion-text) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
+| dates | [yes](#dates-and-times) | [yes](#dates-and-times) | [partly, 17 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 31 of 33 (1 in part)](#expansion-dates-and-times) | [partly, 24 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 22 of 33 (1 in part)](#expansion-dates-and-times) | [partly, 0 of 33 (18 in part)](#expansion-dates-and-times) |
+| conditions and calculation | [yes](#conditions-and-calculation) | [yes](#conditions-and-calculation) | [partly, 0 of 7 (6 in part)](#expansion-conditions-and-calculation) | [yes](#expansion-conditions-and-calculation) | [partly, 1 of 7 (6 in part)](#expansion-conditions-and-calculation) | [partly, 0 of 7 (7 in part)](#expansion-conditions-and-calculation) | [partly, 0 of 7 (6 in part)](#expansion-conditions-and-calculation) |
+| text functions | [yes](#text) | [yes](#text) | [partly, 1 of 12 (8 in part, 1 not measured)](#expansion-text) | [partly, 10 of 12 (1 not measured)](#expansion-text) | [partly, 4 of 12 (6 in part, 1 not measured)](#expansion-text) | [partly, 4 of 12 (7 in part, 1 not measured)](#expansion-text) | [partly, 0 of 12 (10 in part, 1 not measured)](#expansion-text) |
+| variables of page and wiki | [yes (6 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 0 of 67 (26 in part, 7 not measured)](#expansion-addresses-and-links) | [partly, 22 of 74 (14 in part)](#expansion-titles-and-namespaces) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 61 (22 in part, 13 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) |
+
+What each row holds:
+
+- **parameters**: `!`, `=`; probes `parameters-1`, `parameters-2`.
+- **dates**: `currentday`, `currentday2`, `currentdayname`, `currentdow`, `currenthour`, `currentmonth`, `currentmonth1`, `currentmonthabbrev`, `currentmonthname`, `currentmonthnamegen`, `currenttime`, `currenttimestamp`, `currentweek`, `currentyear`, `formatdate`, `localday`, `localday2`, `localdayname`, `localdow`, `localhour`, `localmonth`, `localmonth1`, `localmonthabbrev`, `localmonthname`, `localmonthnamegen`, `localtime`, `localtimestamp`, `localweek`, `localyear`, `time`, `timef`, `timefl`, `timel`.
+- **conditions and calculation**: `expr`, `if`, `ifeq`, `iferror`, `ifexist`, `ifexpr`, `switch`.
+- **text functions**: `anchorencode`, `formal`, `isbn`, `lc`, `lcfirst`, `padleft`, `padright`, `rel2abs`, `tag`, `titleparts`, `uc`, `ucfirst`, `urlencode`.
+- **variables of page and wiki**: `articlepath`, `basepagename`, `basepagenamee`, `canonicalurl`, `canonicalurle`, `cascadingsources`, `categorysort`, `contentmodel`, `currentversion`, `defaultsort`, `displaytitle`, `filepath`, `fullpagename`, `fullpagenamee`, `fullurl`, `fullurle`, `interlanguagelink`, `interwikilink`, `localurl`, `localurle`, `namespace`, `namespacee`, `namespacenumber`, `noexternallanglinks`, `ns`, `nse`, `numberingroup`, `numberofactiveusers`, `numberofadmins`, `numberofarticles`, `numberofedits`, `numberoffiles`, `numberofpages`, `numberofusers`, `numberofwikis`, `pageid`, `pagename`, `pagenamee`, `pagesincategory`, `pagesize`, `pendingchangelevel`, `protectionexpiry`, `protectionlevel`, `revisionday`, `revisionday2`, `revisionid`, `revisionmonth`, `revisionmonth1`, `revisionsize`, `revisiontimestamp`, `revisionuser`, `revisionyear`, `rootpagename`, `rootpagenamee`, `scriptpath`, `server`, `servername`, `shortdesc`, `sitename`, `special`, `speciale`, `stylepath`, `subjectpagename`, `subjectpagenamee`, `subjectspace`, `subjectspacee`, `subpagename`, `subpagenamee`, `talkpagename`, `talkpagenamee`, `talkspace`, `talkspacee`, `translatablepage`, `translation`.
+
+</details>
+
+<a name="group-lua"></a>
+
+<details>
+<summary><b>Lua</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| the language | [yes](#the-probes) | [yes (3 not measured)](#the-probes) | [partly, 2 of 5 (3 in part)](#expansion-lua-modules) | [partly, 4 of 5 (1 in part)](#expansion-lua-modules) | [no](#expansion-lua-modules) | [no](#expansion-lua-modules) | [partly, 2 of 5 (3 in part)](#expansion-lua-modules) |
+| Scribunto's libraries | [yes](#the-probes) | [yes (8 not measured)](#the-probes) | [partly, 2 of 11 (5 in part)](#expansion-lua-modules) | [partly, 7 of 11 (4 in part)](#expansion-lua-modules) | [no](#expansion-lua-modules) | [no](#expansion-lua-modules) | [partly, 2 of 11 (6 in part)](#expansion-lua-modules) |
+
+What each row holds:
+
+- **the language**: #invoke: calls, arguments and frames; #invoke: environment, errors, limits; data of modules (mw.loadData, mw.loadJsonData, mw.clone); probes `lua-language-1`, `lua-language-2`.
+- **Scribunto's libraries**: mw.ext.data; mw.ext.ParserFunctions; mw.language; mw.message; mw.site; mw.svg; mw.title; mw.ustring and bytes; probes `lua-libraries-1`, `lua-libraries-2`, `lua-libraries-3`.
+
+</details>
+
+<a name="group-wikidata"></a>
+
+<details>
+<summary><b>Wikidata</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| values in the text | [yes](#modules-and-wikidata) | unknown | [no (1 not measured)](#expansion-modules-and-wikidata) | [yes (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [partly, 0 of 2 (1 in part, 1 not measured)](#expansion-modules-and-wikidata) |
+| items in modules | [yes](#expansion-modules-and-wikidata) | unknown | [no](#expansion-modules-and-wikidata) | [partly, 5 of 8 (3 in part)](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [no](#expansion-modules-and-wikidata) | [partly, 0 of 8 (6 in part)](#expansion-modules-and-wikidata) |
+
+- **Bliki**, items in modules: its `mw.wikibase` is a stand-in without data, with no place to take items from, so it was given none.
+
+What each row holds:
+
+- **values in the text**: `property`, `statements`, `wbreponame`.
+- **items in modules**: mw.wikibase: errors, limits, the rest; mw.wikibase: ids, properties, references; mw.wikibase: items and their methods; mw.wikibase: labels and descriptions; mw.wikibase: pages and addresses of items; mw.wikibase: statements; mw.wikibase: values as plain text; mw.wikibase: values as wikitext.
+
+</details>
+
+<a name="group-tags-of-extensions"></a>
+
+<details>
+<summary><b>Tags of extensions</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| footnotes | [yes](#tags) | [partly, 1 of 2 (1 in part)](#tags) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/ReferencesTag.java#L12-L28) | [yes](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRendererBase.java#L170-L182) | [says yes](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| highlighted code | [yes](#tags) | [yes](#tags) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/SourceTag.java#L12-L20) | [no](#tags) | [partly, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRenderer.java#L1243-L1262) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L141) | unknown |
+| formulas | [yes](#tags) | [yes](#tags) | [partly, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/MathTag.java#L22-L54) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRenderer.java#L1220-L1278) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L140) | unknown |
+| styles of templates | [yes](#tags) | [yes](#tags) | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [yes](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| others | [yes (29 not measured)](#other) | [yes (30 not measured)](#other) | unknown | [partly, 13 of 42 (1 in part, 6 not measured)](#other) | unknown | [says partly](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| maps | [yes](#tags) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [partly, 0 of 2 (2 in part)](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| image maps | [yes](#tags) | [yes](#tags) | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| timelines (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8753666) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+| music (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8756635) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no](#tags) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown |
+
+- **Sweble**, footnotes: its HTML leaves them out.
+- **Sweble**, highlighted code: a `<pre>` with the classes of MediaWiki's, without colours.
+- **wikiparser-node**, highlighted code: with the package `prismjs`.
+- **Bliki**, formulas: it passes the TeX on in a `<span>`, for a script in the browser; switched otherwise it makes pictures by the site mathtran.org, which we did not try.
+- **Sweble**, formulas: it only passes the TeX on in a `<span>`.
+- **wikiparser-node**, formulas: with the package `katex`.
+- **wikiparser-node**, others: of the row's tags `charinsert`, `indicator`, `poem` and `templatedata`, and not `categorytree`, `dynamicpagelist`, `hiero`, `inputbox`, `phonos`, `quiz` and `rss`.
+
+What each row holds:
+
+- **footnotes**: `<ref>`, `<references>`.
+- **highlighted code**: `<source>`, `<syntaxhighlight>`.
+- **formulas**: `<ce>`, `<chem>`, `<math>`.
+- **styles of templates**: `<templatestyles>`.
+- **others**: `<abschnitt>`, `archivedtalk`, `<article-guidance>`, `babel`, `categorytree`, `<categorytree>`, `<charinsert>`, `chart`, `coordinates`, `disambiguation`, `<dynamicpagelist>`, `expectedUnconnectedPage`, `expectshortpage`, `expectunusedcategory`, `expectunusedtemplate`, `<graph>`, `hiddencat`, `<hiero>`, `index`, `<indicator>`, `<inputbox>`, `lqtpagelimit`, `lst`, `lsth`, `lstx`, `mentor`, `newsectionlink`, `nocontentconvert`, `nogallery`, `noglobal`, `noindex`, `nomediaviewercarousel`, `nonewsectionlink`, `notalk`, `notitleconvert`, `<page-collection>`, `<phonos>`, `<poem>`, `<quiz>`, `related`, `<rss>`, `<section>`, `staticredirect`, `target`, `<templatedata>`, `uic`, `useliquidthreads`, `<קטע>`.
+- **maps**: `<mapframe>`, `<maplink>`.
+- **image maps**: `<imagemap>`.
+- **timelines**: `<timeline>`.
+- **music**: `<score>`.
+
+</details>
+
+<a name="group-languages-and-settings"></a>
+
+<details>
+<summary><b>Languages and settings</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| a wiki's own names and messages | [yes](#the-probes) | [yes](#the-probes) | [partly, 1 of 3](#expansion-languages) | [partly, 2 of 3 (1 in part)](#expansion-languages) | [partly, 1 of 3 (1 in part)](#expansion-languages) | [partly, 2 of 3 (1 in part)](#expansion-languages) | [partly, 1 of 3 (1 in part)](#expansion-languages) |
+| numbers, dates, plurals and cases of a language | [yes (1 not measured)](#the-probes) | [yes (1 not measured)](#the-probes) | [partly, 3 of 14 (2 in part, 1 not measured)](#expansion-languages) | [partly, 6 of 15 (1 in part)](#expansion-languages) | [partly, 2 of 14 (3 in part, 1 not measured)](#expansion-languages) | [partly, 3 of 14 (3 in part, 1 not measured)](#expansion-languages) | [partly, 2 of 14 (2 in part, 1 not measured)](#expansion-languages) |
+| variants of a script | [yes](#the-probes) | [yes](#the-probes) | [no (1 not measured)](#the-probes) | [no](#tags) | [no (1 not measured)](#the-probes) | [yes (1 not measured)](#the-probes) | [no (1 not measured)](#the-probes) |
+| writing from right to left | [yes](#the-probes) | [yes](#the-probes) | [no](#expansion-text) | [no](#expansion-text) | [no](#expansion-text) | [partly, 3 of 4](#expansion-text) | [no](#expansion-text) |
+
+What each row holds:
+
+- **a wiki's own names and messages**: `int`; probes `own-names-1`, `own-names-2`.
+- **numbers, dates, plurals and cases of a language**: `bcp47`, `commaSeparatedList`, `contentlanguage`, `formatnum`, `gender`, `grammar`, `language`, `pagelanguage`, `plural`, `userlanguage`; probes `language-rules-1`, `language-rules-2`, `language-rules-3`, `language-rules-4`, `language-rules-5`.
+- **variants of a script**: `<langconvert>`; probes `variants-1`.
+- **writing from right to left**: `bidi`, `dir`, `directionmark`; probes `right-to-left-1`.
+
+</details>
+
+<a name="group-families-of-wikis"></a>
+
+<details>
+<summary><b>Families of wikis</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Wikisource (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8757164) | unknown | unknown | [no (1 not measured)](#tags) | unknown | unknown | unknown |
+| Commons (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8719946) | unknown | unknown | [no](#the-page-and-its-revision) | unknown | unknown | unknown |
+| Wikivoyage (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8753855) | unknown | unknown | [no](#other) | unknown | unknown | unknown |
+| Wiktionary (no names of its own) | not measured yet | not measured yet | not measured yet | not measured yet | not measured yet | not measured yet | not measured yet |
+
+- **Classic**, Commons: by the extension Translate.
+- **Classic**, Wikivoyage: the banners of its pages; its other functions were not looked up.
+
+What each row holds:
+
+- **Wikisource**: `expectwithoutscans`, `<pagelist>`, `<pagequality>`, `<pages>`.
+- **Commons**: `<languages>`, `translatablepage`, `translation`. Its pages in several languages (the extension Translate). Its pictures, galleries and messages are in rows of their own.
+- **Wikivoyage**: `assessment`, `calendar`, `dd2dms`, `deg2dd`, `geoLink`, `insider`, `isin`, `PAGEBANNER`.
+
+</details>
+
+<a name="group-where-the-data-comes-from"></a>
+
+<details>
+<summary><b>Where the data comes from</b></summary>
+
+|  | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| without a network | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
+| a dump | [says yes](https://www.mediawiki.org/w/index.php?oldid=7886990) | unknown | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/dump/WikiXMLParser.java#L23-L31) | [partly, by its source](../dumps/pages/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/pages/PageDumps.scala) | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L114-L125) | [says partly](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L216-L219) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L11) |
+| a live wiki | [says yes](https://www.mediawiki.org/w/index.php?oldid=8352182) | unknown | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/api/User.java#L96-L105) | [says yes](../wikitext/api/DECISIONS.md#a-live-wiki-as-the-source-livewiki) | unknown | [not its aim](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L20-L22) | unknown |
+| an API like MediaWiki's | [says yes](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440) | [says yes](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L438) | unknown | [says yes](../wikitext/api/DECISIONS.md) | unknown | unknown | unknown |
+
+- **Classic**, a dump: imported into MediaWiki's database first.
+- **mediawiki4s**, a dump: a module beside the renderer reads the texts; nothing in the repository joins the two yet.
+- **wikiparser-node**, a dump: by the separate package lint-wiki-dumps, which looks for errors in pages.
+- **Classic**, a live wiki: templates of another wiki, switched off unless a wiki wants it.
+
+What each row holds:
+
+- **without a network**: probes `expanded-text-1`, `expanded-text-2`.
+
+</details>
 
 ## How it was measured
 
 - **The names** are those that 33 wikis told of themselves on 2026-12-29, with MediaWiki 1.48.0-wmf.9.
 - **The judge** is MediaWiki 1.47.1 in a container without network, set up by [wikitext-truth.sh](../scripts/wikitext-truth.sh). It is older than the wikis' own, so a name may do something newer there.
-- **MediaWiki has two parsers**, and each has its column. **Classic** is the judge: our modules make its HTML, and the API's `parse` gives it on Wikimedia's wikis unless asked otherwise. **Parsoid** is the default for pages since 1.47, and what [most readers of Wikimedia's wikis](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates) get. Its page of each made-up case is compared with the classic one, in the same wiki. Ours is not compared with Parsoid's.
+- **MediaWiki has two parsers**, and each has its column. **Classic** is the judge: mediawiki4s makes its HTML, and the API's `parse` gives it on Wikimedia's wikis unless asked otherwise. **Parsoid** is the default for pages since 1.47, and what [most readers of Wikimedia's wikis](https://www.mediawiki.org/wiki/Parsoid/Parser_Unification/Updates) get. Its page of each made-up case is compared with the classic one, in the same wiki. mediawiki4s is not compared with Parsoid's.
 - **Its extensions:** CategoryTree, Cite, cldr 4.17.0, ImageMap, InputBox 0.3.0, JsonConfig 1.2.0, Math, ParserFunctions 1.6.1, Poem, Scribunto, SyntaxHighlight 2.0, TemplateData 0.2.0, TemplateStyles 1.0. They are those of MediaWiki's image but for three, each at a commit of its branch REL1_47: cldr `a9b93c495`, JsonConfig `b75e25042`, Scribunto `dd9f03d3c`. The image has an older Scribunto, and no cldr and no JsonConfig.
-- **Of Wikidata** (`property`, `statements`, `wbreponame`, the library `mw.wikibase`) the judge is the same MediaWiki with [Wikibase](../scripts/wikibase-source.sh) of the branch REL1_47 and made-up items, asked for the pages of our tests alone. Ours have these names when a caller gives them a source of items (`mediawiki4s-wikitext-wikidata`).
+- **Of Wikidata** (`property`, `statements`, `wbreponame`, the library `mw.wikibase`) the judge is the same MediaWiki with [Wikibase](../scripts/wikibase-source.sh) of the branch REL1_47 and made-up items, asked for the pages of our tests alone. mediawiki4s has these names when a caller gives it a source of items (`mediawiki4s-wikitext-wikidata`).
 - **Its settings** are MediaWiki's defaults for a Ukrainian wiki, and for footnotes those of Cite itself: a list may stand in columns, and no note gives only a part of another. Most Wikipedias have both the other way round. Six groups of notes (`lower-alpha` and its like) have labels of their own. Some of the saved pages have a list as Wikipedias show it; none of the made-up cases has.
 
 ### The pages of our tests
 
-The tests of our modules have 7338 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 4274 do. The 3064 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
+The tests of mediawiki4s have 7338 pages with MediaWiki's answers. One counts for a name when it and the templates that it calls use this name and no other: 4274 do. The 3064 others use several names or none. How many of these differ from MediaWiki's: 3, of which 2 silently ([listed](#silent-differences)).
 
 A made-up case is right when every character of the answer is MediaWiki's. The saved pages are compared as our tests do it, where some things may differ:
 
 - in an expanded text, what `#tag` makes, where MediaWiki leaves a mark: only that it is the same tag at the same place;
 - such marks that a page shows as text, or has in a sort key: they are left out;
 - the number in the id of a Lua error's notice;
-- the tracking categories for errors of footnotes and styles, for missing files, for sizes of pictures with letters too many and for links of RFC, PMID and ISBN: we do not tell them.
+- the tracking categories for errors of footnotes and styles, for missing files, for sizes of pictures with letters too many and for links of RFC, PMID and ISBN: mediawiki4s does not tell them.
 
 ## Where MediaWiki's two parsers differ
 
@@ -60,26 +311,26 @@ A made-up case is right when every character of the answer is MediaWiki's. The s
 
 | Name | State | Cases | Why |
 | --- | --- | --- | --- |
-| `indicator` | partly 102/104, **silent** | `text-31`, `text-32` | MediaWiki leaves marks of its own around a heading in an indicator, and in the place of a contents box, which nobody sees. We finish the heading and leave no mark. |
-| `maplink` | partly 91/97, **silent** | `counter-29` | An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which we do not. |
-| `basepagename` | partly 10/11, **silent** | `call-basepagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `fullpagenamee` | partly 10/11, **silent** | `call-fullpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
+| `indicator` | partly 102/104, **silent** | `text-31`, `text-32` | MediaWiki leaves marks of its own around a heading in an indicator, and in the place of a contents box, which nobody sees. mediawiki4s finishes the heading and leaves no mark. |
+| `maplink` | partly 91/97, **silent** | `counter-29` | An error in the data of a map stands without the list of what is wrong, which MediaWiki takes from its library of JSON schemas; that is told. In `counter-29` MediaWiki puts the last link of the page in the place of one in a title, which mediawiki4s does not. |
+| `basepagename` | partly 10/11, **silent** | `call-basepagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `basepagenamee` | partly 8/9, **silent** | `call-basepagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `fullpagename` | partly 15/16, **silent** | `call-fullpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `fullpagenamee` | partly 10/11, **silent** | `call-fullpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
 | `invoke` | partly 852/870, **silent** | `table-of-commons-88`, `table-of-commons-89` | Two pages read a table of Commons with comments in its JSON, which Commons does not keep when a table is saved: no wiki can have such a page. |
-| `pagename` | partly 22/23, **silent** | `call-pagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `pagenamee` | partly 11/12, **silent** | `call-pagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `rootpagename` | partly 7/8, **silent** | `call-rootpagename-2` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `rootpagenamee` | partly 8/9, **silent** | `call-rootpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `subjectpagename` | partly 10/11, **silent** | `call-subjectpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `subjectpagenamee` | partly 8/9, **silent** | `call-subjectpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `subpagename` | partly 12/13, **silent** | `call-subpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `subpagenamee` | partly 9/10, **silent** | `call-subpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `talkpagename` | partly 10/11, **silent** | `call-talkpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `talkpagenamee` | partly 8/9, **silent** | `call-talkpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and we do as they do. |
-| `mw.wikibase` | partly 542/545, **silent** | `plain wrong snak-6`, `rich wrong snak-6` | A statement whose own datatype is not that of its property: we believe the statement, Wikibase asks the property. |
+| `pagename` | partly 22/23, **silent** | `call-pagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `pagenamee` | partly 11/12, **silent** | `call-pagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `rootpagename` | partly 7/8, **silent** | `call-rootpagename-2` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `rootpagenamee` | partly 8/9, **silent** | `call-rootpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `subjectpagename` | partly 10/11, **silent** | `call-subjectpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `subjectpagenamee` | partly 8/9, **silent** | `call-subjectpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `subpagename` | partly 12/13, **silent** | `call-subpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `subpagenamee` | partly 9/10, **silent** | `call-subpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `talkpagename` | partly 10/11, **silent** | `call-talkpagename-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `talkpagenamee` | partly 8/9, **silent** | `call-talkpagenamee-8` | A title that begins with `ß`: the image of MediaWiki writes `Ss`, Wikimedia's wikis leave it by a setting of theirs, and mediawiki4s does as they do. |
+| `mw.wikibase` | partly 542/545, **silent** | `plain wrong snak-6`, `rich wrong snak-6` | A statement whose own datatype is not that of its property: mediawiki4s believes the statement, Wikibase asks the property. |
 
-Switches that stay in the text of a page, and we tell no problem. A wiki that has the extension takes them out. No case could be compared:
+Switches that stay in the text of a page, and mediawiki4s tells no problem. A wiki that has the extension takes them out. No case could be compared:
 
 | Switch | Wikis | Why there is no judge |
 | --- | --- | --- |
@@ -107,11 +358,11 @@ Pages of our tests that use several names or none:
 
 ## Gaps
 
-Every name that is not a "yes", and the libraries of Lua that we lack, the most used first: by the largest share of pages on any wiki.
+Every name that is not a "yes" for mediawiki4s, and the libraries of Lua that it lacks, the most used first: by the largest share of pages on any wiki.
 
 How much the names are used is counted over whole dumps, of the run 20261201: every page of a wiki's content namespaces that is no redirect. Counted are 30 of 30 wikis.
 
-A page uses a name when its own text has it, or the text of a template or module that it transcludes, which the wiki's table `templatelinks` tells. **A share can be too high**: a template may never reach the branch in which the name stands. **It can be too low**: a template or a module may put a name together. Of a module's text only the names count that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does not. Nor does a name inside a tag that holds no wikitext for us (`<gallery>`).
+A page uses a name when its own text has it, or the text of a template or module that it transcludes, which the wiki's table `templatelinks` tells. **A share can be too high**: a template may never reach the branch in which the name stands. **It can be too low**: a template or a module may put a name together. Of a module's text only the names count that it calls by a plain string (`callParserFunction`, `extensionTag`, `preprocess`), and the libraries of extensions (`mw.wikibase`); a switch in the text that it returns does not. Nor does a name inside a tag that holds no wikitext for mediawiki4s (`<gallery>`).
 
 On a Wikisource the works, authors and other content pages are counted and not the scanned pages, nor the pages that list them (`Index:`); a work uses what the scans have that it shows.
 
@@ -119,7 +370,7 @@ What a page transcludes but the files of pages do not have adds nothing: templat
 
 Each share stands with its number of pages and its wiki, and it is the largest of any wiki of the project. Shares are never added up.
 
-MediaWiki keeps for each page whether some of the names took effect there (the table `page_props`). Its number of pages beside ours, on ten wikis:
+MediaWiki keeps for each page whether some of the names took effect there (the table `page_props`). Its number of pages → the one counted here, on ten wikis:
 
 | Wiki | `notoc` | `defaultsort` | `noeditsection` | `disambiguation` | `displaytitle` |
 | --- | --- | --- | --- | --- | --- |
@@ -138,7 +389,7 @@ So for a switch the count is near the truth, and for a function in a template it
 
 ### Lacking or not measured
 
-| Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What we tell |
+| Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What it tells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `pages` | tag | – | – | 95% (533,506, frwikisource) | – | 7 | no, says so | `NoTag:pages` |
 | `shortdesc` | function or variable | 94% (6,861,566, enwiki) | – | – | – | 1 | no, says so | `NoFunction:shortdesc` |
@@ -150,6 +401,7 @@ So for a switch the count is near the truth, and for a function in a template it
 | `source` | tag | 85% (1,137,919, arwiki) | 0.2% (18,073, enwiktionary) | 0.1% (102, arwikisource) | – | 9 | no | `NoTag:source` |
 | `templatedata` | tag | 71% (292,538, hewiki) | – | <0.1% (251, hewikisource) | – | 14 | no | `NoTag:templatedata` |
 | `imagemap` | tag | 67% (20,024, crhwiki) | <0.1% (2,881, enwiktionary) | <0.1% (231, dewikisource) | <0.1% (14, enwikivoyage) | 25 | no | `NoTag:imagemap` |
+| `revisionsize` | function or variable | 67% (20,007, crhwiki) | – | – | – | 2 | no | `NoVariable:revisionsize` |
 | `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
 | `קטע` | tag | <0.1% (3, hewiki) | – | 62% (171,641, hewikisource) | – | 2 | no, says so | `NoTag:קטע` |
 | `lst` | function or variable | 1.6% (117,428, enwiki) | <0.1% (6, jawiktionary) | 50% (138,628, hewikisource) | – | 20 | no, says so | `NoFunction:lst` |
@@ -158,6 +410,7 @@ So for a switch the count is near the truth, and for a function in a template it
 | `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
 | `filepath` | function or variable | 39% (276,722, trwiki) | – | – | – | 14 | no | `NoFunction:filepath` |
 | `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
+| `pagesize` | function or variable | 29% (456,270, zhwiki) | 0.3% (1,449, jawiktionary) | – | – | 12 | no | `NoFunction:pagesize` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
 | `formatdate` | function or variable | 0.4% (4,037, fawiki) | 15% (1,537,580, enwiktionary) | <0.1% (6, enwikisource) | <0.1% (1, enwikivoyage) | 18 | no | `NoFunction:formatdate` |
 | `revisionyear` | function or variable | 0.3% (4,642, jawiki) | <0.1% (48, enwiktionary) | 13% (39,338, dewikisource) | <0.1% (6, enwikivoyage) | 14 | no | `NoFunction:revisionyear`, `NoVariable:revisionyear` |
@@ -250,12 +503,12 @@ So for a switch the count is near the truth, and for a function in a template it
 
 ### Right in part
 
-| Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What we tell |
+| Name | Kind | Wikipedias | Wiktionaries | Wikisources | Wikivoyage | Used on | State | What it tells |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `invoke` | function or variable | >99.9% (1,341,134, arwiki) | 100% (10,486,259, enwiktionary) | 100% (23,378, bnwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 852/870, **silent** | `MessageNotKnown:x{{C}}`, `MessageNotKnown:zz-nothing`, `NoLanguage:en`, `NoLuaFunction:mw.language:formatDuration`, `NoLuaFunction:mw.title.new(id)`, `SpecialPage:Нема` |
 | `revisionid` | function or variable | 99.8% (7,260,347, enwiki) | 100% (10,486,259, enwiktionary) | 95% (89,095, arwikisource) | 84% (29,467, enwikivoyage) | 25 | partly 3/4 | `NoVariable:revisionid` |
 | `pagename` | function or variable | >99.9% (711,668, srwiki) | >99.9% (1,277,125, dewiktionary) | 91% (363,701, ukwikisource) | 94% (32,795, enwikivoyage) | 30 | partly 22/23, **silent** | – |
-| `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 2/7 | `MessageNotKnown:edit`, `MessageNotKnown:немає_такого` |
+| `int` | function or variable | 90% (1,201,733, arwiki) | >99.9% (846,716, plwiktionary) | 95% (88,763, arwikisource) | 83% (28,952, enwikivoyage) | 27 | partly 6/7 | `MessageNotKnown:немає_такого` |
 | `mw.wikibase` | Lua library | 99.4% (7,231,437, enwiki) | >99.9% (1,276,778, dewiktionary) | 99.9% (703,657, enwikisource) | >99.9% (34,970, enwikivoyage) | 30 | partly 542/545, **silent** | `NoLanguage:zh` |
 | `fullpagenamee` | function or variable | 38% (552,843, ukwiki) | 13% (942,102, frwiktionary) | <0.1% (20, hewikisource) | >99.9% (34,967, enwikivoyage) | 23 | partly 10/11, **silent** | – |
 | `indicator` | tag | 71% (21,356, crhwiki) | <0.1% (4, plwiktionary) | 66% (15,333, bnwikisource) | >99.9% (34,967, enwikivoyage) | 22 | partly 102/104, **silent** | – |
@@ -285,21 +538,21 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | ukwiki | 1,444,946 | `math` 72%, `pagesincategory` 31%, `disambiguation` 6.1%, `timeline` 4.9%, `imagemap` 3.5% |
 | enwiki | 7,272,048 | `shortdesc` 94%, `math` 26%, `disambiguation` 7.1%, `lst` 1.6%, `language` 1.5% |
 | dewiki | 3,168,425 | `disambiguation` 12%, `phonos` 1.2%, `math` 0.8%, `pageid` 0.8%, `imagemap` 0.8% |
-| hewiki | 409,911 | `templatedata` 71%, `language` 6.5%, `disambiguation` 5.3%, `poem` 4.9%, `imagemap` 3.5% |
+| hewiki | 409,911 | `templatedata` 71%, `pagesize` 10%, `language` 6.5%, `disambiguation` 5.3%, `poem` 4.9% |
 | arwiki | 1,341,135 | `math` 88%, `source` 85%, `language` 44%, `score` 3.8%, `disambiguation` 2.5% |
 | fawiki | 1,116,964 | `math` 5.0%, `filepath` 4.4%, `disambiguation` 2.4%, `timeline` 1.8%, `formatdate` 0.4% |
 | jawiki | 1,530,470 | `math` 9.0%, `disambiguation` 6.1%, `filepath` 2.2%, `language` 1.5%, `mw.ext.FlaggedRevs` 0.9% |
-| zhwiki | 1,568,493 | `math` 20%, `filepath` 7.5%, `disambiguation` 4.5%, `lst` 1.2%, `phonos` 0.9% |
+| zhwiki | 1,568,493 | `pagesize` 29%, `math` 20%, `filepath` 7.5%, `disambiguation` 4.5%, `lst` 1.2% |
 | hiwiki | 176,320 | `math` 1.9%, `filepath` 1.8%, `disambiguation` 0.8%, `syntaxhighlight` 0.4%, `templatedata` 0.4% |
 | bnwiki | 193,381 | `filepath` 18%, `math` 6.0%, `disambiguation` 1.4%, `language` 1.3%, `phonos` 0.8% |
 | thwiki | 190,447 | `math` 14%, `disambiguation` 2.7%, `imagemap` 2.4%, `language` 1.4%, `phonos` 0.8% |
-| srwiki | 711,758 | `math` 39%, `disambiguation` 6.3%, `timeline` 2.4%, `filepath` 1.2%, `section` 0.1% |
+| srwiki | 711,758 | `math` 39%, `pagesize` 27%, `disambiguation` 6.3%, `timeline` 2.4%, `filepath` 1.2% |
 | trwiki | 711,859 | `filepath` 39%, `math` 7.3%, `disambiguation` 2.7%, `section` 0.2%, `timeline` 0.2% |
 | kawiki | 202,490 | `disambiguation` 2.8%, `imagemap` 0.8%, `math` 0.4%, `hiero` 0.2%, `chem` 0.2% |
-| crhwiki | 29,977 | `math` 87%, `imagemap` 67%, `graph` 5.8%, `disambiguation` 0.2%, `poem` <0.1% |
+| crhwiki | 29,977 | `math` 87%, `imagemap` 67%, `revisionsize` 67%, `graph` 5.8%, `disambiguation` 0.2% |
 | ukwiktionary | 63,593 | `language` 29%, `mw.ext.TemplateStyles` <0.1%, `imagemap` <0.1%, `syntaxhighlight` <0.1%, `inputbox` <0.1% |
 | plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `math` <0.1%, `inputbox` <0.1%, `pagesincategory` <0.1% |
-| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `math` <0.1% |
+| jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `language` 0.8%, `formatdate` 0.5%, `pagesize` 0.3% |
 | dewiktionary | 1,277,130 | `isbn` 14%, `math` <0.1%, `hiero` <0.1%, `imagemap` <0.1%, `language` <0.1% |
 | zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `formatdate` 3.0%, `categorytree` <0.1%, `math` <0.1%, `imagemap` <0.1% |
 | frwiktionary | 7,062,584 | `pagesincategory` 0.3%, `inputbox` <0.1%, `math` <0.1%, `hiero` <0.1%, `disambiguation` <0.1% |
@@ -356,7 +609,7 @@ By this rule 13 of 30 are redundant and can be left out of the next count.
 
 ## By language
 
-The same cases on wikis of several content languages, with MediaWiki's defaults, which a wiki may have changed. In Serbian, Chinese and Crimean Tatar MediaWiki converts pages between scripts (`-{…}-`), which we do not, and tell no problem. Rules for a language (`LanguageRules`) are there for `uk` and `en` alone, whose cases count for the states above (`uk/…`, `en/…`); for another we tell `NoLanguage`, and it does not count.
+The same cases on wikis of several content languages, with MediaWiki's defaults, which a wiki may have changed. In Serbian, Chinese and Crimean Tatar MediaWiki converts pages between scripts (`-{…}-`), which mediawiki4s does not, and tells no problem. Rules for a language (`LanguageRules`) are there for `uk` and `en` alone, whose cases count for the states above (`uk/…`, `en/…`); for another it tells `NoLanguage`, and it does not count.
 
 | Name | en | uk | ar | bn | crh | de | fa | fr | he | hi | ja | ka | pl | sr | th | tr | zh |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -387,7 +640,7 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 | `talkpagename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `localurl` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `ns` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `int` | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no |
+| `int` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `language` | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no |
 | `sitename` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `langconvert` | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no | no |
@@ -397,9 +650,9 @@ The same cases on wikis of several content languages, with MediaWiki's defaults,
 
 ## Other parsers
 
-What other parsers of wikitext make of the cases above whose answer is an expanded text: functions, variables, modules of Lua and items of Wikidata. Tags and switches are not here: MediaWiki leaves them in an expanded text, so a parser that did nothing would be right. First the sums in percent, then the [tables by name](#how-to-read-the-tables-by-name). Nothing is said of speed.
+What the parsers but MediaWiki's make of the cases above whose answer is an expanded text: functions, variables, modules of Lua and items of Wikidata. Tags and switches are not here: MediaWiki leaves them in an expanded text, so a parser that did nothing would be right. First the sums in percent, then the [tables by name](#how-to-read-the-tables-by-name). Nothing is said of speed.
 
-**These cases were written for our own modules, which are changed until they pass.** So our column says how far that work is, and little about pages in general; the others met the cases here for the first time, so theirs are not what they would have with such work. Compare the other parsers with each other rather than with ours.
+**These cases were written for mediawiki4s, whose authors change it until they pass.** So its column says how far that work is, and little about pages in general; the others met the cases here for the first time, so theirs are not what they would have with such work. Compare the others with each other rather than with it.
 
 **MediaWiki, classic** is the judge, so it has 100 % by definition. **Parsoid** was not asked these cases. *n % of m pages* is measured with others: m made-up pages of [its own comparison](#where-mediawikis-two-parsers-differ) have a name of the area, and n % of them the text of the classic parser. *By design* was not measured: Parsoid gives a page's templates to MediaWiki's own preprocessor, which is the judge here, unless a developer's option says otherwise. **XOWA** is not run yet.
 
@@ -409,27 +662,27 @@ Of the cases of an area, how many a parser has right to the character. Left out 
 
 On the Ukrainian wiki:
 
-| Area | Cases | MediaWiki, classic | Parsoid | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
+| Area | Cases | MediaWiki, classic | Parsoid | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Text | 124 | 100 % | 100 % of 59 pages | 90 % | 42 % | 72 % | 68 % | 55 % | not run yet |
-| Addresses and links | 69 | 100 % | 99 % of 78 pages | 86 % | 1 % | 57 % | 14 % | 20 % | not run yet |
-| Titles and namespaces | 182 | 100 % | 100 % of 168 pages | 92 % | 46 % | 66 % | 64 % | 28 % | not run yet |
-| Languages | 388 | 100 % | 100 % of 46 pages | 88 % | 23 % | 43 % | 20 % | 30 % | not run yet |
-| The page and its revision | 25 | 100 % | 93 % of 56 pages | 48 % | 20 % | 20 % | 20 % | 12 % | not run yet |
-| Dates and times | 151 | 100 % | 100 % of 129 pages | 95 % | 38 % | 64 % | 46 % | 19 % | not run yet |
-| The wiki | 21 | 100 % | 100 % of 35 pages | 19 % | 0 % | 19 % | 0 % | 0 % | not run yet |
-| Conditions and calculation | 80 | 100 % | 100 % of 19 pages | 100 % | 46 % | 68 % | 61 % | 46 % | not run yet |
-| Lua modules | 724 | 100 % | by design | 98 % | 14 % | 0 % | 0 % | 20 % | not run yet |
-| Modules and Wikidata | 563 | 100 % | 100 % of 3 pages | 99 % | 0 % | 0 % | 0 % | 10 % | not run yet |
+| Text | 124 | 100 % | 100 % of 59 pages | 42 % | 90 % | 72 % | 68 % | 55 % | not run yet |
+| Addresses and links | 69 | 100 % | 99 % of 78 pages | 1 % | 86 % | 57 % | 14 % | 20 % | not run yet |
+| Titles and namespaces | 182 | 100 % | 100 % of 168 pages | 46 % | 92 % | 66 % | 64 % | 28 % | not run yet |
+| Languages | 388 | 100 % | 100 % of 46 pages | 23 % | 89 % | 43 % | 21 % | 30 % | not run yet |
+| The page and its revision | 25 | 100 % | 93 % of 56 pages | 20 % | 44 % | 20 % | 20 % | 12 % | not run yet |
+| Dates and times | 151 | 100 % | 100 % of 129 pages | 38 % | 95 % | 64 % | 46 % | 19 % | not run yet |
+| The wiki | 21 | 100 % | 100 % of 35 pages | 0 % | 19 % | 19 % | 0 % | 0 % | not run yet |
+| Conditions and calculation | 80 | 100 % | 100 % of 19 pages | 46 % | 100 % | 68 % | 61 % | 46 % | not run yet |
+| Lua modules | 724 | 100 % | by design | 14 % | 98 % | 0 % | 0 % | 20 % | not run yet |
+| Modules and Wikidata | 563 | 100 % | 100 % of 3 pages | 0 % | 99 % | 0 % | 0 % | 10 % | not run yet |
 
 On the English wiki:
 
-| Area | Cases | MediaWiki, classic | Parsoid | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
+| Area | Cases | MediaWiki, classic | Parsoid | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Text | 41 | 100 % | 100 % of 59 pages | 100 % | 95 % | 95 % | 93 % | 95 % | not run yet |
-| Titles and namespaces | 17 | 100 % | 100 % of 168 pages | 100 % | 47 % | 100 % | 47 % | 41 % | not run yet |
-| Languages | 352 | 100 % | 100 % of 46 pages | 93 % | 31 % | 86 % | 27 % | 39 % | not run yet |
-| Dates and times | 57 | 100 % | 100 % of 129 pages | 91 % | 18 % | 79 % | 7 % | 60 % | not run yet |
+| Text | 41 | 100 % | 100 % of 59 pages | 95 % | 100 % | 95 % | 93 % | 95 % | not run yet |
+| Titles and namespaces | 17 | 100 % | 100 % of 168 pages | 47 % | 100 % | 100 % | 47 % | 41 % | not run yet |
+| Languages | 352 | 100 % | 100 % of 46 pages | 31 % | 94 % | 86 % | 28 % | 40 % | not run yet |
+| Dates and times | 57 | 100 % | 100 % of 129 pages | 18 % | 91 % | 79 % | 7 % | 60 % | not run yet |
 
 Without a row, since they have fewer than 10 cases: on the Ukrainian wiki Other (2); on the English wiki Addresses and links (3), The wiki (1), Conditions and calculation (2).
 
@@ -439,12 +692,12 @@ The same share by name, where a name counts by how many pages of a wiki use it, 
 
 By the cases of the Ukrainian wiki:
 
-| Pages of | Wikis | Covered | MediaWiki, classic | Parsoid | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
+| Pages of | Wikis | Covered | MediaWiki, classic | Parsoid | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Wikipedias | 15 | 74 % | 100 % | by design | 95 % (92 to 99 %) | 46 % (41 to 51 %) | 65 % (63 to 68 %) | 64 % (61 to 68 %) | 47 % (43 to 51 %) | not run yet |
-| Wikisources | 7 | 65 % | 100 % | by design | 92 % (59 to 99 %) | 40 % (22 to 48 %) | 64 % (46 to 72 %) | 64 % (46 to 72 %) | 44 % (25 to 52 %) | not run yet |
-| Wiktionaries | 7 | 53 % | 100 % | by design | 95 % (88 to 99 %) | 46 % (32 to 57 %) | 66 % (58 to 71 %) | 68 % (55 to 75 %) | 47 % (38 to 59 %) | not run yet |
-| Wikivoyage | 1 | 71 % | 100 % | by design | 95 % | 39 % | 62 % | 60 % | 42 % | not run yet |
+| Wikipedias | 15 | 74 % | 100 % | by design | 46 % (41 to 51 %) | 97 % (95 to 99 %) | 65 % (63 to 68 %) | 66 % (61 to 71 %) | 49 % (45 to 53 %) | not run yet |
+| Wikisources | 7 | 65 % | 100 % | by design | 40 % (22 to 48 %) | 97 % (89 to 99 %) | 64 % (46 to 72 %) | 69 % (64 to 76 %) | 49 % (42 to 55 %) | not run yet |
+| Wiktionaries | 7 | 53 % | 100 % | by design | 46 % (32 to 57 %) | 97 % (94 to 99 %) | 66 % (58 to 71 %) | 70 % (55 to 75 %) | 49 % (43 to 59 %) | not run yet |
+| Wikivoyage | 1 | 71 % | 100 % | by design | 39 % | 98 % | 62 % | 63 % | 45 % | not run yet |
 
 By the cases of the English wiki there is no such table: the names with enough of its cases make as little as 1 % of all uses. The table by area has these cases.
 
@@ -452,7 +705,7 @@ By the cases of the English wiki there is no such table: the names with enough o
 
 The share of pages, on the wiki with the lowest and on that with the highest, that call a module, mostly through a template. A parser that runs none cannot give such a page whole. The share may be too high, since a template may not reach the call on every page. A dash: the parser runs modules, which does not mean that it runs all of them.
 
-| Pages of | Wikis | MediaWiki, classic | Parsoid | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
+| Pages of | Wikis | MediaWiki, classic | Parsoid | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 | XOWA |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Wikipedias | 15 | – | – | – | – | 88 to over 99 % | 88 to over 99 % | – | not run yet |
 | Wikisources | 7 | – | – | – | – | 65 to 100 % | 65 to 100 % | – | not run yet |
@@ -467,280 +720,347 @@ The share of pages, on the wiki with the lowest and on that with the highest, th
 
 The wiki of the cases is small and new. It has no articles by its own count and most pages are asked as not saved yet, so for some numbers of the wiki and facts of a revision the right answer is 0 or nothing. A parser that always says so is right there without having the name: such a cell is marked **only 0 or nothing**.
 
-Each parser runs in a container without network, with the clock at the time at which MediaWiki answered, and gets the pages, templates and modules of a case. [How they are asked](../parser-features/parsers/README.md), with each adapter. An answer that is wrong through our adapter is our mistake: please tell us.
+mediawiki4s is run by a program of this repository, each other parser in a container without network, all with the clock at the time at which MediaWiki answered, and all get the pages, templates and modules of a case. [How they are asked](../parser-features/parsers/README.md), with each adapter. An answer that is wrong through our adapter is our mistake: please tell us.
 
 - **partly** *n/m*: n of m cases are right. A case in which MediaWiki leaves the call (a control) counts only when the parser does something else, so m may be other for another parser;
-- **only 0 or nothing**: every right answer of the cell is empty, 0 or such a word as `nil`, `true` or `false`;
-- **no**: none is right; **no, says so**: none is, and the parser itself tells that it lacks the name. wikitextprocessor and wikiparser-node tell it by an error, Bliki and Sweble by their lists of names, ours by a `Problem`: one that is in a list and does nothing is a "no". So a "no" of [all names](#all-names) may be a "no, says so" here;
+- **only 0 or nothing**: every right answer of the cell is empty, 0 or such a word as `nil`, `true` or `false`. When others are wrong, the cell is a "no", and says how many were right so;
+- **no**: none is right; **no, says so**: none is, and the parser itself tells that it lacks the name. wikitextprocessor and wikiparser-node tell it by an error, Bliki and Sweble by their lists of names, mediawiki4s by a `Problem`: one that is in a list and does nothing is a "no". So a "no" of [all names](#all-names) may be a "no, says so" here;
 - **failed**: the parser gave an error or ended; **slow**: no answer in 10 seconds, twice;
 - **not measured**: fewer than 3 cases, or no result;
 - **not its aim**: its own pages say so.
+- the [first table](#at-a-glance) leaves the controls out, so a "partly" here may be a "yes" there;
 
-Not held against anybody, ours included:
+Not held against any of them:
 
 - the digits in the id of a Lua error (the texts of the errors are compared);
 - how a tag made by `#tag` is written, where MediaWiki leaves a mark;
 - in a control, how the call is left: as it was written, or as MediaWiki's link to a template that is not there;
 - the order in which a module of a case writes what it walks over with `pairs()`, which Lua does not define. The order of a list counts.
 
-What is not compared: the sort key that `DEFAULTSORT` sets and the title that `DISPLAYTITLE` shows, since neither is in the text. What may look worse than it is: in a case that is no control, a template that is not there has to be written as MediaWiki's link. No parser was told the wiki's system messages but where it is said, and none the message `edit`, for which most cases of `int` ask; nor the gender of an account.
+What is not compared: the sort key that `DEFAULTSORT` sets and the title that `DISPLAYTITLE` shows, since neither is in the text. What may look worse than it is: in a case that is no control, a template that is not there has to be written as MediaWiki's link. The wiki's system messages were given to each parser that has a place for them: mediawiki4s, wikiparser-node and wikitextprocessor. Nobody was told the gender of an account.
 
 ### Expansion: Text
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `=` | uk | 5 | yes | no, says so | yes | yes | partly 4/5 |
+| `=` | uk | 5 | no, says so | yes | yes | yes | partly 4/5 |
 | `bidi` | uk | 3 | no, says so | no, says so | no, says so | no, says so | no |
 | `formal` | uk | 5 | no, says so | no, says so | no, says so | yes | no, says so |
 | `isbn` | uk | 5 | no, says so | no, says so | no, says so | no, says so | no |
-| `lcfirst` | uk | 14 | yes | partly 13/14 | yes | yes | partly 13/14 |
+| `lcfirst` | uk | 14 | partly 13/14 | yes | yes | yes | partly 13/14 |
 | `lcfirst` | en | 10 | yes | yes | yes | yes | yes |
-| `padleft` | uk, en | 7 | yes | partly 4/7 | yes | partly 5/7 | partly 6/7 |
+| `padleft` | uk, en | 7 | partly 4/7 | yes | yes | partly 5/7 | partly 6/7 |
 | `special` | uk | 3 | no, says so | no, says so | no, says so | partly 1/3 | no, says so |
 | `speciale` | uk | 3 | no, says so | no, says so | no, says so | no | no, says so |
-| `titleparts` | uk | 6 | yes | partly 1/6 | partly 2/6 | partly 3/6 | partly 1/6 |
+| `titleparts` | uk | 6 | partly 1/6 | yes | partly 2/6 | partly 3/6 | partly 1/6 |
 | `uc` | uk | 13 | yes | yes | yes | yes | partly 12/13 |
 | `uc` | en | 10 | yes | yes | yes | yes | yes |
-| `ucfirst` | uk | 13 | yes | partly 10/13 | partly 10/13 | partly 10/13 | partly 10/13 |
-| `ucfirst` | en | 10 | yes | partly 8/10 | partly 8/10 | partly 8/10 | partly 8/10 |
-| `urlencode` | uk | 4 | yes | partly 2/4 | yes | yes | partly 3/4 |
-| `lc` | uk | 17 | yes | partly 14/17 | partly 15/17 | partly 15/17 | partly 14/17 |
+| `ucfirst` | uk | 13 | partly 10/13 | yes | partly 10/13 | partly 10/13 | partly 10/13 |
+| `ucfirst` | en | 10 | partly 8/10 | yes | partly 8/10 | partly 8/10 | partly 8/10 |
+| `urlencode` | uk | 4 | partly 2/4 | yes | yes | yes | partly 3/4 |
+| `lc` | uk | 17 | partly 14/17 | yes | partly 15/17 | partly 15/17 | partly 14/17 |
 | `lc` | en | 10 | yes | yes | yes | yes | yes |
-| `!` | uk | 3 | yes | partly 2/3 | yes | yes | yes |
-| `rel2abs` | uk | 8 | yes | no, says so | partly 4/8 | partly 5/8 | partly 4/8 |
-| `anchorencode` | uk | 27 | yes | partly 2/27 | partly 21/27 | partly 12/27 | partly 4/27 |
-| `padright` | uk | 4 | yes | partly 1/4 | partly 2/4 | partly 2/4 | partly 3/4 |
+| `!` | uk | 3 | partly 2/3 | yes | yes | yes | yes |
+| `rel2abs` | uk | 8 | no, says so | yes | partly 4/8 | partly 5/8 | partly 4/8 |
+| `anchorencode` | uk | 27 | partly 2/27 | yes | partly 21/27 | partly 12/27 | partly 4/27 |
+| `padright` | uk | 4 | partly 1/4 | yes | partly 2/4 | partly 2/4 | partly 3/4 |
 
 ### Expansion: Addresses and links
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `articlepath` | uk | 4 | yes | no, says so | no, says so | partly 3/4 | no |
-| `canonicalurl` | uk | 7 | yes | no, says so | partly 4/6 | no | no, says so |
-| `canonicalurle` | uk | 7 | yes | no, says so | partly 4/6 | no | no |
-| `filepath` | uk | 4 | no, says so | no | partly 3/4 | no | no |
-| `fullurl` | uk, en | 13 | yes | no | partly 5/12 | no | partly 4/13 |
-| `fullurle` | uk | 7 | yes | no | partly 4/6 | no | partly 4/7 |
+| `articlepath` | uk | 4 | no, says so | yes | no, says so | partly 3/4 | no |
+| `canonicalurl` | uk | 7 | no, says so | yes | partly 4/6 | no | no, says so |
+| `canonicalurle` | uk | 7 | no, says so | yes | partly 4/6 | no | no |
+| `filepath` | uk | 4 | no | no, says so | partly 3/4 | no | no |
+| `fullurl` | uk, en | 13 | no | yes | partly 5/12 | no | partly 4/13 |
+| `fullurle` | uk | 7 | no | yes | partly 4/6 | no | partly 4/7 |
 | `interlanguagelink` | uk | 6 | no, says so | no, says so | no, says so | no, says so | no, says so |
 | `interwikilink` | uk | 5 | no, says so | no, says so | no, says so | no, says so | no, says so |
-| `localurl` | uk, en | 11 | yes | partly 1/11 | partly 8/10 | partly 1/11 | partly 4/11 |
-| `localurle` | uk | 7 | yes | no, says so | partly 4/6 | no | no |
-| `scriptpath` | uk | 4 | yes | no | partly 3/4 | no, says so | no, says so |
-| `server` | uk | 5 | yes | no | partly 3/4 | partly 3/4 | partly 1/5 |
-| `servername` | uk | 4 | yes | no | partly 3/4 | partly 3/4 | partly 1/4 |
-| `stylepath` | uk | 4 | no, says so | no | no, says so | no, says so | no |
+| `localurl` | uk, en | 11 | partly 1/11 | yes | partly 8/10 | partly 1/11 | partly 4/11 |
+| `localurle` | uk | 7 | no, says so | yes | partly 4/6 | no | no |
+| `scriptpath` | uk | 4 | no | yes | partly 3/4 | no, says so | no, says so |
+| `server` | uk | 5 | no | yes | partly 3/4 | partly 3/4 | partly 1/5 |
+| `servername` | uk | 4 | no | yes | partly 3/4 | partly 3/4 | partly 1/4 |
+| `stylepath` | uk | 4 | no | no, says so | no, says so | no, says so | no |
 
 ### Expansion: Titles and namespaces
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `basepagename` | uk, en | 11 | partly 10/11 | partly 5/11 | partly 8/11 | partly 6/11 | partly 5/11 |
-| `basepagenamee` | uk | 9 | partly 8/9 | partly 5/9 | partly 6/9 | partly 6/9 | no, says so |
-| `fullpagename` | uk | 13 | partly 12/13 | partly 5/13 | partly 7/13 | partly 8/13 | partly 5/13 |
-| `fullpagename` | en | 3 | yes | partly 2/3 | yes | partly 2/3 | partly 2/3 |
-| `fullpagenamee` | uk, en | 11 | partly 10/11 | partly 5/11 | partly 8/11 | partly 4/11 | partly 5/11 |
-| `namespace` | uk | 6 | yes | partly 4/6 | partly 5/6 | yes | partly 4/6 |
-| `namespacee` | uk | 6 | yes | partly 5/6 | partly 5/6 | yes | no, says so |
-| `namespacenumber` | uk | 6 | yes | partly 5/6 | partly 5/6 | yes | partly 2/6, only 0 or nothing |
-| `nse` | uk | 3 | yes | no, 1 failed | yes | yes | no |
-| `pagename` | uk | 17 | partly 16/17 | partly 9/17 | partly 11/17 | partly 12/17 | partly 7/17 |
-| `pagename` | en | 6 | yes | partly 5/6 | yes | partly 5/6 | partly 4/6 |
-| `pagenamee` | uk, en | 12 | partly 11/12 | partly 6/12 | partly 9/12 | partly 5/12 | partly 6/12 |
-| `rootpagename` | uk, en | 8 | partly 7/8 | no, says so | partly 6/8 | partly 3/8 | partly 3/8 |
-| `rootpagenamee` | uk | 9 | partly 8/9 | no, says so | partly 6/9 | partly 6/9 | partly 6/9 |
-| `subjectpagename` | uk, en | 11 | partly 10/11 | partly 3/11 | partly 6/11 | partly 6/11 | no, says so |
-| `subjectpagenamee` | uk | 9 | partly 8/9 | partly 5/9 | partly 6/9 | partly 4/9 | no, says so |
-| `subjectspace` | uk | 6 | yes | partly 5/6 | partly 5/6 | yes | no, says so |
-| `subjectspacee` | uk | 6 | yes | partly 5/6 | partly 5/6 | yes | no, says so |
-| `subpagename` | uk, en | 13 | partly 12/13 | partly 5/13 | partly 8/13 | partly 8/13 | partly 5/13 |
-| `subpagenamee` | uk | 10 | partly 9/10 | partly 6/10 | partly 7/10 | partly 5/10 | no, says so |
-| `talkpagename` | uk, en | 11 | partly 10/11 | partly 2/11 | partly 6/11 | partly 5/11 | partly 1/11 |
-| `talkpagenamee` | uk | 9 | partly 8/9 | partly 4/9 | partly 6/9 | partly 3/9 | no, says so |
-| `talkspace` | uk | 7 | yes | partly 3/7 | partly 6/7 | yes | partly 2/7 |
-| `talkspacee` | uk | 6 | yes | partly 4/6 | partly 5/6 | yes | no, says so |
-| `ns` | uk, en | 7 | yes | partly 5/7, 1 failed | partly 5/7 | partly 5/7 | partly 5/7 |
+| `basepagename` | uk, en | 11 | partly 5/11 | partly 10/11 | partly 8/11 | partly 6/11 | partly 5/11 |
+| `basepagenamee` | uk | 9 | partly 5/9 | partly 8/9 | partly 6/9 | partly 6/9 | no, says so |
+| `fullpagename` | uk | 13 | partly 5/13 | partly 12/13 | partly 7/13 | partly 8/13 | partly 5/13 |
+| `fullpagename` | en | 3 | partly 2/3 | yes | yes | partly 2/3 | partly 2/3 |
+| `fullpagenamee` | uk, en | 11 | partly 5/11 | partly 10/11 | partly 8/11 | partly 4/11 | partly 5/11 |
+| `namespace` | uk | 6 | partly 4/6 | yes | partly 5/6 | yes | partly 4/6 |
+| `namespacee` | uk | 6 | partly 5/6 | yes | partly 5/6 | yes | no, says so |
+| `namespacenumber` | uk | 6 | partly 5/6 | yes | partly 5/6 | yes | no (2/6 right, only 0 or nothing) |
+| `nse` | uk | 3 | no, 1 failed | yes | yes | yes | no |
+| `pagename` | uk | 17 | partly 9/17 | partly 16/17 | partly 11/17 | partly 12/17 | partly 7/17 |
+| `pagename` | en | 6 | partly 5/6 | yes | yes | partly 5/6 | partly 4/6 |
+| `pagenamee` | uk, en | 12 | partly 6/12 | partly 11/12 | partly 9/12 | partly 5/12 | partly 6/12 |
+| `rootpagename` | uk, en | 8 | no, says so | partly 7/8 | partly 6/8 | partly 3/8 | partly 3/8 |
+| `rootpagenamee` | uk | 9 | no, says so | partly 8/9 | partly 6/9 | partly 6/9 | partly 6/9 |
+| `subjectpagename` | uk, en | 11 | partly 3/11 | partly 10/11 | partly 6/11 | partly 6/11 | no, says so |
+| `subjectpagenamee` | uk | 9 | partly 5/9 | partly 8/9 | partly 6/9 | partly 4/9 | no, says so |
+| `subjectspace` | uk | 6 | partly 5/6 | yes | partly 5/6 | yes | no, says so |
+| `subjectspacee` | uk | 6 | partly 5/6 | yes | partly 5/6 | yes | no, says so |
+| `subpagename` | uk, en | 13 | partly 5/13 | partly 12/13 | partly 8/13 | partly 8/13 | partly 5/13 |
+| `subpagenamee` | uk | 10 | partly 6/10 | partly 9/10 | partly 7/10 | partly 5/10 | no, says so |
+| `talkpagename` | uk, en | 11 | partly 2/11 | partly 10/11 | partly 6/11 | partly 5/11 | partly 1/11 |
+| `talkpagenamee` | uk | 9 | partly 4/9 | partly 8/9 | partly 6/9 | partly 3/9 | no, says so |
+| `talkspace` | uk | 7 | partly 3/7 | yes | partly 6/7 | yes | partly 2/7 |
+| `talkspacee` | uk | 6 | partly 4/6 | yes | partly 5/6 | yes | no, says so |
+| `ns` | uk, en | 7 | partly 5/7, 1 failed | yes | partly 5/7 | partly 5/7 | partly 5/7 |
 
 ### Expansion: Languages
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `bcp47` | uk | 3 | no, says so | no, says so | no, says so | no, says so | no |
-| `contentlanguage` | uk | 4 | yes | no | partly 3/4 | yes | no |
+| `contentlanguage` | uk | 4 | no | yes | partly 3/4 | yes | no |
 | `dir` | uk, en | 7 | no, says so | no, says so | no, says so | yes | no, says so |
 | `directionmark` | uk, en | 10 | no, says so | no, says so | no, says so | yes | no |
-| `int` | uk, en | 7 | partly 1/6 | no, says so | partly 1/6 | partly 1/7 | no |
+| `int` | uk, en | 7 | no, says so | partly 5/6 | partly 1/6 | partly 5/7 | partly 4/6 |
 | `language` | uk, en | 8 | no, says so | no, says so | no, says so | partly 4/8 | no, says so |
 | `pagelanguage` | uk | 6 | no, says so | no, says so | no, says so | yes | partly 4/5 |
 | `userlanguage` | uk | 4 | no, says so | no, says so | no, says so | yes | no |
-| `formatnum` | uk | 146 | yes | partly 68/146 | partly 82/146 | no, says so | partly 99/146 |
-| `formatnum` | en | 139 | yes | partly 73/139 | partly 131/139 | no, says so | partly 91/139 |
-| `plural` | uk | 86 | yes | partly 34/86 | partly 43/86 | partly 34/86 | partly 23/86, 3 failed |
-| `plural` | en | 84 | yes | partly 45/84 | partly 83/84 | partly 73/84 | partly 55/84, 3 failed |
-| `grammar` | uk | 104 | yes | no, says so | partly 53/104 | no, says so | no |
-| `grammar` | en | 103 | yes | no, says so | yes | no, says so | no |
-| `gender` | uk | 37 | partly 21/37 | no, says so | no, says so | partly 23/37 | no, says so |
-| `gender` | en | 35 | partly 19/35 | no, says so | no, says so | partly 22/35 | no, says so |
+| `formatnum` | uk | 146 | partly 68/146 | yes | partly 82/146 | no, says so | partly 99/146 |
+| `formatnum` | en | 139 | partly 73/139 | yes | partly 131/139 | no, says so | partly 91/139 |
+| `plural` | uk | 86 | partly 34/86 | yes | partly 43/86 | partly 34/86 | partly 23/86, 3 failed |
+| `plural` | en | 84 | partly 45/84 | yes | partly 83/84 | partly 73/84 | partly 55/84, 3 failed |
+| `grammar` | uk | 104 | no, says so | yes | partly 53/104 | no, says so | no |
+| `grammar` | en | 103 | no, says so | yes | yes | no, says so | no |
+| `gender` | uk | 37 | no, says so | partly 21/37 | no, says so | partly 23/37 | no, says so |
+| `gender` | en | 35 | no, says so | partly 19/35 | no, says so | partly 22/35 | no, says so |
 
 ### Expansion: The page and its revision
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `cascadingsources` | uk | 3 | no, says so | no | no, says so | no, says so | no |
+| `cascadingsources` | uk | 3 | no | no, says so | no, says so | no, says so | no |
 | `categorysort` | uk | 3 | no, says so | no, says so | no, says so | no, says so | no |
 | `contentmodel` | uk | 3 | no, says so | no, says so | no, says so | partly 2/3 | no, says so |
-| `pageid` | uk | 3 | no, says so | no | no, says so | partly 2/3, only 0 or nothing | no, says so |
-| `pagesize` | uk | 3 | yes | no | no, says so | partly 2/3, only 0 or nothing | partly 1/3 |
-| `protectionexpiry` | uk | 3 | no, says so | no | no, says so | no, says so | no, says so |
-| `protectionlevel` | uk | 3 | no, says so | no | partly 2/3, only 0 or nothing | no, says so | partly 1/3, only 0 or nothing |
-| `revisionday` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 1/3, only 0 or nothing | no, says so |
-| `revisionday2` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 2/3, only 0 or nothing | no, says so |
-| `revisionid` | uk | 4 | partly 3/4, only 0 or nothing | no | no, says so | yes, only 0 or nothing | no |
-| `revisionmonth` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 2/3, only 0 or nothing | no, says so |
-| `revisionmonth1` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 1/3, only 0 or nothing | no |
-| `revisionsize` | uk | 5 | yes, only 0 or nothing | no, says so | no, says so | yes, only 0 or nothing | no |
-| `revisiontimestamp` | uk | 3 | no, says so | no | no, says so | partly 2/3, only 0 or nothing | no, says so |
-| `revisionuser` | uk | 3 | no, says so | yes, only 0 or nothing | no, says so | yes, only 0 or nothing | no |
-| `revisionyear` | uk | 3 | no, says so | partly 1/3 | no, says so | partly 2/3, only 0 or nothing | no, says so |
-| `defaultsort` | uk | 17 | yes | no | partly 12/17 | partly 11/17 | partly 7/17 |
-| `displaytitle` | uk | 4 | yes | no | partly 3/4, only 0 or nothing | partly 3/4, only 0 or nothing | partly 3/4, only 0 or nothing |
+| `pageid` | uk | 3 | no | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
+| `pagesize` | uk | 3 | no | no, says so | no, says so | no (2/3 right, only 0 or nothing) | partly 1/3 |
+| `protectionexpiry` | uk | 3 | no | no, says so | no, says so | no, says so | no, says so |
+| `protectionlevel` | uk | 3 | no | no, says so | no (2/3 right, only 0 or nothing) | no, says so | no (1/3 right, only 0 or nothing) |
+| `revisionday` | uk | 3 | partly 1/3 | no, says so | no, says so | no (1/3 right, only 0 or nothing) | no, says so |
+| `revisionday2` | uk | 3 | partly 1/3 | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
+| `revisionid` | uk | 4 | no | no, says so (3/4 right, only 0 or nothing) | no, says so | yes, only 0 or nothing | no |
+| `revisionmonth` | uk | 3 | partly 1/3 | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
+| `revisionmonth1` | uk | 3 | partly 1/3 | no, says so | no, says so | no (1/3 right, only 0 or nothing) | no |
+| `revisionsize` | uk | 5 | no, says so | no, says so | no, says so | yes, only 0 or nothing | no |
+| `revisiontimestamp` | uk | 3 | no | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
+| `revisionuser` | uk | 3 | yes, only 0 or nothing | no, says so | no, says so | yes, only 0 or nothing | no |
+| `revisionyear` | uk | 3 | partly 1/3 | no, says so | no, says so | no (2/3 right, only 0 or nothing) | no, says so |
+| `defaultsort` | uk | 17 | no | yes | partly 12/17 | partly 11/17 | partly 7/17 |
+| `displaytitle` | uk | 4 | no | yes | no (3/4 right, only 0 or nothing) | no (3/4 right, only 0 or nothing) | no (3/4 right, only 0 or nothing) |
 
 ### Expansion: Other
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `categorytree` | uk | 3 | no, says so | no, says so | no, says so | no, says so | partly 1/3, only 0 or nothing |
+| `categorytree` | uk | 3 | no, says so | no, says so | no, says so | no, says so | no (1/3 right, only 0 or nothing) |
 
 ### Expansion: Dates and times
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `currentday` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | partly 1/3 |
-| `currentday2` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | partly 1/3 |
-| `currentdayname` | uk, en | 6 | yes | partly 1/6 | partly 1/6 | partly 1/5 | partly 1/5 |
-| `currentdow` | uk | 4 | yes | no | partly 3/4 | yes | partly 1/3 |
-| `currenthour` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | partly 1/3 |
-| `currentmonth` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | no |
-| `currentmonth1` | uk | 4 | yes | no, says so | partly 3/4 | yes | partly 1/3 |
-| `currentmonthabbrev` | uk | 4 | yes | partly 3/4 | no, says so | no | no |
-| `currentmonthname` | uk, en | 6 | yes | partly 5/6 | partly 5/6 | yes | partly 1/5 |
-| `currentmonthnamegen` | uk | 4 | yes | no, says so | partly 3/4 | no | no |
-| `currenttime` | uk, en | 6 | yes | partly 5/6 | partly 5/6 | yes | partly 3/5 |
-| `currenttimestamp` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | no |
-| `currentweek` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | no |
-| `currentyear` | uk, en | 6 | yes | partly 5/6 | partly 5/6 | yes | partly 3/5 |
-| `formatdate` | uk | 4 | no, says so | partly 3/4 | no, says so | no, says so | partly 1/4 |
-| `localday` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | partly 1/3 |
-| `localday2` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | partly 1/3 |
-| `localdayname` | uk | 4 | yes | no | no, says so | no | no |
-| `localdow` | uk | 4 | yes | no | partly 3/4 | yes | partly 1/3 |
-| `localhour` | uk | 4 | yes | no | partly 3/4 | yes | partly 1/3 |
-| `localmonth` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | no |
-| `localmonth1` | uk | 4 | yes | no, says so | partly 3/4 | yes | no |
-| `localmonthabbrev` | uk | 4 | yes | partly 3/4 | no, says so | no | no |
-| `localmonthname` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | no |
-| `localmonthnamegen` | uk | 4 | yes | no, says so | partly 3/4 | no | no |
-| `localtime` | uk | 4 | yes | no | partly 3/4 | yes | partly 1/3 |
-| `localtimestamp` | uk | 4 | yes | no | partly 3/4 | yes | partly 1/3 |
-| `localweek` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | no |
-| `localyear` | uk | 4 | yes | partly 3/4 | partly 3/4 | yes | partly 1/3 |
-| `timef` | uk, en | 8 | yes | no, says so | no, says so | no, says so | no, says so |
-| `timefl` | uk, en | 5 | yes | no, says so | no, says so | no, says so | no, says so |
-| `time` | uk | 48 | partly 43/48 | partly 2/48 | partly 22/48 | no, says so | partly 11/48 |
-| `time` | en | 48 | partly 43/48 | partly 6/48 | partly 40/48 | no, says so | partly 30/48 |
-| `timel` | uk, en | 4 | yes | no | partly 1/4 | no, says so | no |
+| `currentday` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | partly 1/3 |
+| `currentday2` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | partly 1/3 |
+| `currentdayname` | uk, en | 6 | partly 1/6 | yes | partly 1/6 | partly 1/5 | partly 1/5 |
+| `currentdow` | uk | 4 | no | yes | partly 3/4 | yes | partly 1/3 |
+| `currenthour` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | partly 1/3 |
+| `currentmonth` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | no |
+| `currentmonth1` | uk | 4 | no, says so | yes | partly 3/4 | yes | partly 1/3 |
+| `currentmonthabbrev` | uk | 4 | partly 3/4 | yes | no, says so | no | no |
+| `currentmonthname` | uk, en | 6 | partly 5/6 | yes | partly 5/6 | yes | partly 1/5 |
+| `currentmonthnamegen` | uk | 4 | no, says so | yes | partly 3/4 | no | no |
+| `currenttime` | uk, en | 6 | partly 5/6 | yes | partly 5/6 | yes | partly 3/5 |
+| `currenttimestamp` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | no |
+| `currentweek` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | no |
+| `currentyear` | uk, en | 6 | partly 5/6 | yes | partly 5/6 | yes | partly 3/5 |
+| `formatdate` | uk | 4 | partly 3/4 | no, says so | no, says so | no, says so | partly 1/4 |
+| `localday` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | partly 1/3 |
+| `localday2` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | partly 1/3 |
+| `localdayname` | uk | 4 | no | yes | no, says so | no | no |
+| `localdow` | uk | 4 | no | yes | partly 3/4 | yes | partly 1/3 |
+| `localhour` | uk | 4 | no | yes | partly 3/4 | yes | partly 1/3 |
+| `localmonth` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | no |
+| `localmonth1` | uk | 4 | no, says so | yes | partly 3/4 | yes | no |
+| `localmonthabbrev` | uk | 4 | partly 3/4 | yes | no, says so | no | no |
+| `localmonthname` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | no |
+| `localmonthnamegen` | uk | 4 | no, says so | yes | partly 3/4 | no | no |
+| `localtime` | uk | 4 | no | yes | partly 3/4 | yes | partly 1/3 |
+| `localtimestamp` | uk | 4 | no | yes | partly 3/4 | yes | partly 1/3 |
+| `localweek` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | no |
+| `localyear` | uk | 4 | partly 3/4 | yes | partly 3/4 | yes | partly 1/3 |
+| `timef` | uk, en | 8 | no, says so | yes | no, says so | no, says so | no, says so |
+| `timefl` | uk, en | 5 | no, says so | yes | no, says so | no, says so | no, says so |
+| `time` | uk | 48 | partly 2/48 | partly 43/48 | partly 22/48 | no, says so | partly 11/48 |
+| `time` | en | 48 | partly 6/48 | partly 43/48 | partly 40/48 | no, says so | partly 30/48 |
+| `timel` | uk, en | 4 | no | yes | partly 1/4 | no, says so | no |
 
 ### Expansion: The wiki
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `currentversion` | uk | 4 | no, says so | no | no, says so | no, says so | no, says so |
-| `numberingroup` | uk | 3 | no, says so | no, says so | no, says so | partly 1/3, only 0 or nothing | no, says so |
+| `currentversion` | uk | 4 | no | no, says so | no, says so | no, says so | no, says so |
+| `numberingroup` | uk | 3 | no, says so | no, says so | no, says so | no (1/3 right, only 0 or nothing) | no, says so |
 | `numberofactiveusers` | uk | 3 | no, says so | no, says so | no, says so | yes, only 0 or nothing | no, says so |
-| `numberofadmins` | uk | 3 | no, says so | no | no, says so | no | no, says so |
-| `numberofarticles` | uk, en | 6 | no, says so | no | no, says so | yes, only 0 or nothing | partly 5/6, only 0 or nothing |
+| `numberofadmins` | uk | 3 | no | no, says so | no, says so | no | no, says so |
+| `numberofarticles` | uk, en | 6 | no | no, says so | no, says so | yes, only 0 or nothing | no (5/6 right, only 0 or nothing) |
 | `numberofedits` | uk | 3 | no, says so | no, says so | no, says so | no | no, says so |
-| `numberoffiles` | uk | 3 | no, says so | no | no, says so | yes, only 0 or nothing | no, says so |
-| `numberofpages` | uk | 3 | no, says so | no | no, says so | no | no |
-| `numberofusers` | uk | 3 | no, says so | no | no, says so | no | no, says so |
-| `pagesincategory` | uk | 3 | no, says so | no | no, says so | yes, only 0 or nothing | no, says so |
-| `sitename` | uk, en | 6 | yes | no | partly 5/6 | no, says so | no, says so |
+| `numberoffiles` | uk | 3 | no | no, says so | no, says so | yes, only 0 or nothing | no, says so |
+| `numberofpages` | uk | 3 | no | no, says so | no, says so | no | no |
+| `numberofusers` | uk | 3 | no | no, says so | no, says so | no | no, says so |
+| `pagesincategory` | uk | 3 | no | no, says so | no, says so | yes, only 0 or nothing | no, says so |
+| `sitename` | uk, en | 6 | no | yes | partly 5/6 | no, says so | no, says so |
 
 ### Expansion: Conditions and calculation
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ifexist` | uk, en | 11 | yes | partly 6/11 | partly 9/11 | partly 10/11 | partly 5/11 |
-| `if` | uk | 15 | yes | partly 9/15 | partly 10/15 | partly 11/15 | partly 11/15 |
-| `ifeq` | uk | 6 | yes | partly 3/6 | partly 5/6 | partly 4/6 | partly 2/6 |
-| `switch` | uk | 19 | yes | partly 12/19 | partly 15/19 | partly 16/19 | partly 12/19 |
-| `expr` | uk | 33 | yes | partly 13/33 | partly 21/33 | partly 15/33 | partly 13/33, 6 failed |
-| `ifexpr` | uk | 9 | yes | partly 7/9 | partly 7/9 | partly 7/9 | partly 6/9, 1 failed |
-| `iferror` | uk | 3 | yes | partly 1/3, only 0 or nothing | yes | partly 2/3 | partly 1/3, only 0 or nothing |
+| `ifexist` | uk, en | 11 | partly 6/11 | yes | partly 9/11 | partly 10/11 | partly 5/11 |
+| `if` | uk | 15 | partly 9/15 | yes | partly 10/15 | partly 11/15 | partly 11/15 |
+| `ifeq` | uk | 6 | partly 3/6 | yes | partly 5/6 | partly 4/6 | partly 2/6 |
+| `switch` | uk | 19 | partly 12/19 | yes | partly 15/19 | partly 16/19 | partly 12/19 |
+| `expr` | uk | 33 | partly 13/33 | yes | partly 21/33 | partly 15/33 | partly 13/33, 6 failed |
+| `ifexpr` | uk | 9 | partly 7/9 | yes | partly 7/9 | partly 7/9 | partly 6/9, 1 failed |
+| `iferror` | uk | 3 | no (1/3 right, only 0 or nothing) | yes | yes | partly 2/3 | no (1/3 right, only 0 or nothing) |
 
 ### Expansion: Lua modules
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `#invoke`: calls, arguments and frames | uk | 143 | partly 139/143 | partly 34/143, 20 failed, 7 slow | no, says so | no, says so | partly 51/143 |
-| `mw.ext.ParserFunctions` | uk | 4 | yes | no, 4 failed | no, says so | no, says so | partly 2/4 |
-| `#invoke`: environment, errors, limits | uk | 36 | yes | partly 9/36, 9 failed, 2 slow | no, says so | no, says so | partly 9/36, 1 failed |
-| data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`) | uk | 51 | yes | partly 14/51, 32 failed | no, says so | no, says so | partly 9/51 |
-| `mw.ustring` and bytes | uk | 23 | yes | partly 3/23, 15 slow | no, says so | no, says so | partly 1/23 |
-| `mw.svg` | uk | 25 | yes | no, 25 failed | no, says so | no, says so | no |
-| `mw.site` | uk | 38 | yes | partly 9/38, 4 failed | no, says so | no, says so | partly 13/38 |
-| `mw.language` | uk | 190 | partly 186/190 | partly 36/190 | no, says so | no, says so | partly 73/190 |
-| `mw.message` | uk | 32 | partly 29/32 | partly 12/32 | no, says so | no, says so | partly 14/32 |
-| `mw.title` | uk | 193 | partly 188/193 | partly 10/193, 1 failed | no, says so | no, says so | partly 41/193 |
-| `mw.ext.data` | uk | 111 | partly 109/111 | no, 110 failed | no, says so | no, says so | no |
+| `#invoke`: calls, arguments and frames | uk | 143 | partly 34/143, 20 failed, 7 slow | partly 139/143 | no, says so | no, says so | partly 52/143 |
+| `mw.ext.ParserFunctions` | uk | 4 | no, 4 failed | yes | no, says so | no, says so | partly 2/4 |
+| `#invoke`: environment, errors, limits | uk | 36 | partly 9/36, 9 failed, 2 slow | yes | no, says so | no, says so | partly 9/36, 1 failed |
+| data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`) | uk | 51 | partly 14/51, 32 failed | yes | no, says so | no, says so | partly 9/51 |
+| `mw.ustring` and bytes | uk | 23 | partly 3/23, 15 slow | yes | no, says so | no, says so | partly 1/23 |
+| `mw.svg` | uk | 25 | no, 25 failed | yes | no, says so | no, says so | no |
+| `mw.site` | uk | 38 | partly 9/38, 4 failed | yes | no, says so | no, says so | partly 13/38 |
+| `mw.language` | uk | 190 | partly 36/190 | partly 186/190 | no, says so | no, says so | partly 73/190 |
+| `mw.message` | uk | 32 | partly 12/32 | partly 29/32 | no, says so | no, says so | partly 14/32 |
+| `mw.title` | uk | 193 | partly 10/193, 1 failed | partly 188/193 | no, says so | no, says so | partly 41/193 |
+| `mw.ext.data` | uk | 111 | no, 110 failed | partly 109/111 | no, says so | no, says so | no |
 
 ### Expansion: Modules and Wikidata
 
-| Name | Wiki | Cases | Ours | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
+| Name | Wiki | Cases | Bliki 05f830e | mediawiki4s (this repository) | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikitextprocessor 76598f8 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mw.wikibase`: items and their methods | uk | 59 | yes | partly 4/59, 38 failed, only 0 or nothing | no, says so | no, says so | partly 36/59 |
-| `mw.wikibase`: statements | uk | 30 | yes | partly 6/30, 13 failed, only 0 or nothing | no, says so | no, says so | partly 14/30 |
-| `mw.wikibase`: labels and descriptions | uk | 77 | partly 76/77 | no, 77 failed | no, says so | no, says so | partly 21/77 |
-| `mw.wikibase`: pages and addresses of items | uk | 58 | yes | no, 58 failed | no, says so | no, says so | partly 27/58 |
-| `mw.wikibase`: ids, properties, references | uk | 64 | yes | no, 63 failed | no, says so | no, says so | partly 22/64 |
-| `mw.wikibase`: errors, limits, the rest | uk | 23 | yes | no, 12 failed | no, says so | no, says so | partly 1/23 |
-| `property` | uk | 87 | yes | no, says so | no, says so | no, says so | partly 21/87 |
-| `statements` | uk | 87 | yes | no, says so | no, says so | no, says so | partly 12/87, only 0 or nothing |
-| `mw.wikibase`: values as plain text | uk | 117 | partly 116/117 | no, 78 failed | no, says so | no, says so | no |
-| `mw.wikibase`: values as wikitext | uk | 117 | partly 116/117 | no, 78 failed | no, says so | no, says so | no |
+| `mw.wikibase`: items and their methods | uk | 59 | no, 38 failed (4/59 right, only 0 or nothing) | yes | no, says so | no, says so | partly 36/59 |
+| `mw.wikibase`: statements | uk | 30 | no, 13 failed (6/30 right, only 0 or nothing) | yes | no, says so | no, says so | partly 14/30 |
+| `mw.wikibase`: labels and descriptions | uk | 77 | no, 77 failed | partly 76/77 | no, says so | no, says so | partly 21/77 |
+| `mw.wikibase`: pages and addresses of items | uk | 58 | no, 58 failed | yes | no, says so | no, says so | partly 27/58 |
+| `mw.wikibase`: ids, properties, references | uk | 64 | no, 63 failed | yes | no, says so | no, says so | partly 22/64 |
+| `mw.wikibase`: errors, limits, the rest | uk | 23 | no, 12 failed | yes | no, says so | no, says so | partly 1/23 |
+| `property` | uk | 87 | no, says so | yes | no, says so | no, says so | partly 21/87 |
+| `statements` | uk | 87 | no, says so | yes | no, says so | no, says so | no (12/87 right, only 0 or nothing) |
+| `mw.wikibase`: values as plain text | uk | 117 | no, 78 failed | partly 116/117 | no, says so | no, says so | no |
+| `mw.wikibase`: values as wikitext | uk | 117 | no, 78 failed | partly 116/117 | no, says so | no, says so | no |
 
 Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
-### What the other parsers were told
+### What the parsers were told
 
 - **[Bliki 05f830e](https://github.com/axkr/info.bliki.wikipedia_parser)**, of 2026-01, the newest commit after the release 3.1.0 of 2016.
-  - It was told the wiki's language, address and prefixes of other wikis; the wiki's names of namespaces, functions and variables, for those that it knows by any name; the pages of the case, through its `getRawWikiContent`.
+  - It was told the wiki's language, address and prefixes of other wikis; the wiki's names of namespaces, functions and variables, for those that it knows by any name; an address for all files, the wiki's page `Special:FilePath`; the pages of the case, through its `getRawWikiContent`.
   - It has lists of the functions and variables that it knows. One that both lack counts as said to be lacking.
   - Variables of the site and its numbers (`SITENAME`, `SERVER`, `NUMBEROFARTICLES`) are in its list, but it gives their names and not their values.
   - It has one clock, in UTC, for the current time and for the local one.
   - It runs Lua with a part of Scribunto's functions. An error of a module is written into the page as `TemplateParserError:LuaError`, which counts as failed, also where MediaWiki writes an error of its own there.
   - Its `mw.wikibase` is a stand-in without data, and it has no place to take items from, so it was told none.
+- **[mediawiki4s (this repository)](https://github.com/UkrainianWiki/mediawiki4s)**, its wikitext modules, as they are at the commit of this page.
+  - It was told the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), its own texts of some messages and the rules of its links; the pages of the case, and its files, through its `PageSource`; the items and properties of the case, through its `EntitySource`; the time.
+  - The page is made by its authors, and it is changed until it passes these cases. The others are asked as they are.
+  - It has rules for numbers, plurals and cases of a language only for `uk` and `en`, the languages of the wikis here.
+  - What it lacks it tells by a `Problem`. That counts as said to be lacking when the problem names the function or variable of the case.
+  - It ran without the limit of 10 seconds that the others have.
 - **[Sweble 4.1.0](https://github.com/rzo1/sweble-wikitext)**, of 2026-09, from Maven Central.
   - It was told the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), read by its own `LanguageConfigGenerator`; the pages of the case, and the addresses of its file, through its `ExpansionCallback`.
   - It has a list of the functions and variables that it knows. One that the list lacks is taken for a template; here it counts as said to be lacking.
   - Its `formatnum`, `plural` and `grammar` follow the English rules whatever the wiki's language is, so they are right on the English wiki and often wrong on the Ukrainian one.
+  - It has no place to take the wiki's messages from: `int` always answers as for one that is not there.
 - **[wikiparser-node 2.4.0](https://github.com/bhsd-harry/wikiparser-node)**, of 2026-12, from npm.
   - It was told the wiki's siteinfo, from which its own code makes its settings (names of namespaces, words of functions and variables, tags, protocols, addresses); beside them the wiki's own names of namespaces, for which its code keeps the English ones, and the prefixes of other wikis; the pages of the case, as `Parser.templates` and `Parser.redirects`, and the wiki's own texts of some messages, as pages of the namespace MediaWiki; the time, as `Parser.now`, and the wiki's language and time zone, as those of Node.
   - By its README it is best fit for reading, changing and checking the tree of a page. The cases ask its `Token.expand`, which puts templates in and works out a part of the functions. A program can add others by `Parser.setFunctionHook`; none was added.
   - Some of its answers are always the same: for `#ifexist` every page with a valid title is there; the numbers of the wiki (articles, edits, users, pages in a category) and `PAGEID`, `PAGESIZE` and `REVISIONSIZE` are 0; `REVISIONID`, `REVISIONUSER` and the days and times of a revision are empty.
   - A function that it does not work out stays in the text as it is written. It counts as said to be lacking when the parser comes to its call and the parser's own table of functions gives the error "Unsupported magic word" for its name.
 - **[wikitextprocessor 76598f8](https://github.com/tatuylonen/wikitextprocessor)**, of 2026-12, the newest commit.
-  - It was told the language of the wiki; the wiki's names of namespaces, tags of extensions and prefixes of other wikis; the wiki's names of functions with a `#`, as aliases; it takes none for other functions and for variables; the pages of the case, as from a dump; the items and properties of the case, in the tables where it keeps what Wikidata has answered.
+  - It was told the language of the wiki; the wiki's names of namespaces, tags of extensions and prefixes of other wikis; the wiki's names of functions with a `#`, as aliases; it takes none for other functions and for variables; the pages of the case, as from a dump; the wiki's own texts of some messages, as pages of the namespace MediaWiki; the items and properties of the case, in the tables where it keeps what Wikidata has answered.
   - It has the addresses of Wikimedia's wikis built in: `uk.wikipedia.org` in its answers is read as the address of our wiki.
   - It asks Wikidata over the network for what its tables lack. Here the network says at once that Wikidata has nothing.
   - Some 150 cases of the Ukrainian wiki call a function or a variable by a Ukrainian name without `#`, which it cannot be told. Nearly all of them are wrong.
   - A part of its `mw.wikibase` always gives the same: `isValidEntityId` true, `entityExists` false, `getBadges`, `getBestStatements` and `getPropertyOrder` an empty table, `getGlobalSiteId` `enwiktionary`, and `getEntityUrl`, `getLabelByLang`, `resolvePropertyId`, `getReferencedEntityId` and all that writes a value (`formatValue`, `renderSnak`) nil.
   - It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing.
+  - Its `node_to_html` was asked for the pages of the first table that want HTML. It expands the templates and leaves the marks of wikitext as they are, as a comment in its code says.
+
+## The probes
+
+Small pages made for the first table, for what no name stands for. Expanded text has to be MediaWiki's to the character. Parsoid gives none, so there its page is compared as HTML is, which tells less ("by its page"). HTML has to show the same words as the classic parser's and to have the elements named here; other elements, attributes and spaces do not count. The texts are in [probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were not asked for a tree or a change yet.
+
+| Probe | Wiki | Asked for | Classic | Parsoid | Bliki | mediawiki4s | Sweble | wikiparser-node | wikitextprocessor |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `expanded-text-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes |
+| `expanded-text-2` | en | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes |
+| `html-1` | uk | HTML with `p b` | yes | yes | yes | yes | yes | yes | no |
+| `html-2` | en | HTML with `p b` | yes | yes | yes | yes | yes | yes | no |
+| `tree-1` | uk | the calls of a page | not asked | not asked | not asked | yes | not asked | not asked | not asked |
+| `edit-1` | uk | a change of a call | not asked | not asked | not asked | yes | not asked | not asked | not asked |
+| `edit-2` | uk | a change of a call | not asked | not asked | not asked | yes | not asked | not asked | not asked |
+| `edit-3` | uk | a change of a call | not asked | not asked | not asked | yes | not asked | not asked | not asked |
+| `edit-same` | uk | a change of a call | not asked | not asked | not asked | yes | not asked | not asked | not asked |
+| `headings-1` | uk | HTML with `h2`, `h3`, `p b`, `p i` | yes | yes | yes | yes | yes | yes | no |
+| `headings-2` | en | HTML with `h2`, `h3`, `p b`, `p i` | yes | yes | yes | yes | yes | yes | no |
+| `links-1` | uk | HTML with `p a[href]` | yes | yes | yes | yes | yes | no | no |
+| `links-2` | uk | HTML with `p a[href]` | yes | yes | yes | yes | yes | yes | no |
+| `links-3` | uk | HTML with `p a[href]` | yes | yes | yes | yes | yes | yes | no |
+| `lists-tables-1` | uk | HTML with `ul li ul li`, `ol li` | yes | yes | yes | yes | yes | yes | no |
+| `lists-tables-2` | uk | HTML with `table tr th`, `table tr td` | yes | yes | yes | yes | yes | yes | no |
+| `pictures-1` | uk | HTML with `a img[src=*]`, `b` | yes | yes | yes | yes | yes | yes | no |
+| `pictures-2` | uk | HTML with `ul li img[src=*]` | yes | yes | no | yes | no | yes | no |
+| `pictures-3` | en | HTML with `a img[src=*]` | yes | yes | yes | yes | yes | yes | no |
+| `parameters-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes |
+| `parameters-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes |
+| `lua-language-1` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | yes |
+| `lua-language-2` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | yes |
+| `lua-libraries-1` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | yes |
+| `lua-libraries-2` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | yes |
+| `lua-libraries-3` | uk | expanded text | yes | yes, by its page | no | yes | no | no | no |
+| `language-rules-1` | uk | expanded text | yes | yes, by its page | no | yes | no | no | no |
+| `language-rules-2` | en | expanded text | yes | yes, by its page | yes | yes | yes | no | yes |
+| `language-rules-3` | de | expanded text | yes | yes, by its page | yes | no | no | no | no |
+| `language-rules-4` | ar | expanded text | yes | yes, by its page | no | no | no | no | no |
+| `language-rules-5` | tr | expanded text | yes | yes, by its page | yes | no | no | no | no |
+| `right-to-left-1` | ar | expanded text | yes | yes, by its page | no | no | no | yes | no |
+| `variants-1` | sr | HTML with `p b` | yes | yes | no | no | no | yes | no |
+| `own-names-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no |
+| `own-names-2` | uk | expanded text | yes | yes, by its page | no | yes | no | yes | yes |
 
 ## All names
 
+The states of mediawiki4s:
+
+| State | Names | Meaning |
+| --- | --- | --- |
+| yes | 102 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| partly n/m | 22 | n of m answers are |
+| no | 53 | none is |
+| no, says so | 44 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
+| not measured | 8 | no judge and it tells nothing, or fewer than 3 cases |
+
+**Silent** is an answer that is not MediaWiki's while mediawiki4s tells no problem. All others that differ are told (`Problem`), so a caller knows of them.
+
+What the page does not say is that a name is right in every case. A "yes" stands for its cases, at least 3, asked on a Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name and leaves its call in the text is a control: it counts only when mediawiki4s differs. The numbers of a wiki (`numberofedits`) were asked of an empty one.
+
+Of a switch, "yes" means that it is taken out of the text, that the page looks the same, and that `Rendered.switches` tells of it. Some change nothing in the page itself (`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is left to the caller.
+
 ### Tags
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `abschnitt` | 3 | 0.1% (334, dewikisource) | lacks it | lacks it | no, says so |
 | `article-guidance` | 15 | – | lacks it | lacks it | no, says so |
@@ -783,7 +1103,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Text
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `!` | 33 | >99.9% (34,950, enwikivoyage) | judge | same | yes |
 | `=` | 33 | 84% (1,124,314, arwiki) | judge | same | yes |
@@ -806,7 +1126,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Other
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `PAGEBANNER` | 2 | – | lacks it | lacks it | no, says so |
 | `assessment` | 5 | 92% (32,333, enwikivoyage) | lacks it | lacks it | no, says so |
@@ -826,7 +1146,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Addresses and links
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `articlepath` | 33 | – | judge | same | yes |
 | `canonicalurl` | 33 | 54% (168,945, dewikisource) | judge | same | yes |
@@ -846,7 +1166,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Titles and namespaces
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `basepagename` | 33 | 90% (357,453, ukwikisource) | judge | same | partly 10/11, **silent** |
 | `basepagenamee` | 33 | <0.1% (289, jawiki) | judge | same | partly 8/9, **silent** |
@@ -874,7 +1194,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Languages
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `bcp47` | 33 | – | judge | same | no |
 | `commaSeparatedList` | 33 | – | lacks it | lacks it | no, says so |
@@ -884,7 +1204,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 | `formatnum` | 33 | 96% (1,075,819, fawiki) | judge | same | yes |
 | `gender` | 33 | <0.1% (966, ukwiki) | judge | same | partly 40/72 |
 | `grammar` | 33 | 1.0% (2,648, hewikisource) | judge | same | yes |
-| `int` | 33 | >99.9% (846,716, plwiktionary) | judge | same | partly 2/7 |
+| `int` | 33 | >99.9% (846,716, plwiktionary) | judge | same | partly 6/7 |
 | `isin` | 1 | 93% (32,674, enwikivoyage) | lacks it | lacks it | no, says so |
 | `language` | 33 | 44% (595,207, arwiki) | judge | same | no |
 | `numberofwikis` | 33 | – | lacks it | lacks it | no, says so |
@@ -895,7 +1215,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Dates and times
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `calendar` | 1 | – | lacks it | lacks it | no, says so |
 | `currentday` | 33 | 21% (275,892, arwiki) | judge | same | yes |
@@ -934,7 +1254,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### The page and its revision
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `cascadingsources` | 33 | – | judge | same | no |
 | `categorysort` | 33 | – | judge | same | no |
@@ -942,7 +1262,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 | `defaultsort` | 33 | >99.9% (10,486,159, enwiktionary) | judge | differs 1/3 | yes |
 | `displaytitle` | 33 | >99.9% (10,483,094, enwiktionary) | judge | same | yes |
 | `pageid` | 33 | 0.8% (24,124, dewiki) | judge | same | no |
-| `pagesize` | 33 | 29% (456,270, zhwiki) | judge | same | yes |
+| `pagesize` | 33 | 29% (456,270, zhwiki) | judge | same | no |
 | `pendingchangelevel` | 4 | <0.1% (60, hiwiki) | lacks it | lacks it | no, says so |
 | `protectionexpiry` | 33 | 0.9% (13,932, jawiki) | judge | same | no |
 | `protectionlevel` | 33 | 90% (356,062, ukwikisource) | judge | same | no |
@@ -951,7 +1271,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 | `revisionid` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 3/4 |
 | `revisionmonth` | 33 | 13% (39,333, dewikisource) | judge | same | no |
 | `revisionmonth1` | 33 | <0.1% (5, dewikisource) | judge | same | no |
-| `revisionsize` | 33 | 67% (20,007, crhwiki) | judge | differs 3/5 | yes |
+| `revisionsize` | 33 | 67% (20,007, crhwiki) | judge | differs 3/5 | no |
 | `revisiontimestamp` | 33 | 0.8% (3,370, hewiki) | judge | same | no |
 | `revisionuser` | 33 | 0.2% (308, bnwiki) | judge | same | no |
 | `revisionyear` | 33 | 13% (39,338, dewikisource) | judge | same | no |
@@ -961,7 +1281,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### The wiki
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `currentversion` | 33 | <0.1% (1, bnwiki) | judge | same | no |
 | `numberingroup` | 33 | <0.1% (1, arwiki) | judge | same | no |
@@ -977,7 +1297,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Conditions and calculation
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `expr` | 33 | 93% (290,385, dewikisource) | judge | same | yes |
 | `if` | 33 | 100% (1,277,130, dewiktionary) | judge | same | yes |
@@ -989,7 +1309,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Modules and Wikidata
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `invoke` | 33 | 100% (10,486,259, enwiktionary) | judge | same | partly 852/870, **silent** |
 | `property` | 33 | >99.9% (34,967, enwikivoyage) | judge | not measured | yes |
@@ -998,7 +1318,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Parts of other pages
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `lst` | 33 | 50% (138,628, hewikisource) | lacks it | lacks it | no, says so |
 | `lsth` | 33 | 0.2% (16,851, enwiktionary) | lacks it | lacks it | no, says so |
@@ -1006,7 +1326,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 ### Switches
 
-| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | Ours, as classic |
+| Name | Wikis | Used most | MediaWiki, classic | MediaWiki, Parsoid | mediawiki4s, as classic |
 | --- | --- | --- | --- | --- | --- |
 | `archivedtalk` | 33 | – | lacks it | lacks it | not measured |
 | `disambiguation` | 33 | 12% (374,273, dewiki) | lacks it | lacks it | not measured |

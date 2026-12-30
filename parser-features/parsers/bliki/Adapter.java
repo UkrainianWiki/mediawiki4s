@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
 /** Answers the cases of parser-features with Bliki, by the protocol of ../README.md. */
 public final class Adapter {
@@ -61,13 +62,29 @@ public final class Adapter {
         answer(site, asked, answer);
       } catch (Throwable error) {
         error.printStackTrace();
-        answer.put("failed", error.toString());
+        failed(answer, error, error.toString());
       }
       out.println(new Gson().toJson(answer));
     }
   }
 
-  private static void answer(Site site, JsonObject asked, Map<String, Object> answer) {
+  /** Tells what failed: the parser, or this adapter, when the code that threw is its own. */
+  private static void failed(Map<String, Object> answer, Throwable error, String what) {
+    answer.put("failed", what);
+    if (isOurs(error)) answer.put("by", "adapter");
+  }
+
+  private static boolean isOurs(Throwable error) {
+    Throwable cause = error;
+    while (cause.getCause() != null) cause = cause.getCause();
+    for (StackTraceElement frame : cause.getStackTrace())
+      if (!frame.getClassName().matches("(java|javax|jdk|sun|com\\.google\\.gson)\\..*"))
+        return frame.getClassName().matches("Adapter(\\$.*)?");
+    return false;
+  }
+
+  private static void answer(Site site, JsonObject asked, Map<String, Object> answer)
+      throws IOException {
     Model model = new Model(site);
     for (var page : asked.getAsJsonObject("pages").entrySet())
       model.pages.put(model.key(page.getKey()), page.getValue().getAsString());
@@ -79,9 +96,12 @@ public final class Adapter {
         ParsedPageName.parsePageName(model, asked.get("title").getAsString(),
             model.getNamespace().getMain(), false, false),
         new HashMap<>(), null, false));
-    String text = model.parseTemplates(asked.get("text").getAsString());
-    if (FAILURES.stream().anyMatch(text::contains)) answer.put("failed", text);
-    else answer.put("text", text);
+    String want = asked.get("want").getAsString();
+    String source = asked.get("text").getAsString();
+    String text = want.equals("html") ? model.render(source) : model.parseTemplates(source);
+    if (model.broken != null) failed(answer, model.broken, model.broken.toString());
+    else if (FAILURES.stream().anyMatch(text::contains)) answer.put("failed", text);
+    else answer.put(want, text);
     answer.put("lacks", model.lacks);
   }
 
@@ -193,9 +213,14 @@ public final class Adapter {
     private final Site site;
     final Map<String, String> pages = new HashMap<>();
     final Set<String> lacks = new TreeSet<>();
+    /** What the methods below threw themselves, which Bliki catches and writes into the page. */
+    RuntimeException broken;
 
+    /** A file is at the wiki's page that leads to it, since the parser asks for one form of all
+     *  addresses and MediaWiki's have a part of the name's hash. */
     Model(Site site) {
-      super(site.configuration, site.locale, site.namespace(), "", site.address);
+      super(site.configuration, site.locale, site.namespace(),
+          site.address.replace("${title}", "Special:FilePath/${image}"), site.address);
       this.site = site;
     }
 
@@ -222,7 +247,7 @@ public final class Adapter {
       String word = super.getRawWikiContent(page, parameters);
       return word != null || page.magicWord != null
           ? word
-          : pages.get(key(page.namespace, page.pagename));
+          : noted(() -> pages.get(key(page.namespace, page.pagename)));
     }
 
     @Override
@@ -238,7 +263,9 @@ public final class Adapter {
     @Override
     public MagicWord.MagicWordE getMagicWord(String name) {
       MagicWord.MagicWordE known = super.getMagicWord(name);
-      return known != null || site == null ? known : site.words.get(Site.called(name));
+      return known != null || site == null
+          ? known
+          : noted(() -> site.words.get(Site.called(name)));
     }
 
     @Override
@@ -256,8 +283,17 @@ public final class Adapter {
     }
 
     private void lacking(String name) {
-      String id = site.lacked.get(Site.called(name));
+      String id = noted(() -> site.lacked.get(Site.called(name)));
       if (id != null) lacks.add(id);
+    }
+
+    private <A> A noted(Supplier<A> ours) {
+      try {
+        return ours.get();
+      } catch (RuntimeException error) {
+        broken = error;
+        throw error;
+      }
     }
   }
 }
