@@ -17,6 +17,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.{Direction, MapRules}
   *   the one that the tag names
   * @param shownLanguage
   *   the one that the map has
+  * @param group
+  *   the name that the map gives to its own data, for other maps to show them too
+  * @param shown
+  *   the groups that the map shows, its own among them
   */
 final private[html] case class MapArguments(
     frame: Option[MapFrame],
@@ -28,7 +32,9 @@ final private[html] case class MapArguments(
     language: Option[String],
     shownLanguage: String,
     className: String,
-    isFrameless: Boolean
+    isFrameless: Boolean,
+    group: Option[String],
+    shown: Vector[String]
 )
 
 /** The size of a map and its side of the page.
@@ -122,6 +128,11 @@ final private class ArgumentReader(
     else valueOf("align")(Some(_).filter(Sides))
   private val className = valueOf("class")(Some(_).filter(ClassName.matches))
 
+  private val group: Read[String] =
+    if rules.groups then valueOf("group")(MapGroups.name) else Right(None)
+  private val others: Read[Vector[String]] =
+    if rules.groups then valueOf("show")(MapGroups.list) else Right(None)
+
   private def first(all: Either[MapError, Any]*): Vector[MapError] =
     all.toVector.flatMap(_.left.toOption)
 
@@ -131,7 +142,7 @@ final private class ArgumentReader(
       case (Right(one), Right(other)) if before.isEmpty && one.isDefined != other.isDefined =>
         Vector(HalfPlace)
       case _ => Vector.empty
-    before ++ half ++ first(zoom, style, align, className)
+    before ++ half ++ first(zoom, style, align, className, group, others)
 
   /** What is asked for when nothing is wrong. */
   def arguments: MapArguments =
@@ -158,7 +169,9 @@ final private class ArgumentReader(
       ),
       of(className).getOrElse(""),
       // A text is never shown without its frame
-      written.contains("frameless") && text.forall(_.isEmpty)
+      written.contains("frameless") && text.forall(_.isEmpty),
+      of(group),
+      (of(others).getOrElse(Vector.empty) ++ of(group)).distinct
     )
 
 private object ArgumentReader:

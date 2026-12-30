@@ -28,7 +28,8 @@
 #                                 With "maps":true in every line, which html and wikidata take, the
 #                                 wiki has maps too (Kartographer), and each line gets "maps", what a
 #                                 browser is told beside its HTML; "revision" of a line is the number
-#                                 of its saved text
+#                                 of its saved text; with "groups":true too the wiki has groups of maps
+#                                 and coloured numbers, as Wikivoyage has
 #                                 With "coordinates":true in every line, which expand takes too, it has
 #                                 GeoData, and each line gets "coordinates" and "allCoordinates"
 #                                 With "silent":true in every line, which expand takes too, it has the

@@ -30,7 +30,9 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of silent functions" -> HtmlCases.silent,
       " of indicators" -> HtmlCases.indicators,
       " of maps" -> HtmlCases.maps,
-      " of maps" -> HtmlCases.englishMaps
+      " of maps" -> HtmlCases.englishMaps,
+      " of grouped maps" -> HtmlCases.groupedMaps,
+      " of maps without groups" -> HtmlCases.ungroupedMaps
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do

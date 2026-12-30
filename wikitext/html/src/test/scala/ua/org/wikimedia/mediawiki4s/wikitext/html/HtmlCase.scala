@@ -210,6 +210,12 @@ object HtmlCases:
   /** Those of an English wiki. */
   lazy val englishMaps: HtmlCases = savedIn("html/maps-en.jsonl")
 
+  /** Pages with groups of maps and coloured numbers, in a wiki that has them. */
+  lazy val groupedMaps: HtmlCases = savedIn("html/maps-groups.jsonl")
+
+  /** The same pages in one that has not. */
+  lazy val ungroupedMaps: HtmlCases = savedIn("html/maps-no-groups.jsonl")
+
   /** Pages with links to special pages, in a wiki that tells their names. */
   lazy val specialPages: HtmlCases = savedIn("html/special-pages.jsonl")
 
@@ -258,7 +264,10 @@ object HtmlCases:
       hasMagicLinks,
       references,
       styles,
-      Option.when(json.obj.contains("maps"))(Maps.copy(specialPage = specialMap)),
+      Option.when(json.obj.contains("maps")):
+        val hasGroups = json.obj.contains("groups")
+        Maps.copy(specialPage = specialMap, groups = hasGroups, markerColours = hasGroups)
+      ,
       json.obj.get("revision").map(one => RevisionId(one.num.toLong)),
       Beside(
         json.obj

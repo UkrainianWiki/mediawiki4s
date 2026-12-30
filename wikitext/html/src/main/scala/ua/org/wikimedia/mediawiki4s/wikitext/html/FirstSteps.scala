@@ -140,7 +140,7 @@ final private[html] class FirstSteps(
           before
         case map: PageMap =>
           val words = htmlOf(Vector(map.words))
-          val id = Option.when(map.data.items.nonEmpty)(idsOfMaps.placeOf(map))
+          val id = Option.when(map.isPrivate)(idsOfMaps.placeOf(map))
           maps.foreach(html => htmlOfMade.put(map, html.html(map, words, id)): Unit)
           before
 

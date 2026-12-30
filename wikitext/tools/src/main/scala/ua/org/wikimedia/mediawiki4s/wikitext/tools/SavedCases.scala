@@ -110,16 +110,21 @@ object SavedCases:
       withModules("coordinates", Answers.savedCoordinates),
       withModules("coordinates in English", Answers.savedCoordinatesInEnglish),
       of("silent functions", Answers.savedSilent),
+      of("messages", Answers.savedMessages),
       withModules("modules", SavedModules.answers),
+      withModules("messages of modules", Answers.savedIn("/modules/messages.jsonl")),
       items
     ) ++ Vector(
       "pages" -> HtmlCases.saved,
       "footnotes" -> HtmlCases.footnotes,
+      "labels of footnotes" -> HtmlCases.groupLabels,
       "pictures" -> HtmlCases.pictures,
       "pictures by modules" -> HtmlCases.moduleFiles,
       "styles" -> HtmlCases.styles,
       "maps" -> HtmlCases.maps,
       "maps in English" -> HtmlCases.englishMaps,
+      "maps in groups" -> HtmlCases.groupedMaps,
+      "maps without groups" -> HtmlCases.ungroupedMaps,
       "indicators" -> HtmlCases.indicators,
       "silent functions and switches" -> HtmlCases.silent
     ).map(of(_, _))

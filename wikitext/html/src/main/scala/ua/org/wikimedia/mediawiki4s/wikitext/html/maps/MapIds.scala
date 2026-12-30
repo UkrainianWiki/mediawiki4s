@@ -46,6 +46,9 @@ final private[html] class MapIds:
 
 private[html] object MapIds:
 
+  /** Whether `name` stands for an id, and is no name of a group. */
+  def isPlace(name: String): Boolean = name.lastOption.contains(Mark)
+
   /** No page has it in its HTML. */
   private val Mark = '\u007f'
 
