@@ -6,7 +6,6 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## What a page comes with (`HtmlRenderer`)
 
-- **There is no plain text of a page**: the answer is HTML, and nothing here makes text without tags of it, but of titles and of the words for a picture.
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
   tag that only an extension reads (`<poem>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found

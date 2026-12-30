@@ -153,6 +153,9 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     of("<p>a<span style=\"color:red; DISPLAY : none;\">b</span> c</p>") shouldBe "a c"
     of("<p>a <span style=\"visibility:hidden;color:red\">0</span>5</p>") shouldBe "a 5"
     of("<p>a<span style=\"display:inline\">b</span></p>") shouldBe "ab"
+    // hidden by the style sheets of the wikis' own templates
+    of("<p>a<span class=\"cs1-maint citation-comment\">b</span></p>") shouldBe "a"
+    of("<p>1°N<span class=\"geo-multi-punct\"> / </span></p>") shouldBe "1°N"
   }
 
   "Boxes" should "not be read, and a <div> with the article in it is" in {
