@@ -599,9 +599,16 @@ class OfficialTests(unittest.TestCase):
         table = overview.official_table(suites, {"scribunto": ["libraries", "dates"]}, parsers)
         self.assertEqual(table.splitlines()[0], "| Tests | Rows | How many | Left out | P | Q |")
         self.assertEqual(table.splitlines()[2],
-                         "| [Scribunto](https://example.org/s) | libraries, dates | 100 | 1 | 93 %, 93 of 100; "
-                         "not loaded: Site | runs no Lua |")
+                         "| [Scribunto](https://example.org/s) | libraries, dates | 100 | 1 | "
+                         "93 %, 93 of 100 | runs no Lua |")
+        self.assertEqual(overview.not_loaded(parsers), "P: `Site`")
 
+
+    def test_a_long_name_may_stand_in_two_lines(self):
+        parsers = [parser("wikitextprocessor", {A: "yes"}), parser("P", {A: "yes"})]
+        found, = overview.section(overview.made([row("a", [A])], parsers, {A}), parsers,
+                                  lambda *_: "G")
+        self.assertIn("|  | wikitext&#8203;processor | P |", found)
 
     def test_the_libraries_stand_by_their_numbers_of_tests(self):
         parsers = [{"name": "P", "files": {"scribunto": {
@@ -618,7 +625,7 @@ class OfficialTests(unittest.TestCase):
     def test_the_way_to_the_order_is_told_with_the_sizes_of_the_suites(self):
         parsers = [{"name": "P", "suites": {"lua": share(1, 12), "scribunto": share(9, 923)}}]
         said = overview.order_of_columns(parsers)
-        self.assertIn("plain mean of these 2 percentages", said)
+        self.assertIn("plain mean of its percentages in these 2 suites", said)
         self.assertIn("counts 0", said)
         self.assertIn("Lua 5.1's 12 tests weigh as much as Scribunto's 923", said)
 

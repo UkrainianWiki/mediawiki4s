@@ -413,6 +413,7 @@ class Documents(unittest.TestCase):
         told = json.loads(made["parser-features.json"])["overview"]
         groups = list(dict.fromkeys(one["group"] for one in told))
         first, *opened = glance.split("<details>")
+        opened = [re.sub("&#8203;", "", one) for one in opened if one.count("<b>")]
         self.assertEqual([one.count(heads) for one in opened], [1] * len(groups))
         plain = re.sub("&nbsp;|&#8203;", "", first)
         self.assertEqual(plain.count(heads), 1)
@@ -466,6 +467,7 @@ class Documents(unittest.TestCase):
     def test_the_official_tests_have_the_same_place_for_all(self):
         made = make.documents()
         page = made["parser-features.md"].split("### The official tests")[1].split("\n## ")[0]
+        page = page.replace("&#8203;", "")
         told = json.loads(made["parser-features.json"])["official"]
         self.assertEqual(page.count(f"| Left out | {' | '.join(told)} |"), 1)
         self.assertEqual({len(suites) for suites in told.values()}, {4})

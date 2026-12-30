@@ -640,7 +640,9 @@ def language_of(wiki):
 
 def with_official(parsers):
     """The parsers with what they have of the official tests, in the order that it gives them."""
-    files = {OWN: (OWN, official.first_line())}
+    # A parser without a result has no file of that name, and is not measured.
+    files = {**{one["name"]: (one["name"], "") for one in parsers},
+             OWN: (OWN, official.first_line())}
     for path in OTHER_PARSERS.glob("*/parser.json"):
         about = json.loads(path.read_text(encoding="utf-8"))
         files[about["name"]] = f"{path.parent.name}-{about['version']}", official_head(path.parent)

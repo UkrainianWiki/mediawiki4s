@@ -415,8 +415,9 @@ def order_of_columns(parsers):
         of.update({suite: share.of for suite, share in parser["suites"].items()
                    if isinstance(share, official.Share)})
     least, most = min(of, key=of.get), max(of, key=of.get)
-    return (f"**The order of the parsers**, here and in every table, is the plain mean of these "
-            f"{len(of)} percentages. A suite that a parser cannot run counts 0. Every suite weighs "
+    return (f"**The order of the parsers**, here and in every table, goes by each one's "
+            f"plain mean of its percentages in these {len(of)} suites, the highest first. A suite that "
+            f"a parser cannot run counts 0. Every suite weighs "
             f"the same, whatever its size: {SUITES[least]}'s {of[least]} tests weigh as much as "
             f"{SUITES[most]}'s {of[most]}.")
 
@@ -439,10 +440,19 @@ def libraries_table(parsers):
     def told(share):
         return "not loaded" if share.not_loaded else \
             f"{percent(share.passed / share.of)}, {share.passed}"
-    return table(["Library", "How many", *asked], [
+    return table(["Library", "How many", *map(broken, asked)], [
         [name(file), f"{of[file]}, {percent(of[file] / every)} of all",
          *(told(files[file]) for files in asked.values())]
         for file in sorted(of, key=lambda file: (-of[file], file))])
+
+
+def not_loaded(parsers):
+    """The files of tests that do not begin in a parser, for each that has such."""
+    found = [(parser["name"], file) for parser in parsers
+             for share in parser.get("suites", {}).values() if isinstance(share, official.Share)
+             for file in share.not_loaded]
+    return "; ".join(f"{name}: " + ", ".join(f"`{file}`" for one, file in found if one == name)
+                     for name in dict.fromkeys(name for name, _ in found))
 
 
 def folded(title, *parts):
@@ -458,16 +468,14 @@ def official_table(suites, rows, parsers):
         if not isinstance(share, official.Share):
             return "runs no Lua" if share == official.NO_LUA else share
         count = f"{share.passed} of {share.of}"
-        return (f"{percent(share.passed / share.of)}, {count}" if share.of >= FEWEST_TESTS
-                else count) + (f"; not loaded: {', '.join(share.not_loaded)}"
-                               if share.not_loaded else "")
+        return f"{percent(share.passed / share.of)}, {count}" if share.of >= FEWEST_TESTS else count
 
     def line(suite):
         found = [parser["suites"][suite.name] for parser in asked]
         some = next(one for one in found if isinstance(one, official.Share))
         return [f"[{SUITES[suite.name]}]({suite.about})", ", ".join(rows[suite.name]), str(some.of),
                 str(some.left_out), *map(told, found)]
-    return table(["Tests", "Rows", "How many", "Left out", *(one["name"] for one in asked)],
+    return table(["Tests", "Rows", "How many", "Left out", *(broken(one["name"]) for one in asked)],
                  map(line, suites))
 
 
@@ -501,7 +509,8 @@ def official_section(suites, rows, parsers, reasons, not_run):
             "mistake fails a whole file.",
             "- **runs no Lua**: such a parser was not asked further; its cell is \"no\". **not "
             "loaded**: files of tests of which nothing ran, since something that they need as "
-            "they begin is lacking; all their tests count as not passed.",
+            "they begin is lacking; all their tests count as not passed. "
+            f"{not_loaded(parsers)}.",
             "- The tests ask for some things that Wikimedia's wikis have switched off, such as "
             "`setfenv` in modules and `{{#len:}}`.",
             "- Lines of Lua's files that no wiki could run are "
@@ -641,11 +650,16 @@ def picture(cell):
 LETTERS = 9
 
 
+def broken(name):
+    """A long name that may stand in two lines."""
+    return re.sub(r"^wikitext(?=\w)", "wikitext&#8203;", name)
+
+
 def head(name):
     """A parser's name above its pictures: a short one in the middle of a room that no browser makes
     narrower, and a long one that may stand in two lines."""
     room = "&nbsp;" * (LETTERS - len(name))
-    return room + re.sub(r"^wikitext(?=\w)", "wikitext&#8203;", name) + room
+    return room + broken(name) + room
 
 
 def groups_table(groups):
@@ -705,7 +719,7 @@ def section(found, parsers, places):
         parts.append("\n\n".join([
             f'<a name="{group_anchor(group)}"></a>',
             f"<details>\n<summary><b>{group}</b></summary>",
-            table(["", *columns], [
+            table(["", *map(broken, columns)], [
                 [one["row"] + (f" ({NO_NAMES})" if one["row"] == WIKTIONARY else alone([one])),
                  *(shown(one, name) for name in columns)] for one in mine]),
             *(["\n".join(notes)] if notes else []),

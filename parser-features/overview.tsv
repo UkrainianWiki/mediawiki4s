@@ -11,8 +11,8 @@ Basic markup in HTML	lists and tables		lists-tables
 Basic markup in HTML	pictures and galleries	tag:gallery	pictures		
 Templates	parameters	call:!, call:=	parameters		
 Templates	conditions and calculation	area:Conditions and calculation		parserfunctions/funcsParserTests/20-37	
-Templates	text functions	call:anchorencode, call:lc, call:lcfirst, call:padleft, call:padright, call:titleparts, call:uc, call:ucfirst, call:urlencode, call:rel2abs, call:tag, call:formal, call:isbn		parserfunctions/funcsParserTests/18-19, parserfunctions/stringFunctionTests/1-6	
-Templates	dates	area:Dates and times		parserfunctions/funcsParserTests/1-17	
+Templates	text functions	call:anchorencode, call:lc, call:lcfirst, call:padleft, call:padright, call:titleparts, call:uc, call:ucfirst, call:urlencode, call:rel2abs, call:tag, call:formal, call:isbn		parserfunctions/funcsParserTests/18-19, parserfunctions/stringFunctionTests/1-6	The official tests are of `#titleparts` and of the string functions, such as `#len` and `#pos`, that Wikimedia's wikis have switched off, and of none of the other names; how those did is [below](#expansion-text)
+Templates	dates	area:Dates and times		parserfunctions/funcsParserTests/1-17	The official tests are of `#time`, `#timel`, `#timef` and `#timefl` alone; how the other names did is [below](#expansion-dates-and-times)
 Templates	variables of page and wiki	area:Titles and namespaces, area:The page and its revision, area:The wiki, area:Addresses and links, call:special, call:speciale, call:numberofwikis			
 Lua	the language	call:invoke, cases:#invoke: calls, arguments and frames, cases:#invoke: environment, errors, limits, cases:data of modules (mw.loadData, mw.loadJsonData, mw.clone)	lua-language	lua	
 Lua	Scribunto's libraries	cases:mw.ustring and bytes, cases:mw.title, cases:mw.language, cases:mw.message, cases:mw.site, cases:mw.svg, cases:mw.ext.data, cases:mw.ext.ParserFunctions	lua-libraries	scribunto	
