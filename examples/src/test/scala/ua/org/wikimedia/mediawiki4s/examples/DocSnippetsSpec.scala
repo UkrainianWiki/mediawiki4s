@@ -7,13 +7,21 @@ import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.matching.Regex
 
-/** Every Scala block of the README and of the migration guide is compiled example code: its lines,
-  * trailing spaces removed and common indentation dropped, occur as consecutive lines in one file
-  * under `examples/src/main/scala`. Reads files only; nothing here touches a wiki.
+/** Every Scala block of the root's README, of the modules' and of the migration guide is compiled
+  * example code: its lines, trailing spaces removed and common indentation dropped, occur as
+  * consecutive lines in one file under `examples/src/main/scala`. Reads files only; nothing here
+  * touches a wiki.
   */
 class DocSnippetsSpec extends AnyFlatSpec with Matchers:
 
   private val Readme = Paths.get("README.md")
+
+  /** The folders of the published modules. */
+  private val Published = Vector("api", "database", "dumps", "model", "tables", "wikitext")
+  private lazy val moduleReadmes: Vector[Path] =
+    Documents.markdown.filter(p =>
+      p.getFileName == Readme && Published.exists(folder => p.startsWith(folder))
+    )
   private val Guide = Paths.get("docs/migration-from-legacy.md")
   private val Sources = Paths.get("examples/src/main/scala")
 
@@ -85,20 +93,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
     headings shouldBe Vector(
       "Install",
       "Quick start",
-      "Streaming",
-      "Logging in and editing",
-      "Three response tiers",
-      "Extension packs",
-      "Keeping answers",
-      "Reading wikitext",
-      "Expanding templates",
-      "Rendering pages",
-      "Answering as the API",
-      "Page views",
-      "Database dumps",
-      "The wiki replicas",
-      "API help and request checks",
-      "mwx, the command line",
+      "Bots and apps",
       "Etiquette defaults",
       "Compatibility",
       "Not in scope",
@@ -151,7 +146,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "twenty-nine",
       "thirty"
     )
-    val rows = all.count(_.matches("""^\| `mediawiki4s-[a-z-]+` \|.*"""))
+    val rows = all.count(_.matches("""^\| \[`mediawiki4s-[a-z-]+`\]\([a-z0-9/-]+\) \|.*"""))
     stated.map(word => Words.indexOf(word) + 1) shouldBe Some(rows)
   }
 
@@ -159,6 +154,15 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
     blocks(Readme) should not be empty
     withClue("first uncovered block starts with: ") {
       firstUncovered(Readme) shouldBe None
+    }
+  }
+
+  "every Scala block of a module's README.md" should "be compiled example code" in {
+    moduleReadmes should not be empty
+    moduleReadmes.foreach { path =>
+      withClue(s"$path, first uncovered block starts with: ") {
+        firstUncovered(path) shouldBe None
+      }
     }
   }
 
@@ -172,7 +176,8 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
   "the documents" should "name no secret and no real contact" in {
     val secret = """(?i)password\s*=\s*"[^"]""".r
     val address: Regex = """[\w.+-]+@[\w-]+\.[\w.]+""".r
-    Seq(Readme, Guide, Paths.get("docs/mediawiki-client-code-entry.md")).foreach { path =>
+    val others = Seq(Readme, Guide, Paths.get("docs/mediawiki-client-code-entry.md"))
+    (others ++ moduleReadmes).foreach { path =>
       val text = lines(path).mkString("\n")
       withClue(s"$path: ") {
         secret.findFirstIn(text) shouldBe None

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's database dumps snippets. Compiled, never run. */
+/** The snippets of `dumps/README.md`. Compiled, never run. */
 object DumpTables:
 
   def largest(): Unit =

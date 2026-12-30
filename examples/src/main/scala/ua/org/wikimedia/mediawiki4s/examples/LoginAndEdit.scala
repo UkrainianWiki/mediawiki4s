@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.examples
 
-/** The README's login and edit snippets. Compiled, never run. */
+/** The login and edit snippets of `api/core/README.md`. Compiled, never run. */
 object LoginAndEdit:
 
   def editSandbox(): Unit =

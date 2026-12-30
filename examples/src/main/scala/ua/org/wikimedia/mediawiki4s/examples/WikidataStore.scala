@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.examples
 import ua.org.wikimedia.mediawiki4s.dumps.DatabaseDumps
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension
 
-/** The README's snippets of the store of Wikidata's items. Compiled, never run. */
+/** The snippets of `dumps/wikidata/README.md`. Compiled, never run. */
 object WikidataStore:
 
   def make(dumps: DatabaseDumps): LuaExtension =

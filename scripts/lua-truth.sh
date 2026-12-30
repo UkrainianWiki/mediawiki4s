@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Asks the Lua of MediaWiki 1.47, its LuaSandbox, what chunks of Lua give, in a throw-away container
-# without network. See CONTRIBUTING.md, "The wikitext parser".
+# without network. See wikitext/CONTRIBUTING.md, "The wikitext parser".
 #   run {in.jsonl} {out.jsonl}   from lines {"id","lua"} to the same lines with "results", each
 #                                 `{type}:{text}`, or "error" or "stopped"
 #   save {seed}                   writes the file of the specs: the chunks of cases.jsonl beside it
