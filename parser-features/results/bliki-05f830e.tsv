@@ -1,4 +1,4 @@
-# wiki 5e61fad6, adapter 3bf1fb6b
+# wiki 990ab81f, adapter 3bf1fb6b
 id	case	state	lacks
 names/call-=-1	81dc9411	other	yes
 names/call-=-2	7f4f11fc	other	yes
@@ -295,30 +295,30 @@ names/call-namespacenumber-6	45576eb7	same
 names/call-nse-1	01357bba	other	
 names/call-nse-2	802cb5d6	other	
 names/call-nse-3	13ec5d15	failed	
-names/call-numberingroup-1	306bf82d	other	yes
+names/call-numberingroup-1	8fa87d38	other	yes
 names/call-numberingroup-2	f9ee6998	other	yes
-names/call-numberingroup-3	3af14df9	other	yes
-names/call-numberofactiveusers-1	8991fca0	other	yes
-names/call-numberofactiveusers-2	6df3a592	other	
-names/call-numberofactiveusers-3	c26a1f08	other	yes
-names/call-numberofadmins-1	f88f4ebc	other	
-names/call-numberofadmins-2	13b24e1c	other	
-names/call-numberofadmins-3	3261c9dd	other	
-names/call-numberofarticles-1	885ac55e	other	
-names/call-numberofarticles-2	fab70d4a	other	
-names/call-numberofarticles-3	ce9ecfd5	other	
-names/call-numberofedits-1	82ac167a	other	yes
-names/call-numberofedits-2	4f403870	other	
-names/call-numberofedits-3	679d724b	other	yes
-names/call-numberoffiles-1	54f4d70e	other	
-names/call-numberoffiles-2	4b549e5f	other	
-names/call-numberoffiles-3	2e1d63c4	other	
-names/call-numberofpages-1	9f43a8e5	other	
-names/call-numberofpages-2	44765660	other	
-names/call-numberofpages-3	00fb01ec	other	
-names/call-numberofusers-1	f398448a	other	
-names/call-numberofusers-2	734b867a	other	
-names/call-numberofusers-3	bf4e27da	other	
+names/call-numberingroup-3	cb49e36d	other	yes
+names/call-numberofactiveusers-1	748c156c	other	yes
+names/call-numberofactiveusers-2	822d7f4e	other	
+names/call-numberofactiveusers-3	a0cc747e	other	yes
+names/call-numberofadmins-1	af4591e1	other	
+names/call-numberofadmins-2	10f7022d	other	
+names/call-numberofadmins-3	79e4ec1d	other	
+names/call-numberofarticles-1	34f35071	other	
+names/call-numberofarticles-2	3fd07a1a	other	
+names/call-numberofarticles-3	ddee55bd	other	
+names/call-numberofedits-1	17480b27	other	yes
+names/call-numberofedits-2	ed2bdf8b	other	
+names/call-numberofedits-3	1b4d6386	other	yes
+names/call-numberoffiles-1	34e9f2f3	other	
+names/call-numberoffiles-2	e993deb6	other	
+names/call-numberoffiles-3	2ac52962	other	
+names/call-numberofpages-1	d67e84f4	other	
+names/call-numberofpages-2	85862835	other	
+names/call-numberofpages-3	22658fa1	other	
+names/call-numberofusers-1	13fc6622	other	
+names/call-numberofusers-2	ebb92af3	other	
+names/call-numberofusers-3	96de3966	other	
 names/call-padleft-1	f74ec407	same	
 names/call-padleft-2	9b7fd629	other	
 names/call-padleft-3	d9206318	other	
@@ -359,24 +359,30 @@ names/call-pagesize-3	c5a0eec9	other
 names/call-protectionexpiry-1	40d8a1f5	other	
 names/call-protectionexpiry-2	d8d75e45	other	
 names/call-protectionexpiry-3	7800b46e	other	
+names/call-protectionexpiry-4	65904f38	other	
 names/call-protectionlevel-1	f0e9ca81	other	
 names/call-protectionlevel-2	f8405836	other	
 names/call-protectionlevel-3	005ef650	other	
+names/call-protectionlevel-4	89b65642	other	
 names/call-revisionday-1	88fe0a62	same	
 names/call-revisionday-2	1a896586	other	
 names/call-revisionday-3	9b21a164	other	
+names/call-revisionday-4	33b4d4a9	other	
 names/call-revisionday2-1	ac4cbaed	same	
 names/call-revisionday2-2	0f4103ae	other	
 names/call-revisionday2-3	273d1e3e	other	
+names/call-revisionday2-4	7a33113e	other	
 names/call-revisionid-1	e797554d	other	
 names/call-revisionid-2	38339847	other	
 names/call-revisionid-3	a588ee46	other	
 names/call-revisionmonth-1	861c295f	same	
 names/call-revisionmonth-2	51814b76	other	
 names/call-revisionmonth-3	f36e3024	other	
+names/call-revisionmonth-4	9487b456	other	
 names/call-revisionmonth1-1	f6db4831	same	
 names/call-revisionmonth1-2	11ff00c1	other	
 names/call-revisionmonth1-3	72718e94	other	
+names/call-revisionmonth1-4	6f30b5d9	other	
 names/call-revisionsize-1	52f11a05	other	yes
 names/call-revisionsize-2	a24a02c5	other	yes
 names/call-revisionsize-3	de8d9fe6	other	yes
@@ -385,12 +391,15 @@ names/call-revisionsize-5	d85d78b4	same	yes
 names/call-revisiontimestamp-1	83825a26	other	
 names/call-revisiontimestamp-2	a250af11	other	
 names/call-revisiontimestamp-3	5834791e	other	
+names/call-revisiontimestamp-4	a5879bf2	other	
 names/call-revisionuser-1	9245bef6	same	
 names/call-revisionuser-2	2e7c4b94	same	
 names/call-revisionuser-3	b7606dc1	same	
+names/call-revisionuser-4	5399d29a	other	
 names/call-revisionyear-1	ac6be247	same	
 names/call-revisionyear-2	653cdb9b	other	
 names/call-revisionyear-3	98079e7a	other	
+names/call-revisionyear-4	6e99b671	other	
 names/call-rootpagename-1	e29b5dfb	other	yes
 names/call-rootpagename-2	ccd32e03	other	yes
 names/call-rootpagename-3	34a6b343	other	yes

@@ -436,31 +436,31 @@
 {"id":"call-protectionexpiry-1","same":true,"problems":[]}
 {"id":"call-protectionexpiry-2","same":true,"problems":[]}
 {"id":"call-protectionexpiry-3","same":true,"problems":[]}
-{"id":"call-protectionexpiry-4","failed":"java.time.format.DateTimeParseException: Text '2030-05-06T07:08:09Z' could not be parsed at index 4"}
+{"id":"call-protectionexpiry-4","same":true,"problems":[]}
 {"id":"call-protectionlevel-1","same":true,"problems":[]}
 {"id":"call-protectionlevel-2","same":true,"problems":[]}
 {"id":"call-protectionlevel-3","same":true,"problems":[]}
-{"id":"call-protectionlevel-4","failed":"java.time.format.DateTimeParseException: Text '2030-05-06T07:08:09Z' could not be parsed at index 4"}
+{"id":"call-protectionlevel-4","same":true,"problems":[]}
 {"id":"call-related-1","problems":[]}
 {"id":"call-revisionday-1","same":true,"problems":[]}
 {"id":"call-revisionday-2","same":true,"problems":[]}
 {"id":"call-revisionday-3","same":true,"problems":[]}
-{"id":"call-revisionday-4","failed":"java.time.format.DateTimeParseException: Text '2025-07-03T12:30:05Z' could not be parsed at index 4"}
+{"id":"call-revisionday-4","same":true,"problems":[]}
 {"id":"call-revisionday2-1","same":true,"problems":[]}
 {"id":"call-revisionday2-2","same":true,"problems":[]}
 {"id":"call-revisionday2-3","same":true,"problems":[]}
-{"id":"call-revisionday2-4","failed":"java.time.format.DateTimeParseException: Text '2025-07-03T12:30:05Z' could not be parsed at index 4"}
+{"id":"call-revisionday2-4","same":true,"problems":[]}
 {"id":"call-revisionid-1","same":true,"problems":[]}
 {"id":"call-revisionid-2","same":true,"problems":[]}
 {"id":"call-revisionid-3","same":true,"problems":[]}
 {"id":"call-revisionmonth-1","same":true,"problems":[]}
 {"id":"call-revisionmonth-2","same":true,"problems":[]}
 {"id":"call-revisionmonth-3","same":true,"problems":[]}
-{"id":"call-revisionmonth-4","failed":"java.time.format.DateTimeParseException: Text '2025-07-03T12:30:05Z' could not be parsed at index 4"}
+{"id":"call-revisionmonth-4","same":true,"problems":[]}
 {"id":"call-revisionmonth1-1","same":true,"problems":[]}
 {"id":"call-revisionmonth1-2","same":true,"problems":[]}
 {"id":"call-revisionmonth1-3","same":true,"problems":[]}
-{"id":"call-revisionmonth1-4","failed":"java.time.format.DateTimeParseException: Text '2025-07-03T12:30:05Z' could not be parsed at index 4"}
+{"id":"call-revisionmonth1-4","same":true,"problems":[]}
 {"id":"call-revisionsize-1","same":true,"problems":[]}
 {"id":"call-revisionsize-2","same":true,"problems":[]}
 {"id":"call-revisionsize-3","same":true,"problems":[]}
@@ -469,15 +469,15 @@
 {"id":"call-revisiontimestamp-1","same":true,"problems":[]}
 {"id":"call-revisiontimestamp-2","same":true,"problems":[]}
 {"id":"call-revisiontimestamp-3","same":true,"problems":[]}
-{"id":"call-revisiontimestamp-4","failed":"java.time.format.DateTimeParseException: Text '2025-07-03T12:30:05Z' could not be parsed at index 4"}
+{"id":"call-revisiontimestamp-4","same":true,"problems":[]}
 {"id":"call-revisionuser-1","same":false,"given":{"text":"{{REVISIONUSER}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionuser"]}
 {"id":"call-revisionuser-2","same":true,"problems":[]}
 {"id":"call-revisionuser-3","same":true,"problems":[]}
-{"id":"call-revisionuser-4","failed":"java.time.format.DateTimeParseException: Text '2025-07-03T12:30:05Z' could not be parsed at index 4"}
+{"id":"call-revisionuser-4","same":true,"problems":[]}
 {"id":"call-revisionyear-1","same":true,"problems":[]}
 {"id":"call-revisionyear-2","same":true,"problems":[]}
 {"id":"call-revisionyear-3","same":true,"problems":[]}
-{"id":"call-revisionyear-4","failed":"java.time.format.DateTimeParseException: Text '2025-07-03T12:30:05Z' could not be parsed at index 4"}
+{"id":"call-revisionyear-4","same":true,"problems":[]}
 {"id":"call-rootpagename-1","same":true,"problems":[]}
 {"id":"call-rootpagename-2","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-rootpagename-3","same":true,"problems":[]}
