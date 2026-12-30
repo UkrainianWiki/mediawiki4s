@@ -1,6 +1,7 @@
 # Each folder describes itself
 
-Status: a proposal, waiting for approval. The approach (A below) is the owner's choice of 2026-12-30.
+Status: approved on 2026-12-30, with the approach (A below). The plan of the first pull request:
+[2026-12-30-docs-per-folder.md](../plans/2026-12-30-docs-per-folder.md).
 It builds on [the `api/` group](2026-12-30-api-group-design.md), whose paths it uses.
 
 ## Why
@@ -134,7 +135,8 @@ An entry of a group that is one long line today, as `dumps` and `wikitext`, is c
     later pull request may only lower;
   - every `CLAUDE.md` of a folder is in the root's map, and every one that the map names is there;
   - every relative link of the living documents, with its heading, leads to something. The dated ones
-    under `docs/superpowers`, `docs/research` and `docs/version-scan` are left out.
+    under `docs/superpowers`, `docs/research` and `docs/version-scan` (but for its new `README.md`) and
+    `reports/` are left out.
 - The comments in the code that name `CLAUDE.md` (`TypedBindings`, `OracleTable`, `RunSpec`) name the new
   file.
 
