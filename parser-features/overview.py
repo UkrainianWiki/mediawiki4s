@@ -9,6 +9,7 @@ import re
 from fractions import Fraction
 
 import official
+import trees
 from common import (NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES, Refused,
                     cell as escaped, code, percent, table)
 from shown import HIDDEN, VOID, Shown
@@ -21,7 +22,7 @@ RUN, SAYS, AIM, TESTS = "run", "says", "not_aim", "tests"
 # An address of a program's source, where nobody says it but we read it so.
 SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|py|scala|ts)(?:#.*)?")
 
-KINDS = ("tag", "call", "switch", "cases")
+KINDS = ("tag", "call", "switch", "cases", trees.ELEMENT)
 # The group whose names may stand in another group too.
 FAMILIES = "Families of wikis"
 
@@ -101,7 +102,7 @@ def cases_of_groups():
 def rows():
     names = json.loads((HERE / "names.json").read_text(encoding="utf-8"))["names"]
     return [row._replace(names=row.names - {DIVIDED}) for row in
-            rows_of(HERE / "overview.tsv", [*names, *cases_of_groups()])]
+            rows_of(HERE / "overview.tsv", [*names, *cases_of_groups(), *trees.names()])]
 
 
 def of_names(states):
@@ -384,15 +385,14 @@ def probes_section(cases, parsers):
     """The probes, each with what became of it in each parser."""
     words = {"same": YES, "other": NO, "failed": "no, failed", "slow": "no, too slow",
              "cannot": "cannot be asked", "adapter": "our adapter failed"}
-    asked = {"text": "expanded text", "html": "HTML", "tree": "the calls of a page",
-             "edit": "a change of a call"}
+    asked = {"text": "expanded text", "html": "HTML", "edit": "a change of a call"}
     return [
         "Small pages made for the first table, for what no name stands for. Expanded text has to be "
         "MediaWiki's to the character. Parsoid gives none, so there its page is compared as HTML "
         "is, which tells less (\"by its page\"). HTML has to show the same words as the classic parser's and "
         "to have the elements named here; other elements, attributes and spaces do not count. The "
         "texts are in [probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were "
-        "not asked for a tree or a change yet.",
+        "not asked for a change yet.",
         table(["Probe", "Wiki", "Asked for", *(parser["name"] for parser in parsers)], [
             [f"`{case['id'].removeprefix('probe/')}`", case["language"],
              asked[case["as"]] + (f" with {', '.join(f'`{one}`' for one in case['elements'])}"
@@ -680,11 +680,12 @@ def tests_of(suite):
 
 def holds(one):
     """The names and probes behind a row, and what is to be known of it."""
-    names = [f"`<{name}>`" if kind == "tag" else escaped(name) if kind == "cases" else code(name)
+    names = [f"`<{name}>`" if kind == "tag" else escaped(name) if kind == "cases"
+             else trees.ROWS[name].name if kind == trees.ELEMENT else code(name)
              for kind, name in one["names"]]
     probes = [f"`{id_}`" for id_ in one["probes"]]
     # The names of groups of cases have commas themselves.
-    between = "; " if any(kind == "cases" for kind, _ in one["names"]) else ", "
+    between = "; " if any(kind in ("cases", trees.ELEMENT) for kind, _ in one["names"]) else ", "
     parts = [between.join(names), f"probes {', '.join(probes)}" if probes else ""]
     text = "; ".join(filter(None, parts))
     if one.get("suite"):

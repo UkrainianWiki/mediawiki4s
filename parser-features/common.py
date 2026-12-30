@@ -53,6 +53,12 @@ def is_left(case):
         given == "" or (given.startswith("{{") and given in case["text"]))
 
 
+def makes_pages(about):
+    """Whether a parser, by its parser.json, makes a page of a text, expanded or as HTML, and not
+    only a tree of it. Only such a one is asked the cases about pages."""
+    return about.get("makes", ["text", "html", "tree"]) != ["tree"]
+
+
 def hashed(value):
     """What tells that a value is another now."""
     return hashlib.sha256(json.dumps(value).encode("ascii")).hexdigest()[:8]

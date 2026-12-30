@@ -154,8 +154,6 @@ public final class Adapter {
   private static final class Elements extends WtRtDataPrinter {
     private static final String OPEN = "<onlyinclude>";
     private static final String CLOSE = "</onlyinclude>";
-    private static final String COMMENT = "<!--";
-    private static final String COMMENT_END = "-->";
 
     private final String source;
     private final StringWriter written;
@@ -184,11 +182,7 @@ public final class Adapter {
     /** How many characters are written: Java counts units of UTF-16. */
     private int at() {
       p.flush();
-      return characters(text());
-    }
-
-    private static int characters(String some) {
-      return some.codePointCount(0, some.length());
+      return text().codePointCount(0, text().length());
     }
 
     /** The parser leaves the tags of `<onlyinclude>` out of its tree. They have one form only, so
@@ -200,15 +194,6 @@ public final class Adapter {
       if (source.startsWith(CLOSE, text().length())) p.verbatim(CLOSE);
     }
 
-    /** A comment that stands alone in its line has the blanks around it and the end of the line. */
-    private static List<Integer> ofComment(int start, String text) {
-      int from = text.indexOf(COMMENT);
-      int end = text.lastIndexOf(COMMENT_END);
-      int to = end < from + COMMENT.length() ? text.length() : end + COMMENT_END.length();
-      return List.of(start + characters(text.substring(0, from)),
-          start + characters(text.substring(0, to)));
-    }
-
     @Override
     protected void dispatch(WtNode node) {
       int start = at();
@@ -216,8 +201,7 @@ public final class Adapter {
       else super.dispatch(node);
       Map<String, Object> element = element(node);
       if (element == null) return;
-      element.put("at", node instanceof WtXmlComment
-          ? ofComment(start, print(node)) : List.of(start, at()));
+      element.put("at", List.of(start, at()));
       found.add(element);
     }
 

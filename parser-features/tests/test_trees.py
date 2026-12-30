@@ -95,7 +95,7 @@ class Expected(unittest.TestCase):
 
 
 def state(row, expected, tree, **more):
-    one = {"id": "tree/a-1", "row": row, "expected": expected}
+    one = {"id": "tree/a-1", "row": row, "text": "", "expected": expected}
     return trees.state_of(one, {"id": "tree/a-1", "tree": tree, "back": True, **more}, SITE)
 
 
@@ -192,6 +192,69 @@ class Cases(unittest.TestCase):
 
     def test_mediawiki_answered_the_cases_that_are_there(self):
         self.assertEqual(len(trees.cases().cases), len(trees.asked()))
+
+
+def some_cases(*sorts):
+    return [{"id": f"tree/{row}-{at}", "row": row, "sort": sort}
+            for row in trees.ROWS for at, sort in enumerate(sorts, 1)]
+
+
+def parser(name, state, about=None):
+    """A parser whose state of a case `state` tells by the row and its number."""
+    return trees.Parser(name, about, {
+        case["id"]: (state(case["row"], int(case["id"][-1])), "yes")
+        for case in some_cases("usual", "broken")})
+
+
+class Page(unittest.TestCase):
+    SOME = some_cases("usual", "broken")
+
+    def test_the_share_is_without_what_the_adapter_failed_at(self):
+        calls = self.SOME[:2]
+        self.assertEqual(trees.share(calls, parser("A", lambda row, at: "same")), 1)
+        self.assertEqual(trees.share(calls, parser(
+            "A", lambda row, at: "same" if at == 1 else "adapter")), 1)
+        self.assertEqual(trees.share(calls, parser(
+            "A", lambda row, at: "same" if at == 1 else "slow")), 0.5)
+        self.assertEqual(trees.share(calls, parser("A", lambda row, at: "cannot")), "cannot")
+        self.assertIsNone(trees.share(calls, parser("A", lambda row, at: "adapter")))
+
+    def test_a_comment_may_have_the_blanks_and_the_end_of_its_line(self):
+        one = {"id": "tree/comments-1", "row": "comments", "text": "a\n <!-- b -->\nc",
+               "expected": [{"kind": "comment", "at": [3, 13]}]}
+        for at, state in (([3, 13], "same"), ([2, 14], "same"), ([1, 14], "same"),
+                          ([4, 13], "other")):
+            answer = {"tree": [{"kind": "comment", "at": at}], "back": True}
+            self.assertEqual(trees.state_of(one, answer, SITE), state, at)
+
+    def test_the_states_for_the_first_table(self):
+        found = trees.states_of(parser("A", lambda row, at: {
+            "calls": "same", "links": "same" if at == 1 else "other", "files": "cannot",
+            "tags": "adapter"}.get(row, "other")), self.SOME)
+        self.assertEqual({row: found.get(("element", row)) for row in (
+            "calls", "links", "files", "tags", "names")},
+            {"calls": "yes", "links": "partly", "files": "no", "tags": None, "names": "no"})
+
+    def test_the_section_has_percentages_and_names_who_makes_trees_only(self):
+        about = {"version": "1", "url": "https://example.org", "about": "of 2026",
+                 "notes": ["A note."]}
+        found = [parser("A", lambda row, at: "cannot" if row == "files" else
+                        "same" if at == 1 else "other", {**about, "makes": ["tree"]}),
+                 parser("B", lambda row, at: "same", about)]
+        page = "\n".join(trees.section(found, self.SOME))
+        self.assertIn("| links to pages | 2 | 50 % | 100 % |", page)
+        self.assertIn("| files | 2 | not told apart | 100 % |", page)
+        self.assertIn("| usual | 15 | 100 % | 100 % |", page)
+        self.assertIn("| the text comes back unchanged | 30 | 100 % | 100 % |", page)
+        self.assertIn("- **[A 1](https://example.org)**, of 2026. A note.", page)
+        self.assertNotIn("- **[B 1]", page)
+
+    def test_a_result_of_no_parser_is_refused(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            (folder / "trees-a-1.tsv").write_text("", encoding="utf-8")
+            with self.assertRaises(Refused):
+                trees.parsers(folder, folder, lambda _: "")
 
 
 if __name__ == "__main__":

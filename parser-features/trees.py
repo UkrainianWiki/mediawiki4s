@@ -6,7 +6,7 @@ import json
 import pathlib
 import re
 
-from common import Refused, hashed, lines, once, percent, table
+from common import NO, OWN, PARTLY, YES, Refused, hashed, lines, makes_pages, once, percent, table
 
 HERE = pathlib.Path(__file__).resolve().parent
 ASKED = HERE / "cases" / "trees.jsonl"
@@ -273,14 +273,25 @@ def of_row(row, elements, lacks, site):
             for one in sorted(some, key=lambda one: one["at"])]
 
 
+def without_blanks(one, text):
+    """A comment that stands alone in its line has the blanks around it and the end of the line in
+    some parsers, as in MediaWiki's own tree."""
+    if one["kind"] != "comment":
+        return one
+    start, end = one["at"]
+    found = COMMENT.search(text[start:end])
+    return {**one, "at": [start + found.start(), start + found.end()]} if found else one
+
+
 def state_of(case, answer, site):
     if "failed" in answer:
         return SLOW if answer.get("slow") else ADAPTER if answer.get("by") == ADAPTER else FAILED
     lacks = answer.get("lacks", [])
     if answer.get("cannot") or ROWS[case["row"]].kind in lacks:
         return CANNOT
+    found = [without_blanks(one, case["text"]) for one in answer["tree"]]
     right = of_row(case["row"], case["expected"], [], site) == \
-        of_row(case["row"], answer["tree"], lacks, site)
+        of_row(case["row"], found, lacks, site)
     return SAME if right else OTHER
 
 
@@ -311,3 +322,136 @@ def read(path, first, some):
     if [row[:2] for row in found] != [[case["id"], digest(case)] for case in some]:
         raise Refused(f"{path.name} is of other cases: run run.py --trees again")
     return {id_: (state, back) for id_, _, state, back in found}
+
+
+# The page.
+
+HEADING = "Trees"
+ELEMENT = "element"
+YES_BACK = BACK[True]
+SORTS = {"usual": "usual", "nested": "one in another", "broken": "broken or odd"}
+# A kind that the parser has not apart from others.
+NOT_TOLD = "not told apart"
+
+Parser = collections.namedtuple("Parser", "name about found")
+
+
+def ours(some, site):
+    """What mediawiki4s has of each case, by the rules for all."""
+    answers = once(lines(HERE / "answers" / "ours-trees.jsonl"))
+    if list(answers) != [case["id"] for case in some]:
+        raise Refused("ours-trees.jsonl does not answer the cases: run Main answers again")
+    return {case["id"]: (state_of(case, answers[case["id"]], site),
+                         BACK[answers[case["id"]]["back"]]) for case in some}
+
+
+def parsers(folder, results, head_of):
+    """The parsers that were asked for trees, by their names, this repository's among them. A result
+    of no parser is refused."""
+    site, some = cases()
+    files = {path.name for path in results.glob("trees-*.tsv")}
+    found = [Parser(OWN, None, ours(some, site))]
+    for path in folder.glob("*/parser.json"):
+        about = json.loads(path.read_text(encoding="utf-8"))
+        file = f"trees-{path.parent.name}-{about['version']}.tsv"
+        if file in files:
+            files.discard(file)
+            found.append(Parser(about["name"], about,
+                                read(results / file, head_of(path.parent), some)))
+    if files:
+        raise Refused(f"results/{min(files)} is of no parser, or of another version of it")
+    return sorted(found, key=lambda one: one.name.lower())
+
+
+def share(some, parser):
+    """The share of right cases, without those at which the adapter failed; `CANNOT` when the parser
+    does not tell the kind apart, None when there is nothing."""
+    states = [parser.found[case["id"]][0] for case in some]
+    known = [state for state in states if state not in (ADAPTER, CANNOT)]
+    if known:
+        return states.count(SAME) / len(known)
+    return CANNOT if CANNOT in states else None
+
+
+def of_rows(some):
+    return {row: [case for case in some if case["row"] == row] for row in ROWS}
+
+
+def states_of(parser, some):
+    """The state of each row for the first table: right in every case, in some or in none. One that
+    the parser does not tell apart is none."""
+    found = {}
+    for row, mine in of_rows(some).items():
+        right = share(mine, parser)
+        if right is not None:
+            found[ELEMENT, row] = NO if right in (CANNOT, 0) else YES if right == 1 else PARTLY
+    return found
+
+
+def names():
+    """The rows as names of the first table."""
+    return [{"kind": ELEMENT, "name": row, "group": HEADING, "wikis": []} for row in ROWS]
+
+
+def made(found, some):
+    """The figures, as the JSON has them."""
+    def shares(mine):
+        return {one.name: share(mine, one) for one in found}
+
+    def back(one):
+        states = [one.found[case["id"]][1] for case in some]
+        known = [state for state in states if state]
+        return known.count(YES_BACK) / len(known) if known else None
+    return {
+        "rows": [{"row": ROWS[row].name, "cases": len(mine), "shares": shares(mine)}
+                 for row, mine in of_rows(some).items()],
+        "sorts": [{"sort": sort, "cases": len(mine), "shares": shares(mine)} for sort in SORTS
+                  for mine in [[case for case in some if case["sort"] == sort]]],
+        "back": {one.name: back(one) for one in found}}
+
+
+INTRODUCTION = (
+    "What a parser finds in a page, and where: we asked for the calls, tags, links and the like of "
+    "{cases} short made-up texts on an English wiki, and compare them with what MediaWiki's own "
+    "preprocessor and its lists of links tell. **mediawiki4s's authors wrote the texts**, before "
+    "any parser was asked, and about half of them are nested, broken or odd ones, which real pages "
+    "seldom have: what a parser has right of the usual ones stands in the last table. Asked "
+    "were the parsers whose aim is a tree; the others may have one too.")
+
+HOW = "\n".join([
+    "- **n %**: of the texts of the row, those in which every element of the kind is as "
+    "MediaWiki has it, with no more and no fewer. Of links only the pages are compared, since "
+    "MediaWiki tells no more. Comments and blanks around names do not count.",
+    f"- **{NOT_TOLD}**: the parser gives such links as links of one kind; who uses it has to look "
+    "at the name of the page. They are not counted against it among the links to pages.",
+    "- Tables, lists, bold text and HTML have no row: MediaWiki has no tree of them to compare "
+    "with.",
+    "- A page is read as one that is viewed; `<noinclude>` and `<onlyinclude>` as another page "
+    "gets it, by who can read it so.",
+])
+
+
+def told(right):
+    return NOT_TOLD if right == CANNOT else percent(right)
+
+
+def section(found, some):
+    figures = made(found, some)
+    heads = [f"{one.name} {one.about['version']}" if one.about else one.name for one in found]
+
+    def cells(shares):
+        return [told(shares[one.name]) for one in found]
+    alone = [one for one in found if one.about and not makes_pages(one.about)]
+    return [
+        f"### {HEADING}", INTRODUCTION.format(cases=len(some)), HOW,
+        table(["What", "Texts", *heads], [
+            *([one["row"], str(one["cases"]), *cells(one["shares"])] for one in figures["rows"]),
+            ["the text comes back unchanged", str(len(some)), *cells(figures["back"])]]),
+        "The same by the sort of the text, all rows together:",
+        table(["Texts", "How many", *heads], [
+            [SORTS[one["sort"]], str(one["cases"]), *cells(one["shares"])]
+            for one in figures["sorts"]]),
+        *(["Only asked for trees:\n\n" + "\n".join(
+            f"- **[{one.name} {one.about['version']}]({one.about['url']})**, {one.about['about']}."
+            + "".join(f" {note}" for note in one.about["notes"]) for one in alone)]
+          if alone else [])]

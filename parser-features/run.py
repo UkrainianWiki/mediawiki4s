@@ -35,7 +35,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import official  # noqa: E402
 import trees  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, Refused, hashed, is_lacked, is_left, lines, once)
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, Refused, hashed, is_lacked, is_left, lines,
+    makes_pages, once)
 from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -706,6 +707,9 @@ def main(arguments):
         return 2
     folder = PARSERS / arguments[0]
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
+    if not makes_pages(about) and "--trees" not in asked:
+        print(f"run.py: {folder.name} makes trees only: ask it with --trees all", file=sys.stderr)
+        return 2
     version = about["version"]
     for part in ("logs", "answers"):
         (cache() / part).mkdir(parents=True, exist_ok=True)

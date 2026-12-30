@@ -6,6 +6,7 @@ Each folder makes one parser answer our cases: an adapter, a `Dockerfile`, a loc
 python3 -I parser-features/run.py {parser}                    # all cases, and the result
 python3 -I parser-features/run.py {parser} --cases modules    # one set, no result
 python3 -I parser-features/run.py {parser} --only {id}        # one case, its answer beside MediaWiki's
+python3 -I parser-features/run.py {parser} --trees all        # its trees, and their result
 ```
 
 ## Rules
@@ -18,7 +19,7 @@ python3 -I parser-features/run.py {parser} --only {id}        # one case, its an
 
 ## `parser.json`
 
-`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it. A row may be one of the first table too (`../overview.tsv`). `says` is what the parser's documentation or source says of a row of that table that nobody ran: the `row`, the `answer` (`yes`, `partly` or `no`) and the address (`url`) of a file at the commit of this version, or of a page's revision; `note` tells where that is less than it looks. A run overrules it. `remarks` are notes (`note`) on rows (`rows`) that were run too, such as one lack that makes many cells a "no".
+`name`, `version`, `about` and `url` tell which parser it is; `told` is what it was given and `notes` what a reader of its cells has to know, both shown on the page. `host`, for a parser with the addresses of Wikimedia's wikis built in, is the address that is read as our wiki's. `not_aim` has the rows (`rows`) that the parser says are not its aim, with the address (`url`) where it says so; without an address `make.py` refuses it. A row may be one of the first table too (`../overview.tsv`). `says` is what the parser's documentation or source says of a row of that table that nobody ran: the `row`, the `answer` (`yes`, `partly` or `no`) and the address (`url`) of a file at the commit of this version, or of a page's revision; `note` tells where that is less than it looks. A run overrules it. `makes`, `["tree"]`, is of a parser that makes trees and no pages: it is asked for trees only, and stands in that table alone. `remarks` are notes (`note`) on rows (`rows`) that were run too, such as one lack that makes many cells a "no".
 
 A rule for all, not of one parser: who lacks `#invoke` lacks `mw.wikibase` too.
 
@@ -46,15 +47,36 @@ Then a case at a time, and its answer before the next:
 {"id": "probe/html-1", "title": "A page", "text": "'''b'''", "pages": {}, "want": "html"}
 {"id": "probe/html-1", "html": "<p><b>b</b></p>"}
 {"id": "probe/html-1", "cannot": "html"}
+{"id": "tree/calls-1", "title": "Sample", "text": "{{Card|a}}", "pages": {}, "want": "tree"}
+{"id": "tree/calls-1", "tree": [{"kind": "template", "at": [0, 10], "name": "Card", "args": [{"name": "1", "value": "a", "place": true}]}], "back": true, "lacks": ["file"]}
 ```
 
 - `pages` have a file of the wiki as an empty page `Media:{name}`, which only the official tests have.
-- `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it, or `html`, its HTML. Trees and changes of a call are not asked yet.
+- `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it, `html`, its HTML, or `tree`, [its elements](#a-tree). Changes of a call are not asked yet.
 - `cannot` is the answer of a parser that makes no HTML at all, by its own word, which `says` in its `parser.json` has with the address. Expanded text has no such answer.
 - `lacks` beside an answer: the names (as in `names.json`) that the parser itself says it lacks. Nothing else is read from it; an adapter may add more, such as `told`, the parser's own errors, for whoever reads the answers.
 - A line that is no JSON object is the parser's own talk and is left out. An object without the key that is waited for (`ready`, then `id`) ends the run: nothing is said of the parser.
 
 A case that is not answered in 10 seconds, or at which the process dies, is asked once more in a new process, alone. The others go on in a new process. A container that does not run (`docker run` ends with 125, 126 or 127) ends the run: nothing is said of the parser.
+
+## A tree
+
+A list of what the parser found in the page, in any order, with what stands inside of another element too. `at` is where an element stands in the text, from and until, in characters of Unicode: an adapter to a parser that counts units of UTF-16 counts anew. What stands in a field is as it is written; `trees.py` takes comments and blanks away (those around a comment too) and reads the titles, for all parsers alike.
+
+| `kind` | Fields beside `at` |
+| --- | --- |
+| `template` | `name`, `args`: each `name`, `value` and whether it goes by its `place`, whose number is then its name |
+| `parameter` | `name`, `default` (null for none) |
+| `tag` | a tag of an extension, `<nowiki>` too: `name`, `content` (null for one that closes itself). Tags of HTML may be there and do not count |
+| `heading` | `level`, `title` |
+| `comment`, `includeonly`, `noinclude`, `onlyinclude` | |
+| `link`, `file`, `category`, `language` | `target` |
+
+- `back` tells whether the parser, asked to write its tree as text, gives the page back unchanged; null when it cannot write.
+- `lacks` has the kinds that the parser does not tell apart, such as `category` when a category is a link as any other. The row of such a kind is `cannot`, and these links are left out of the row of links. An element that the parser should have and has not is simply not there: an adapter adds nothing of its own.
+- The page is one that is viewed. `noinclude` and `onlyinclude` may come from a second reading of it, as another page gets it, where the parser has one.
+
+The cases are `../cases/trees.jsonl`, and MediaWiki's answers `../answers/trees-1.47.jsonl`; `trees.py` compares them.
 
 ## States
 
@@ -62,7 +84,7 @@ A case that is not answered in 10 seconds, or at which the process dies, is aske
 | --- | --- |
 | `same` | every character is MediaWiki's. The digits in the id of a Lua error do not count, and where MediaWiki leaves its mark for a tag made by `#tag`, any one tag of that name does. In a control the call may be left as it was written or as the link to a template that is not there, and the entries that a module writes by `pairs()` may stand in any order (`is_right` in `run.py`). HTML is the same when it shows the same words as MediaWiki's and has the elements that the probe names, with the same words in them (`shows` in `overview.py`) |
 | `other` | something else |
-| `cannot` | the parser makes no HTML |
+| `cannot` | the parser makes no HTML, or does not tell the kind of an element apart |
 | `failed` | the parser threw an error, or its process died |
 | `slow` | no answer in 10 seconds, twice |
 | `adapter` | the adapter threw an error, not the parser. The case is left out of all counts, and a probe is "unknown" |
