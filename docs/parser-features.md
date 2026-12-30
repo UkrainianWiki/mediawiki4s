@@ -8,7 +8,7 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 
 - One word for each group of things a parser may do: it does **all**, **most**, **some**, **few** or **none** of them. **not its aim**: it leaves them to others.
 - `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is unknown and counts as not there. **unknown**: not run, and we found no word of it.
-- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. [The others](#what-the-parsers-were-told) stand by their shares of [official tests](#the-official-tests), which mediawiki4s was built with.
+- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. [The others](#what-the-parsers-were-told) stand by the mean of their shares of [four suites of official tests](#the-official-tests), which mediawiki4s was built with.
 - mediawiki4s's authors write this page and chose the names and cases where there are no official tests. A group's name leads to its rows and [their counts](#the-rows-and-their-counts).
 
 |  | &nbsp;&nbsp;Classic&nbsp;&nbsp; | &nbsp;&nbsp;Parsoid&nbsp;&nbsp; | mediawiki4s | wikitext&#8203;processor | &nbsp;&nbsp;&nbsp;&nbsp;Bliki&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;Sweble&nbsp;&nbsp;&nbsp; | wikiparser-node |
@@ -18,7 +18,7 @@ Every tag, parser function, variable and behaviour switch that 33 of Wikimedia's
 | [Basic markup in HTML](#group-basic-markup-in-html) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![none](parser-features/none.svg) | ![most](parser-features/most.svg) | ![most](parser-features/most.svg) | ![most](parser-features/most.svg) |
 | [Templates](#group-templates) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) |
 | [Lua](#group-lua) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) |
-| [Wikidata](#group-wikidata) | ![all](parser-features/all.svg) | ![unknown](parser-features/unknown.svg) | ![all](parser-features/all.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) |
+| [Wikidata](#group-wikidata) | ![all](parser-features/all.svg) | ![unknown](parser-features/unknown.svg) | ![most](parser-features/most.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![none](parser-features/none.svg) | ![none](parser-features/none.svg) |
 | [Tags of extensions](#group-tags-of-extensions) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;? | ![few](parser-features/few.svg) | ![unknown](parser-features/unknown.svg) | ![few](parser-features/few.svg)&nbsp;\*? | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\* |
 | [Languages and settings](#group-languages-and-settings) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![some](parser-features/some.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![few](parser-features/few.svg) | ![most](parser-features/most.svg) |
 | [Families of wikis](#group-families-of-wikis) | ![all](parser-features/all.svg)&nbsp;\* | ![unknown](parser-features/unknown.svg) | ![none](parser-features/none.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) | ![unknown](parser-features/unknown.svg) |
@@ -41,7 +41,7 @@ Open a group to see its rows, the most widely supported first.
 <details>
 <summary><b>Output</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | tree (only mediawiki4s was run) | [says yes](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L431) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | [yes](#the-probes) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L41-L64) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L20-L25) |
 | expanded text | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
@@ -67,7 +67,7 @@ What each row holds:
 <details>
 <summary><b>Editing</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | the rest stays as it was (only mediawiki4s was run) | unknown | [says yes](https://www.mediawiki.org/w/index.php?oldid=8680118) | [yes](#the-probes) | unknown | unknown | [yes, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/utils/WtRtDataPrettyPrinter.java#L44-L68) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208) |
 | change, add, remove a template's value (only mediawiki4s was run) | [not its aim](https://www.mediawiki.org/w/index.php?oldid=8562458) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8699559) | [yes](#the-probes) | [says partly](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246) | unknown | unknown | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208) |
@@ -88,7 +88,7 @@ What each row holds:
 <details>
 <summary><b>Basic markup in HTML</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | text and headings | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no (6 not measured)](#the-probes) | [yes (6 not measured)](#the-probes) | [yes (6 not measured)](#the-probes) | [yes (6 not measured)](#the-probes) |
 | lists and tables | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
@@ -111,20 +111,20 @@ What each row holds:
 <details>
 <summary><b>Templates</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | parameters | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 2 of 4 (1 in part)](#expansion-text) | [yes](#the-probes) | [yes](#the-probes) |
-| dates | [yes](#dates-and-times) | [yes](#dates-and-times) | [partly, 31 of 33 (1 in part)](#expansion-dates-and-times) | [partly, 0 of 33 (18 in part)](#expansion-dates-and-times) | [partly, 17 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 24 of 33 (3 in part)](#expansion-dates-and-times) | [partly, 22 of 33 (1 in part)](#expansion-dates-and-times) |
-| conditions and calculation | [yes](#conditions-and-calculation) | [yes](#conditions-and-calculation) | [tests 86 %](#the-official-tests) | [tests 58 %](#the-official-tests) | [tests 44 %](#the-official-tests) | [tests 70 %](#the-official-tests) | [tests 53 %](#the-official-tests) |
-| text functions | [yes](#text) | [yes](#text) | [partly, 10 of 12 (1 not measured)](#expansion-text) | [partly, 0 of 12 (10 in part, 1 not measured)](#expansion-text) | [partly, 1 of 12 (8 in part, 1 not measured)](#expansion-text) | [partly, 4 of 12 (6 in part, 1 not measured)](#expansion-text) | [partly, 4 of 12 (7 in part, 1 not measured)](#expansion-text) |
+| conditions and calculation | [yes](#conditions-and-calculation) | [yes](#conditions-and-calculation) | [tests 100 %](#the-official-tests) | [tests 78 %](#the-official-tests) | [tests 72 %](#the-official-tests) | [tests 100 %](#the-official-tests) | [tests 83 %](#the-official-tests) |
+| text functions | [yes](#text) | [yes](#text) | [2 of 8 tests](#the-official-tests) | [5 of 8 tests](#the-official-tests) | [1 of 8 tests](#the-official-tests) | [2 of 8 tests](#the-official-tests) | [8 of 8 tests](#the-official-tests) |
+| dates | [yes](#dates-and-times) | [yes](#dates-and-times) | [tests 100 %](#the-official-tests) | [tests 35 %](#the-official-tests) | [tests 29 %](#the-official-tests) | [tests 59 %](#the-official-tests) | [tests 0 %](#the-official-tests) |
 | variables of page and wiki | [yes (6 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 22 of 74 (14 in part)](#expansion-titles-and-namespaces) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 0 of 67 (26 in part, 7 not measured)](#expansion-addresses-and-links) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 61 (22 in part, 13 not measured)](#expansion-addresses-and-links) |
 
 What each row holds:
 
 - **parameters**: `!`, `=`; probes `parameters-1`, `parameters-2`.
-- **dates**: `currentday`, `currentday2`, `currentdayname`, `currentdow`, `currenthour`, `currentmonth`, `currentmonth1`, `currentmonthabbrev`, `currentmonthname`, `currentmonthnamegen`, `currenttime`, `currenttimestamp`, `currentweek`, `currentyear`, `formatdate`, `localday`, `localday2`, `localdayname`, `localdow`, `localhour`, `localmonth`, `localmonth1`, `localmonthabbrev`, `localmonthname`, `localmonthnamegen`, `localtime`, `localtimestamp`, `localweek`, `localyear`, `time`, `timef`, `timefl`, `timel`.
-- **conditions and calculation**: the official tests of ParserFunctions; for Parsoid `expr`, `if`, `ifeq`, `iferror`, `ifexist`, `ifexpr`, `switch`.
-- **text functions**: `anchorencode`, `formal`, `isbn`, `lc`, `lcfirst`, `padleft`, `padright`, `rel2abs`, `tag`, `titleparts`, `uc`, `ucfirst`, `urlencode`.
+- **conditions and calculation**: of the official tests of ParserFunctions funcsParserTests 20-37; for Parsoid `expr`, `if`, `ifeq`, `iferror`, `ifexist`, `ifexpr`, `switch`.
+- **text functions**: of the official tests of ParserFunctions funcsParserTests 18-19, stringFunctionTests 1-6; for Parsoid `anchorencode`, `formal`, `isbn`, `lc`, `lcfirst`, `padleft`, `padright`, `rel2abs`, `tag`, `titleparts`, `uc`, `ucfirst`, `urlencode`. The official tests are of `#titleparts` and of the string functions, such as `#len` and `#pos`, that Wikimedia's wikis have switched off, and of none of the other names; how those did is [below](#expansion-text).
+- **dates**: of the official tests of ParserFunctions funcsParserTests 1-17; for Parsoid `currentday`, `currentday2`, `currentdayname`, `currentdow`, `currenthour`, `currentmonth`, `currentmonth1`, `currentmonthabbrev`, `currentmonthname`, `currentmonthnamegen`, `currenttime`, `currenttimestamp`, `currentweek`, `currentyear`, `formatdate`, `localday`, `localday2`, `localdayname`, `localdow`, `localhour`, `localmonth`, `localmonth1`, `localmonthabbrev`, `localmonthname`, `localmonthnamegen`, `localtime`, `localtimestamp`, `localweek`, `localyear`, `time`, `timef`, `timefl`, `timel`. The official tests are of `#time`, `#timel`, `#timef` and `#timefl` alone; how the other names did is [below](#expansion-dates-and-times).
 - **variables of page and wiki**: `articlepath`, `basepagename`, `basepagenamee`, `canonicalurl`, `canonicalurle`, `cascadingsources`, `categorysort`, `contentmodel`, `currentversion`, `defaultsort`, `displaytitle`, `filepath`, `fullpagename`, `fullpagenamee`, `fullurl`, `fullurle`, `interlanguagelink`, `interwikilink`, `localurl`, `localurle`, `namespace`, `namespacee`, `namespacenumber`, `noexternallanglinks`, `ns`, `nse`, `numberingroup`, `numberofactiveusers`, `numberofadmins`, `numberofarticles`, `numberofedits`, `numberoffiles`, `numberofpages`, `numberofusers`, `numberofwikis`, `pageid`, `pagename`, `pagenamee`, `pagesincategory`, `pagesize`, `pendingchangelevel`, `protectionexpiry`, `protectionlevel`, `revisionday`, `revisionday2`, `revisionid`, `revisionmonth`, `revisionmonth1`, `revisionsize`, `revisiontimestamp`, `revisionuser`, `revisionyear`, `rootpagename`, `rootpagenamee`, `scriptpath`, `server`, `servername`, `shortdesc`, `sitename`, `special`, `speciale`, `stylepath`, `subjectpagename`, `subjectpagenamee`, `subjectspace`, `subjectspacee`, `subpagename`, `subpagenamee`, `talkpagename`, `talkpagenamee`, `talkspace`, `talkspacee`, `translatablepage`, `translation`.
 
 </details>
@@ -134,12 +134,13 @@ What each row holds:
 <details>
 <summary><b>Lua</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Scribunto's libraries | [yes](#the-probes) | [yes (8 not measured)](#the-probes) | [tests 95 %](#the-official-tests) | [tests 36 %](#the-official-tests) | [tests 68 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
 | the language | [yes](#the-probes) | [yes (3 not measured)](#the-probes) | [tests 75 %](#the-official-tests) | [tests 83 %](#the-official-tests) | [tests 33 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
 
-- **wikitextprocessor**, Scribunto's libraries: 107 of the 588 tests that it does not pass ran past our 10 seconds, alone too: its `mw.uri.new` does not end for an address with a `?`. 30 others ask for the text of an error, and all that it has otherwise there is how it writes the place of the error.
+- **mediawiki4s**, Scribunto's libraries: 29 of the 47 tests that it does not pass are all those of `mw.site`: it refuses on purpose to tell the wiki's numbers (`mw.site.stats`), which it is not given, and the file of these tests asks for them as it begins, so none of them runs.
+- **wikitextprocessor**, Scribunto's libraries: 272 of the 588 tests that it does not pass are of `mw.uri`, one library that has 30 % of Scribunto's tests: its `mw.uri.new` gives nothing back, and does not end for an address with a `?` (107 tests ran past our 10 seconds, alone too). 30 others ask for the text of an error, and all that it has otherwise there is how it writes the place of the error.
 - **Bliki**, Scribunto's libraries: 78 of the 298 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the place of the error, which it writes as `Module:A:5` without the colon that Lua puts after it.
 
 What each row holds:
@@ -154,11 +155,12 @@ What each row holds:
 <details>
 <summary><b>Wikidata</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | values in the text | [yes](#modules-and-wikidata) | unknown | [yes (1 not measured)](#expansion-modules-and-wikidata) | [partly, 0 of 2 (1 in part, 1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) | [no (1 not measured)](#expansion-modules-and-wikidata) |
-| items in modules (only Classic was run) | [yes](#expansion-modules-and-wikidata) | unknown | [tests 100 %](#the-official-tests) | [tests 21 %](#the-official-tests) | [tests 1 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
+| items in modules | [yes](#expansion-modules-and-wikidata) | unknown | [tests 97 %](#the-official-tests) | [tests 21 %](#the-official-tests) | [tests 1 %](#the-official-tests) | [no](#the-official-tests) | [no](#the-official-tests) |
 
+- **mediawiki4s**, items in modules: the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and gives the items there too.
 - **Bliki**, items in modules: its `mw.wikibase` is a stand-in without data, with no place to take items from, so it was given none.
 
 What each row holds:
@@ -173,7 +175,7 @@ What each row holds:
 <details>
 <summary><b>Tags of extensions</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | footnotes | [yes](#tags) | [partly, 1 of 2 (1 in part)](#tags) | [yes](#tags) | unknown | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/ReferencesTag.java#L12-L28) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRendererBase.java#L170-L182) | [says yes](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) |
 | highlighted code | [yes](#tags) | [yes](#tags) | [no](#tags) | unknown | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/tags/SourceTag.java#L12-L20) | [partly, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/output/HtmlRenderer.java#L1243-L1262) | [says yes](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L141) |
@@ -212,7 +214,7 @@ What each row holds:
 <details>
 <summary><b>Languages and settings</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | a wiki's own names and messages | [yes](#the-probes) | [yes](#the-probes) | [partly, 2 of 3 (1 in part)](#expansion-languages) | [partly, 1 of 3 (1 in part)](#expansion-languages) | [partly, 1 of 3](#expansion-languages) | [partly, 1 of 3 (1 in part)](#expansion-languages) | [partly, 2 of 3 (1 in part)](#expansion-languages) |
 | numbers, dates, plurals and cases of a language | [yes (1 not measured)](#the-probes) | [yes (1 not measured)](#the-probes) | [partly, 10 of 15 (1 in part)](#expansion-languages) | [partly, 2 of 14 (2 in part, 1 not measured)](#expansion-languages) | [partly, 3 of 14 (2 in part, 1 not measured)](#expansion-languages) | [partly, 2 of 14 (3 in part, 1 not measured)](#expansion-languages) | [partly, 3 of 14 (3 in part, 1 not measured)](#expansion-languages) |
@@ -233,7 +235,7 @@ What each row holds:
 <details>
 <summary><b>Families of wikis</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Wikisource (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8757164) | unknown | [no (1 not measured)](#tags) | unknown | unknown | unknown | unknown |
 | Commons (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8719946) | unknown | [no](#the-page-and-its-revision) | unknown | unknown | unknown | unknown |
@@ -256,7 +258,7 @@ What each row holds:
 <details>
 <summary><b>Where the data comes from</b></summary>
 
-|  | Classic | Parsoid | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+|  | Classic | Parsoid | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | without a network | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) |
 | a dump | [says yes](https://www.mediawiki.org/w/index.php?oldid=7886990) | unknown | [partly, by its source](../dumps/pages/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/pages/PageDumps.scala) | [says yes](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L11) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/dump/WikiXMLParser.java#L23-L31) | [says yes](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L114-L125) | [says partly](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L216-L219) |
@@ -278,19 +280,67 @@ What each row holds:
 
 Lua's authors and MediaWiki's developers wrote these tests, for their own programs. We took them as they are, each at one commit, and ask every parser the same pages: those that MediaWiki 1.47 passes in our container, and no others.
 
-| Tests | Row | How many | Left out | mediawiki4s | wikitextprocessor | Bliki | Sweble | wikiparser-node |
+| Tests | Rows | How many | Left out | mediawiki4s | wikitext&#8203;processor | Bliki | Sweble | wikiparser-node |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Lua 5.1](https://www.lua.org/tests/) | the language | 12 | 1 | 75 %, 9 of 12 | 83 %, 10 of 12 | 33 %, 4 of 12 | runs no Lua | runs no Lua |
-| [Scribunto](https://github.com/wikimedia/mediawiki-extensions-Scribunto/tree/dd9f03d3c410917c1c43b79efa830d8a4eb5135c/tests/phpunit/Engines/LuaCommon) | Scribunto's libraries | 923 | 19 | 95 %, 876 of 923; not loaded: SiteLibrary | 36 %, 335 of 923; not loaded: TitleLibrary | 68 %, 625 of 923; not loaded: HashLibrary | runs no Lua | runs no Lua |
-| [Wikibase](https://github.com/wikimedia/mediawiki-extensions-Wikibase/tree/551f71f0ea5a44eb83663fe24cb13761ca9db330/client/tests/phpunit/integration/includes/DataAccess/Scribunto) | items in modules | 201 | 0 | 100 %, 201 of 201 | 21 %, 43 of 201; not loaded: WikibaseEntityLibrary | 1 %, 3 of 201; not loaded: WikibaseEntityLibrary | runs no Lua | runs no Lua |
-| [ParserFunctions](https://github.com/wikimedia/mediawiki-extensions-ParserFunctions/tree/4564102029dd6a58d3cd3f4e036cde83ddced40b/tests/parser) | conditions and calculation | 43 | 0 | 86 %, 37 of 43 | 58 %, 25 of 43 | 44 %, 19 of 43 | 70 %, 30 of 43 | 53 %, 23 of 43 |
+| [Scribunto](https://github.com/wikimedia/mediawiki-extensions-Scribunto/tree/dd9f03d3c410917c1c43b79efa830d8a4eb5135c/tests/phpunit/Engines/LuaCommon) | Scribunto's libraries | 923 | 19 | 95 %, 876 of 923 | 36 %, 335 of 923 | 68 %, 625 of 923 | runs no Lua | runs no Lua |
+| [Wikibase](https://github.com/wikimedia/mediawiki-extensions-Wikibase/tree/551f71f0ea5a44eb83663fe24cb13761ca9db330/client/tests/phpunit/integration/includes/DataAccess/Scribunto) | items in modules | 208 | 0 | 97 %, 202 of 208 | 21 %, 44 of 208 | 1 %, 3 of 208 | runs no Lua | runs no Lua |
+| [ParserFunctions](https://github.com/wikimedia/mediawiki-extensions-ParserFunctions/tree/4564102029dd6a58d3cd3f4e036cde83ddced40b/tests/parser) | conditions and calculation, text functions, dates | 43 | 0 | 86 %, 37 of 43 | 58 %, 25 of 43 | 44 %, 19 of 43 | 70 %, 30 of 43 | 53 %, 23 of 43 |
+
+**The order of the parsers**, here and in every table, goes by each one's plain mean of its percentages in these 4 suites, the highest first. A suite that a parser cannot run counts 0. Every suite weighs the same, whatever its size: Lua 5.1's 12 tests weigh as much as Scribunto's 923.
+
+<details>
+<summary>Scribunto's tests by library</summary>
+
+| Library | How many | mediawiki4s | wikitext&#8203;processor | Bliki |
+| --- | --- | --- | --- | --- |
+| `mw.uri` | 280, 30 % of all | over 99 %, 279 | 3 %, 8 | 99 %, 277 |
+| `mw.ustring` | 186, 20 % of all | 100 %, 186 | 91 %, 169 | 86 %, 160 |
+| `mw.text` | 108, 12 % of all | 100 %, 108 | 42 %, 45 | 43 %, 46 |
+| the frame, `require` and the rest | 71, 8 % of all | 92 %, 65 | 46 %, 33 | 39 %, 28 |
+| `mw.title` | 69, 7 % of all | 90 %, 62 | not loaded | 25 %, 17 |
+| `mw.html` | 63, 7 % of all | 100 %, 63 | 51 %, 32 | 63 %, 40 |
+| `mw.language` | 57, 6 % of all | 96 %, 55 | 14 %, 8 | 16 %, 9 |
+| `libraryUtil` | 43, 5 % of all | 100 %, 43 | 53 %, 23 | 40 %, 17 |
+| `mw.site` | 29, 3 % of all | not loaded | 41 %, 12 | 86 %, 25 |
+| `mw.message` | 9, 1 % of all | 78 %, 7 | 56 %, 5 | 67 %, 6 |
+| `mw.hash` | 6, 1 % of all | 100 %, 6 | 0 %, 0 | not loaded |
+| `mw.svg` | 2, under 1 % of all | 100 %, 2 | 0 %, 0 | 0 %, 0 |
+
+</details>
 
 - **mediawiki4s was built with these tests at hand**, and mended where it failed them. Whether another parser's authors used them is not known. So its share says more of that work than of pages that nobody has tried.
 - A test counts when its whole answer is right. Lua's own tests are few and long: one mistake fails a whole file.
-- **runs no Lua**: such a parser was not asked further; its cell is "no". **not loaded**: files of tests of which nothing ran, since something that they need as they begin is lacking; all their tests count as not passed.
+- **runs no Lua**: such a parser was not asked further; its cell is "no". **not loaded**: files of tests of which nothing ran, since something that they need as they begin is lacking; all their tests count as not passed. mediawiki4s: `SiteLibrary`; wikitextprocessor: `TitleLibrary`, `WikibaseEntityLibrary`; Bliki: `HashLibrary`, `WikibaseEntityLibrary`.
 - The tests ask for some things that Wikimedia's wikis have switched off, such as `setfenv` in modules and `{{#len:}}`.
-- **Left out**, since MediaWiki does not pass them here: errors: every test of the file needs `loadstring`, which no wiki has; Common 8-11: they need a function that only the PHP of Scribunto's tests can hand to a module; Common 33-44: `table.move` is not in LuaSandbox 4.1.4, which this MediaWiki runs; TextLibrary 37: a page that is only expanded keeps its `<nowiki>`, where a page that is shown does not; TitleLibrary 40-41: they need protected pages, which the PHP of Scribunto's tests makes up. Lines of Lua's files that no wiki could run are [cut](../parser-features/official/lua-cuts.tsv), for all parsers alike.
+- Lines of Lua's files that no wiki could run are [cut](../parser-features/official/lua-cuts.tsv), for all parsers alike.
 - [How they are run](../parser-features/README.md#the-official-tests).
+
+<details>
+<summary>Tests that are left out, and files that are not run</summary>
+
+- **Left out**, for all parsers, since MediaWiki does not pass them here:
+  - Lua 5.1, `errors`: every test of the file needs `loadstring`, which no wiki has.
+  - Scribunto, `Common` 8-11: they need a function that only the PHP of Scribunto's tests can hand to a module.
+  - Scribunto, `Common` 33-44: `table.move` is not in LuaSandbox 4.1.4, which this MediaWiki runs.
+  - Scribunto, `TextLibrary` 37: a page that is only expanded keeps its `<nowiki>`, where a page that is shown does not.
+  - Scribunto, `TitleLibrary` 40-41: they need protected pages, which the PHP of Scribunto's tests makes up.
+- **Not run**, for all parsers:
+  - Lua 5.1, `all.lua`: it only runs the other files.
+  - Lua 5.1, `api.lua`: it asks for a library in C that only a Lua built for these tests has, and ends without it.
+  - Lua 5.1, `attrib.lua`: it tests `require` with files that it writes.
+  - Lua 5.1, `big.lua`: it makes its strings with `loadstring`, which no wiki has.
+  - Lua 5.1, `checktable.lua`: it has no test, but a help for the library in C.
+  - Lua 5.1, `code.lua`: it asks for a library in C that only a Lua built for these tests has, and ends without it.
+  - Lua 5.1, `db.lua`: it tests the library `debug`, of which a wiki has `traceback` alone.
+  - Lua 5.1, `files.lua`: it tests the library `io`, which no wiki has.
+  - Lua 5.1, `gc.lua`: it tests `collectgarbage`, which no wiki has.
+  - Lua 5.1, `main.lua`: it tests the program `lua` and its options.
+  - Lua 5.1, `verybig.lua`: it writes a program into a file and reads it with `dofile`.
+  - Scribunto, `UstringLibraryNormalizationTests.lua`: it reads a file of Unicode that MediaWiki's developers leave out too, unless somebody puts it there.
+  - What the suites test in PHP, which no page can ask.
+
+</details>
 
 ## How it was measured
 

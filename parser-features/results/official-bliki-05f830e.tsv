@@ -1,4 +1,4 @@
-# tests cc6dc74e, adapter 3bf1fb6b
+# tests 6cd7da8f, adapter 3bf1fb6b
 id	case	state	answer
 official/lua/calls	bc464796	passed	
 official/lua/closure	2213ad9a	slow	
@@ -1152,6 +1152,15 @@ official/wikibase/WikibaseLibraryNoLinkedEntity/6	f721e780	failed
 official/wikibase/WikibaseLibraryNoLinkedEntity/7	17b57e88	failed	
 official/wikibase/WikibaseLibraryInProcessEntityCache/load	be32a8f2	passed	
 official/wikibase/WikibaseLibraryInProcessEntityCache/1	24275ccf	failed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/load	1d060fdd	passed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/1	88ee5a71	failed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/2	2c33d09b	failed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/3	065972f9	failed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/4	45950357	failed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/5	60b5b24d	failed	
+official/wikibase/WikibaseLibraryNoArbitraryAccess/6	289d31f6	failed	
+official/wikibase/WikibaseStats/load	4b83d378	passed	
+official/wikibase/WikibaseStats/1	2a2a983f	failed	
 official/parserfunctions/funcsParserTests/1	bd088f14	passed	
 official/parserfunctions/funcsParserTests/2	59dcbac1	passed	
 official/parserfunctions/funcsParserTests/3	6b7c470c	passed	
