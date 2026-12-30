@@ -5,7 +5,8 @@
 ## Files
 
 - **`pages-articles` is never read in place of the exports.** A wiki without them is a `NoFile` that names it, not an empty list. `PageFile` reads such a file when the caller gives it one.
-- A kept file is checked by size and SHA-256. A streamed one is checked at its end, so its `Mismatch` comes after its pages. In a `Folder` the checksum is compared only with `verify`, the size always; `PageFile` compares none.
+- A download is checked by size and SHA-256, and used again while the kept `SHA256SUMS` and the size are the site's. A streamed file is checked at its end, so its `Mismatch` comes after its pages.
+- **In a `Folder` a file cut short is not noticed before it is read:** `SHA256SUMS` lists no sizes, so without `verify` only a file that changed since the run was opened is a `Mismatch`. `PageFile` compares nothing.
 - **One thing at a time:** a function given to a read that streams must not ask the same `PageDumps` or its run, `head` included. It would wait for itself, so it is an `IllegalStateException`; `ReadThreads` tells whose threads a read waits for.
 
 ## Reading

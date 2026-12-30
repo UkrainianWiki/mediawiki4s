@@ -26,7 +26,8 @@ final case class PageViews(pageId: PageId, title: PageTitle, views: Views)
 
 /** One wiki's part of one dump file, summed by page id. Who came through a redirect is counted
   * under the id of its target, as the dump has it. A row without an id goes to the page that has
-  * its title in the file, the one most viewed under it when there are several.
+  * its title in the file, the one most viewed under it when there are several; one without a title
+  * either (`-`) goes to none.
   *
   * @param version
   *   the [[RangeSource.version]] of the file it was read from
