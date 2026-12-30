@@ -5,13 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.generated.ParseParams.Prop
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
-  Anchors,
-  Expander,
-  PageState,
-  Protocols,
-  Titles
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Anchors, Expander, Protocols, Titles}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, LooseLinks}
 
 /** Answers `action=parse` (`ApiParse`). */
@@ -49,7 +43,11 @@ final private[api] class ParseAnswer(
         case _ =>
           val text = transformed.fold(part.text)((text, _) => text)
           val whenSaved = transformed.fold(Vector.empty)((_, problems) => problems)
-          val state = part.page.fold(PageState.Unsaved)(page => PageState.Saved(page.revision))
+          val origin =
+            if part.sent.nonEmpty then TextOrigin.Sent
+            else if part.isRevision then TextOrigin.ByRevision
+            else TextOrigin.ByPage
+          val state = origin.state(part.page, asked.section.isEmpty)
           val shown = ShownPage(wiki, renderer, expander, titles, links, frame, part.title, now)
             .of(text, state, asked)
           val after = ofWikitext(asked, part) ++

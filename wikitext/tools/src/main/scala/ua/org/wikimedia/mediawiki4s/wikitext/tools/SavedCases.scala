@@ -236,8 +236,9 @@ object SavedCases:
     case Problem.Kind.NoFunction(lacked) => lacked == name
     case Problem.Kind.NoVariable(lacked) => lacked == name
     case Problem.Kind.NoTag(lacked)      => lacked == name
-    case Problem.Kind.MapErrors          => true
-    case _                               => false
+    case Problem.Kind.MapErrors | Problem.Kind.TimelineNotSeen | Problem.Kind.TimelineNotDrawn =>
+      true
+    case _ => false
 
   /** The one name of `uses`, `None` when there are others or none. */
   private def only(uses: MarkupUse): Option[(String, String)] =
