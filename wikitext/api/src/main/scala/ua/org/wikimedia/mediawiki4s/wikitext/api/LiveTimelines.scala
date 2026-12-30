@@ -2,15 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.api
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, Instant}
+import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.{
-  ConcurrentHashMap,
-  ConcurrentLinkedQueue,
-  CountDownLatch,
-  Executors,
-  Semaphore,
-  TimeUnit
-}
 
 import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
@@ -160,8 +153,9 @@ private[api] object LiveTimelines:
 
   private val Uploads = "https://upload.wikimedia.org/"
 
-  /** How many timelines are looked for for one page. The page with the most in the Ukrainian
-    * Wikipedia (its dump of 2026-12-01) writes 10 itself, and its templates may bring more.
+  /** How many timelines are looked for for one page. The page with the most writes 40 itself in the
+    * German Wikipedia and 10 in the Ukrainian one (dumps of 2026-12-01), and its templates may
+    * bring more.
     */
   private[api] val MostOfPage: Int = 500
 

@@ -5,14 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.generated.ParseParams.Prop
 import ua.org.wikimedia.mediawiki4s.title.{PageTitle, Title}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
-  Anchors,
-  Expander,
-  OwnRevision,
-  PageState,
-  Protocols,
-  Titles
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Anchors, Expander, Protocols, Titles}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, LooseLinks}
 
 /** Answers `action=parse` (`ApiParse`). */
@@ -50,7 +43,11 @@ final private[api] class ParseAnswer(
         case _ =>
           val text = transformed.fold(part.text)((text, _) => text)
           val whenSaved = transformed.fold(Vector.empty)((_, problems) => problems)
-          val state = stateOf(asked, part)
+          val origin =
+            if part.sent.nonEmpty then TextOrigin.Sent
+            else if part.isRevision then TextOrigin.ByRevision
+            else TextOrigin.ByPage
+          val state = origin.state(part.page, asked.section.isEmpty)
           val shown = ShownPage(wiki, renderer, expander, titles, links, frame, part.title, now)
             .of(text, state, asked)
           val after = ofWikitext(asked, part) ++
@@ -60,19 +57,6 @@ final private[api] class ParseAnswer(
           val told = top(part, asked) ++ shown.html ++ summary ++ shown.facts ++ after ++
             shown.properties
           Made(Action, Told.Fields(told), part.warnings, whenSaved ++ shown.problems)
-
-  /** What the text is a state of. MediaWiki forgets the revision of a section when it was asked by
-    * the page, and not of one that was asked by the revision.
-    */
-  private def stateOf(asked: ParseAsked, part: Text): PageState =
-    val isByPage = !part.isRevision && part.sent.isEmpty
-    part.page
-      .filter(_ => !isByPage || asked.section.isEmpty)
-      .fold(PageState.Unsaved): page =>
-        page.state:
-          if isByPage then OwnRevision.Newest
-          else if part.isRevision && asked.section.isEmpty then OwnRevision.Older
-          else OwnRevision.OfSource
 
   private def top(part: Text, asked: ParseAsked): Vector[(String, Told)] =
     val redirects = part.passed.map: passed =>
