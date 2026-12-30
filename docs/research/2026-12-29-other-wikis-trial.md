@@ -199,6 +199,23 @@ No page became worse. What is left is told: `{{PAGESIZE:}}`, `{{PAGESINCATEGORY:
 
 The library `mw.ext.TemplateStyles` is a gap of a whole community, as `{{SHORTDESC:}}` was: every article of German Wikivoyage's sample but one calls it through one module.
 
+**After [the small functions](../superpowers/plans/2026-12-30-wikitext-small-functions.md)** (`mw.ext.TemplateStyles`, `{{filepath:}}`, `{{#formatdate:}}`, protections, last revisions, the wiki's
+numbers), measured on 2026-12-30 at `ff076701d` (before) and `64eccb7dc` (after) in the same way, JDK 21, 2 threads. The last two rows are new pages, 20 of each wiki, drawn before anything was run on
+them; nobody had tried the Turkish Wikipedia before:
+
+| Wiki | Pages | HTML the same: before, after | Silent: before, after | What is left, all told |
+| --- | --- | --- | --- | --- |
+| Spanish Wikipedia | 10 | 80%, 90% | 0%, 0% | `<timeline>`, whose pictures were not looked for |
+| Dutch Wikipedia | 10 | 70%, 100% | 0%, 0% | |
+| Hindi Wikipedia | 10 | 80%, 100% | 0%, 0% | |
+| German Wikivoyage | 10 | 10%, 100% | 0%, 0% | |
+| German Wikivoyage, new pages | 20 | 10%, 95% | 0%, 0% | `<phonos>` |
+| Turkish Wikipedia, new pages | 20 | 70%, 100% | 0%, 0% | |
+
+No page became worse, and the 200 Ukrainian articles are the same to the byte with as many questions to the source. The judge was told the protections, last revisions and numbers only of the new
+pages; on the older ones it has no protections, and ours was told the same. Three pages needed something that the saved inputs lacked and that a live wiki tells: two Turkish ones a message each, and
+a Spanish one pages that nobody had asked about (without it these are told as problems: 90% of the Turkish pages, 80% of the Spanish ones).
+
 ## What surprised us
 
 - **Languages, not wikitext, are the largest gap.** For 20 of the 25 French pages they are the only problem; nearly every one asks for the names of languages. We found no page of the nine wikis that is wrong in its lists, tables or quotes, though a told problem may still hide one, on Wikivoyage above all.

@@ -5,16 +5,21 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Answer, Answers, Compared}
 
-/** What `scripts/wikitext-truth.sh save-modules` saved, and the pages about titles, styles of
-  * templates, protections and the wiki's numbers, which have files of their own and the same wiki.
+/** What `scripts/wikitext-truth.sh save-modules` saved, and the pages about titles, which have a
+  * file of their own and the same wiki.
   */
 object SavedModules:
 
   lazy val answers: Answers =
-    val ofFiles = Vector("titles", "template-styles", "facts").map: file =>
-      Answers.savedIn(s"/modules/$file.jsonl")
+    val titles = Answers.savedIn("/modules/titles.jsonl")
     val others = Answers.savedIn("/modules/mediawiki-1.47.jsonl")
-    others.copy(pages = others.pages ++ ofFiles.flatMap(_.pages))
+    others.copy(pages = others.pages ++ titles.pages)
+
+  /** The pages about styles of templates, which other parsers are not asked. */
+  lazy val styles: Answers = Answers.savedIn("/modules/template-styles.jsonl")
+
+  /** Those about protections and the wiki's numbers, which other parsers are not told. */
+  lazy val facts: Answers = Answers.savedIn("/modules/facts.jsonl")
 
   private val lua = LuaModules()
 
@@ -64,7 +69,9 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
   )
 
   private val byGroup =
-    SavedModules.answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
+    Vector(SavedModules.answers, SavedModules.styles, SavedModules.facts)
+      .flatMap(_.pages)
+      .groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
 
   "The modules that give coordinates" should "be as MediaWiki has them" in {
     val wiki = Answers.savedCoordinates
