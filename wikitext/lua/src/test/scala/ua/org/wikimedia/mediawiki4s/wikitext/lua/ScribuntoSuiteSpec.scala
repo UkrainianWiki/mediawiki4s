@@ -11,6 +11,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.suites.SuiteFiles
 
 /** Runs Scribunto's own tests of its libraries, each on a page of its own. Those that do not pass
@@ -156,7 +157,8 @@ object ScribuntoSuiteSpec:
   private def expanded(text: String): String =
     val limits = Limits.Default.copy(expensive = MostExpensive)
     val done =
-      Expander(site, pages, limits, LuaModules()).expand(Page, text, saved.at)
+      Expander(site, pages, limits, LuaModules().naming(AllLanguageNames))
+        .expand(Page, text, saved.at)
     done.problems.headOption.fold(done.text)(problem => s"${problem.kind}: ${done.text}")
 
   /** The names of the tests of `suite` that fail, each with what it gave. */

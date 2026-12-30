@@ -4,6 +4,7 @@ import scala.annotation.unused
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.lua.LanguageNaming
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.{Calls, Library, OnPage, Stopped}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.{Bool, LuaString, Nil, Value}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.*
@@ -18,6 +19,7 @@ private[lua] final class Host(
     machine: Machine,
     pages: ModulePages,
     absent: Set[String],
+    naming: LanguageNaming,
     others: Vector[(Library, OnPage)]
 ):
 
@@ -32,7 +34,7 @@ private[lua] final class Host(
   private val svg = Svg(page, exchange)
   private val site = SiteFunctions(page, exchange)
   private val titles = TitleFunctions(page, exchange, pages, uri)
-  private val languages = LanguageFunctions(page, exchange)
+  private val languages = LanguageFunctions(page, exchange, naming)
   private val messages = MessageFunctions(page, exchange)
   private val data = DataFunctions(page, exchange)
 

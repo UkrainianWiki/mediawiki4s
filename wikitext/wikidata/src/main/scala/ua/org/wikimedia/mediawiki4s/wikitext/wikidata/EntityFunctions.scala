@@ -162,14 +162,18 @@ private[wikidata] final class EntityFunctions(
       yield text
     one(found.fold(Php.Null)(text))
 
-  /** A label in another writing of the language `code` would be converted, which is not here. */
-  private def converted(id: EntityId, code: String, kind: TermKind): Option[Nothing] =
+  /** A label in another writing of the language `code`. One whose letters would be changed is not
+    * here.
+    */
+  private def converted(id: EntityId, code: String, kind: TermKind): Option[String] =
     val others = TermLanguages.otherWritings(code)
-    if others.nonEmpty then
-      // Names in the languages of the wiki are told too, and are not converted
+    if others.isEmpty then None
+    else
       val names = kind.of(kept.names(id, others, calls.steps))
-      if others.exists(names.contains) then throw Unsupported(Kind.NoLanguage(code))
-    None
+      val found = others.flatMap(names.get).headOption
+      if found.isDefined && !TermLanguages.keepsLetters(code) then
+        throw Unsupported(Kind.NoLanguage(code))
+      found
 
   // Entities
 

@@ -3,27 +3,37 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
+import PluralRules.Count
+
 /** The functions that choose or change words by the wiki's language. */
 private[expand] object Words:
 
   val ById: Map[String, PlainCall => Result] =
-    Map("plural" -> plural, "grammar" -> grammar, "gender" -> gender)
+    Map("plural" -> plural, "grammar" -> grammar, "gender" -> gender, "language" -> language)
+
+  /** The name of a language, by default of that of the page. */
+  private def language(call: PlainCall): Result =
+    val code = if call.first.isEmpty then call.run.language.code else call.first
+    Result.Text(call.run.scripting.languageName(code, Option(call(1)).filter(_.nonEmpty)))
 
   /** The form for a number (`Language::convertPlural`). */
   private def plural(call: PlainCall): Result =
     // Without a digit it is 0, and the wiki's words for what is no number need not be known.
-    val hasDigit = call.first.exists(char => char >= '0' && char <= '9')
-    val count = if hasDigit then counted(call.run.numbers.read(call.first)) else "0"
+    val numbers = call.run.numbers
+    val count = if numbers.hasDigit(call.first) then counted(numbers.read(call.first)) else NoCount
     Result.Text(formFor(count, call.rest, call.run.language))
 
-  /** The one of the forms `all` for the number `count`, as PHP writes it. */
-  def formFor(count: String, all: Seq[String], language: => LanguageRules): String =
+  /** What PHP makes of a text without a number. */
+  private val NoCount = Count("0", isWhole = false)
+
+  /** The one of the forms `all` for the number `count`. */
+  def formFor(count: Count, all: Seq[String], language: => LanguageRules): String =
     val (numbered, forms) = all.partition(isNumbered)
-    val exact = numbered.find(form => form.substring(0, form.indexOf('=')) == count)
+    val exact = numbered.find(form => form.substring(0, form.indexOf('=')) == count.text)
     exact match
       case Some(form)            => form.substring(form.indexOf('=') + 1)
       case None if forms.isEmpty => ""
-      case None                  => forms(language.pluralForm(count).min(forms.size - 1))
+      case None                  => forms(language.plural.form(count).min(forms.size - 1))
 
   /** Whether `form` is given for one number, as `0=none`: a digit stands before a `=` in it. */
   private def isNumbered(form: String): Boolean =
@@ -32,18 +42,20 @@ private[expand] object Words:
       .exists: (char, next) =>
         next == '=' && char >= '0' && char <= '9'
 
-  /** The number that `text` begins with, as PHP writes it. */
-  private def counted(text: String): String =
+  /** The number that `text` begins with. */
+  private def counted(text: String): Count =
     if text.nonEmpty && text.forall(char => char >= '0' && char <= '9') then
-      text.toLongOption.getOrElse(Long.MaxValue).toString
-    else PhpNumber.text(PhpNumber.number(text))
+      Count(text.toLongOption.getOrElse(Long.MaxValue).toString, isWhole = true)
+    else Count(PhpNumber.text(PhpNumber.number(text)), isWhole = false)
 
   private def grammar(call: PlainCall): Result =
     // The rules' authors stand under this name, and MediaWiki takes them for rules.
     if call.first == "@metadata" then throw Unsupported(Problem.Kind.NoFunction("grammar"))
     else
       val word = Marks.removed(call(1))
-      Result.Text(call.run.language.inCase(word, call.first))
+      call.run.language.cases.inCase(word, call.first) match
+        case WordCases.Changed.To(changed) => Result.Text(changed)
+        case WordCases.Changed.NotHere     => throw Unsupported(Problem.Kind.NoFunction("grammar"))
 
   /** The form for what an account has told of itself, which only the wiki knows. */
   private def gender(call: PlainCall): Result =

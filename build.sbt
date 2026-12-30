@@ -92,11 +92,27 @@ lazy val wikitextExpand = project
     )
   )
 
+// What languages are called in all languages: files alone, for a caller who wants them.
+lazy val wikitextLanguageNames = project
+  .in(file("wikitext/language-names"))
+  .dependsOn(wikitextExpand)
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-language-names",
+    description := "What languages are called in each language, as on Wikimedia's wikis, for mediawiki4s",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // The Lua modules of a wiki (Scribunto) run without it, by a Lua 5.1 of our own; its specs read
 // cases in JSON and unpack Lua's own test suite.
 lazy val wikitextLua = project
   .in(file("wikitext/lua"))
-  .dependsOn(wikitextExpand % "compile->compile;test->test", wikitextCore % "test->test")
+  .dependsOn(
+    wikitextExpand % "compile->compile;test->test",
+    wikitextCore % "test->test",
+    wikitextLanguageNames % Test
+  )
   .settings(
     compatSettings,
     styleChecks,
@@ -150,6 +166,7 @@ lazy val wikitextApi = project
   .dependsOn(
     wikitextExpand % "compile->compile;test->test",
     wikitextHtml % "compile->compile;test->test",
+    wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
     extWikibase,
@@ -194,6 +211,7 @@ lazy val wikitextTools = project
     wikitextHtml % "compile->test",
     wikitextLua % "compile->test",
     wikitextWikidata % "compile->test",
+    wikitextLanguageNames,
     core,
     dumpsPages % "compile->compile;test->test"
   )
@@ -214,6 +232,7 @@ lazy val wikitext = project
   .aggregate(
     wikitextCore,
     wikitextExpand,
+    wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
     wikitextHtml,
@@ -538,6 +557,7 @@ lazy val examples = project
     cache,
     wikitextCore,
     wikitextExpand,
+    wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
     wikitextHtml,

@@ -1,68 +1,131 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 
-import LanguageRules.{Whole, WordRule}
+import LanguageRules.{Digits, ReadDigits, Separators}
 
 /** What a language decides about numbers, words and dates in MediaWiki 1.47.
   *
   * @param code
   *   its code, as `uk`
-  * @param decimal
-  *   what stands before the fraction of a number
-  * @param group
-  *   what stands between the thousands
+  * @param separators
+  *   what a number has before its fraction and between its groups
+  * @param read
+  *   by which of those a number is read back; none where MediaWiki has no signs of its own for the
+  *   language, and writes numbers with those that ICU has
+  * @param sizes
+  *   how many digits the last group of a number has, and the others; none for a language that never
+  *   makes groups
   * @param leastGrouped
   *   how many digits before the fraction a number has at least that is written in groups
+  * @param digits
+  *   its digits
+  * @param groupedDigits
+  *   those of a number that is written in groups
+  * @param infinite
+  *   what stands in groups for a number that is too large for PHP, `1e400`
+  * @param readDigits
+  *   what each of its digits is when a number is read back, whatever the wiki writes with
+  * @param notANumber
+  *   its words for what PHP calls `NAN`
   * @param plural
-  *   which of its forms, from 0, a word has after a whole number
-  * @param fractionForm
-  *   which it has after any other number
+  *   which of its forms a word has after a number
   * @param cases
-  *   the rules by which the names of projects and languages change, by the name of the case
+  *   the rules by which the names of projects and languages change
   * @param time
   *   its names of months and days and its forms of a date
   */
-private[wikitext] final case class LanguageRules(
+private[wikitext] final case class LanguageRules private[expand] (
     code: String,
-    decimal: String,
-    group: String,
-    leastGrouped: Int,
-    plural: Long => Int,
-    fractionForm: Int,
-    cases: Map[String, Vector[WordRule]],
-    time: LanguageRules.TimeWords
+    private[expand] val separators: Separators,
+    private[expand] val read: Option[Separators],
+    private[expand] val sizes: Vector[Int],
+    private[expand] val leastGrouped: Int,
+    private[expand] val digits: Digits,
+    private[expand] val groupedDigits: Digits,
+    private[expand] val infinite: String,
+    private[expand] val readDigits: ReadDigits,
+    private[expand] val notANumber: String,
+    private[expand] val plural: PluralRules,
+    private[expand] val cases: WordCases,
+    private[expand] val time: LanguageRules.TimeWords
 ):
 
-  /** Which form a word has after `number`, as PHP writes it. */
-  def pluralForm(number: String): Int = number match
-    case Whole(digits) => plural(digits.toLong)
-    case _             => fractionForm
-
-  /** `word` in the case `name`, by the first of its rules that is for such a word. */
-  def inCase(word: String, name: String): String =
-    val rules = cases.getOrElse(name, Vector.empty)
-    rules.iterator.flatMap(_.changed(word)).nextOption().getOrElse(word)
+  /** The same with the digits 0 to 9, for a wiki that has turned the others off. MediaWiki writes
+    * such numbers with the signs that it reads, and still reads the language's own digits.
+    */
+  def withPlainDigits: LanguageRules =
+    copy(
+      separators = if read.isEmpty then Separators.Plain else separators,
+      digits = Digits.Plain,
+      groupedDigits = Digits.Plain,
+      infinite = LanguageRules.PlainInfinite
+    )
 
 private[wikitext] object LanguageRules:
 
-  /** A word that ends with `ending` has `to` there, and `before` at its beginning. With `isPart`
-    * the ending has to have something before it. Of a text with several lines the last is the word.
-    */
-  final case class WordRule(ending: String, to: String, before: String, isPart: Boolean):
+  /** What stands before the fraction of a number, and between its groups. */
+  final private[expand] case class Separators(decimal: String, group: String)
 
-    def changed(text: String): Option[String] =
-      val end = if text.endsWith("\n") then text.length - 1 else text.length
-      val start = text.lastIndexOf('\n', end - 1) + 1
-      val line = text.substring(start, end)
-      val least = ending.length + (if isPart then 1 else 0)
-      Option.when(line.endsWith(ending) && line.length >= least):
-        s"${text.substring(0, start)}$before${line.dropRight(ending.length)}$to${text.substring(end)}"
+  private[expand] object Separators:
+
+    /** Those of a number in a program. */
+    val Plain: Separators = Separators(".", ",")
+
+  /** What a number too large for PHP is where the wiki writes 0 to 9. */
+  private val PlainInfinite = "INF"
+
+  /** Digits of a language, from 0 to 9. */
+  final private[expand] class Digits(own: Vector[String]):
+
+    /** `text` with these in place of 0 to 9. */
+    def written(text: String): String =
+      if own.isEmpty then text
+      else text.flatMap(char => if Digits.isPlain(char) then own(char - '0') else char.toString)
+
+    /** What each of these is when it is read. */
+    def toRead: ReadDigits =
+      ReadDigits(own.zipWithIndex.map((digit, value) => digit -> value.toString).toMap)
+
+  private[expand] object Digits:
+
+    /** Those that every language reads. */
+    val Plain: Digits = Digits(Vector.empty)
+
+    def of(text: String): Digits =
+      Digits(text.codePoints.toArray.toVector.map(Character.toString(_)))
+
+    def isPlain(char: Char): Boolean = char >= '0' && char <= '9'
+
+  /** What stands for each sign of `values` when a number is read back. */
+  final private[expand] class ReadDigits(values: Map[String, String]):
+
+    def read(text: String): String =
+      if !isIn(text) then text
+      else
+        val out = StringBuilder()
+        text.codePoints.forEach: sign =>
+          val written = Character.toString(sign)
+          out ++= values.getOrElse(written, written)
+        out.result()
+
+    /** Whether `text` has a sign that is read as another. */
+    def isIn(text: String): Boolean = values.keysIterator.exists(text.contains(_))
+
+  private[expand] object ReadDigits:
+
+    /** Those of a language that reads 0 to 9 as the signs of `text`. */
+    def ofPlain(text: String): ReadDigits =
+      val signs = text.codePoints.toArray.toVector.map(Character.toString(_))
+      ReadDigits(signs.zipWithIndex.map((sign, value) => value.toString -> sign).toMap)
 
   /** The names of months, after a day too (`monthsOf`), and of days, from Sunday on, as MediaWiki
     * has them where a wiki does not change them, and the formats of `#timef` by their names.
     */
-  final case class TimeWords(
+  final private[expand] case class TimeWords(
       months: Vector[String],
       monthsOf: Vector[String],
       shortMonths: Vector[String],
@@ -71,115 +134,50 @@ private[wikitext] object LanguageRules:
       formats: Map[String, String]
   )
 
-  private def names(text: String): Vector[String] = text.split("\\s+").toVector
+  /** The names of the formats of dates, the last two those that values of items are written by. */
+  private[expand] val Formats: Vector[String] =
+    Vector("time", "date", "both", "pretty", "valueDate", "valueMonth")
 
-  /** The formats for a date that is written as `date`. */
-  private def formats(date: String): Map[String, String] =
-    Map("time" -> "H:i", "date" -> date, "both" -> s"H:i, $date", "pretty" -> "j F")
+  /** Those that were asked for: no more than MediaWiki knows. */
+  private val known = ConcurrentHashMap[String, LanguageRules]()
 
-  private val UkrainianTimes = TimeWords(
-    months = names(
-      "січень лютий березень квітень травень червень липень серпень вересень жовтень листопад грудень"
-    ),
-    monthsOf = names(
-      "січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня"
-    ),
-    shortMonths = names("січ лют бер кві трав чер лип сер вер жов лис груд"),
-    days = names("неділя понеділок вівторок середа четвер п'ятниця субота"),
-    shortDays = names("Нд Пн Вт Ср Чт Пт Сб"),
-    formats = formats("j xg Y")
-  )
+  /** The rules of the language `code`, `None` for one that MediaWiki does not know. */
+  def of(code: String): Option[LanguageRules] =
+    Option(known.get(code)).orElse:
+      RulesTable.of(code).map(row => known.computeIfAbsent(code, _ => read(row)))
 
-  /** The letters of a short name in English. */
-  private val ShortName = 3
-
-  private val EnglishTimes =
-    val months = DateWords.Months.map(_.capitalize)
-    val days = DateWords.Days.map(_.capitalize)
-    TimeWords(
-      months = months,
-      monthsOf = months,
-      shortMonths = months.map(_.take(ShortName)),
-      days = days,
-      shortDays = days.map(_.take(ShortName)),
-      formats = formats("j F Y")
+  private def read(row: RulesTable.Row): LanguageRules =
+    val separators = Separators(row.text("decimal"), row.text("group"))
+    val digits = Digits.of(row.text("digits"))
+    val isCode = row.text("code").split(',').toSet
+    LanguageRules(
+      code = row.code,
+      separators = separators,
+      read = row.texts("read") match
+        case Vector(decimal, group) => Some(Separators(decimal, group))
+        case _                      => None,
+      sizes = row.text("sizes").split(',').toVector.filter(_.nonEmpty).map(_.toInt),
+      leastGrouped = row.text("from").toInt,
+      digits = digits,
+      groupedDigits = row.text("grouped") match
+        case ""   => digits
+        case text => Digits.of(text),
+      infinite = row.text("infinite"),
+      readDigits = row.text("back") match
+        case ""   => digits.toRead
+        case text => ReadDigits.ofPlain(text),
+      notANumber = row.text("nan"),
+      plural = PluralRules.parse(row.text("plural"), isOfWhole = isCode("plural")),
+      cases = WordCases.read(row.texts("cases"), isCode("grammar")),
+      time = TimeWords(
+        months = row.texts("months"),
+        monthsOf = row.texts("monthsOf"),
+        shortMonths = row.texts("shortMonths"),
+        days = row.texts("days"),
+        shortDays = row.texts("shortDays"),
+        formats = Formats.map(name => name -> row.text(name)).toMap
+      )
     )
-
-  private val Whole = "-?([0-9]+)".r
-
-  /** One for the words that go on before `ending`. */
-  private def after(ending: String, to: String) = WordRule(ending, to, "", isPart = true)
-
-  /** One for `word`, alone or at the end of another. */
-  private def word(word: String, to: String) = WordRule(word, to, "", isPart = false)
-
-  /** One for all other words, which get `text` before them. */
-  private def before(text: String) = WordRule("", "", text, isPart = true)
-
-  private val Tens = 10
-  private val Hundreds = 100
-  private val TwoToFour = 2L to 4L
-
-  // The forms of a word in Ukrainian, in the order in which they are given.
-  private val One = 0
-  private val Few = 1
-  private val Many = 2
-  private val Other = 3
-
-  private def pluralInUkrainian(number: Long): Int =
-    val last = number % Tens
-    val isTeen = number % Hundreds / Tens == 1
-    if last == 1 && !isTeen then One
-    else if TwoToFour.contains(last) && !isTeen then Few
-    else Many
-
-  /** `languages/data/grammarTransformations/uk.json`. */
-  private val UkrainianCases = Map(
-    "genitive" -> Vector(
-      after("ія", "ії"),
-      after("ти", "т"),
-      after("ди", "дів"),
-      after("ник", "ника")
-    ),
-    "accusative" -> Vector(after("ія", "ію")),
-    "locative" -> Vector(before("у ")),
-    "languagegen" -> Vector(after("ка", "кої"), word("іврит", "івриту"), word("їдиш", "їдишу")),
-    "languageadverb" -> Vector(
-      after("ка", "кою"),
-      word("іврит", "івритом"),
-      word("їдиш", "їдишом"),
-      before("мовою ")
-    )
-  )
-
-  private val Ukrainian = LanguageRules(
-    code = "uk",
-    decimal = ",",
-    group = "\u00a0",
-    leastGrouped = 5,
-    plural = pluralInUkrainian,
-    fractionForm = Other,
-    cases = UkrainianCases,
-    time = UkrainianTimes
-  )
-
-  private val English = LanguageRules(
-    code = "en",
-    decimal = ".",
-    group = ",",
-    // Every number goes through the formatter, short ones too.
-    leastGrouped = 0,
-    plural = number => if number == 1 then 0 else 1,
-    fractionForm = 1,
-    cases = Map.empty,
-    time = EnglishTimes
-  )
-
-  private val ByCode: Map[String, LanguageRules] =
-    Vector(Ukrainian, English).map(rules => rules.code -> rules).toMap
-
-  /** The rules of the language `code`, `None` for one that is not here. */
-  def of(code: String): Option[LanguageRules] = ByCode.get(code)
 
   /** The language that `page` is written in, on a wiki in `language`: a text of the interface may
     * be in another, `MediaWiki:Sunday/en`.
@@ -188,7 +186,5 @@ private[wikitext] object LanguageRules:
     val name = page.text.value
     Option
       .when(page.ns == Namespace.MediaWiki)(name.substring(name.lastIndexOf('/') + 1))
-      .filter(last => last.length < name.length && LanguageCode.matches(last))
+      .filter(last => last.length < name.length && RulesTable.has(last.toLowerCase(Locale.ROOT)))
       .getOrElse(language)
-
-  private val LanguageCode = "(?i)[a-z]{2,}(?:-[a-z0-9]+)*".r
