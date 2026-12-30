@@ -28,6 +28,9 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//            With "messages" in a line (`expand`, `html`) the wiki has these texts of its interface,
+//            {"key": "text"}; one that is null it lacks, as our source is to tell. "models" has the
+//            content models of pages that have another than their titles tell, {"title": "json"}
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -113,7 +116,8 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
-    // The pages of the namespace MediaWiki that the case has, by their names there.
+    // Texts of the interface that the case has, of its own or as pages of the namespace MediaWiki, by the
+    // names of these pages.
     private $messages = [];
 
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
@@ -989,6 +993,7 @@ class Truth extends Maintenance {
 
     // Makes the pages of the case those of the wiki, and gives its title and the options.
     private function wikiOf($case) {
+        $this->haveMessages($case['messages'] ?? []);
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
@@ -996,7 +1001,6 @@ class Truth extends Maintenance {
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
         $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
-        $this->messages = [];
         foreach ($case['pages'] as $name => $text) {
             if (str_starts_with($name, 'Data:')) {
                 // A table, for which JsonConfig would ask another wiki.
@@ -1011,7 +1015,8 @@ class Truth extends Maintenance {
             if ($title->getNamespace() === NS_MEDIAWIKI) {
                 $this->messages[$title->getDBkey()] = $text;
             }
-            $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
+            $model = $case['models'][$name]
+                ?? $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
             $content = ContentHandler::makeContent($text, $title, $model);
             $record->setContent(SlotRecord::MAIN, $content);
@@ -1034,6 +1039,18 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Gives the wiki the messages of the case, and forgets those of the case before.
+    private function haveMessages($messages) {
+        $isOther = $messages || $this->messages;
+        $this->messages = [];
+        foreach ($messages as $key => $text) {
+            $this->messages[mb_strtoupper(mb_substr($key, 0, 1)) . mb_substr($key, 1)] = $text;
+        }
+        if ($isOther) {
+            MediaWikiServices::getInstance()->getMessageCache()->clear();
+        }
     }
 
     // Makes the files of the case those of the wiki, which looks for a file in this store first.
@@ -1097,7 +1114,7 @@ class Truth extends Maintenance {
 
     private function expandSite($more = []) {
         $parts = ['general', 'namespaces', 'namespacealiases', 'interwikimap', 'functionhooks',
-            'variables', 'protocols', 'magicwords', 'specialpagealiases'];
+            'variables', 'protocols', 'magicwords', 'doubleunderscores', 'specialpagealiases'];
         $api = new ApiMain(new FauxRequest([
             'action' => 'query', 'meta' => 'siteinfo', 'siprop' => implode('|', $parts),
         ]));

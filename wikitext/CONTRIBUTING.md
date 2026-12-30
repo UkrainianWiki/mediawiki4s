@@ -59,6 +59,8 @@ scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/reso
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
 T=wikitext/expand/src/test/resources/expansions/display-titles.jsonl; scripts/wikitext-truth.sh expand $T $T   # titles that pages give themselves; a new case goes at its end
 T=wikitext/expand/src/test/resources/expansions/coordinates.jsonl; scripts/wikitext-truth.sh expand $T $T      # {{#coordinates:}}, each case with "coordinates":true; coordinates-en.jsonl with en at the end
+T=wikitext/expand/src/test/resources/expansions/silent.jsonl; scripts/wikitext-truth.sh expand $T $T           # functions that write nothing, each case with "silent":true
+T=wikitext/expand/src/test/resources/expansions/messages.jsonl; scripts/wikitext-truth.sh expand $T $T         # messages that pages name, the wiki's in "messages" of each case; for modules wikitext/lua/src/test/resources/modules/messages.jsonl, and json.jsonl there for pages of data, their content models in "models"
 T=wikitext/expand/src/test/resources/expansions/sizes.jsonl; scripts/wikitext-truth.sh expand $T $T            # {{PAGESIZE:}} and {{REVISIONSIZE}}; sizes-en.jsonl with en at the end
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
@@ -221,7 +223,7 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules api/core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/group-labels.jsonl` (groups of footnotes with labels of the wiki, in "messages" of each case), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/silent.jsonl` (functions that write nothing), `html/maps-groups.jsonl` and `html/maps-no-groups.jsonl` (maps with `"maps":true` in each case, the first with `"groups":true` too, for a wiki that has groups of maps and coloured numbers), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 

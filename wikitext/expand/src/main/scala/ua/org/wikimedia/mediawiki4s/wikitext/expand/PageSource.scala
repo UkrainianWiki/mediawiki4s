@@ -53,6 +53,13 @@ trait PageSource:
     */
   def ids(@unused titles: Vector[PageTitle]): Map[PageTitle, PageId] = Map.empty
 
+  /** The content models of those of `titles` that are there, MediaWiki's words for what a page
+    * holds (`wikitext`, `json`), for a module that reads a page as data (`mw.loadJsonData`) whose
+    * title does not tell that it is JSON. One the source does not know about is left out, and so is
+    * every one unless a source says otherwise.
+    */
+  def models(@unused titles: Vector[PageTitle]): Map[PageTitle, String] = Map.empty
+
   /** How many bytes the text of each of `titles` has, for `{{PAGESIZE:…}}`: 0 for a page that is
     * not there. One the source does not know about is left out. Unless a source says otherwise, the
     * pages are asked for with their texts.
@@ -76,15 +83,34 @@ trait PageSource:
     * `Example/Numbers.tab`. One the source does not know about is left out, and so is every one
     * unless a source says otherwise. What a table's licence is called and where it is are messages
     * of the wiki, `jsonconfig-license-name-CC0-1.0` and `jsonconfig-license-url-CC0-1.0` for one of
-    * them, which few modules read: [[ExpansionSite.messages]] may have them.
+    * them, which few modules read: [[ExpansionSite.messages]] or [[messages]] may have them.
     */
   def data(@unused titles: Vector[TitleText]): Map[TitleText, PageAnswer] = Map.empty
+
+  /** Texts of the wiki's interface in its own language, for a page that asks for one that
+    * [[ExpansionSite.messages]] does not have (`{{int:…}}`, `mw.message`). A key is as a page
+    * writes it, with `_` for each blank and a small first letter; it may have any characters and
+    * any length. `sunday/de` is `sunday` in German, also when there is no page
+    * `MediaWiki:Sunday/de`, so [[MessageAnswer.Missing]] says that the wiki has none in that
+    * language either: a source that knows the wiki's own pages alone leaves such a key out, as any
+    * other that it does not know about. Every one is left out unless a source says otherwise.
+    */
+  def messages(@unused keys: Vector[String]): Map[String, MessageAnswer] = Map.empty
 
   /** What the wiki has drawn of each of `asked`, all the timelines of a page, by their names. One
     * that the source did not look for is left out, and so is every one unless a source says
     * otherwise.
     */
   def timelines(@unused asked: Vector[TimelineAsked]): Map[String, TimelineFile] = Map.empty
+
+/** What a [[PageSource]] knows about a message. */
+enum MessageAnswer:
+
+  /** Its text, as wikitext with `$1` still in it. */
+  case Found(text: String)
+
+  /** The wiki has no such message. */
+  case Missing
 
 /** A `<timeline>` of a page.
   *
@@ -130,7 +156,9 @@ enum LinkedPage:
 object PageSource:
 
   /** All the pages that a wiki has: any other is missing. Of files it knows nothing. Of redirects
-    * it knows those that begin with `#REDIRECT`, not with the word of the wiki's language.
+    * it knows those that begin with `#REDIRECT`, not with the word of the wiki's language. Of
+    * messages it knows those that have a page, by the English name `MediaWiki:` of the namespace,
+    * and not whether the software has any other.
     */
   def of(pages: Map[PageTitle, String]): PageSource =
     OfMap(pages, InEnglish.findPrefixOf(_).isDefined)
@@ -139,10 +167,20 @@ object PageSource:
   def of(pages: Map[PageTitle, String], syntax: WikiSyntax): PageSource =
     OfMap(pages, Wikitext.redirect(_, syntax).isDefined)
 
+  private val OfMessages = "MediaWiki:"
+
   private val InEnglish = "(?i)\\s*+#redirect\\b".r
 
   private final class OfMap(texts: Map[PageTitle, String], isRedirect: String => Boolean)
       extends PageSource:
+
+    private lazy val changed: Map[String, MessageAnswer] =
+      texts.collect:
+        case (title, text) if title.value.startsWith(OfMessages) =>
+          Messages.keyOf(title.value.stripPrefix(OfMessages)) -> MessageAnswer.Found(text)
+
+    override def messages(keys: Vector[String]): Map[String, MessageAnswer] =
+      keys.flatMap(key => changed.get(key).map(key -> _)).toMap
 
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       titles
