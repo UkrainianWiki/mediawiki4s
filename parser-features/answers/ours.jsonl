@@ -13,9 +13,9 @@
 {"id":"tag-dynamicpagelist-1","problems":["NoTag:dynamicpagelist"]}
 {"id":"tag-graph-1","problems":["NoTag:graph"]}
 {"id":"tag-hiero-1","problems":["NoTag:hiero"]}
-{"id":"tag-imagemap-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;\nФайл:Example.png|100px|б\nrect 0 0 10 10 [[А|б]]\ndefault [[В]]\n&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
-{"id":"tag-imagemap-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
-{"id":"tag-imagemap-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;\nФайл:Example.png\npoly 1 2\n&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
+{"id":"tag-imagemap-1","same":true,"problems":[]}
+{"id":"tag-imagemap-2","same":true,"problems":[]}
+{"id":"tag-imagemap-3","same":true,"problems":[]}
 {"id":"tag-indicator-1","same":true,"problems":[]}
 {"id":"tag-indicator-2","same":true,"problems":[]}
 {"id":"tag-indicator-3","same":true,"problems":[]}
@@ -54,18 +54,18 @@
 {"id":"tag-templatedata-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;{\"params\":{\"а\":{\"label\":\"б\",\"required\":true}}}&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
 {"id":"tag-templatedata-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
 {"id":"tag-templatedata-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;{а&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
-{"id":"tag-timeline-1","problems":["NoTag:timeline"]}
+{"id":"tag-timeline-1","problems":["TimelineNotSeen"]}
 {"id":"tag-קטע-1","problems":["NoTag:קטע"]}
 {"id":"call-=-1","same":true,"problems":[]}
 {"id":"call-=-2","same":true,"problems":[]}
 {"id":"call-=-3","same":true,"problems":[]}
 {"id":"call-=-4","same":true,"problems":[]}
-{"id":"call-PAGEBANNER-1","problems":["NoFunction:PAGEBANNER"]}
+{"id":"call-PAGEBANNER-1","problems":[]}
 {"id":"call-articlepath-1","same":true,"problems":[]}
 {"id":"call-articlepath-2","same":true,"problems":[]}
 {"id":"call-articlepath-3","same":true,"problems":[]}
 {"id":"call-articlepath-4","same":true,"problems":[]}
-{"id":"call-assessment-1","problems":["NoFunction:assessment"]}
+{"id":"call-assessment-1","problems":[]}
 {"id":"call-babel-1","problems":["NoFunction:babel"]}
 {"id":"call-basepagename-1","same":true,"problems":[]}
 {"id":"call-basepagename-2","same":true,"problems":[]}
@@ -243,7 +243,7 @@
 {"id":"call-fullurle-7","same":true,"problems":[]}
 {"id":"call-geoLink-1","problems":["NoFunction:geoLink"]}
 {"id":"call-ifexist-1","same":true,"problems":[]}
-{"id":"call-insider-1","problems":["NoFunction:insider"]}
+{"id":"call-insider-1","problems":[]}
 {"id":"call-int-1","same":true,"problems":[]}
 {"id":"call-int-2","same":false,"given":{"text":"{{ВНУТР:немає такого}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:немає_такого"]}
 {"id":"call-int-3","same":true,"problems":[]}
@@ -264,7 +264,7 @@
 {"id":"call-isbn-3","same":true,"problems":["NoFunction:isbn"]}
 {"id":"call-isbn-4","same":false,"given":{"text":"{{#isbn:0-306-40615-2}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:isbn"]}
 {"id":"call-isbn-5","same":false,"given":{"text":"{{#isbn:978 0 306 40615 7}}б","defaultSort":null,"displayTitle":null},"problems":["NoFunction:isbn"]}
-{"id":"call-isin-1","problems":["NoFunction:isin"]}
+{"id":"call-isin-1","problems":[]}
 {"id":"call-language-1","same":true,"problems":[]}
 {"id":"call-language-2","same":true,"problems":[]}
 {"id":"call-language-3","same":true,"problems":[]}
@@ -365,7 +365,7 @@
 {"id":"call-namespacenumber-4","same":true,"problems":[]}
 {"id":"call-namespacenumber-5","same":true,"problems":[]}
 {"id":"call-namespacenumber-6","same":true,"problems":[]}
-{"id":"call-noexternallanglinks-1","problems":["NoVariable:noexternallanglinks"]}
+{"id":"call-noexternallanglinks-1","problems":[]}
 {"id":"call-nse-1","same":true,"problems":[]}
 {"id":"call-nse-2","same":true,"problems":[]}
 {"id":"call-nse-3","same":true,"problems":[]}
@@ -428,9 +428,9 @@
 {"id":"call-pagesincategory-1","same":false,"given":{"text":"{{PAGESINCATEGORY:Немає}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
 {"id":"call-pagesincategory-2","same":false,"given":{"text":"{{PAGESINCAT:Немає|files}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
 {"id":"call-pagesincategory-3","same":false,"given":{"text":"{{PAGESINCATEGORY:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
-{"id":"call-pagesize-1","same":false,"given":{"text":"{{PAGESIZE:Є така}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
-{"id":"call-pagesize-2","same":false,"given":{"text":"{{РОЗМІР:Немає такої|R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
-{"id":"call-pagesize-3","same":false,"given":{"text":"{{PAGESIZE:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
+{"id":"call-pagesize-1","same":true,"problems":[]}
+{"id":"call-pagesize-2","same":true,"problems":[]}
+{"id":"call-pagesize-3","same":true,"problems":[]}
 {"id":"call-pendingchangelevel-1","problems":["NoVariable:pendingchangelevel"]}
 {"id":"call-property-1","problems":[]}
 {"id":"call-protectionexpiry-1","same":false,"given":{"text":"{{PROTECTIONEXPIRY:edit}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionexpiry"]}
@@ -439,7 +439,7 @@
 {"id":"call-protectionlevel-1","same":false,"given":{"text":"{{PROTECTIONLEVEL:edit}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionlevel"]}
 {"id":"call-protectionlevel-2","same":false,"given":{"text":"{{РІВЕНЬ_ЗАХИСТУ:edit|Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionlevel"]}
 {"id":"call-protectionlevel-3","same":false,"given":{"text":"[[:Шаблон:PROTECTIONLEVEL]]{{PROTECTIONLEVEL:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionlevel"]}
-{"id":"call-related-1","problems":["NoFunction:related"]}
+{"id":"call-related-1","problems":[]}
 {"id":"call-revisionday-1","same":false,"given":{"text":"{{REVISIONDAY}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionday"]}
 {"id":"call-revisionday-2","same":false,"given":{"text":"{{ДЕНЬ_ВЕРСІЇ:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionday"]}
 {"id":"call-revisionday-3","same":false,"given":{"text":"{{REVISIONDAY:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionday"]}
@@ -455,9 +455,9 @@
 {"id":"call-revisionmonth1-1","same":false,"given":{"text":"{{REVISIONMONTH1}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionmonth1"]}
 {"id":"call-revisionmonth1-2","same":false,"given":{"text":"{{МІСЯЦЬ_ВЕРСІЇ_1:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionmonth1"]}
 {"id":"call-revisionmonth1-3","same":false,"given":{"text":"{{REVISIONMONTH1:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionmonth1"]}
-{"id":"call-revisionsize-1","same":false,"given":{"text":"{{REVISIONSIZE}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionsize"]}
-{"id":"call-revisionsize-2","same":false,"given":{"text":"а{{REVISIONSIZE}}б","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionsize"]}
-{"id":"call-revisionsize-3","same":false,"given":{"text":"{{ REVISIONSIZE\n}}|{{REVISIONSIZE}}{{REVISIONSIZE}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionsize"]}
+{"id":"call-revisionsize-1","same":true,"problems":[]}
+{"id":"call-revisionsize-2","same":true,"problems":[]}
+{"id":"call-revisionsize-3","same":true,"problems":[]}
 {"id":"call-revisionsize-4","same":true,"problems":[]}
 {"id":"call-revisionsize-5","same":true,"problems":[]}
 {"id":"call-revisiontimestamp-1","same":false,"given":{"text":"{{REVISIONTIMESTAMP}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisiontimestamp"]}
@@ -494,7 +494,7 @@
 {"id":"call-servername-2","same":true,"problems":[]}
 {"id":"call-servername-3","same":true,"problems":[]}
 {"id":"call-servername-4","same":true,"problems":[]}
-{"id":"call-shortdesc-1","problems":["NoFunction:shortdesc"]}
+{"id":"call-shortdesc-1","problems":[]}
 {"id":"call-sitename-1","same":true,"problems":[]}
 {"id":"call-sitename-2","same":true,"problems":[]}
 {"id":"call-sitename-3","same":true,"problems":[]}
@@ -619,9 +619,9 @@
 {"id":"call-userlanguage-3","same":false,"given":{"text":"{{ USERLANGUAGE\n}}|{{USERLANGUAGE}}{{USERLANGUAGE}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:userlanguage"]}
 {"id":"call-userlanguage-4","same":true,"problems":[]}
 {"id":"call-wbreponame-1","problems":[]}
-{"id":"switch-archivedtalk-1","stays":true,"problems":[]}
-{"id":"switch-disambiguation-1","stays":true,"problems":[]}
-{"id":"switch-expectedUnconnectedPage-1","stays":true,"problems":[]}
+{"id":"switch-archivedtalk-1","problems":[]}
+{"id":"switch-disambiguation-1","problems":[]}
+{"id":"switch-expectedUnconnectedPage-1","problems":[]}
 {"id":"switch-expectshortpage-1","same":true,"problems":[]}
 {"id":"switch-expectshortpage-2","same":true,"problems":[]}
 {"id":"switch-expectshortpage-3","same":true,"problems":[]}
@@ -631,7 +631,7 @@
 {"id":"switch-expectunusedtemplate-1","same":true,"problems":[]}
 {"id":"switch-expectunusedtemplate-2","same":true,"problems":[]}
 {"id":"switch-expectunusedtemplate-3","same":true,"problems":[]}
-{"id":"switch-expectwithoutscans-1","stays":true,"problems":[]}
+{"id":"switch-expectwithoutscans-1","problems":[]}
 {"id":"switch-hiddencat-1","same":true,"problems":[]}
 {"id":"switch-hiddencat-2","same":true,"problems":[]}
 {"id":"switch-hiddencat-3","same":true,"problems":[]}
@@ -655,15 +655,15 @@
 {"id":"switch-nogallery-3","same":true,"problems":[]}
 {"id":"switch-nogallery-4","same":true,"problems":[]}
 {"id":"switch-nogallery-5","same":true,"problems":[]}
-{"id":"switch-noglobal-1","stays":true,"problems":[]}
+{"id":"switch-noglobal-1","problems":[]}
 {"id":"switch-noindex-1","same":true,"problems":[]}
 {"id":"switch-noindex-2","same":true,"problems":[]}
 {"id":"switch-noindex-3","same":true,"problems":[]}
-{"id":"switch-nomediaviewercarousel-1","stays":true,"problems":[]}
+{"id":"switch-nomediaviewercarousel-1","problems":[]}
 {"id":"switch-nonewsectionlink-1","same":true,"problems":[]}
 {"id":"switch-nonewsectionlink-2","same":true,"problems":[]}
 {"id":"switch-nonewsectionlink-3","same":true,"problems":[]}
-{"id":"switch-notalk-1","stays":true,"problems":[]}
+{"id":"switch-notalk-1","problems":[]}
 {"id":"switch-notitleconvert-1","same":true,"problems":[]}
 {"id":"switch-notitleconvert-2","same":true,"problems":[]}
 {"id":"switch-notitleconvert-3","same":true,"problems":[]}

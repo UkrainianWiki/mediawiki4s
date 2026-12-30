@@ -141,4 +141,4 @@ private[maps] object MapQuery:
   def of(fields: Vector[(String, String)]): String =
     fields.map((name, value) => s"${encoded(name)}=${encoded(value)}").mkString("&")
 
-  private def encoded(text: String): String = Urls.percent(text, "-_. ").replace(' ', '+')
+  def encoded(text: String): String = Urls.percent(text, "-_. ").replace(' ', '+')

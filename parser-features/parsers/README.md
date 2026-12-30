@@ -30,7 +30,7 @@ A line of JSON each way. To the adapter, first the wiki:
 {"site": {"query": {"general": {}, "namespaces": {}, "magicwords": []}, "time": "20260102030405", "zone": "Europe/Kyiv"}, "entities": []}
 ```
 
-`site` is the first line of our saved answers: MediaWiki's `meta=siteinfo`, its messages, the time. A page of a case in the namespace MediaWiki is a message that the wiki changed or made, and goes before that of `site`. `entities` are the items and properties of Wikidata, as Wikibase writes them. The adapter answers when it is ready for cases:
+`site` is the first line of our saved answers: MediaWiki's `meta=siteinfo`, its messages, the time. A page of a case in the namespace MediaWiki is a message that the wiki changed or made, and goes before that of `site`. `entities` are the items and properties of Wikidata, as Wikibase writes them. For [the official tests](../README.md#the-official-tests) `site` has `limits` too: `expensive`, how many expensive functions a page may call, and `entities`, how many items a module may read; an adapter may pass them on where its parser has a place for them. The adapter answers when it is ready for cases:
 
 ```json
 {"ready": "{version}"}
@@ -48,6 +48,7 @@ Then a case at a time, and its answer before the next:
 {"id": "probe/html-1", "cannot": "html"}
 ```
 
+- `pages` have a file of the wiki as an empty page `Media:{name}`, which only the official tests have.
 - `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it, or `html`, its HTML. Trees and changes of a call are not asked yet.
 - `cannot` is the answer of a parser that makes no HTML at all, by its own word, which `says` in its `parser.json` has with the address. Expanded text has no such answer.
 - `lacks` beside an answer: the names (as in `names.json`) that the parser itself says it lacks. Nothing else is read from it; an adapter may add more, such as `told`, the parser's own errors, for whoever reads the answers.
@@ -67,3 +68,5 @@ A case that is not answered in 10 seconds, or at which the process dies, is aske
 | `adapter` | the adapter threw an error, not the parser. The case is left out of all counts, and a probe is "unknown" |
 
 The first line of a result has two hashes: of the wikis (their siteinfo, messages, clocks and items) and of the adapter's files with the version and `host`. `make.py` refuses a result when one of them, or a case, is another now; a change of what `parser.json` tells the reader needs no new run. A change of the rules in `run.py` itself is not noticed: after one, run each parser again.
+
+`run.py {parser} --official all` asks the official tests in the same way, with the states `passed`, `failed`, `slow`, `no Lua` and `unknown`; the name of one suite in the place of `all` runs that one and writes no result.

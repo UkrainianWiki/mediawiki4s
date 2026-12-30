@@ -69,6 +69,16 @@ object Answers:
   lazy val savedCoordinates: Answers = savedIn("/expansions/coordinates.jsonl")
   lazy val savedCoordinatesInEnglish: Answers = savedIn("/expansions/coordinates-en.jsonl")
 
+  /** Of a Ukrainian wiki with the functions that write nothing. */
+  lazy val savedSilent: Answers = savedIn("/expansions/silent.jsonl")
+
+  /** Of a Ukrainian wiki whose messages a page asks for. */
+  lazy val savedMessages: Answers = savedIn("/expansions/messages.jsonl")
+
+  /** Of a Ukrainian and of an English wiki: pages that tell the sizes of others. */
+  lazy val savedSizes: Answers = savedIn("/expansions/sizes.jsonl")
+  lazy val savedSizesInEnglish: Answers = savedIn("/expansions/sizes-en.jsonl")
+
   def savedIn(file: String): Answers =
     Using.resource(getClass.getResourceAsStream(file)): in =>
       read(Source.fromInputStream(in, UTF_8.name).getLines())

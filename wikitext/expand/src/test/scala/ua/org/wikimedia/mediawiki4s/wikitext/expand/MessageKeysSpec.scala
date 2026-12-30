@@ -20,11 +20,13 @@ class MessageKeysSpec extends AnyFlatSpec with Matchers:
     val text = answer.page.text + answer.page.pages.values.mkString
     "(?i)int:|mediawiki:".r.findFirstIn(text).isDefined
 
-  /** Without those of maps, coordinates and indicators, which these answers lack: the pages with
-    * them show them.
+  /** Without those of maps, coordinates, indicators and image maps, which these answers lack: the
+    * pages with them show them.
     */
-  private val keys = ExpansionSite.MessageKeys
-    .filterNot((MapMessages.Keys ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys).contains)
+  private val keys =
+    val lacking = MapMessages.Keys ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys ++
+      ImageMapMessages.Keys
+    ExpansionSite.MessageKeys.filterNot(lacking.contains)
 
   "The keys of messages" should "be all that an expansion asks for by itself" in {
     for answers <- Vector(Answers.saved, Answers.savedInEnglish) do

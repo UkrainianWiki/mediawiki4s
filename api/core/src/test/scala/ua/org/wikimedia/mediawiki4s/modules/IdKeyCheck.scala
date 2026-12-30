@@ -7,16 +7,16 @@ import ua.org.wikimedia.mediawiki4s.query.Fields
 /** The response side's id check: every binding's selection fields against `id-keys.tsv`
   * (`codegen/src/main/resources/id-keys.tsv`, on the test classpath), both ways.
   *
-  * A field records the kind of value it reads where it is built (`Fields.Spec.kind`: an id type's
-  * name or `Namespace`); the table gives the kind each key holds, per module path or for every
-  * module (`*`); a binding's selections are its public zero-argument methods that return a
-  * `Fields`. A field whose kind differs from its key's, a field that reads an id-like key (`id`, or
-  * a name ending in `id` or `ids`) or a title-like key (`title`, or a name ending in `title`) as no
-  * kind without a line or an entry of [[LeftOut]], and a line no field reads all fail. Core and the
-  * packs each run it on their own binding objects, through [[BindingStyle]]; the `*` lines are
-  * checked by core's run. Computed fields and the hand-written decoders are outside it (their keys
-  * are no field's), and so are the nested keys a model's own reader reads inside one selection,
-  * which [[Nested]] lists with that reader.
+  * A field records the kind of value it reads where it is built (`Fields.Spec.kind`: the name of an
+  * id type or of a title type, or `Namespace`); the table gives the kind each key holds, per module
+  * path or for every module (`*`); a binding's selections are its public zero-argument methods that
+  * return a `Fields`. A field whose kind differs from its key's, a field that reads an id-like key
+  * (`id`, or a name ending in `id` or `ids`) or a title-like key (`title`, or a name ending in
+  * `title`) as no kind without a line or an entry of [[LeftOut]], and a line no field reads all
+  * fail. Core and the packs each run it on their own binding objects, through [[BindingStyle]]; the
+  * `*` lines are checked by core's run. Computed fields and the hand-written decoders are outside
+  * it (their keys are no field's), and so are the nested keys a model's own reader reads inside one
+  * selection, which [[Nested]] lists with that reader.
   */
 object IdKeyCheck:
 

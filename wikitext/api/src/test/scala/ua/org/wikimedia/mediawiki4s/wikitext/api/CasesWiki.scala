@@ -53,7 +53,10 @@ final class CasesWiki(cases: ApiCases, hasItems: Boolean = false) extends Served
   def saved(page: PageAsked): Option[SavedPage] = page match
     case PageAsked.Title(title)       => latest.get(title)
     case PageAsked.Id(id)             => latest.values.find(_.id == id)
-    case PageAsked.Revision(revision) => revisions.find(_.revision == revision)
+    case PageAsked.Revision(revision) =>
+      revisions
+        .find(_.revision == revision)
+        .map(one => one.copy(isNewest = latest.get(one.title).contains(one)))
 
 object CasesWiki:
 

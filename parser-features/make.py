@@ -17,13 +17,15 @@ from html import escape
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import columns  # noqa: E402
 import expansion  # noqa: E402
+import official  # noqa: E402
 import overview  # noqa: E402
 import summary  # noqa: E402
 import use  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
-    OWN, Refused, by_name, cell, code, compared, is_lacked, is_left, lines, once, table)
-from run import PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe  # noqa: E402
+    OWN, Refused, cell, code, compared, is_lacked, is_left, lines, once, table)
+from run import (  # noqa: E402
+    PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe, official_head)
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -636,6 +638,21 @@ def language_of(wiki):
     return told["query"]["general"]["lang"]
 
 
+def with_official(parsers):
+    """The parsers with what they have of the official tests, in the order that it gives them."""
+    # A parser without a result has no file of that name, and is not measured.
+    files = {**{one["name"]: (one["name"], "") for one in parsers},
+             OWN: (OWN, official.first_line())}
+    for path in OTHER_PARSERS.glob("*/parser.json"):
+        about = json.loads(path.read_text(encoding="utf-8"))
+        files[about["name"]] = f"{path.parent.name}-{about['version']}", official_head(path.parent)
+    judge = official.judge_states()
+    parts = [row.suite for row in overview.rows() if row.suite]
+    official.check_parts(parts, judge, official.pinned())
+    found = official.results(files, RESULTS, judge, parts)
+    return columns.by_tests([{**one, **found[one["name"]]} for one in parsers])
+
+
 def documents():
     names = json.loads((HERE / "names.json").read_text(encoding="utf-8"))["names"]
     site, *cases = lines(ANSWERS / MEDIAWIKI)
@@ -686,9 +703,9 @@ def documents():
     sets = case_sets()
     asked_of_all = [case for some in sets.values() for case in some.cases]
     of_a_name = [case for case in asked_of_all if not is_probe(case)]
-    parsers = by_name([expansion.own(asked_of_all, columns.said()[OWN]),
-                       *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
-                                          lambda folder: head(folder, sets))])
+    parsers = with_official([expansion.own(asked_of_all, columns.said()[OWN]),
+                             *expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
+                                                lambda folder: head(folder, sets))])
     of_names = {row["name"]: row["group"] for row in names if row["kind"] == "call"}
     of_groups = table_of(HERE / "groups.tsv")
     expanded = expansion.rows(of_a_name, of_names, of_groups, parsers)
@@ -718,8 +735,11 @@ def documents():
                 {"kind": kind, "name": name, **used}
                 for (kind, name), used in count["names"].items()]}
                 for wiki, count in counts.items()},
-            "parsers": [{key: value for key, value in parser.items() if key != "cells"}
-                        for parser in parsers],
+            "parsers": [{key: value for key, value in parser.items()
+                         if key not in ("cells", "suites", "parts", "files")} for parser in parsers],
+            "official": {parser["name"]: {
+                suite: share if isinstance(share, str) else share._asdict()
+                for suite, share in parser["suites"].items()} for parser in parsers},
             "summary": summary.made(*summed), "expansion": expanded}
     return {
         "parser-features.md": page(rows, of_lua, by_language, about, others, notes, counts,
@@ -727,7 +747,12 @@ def documents():
                                     *expansion.how_to_read(of_a_name),
                                     *expansion.section(expanded, parsers)],
                                    [overview.groups_table(glance), *overview.ROWS,
-                                    *overview.section(in_rows, compared_parsers, places)],
+                                    *overview.section(in_rows, compared_parsers, places),
+                                    f"### {overview.TESTS_HEADING}",
+                                    *overview.official_section(
+                                        official.pinned().values(), overview.rows(),
+                                        compared_parsers, official.table_of_reasons(),
+                                        official.not_run())],
                                    overview.probes_section(asked_probes, compared_parsers)),
         "parser-features.json": one_a_line(told),
         **overview.pictures(),

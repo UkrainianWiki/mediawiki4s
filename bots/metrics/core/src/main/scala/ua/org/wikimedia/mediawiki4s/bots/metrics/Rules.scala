@@ -260,7 +260,9 @@ private final class Counting(collected: Collected, rules: RuleSet, decisions: Ve
   private val foundImprovers = credited(credits.improvers(rules.improved.value))
   private val improvers = settled(RuleName.Improved, foundImprovers)
 
-  /** The rule of the edits with a hashtag, with others to compare only where it says something. */
+  /** The rule of the edits with a hashtag, with others to compare only where it says something. A
+    * decision on it holds in an activity with any hashtag.
+    */
   private val tagged =
     if activity.asksForSources then rules.tagged else rules.tagged.copy(compare = Vector.empty)
   private val foundTaggers = credited(collected.byHashtag.credits(tagged.value))

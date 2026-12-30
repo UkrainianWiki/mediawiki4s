@@ -103,7 +103,8 @@ follows no redirect, and fails when the wiki's version does not match the `media
 An unchanged wiki leaves the tree unchanged. Its one line of output gives the module count, the
 version, the help files, the unpaired texts, the dropped examples and the dropped keys.
 
-The `generated` job of the `Build` workflow runs `sbt generateModules` on the pull request and fails
+The `generated` job of the `Build` workflow runs `sbt generateModules` and `sbt coverageReport` on
+the pull request (so a change that alters `docs/coverage.md` carries it) and fails
 when `git status` then shows any modified or untracked file: generated sources that differ from the
 snapshot, or a source file that is not formatted (`sbt generateModules` also formats). Run
 `sbt generateModules` locally on Java 21 (Temurin), the major version CI uses: the generator's word
@@ -147,7 +148,7 @@ should dismiss stale approvals on new pushes (or require approval of the most re
 The files in `codegen/src/main/resources/` are kept by hand. All are tab-separated, one entry per
 line, sorted (as plain text, by the whole line) and without duplicates; a line that starts with `#`
 and a blank line are skipped; an error names the line number. The four `table-*.tsv` files are
-described under [The dump tables](#the-dump-tables); the other three are:
+described under [The dump tables](#the-dump-tables); the others are:
 
 - `module-names.tsv`: `{module path}<TAB>{class name}`. Without a line a module's class is its name
   capitalised (`categorymembers` would give `CategorymembersParams`), because the API's names have
@@ -175,21 +176,36 @@ described under [The dump tables](#the-dump-tables); the other three are:
   and lists every `integer` parameter whose name ends in `id` or `ids` that is neither in the file
   nor in its `LeftOut` table, each kind there with its reason (empty today: every such parameter
   has its type): a new id parameter gets a line here or an entry there.
+- `title-params.tsv`: `{module path or *}<TAB>{unprefixed parameter name}<TAB>{form}`. The `string`
+  or `title` parameter a line names takes a title type of `mediawiki4s-model`, and its docs
+  resource entry gives the form as `titleForm`. The form is one of `page` (a `PageTitle`, a
+  `FileName` or a `CategoryName`), `file-title` and `category-title` (a file or a category in
+  either form, a `FileForm` or a `CategoryForm`, sent as the title with its prefix), `file-name` and
+  `category-name` (the same, sent as the name without the prefix) and `text` (a `TitleText`, a title's text without its namespace). A module is a path
+  or `*` alone, as in `id-params.tsv`. `sbt generateModules` fails for an unknown form, for a line
+  that matches a parameter of another type and for two lines that match one parameter.
+  `NameFilesSpec` also fails for a line that matches no parameter of any set, and for a parameter
+  of type `title`, or a `string` one named like a title (`TitleLike` there has the names), that is
+  neither in the file nor in its `TitleLeftOut` table with the reason (a user, a message name, a
+  section's heading), or for an entry of that table that no parameter needs.
 - `id-keys.tsv`: `{module path or *}<TAB>{key path}<TAB>{type}`, the response side's table, the
-  type one of `id-params.tsv`'s or `Namespace`: the key a binding's selection reads in the answer
+  type one of `id-params.tsv`'s, `Namespace` or a title type (`PageTitle`, `FileTitle`,
+  `CategoryTitle`, `FileName`, `CategoryName`, `TitleText`): the key a binding's selection reads in the answer
   object it decodes (`parentid`; `merged[].id` for a key of an array's objects) and the kind it
   holds. The generator does not read it; codegen's `IdKeys` refuses a malformed line, an unknown
   kind, a module pattern and two lines that would give one key path its kind by their order, and
   core's test `IdKeyCheck` (run by core and the packs on their own bindings) fails for a selection
   field whose kind (`Fields.Spec.kind`, recorded from `query.ValueKind` where the field is built) is
-  not its key's, for an id-like key (`id`, or a name ending in `id` or `ids`) read as a plain value
+  not its key's, for an id-like key (`id`, or a name ending in `id` or `ids`) or a title-like one
+  (a name ending in `title`) read as a plain value
   that is neither in the file nor in its `LeftOut` table, and for a line no field reads. A nested
   path is read by a model's own reader, out of the check's sight, and is listed in its `Nested`
-  table with that reader. A new id field of a selection gets a line here.
+  table with that reader. A new id, namespace or title field of a selection gets a line here.
 
 ### MediaWiki added or changed a parameter
 
-1. `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`,
+1. When the container's version moved, set `mediawiki` in `snapshots/core/set.json` to it.
+   `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`,
    then `scripts/mediawiki-container.sh down`. Read `git diff snapshots/`: it is the upstream
    change, the help files' diff included. Read `unpairedHelp`, `droppedExamples` and
    `excludedValues` in the manifest (each entry of `excludedValues` must be a value the recording
@@ -209,7 +225,8 @@ described under [The dump tables](#the-dump-tables); the other three are:
    parameter that changed under a hand-written response side: fix that side.
 4. A new module whose name has several words gets a line in `module-names.tsv`; an enumeration
    whose values depend on configuration gets a line in `open-enums.tsv`, and a new id parameter a
-   line in `id-params.tsv` (or an entry of `NameFilesSpec`'s `LeftOut`). When the generator stops
+   line in `id-params.tsv`, and a new title parameter one in `title-params.tsv` (or an entry of
+   `NameFilesSpec`'s `LeftOut` or `TitleLeftOut`). When the generator stops
    because two names collide, its message says which file to change. Regenerate.
 5. Commit the snapshot and the generated files together as
    `chore: refresh the paraminfo snapshot and regenerate` (the message `Snapshot refresh` uses), and

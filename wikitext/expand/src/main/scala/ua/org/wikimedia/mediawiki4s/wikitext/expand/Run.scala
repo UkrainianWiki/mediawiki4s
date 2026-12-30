@@ -15,17 +15,21 @@ import Run.Facts
   *
   * @param page
   *   the page that is expanded, by which `{{/x}}` and `{{PAGENAME}}` go in its templates too
+  * @param text
+  *   the text of that page
   */
 private[expand] final class Run(
     val site: ExpansionSite,
     val page: Title,
     val titles: Titles,
     val pages: Templates,
+    val messages: Messages,
     val limits: Limits,
     at: Instant,
     val state: Option[PageState],
     val scripting: Scripting,
-    val purpose: Purpose
+    val purpose: Purpose,
+    text: String
 ):
   private val notices = Notices(site.messages)
   val marks: Marks = Marks(
@@ -56,6 +60,14 @@ private[expand] final class Run(
     if rules.code == site.general.lang then
       Numbers(rules, notices.own("formatnum-nan"), word("formatnum-nan", rules.notANumber))
     else Numbers(rules, Some(rules.notANumber), rules.notANumber)
+
+  /** The bytes of the page's revision, or of its text, which MediaWiki knows of one that is saved
+    * or made into HTML.
+    */
+  lazy val size: Long = state match
+    case Some(PageState.Saved(_, size, _)) => size.getOrElse(Escaping.bytes(text))
+    case _                                 =>
+      if purpose == Purpose.Html then Escaping.bytes(text) else 0L
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)
@@ -97,10 +109,14 @@ private[expand] final class Run(
   private var lacking = Set.empty[String]
   // scalafix:on DisableSyntax.var
 
+  /** What a text gets for the `<nowiki>` `tag` when its mark is taken out. */
+  def nowiki(tag: Tag): String = tags.nowiki(tag).getOrElse(marks.source(tag))
+
   /** Expands the page; `reader` is told of its tags. */
   def expansion(document: Document, reader: TagsOfPage): Expansion =
     tags = reader
     call = Span(0, document.source.length)
+    if purpose != Purpose.Saving then messages.ask(Messages.namedIn(document))
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
     tags.ended()
@@ -135,7 +151,10 @@ private[expand] final class Run(
     else
       pages.known(title) match
         case Some(isThere) => found(title, isThere)
-        case None          => (isOfPage(title) || mayAsk()) && found(title, pages.ask(title))
+        case None          =>
+          // MediaWiki knows then whether there is one; the size, which may be 0, does not tell it
+          val isKnown = isOfPage(title) || pages.isRead(title)
+          (isKnown || mayAsk()) && found(title, pages.ask(title))
 
   /** Whether `title` is a page, a question that is counted elsewhere. */
   def isPage(title: Title): Boolean =
@@ -157,7 +176,7 @@ private[expand] final class Run(
     if Languages.hasVariants(site.general.lang) then note(Kind.Variants(title))
 
   /** Whether `title` is the page itself, which the wiki knows without a question. */
-  private def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
+  def isOfPage(title: Title): Boolean = titles.pageTitle(title) == titles.pageTitle(page)
 
   /** Counts a question of `#ifexist` or of a module, and tells whether it may be asked. */
   def mayAsk(): Boolean =
@@ -253,7 +272,7 @@ private[expand] final class Run(
   /** The notice `key`, in English when the wiki's own is not known. */
   def notice(key: String, values: String*): String =
     if !notices.isKnown(key) then note(Kind.MessageNotKnown(key))
-    notices.text(key, values*)
+    filled(notices.text(key), values)
 
   /** The message `key` of an extension as wikitext, which may have calls in it. That the wiki's own
     * is not known is told once.
@@ -263,7 +282,24 @@ private[expand] final class Run(
     if own.isEmpty && !lacking(key) then
       lacking += key
       note(Kind.MessageNotKnown(key))
-    Notices.filled(own.getOrElse(Run.OfTags(key)), values*)
+    filled(own.getOrElse(Run.OfTags(key)), values)
+
+  /** `text` with `values` in it; with too many characters the call is given up, or beside a call
+    * the values are left out.
+    */
+  private def filled(text: String, values: Seq[String]): String =
+    val message = MessageText(text)
+    val all = values.toVector
+    if message.length(all) <= limits.mostText then message.filled(all)
+    else if isInCall then throw Unsupported.TooLong
+    else
+      note(Unsupported.TooLong.kind)
+      text
+
+  /** The message that the page calls `name`; it must be known whether there is one. */
+  def messageOf(name: String): MessageAnswer =
+    val key = Messages.keyOf(name)
+    messages(key).getOrElse(throw Unsupported(Kind.MessageNotKnown(key)))
 
   /** Whether `key` is a message of an extension, for [[message]]. */
   def isOfExtension(key: String): Boolean = Run.OfTags.contains(key)
@@ -303,7 +339,7 @@ private[expand] final class Run(
     */
   def holdBeside(length: Long): Unit =
     val held = facts.besidePage + length
-    if held > limits.mostText then throw Unsupported.TooLong
+    if held + messages.held > limits.mostText then throw Unsupported.TooLong
     facts = facts.copy(besidePage = held)
 
   /** Whether what is read now stands in a call, which can be left as it is written. */
@@ -314,6 +350,9 @@ private[expand] final class Run(
     val bytes = withText(templateBytes + before.length, text)
     bytes.foreach(templateBytes = _)
     bytes.isDefined
+
+  /** How many bytes calls may still put in. */
+  def roomForTemplate: Long = limits.includeBytes - templateBytes
 
   /** Whether parameters may put in `text` too. */
   def takesArgument(text: String): Boolean =
@@ -356,7 +395,7 @@ private[expand] object Run:
   /** The English messages of the extensions whose tags are read or whose modules are here. */
   private val OfTags =
     CiteMessages.English ++ StyleMessages.English ++ ItemMessages.English ++ MapMessages.English ++
-      CoordinateMessages.English ++ IndicatorMessages.English
+      CoordinateMessages.English ++ IndicatorMessages.English ++ ImageMapMessages.English
 
   /** The names that are kept: no page's is longer, and so many are enough for any page. */
   private val LongestKept = 255

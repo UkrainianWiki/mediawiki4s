@@ -60,9 +60,10 @@ object ActivityStepView:
   * [[RunActivity$ RunActivity]]) and, when it failed, why and what was at fault, `wiki` or `other`
   * as in `report.json`. `listed` is there once its lists are read, which is told only of a count
   * with the edit history files, and `figures` once it is counted, with the `marks` beside it, as
-  * the report has them. `steps` are there while it is being counted, and `waitsFor` is the id of
-  * the activity that has to be done before one that waits, when it is known. `history` is there
-  * while one whose lists are read waits for the edit history files.
+  * the report has them; they stay when the count ends without a report. `steps` are there while it
+  * is being counted, and `waitsFor` is the id of the activity that has to be done before one that
+  * waits, when it is known. `history` is there while one whose lists are read waits for the edit
+  * history files.
   */
 final case class RunActivity(
     id: String,

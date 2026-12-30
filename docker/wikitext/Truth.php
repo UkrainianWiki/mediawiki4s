@@ -28,6 +28,9 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//            With "messages" in a line (`expand`, `html`) the wiki has these texts of its interface,
+//            {"key": "text"}; one that is null it lacks, as our source is to tell. "models" has the
+//            content models of pages that have another than their titles tell, {"title": "json"}
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -43,6 +46,10 @@
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
+//   official  {"id","expanded","html"}: a case of parser-features/official.py on the wiki SITE,
+//            whose pages are saved too; "html", the page's HTML, only for a case that has it
+//   official-pages  saves the pages of that wiki, from the number 1 on, and says nothing
+//   official-site  the line of expand-site for that wiki, with its name as "site"
 //   languages  {"id","code","given"}: what each of the "calls" of {"id","calls","pages"} gives in the
 //            language of each code that MediaWiki knows, on a text of the interface in it; `$code` in a
 //            call is that code; "codes" in a line names the only ones to ask. "numerals":false in a line writes no digits but 0 to 9
@@ -109,7 +116,8 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
-    // The pages of the namespace MediaWiki that the case has, by their names there.
+    // Texts of the interface that the case has, of its own or as pages of the namespace MediaWiki, by the
+    // names of these pages.
     private $messages = [];
 
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
@@ -244,6 +252,11 @@ class Truth extends Maintenance {
         'kartographer-coord-lat-pos-lon-neg', 'kartographer-coord-lat-neg-lon-pos',
         'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
     ];
+    private const OF_IMAGE_MAPS = [
+        'imagemap_no_image', 'imagemap_invalid_image', 'imagemap_no_link', 'imagemap_invalid_title',
+        'imagemap_missing_coord', 'imagemap_unrecognised_shape', 'imagemap_invalid_coord',
+        'imagemap_invalid_desc', 'imagemap_desc_types', 'imagemap_poly_odd',
+    ];
 
     // How many coordinates of a page are written out.
     private const COORDINATES = 10;
@@ -291,6 +304,14 @@ class Truth extends Maintenance {
             'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
+        } elseif ($mode === 'official') {
+            $this->prepare($mode);
+            $this->read($mode);
+        } elseif ($mode === 'official-pages') {
+            $this->savePages();
+        } elseif ($mode === 'official-site') {
+            $this->write($this->json(['site' => getenv('SITE')]
+                + $this->expandSite($this->officialSite()['messages'] ?? [])));
         } elseif ($mode === 'languages') {
             $this->prepare($mode);
             $this->inLanguages();
@@ -430,6 +451,14 @@ class Truth extends Maintenance {
                 $given = $this->boxes($case);
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'official') {
+                $answer = ['id' => $case['id'], 'expanded' => $this->expanded($case)['expanded']];
+                if (isset($case['html'])) {
+                    $answer['html'] = $this->withoutReport($this->html($case)['html']);
+                }
+                $this->write($this->json($answer));
                 continue;
             }
             if ($mode === 'expand') {
@@ -720,6 +749,10 @@ class Truth extends Maintenance {
         return $pairs;
     }
 
+    private function hasImageMaps() {
+        return ExtensionRegistry::getInstance()->isLoaded('ImageMap');
+    }
+
     private function hasCoordinates() {
         return ExtensionRegistry::getInstance()->isLoaded('GeoData');
     }
@@ -903,6 +936,29 @@ class Truth extends Maintenance {
         return $pages;
     }
 
+    // The wiki SITE of the official tests.
+    private function officialSite() {
+        $sites = json_decode(file_get_contents('/tmp/official/site.json'), true);
+        $site = $sites[getenv('SITE')];
+        return $site + (isset($site['like']) ? $sites[$site['like']] : []);
+    }
+
+    // Saves the pages of the site as the first ones of its database.
+    private function savePages() {
+        $database = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+        $database->newDeleteQueryBuilder()->deleteFrom('page')->where('*')->execute();
+        $database->query("DELETE FROM sqlite_sequence WHERE name = 'page'");
+        $pages = [];
+        foreach ($this->officialSite()['pages'] as $title => $text) {
+            $pages[] = ['title' => $title, 'text' => $text];
+        }
+        foreach ($this->saved($pages) as $n => $page) {
+            if ($page['pageid'] !== $n + 1) {
+                throw new Exception("{$page['title']} has the number {$page['pageid']}");
+            }
+        }
+    }
+
     // Asks the API as over HTTP, with its form of errors.
     private function answered($query) {
         parse_str($query, $params);
@@ -937,6 +993,7 @@ class Truth extends Maintenance {
 
     // Makes the pages of the case those of the wiki, and gives its title and the options.
     private function wikiOf($case) {
+        $this->haveMessages($case['messages'] ?? []);
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
@@ -944,7 +1001,6 @@ class Truth extends Maintenance {
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
         $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
-        $this->messages = [];
         foreach ($case['pages'] as $name => $text) {
             if (str_starts_with($name, 'Data:')) {
                 // A table, for which JsonConfig would ask another wiki.
@@ -959,7 +1015,8 @@ class Truth extends Maintenance {
             if ($title->getNamespace() === NS_MEDIAWIKI) {
                 $this->messages[$title->getDBkey()] = $text;
             }
-            $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
+            $model = $case['models'][$name]
+                ?? $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
             $content = ContentHandler::makeContent($text, $title, $model);
             $record->setContent(SlotRecord::MAIN, $content);
@@ -982,6 +1039,18 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Gives the wiki the messages of the case, and forgets those of the case before.
+    private function haveMessages($messages) {
+        $isOther = $messages || $this->messages;
+        $this->messages = [];
+        foreach ($messages as $key => $text) {
+            $this->messages[mb_strtoupper(mb_substr($key, 0, 1)) . mb_substr($key, 1)] = $text;
+        }
+        if ($isOther) {
+            MediaWikiServices::getInstance()->getMessageCache()->clear();
+        }
     }
 
     // Makes the files of the case those of the wiki, which looks for a file in this store first.
@@ -1043,9 +1112,9 @@ class Truth extends Maintenance {
             'page_touched' => self::TIME] + $row);
     }
 
-    private function expandSite() {
+    private function expandSite($more = []) {
         $parts = ['general', 'namespaces', 'namespacealiases', 'interwikimap', 'functionhooks',
-            'variables', 'protocols', 'magicwords', 'specialpagealiases'];
+            'variables', 'protocols', 'magicwords', 'doubleunderscores', 'specialpagealiases'];
         $api = new ApiMain(new FauxRequest([
             'action' => 'query', 'meta' => 'siteinfo', 'siprop' => implode('|', $parts),
         ]));
@@ -1058,7 +1127,8 @@ class Truth extends Maintenance {
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],
-            $this->hasCoordinates() ? self::OF_COORDINATES : []);
+            $this->hasCoordinates() ? self::OF_COORDINATES : [],
+            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [], $more);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }
