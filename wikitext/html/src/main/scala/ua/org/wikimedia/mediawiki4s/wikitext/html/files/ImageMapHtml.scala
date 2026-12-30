@@ -8,7 +8,7 @@ import java.util.regex.Pattern
 import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute as Written, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Attribute, Element, PlainTree}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Php, PhpNumber, Titles, Urls}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Codes, Php, PhpNumber, Titles, Urls}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.Passage
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.ImageMap.{Area, Areas, Shape, Target}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.ImageMapHtml.*
@@ -34,7 +34,9 @@ final private[html] class ImageMapHtml(
     pictures
       .html(map.file, if hasNone then options else s"$options|none")
       .map: written =>
-        val tree = PlainTree.of(unmarked(holders.asTags(written)))
+        // What stands behind a mark may be another image map, whose links wait in their own way.
+        val whole = holders.openedAsTags(unmarked(holders.asTags(written)))
+        val tree = PlainTree.of(Codes.normal(whole))
         val shown = pictureIn(tree).flatMap(picture => scaleOf(map.file, picture).map(picture -> _))
         (shown, map.areas) match
           case (None, _)                              => error(read(map.noPicture))
@@ -174,7 +176,7 @@ private[html] object ImageMapHtml:
 
   // `(int)`, which keeps the last 64 bits of what is larger.
   private def whole(number: Double): Long =
-    if number.isNaN || number.isInfinite then 0 else BigDecimal(number).toBigInt.longValue
+    if number.isNaN || number.isInfinite then 0 else BigDecimal.exact(number).toBigInt.longValue
 
   private val NameLength = 16
 
@@ -182,5 +184,7 @@ private[html] object ImageMapHtml:
   private def nameOf(parts: Vector[Vector[Attribute]]): String =
     val written = parts.map: part =>
       s"<$OfPart${HtmlAttributes.written(part.map(one => Written(one.name, one.value)))}>\n"
-    val hash = MessageDigest.getInstance("MD5").digest(written.mkString.getBytes(UTF_8))
+    // MediaWiki writes this character as a code only when the page is ready.
+    val text = written.mkString.replace("&#x338;", "\u0338")
+    val hash = MessageDigest.getInstance("MD5").digest(text.getBytes(UTF_8))
     s"ImageMap_${HexFormat.of.formatHex(hash).take(NameLength)}"

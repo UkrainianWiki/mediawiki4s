@@ -92,12 +92,15 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading in the caption of a gallery** (`Example.jpg|== a ==`) is told once in the title of its picture. MediaWiki tells it twice there, by the words of its link to edit the
   section. Of 12,000 random pages of galleries four differ, all by this.
 - **A tag in an attribute that `{{#tag:gallery}}` gives** (`caption=<ref>a</ref>`) is read a second time, so such a footnote counts twice.
+- **A width over 1,000,000,000** (`[[File:A.jpg|99999999999999999999px]]`, in a caption of `<imagemap>` too) is taken as so many. MediaWiki counts in 64 bits: it writes such a width as it is, and past them
+  `width="-9223372036854775808"`, of which an image map says that it has no picture. A height past them (`50x99999999999999999999px`) costs the picture its address for finer screens there.
 - **A gallery whose `widths` no whole number of 64 bits holds** has the address for finer screens, which MediaWiki leaves out.
 
 ## Image maps (`<imagemap>`)
 
-- **They are as ImageMap of MediaWiki 1.47 makes them**: the picture is made as any other (`Pictures`), its HTML is read into a tree and written again with what the extension adds. 298 saved cases and
-  3,000 random pages are the same to the byte.
+- **They are as ImageMap of MediaWiki 1.47 makes them**: the picture is made as any other (`Pictures`), its HTML is read into a tree and written again with what the extension adds. 341 of
+  343 saved cases are the same to the byte (the other two are the width below), and so was the HTML of 3,000 random pages. These are made of image maps with pictures of five files and nine sets of
+  options, ten links in six shapes, eight wrong lines, footnotes, galleries, and maps in the captions of maps up to three deep; they have no Lua, no long pages and no numbers out of the ordinary.
 - **The first thing that is wrong ends the tag**, and its message stands there alone. The links and the footnotes of the picture's caption still count for the page, those of the parts do not.
 - **A file that the source does not know about** leaves the tag as it is written, with the problem `NoFile`. One that is missing, or that has no size, has MediaWiki's message.
 - **What a script does** (`ext.imagemap`: a map that follows a picture whose size the reader's window changes) is not in `Rendered`. The classes that it looks for are there.

@@ -103,6 +103,11 @@ final private[html] class LinkHolders(
           val link = held(found.group(1).toInt)
           Matcher.quoteReplacement(s"<a $Number=\"${found.group(1)}\">${link.inside}</a>")
 
+  /** `html` with the opening tags that wait in it as tags too, those of an image map in another. */
+  def openedAsTags(html: String): String =
+    if !html.contains(Opened) then html
+    else Opening.matcher(html).replaceAll(s"<a $Number=\"$$1\">")
+
   /** `html` with the links that [[asTags]] has made waiting again, but for their words. */
   def asComments(html: String): String =
     if !html.contains(Number) then html

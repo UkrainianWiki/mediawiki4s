@@ -212,8 +212,29 @@ object RandomPages:
   /** Pages of which most pieces are image maps and what stands in them. */
   def imageMaps(seed: Long, count: Int): Vector[PageCase] =
     val ofMaps = Vector.fill(4)(OfImageMaps).flatten
-    pages(seed, count, WithFootnotes, Pieces ++ ofMaps ++ OfFootnotes ++ OfPictures)
+    val templates = WithFootnotes + (Nested -> NestedMap)
+    pages(seed, count, templates, Pieces ++ ofMaps ++ OfFootnotes ++ OfPictures)
       .map(_.copy(files = Files))
+
+  private val Nested = "Шаблон:Map"
+  private val NestedMap =
+    "{{#tag:imagemap|Файл:Small.jpg{{!}}{{{2|thumb}}}{{!}}{{{1|a}}}\nrect 1 1 20 20 [[Є]]}}"
+
+  /** Maps with others in their captions. */
+  private val OfNestedMaps = Vector(
+    "{{Map|[[Є]] a}}",
+    "{{Map|{{Map|[[Є]]}} b}}",
+    "{{Map|{{Map|[[Немає|b]] [[Є]]|50px}} c}}",
+    "{{Map|{{Map|{{Map|[[de:a|b]] a}}<ref>[[Є]]</ref>}}|frame}}",
+    "{{Map|<div><b>a</div>[[Файл:Tall.png|thumb|[[Є]]]]b}}",
+    "{{Map|<i>a {{Map|[[Є|''b]]}} c}}",
+    "{{Map|&#128; &#xD; &#65 &copy &copy; {{Map}}|50px}}",
+    "{{Map|",
+    "{{Map|{{Map|",
+    "|50px}}",
+    "}}",
+    "}}"
+  )
 
   private val OfImageMaps: Vector[String] =
     val firsts =
@@ -263,7 +284,9 @@ object RandomPages:
     val whole = several
       .zip(Iterator.continually(firsts).flatten)
       .map((links, first) => s"<imagemap>$first$links</imagemap>")
-    whole ++ whole ++ good.take(shapes.size * 2) ++ firsts ++
+    whole ++ whole ++ Vector.fill(6)(OfNestedMaps).flatten ++ good.take(
+      shapes.size * 2
+    ) ++ firsts ++
       Vector.fill(6)(Vector("<imagemap>", "</imagemap>")).flatten ++
       Vector("<imagemap/>", "{{#tag:imagemap|", "}}", "{{#tag:imagemap|{{{1}}}}}")
 

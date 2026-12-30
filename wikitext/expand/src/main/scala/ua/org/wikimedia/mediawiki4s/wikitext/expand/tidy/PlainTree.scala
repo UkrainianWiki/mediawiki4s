@@ -80,7 +80,12 @@ private[wikitext] object PlainTree:
 
   def closing(name: String): String = s"</$name>"
 
-  private val InAttribute = Escaping.Replacements("&" -> "&amp;", "<" -> "&lt;", "\"" -> "&quot;")
+  private val InAttribute = Escaping.Replacements(
+    "&" -> "&amp;",
+    "<" -> "&lt;",
+    "\"" -> "&quot;",
+    "\u0338" -> "&#x338;"
+  )
   private val InText = Escaping.Replacements("&" -> "&amp;", "<" -> "&lt;", "\u0338" -> "&#x338;")
 
   private def escaped(text: String): String = InText.in(CharacterReferences.decoded(text))
