@@ -51,7 +51,8 @@ object TimePrecision:
   val Day: Int = 11
 
 /** Claims that are not statements as Wikibase sends them: `property` is the key under which they
-  * stand, empty when the claims as a whole are not an object.
+  * stand (for an unreadable qualifier, the property of its claim, the qualifier's named in
+  * `reason`), empty when the claims as a whole are not an object.
   */
 final case class StatementsError(property: String, reason: String)
 
@@ -130,6 +131,10 @@ object Statements:
       qualifiers <- fields
         .get("qualifiers")
         .fold(Right(Map.empty))(byProperty(_, "qualifiers", snak))
+        .left
+        .map { case Failure(qualifier, reason) =>
+          failed(if qualifier.isEmpty then reason else s"qualifier $qualifier: $reason")
+        }
     yield Statement(property, value, rank, qualifiers)
 
   private def rankOf(name: String): Option[Rank] = name match
