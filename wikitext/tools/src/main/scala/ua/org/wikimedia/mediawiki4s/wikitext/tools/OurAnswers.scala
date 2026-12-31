@@ -3,12 +3,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext.tools
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, MarkupWords, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{SavedWikidata, Wikidata}
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, WikiSyntax, Wikitext}
 
 /** What our modules give for the cases of `parser-features/`, on the wiki of `answers`, the
   * container that MediaWiki answered from. Its files are where that wiki has them.
@@ -54,33 +54,17 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
     answer
 
   /** Our answer to `line`, a probe of the short table: its page whole, as `text` or `html`, with
-    * the problems that we tell, and of an `edit` the text after the change of the first call of the
-    * template `call`. One that throws has `failed`.
+    * the problems that we tell. One that throws has `failed`.
     */
   def ofProbe(line: ujson.Value): ujson.Obj =
     val answer = ujson.Obj("id" -> line("id"))
     try
-      line("as").str match
-        case "edit" => answer("text") = edited(document(line), line)
-        case as     =>
-          val (given_, problems) = answered(PageCase.of(line), as, wiki.site)
-          answer(as) = given_(as)
-          answer("problems") = ujson.Arr.from(problems.map(OurAnswers.told).distinct)
+      val as = line("as").str
+      val (given_, problems) = answered(PageCase.of(line), as, wiki.site)
+      answer(as) = given_(as)
+      answer("problems") = ujson.Arr.from(problems.map(OurAnswers.told).distinct)
     catch case NonFatal(thrown) => answer("failed") = thrown.toString
     answer
-
-  private def document(line: ujson.Value): Document =
-    Wikitext.parse(line("text").str, wiki.site.syntax)
-
-  private def edited(page: Document, line: ujson.Value): String =
-    val name = line("call").str
-    val call = page
-      .templates(name)
-      .headOption
-      .getOrElse(throw IllegalArgumentException(s"the page has no call of $name"))
-    val set = line.obj.get("set").toVector.flatMap(_.obj).map((name, to) => call.set(name, to.str))
-    val removed = line.obj.get("remove").toVector.flatMap(_.arr).map(name => call.remove(name.str))
-    page.edited(set ++ removed)
 
   /** The wiki's own messages: the pages of the namespace MediaWiki that the case has. */
   private def messagesOf(page: PageCase): Map[String, String] =

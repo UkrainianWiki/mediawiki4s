@@ -34,9 +34,14 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `official/lua-cuts.tsv`, `official/left-out.tsv`, `official/not-run.tsv` | lines of Lua's files that are cut and why; tests that MediaWiki does not pass and why; files of tests that nobody is asked and why | hand |
 | `official/siteinfo.jsonl`, `results/official-mediawiki.tsv` | what MediaWiki's wikis tell of themselves, and which tests it passes | `official.py judged` |
 | `results/official-{name}-{version}.tsv`, `results/official-mediawiki4s.tsv` | what became of each official test, without its text | `run.py --official`, `official.py ours` |
-| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `ol li`; `b` is `<strong>` too, and `i` `<em>`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
+| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `ol li`; `b` is `<strong>` too, and `i` `<em>`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
 | `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours-probes.jsonl` | those of mediawiki4s | `wikitextTools` |
+| `cases/runs.jsonl` | small pages for what a program does with a parser: changing and reading a call, trees, tables, lists | hand |
+| `answers/runs-1.47.jsonl` | what MediaWiki 1.47 tells of them, by which their right answers are checked | `runs.py judge` |
+| `answers/ours-runs.jsonl` | the answers of mediawiki4s | `wikitextTools` |
+| `programs/{parser}/` | the program that asks another parser; [the rules](programs/README.md) | hand |
+| `results/runs-{parser}-{version}.tsv` | what became of each page in it | `run.py {parser} --runs all` |
 | `parsers/said.json` | what the documentation of MediaWiki's two parsers and of mediawiki4s says, for the rows that nobody ran | hand |
 | `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
@@ -66,7 +71,7 @@ scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languag
 python3 -I -c 'import json, sys
 for line in open(sys.argv[1]):
     case = json.loads(line)
-    if case["language"] == sys.argv[2] and "expect" not in case: print(line, end="")' parser-features/cases/probes.jsonl {language} > {in.jsonl}
+    if case["language"] == sys.argv[2]: print(line, end="")' parser-features/cases/probes.jsonl {language} > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed; with "--ask new" only what its last run was not asked

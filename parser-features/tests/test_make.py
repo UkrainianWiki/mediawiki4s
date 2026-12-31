@@ -266,9 +266,7 @@ class ByParsoid(unittest.TestCase):
 class Probes(unittest.TestCase):
     CASES = [
         {"id": "probe/a-1", "as": "html", "language": "uk", "text": "'''a'''", "elements": ["b"]},
-        {"id": "probe/b-1", "as": "text", "language": "uk", "text": "{{a}}"},
-        {"id": "probe/edit-1", "as": "edit", "language": "uk", "text": "{{a|1}}",
-         "expect": "{{a|2}}"}]
+        {"id": "probe/b-1", "as": "text", "language": "uk", "text": "{{a}}"}]
     ANSWERS = [
         {**CASES[0], "classic": "<p><b>a</b></p>", "parsoid": "<p><b>a</b></p>"},
         {**CASES[1], "expanded": "b", "classic": "<p>b</p>", "parsoid": "<p>b</p>"}]
@@ -281,10 +279,10 @@ class Probes(unittest.TestCase):
         make.check_probes(self.CASES, self.ANSWERS)
 
     def test_answers_of_other_probes(self):
-        self.refused("probe/a-1", [{**self.CASES[0], "text": "'''b'''"}, *self.CASES[1:]],
+        self.refused("probe/a-1", [{**self.CASES[0], "text": "'''b'''"}, self.CASES[1]],
                      self.ANSWERS)
         self.refused("probe/b-1", self.CASES, self.ANSWERS[:1])
-        self.refused("probe/b-1", [self.CASES[0], self.CASES[2]], self.ANSWERS)
+        self.refused("probe/b-1", self.CASES[:1], self.ANSWERS)
 
     def test_a_probe_that_its_own_source_would_pass(self):
         text = {**self.CASES[1], "text": "b"}
@@ -295,8 +293,6 @@ class Probes(unittest.TestCase):
         # Its characters may have to be written as codes.
         less = {**html, "text": "a<b"}
         self.refused("probe/a-1", [less], [{**less, "classic": "<p>a&lt;b</p>", "parsoid": ""}])
-        edit = {**self.CASES[2], "expect": self.CASES[2]["text"]}
-        self.refused("probe/edit-1", [*self.CASES[:2], edit], self.ANSWERS)
 
     def test_a_probe_whose_elements_mediawiki_does_not_make(self):
         case = {**self.CASES[0], "elements": ["i"]}

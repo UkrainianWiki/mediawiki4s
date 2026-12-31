@@ -133,16 +133,7 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
       ujson.Str("день сонця; Вітаємо у місті Київ!; понеділок")
   }
 
-  it should "be the text after a value was set, added or removed" in {
-    def edited(change: (String, ujson.Value)) =
-      ours.ofProbe(probe("edit", " {{A|b=1|c=2}} ", "call" -> "A", change))("text").str
-    edited("set" -> ujson.Obj("b" -> "3")) shouldBe " {{A|b=3|c=2}} "
-    edited("set" -> ujson.Obj("d" -> "4")) shouldBe " {{A|b=1|c=2|d=4}} "
-    edited("remove" -> ujson.Arr("b")) shouldBe " {{A|c=2}} "
-  }
-
   it should "be why it failed" in {
-    ours.ofProbe(probe("edit", "a", "call" -> "A"))("failed").str should not be empty
     ours.ofProbe(probe("nothing", "a"))("failed").str should include("nothing")
   }
 

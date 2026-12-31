@@ -247,15 +247,6 @@ class Page(unittest.TestCase):
             answer = {"tree": [{"kind": "comment", "at": at}], "back": True}
             self.assertEqual(trees.state_of(one, answer, SITE), state, at)
 
-    def test_the_states_for_the_first_table(self):
-        found = trees.states_of(parser("A", lambda row, at: {
-            "calls": "same", "links": "same" if at == 1 else "other", "files": "cannot",
-            "tags": "adapter"}.get(row, "other")), self.SOME)
-        self.assertEqual({row: found.get(("element", row)) for row in (
-            "calls", "links", "files", "tags", "names")},
-            {"calls": "yes", "links": "partly", "files": "not told apart", "tags": None,
-             "names": "no"})
-
     def test_the_section_has_percentages_and_names_who_makes_trees_only(self):
         about = {"version": "1", "url": "https://example.org", "about": "of 2026",
                  "notes": ["A note."]}

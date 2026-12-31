@@ -3,10 +3,6 @@
 {"id":"probe/html-1","html":"<p><b>Приклад</b> має 5 років.\n</p>","problems":[]}
 {"id":"probe/html-2","html":"<p><b>Example</b> is 5 years old.\n</p>","problems":[]}
 {"id":"probe/html-3","html":"<p>The first paragraph has only words.\n</p><p>The second has a <b>bold</b> word in it.\n</p><p>The third is the last.\n</p>","problems":[]}
-{"id":"probe/edit-1","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 6\n}}\nПісля."}
-{"id":"probe/edit-2","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 5\n| місто = Київ\n}}\nПісля."}
-{"id":"probe/edit-3","text":"Перед.\n{{Картка\n| назва = Приклад\n}}\nПісля."}
-{"id":"probe/edit-same","text":"  ''а'' <!-- {{Картка|років=1}} -->\n\n\n{|class=x\n|-\n|а||{{інша|років=2}}\n|}\n{{ картка |років=6|  назва=[[Б|в]]<!-- так --> }}<ref name = a>{{ г|д }}</ref>\t\n<b>не закрито [[Файл:Example.png|thumb|е]] &nbsp;\n\n"}
 {"id":"probe/headings-1","html":"<div class=\"mw-heading mw-heading2\"><h2 id=\"Перший\"><span id=\".D0.9F.D0.B5.D1.80.D1.88.D0.B8.D0.B9\"></span>Перший</h2></div>\n<p>Перший абзац із <b>жирним</b> словом.\n</p><p>Другий абзац із <i>курсивом</i>.\n</p>\n<div class=\"mw-heading mw-heading3\"><h3 id=\"Другий\"><span id=\".D0.94.D1.80.D1.83.D0.B3.D0.B8.D0.B9\"></span>Другий</h3></div>\n<p>Третій.\n</p>","problems":[]}
 {"id":"probe/headings-2","html":"<div class=\"mw-heading mw-heading2\"><h2 id=\"First\">First</h2></div>\n<p>A paragraph with a <b>bold</b> word.\n</p><p>Another with <i>italics</i>.\n</p>\n<div class=\"mw-heading mw-heading3\"><h3 id=\"Second\">Second</h3></div>\n<p>The end.\n</p>","problems":[]}
 {"id":"probe/links-1","html":"<p>Див. <a href=\"/wiki/%D0%9A%D0%B8%D1%97%D0%B2\" title=\"Київ\">столицю</a> і <a href=\"/wiki/%D0%9B%D1%8C%D0%B2%D1%96%D0%B2\" title=\"Львів\">Львівський</a> край.\n</p>","problems":[]}
