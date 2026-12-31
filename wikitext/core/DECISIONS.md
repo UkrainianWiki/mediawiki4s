@@ -103,10 +103,15 @@ those under an item are in it.
 - **One piece:** a line does not end in a call, a comment, a link or an extension's tag, and no `:` of these ends a term, nor one in a tag of HTML, in an element that is still
   open, in bold text or in an address. MediaWiki has other text there by then.
 - **A mark too many** (`** a` alone) makes a list in an item without text.
-- **A category** is not there, with the blanks and ends of lines before it, so it ends no list, and a mark behind it at the beginning of a line counts.
+- **A category** is not there, with the blanks and ends of lines before it, so it ends no list, and a mark behind it at the beginning of a line counts. `*[[Category:B]]* a` is an item of the
+  second level. `<section>`, `<abschnitt>` and `<indicator>` show nothing where they stand, so marks behind them count too, but the end of the line before them stays.
+- **An item ends with the last character that the page shows**, so before the blanks and the categories behind it. When a text follows a category on its line (`* a`, then `[[Category:B]] c`),
+  MediaWiki puts it into the item: the item goes on to it, and the category is in the middle of `text`.
 - **A line that begins with a call** ends the list. The call may give more items, and nothing tells of it: read the lists of the expanded text of a page with such calls.
-- **`<gallery>`, `<poem>`, `<references />` and a `<pre>` over several lines** end a list behind their item, since their HTML has lines without marks. Of `<poem>` this follows from its
-  HTML and was not checked, as the wiki of the tests has no such tag.
+- **`<gallery>`, `<poem>`, `<references />` and a `<pre>` over several lines** end a list behind their item, since their HTML has lines without marks. A `<poem compact>` with one line does
+  not.
+- **In a `<poem>`** a line that begins with `:` and has something behind its colons is no item: the extension moves it to the right itself. Marks `*`, `#` and `;` make lists there. `ListReader`
+  has this rule for itself: a renderer rewrites the text of the poem, so it cannot use one that reads places.
 - **Lists in cells and in tags that hold wikitext** are given in the order of the text. The first line of a `<ref>` begins no list, since MediaWiki puts its text into a line.
 - **`ListItem.span`** begins at the item's own mark, the last one of its line, and has the lists under it. `content` has neither.
 
@@ -116,10 +121,12 @@ Known gaps:
 - `:{|` makes no list; the table is among the tables. MediaWiki puts it into a definition, and what stands under it goes there too.
 - A list in an argument of a call is found in the expanded text only, and the default of a parameter is not looked for.
 - The lines in a `<pre>` that stands in an item are not looked at. MediaWiki makes items of those with a mark.
-- A behaviour switch (`__NOTOC__* a`) and a link to another language before the mark hide it, since the wiki's words do not tell them from text.
+- A behaviour switch (`__NOTOC__* a`) and a link to another language hide a mark behind them, and such a link alone on a line ends a list, since the wiki's words do not tell them from text.
 - An empty `<references />` ends a list too.
 - In a term that holds a definition (`;: a` with `;; b` under it) MediaWiki's repair of the tags ends the outer term, and here `b` stands beside `a`.
-- `words` leaves out a mark at the beginning of a line inside a link.
+- `words` leaves out a mark at the beginning of a line inside a link or behind a category.
+- An address in a term goes on over `&lt;`, where MediaWiki ends it: in `; http://example.org/&lt;a:b : c` the first `:` ends the term there, and here the second does.
+- In `;; a : b` the list of the second mark begins before the item of the `:` that holds it, so their spans overlap.
 
 ### Parameters and rows as values (`Fields`)
 

@@ -4,8 +4,9 @@ Measured 2026-12-31 with MediaWiki 1.47 in the test container, Scala 3.9.0 and J
 
 ## Made-up cases
 
-- 186 pages with lists: the lists, items, terms and words are MediaWiki's in 173. The other 13 stand in `ListsAsMediaWikiSpec` with their reasons.
-- 3,000 random texts have the lists that our renderer makes, compared by the characters of each item. Left out are texts with `;:` and those with a `</div>` after a `<div>`, where the repair of the tags ends another item than the marks do.
+- 237 pages with lists, 22 of them with poems: the lists, items, terms and words are MediaWiki's in 214. The other 23 stand in `ListsAsMediaWikiSpec` with their reasons; 5 of them have the text of a poem that MediaWiki puts behind the list.
+- In all of them `text` and the places agree with the words: an item begins with its mark and ends with its last character that the page shows, never with a blank or a category, and a list goes from its first item to its last. Where an item has nothing but text, links and bold or italic text, its `text` without these marks is its words.
+- 3,000 random texts have the lists that our renderer makes, compared by the characters of each item. Their places are checked in the same way. Left out are texts with `;:` and those with a `</div>` after a `<div>`, where the repair of the tags ends another item than the marks do.
 - mwparserfromhell's 35 test cases of lists: 34 have MediaWiki's lists and items. In the other a term holds a definition (`;:#*`), a known gap. In 8 of the 34 other words stand for a template that the test wiki does not have.
 
 An item of `*` or `#` with nothing in it is left out of all these comparisons on both sides, since MediaWiki hides it.
@@ -24,12 +25,13 @@ The same 225 articles of nine wikis as for tables, with their templates expanded
 | French Wikipedia | 130 | 116 | 115 | 2,955 |
 | Japanese Wikipedia | 155 | 155 | 154 | 912 |
 | Polish Wikipedia | 88 | 88 | 88 | 1,138 |
-| Ukrainian Wikipedia | 112 | 112 | 111 | 673 |
-| **all** | **1,203** | **1,185 (98.5%)** | **1,108 (92%)** | 14,227 |
+| Ukrainian Wikipedia | 112 | 112 | 112 | 673 |
+| **all** | **1,203** | **1,185 (98.5%)** | **1,109 (92%)** | 14,227 |
 
 - **None is lost:** with those under items the parser has 1,411 lists. MediaWiki's HTML has 1,712, and the other 301 are as many as the texts write as `<ul>`, `<ol>` or `<dl>`, on each wiki.
 - **The 18 with other items or levels:** 17 have a list written as HTML in an item (14 of them one template of the French Wikipedia), and one stands in a footnote, which the HTML has in another place, so that the comparison did not find it.
-- **The 77 with other words:** 64 are of Wikivoyage, whose HTML has the numbers of the map's markers. The kinds seen among the others are links to other languages that the page hides, apostrophes beside bold text, a `</ref>` without a beginning and a table or list in HTML in an item.
+- **The 76 with other words:** 64 are of Wikivoyage, whose HTML has the numbers of the map's markers. Of the other 12, 5 have the name of a language behind a link, which the Arabic page hides; 4 stand beside or around tables and lists in HTML, whose words the two count apart (French and Japanese Wikipedia, 2 of Wiktionary); and 3 of the English Wikipedia have an apostrophe beside italic text, a `</ref>` without a beginning, and a link between `{{` and `}}`. An address was shown as a word where the label of its link is only a picture: that was a fault of `words`, in cells of tables too, and is mended.
+- **Texts and places:** no fault in the 14,227 items. The `text` could be compared with the words in 10,129 items, those with nothing but text, links and bold or italic text. The first comparison looked at words only, and so did not see that the last item before the categories of a page had them in its text, on 24 of 200 articles.
 
 ## Time
 
