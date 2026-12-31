@@ -156,7 +156,7 @@ private[cli] object PrepareText:
         case None                 => s"$asked: fetching again (attempt ${attempt.toString})"
     case Preparing.StatementsMade(file)  => s"statements kept in ${file.toString}"
     case Preparing.StatementsAside(file) =>
-      s"the statements of the same day from the other source are kept in ${file.toString}"
+      s"the statements of the same day that were kept until now are in ${file.toString}"
     case Preparing.StatementsNewer(file, newest) =>
       s"the other commands take the newer statements of ${Kept.stamp(newest)}; to have them take " +
         s"these, give each: --statements ${Shell.quoted(file.toString)}"

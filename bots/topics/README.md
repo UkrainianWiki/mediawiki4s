@@ -139,8 +139,8 @@ and whether the dump was cut short. Statements of a cut dump are never taken as 
 
 The other commands take the statements of the newest day, whatever their source. When there are newer
 ones than those just made, `prepare` says so and gives the `--statements` option that takes these.
-One file is kept for a day. When both sources have the same day, the one that was there is kept as
-`statements-{wiki}-{yyyyMMdd}.service.tsv.gz` or `….dump.tsv.gz`, which `--statements` takes. One that
+One file is kept for a day. When both sources have the same day, or a cut dump gives a set that the
+kept file lacks, the one that was there is kept as `statements-{wiki}-{yyyyMMdd}.service.tsv.gz` or `….dump.tsv.gz`, which `--statements` takes. One that
 was put aside before is never written over: the next is `….service-2.tsv.gz`.
 
 #### From the replicas
@@ -525,8 +525,10 @@ the dumps' site instead, it makes that graph again from checked files.
   Wikidata of its time.
 - The query service leaves out the items that are scholarly articles, a dump has them: 39 with a page on
   ukwiki.
-- P361 (part of) is taken only when a rule names it, and only of the items with a page on the wiki
-  and of the topics of its categories, so a rule cannot follow it from whole to whole beyond them.
+- P361 (part of) is taken only when a rule or a topic's file names it, and only of the items with a
+  page on the wiki and of the topics of its categories, so a rule cannot follow it from whole to
+  whole beyond them. Statements that have it of the pages alone, made before a rule named it, give no
+  note: run `prepare` again.
 - Without `--folder`, `prepare` always takes a run too: statements alone cannot be fetched.
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.

@@ -46,4 +46,4 @@ So one edit of a general class can make hundreds of articles certain that were u
 
 With the graph of the run, read from local files, `prepare` took 138 seconds and 3 GB of memory on two threads, while the computer had much other work. The seven sets were 8 million statements.
 
-P361 is taken when a rule names it: 134,281 statements of the wiki's pages and 25,784 of the topics of its categories, 141,058 together. The 6,777 that only the second set has are a quarter of what a rule about the categories' main topics asks for.
+P361 is taken when a rule or a topic's file names it: 134,281 statements of the wiki's pages and 25,784 of the topics of its categories, 141,058 together. The 6,777 that only the second set has are a quarter of those of the topics: a rule about the categories' topics would miss them.
