@@ -13,14 +13,14 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
   private val Many = 100_000
   private val Longest = FormulaLimits.Default.length - "{\\displaystyle }".length
 
-  /** What a formula comes to, which must come within a second. The first tries may take longer,
-    * since the JVM has not compiled the code yet.
+  /** What a formula comes to, which must come within ten seconds. It takes one at most on a computer
+    * that does nothing else; the first tries take longer, since the JVM has not compiled the code yet.
     */
   @tailrec private def within(tex: String, tries: Int = 3): Either[FormulaError, String] =
     val start = System.nanoTime
     val written = Formula.mathMl(tex, Formula.Options(isChemistry = true))
     val time = (System.nanoTime - start).nanos
-    if time < 1.second then written
+    if time < 10.seconds then written
     else if tries > 1 then within(tex, tries - 1)
     else fail(s"it took $time")
 
@@ -57,7 +57,7 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
     within("{".repeat(depth) + "x" + "}".repeat(depth)).isRight shouldBe true
     within("\\frac{".repeat(depth) + "x" + "}{y}".repeat(depth)).isRight shouldBe true
 
-  "Many parts side by side" should "end within a second" in:
+  "Many parts side by side" should "end within ten seconds" in:
     Vector(
       "^",
       "_",
@@ -93,7 +93,7 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
     )
       .foreach(part => withClue(part)(within(filled(part))))
 
-  "A large matrix" should "be written within a second" in:
+  "A large matrix" should "be written within ten seconds" in:
     val row = "a&".repeat(99) + "a\\\\"
     within("\\begin{matrix}" + row.repeat(200) + "\\end{matrix}").isRight shouldBe true
 

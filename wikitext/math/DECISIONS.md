@@ -10,6 +10,7 @@ MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser).
   length has `width=""`, a colour called `0` is none. A page then looks as it does on a wiki.
 - **The class of `<math>`** is that of the wiki's mode: `Mode.MathJax`, as on Wikimedia's wikis, or `Mode.Native`, as MediaWiki comes, with one class more.
 - `Formula.tex` gives the TeX with each argument in braces, which the attribute `forcemathmode="source"` shows.
+- **Compared with articles:** [the note](../../docs/research/2026-12-31-wikitext-math.md).
 
 ## What is refused
 

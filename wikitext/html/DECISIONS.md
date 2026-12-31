@@ -7,7 +7,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<poem>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<poem>`, `<chem>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -107,7 +107,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **What a script does** (`ext.imagemap`: a map that follows a picture whose size the reader's window changes) is not in `Rendered`. The classes that it looks for are there.
 - **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
 - **The list of pictures that are not shown** is not read, as for other pictures.
-- **A tag in the caption that is not supported** (`<math>`) is shown as it is written, where MediaWiki has what the extension makes.
+- **A tag in the caption that is not supported** (`<poem>`) is shown as it is written, where MediaWiki has what the extension makes.
 
 ## Timelines (`<timeline>`)
 
@@ -117,6 +117,22 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **Of the file with the links** only `<area>` with the attributes that EasyTimeline allows gets into a page, and an address only when it begins with `/` or a protocol of the wiki. Its XML is read without definitions of its own. A file that does not read is told as `TimelineNotDrawn`, where the wiki has a message.
 - **A text over 200,000 bytes, or with another tag in it** (only `{{#tag:timeline|…}}` can have one), has no picture that could be found, and is told so.
 - **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
+
+## Formulas (`<math>`)
+
+What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matter.
+
+- **A formula is put into the page when all else is done**, as in MediaWiki, so that nothing changes it. Until then a mark with digits of this page alone stands for it.
+- **In the name of a heading** (its anchor, and the title of its link for editing) a formula is its signs, as Parsoid has it. MediaWiki 1.47 leaves its own mark there (`id="…UNIQ--postMath-00000027-QINU…"`),
+  whose number counts what the page had before, so no link could lead to it for long.
+- **In an attribute** (`title="<math>x</math>"`) a formula is left out. MediaWiki leaves two characters of its mark.
+- **In an indicator** a formula is shown, where MediaWiki leaves its mark.
+- **An error is no problem of the page:** the notice that MediaWiki shows is there in the wiki's words. A tag within a formula, which only `{{#tag:math|…}}` can have, is an error too, and the notice leaves it out.
+- **Chemistry** (`<chem>`, `<ce>`, and `\ce` in `<math chem>`) is shown as it is written, with the problem `NoTag(chem)`, or `NoTag(ce)` for `<ce>`. A formula past the limits of the module is too, with `OverLimit(formula-…)`.
+- **`qid`**, by which a wiki makes links of the signs, gives the formula without them and the problem `NoFormulaLinks`.
+- **The mode** (`PageRules.formulas`) is that of Wikimedia's wikis, and `siteinfo` does not tell it. An unknown word in `forcemathmode` stands for the wiki's mode.
+- **The text of the formulas** counts with the other texts beside a page (`Limits.mostText`).
+- **The categories** of pages with errors are not told, like the other ones for the wiki's own work.
 
 ## Switches
 
@@ -220,7 +236,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **`keeping` refuses what is not left out**, with an error; `leftOut` shows the list.
 - **Gaps:** a list of letters or Roman numerals has numbers, a soft hyphen and a character of no width stay as they are. What is made visible again inside an element with `visibility:hidden` is left out with it: wikis have
   that style on signs that only keep a place.
-- **Formulas wait** for the module to have them (`<math>` is not supported yet): in the text for reading they are to stand as `$…$`, so far they are left out.
+- **Formulas are left out of the text for reading**: `\frac{a}{b}` would be `ab`. They are to stand there as `$…$`, for which the HTML has no TeX, so they wait. `Extract` has their signs, as TextExtracts does (`a ab c`).
 - **What a selector may be**: a tag, a class, an id, or a tag with a class. Another one is refused with an error that names it. `keeping` takes one selector away: with `keeping("div")` a `<div class="noprint">` is still left out, by its class.
 - **Real pages** were compared too: [the note](../../docs/research/2026-12-30-plain-text.md).
 

@@ -27,7 +27,8 @@ final private[html] class FormulaTags(
     // The mark of a tag that `#tag` has put there is no TeX, so it is an error as in MediaWiki.
     val tex = tag.content.getOrElse("")
     page.holdBeside(tex.length.toLong)
-    if Attributes.lowered(tag.name) != Name then unsupported(tag, Problem.Kind.NoTag(Chemistry))
+    val name = Attributes.lowered(tag.name)
+    if name != Name then unsupported(tag, Problem.Kind.NoTag(name))
     else
       val attributes =
         Attributes.of(tag).map(one => one.copy(value = withoutMarks(one.value)))
@@ -126,6 +127,8 @@ private[html] object FormulaTags:
     name match
       case "mathjax" => Formula.Mode.MathJax
       case "native"  => Formula.Mode.Native
+      // Chemistry has no source.
+      case "source" => Formula.Mode.Native
       case _         => ofWiki
 
   /** What a reader sees of `html` as text, for the name of a heading. */

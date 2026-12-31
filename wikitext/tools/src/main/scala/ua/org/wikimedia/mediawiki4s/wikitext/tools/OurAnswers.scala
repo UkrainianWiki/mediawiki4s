@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{SavedWikidata, Wikidata}
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, WikiSyntax, Wikitext}
 
@@ -24,7 +25,9 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
       ReferenceRules.Default,
       HtmlCases.Files,
       StyleRules.Default,
-      Some(HtmlCases.Maps)
+      Some(HtmlCases.Maps),
+      // That of the container, a plain MediaWiki.
+      Formula.Mode.Native
     )
 
   /** The wiki, were it to have every name. */

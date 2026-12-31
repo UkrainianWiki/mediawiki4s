@@ -63,11 +63,16 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
   }
 
   "Chemistry" should "be shown as it is written, with a problem" in {
-    for tag <- Vector("<chem>H2O</chem>", "<ce>H2O</ce>", "<math chem>\\ce{H2O}</math>") do
+    for (tag, name) <- Vector(
+        "<chem>H2O</chem>" -> "chem",
+        "<ce>H2O</ce>" -> "ce",
+        "<math chem>\\ce{H2O}</math>" -> "chem"
+      )
+    do
       val page = render(s"a $tag")
       withClue(tag):
         page.html shouldBe s"<p>a ${CoreTags.unsupported(tag)}\n</p>"
-        page.problems.map(one => one.kind) shouldBe Vector(Kind.NoTag("chem"))
+        page.problems.map(one => one.kind) shouldBe Vector(Kind.NoTag(name))
     render("<math chem>x</math>").problems shouldBe empty
   }
 
