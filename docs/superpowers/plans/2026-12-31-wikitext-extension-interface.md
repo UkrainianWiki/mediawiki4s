@@ -55,8 +55,8 @@ Nothing of this task is committed.
 **Interfaces:**
 - Produces: `run.sh {name} dump` writes for each page one line: its id, a SHA-256 of the HTML, of the indicators and of the sections, its problems, and each question to `PageSource` in order (a `PageSource` that notes them); `cmp.py {a} {b}` prints the pages that differ and exits 1 when one does
 
-- [ ] **Step 1: the pages.** The 60 pages of `2026-12-29-slow-pages/in`; 30,000 random pages of `RandomPages` with a fixed seed; and saved pages with each of the five tags, at least 20 of each (count them first; where fewer are kept, say so in the README and rely on the specs' own cases).
-- [ ] **Step 2: random pages with the tags.** When `RandomPages` lacks one of `<poem>`, `<timeline>`, `<imagemap>`, `<maplink>`, `<mapframe>`, `<math>`, add it there: this one change goes into the first pull request, and the baseline is made with it.
+- [ ] **Step 1: the pages.** The 60 pages of `2026-12-29-slow-pages/in`; 3,000 random pages with a fixed seed of each kind that `RandomPages` makes (`pages`, `footnotes`, `pictures`, `galleries`, `styles`, `maps`, `indicators`, `imageMaps`, `poems`); and saved pages with each of the five tags, at least 20 of each (count them first; where fewer are kept, say so in the README and rely on the specs' own cases).
+- [ ] **Step 2: the kinds that are missing.** `RandomPages` makes neither timelines nor formulas: add `timelines(seed, count)` and `formulas(seed, count)` as `poems` is made, each with its tag in a template, in `#tag`, in a footnote and in the other extensions' tags, and use them in `HostileHtmlSpec` as the others are. This one change goes into the first pull request, and the baseline is made with it. A `run.sh dump` takes about a minute: split the kinds over processes, no more at once than half of the processor's threads.
 - [ ] **Step 3: the baseline.** `keep.sh before {checkout of main}`, `run.sh before dump` twice: `cmp.py` finds no difference. Then `run.sh before time`, three rounds.
 
 ### Task 2: The interface, with poems
