@@ -273,10 +273,12 @@ def check_says(parser, rows):
 
 
 def check_purpose(parser):
-    """Refuses a parser of which nobody told in a sentence what it is. That is for the reader and
-    decides nothing."""
+    """Refuses a parser of which nobody told in a sentence what it is, and what it is written in.
+    That is for the reader and decides nothing."""
     if not parser.get("purpose"):
         raise Refused(f"{parser['name']}: `purpose` needs a sentence of what it is")
+    if not parser.get("language"):
+        raise Refused(f"{parser['name']}: `language` needs what it is written in")
 
 
 def of_said(entry):
@@ -378,6 +380,9 @@ def of_languages(states):
 
 
 HOW_TO_READ = "\n".join([
+    "- To make a page, or its text with the templates put in, look at the first table; to read or "
+    "change wikitext, at the second. In both, those that did best stand first, behind MediaWiki's "
+    "two.",
     "- One word for each group of things a parser may do: it does **all**, **most**, "
     "**some**, **few** or **none** of them.",
     "- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is "
@@ -435,11 +440,17 @@ def probes_section(cases, parsers):
     words = {"same": YES, "other": NO, "failed": "no, failed", "slow": "no, too slow",
              "cannot": "cannot be asked", "adapter": "our adapter failed"}
     asked = {"text": "expanded text", "html": "HTML"}
+
+    def by_what(parser):
+        """What was compared in the place of an expanded text."""
+        return ", by its words" if parser.get("by_words") else \
+            ", by its page" if parser.get("by_page") else ""
     return [
         "Small pages made for the first tables, for what no name stands for. Expanded text has to "
         "be MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as "
-        "HTML is, which tells less (\"by its page\"). HTML has to show the same words as the "
-        "classic parser's and to have the elements named here, `strong` and `em` being as good "
+        "HTML is, which tells less (\"by its page\"). Who writes no HTML either, but gives a page "
+        "as words without markup, has these compared (\"by its words\"). HTML has to show the "
+        "same words as the classic parser's and to have the elements named here, `strong` and `em` being as good "
         "as `b` and `i`; other elements, attributes and spaces do not count. The pages of "
         "`html-1` and "
         "`html-2` need templates. The texts are in "
@@ -449,7 +460,7 @@ def probes_section(cases, parsers):
              asked[case["as"]] + (f" with {', '.join(f'`{one}`' for one in case['elements'])}"
                                   if case.get("elements") else ""),
              *(words.get(parser["probes"].get(case["id"]), "not asked")
-               + (", by its page" if case["as"] == "text" and parser.get("by_page") else "")
+               + (by_what(parser) if case["as"] == "text" else "")
                for parser in parsers)]
             for case in cases])]
 
@@ -799,10 +810,10 @@ def mean_of_tests(parser):
 
 
 def tables(found, parsers, kinds, judges=()):
-    """The first tables: for each kind of parsers its groups, and who has a column by `kinds`. MediaWiki's own
-    (`judges`) stand first. The others that make a page stand by their official tests, and those
-    with the same by their shares in the table; no such tests are of reading and changing, so there
-    the shares alone decide, but for where the data comes from."""
+    """The first tables: for each kind of parsers its groups, and who has a column by `kinds`.
+    MediaWiki's own (`judges`) stand first. The others that make a page stand by their official
+    tests, and those with the same by their shares in the table; no such tests are of reading and
+    changing, so there the shares alone decide, but for where the data comes from."""
     made = []
     for kind in (PAGE, TEXT):
         some = [parser for parser in parsers if kind in kinds[parser["name"]]]
@@ -842,24 +853,33 @@ def head(name):
     return room + broken(name) + room
 
 
-def groups_table(one):
-    """A line for each group of a table of `tables`, whose name leads to its rows."""
+def groups_table(one, parsers):
+    """A line for each group of a table of `tables`, whose name leads to its rows, under what each
+    parser is written in."""
+    written = {parser["name"]: parser["language"] for parser in parsers}
     return table(["", *map(head, one.parsers)], [
-        [f"[{group['group']}](#{group_anchor(group['group'])})",
-         *(picture(group["cells"][name]) for name in one.parsers)] for group in one.groups])
+        ["Written in", *(written[name] for name in one.parsers)],
+        *([f"[{group['group']}](#{group_anchor(group['group'])})",
+           *(picture(group["cells"][name]) for name in one.parsers)] for group in one.groups)])
 
 
 HEADINGS = {PAGE: "Parsers that make a page", TEXT: "Parsers that read or change wikitext"}
 INTRODUCTIONS = {
-    PAGE: "They put templates in, or write HTML, at least in part, by the rows of Output. Behind MediaWiki's two they stand by the "
-          "mean of their shares of [four suites of official tests](#the-official-tests), which "
-          "mediawiki4s was built with, and those with the same mean by their shares in this table.",
+    PAGE: "They put templates in, or write HTML, at least in part, by the rows of Output. Behind "
+          "MediaWiki's two they stand by the mean of their shares of [four suites of official "
+          "tests](#the-official-tests), which mediawiki4s was built with, and those with the same "
+          "mean by their shares in this table.",
     TEXT: "They change wikitext, at least in part, by the rows of Editing. No official tests are "
-          "of that, so "
-          "behind MediaWiki's two they stand by the mean of their shares in this table, without the group "
-          "of where the data comes from, which says nothing of reading. What was run is by "
-          "[small pages](#the-probes) that mediawiki4s's authors made, nearly all before they ran "
-          "any parser, with right answers that MediaWiki confirms."}
+          "of that, so behind MediaWiki's two they stand by the mean of their shares in this "
+          "table, without the group of where the data comes from, which says nothing of reading. "
+          "What was run is by [small pages](#the-probes) that mediawiki4s's authors made, nearly "
+          "all before they ran any parser, with right answers that MediaWiki confirms."}
+
+
+def enumerated(names):
+    """Names in a sentence: "A", "A and B", "A, B and C"."""
+    *others, last = names
+    return f"{', '.join(others)} and {last}" if others else last
 
 
 def introduction(one, parsers):
@@ -870,21 +890,58 @@ def introduction(one, parsers):
     were = "was not asked these tests, since it gives" if len(left) == 1 else \
         "were not asked these tests, since they give"
     stands = "it stands" if len(left) == 1 else "they stand"
-    return (f"{INTRODUCTIONS[one.kind]} {' and '.join(left)} {were} no expanded text, and so "
+    return (f"{INTRODUCTIONS[one.kind]} {enumerated(left)} {were} no expanded text, and so "
             f"{stands} last, whatever the table shows.")
 
 
-def first_tables(made, parsers):
-    """The first tables in Markdown, with who stands below."""
+# Every parser was run so, which says nothing of what one can do.
+WITHOUT_NETWORK = "without a network"
+
+
+def what_it_has(found, name):
+    """What a parser does by the rows, for one that no table shows."""
+    cells = [(one["row"], one["cells"][name], share_of(one["cells"][name])) for one in found
+             if one["row"] != WITHOUT_NETWORK]
+    whole = [row for row, _, share in cells if share == 1]
+    in_part = [f"{row} ({cell['right']} of {cell['of']})" if cell.get("from") == RUN else row
+               for row, cell, share in cells if 0 < share < 1]
+    return "; ".join(filter(None, [", ".join(whole),
+                                   f"in part: {', '.join(in_part)}" if in_part else ""]))
+
+
+NOT_RUN = "Parsers that were not run"
+
+
+def not_run(lines):
+    """Who was looked at and not run, by `not-run.tsv`: a line for the first tables, and a section
+    with the reasons."""
+    for line in lines:
+        if len(line) != 6 or not all(line):
+            name = next(filter(None, line), "an empty line")
+            raise Refused(f"not-run.tsv: {name} needs an address, its newest release, what it "
+                          "gives, a reason and a date")
+    short = f"Looked at and not run: {', '.join(name for name, *_ in lines)} " \
+            f"([why]({anchor(NOT_RUN)}))."
+    return short, [f"### {NOT_RUN}", table(
+        ["Parser", "Newest release", "What it gives, by its own words", "Why not", "Looked at"],
+        [[f"[{name}]({url})", *rest] for name, url, *rest in lines])]
+
+
+def first_tables(made, parsers, found):
+    """The first tables in Markdown, with who stands below. `found` has the rows of all."""
     by_name = {parser["name"]: parser for parser in parsers}
 
     def told(name):
         one = by_name[name]
         return f"- **[{name}]({one['url']})**: {one['purpose']}."
+
+    def does(name):
+        has = what_it_has(found, name)
+        return f" It has: {has}." if has else ""
     placed = {name for one in made for name in [*one.parsers, *one.below]}
     nowhere = [name for name in by_name if name not in placed]
     return [*(part for one in made for part in (
-        f"### {HEADINGS[one.kind]}", introduction(one, parsers), groups_table(one),
+        f"### {HEADINGS[one.kind]}", introduction(one, parsers), groups_table(one, parsers),
         *(["Every group is \"few\" or less for these, so they have no column. The counts of their "
            "cases stand [below](#cases-right-by-area), what became of their probes "
            "[there](#the-probes), all else in [parser-features.json](parser-features.json):\n\n"
@@ -893,7 +950,7 @@ def first_tables(made, parsers):
         *(["In neither table, since no row that decides it is \"yes\" or \"partly\" for these. "
            "What became of their probes stands [below](#the-probes), all "
            "else in [parser-features.json](parser-features.json):\n\n"
-           + "\n".join(map(told, sorted(nowhere, key=str.lower)))]
+           + "\n".join(f"{told(name)}{does(name)}" for name in sorted(nowhere, key=str.lower))]
           if nowhere else [])]
 
 
