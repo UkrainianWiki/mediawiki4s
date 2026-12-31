@@ -40,9 +40,9 @@
 - Consumes: `ItemLine`
 - Produces: `LineLinks.of(line: ItemLine)(use: (property: Int, value: Int, isBest: Boolean) => Unit): Unit`, `LineLinks.sites(line)(use: String => Unit): Unit`; it walks the bytes and builds no tree
 
-- [ ] Specs: each case of the Review Focus; the links of 1,000 made-up items are those of a reader that parses the JSON whole
-- [ ] A line that is no JSON where it is walked is `Damaged`, which names the file and no value of the dump, not even the item's id
-- [ ] Time it on one frame of the real dump by a script in the cache folder: at least as fast as it unpacks on the threads used; the figure goes into the ledger; commit
+- [x] Specs: each case of the Review Focus; the links of 1,000 made-up items are those of a reader that parses the JSON whole
+- [x] A line that is no JSON where it is walked is `Damaged`, which names the file and no value of the dump, not even the item's id
+- [x] Time it on one frame of the real dump by a script in the cache folder: at least as fast as it unpacks on the threads used; the figure goes into the ledger; commit
 
 ### Task 2: The folder
 
