@@ -54,14 +54,15 @@ jobs:
           exit 1
       - name: Compile
         run: sbt -Dsbt.color=false Test/compile
-      # What the other jobs' tools load when they run: Scalafmt, Scalafix with its rules, and the compiler of
-      # the job "smoke". Their verdict is told by the jobs themselves.
+      # What the other jobs' tools load when they run: Scalafmt, Scalafix with its rules, TASTy-MiMa, and the
+      # compiler of the job "smoke". Their verdict is told by the jobs themselves.
       - name: Libraries of the tools
         if: steps.scala.outputs.complete != 'true'
         run: |
           sbt -Dsbt.color=false scalafmtSbtCheck || true
           sbt -Dsbt.color=false "model/scalafixAll --check" || true
-          sbt -Dsbt.color=false 'set model / scalaVersion := "3.10.1"' model/update || true
+          sbt -Dsbt.color=false model/tastyMiMaReportIssues || true
+          sbt -Dsbt.color=false 'set model / scalaVersion := "3.10.1"' model/update model/scalaCompilerBridgeBinaryJar || true
       - name: Store the libraries
         if: steps.scala.outputs.complete != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
