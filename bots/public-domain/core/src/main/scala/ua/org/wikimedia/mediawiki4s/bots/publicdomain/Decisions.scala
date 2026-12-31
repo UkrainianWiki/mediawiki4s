@@ -10,6 +10,14 @@ enum Decision:
   case Exclude(item: EntityId, why: String)
   case Remark(item: EntityId, text: String)
 
+  /** The candidate the decision is about. */
+  def about: EntityId = this match
+    case Rehabilitated(item, _, _) => item
+    case Died(item, _, _)          => item
+    case Include(item, _)          => item
+    case Exclude(item, _)          => item
+    case Remark(item, _)           => item
+
 /** What is wrong with a line of the decisions file; lines count from 1, the header's. */
 final case class DecisionError(line: Int, message: String)
 

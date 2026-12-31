@@ -51,19 +51,12 @@ object Term:
 
   /** The verdict on `person` for the list of `year`. */
   def verdict(person: Person, decisions: Vector[Decision], year: Int): Verdict =
-    val own = decisions.filter(of(_) == person.item)
+    val own = decisions.filter(_.about == person.item)
     own
       .collectFirst { case Decision.Exclude(_, why) =>
         Verdict(None, None, Status.Excluded(why), Vector.empty)
       }
       .getOrElse(judge(person, own, year))
-
-  private def of(decision: Decision) = decision match
-    case Decision.Rehabilitated(item, _, _) => item
-    case Decision.Died(item, _, _)          => item
-    case Decision.Include(item, _)          => item
-    case Decision.Exclude(item, _)          => item
-    case Decision.Remark(item, _)           => item
 
   private def judge(person: Person, decisions: Vector[Decision], year: Int): Verdict =
     val included = decisions.exists {

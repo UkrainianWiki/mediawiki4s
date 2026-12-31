@@ -15,6 +15,15 @@ object Occupations:
   private val Dancer = "Q5716684"
   private val Sculptor = "Q1281618"
   private val Architect = "Q42973"
+  private val Writer = "Q36180"
+  private val Poet = "Q49757"
+  private val Playwright = "Q214917"
+  private val Journalist = "Q1930187"
+  private val LiteraryCritic = "Q4263842"
+  private val Historian = "Q201788"
+  private val Photographer = "Q33231"
+  private val Painter = "Q1028181"
+  private val GraphicArtist = "Q1925963"
 
   /** The authors of a film of Article 16(1) but the composer, who also writes music by itself. */
   val Film: Set[EntityId] =
@@ -27,5 +36,15 @@ object Occupations:
 
   /** The authors of works that freedom of panorama is about. */
   val Panorama: Set[EntityId] = items(Sculptor, Architect)
+
+  /** The authors of buildings, which may be photographed in the US. */
+  val Building: Set[EntityId] = items(Architect)
+
+  /** The authors whose texts uk.wikisource may host. */
+  val Writing: Set[EntityId] =
+    items(Writer, Poet, Translator, Playwright, Journalist, LiteraryCritic, Historian)
+
+  /** The authors of works that Commons holds as pictures. */
+  val Visual: Set[EntityId] = items(Photographer, Painter, GraphicArtist, Sculptor, Architect)
 
   private def items(ids: String*): Set[EntityId] = ids.flatMap(EntityId.parse).toSet
