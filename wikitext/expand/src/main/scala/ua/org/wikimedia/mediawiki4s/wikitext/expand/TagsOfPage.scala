@@ -95,6 +95,11 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
   /** `text` cut at its marks: what stands between them, and each mark with what it stands for. */
   def partsOf(text: String): Vector[Either[String, (String, Marks.Held)]] = run.marks.partsOf(text)
 
+  /** A mark that stands for `html`, which stands in the page again before its lists and paragraphs
+    * are read (`Parser::insertStripItem`).
+    */
+  def item(html: String): String = run.marks.item(html)
+
   /** A mark that stands for `html`, which no step of the page reads. */
   def aside(html: String): String = run.marks.lastItem(html)
 

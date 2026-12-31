@@ -228,6 +228,9 @@ object HtmlCases:
   /** Pages with pictures whose parts are links. */
   lazy val imageMaps: HtmlCases = savedIn("html/image-maps.jsonl")
 
+  /** Pages of poems. */
+  lazy val poems: HtmlCases = savedIn("html/poems.jsonl")
+
   /** Pages whose text is known too. */
   lazy val extracts: HtmlCases = savedIn("html/extracts.jsonl")
 
@@ -283,7 +286,7 @@ object HtmlCases:
       )
     )
 
-/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries|styles|maps|indicators|imagemaps]`:
+/** `WritePages {seed} {count} {file} [footnotes|pictures|galleries|styles|maps|indicators|imagemaps|poems]`:
   * writes random pages for `scripts/wikitext-truth.sh html`.
   */
 object WritePages:
@@ -299,6 +302,7 @@ object WritePages:
         case Some("maps")       => RandomPages.maps(seed, count)
         case Some("indicators") => RandomPages.indicators(seed, count)
         case Some("imagemaps")  => RandomPages.imageMaps(seed, count)
+        case Some("poems")      => RandomPages.poems(seed, count)
         case _                  => RandomPages.pages(seed, count)
     // By that the script knows what the wiki is to have.
     val needed = args
@@ -307,6 +311,7 @@ object WritePages:
         case "maps"       => "maps"
         case "indicators" => "coordinates"
         case "imagemaps"  => "imagemap"
+        case "poems"      => "poem"
     val lines = pages.map: page =>
       val json = page.toJson
       needed.foreach(json(_) = true)

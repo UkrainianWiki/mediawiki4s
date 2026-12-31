@@ -36,12 +36,12 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
   }
 
   "A tag in a footnote" should "have its problem told at the place of the footnote" in {
-    val text = "a<ref>b<poem>c</poem></ref>"
+    val text = "a<ref>b<score>c</score></ref>"
     val problems = page(text).problems
-    problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("poem"))
+    problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("score"))
     problems
       .map(_.call.in(text))
-      .foreach(at => "<ref>b<poem>c</poem></ref>".should(include(at)))
+      .foreach(at => "<ref>b<score>c</score></ref>".should(include(at)))
   }
 
   "A name" should "not leave its attribute" in {
