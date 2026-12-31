@@ -290,7 +290,7 @@ second takes the other with `git merge origin/main` and adapts those call sites.
 Amended in the second pull request: `CategoryGraph`'s titles and `categorylinks.cl_to` stay
 `String`s there, since the topics tool's next branch, in flight, reads and changes them; typing
 them (the graph's API and `cl_to` as a `CategoryName`) is a follow-up of its own once that branch
-has landed. `iwlinks.iwl_title` and the `title` parameters of `iwbacklinks` and `iwlinks` stay
+has landed ([done on 2026-12-31](2026-12-31-category-graph-titles-design.md)). `iwlinks.iwl_title` and the `title` parameters of `iwbacklinks` and `iwlinks` stay
 `String`s: MediaWiki compares those with the stored link as written, with underscores.
 
 ## Non-goals

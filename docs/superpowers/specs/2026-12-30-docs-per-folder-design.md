@@ -151,6 +151,8 @@ An entry of a group that is one long line today, as `dumps` and `wikitext`, is c
    the code already say; what stays is a rule, a reason, a trap or how parts fit. Where something is said
    in the `CLAUDE.md` alone and belongs to a class, it goes to that class's scaladoc. The table of sizes
    gets shorter with each and is empty at the end.
+   *Done on 2026-12-31:* the 38 files had 241,519 bytes together after the first pull request, and the
+   39 files have 143,745 now; the largest but the root's is `api/core/CLAUDE.md`, 17,260.
 
 The first is worth having without the second: the root's file is short at once, and a session in one
 bot loads that bot's text alone.

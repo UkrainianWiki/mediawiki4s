@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun, PageIndex, RawRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace}
 
 /** Reads the [[CategoryGraph]] of a run from its tables. */
 private[dumps] object CategoryGraphRun:
@@ -35,17 +35,12 @@ private[dumps] object CategoryGraphRun:
     memberships(run, builder)
     builder.result()
 
-  /** A title as the graph keeps it: as the tables write it, with underscores, which the topics
-    * tool's rulebooks and the graph's file read; the graph's titles become the title types once
-    * that tool takes them.
-    */
-  private def stored(title: TitleText): String = title.value.replace(' ', '_')
-
   private def pages(run: DumpRun, builder: CategoryGraph.Builder): Unit =
     PageIndex.pages(run) { page =>
-      if page.namespace == Namespace.Category then builder.category(page.id, stored(page.title))
+      if page.namespace == Namespace.Category then
+        builder.category(page.id, CategoryName(page.title.value))
       else if page.namespace == Namespace.Main && !page.redirect then
-        builder.article(page.id, stored(page.title))
+        builder.article(page.id, page.title.inMain)
     }: Unit
 
   private def properties(run: DumpRun, builder: CategoryGraph.Builder): Unit =
@@ -71,14 +66,15 @@ private[dumps] object CategoryGraphRun:
         categories.get(row.targetId.value).foreach(builder.member(row.from, _))
     }: Unit
 
-  /** The titles of the link targets in the category namespace, by the target's id. */
-  private def categoryTargets(run: DumpRun): collection.Map[Long, String] =
+  /** The categories that are link targets, by the target's id. */
+  private def categoryTargets(run: DumpRun): collection.Map[Long, CategoryName] =
     import LinkTargetTable.*
-    val titles = mutable.LongMap.empty[String]
+    val names = mutable.LongMap.empty[CategoryName]
     run.foreach(LinkTargetTable)(id ++ namespace ++ title) { row =>
-      if row.namespace == Namespace.Category then titles.update(row.id.value, stored(row.title))
+      if row.namespace == Namespace.Category then
+        names.update(row.id.value, CategoryName(row.title.value))
     }: Unit
-    titles
+    names
 
   /** By the parent's title, and by its target's id where the title is empty. */
   private def byTitle(run: DumpRun, builder: CategoryGraph.Builder): Unit =
@@ -89,7 +85,7 @@ private[dumps] object CategoryGraphRun:
       if kind != CategoryLinksTable.Type.File then
         val from = PageId(whole(required(row, FromColumn), FromColumn))
         val title = required(row, TitleColumn)
-        if title.nonEmpty then builder.member(from, title)
+        if title.nonEmpty then builder.member(from, CategoryName(title))
         else targetOf(row).flatMap(categories.get).foreach(builder.member(from, _))
     }: Unit
 

@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 /** The pieces the texts of the commands are made of. */
 private[cli] object Words:
@@ -25,8 +26,11 @@ private[cli] object Words:
   /** A line of a label and what it says, the says of all lines under each other. */
   def line(label: String, says: String): String = label.padTo(LabelWidth, ' ') + says
 
-  /** A title of the graph as a person writes it, fit for a terminal. */
-  def title(title: String): String = Shown.line(Titles.spaced(title))
+  /** A category's name, fit for a terminal. */
+  def name(name: CategoryName): String = Shown.line(name.value)
+
+  /** An article's title, fit for a terminal. */
+  def title(title: PageTitle): String = Shown.line(title.value)
 
   def notes(notes: Vector[Note]): Vector[String] =
     if notes.isEmpty then Vector.empty
@@ -37,8 +41,8 @@ private[cli] final class LinkText(graph: CategoryGraph, decisions: Decisions):
 
   /** `Physics > Optics`. */
   def name(link: LinkId): String =
-    s"${Words.title(graph.title(graph.parent(link)))} > " +
-      Words.title(graph.title(graph.child(link)))
+    s"${Words.name(graph.name(graph.parent(link)))} > " +
+      Words.name(graph.name(graph.child(link)))
 
   /** The link and what decides it: `Physics > Optics: followed by name-follow`. */
   def decided(link: LinkId): String =
