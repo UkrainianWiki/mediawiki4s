@@ -242,7 +242,7 @@ What each row holds:
 | image maps | [yes](#tags) | [yes](#tags) | [yes](#tags) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/imaps/Imap_xnde.java) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | [partly, by its source](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2180-L2184) | [no, by its source](https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/render/tag.py#L6-L8) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
 | styles of templates | [yes](#tags) | [yes](#tags) | [yes](#tags) | [yes, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/template_styles/Template_styles_nde.java) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | [no, by its source](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/tagext.py#L96) | [no, by its source](https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/render/tag.py#L6-L8) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
 | timelines (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8753666) | unknown | [no](#tags) | [partly, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/htmls/heads/Xoh_head_itm__timeline.java) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | [yes, by its source](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2659-L2661) | [no, by its source](https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/render/tag.py#L6-L8) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
-| others | [yes (26 not measured)](#other) | [yes (30 not measured)](#other) | [partly, 15 of 43 (1 in part, 5 not measured)](#other) | unknown | unknown | unknown | unknown | [says partly](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown | unknown | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | unknown |
+| others | [yes (26 not measured)](#other) | [yes (30 not measured)](#other) | [partly, 16 of 43 (1 in part, 5 not measured)](#other) | unknown | unknown | unknown | unknown | [says partly](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown | unknown | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | unknown |
 | maps | [yes](#tags) | unknown | [partly, 0 of 2 (2 in part)](#tags) | [no, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/kartographers/Mapframe_xnde.java) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | [no, by its source](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/extensions/mapframe.py#L15) | [no, by its source](https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/render/tag.py#L6-L8) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
 | music (only mediawiki4s was run) | [says yes](https://www.mediawiki.org/w/index.php?oldid=8756635) | unknown | [no](#tags) | [partly, by its source](https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/scores/Score_xnde.java) | unknown | [no, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/model/Configuration.java#L262-L331) | [no, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/generic/WikipediaTagExtensions.java#L24-L62) | [says no](https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37) | unknown | [no, by its source](https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/render/tag.py#L6-L8) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/html_policy.rs#L5-L67) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
 
@@ -556,7 +556,6 @@ So for a switch the count is near the truth, and for a function in a template it
 | `section` | tag | 0.5% (37,156, enwiki) | <0.1% (526, enwiktionary) | 63% (355,147, frwikisource) | – | 23 | no, says so | `NoTag:section` |
 | `קטע` | tag | <0.1% (3, hewiki) | – | 62% (171,641, hewikisource) | – | 2 | no, says so | `NoTag:קטע` |
 | `lst` | function or variable | 1.6% (117,428, enwiki) | <0.1% (6, jawiktionary) | 50% (138,628, hewikisource) | – | 20 | no, says so | `NoFunction:lst` |
-| `poem` | tag | 4.9% (20,044, hewiki) | <0.1% (18, enwiktionary) | 49% (11,542, bnwikisource) | <0.1% (2, enwikivoyage) | 26 | no | `NoTag:poem` |
 | `phonos` | tag | 1.2% (38,449, dewiki) | 39% (329,400, plwiktionary) | – | <0.1% (1, enwikivoyage) | 14 | no, says so | `NoTag:phonos` |
 | `syntaxhighlight` | tag | 0.7% (1,269, thwiki) | 34% (177,236, jawiktionary) | <0.1% (21, enwikisource) | – | 21 | no | `NoTag:syntaxhighlight` |
 | `isbn` | function or variable | <0.1% (1, ukwiki) | 24% (200,453, plwiktionary) | – | – | 4 | no | `NoFunction:isbn` |
@@ -665,18 +664,18 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | ukwiki | 1,444,946 | `math` 72%, `pagesincategory` 31%, `timeline` 4.9%, `categorytree` 0.4%, `syntaxhighlight` <0.1% |
 | enwiki | 7,272,048 | `math` 26%, `lst` 1.6%, `pagesincategory` 1.4%, `timeline` 1.1%, `syntaxhighlight` 0.6% |
 | dewiki | 3,168,425 | `phonos` 1.2%, `math` 0.8%, `pageid` 0.8%, `timeline` 0.4%, `lst` 0.4% |
-| hewiki | 409,911 | `templatedata` 71%, `poem` 4.9%, `math` 1.6%, `phonos` 0.4%, `pagelanguage` 0.4% |
+| hewiki | 409,911 | `templatedata` 71%, `math` 1.6%, `phonos` 0.4%, `pagelanguage` 0.4%, `timeline` 0.2% |
 | arwiki | 1,341,135 | `math` 88%, `source` 85%, `score` 3.8%, `timeline` 0.3%, `section` 0.1% |
 | fawiki | 1,116,964 | `math` 5.0%, `timeline` 1.8%, `mw.ext.FlaggedRevs` 0.3%, `mw.ext.TitleBlacklist` 0.3%, `phonos` 0.1% |
 | jawiki | 1,530,470 | `math` 9.0%, `mw.ext.FlaggedRevs` 0.9%, `mw.ext.TitleBlacklist` 0.9%, `timeline` 0.2%, `expectedUnconnectedPage` 0.2% |
 | zhwiki | 1,568,493 | `math` 20%, `lst` 1.2%, `phonos` 0.9%, `timeline` 0.3%, `syntaxhighlight` 0.2% |
 | hiwiki | 176,320 | `math` 1.9%, `syntaxhighlight` 0.4%, `templatedata` 0.4%, `phonos` 0.1%, `timeline` 0.1% |
-| bnwiki | 193,381 | `math` 6.0%, `phonos` 0.8%, `poem` 0.4%, `section` 0.2%, `lsth` 0.1% |
+| bnwiki | 193,381 | `math` 6.0%, `phonos` 0.8%, `section` 0.2%, `lsth` 0.1%, `timeline` <0.1% |
 | thwiki | 190,447 | `math` 14%, `phonos` 0.8%, `syntaxhighlight` 0.7%, `lst` 0.5%, `mw.ext.FlaggedRevs` 0.5% |
-| srwiki | 711,758 | `math` 39%, `timeline` 2.4%, `section` 0.1%, `poem` <0.1%, `source` <0.1% |
-| trwiki | 711,859 | `math` 7.3%, `section` 0.2%, `timeline` 0.2%, `lst` 0.1%, `poem` <0.1% |
+| srwiki | 711,758 | `math` 39%, `timeline` 2.4%, `section` 0.1%, `source` <0.1%, `phonos` <0.1% |
+| trwiki | 711,859 | `math` 7.3%, `section` 0.2%, `timeline` 0.2%, `lst` 0.1%, `phonos` <0.1% |
 | kawiki | 202,490 | `math` 0.4%, `hiero` 0.2%, `chem` 0.2%, `lsth` <0.1%, `timeline` <0.1% |
-| crhwiki | 29,977 | `math` 87%, `graph` 5.8%, `poem` <0.1%, `timeline` <0.1%, `inputbox` <0.1% |
+| crhwiki | 29,977 | `math` 87%, `graph` 5.8%, `timeline` <0.1%, `inputbox` <0.1%, `score` <0.1% |
 | ukwiktionary | 63,593 | `syntaxhighlight` <0.1%, `inputbox` <0.1%, `notalk` <0.1%, `math` <0.1% |
 | plwiktionary | 846,750 | `phonos` 39%, `isbn` 24%, `math` <0.1%, `inputbox` <0.1%, `pagesincategory` <0.1% |
 | jawiktionary | 514,585 | `syntaxhighlight` 34%, `categorytree` 2.5%, `math` <0.1%, `hiero` <0.1%, `score` <0.1% |
@@ -684,13 +683,13 @@ Of what is lacking or not measured, the names that most pages of the wiki use.
 | zhwiktionary | 2,949,176 | `syntaxhighlight` 13%, `categorytree` <0.1%, `math` <0.1%, `hiero` <0.1%, `score` <0.1% |
 | frwiktionary | 7,062,584 | `pagesincategory` 0.3%, `inputbox` <0.1%, `math` <0.1%, `hiero` <0.1%, `score` <0.1% |
 | enwiktionary | 10,486,259 | `syntaxhighlight` 4.5%, `source` 0.2%, `lsth` 0.2%, `categorytree` 0.2%, `math` <0.1% |
-| ukwikisource | 397,513 | `pages` 35%, `section` 34%, `poem` 2.6%, `pageid` 0.6%, `lst` 0.5% |
+| ukwikisource | 397,513 | `pages` 35%, `section` 34%, `pageid` 0.6%, `lst` 0.5%, `expectwithoutscans` 0.3% |
 | arwikisource | 93,375 | `pages` 11%, `section` 9.6%, `dir` 0.6%, `math` 0.1%, `source` 0.1% |
-| bnwikisource | 23,378 | `pages` 87%, `poem` 49%, `section` 45%, `pagesincategory` 11%, `inputbox` 3.0% |
-| hewikisource | 277,841 | `קטע` 62%, `lst` 50%, `lstx` 1.4%, `poem` 1.3%, `pages` 1.1% |
-| dewikisource | 312,742 | `math` 39%, `lst` 33%, `section` 30%, `poem` 9.1%, `expectwithoutscans` 2.8% |
-| frwikisource | 561,665 | `pages` 95%, `section` 63%, `poem` 19%, `math` 1.8%, `score` 0.8% |
-| enwikisource | 704,429 | `pages` 68%, `section` 45%, `poem` 6.1%, `expectwithoutscans` 1.1%, `math` 0.8% |
+| bnwikisource | 23,378 | `pages` 87%, `section` 45%, `pagesincategory` 11%, `inputbox` 3.0%, `math` 0.6% |
+| hewikisource | 277,841 | `קטע` 62%, `lst` 50%, `lstx` 1.4%, `pages` 1.1%, `categorytree` 0.5% |
+| dewikisource | 312,742 | `math` 39%, `lst` 33%, `section` 30%, `expectwithoutscans` 2.8%, `pages` 0.4% |
+| frwikisource | 561,665 | `pages` 95%, `section` 63%, `math` 1.8%, `score` 0.8%, `lst` 0.7% |
+| enwikisource | 704,429 | `pages` 68%, `section` 45%, `expectwithoutscans` 1.1%, `math` 0.8%, `lst` 0.7% |
 | enwikivoyage | 34,980 | `pagesincategory` 92%, `math` 1.2%, `categorytree` <0.1%, `inputbox` <0.1%, `lsth` <0.1% |
 
 ### Why these wikis
@@ -1251,9 +1250,9 @@ The states of mediawiki4s:
 
 | State | Names | Meaning |
 | --- | --- | --- |
-| yes | 131 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
+| yes | 132 | every answer is MediaWiki's, to the character for the made-up cases ([how the others are compared](#the-pages-of-our-tests)) |
 | partly n/m | 24 | n of m answers are |
-| no | 30 | none is |
+| no | 29 | none is |
 | no, says so | 37 | the judge lacks the name, so nothing was compared; mediawiki4s tells that it lacks it |
 | not measured | 7 | no judge and it tells nothing, or fewer than 3 cases |
 
@@ -1291,7 +1290,7 @@ Of a switch, "yes" means that it is taken out of the text, that the page looks t
 | `pagequality` | 7 | – | lacks it | lacks it | no, says so |
 | `pages` | 7 | 95% (533,506, frwikisource) | lacks it | lacks it | no, says so |
 | `phonos` | 33 | 39% (329,400, plwiktionary) | lacks it | lacks it | no, says so |
-| `poem` | 33 | 49% (11,542, bnwikisource) | judge | same | no |
+| `poem` | 33 | 49% (11,542, bnwikisource) | judge | same | yes |
 | `pre` | 33 | 32% (3,305,373, enwiktionary) | judge | same | yes |
 | `quiz` | 3 | – | lacks it | lacks it | no, says so |
 | `ref` | 33 | >99.9% (34,966, enwikivoyage) | judge | differs 1/4 | yes |

@@ -20,6 +20,8 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     // A width above a thousand million is taken as so many; MediaWiki has one of 64 bits.
     "imagemap-342" -> HtmlCases.imageMaps,
     "imagemap-345" -> HtmlCases.imageMaps,
+    // MediaWiki leaves the mark of a tag in an attribute, with the number of its own count.
+    "poem-49" -> HtmlCases.poems,
     // The tag is not supported.
     "block-20" -> HtmlCases.extracts
   )
@@ -44,6 +46,7 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of grouped maps" -> HtmlCases.groupedMaps,
       " of maps without groups" -> HtmlCases.ungroupedMaps,
       " of image maps" -> HtmlCases.imageMaps,
+      " of poems" -> HtmlCases.poems,
       " of extracts" -> HtmlCases.extracts
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))

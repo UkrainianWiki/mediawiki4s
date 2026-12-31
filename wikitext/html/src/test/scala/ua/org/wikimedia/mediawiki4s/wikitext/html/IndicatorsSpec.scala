@@ -71,10 +71,10 @@ class IndicatorsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell what it lacks at its own place" in {
-    val text = "a <indicator name=\"b\"><poem>c</poem></indicator> d"
+    val text = "a <indicator name=\"b\"><score>c</score></indicator> d"
     render(text).problems.map(one => one.kind -> one.call.in(text)) shouldBe
       Vector(
-        Problem.Kind.NoTag("poem") -> "<indicator name=\"b\"><poem>c</poem></indicator>"
+        Problem.Kind.NoTag("score") -> "<indicator name=\"b\"><score>c</score></indicator>"
       )
   }
 
