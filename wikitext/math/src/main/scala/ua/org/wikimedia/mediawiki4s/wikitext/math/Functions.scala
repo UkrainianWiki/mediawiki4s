@@ -44,7 +44,12 @@ private[math] object Functions:
     private def ord(children: MathMl*): MathMl = element("mrow", TexClass.Ord)(children*)
 
     def whole: MathMl =
+      if call.form == CallForm.Translated then at(0) else ofCommand
+
+    private def ofCommand: MathMl =
       writing match
+        // Chemistry that was read as TeX.
+        case Some(Writing.Machine)                  => element("mrow")(at(0))
         case Some(Writing.Accent(code, isStretchy)) => accent(code, isStretchy)
         case Some(Writing.Bmod)                     => bmod
         case Some(Writing.Cancel(notation))         => enclosed(at(0), notation)

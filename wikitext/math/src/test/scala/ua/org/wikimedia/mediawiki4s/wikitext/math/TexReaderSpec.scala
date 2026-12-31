@@ -38,8 +38,19 @@ class TexReaderSpec extends AnyFlatSpec with Matchers:
 
   "Chemistry" should "need the attribute chem" in:
     tex("\\ce{H2O}") shouldBe Left(Other("mhchem package required."))
-    TexReader.read("\\ce{H2O}", TexRules(hasChemistry = true)) shouldBe Left(Chemistry)
-    TexReader.read("a+b", TexRules(hasChemistry = true)).map(_.tex) shouldBe Right("a+b")
+    withChemistry("\\ce{H+}") shouldBe Right("{\\mathrm {H} {\\vphantom {A}}^{+}}")
+    withChemistry("a+b") shouldBe Right("a+b")
+
+  it should "be read as TeX when its translation cannot be read" in:
+    withChemistry("\\ce{A\\bond{x}}") shouldBe Left(Syntax)
+    withChemistry("\\ce{→}") shouldBe Left(Syntax)
+    withChemistry("\\ce{\\foo}") shouldBe Left(UnknownFunction("\\foo"))
+
+  it should "have no answer where MediaWiki ends in an error of its program" in:
+    withChemistry("x+\\ce{A_ж}") shouldBe Left(Chemistry)
+
+  private def withChemistry(tex: String): Either[FormulaError, String] =
+    TexReader.read(tex, TexRules(hasChemistry = true)).map(_.tex)
 
   "Nothing" should "be a formula" in:
     tex("") shouldBe Right("")

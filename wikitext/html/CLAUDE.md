@@ -4,7 +4,7 @@
 
 `HtmlRenderer(site, rules, source).render(title, text, at)` gives a `Rendered`; `viewed(page, view)` adds what a skin does (`PageView`). `PageRules` is what the wiki decides of links, footnotes, files, styles, maps and the mode of formulas; without `MapRules` maps are not supported.
 
-**Not supported, and shown as written:** calls that are left unexpanded, files of other kinds than drawings and photos, and the tags of extensions but `<ref>`, `<references>`, `<gallery>`, `<templatestyles>`, `<indicator>`, `<imagemap>`, `<timeline>`, `<poem>`, `<mapframe>`, `<maplink>` and `<math>`.
+**Not supported, and shown as written:** calls that are left unexpanded, files of other kinds than drawings and photos, and the tags of extensions but `<ref>`, `<references>`, `<gallery>`, `<templatestyles>`, `<indicator>`, `<imagemap>`, `<timeline>`, `<poem>`, `<mapframe>`, `<maplink>`, `<math>`, `<chem>` and `<ce>`.
 
 ## The steps, in MediaWiki's order
 
@@ -24,7 +24,7 @@ All are private.
 - `cite`: footnotes.
 - `files`: pictures, galleries and image maps, by what the source knows of the files (`record.FileFacts`).
 - `styles`: the style sheets of templates. `StyleSheetFilter` lets through what MediaWiki's css-sanitizer does, by the table `grammar.tsv`; `StyleSheets` keeps those read.
-- `math`: `<math>` by `mediawiki4s-wikitext-math`.
+- `math`: `<math>`, `<chem>` and `<ce>` by `mediawiki4s-wikitext-math`.
 - `maps`: `<mapframe>` and `<maplink>` as Kartographer has them, a picture and a link; nothing is asked of the map server.
 - `text`: `Rendered.plainText(rules)`, the text of the article. `TextRules.Extract` gives it as TextExtracts does (`SavedExtractsSpec` compares with saved answers), `Reading` has no judge; `not-text.txt` has the boxes that are no text, counted on 13 wikis.
 - `Poem` keeps the lines of a `<poem>`; its text is a `Passage` as any other.

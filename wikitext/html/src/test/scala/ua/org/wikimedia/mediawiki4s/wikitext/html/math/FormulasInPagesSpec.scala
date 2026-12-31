@@ -77,18 +77,48 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
       Vector(Indicator("a", formula("x")))
   }
 
-  "Chemistry" should "be shown as it is written, with a problem" in {
-    for (tag, name) <- Vector(
-        "<chem>H2O</chem>" -> "chem",
-        "<ce>H2O</ce>" -> "ce",
-        "<math chem>\\ce{H2O}</math>" -> "chem"
-      )
-    do
+  "Chemistry" should "be the same by each of its tags" in {
+    val water = Formula
+      .mathMl("\\ce{H2O}", Formula.Options(isChemistry = true))
+      .fold(_.toString, identity)
+    Vector("<chem>H2O</chem>", "<ce>H2O</ce>", "<math chem>\\ce{H2O}</math>").foreach: tag =>
       val page = render(s"a $tag")
       withClue(tag):
-        page.html shouldBe s"<p>a ${CoreTags.unsupported(tag)}\n</p>"
-        page.problems.map(one => one.kind) shouldBe Vector(Kind.NoTag(name))
-    render("<math chem>x</math>").problems shouldBe empty
+        page.html shouldBe s"<p>a $water\n</p>"
+        page.problems shouldBe empty
+  }
+
+  it should "be shown as it is written, with a problem, where MediaWiki shows no page" in {
+    for (tag, name) <- Vector(
+        "<chem>A_ж</chem>" -> "chem",
+        "<ce>A_ж</ce>" -> "ce",
+        "<math chem>\\ce{A_ж}</math>" -> "math"
+      )
+    do
+      val page = render(s"a $tag b")
+      withClue(tag):
+        page.html shouldBe s"<p>a ${CoreTags.unsupported(tag)} b\n</p>"
+        page.problems.map(_.kind) shouldBe Vector(Kind.NoTag(name))
+  }
+
+  it should "have the invisible A of its numbers in names and titles, as Parsoid has it" in {
+    render("== <chem>H2O</chem> ==").headings.map(_.anchor) shouldBe Vector("HA2O")
+    render("<span title=\"a<chem>H2O</chem>b\">c</span>").html shouldBe
+      "<p><span title=\"aHA2Ob\">c</span>\n</p>"
+  }
+
+  it should "tell of an item and of a tag within it as other formulas do" in {
+    render("<chem qid=\"Q1\">H2</chem>").problems.map(_.kind) shouldBe Vector(Kind.NoFormulaLinks)
+    val page = render("{{#tag:chem|<nowiki>H2</nowiki>}}")
+    page.html should include("texerror")
+    page.html should not include "\u007f"
+    page.problems shouldBe empty
+  }
+
+  it should "be bounded as other formulas are" in {
+    val page = render("<chem>" + "{" * 90 + "}" * 90 + "</chem>")
+    page.html should include(CoreTags.NotSupported)
+    page.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("formula-depth"))
   }
 
   "A formula with qid" should "tell that it has no links" in {
@@ -144,6 +174,14 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     val page = render(text)
     page.html.length should be < 2 * text.length
     page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formula-output"))
+  }
+
+  it should "be bounded where they are short but long to read" in {
+    // Each fraction stands four times in the TeX of the one around it.
+    val page = render("<math chem>\\pu{a//b//c//d//e//f}</math>\n" * 20_000)
+    val shown = page.html.split("<math", -1).length - 1
+    shown should (be > 20 and be < 20_000)
+    page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formula-steps"))
   }
 
   it should "be bounded when a template repeats one" in {

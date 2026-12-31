@@ -16,7 +16,10 @@ final case class SavedFormula(
 ):
   import Formula.*
 
-  def isChemistry: Boolean = attributes.contains("chem")
+  def isChemistry: Boolean = isOfChemistryTag || attributes.contains("chem")
+
+  /** What is read: a `<chem>` stands for a `\ce` in a `<math>`. */
+  def whole: String = if isOfChemistryTag then s"\\ce{$tex}" else tex
 
   def options: Options = Options(
     layout = attributes.get("display") match
@@ -29,7 +32,8 @@ final case class SavedFormula(
     id = attributes.get("id"),
     isChemistry = isChemistry,
     mode = attributes.get("forcemathmode") match
-      case None            => mode
+      case None => mode
+      // An unknown word is the default of the wiki that gave the answers, which is `native`.
       case Some("mathjax") => Mode.MathJax
       case Some(_)         => Mode.Native
   )
@@ -45,12 +49,17 @@ final case class SavedFormula(
       val inText =
         if attributes.contains("display") then own else own.copy(layout = Layout.AsWritten)
       Formula
-        .tex(tex, inText)
+        .tex(whole, inText)
         .fold(
-          SavedFormula.notice(_, tex, inText.layout),
+          SavedFormula.notice(_, whole, inText.layout),
           SavedFormula.source(_, layout, attributes)
         )
-    else Formula.mathMl(tex, options).fold(SavedFormula.notice(_, tex, options.layout), identity)
+    else
+      Formula.mathMl(whole, options) match
+        case Right(html) => html
+        // MediaWiki ends in an error of its own and writes nothing.
+        case Left(FormulaError.Chemistry) => ""
+        case Left(error)                  => SavedFormula.notice(error, whole, options.layout)
 
 object SavedFormula:
 

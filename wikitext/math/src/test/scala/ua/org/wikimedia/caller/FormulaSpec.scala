@@ -35,5 +35,5 @@ class FormulaSpec extends AnyFlatSpec with Matchers:
     Formula.mathMl("\\frac{a}") shouldBe Left(FormulaError.Syntax)
     Formula.mathMl("\\ce{H2O}") shouldBe Left(FormulaError.Other("mhchem package required."))
     val withChemistry = Formula.Options(isChemistry = true)
-    Formula.mathMl("\\ce{H2O}", withChemistry) shouldBe Left(FormulaError.Chemistry)
+    Formula.mathMl("\\ce{A_ж}", withChemistry) shouldBe Left(FormulaError.Chemistry)
     Formula.mathMl("x" * 200_000) shouldBe Left(FormulaError.OverLimit("length"))
