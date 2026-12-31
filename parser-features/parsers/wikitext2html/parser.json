@@ -1,0 +1,68 @@
+{
+  "name": "wikitext2html",
+  "version": "1.1.7",
+  "makes": [
+    "html"
+  ],
+  "about": "of December 2026, from npm",
+  "url": "https://github.com/LesBoys43/wikitext2html",
+  "for": {
+    "page": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L6"
+  },
+  "purpose": "a small JavaScript program that writes titles, lists, bold, italics and links as HTML",
+  "told": [
+    "the address of the wiki's pages, as `linkURLTemplate`; it can be told nothing else"
+  ],
+  "notes": [
+    "It gives no expanded text, so it was asked only the probes of the first table, each for its HTML.",
+    "Its README names what it can do: bold, italics, titles, lists, and links. Tables are to come next, and templates and parser functions later."
+  ],
+  "not_aim": [],
+  "says": [
+    {
+      "row": "expanded text",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L58-L62"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L58-L62"
+    },
+    {
+      "row": "text functions",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L58-L62"
+    },
+    {
+      "row": "dates",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L58-L62"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L58-L62"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L58-L62"
+    },
+    {
+      "row": "footnotes",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/README.md?plain=1#L45-L52",
+      "note": "not among what it lists as supported"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "text and headings",
+        "links"
+      ],
+      "note": "it writes titles and simple links, but no paragraphs, and `<strong>` and `<em>` for bold and italics; the probes ask for the elements that MediaWiki writes"
+    }
+  ]
+}

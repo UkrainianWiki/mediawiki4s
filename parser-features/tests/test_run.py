@@ -575,6 +575,29 @@ class Question(unittest.TestCase):
                          {"P": "p", "Media:A.jpg": ""})
 
 
+class PagesOnly(unittest.TestCase):
+    """A parser that writes HTML and gives no expanded text."""
+    ABOUT = {"name": "P", "makes": ["html"]}
+
+    def test_it_is_asked_the_probes_alone_each_for_its_page(self):
+        some = [case for one in run.case_sets().values() for case in one.cases]
+        found = run.asked_of(self.ABOUT, some)
+        self.assertEqual([case["id"] for case in found],
+                         [case["id"] for case in some if run.is_probe(case)])
+        self.assertEqual({run.wanted(case) for case in found}, {"html"})
+        self.assertIs(run.asked_of({"name": "P"}, some), some)
+
+    def test_a_text_is_compared_by_the_words_of_its_page(self):
+        text = {"id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
+                "expected": "b", "control": False, "page": "<p><b>b</b></p>"}
+        case = run.by_its_page(text)
+        self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<div>b</div>"}), "same")
+        self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<p>{{A}}</p>"}), "other")
+        self.assertNotEqual(run.digest(case), run.digest(text))
+        html = {**text, "as": "html", "elements": ["p b"]}
+        self.assertIs(run.by_its_page(html), html)
+
+
 class Variants(unittest.TestCase):
     ABOUT = {"name": "P", "version": "1", "variants": [
         {"key": "b", "environment": {"SETTING": "b"}}]}

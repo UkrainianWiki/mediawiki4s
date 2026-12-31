@@ -7,7 +7,8 @@ import re
 
 from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, ONLY_NOTHING, OWN, PARTLY, SAYS_SO,
                     VARIANT, YES, Refused, cell, code, compared, makes_pages, table)
-from run import (ADAPTER, CANNOT, FAILED, OTHER, SAME, SLOW, digest, is_probe, our_answers, state_of)
+from run import (ADAPTER, CANNOT, FAILED, OTHER, SAME, SLOW, asked_of, digest, is_probe,
+                 our_answers, state_of)
 
 NOT_AIM = "not its aim"
 
@@ -98,7 +99,7 @@ def parsers(folder, results, cases, head_of):
         file = f"{name}-{about['version']}.tsv"
         cells = None
         if file in files:
-            cells = states_in(results / file, name, cases, head_of(path.parent))
+            cells = states_in(results / file, name, asked_of(about, cases), head_of(path.parent))
         files.discard(file)
         found.append({**about, "cells": cells})
     if files:
@@ -253,8 +254,9 @@ def about_of(parser):
     return "\n".join(parts)
 
 
-def section(found, some):
-    """The table, by groups of names, and below it what each parser was told."""
+def section(found, some, pages_only=()):
+    """The table, by groups of names, and below it what each parser was told. `pages_only` are those
+    that give no expanded text, and so have no column."""
     shown = [row for row in found if any(one["state"] != NOT_MEASURED for one in row["states"])]
     left = [name_of(row["name"]) for row in found if row not in shown]
     groups = {}
@@ -270,7 +272,7 @@ def section(found, some):
         parts.append(f"Without a row, since fewer than {FEWEST_CASES} cases count: "
                      f"{', '.join(left)}.")
     return [*parts, "### What the parsers were told",
-            "\n".join(about_of(parser) for parser in some)]
+            "\n".join(about_of(parser) for parser in [*some, *pages_only])]
 
 
 def name_of(name):

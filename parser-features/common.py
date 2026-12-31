@@ -64,6 +64,12 @@ def makes_pages(about):
     return about.get("makes", ["text", "html", "tree"]) != ["tree"]
 
 
+def expands(about):
+    """Whether a parser, by its parser.json, gives the text of a page with its templates expanded.
+    One that only writes the HTML is asked the probes alone, each for its page."""
+    return "text" in about.get("makes", ["text", "html", "tree"])
+
+
 def hashed(value):
     """What tells that a value is another now."""
     return hashlib.sha256(json.dumps(value).encode("ascii")).hexdigest()[:8]

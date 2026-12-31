@@ -54,7 +54,7 @@ Then a case at a time, and its answer before the next:
 
 - `pages` have a file of the wiki as an empty page `Media:{name}`, which only the official tests have.
 - `want` is `text`, the page with its templates expanded, as `action=expandtemplates` gives it, `html`, its HTML, or `tree`, [its elements](#a-tree). Changes of a call are not asked yet.
-- `cannot` is the answer of a parser that makes no HTML at all, by its own word, which `says` in its `parser.json` has with the address. Expanded text has no such answer.
+- `cannot` is the answer of a parser that makes no HTML at all, by its own word, which `says` in its `parser.json` has with the address. Expanded text has no such answer: a parser that gives none has `"makes": ["html"]` in its `parser.json`, and is asked only the probes, each for its page.
 - `lacks` beside an answer: the names (as in `names.json`) that the parser itself says it lacks. Nothing else is read from it; an adapter may add more, such as `told`, the parser's own errors, for whoever reads the answers.
 - A line that is no JSON object is the parser's own talk and is left out. An object without the key that is waited for (`ready`, then `id`) ends the run: nothing is said of the parser.
 

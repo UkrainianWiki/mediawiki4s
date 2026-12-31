@@ -4,11 +4,9 @@ parser, in the form that overview.py joins into rows. make.py calls this."""
 import json
 import pathlib
 import re
-from fractions import Fraction
 
-import official
 import overview
-from common import NO, OWN, PARTLY, YES, Refused
+from common import NO, OWN, PARTLY, YES, Refused, makes_pages
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -94,11 +92,7 @@ def check_own(entries, docs):
 def by_tests(parsers):
     """The parsers by the mean of their shares of the official tests, the highest first. A suite
     without a share gives nothing, so that nobody gains by it; equal ones stand by their names."""
-    def mean(one):
-        shares = [Fraction(share.passed, share.of) if isinstance(share, official.Share)
-                  else Fraction(0) for share in one["suites"].values()]
-        return sum(shares, Fraction(0)) / len(shares)
-    return sorted(parsers, key=lambda one: (-mean(one), one["name"].lower()))
+    return sorted(parsers, key=lambda one: (-overview.mean_of_tests(one), one["name"].lower()))
 
 
 def about(one):
@@ -112,7 +106,8 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=N
     of the tables of expansion in the order of their states there; `library`
     are the probes of changes with the `answers` of mediawiki4s, which alone was asked them; `cases`
     are the names of groups of cases, and `trees` has what is known of the trees of a parser by its
-    name. `readers` are the parsers that were asked for trees only."""
+    name. `readers` are the parsers that give no expanded text: they were asked for trees
+    only, or for the pages of the probes."""
     trees = trees or {}
     told = said()
     calls = {row["name"] for row in rows if row["kind"] == "call"}
@@ -126,7 +121,9 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=N
         names = {**names, **trees.get(one["name"], {})}
         others.append({**about(one), "names": names, "probes": given,
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
-    others += [{**about(one), "names": trees[one["name"]], "probes": {}} for one in readers]
+    others += [{**about(one), "names": trees.get(one["name"], {}),
+                "probes": of_probes(one.get("cells") or {}),
+                **({"by_page": True} if makes_pages(one) else {})} for one in readers]
     # MediaWiki's own trees are what the others are compared with.
     judged_trees = {key for states in trees.values() for key in states}
     return [classic(rows, cases | judged_trees, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),

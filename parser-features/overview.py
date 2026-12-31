@@ -387,7 +387,8 @@ ROWS = [
     "\n".join([
         "- **tests n %**: the share of [the official tests](#the-official-tests) of the row that "
         "the parser passes, or their number where they are fewer than ten. Our own cases do not "
-        "count there; they are [below](#cases-right-by-area). Parsoid was not asked these tests.",
+        "count there; they are [below](#cases-right-by-area). Who gives no expanded text, as Parsoid, was not "
+        "asked these tests.",
         "- **yes**, **partly, n of m**, **no**: we ran it, mostly as a Ukrainian wiki. A row "
         "stands for some names (tags, functions, variables, areas of Lua) and probes (small pages "
         "made for this table). Of the m that were measured n are right in every case. One that is right in "
@@ -423,7 +424,7 @@ def probes_section(cases, parsers):
     asked = {"text": "expanded text", "html": "HTML", "edit": "a change of a call"}
     return [
         "Small pages made for the first table, for what no name stands for. Expanded text has to be "
-        "MediaWiki's to the character. Parsoid gives none, so there its page is compared as HTML "
+        "MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as HTML "
         "is, which tells less (\"by its page\"). HTML has to show the same words as the classic parser's and "
         "to have the elements named here; other elements, attributes and spaces do not count. The "
         "texts are in [probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were "
@@ -450,12 +451,16 @@ def order_of_columns(parsers):
         of.update({suite: share.of for suite, share in parser["suites"].items()
                    if isinstance(share, official.Share)})
     least, most = min(of, key=of.get), max(of, key=of.get)
+    pages = [parser["name"] for parser in parsers
+             if parser.get("by_page") and "suites" not in parser and parser["name"] != "Parsoid"]
+    left = (f" Not asked, and so with 0: {', '.join(pages)}, which give no expanded text to compare."
+            if pages else "")
     return (f"**The order of the parsers**, here and in every table but that of [parsers that read or "
             f"change wikitext]({anchor(HEADINGS[TEXT])}), goes by each one's "
             f"plain mean of its percentages in these {len(of)} suites, the highest first. A suite that "
             f"a parser cannot run counts 0. Every suite weighs "
             f"the same, whatever its size: {SUITES[least]}'s {of[least]} tests weigh as much as "
-            f"{SUITES[most]}'s {of[most]}.")
+            f"{SUITES[most]}'s {of[most]}.{left}")
 
 
 # Files of Scribunto's tests whose names are not those of a library `mw.…`.
@@ -713,20 +718,28 @@ def support_of(cells):
     return math.fsum(shares) / len(shares) if shares else 0
 
 
+def mean_of_tests(parser):
+    """The mean of a parser's shares of the official tests. A suite without a share gives nothing, so
+    that nobody gains by it, and so do all when it was not asked."""
+    shares = [Fraction(share.passed, share.of) if isinstance(share, official.Share) else Fraction(0)
+              for share in parser.get("suites", {}).values()]
+    return sum(shares, Fraction(0)) / len(shares) if shares else Fraction(0)
+
+
 def tables(found, parsers, judges=()):
-    """The first tables: for each kind of parsers its groups, and who has a column. The parsers that
-    make a page stand as they are given, by their official tests; no such tests are of reading and
-    changing, so there they stand by their shares in the table, behind MediaWiki's own."""
+    """The first tables: for each kind of parsers its groups, and who has a column. MediaWiki's own
+    (`judges`) stand first. The others that make a page stand by their official tests, and those
+    with the same by their shares in the table; no such tests are of reading and changing, so there
+    the shares alone decide."""
     made = []
     for kind in (PAGE, TEXT):
         some = [parser for parser in parsers if kind in parser["for"]]
         groups = [{"kind": kind, **one} for one in glance(
             [one for one in found if kind in one["tables"]], some)]
         cells = {one["name"]: [group["cells"][one["name"]] for group in groups] for one in some}
-        names = list(cells)
-        if kind == TEXT:
-            names.sort(key=lambda name: (name not in judges, -support_of(cells[name]),
-                                         name.lower()))
+        tests = {one["name"]: mean_of_tests(one) if kind == PAGE else 0 for one in some}
+        names = sorted(cells, key=lambda name: (name not in judges, *(
+            () if name in judges else (-tests[name], -support_of(cells[name]), name.lower()))))
         low = [name for name in names if len(names) > WIDEST and is_low(cells[name])]
         made.append(Table(kind, groups, [name for name in names if name not in low],
                           sorted(low, key=str.lower)))
@@ -766,7 +779,7 @@ HEADINGS = {PAGE: "Parsers that make a page", TEXT: "Parsers that read or change
 INTRODUCTIONS = {
     PAGE: "They put templates in, or write HTML, or both. Behind MediaWiki's two they stand by the "
           "mean of their shares of [four suites of official tests](#the-official-tests), which "
-          "mediawiki4s was built with.",
+          "mediawiki4s was built with, and those with the same mean by their shares in this table.",
     TEXT: "They tell a program what is in a page, or change it. No official tests are of that, so "
           "behind Parsoid they stand by the mean of their shares in this table. Much of these is by "
           "their documentation, and what was run is by cases of mediawiki4s's authors."}

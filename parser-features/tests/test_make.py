@@ -383,20 +383,23 @@ class Documents(unittest.TestCase):
         page = made["parser-features.md"].split("## Other parsers")[1].split("## All names")[0]
         self.assertLess(page.index("### Cases right, by area"), page.index("### Expansion: Text"))
         self.assertLess(page.index("written for mediawiki4s"), page.index("| Area |"))
+        # Who gives no expanded text has no sums, and stands behind the others.
+        parsers = [one for one in told["parsers"] if "makes" not in one]
+        self.assertEqual(told["parsers"][:len(parsers)], parsers)
         cases = {}
         for language, areas in told["summary"]["by_area"].items():
             for area, number, shares in areas:
-                self.assertEqual(len(shares), len(told["parsers"]))
+                self.assertEqual(len(shares), len(parsers))
                 cases[area, language] = number, shares
         # A row by name that is wholly of telling cases adds to the area what it shows.
         text = [row for row in told["expansion"] if row["group"] == "Text"]
-        without = [at for at in range(len(told["parsers"]))
+        without = [at for at in range(len(parsers))
                    if all(row["states"][at]["state"] == "not measured"
                           for row in told["expansion"])]
         self.assertEqual(len(without), number_without)
         for at in without:
             self.assertEqual({shares[at] for _, shares in cases.values()}, {None})
-        for at in set(range(len(told["parsers"]))) - set(without):
+        for at in set(range(len(parsers))) - set(without):
             right = sum(row["states"][at]["telling"] for row in text)
             whole = sum(number * shares[at] for (area, _), (number, shares) in cases.items()
                         if area == "Text")
@@ -410,7 +413,8 @@ class Documents(unittest.TestCase):
         whole = json.loads(made["parser-features.json"])
         order = {name: 0 for name in ("Classic", "Parsoid", *whole["official"])}
         columns = {kind: one["parsers"] for kind, one in whole["tables"].items()}
-        self.assertEqual(columns["page"], [name for name in order if name in columns["page"]])
+        official = [name for name in columns["page"] if name in order]
+        self.assertEqual(official[:2], ["Classic", "Parsoid"])
         glance = page.split("## At a glance")[1].split("## How it was measured")[0]
         told = json.loads(made["parser-features.json"])["overview"]
         groups = list(dict.fromkeys(one["group"] for one in told))
@@ -460,9 +464,11 @@ class Documents(unittest.TestCase):
     def test_mediawiki4s_is_a_parser_like_the_others(self):
         made = make.documents()
         page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
-        order = [one["name"] for one in told["parsers"]]
+        order = [one["name"] for one in told["parsers"] if "makes" not in one]
         self.assertEqual(sorted(order, key=str.lower), [
             "Bliki", "mediawiki4s", "Sweble", "wikiparser-node", "wikitextprocessor", "XOWA"])
+        self.assertEqual({one["name"]: one["makes"] for one in told["parsers"] if "makes" in one},
+                         {"wikitext2html": ["html"]})
 
         def mean(name):
             return sum(0 if isinstance(one, str) else one["passed"] / one["of"]

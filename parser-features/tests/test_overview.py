@@ -595,7 +595,7 @@ class Tables(unittest.TestCase):
         self.assertEqual([[one["group"] for one in some.groups] for some in (page, text)],
                          [["Output", "Templates"], ["Output", "Editing"]])
         self.assertEqual({one["kind"] for one in text.groups}, {"text"})
-        self.assertEqual((page.parsers, text.parsers), (["P", "Both"], ["Both", "R"]))
+        self.assertEqual((page.parsers, text.parsers), (["Both", "P"], ["Both", "R"]))
         self.assertEqual(list(page.groups[0]["cells"]), ["P", "Both"])
 
     def test_the_order_is_by_support(self):
@@ -603,8 +603,13 @@ class Tables(unittest.TestCase):
         parsers = [parser("Judge", kinds=kinds), parser("few", {A: "no", C: "yes"}, kinds=kinds),
                    parser("all", {A: "yes", C: "yes"}, kinds=kinds), parser("none", kinds=kinds)]
         page, text = self.tables(*parsers, judges={"Judge"})
-        # Those that make a page are given in the order of their official tests.
-        self.assertEqual(page.parsers, ["Judge", "few", "all", "none"])
+        self.assertEqual(page.parsers, ["Judge", "all", "few", "none"])
+        self.assertEqual(text.parsers, ["Judge", "all", "few", "none"])
+        # Of those that make a page the official tests decide first; reading has none.
+        parsers[3]["suites"] = {"lua": share(1, 10), "scribunto": "no Lua"}
+        parsers[1]["suites"] = {"lua": "no Lua", "scribunto": "no Lua"}
+        page, text = self.tables(*parsers, judges={"Judge"})
+        self.assertEqual(page.parsers, ["Judge", "none", "all", "few"])
         self.assertEqual(text.parsers, ["Judge", "all", "few", "none"])
 
     def test_the_tenth_parser_with_next_to_nothing_goes_below(self):
@@ -724,7 +729,7 @@ class OfficialTests(unittest.TestCase):
         parsers = [parser("wikitextprocessor", {A: "yes"}), parser("P", {A: "yes"})]
         rows = overview.made([row("a", [A])], parsers, {A})
         found, = overview.section(rows, overview.tables(rows, parsers), lambda *_: "G")
-        self.assertIn("|  | wikitext&#8203;processor | P |", found)
+        self.assertIn("|  | P | wikitext&#8203;processor |", found)
 
     def test_the_libraries_stand_by_their_numbers_of_tests(self):
         parsers = [{"name": "P", "files": {"scribunto": {
@@ -744,6 +749,10 @@ class OfficialTests(unittest.TestCase):
         self.assertIn("plain mean of its percentages in these 2 suites", said)
         self.assertIn("counts 0", said)
         self.assertIn("Lua 5.1's 12 tests weigh as much as Scribunto's 923", said)
+        self.assertNotIn("Not asked", said)
+        said = overview.order_of_columns([*parsers, {"name": "H", "by_page": True},
+                                          {"name": "Parsoid", "by_page": True}])
+        self.assertIn("Not asked, and so with 0: H, which give no expanded text", said)
 
 
 class Pictures(unittest.TestCase):

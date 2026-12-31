@@ -38,8 +38,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import official  # noqa: E402
 import trees  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, hashed, is_lacked, is_left, lines,
-    makes_pages, once)
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, expands, hashed, is_lacked, is_left,
+    lines, makes_pages, once)
 from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -565,7 +565,7 @@ def probes():
         {"id": one["id"], "title": title_of(one["title"], sites[language]), "text": one["text"],
          "pages": one["pages"], "as": one["as"], "elements": one.get("elements", []),
          "expected": one["expanded" if one["as"] == "text" else "classic"], "control": False,
-         "language": language} for one in some]) for language, some in by_language.items()}
+         "page": one["classic"], "language": language} for one in some]) for language, some in by_language.items()}
 
 
 def case_sets():
@@ -579,6 +579,18 @@ def case_sets():
         **{prefix: saved(prefix, source, files, counting) for prefix, source, files in SAVED_SETS},
         **probes(),
     }
+
+
+def by_its_page(case):
+    """A probe as it is asked of a parser that gives no expanded text: its page has to show the words
+    of MediaWiki's, as Parsoid's is compared."""
+    return case if wanted(case) == "html" else \
+        {**case, "as": "html", "elements": [], "expected": case["page"]}
+
+
+def asked_of(about, cases):
+    """The cases that a parser is asked, by its parser.json."""
+    return cases if expands(about) else [by_its_page(case) for case in cases if is_probe(case)]
 
 
 def our_answers():
@@ -741,6 +753,10 @@ def main(arguments):
     except Refused as refused:
         print(f"run.py: {refused}", file=sys.stderr)
         return 2
+    if "--official" in asked and not expands(about):
+        print(f"run.py: {folder.name} gives no expanded text, which these tests compare",
+              file=sys.stderr)
+        return 2
     version, called = about["version"], version_of(about, variant)
     for part in ("logs", "answers"):
         (cache() / part).mkdir(parents=True, exist_ok=True)
@@ -756,6 +772,8 @@ def main(arguments):
         return 0
     sets = case_sets()
     first = head(folder, sets, asked.get("--variant"))
+    sets = {name: some._replace(cases=asked_of(about, some.cases)) for name, some in sets.items()}
+    sets = {name: some for name, some in sets.items() if some.cases}
     if "--cases" in asked:
         sets = {asked["--cases"]: sets[asked["--cases"]]}
     if "--only" in asked:

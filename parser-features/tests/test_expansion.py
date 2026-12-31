@@ -213,6 +213,18 @@ class Read(unittest.TestCase):
         parser, = self.read(some)
         self.assertEqual(parser["cells"], {some[0]["id"]: SAME, some[1]["id"]: LACKED})
 
+    def test_who_gives_no_expanded_text_has_answers_to_the_probes_alone(self):
+        some = [*cases(number=2), {
+            "id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
+            "expected": "b", "control": False, "page": "<p>b</p>", "language": "uk"}]
+        about = {"makes": ["html"]}
+        self.write(lines=result(run.asked_of(about, some), {"probe/a-1": {"html": "<p>b</p>"}},
+                                HEAD))
+        path = self.root / "parsers" / "p" / "parser.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **about}))
+        parser, = self.read(some)
+        self.assertEqual(parser["cells"], {"probe/a-1": SAME})
+
     def test_none_without_a_result(self):
         self.write()
         self.assertIsNone(self.read(cases())[0]["cells"])
