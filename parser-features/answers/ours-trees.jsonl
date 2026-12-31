@@ -1,0 +1,223 @@
+{"id":"tree/calls-1","tree":[{"kind":"template","at":[0,8],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-2","tree":[{"kind":"template","at":[4,14],"name":"Card","args":[{"name":"1","value":"a","place":true}]},{"kind":"template","at":[19,31],"name":"Card","args":[{"name":"b","value":"c","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-3","tree":[{"kind":"template","at":[0,40],"name":"Card\n","args":[{"name":" name ","value":" Example\n","place":false},{"name":" year ","value":" 2026\n","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-4","tree":[{"kind":"template","at":[0,19],"name":"Template:Card","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-5","tree":[{"kind":"template","at":[2,12],"name":"Card","args":[{"name":"1","value":"😀","place":true}]},{"kind":"template","at":[15,23],"name":"Note","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-6","tree":[{"kind":"template","at":[0,42],"name":"Card","args":[{"name":"1","value":"{{Note|a}}","place":true},{"name":"b","value":"{{Note|{{Small|c}}}}","place":false}]},{"kind":"template","at":[7,17],"name":"Note","args":[{"name":"1","value":"a","place":true}]},{"kind":"template","at":[20,40],"name":"Note","args":[{"name":"1","value":"{{Small|c}}","place":true}]},{"kind":"template","at":[27,38],"name":"Small","args":[{"name":"1","value":"c","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-7","tree":[{"kind":"link","at":[0,14],"target":"A"},{"kind":"template","at":[4,12],"name":"Card","args":[]},{"kind":"template","at":[15,31],"name":"Card","args":[{"name":"1","value":"[[B|b]]","place":true}]},{"kind":"link","at":[22,29],"target":"B"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-8","tree":[{"kind":"template","at":[0,28],"name":"Card","args":[{"name":"1","value":"<ref>{{Note}}</ref>","place":true}]},{"kind":"tag","at":[7,26],"name":"ref","content":"{{Note}}"},{"kind":"template","at":[12,20],"name":"Note","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-9","tree":[{"kind":"template","at":[0,16],"name":" {{Card}} ","args":[{"name":"1","value":"a","place":true}]},{"kind":"template","at":[3,11],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-10","tree":[{"kind":"template","at":[0,28],"name":"Card","args":[{"name":"1","value":"<nowiki>}}</nowiki>","place":true}]},{"kind":"tag","at":[7,26],"name":"nowiki","content":"}}"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-11","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-12","tree":[{"kind":"template","at":[7,15],"name":"Note","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-13","tree":[{"kind":"template","at":[7,15],"name":"Note","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-14","tree":[{"kind":"template","at":[0,18],"name":"Card","args":[{"name":"1","value":"[[A}} b]]","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/calls-15","tree":[{"kind":"template","at":[1,9],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-1","tree":[{"kind":"template","at":[0,10],"name":"Card","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-2","tree":[{"kind":"template","at":[0,12],"name":" Card ","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-3","tree":[{"kind":"template","at":[0,11],"name":"Card\n","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-4","tree":[{"kind":"template","at":[0,17],"name":"Template:Card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-5","tree":[{"kind":"template","at":[0,12],"name":":Example","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-6","tree":[{"kind":"template","at":[0,27],"name":"User:ExampleUser/Card","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-7","tree":[{"kind":"template","at":[0,14],"name":"small_card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-8","tree":[{"kind":"template","at":[0,19],"name":"Card/{{Note}}","args":[{"name":"1","value":"a","place":true}]},{"kind":"template","at":[7,15],"name":"Note","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-9","tree":[{"kind":"template","at":[0,25],"name":"Card<!-- a note -->","args":[{"name":"1","value":"a","place":true}]},{"kind":"comment","at":[6,21]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-10","tree":[{"kind":"template","at":[0,13],"name":"{{{1}}}","args":[{"name":"1","value":"a","place":true}]},{"kind":"parameter","at":[2,9],"name":"1","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-11","tree":[{"kind":"template","at":[0,27],"name":"<!-- a note -->\nCard\n","args":[{"name":"1","value":"a","place":true}]},{"kind":"comment","at":[2,17]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-12","tree":[{"kind":"template","at":[6,16],"name":"Note","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/names-13","tree":[{"kind":"template","at":[0,10],"name":"Card","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-1","tree":[{"kind":"template","at":[0,12],"name":"Card","args":[{"name":"1","value":"a","place":true},{"name":"2","value":"b","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-2","tree":[{"kind":"template","at":[0,31],"name":"Card","args":[{"name":"name","value":"Example","place":false},{"name":"year","value":"2026","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-3","tree":[{"kind":"template","at":[0,40],"name":"Card\n","args":[{"name":" name ","value":" Example\n","place":false},{"name":" year ","value":" 2026\n","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-4","tree":[{"kind":"template","at":[0,18],"name":"Card","args":[{"name":"1","value":" a ","place":true},{"name":"b","value":" c ","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-5","tree":[{"kind":"template","at":[0,19],"name":"Card","args":[{"name":"1","value":"a","place":true},{"name":"name","value":"b","place":false},{"name":"2","value":"c","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-6","tree":[{"kind":"template","at":[0,9],"name":"Card","args":[{"name":"1","value":"","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-7","tree":[{"kind":"template","at":[0,12],"name":"Card","args":[{"name":"1","value":"","place":true},{"name":"a","value":"","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-8","tree":[{"kind":"template","at":[0,16],"name":"Card","args":[{"name":"a","value":"1","place":false},{"name":"a","value":"2","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-9","tree":[{"kind":"template","at":[0,14],"name":"Card","args":[{"name":"1","value":"x","place":true},{"name":"1","value":"y","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-10","tree":[{"kind":"template","at":[0,14],"name":"Card","args":[{"name":"2","value":"b","place":false},{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-11","tree":[{"kind":"template","at":[0,38],"name":"Card","args":[{"name":"link","value":"https://example.org/?a=b","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-12","tree":[{"kind":"template","at":[0,11],"name":"Card","args":[{"name":"","value":"a","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-13","tree":[{"kind":"template","at":[0,13],"name":"Card","args":[{"name":"a","value":"=b","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-14","tree":[{"kind":"template","at":[0,34],"name":"Card","args":[{"name":"1","value":"{{Note|a=b}}","place":true},{"name":"c","value":"{{Note|d}}","place":false}]},{"kind":"template","at":[7,19],"name":"Note","args":[{"name":"a","value":"b","place":false}]},{"kind":"template","at":[22,32],"name":"Note","args":[{"name":"1","value":"d","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-15","tree":[{"kind":"template","at":[0,28],"name":"Card","args":[{"name":"1","value":"[[A|b]]","place":true},{"name":"c","value":"[[D|e=f]]","place":false}]},{"kind":"link","at":[7,14],"target":"A"},{"kind":"link","at":[17,26],"target":"D"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-16","tree":[{"kind":"template","at":[0,31],"name":"Card","args":[{"name":"1","value":"<nowiki>|a=</nowiki>","place":true},{"name":"2","value":"b","place":true}]},{"kind":"tag","at":[7,27],"name":"nowiki","content":"|a="}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-17","tree":[{"kind":"template","at":[0,24],"name":"Card","args":[{"name":"<!-- |a= -->b","value":"c","place":false}]},{"kind":"comment","at":[7,19]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-18","tree":[{"kind":"template","at":[0,19],"name":"Card","args":[{"name":"{{Note}}","value":"a","place":false}]},{"kind":"template","at":[7,15],"name":"Note","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-19","tree":[{"kind":"template","at":[0,16],"name":"Card","args":[{"name":"1","value":"[[A=b]]","place":true}]},{"kind":"link","at":[7,14],"target":"A=b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-20","tree":[{"kind":"template","at":[0,21],"name":"Card","args":[{"name":"<b a","value":"c>d</b>","place":false}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-21","tree":[{"kind":"template","at":[0,28],"name":"Card","args":[{"name":"1","value":"<ref name=a>b</ref>","place":true}]},{"kind":"tag","at":[7,26],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-22","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-23","tree":[{"kind":"template","at":[0,14],"name":"Card","args":[{"name":"1","value":"a]]","place":true},{"name":"2","value":"b","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-24","tree":[{"kind":"template","at":[0,13],"name":"Card","args":[{"name":"1","value":"{a","place":true},{"name":"2","value":"b","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/arguments-25","tree":[{"kind":"template","at":[8,15],"name":"a","args":[{"name":"1","value":"b","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-1","tree":[{"kind":"parameter","at":[0,7],"name":"1","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-2","tree":[{"kind":"parameter","at":[0,11],"name":"name","default":""}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-3","tree":[{"kind":"parameter","at":[0,15],"name":"name","default":"none"},{"kind":"parameter","at":[20,32],"name":" year ","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-4","tree":[{"kind":"parameter","at":[0,11],"name":"1","default":"a"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-5","tree":[{"kind":"parameter","at":[0,11],"name":"a","default":"b=c"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-6","tree":[{"kind":"template","at":[0,34],"name":"Card","args":[{"name":"1","value":"{{{1}}}","place":true},{"name":"name","value":"{{{name|x}}}","place":false}]},{"kind":"parameter","at":[7,14],"name":"1","default":null},{"kind":"parameter","at":[20,32],"name":"name","default":"x"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-7","tree":[{"kind":"parameter","at":[0,17],"name":"a","default":"{{{b|c}}}"},{"kind":"parameter","at":[5,14],"name":"b","default":"c"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-8","tree":[{"kind":"parameter","at":[0,18],"name":"a","default":"{{Card|b}}"},{"kind":"template","at":[5,15],"name":"Card","args":[{"name":"1","value":"b","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-9","tree":[{"kind":"parameter","at":[0,13],"name":"{{{a}}}","default":null},{"kind":"parameter","at":[3,10],"name":"a","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-10","tree":[{"kind":"template","at":[0,11],"name":"{{{a}}}","args":[]},{"kind":"parameter","at":[2,9],"name":"a","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-11","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-12","tree":[{"kind":"template","at":[1,8],"name":"a","args":[{"name":"1","value":"b","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-13","tree":[{"kind":"parameter","at":[0,7],"name":"a","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-14","tree":[{"kind":"parameter","at":[1,8],"name":"a","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/parameters-15","tree":[{"kind":"parameter","at":[0,6],"name":"","default":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-1","tree":[{"kind":"tag","at":[1,13],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-2","tree":[{"kind":"tag","at":[1,17],"name":"ref","content":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-3","tree":[{"kind":"tag","at":[1,22],"name":"ref","content":"c"},{"kind":"tag","at":[24,39],"name":"ref","content":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-4","tree":[{"kind":"tag","at":[0,36],"name":"gallery","content":"\nA.jpg|a\nB.jpg|b\n"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-5","tree":[{"kind":"tag","at":[0,12],"name":"ref","content":"a"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-6","tree":[{"kind":"tag","at":[0,65],"name":"syntaxhighlight","content":"\nprint(\"{{a}}\")\n"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-7","tree":[{"kind":"tag","at":[0,16],"name":"pre","content":"[[a]]"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-8","tree":[{"kind":"tag","at":[0,11],"name":"ref","content":""}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-9","tree":[{"kind":"tag","at":[0,24],"name":"ref","content":"{{Card|<ref>a"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-10","tree":[{"kind":"tag","at":[0,17],"name":"ref","content":"a<!-- "},{"kind":"comment","at":[6,11]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-11","tree":[{"kind":"tag","at":[0,46],"name":"references","content":"<ref name=\"a\">b</ref>"},{"kind":"tag","at":[12,33],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-12","tree":[{"kind":"template","at":[0,25],"name":"Card","args":[{"name":"1","value":"<poem>a|b</poem>","place":true}]},{"kind":"tag","at":[7,23],"name":"poem","content":"a|b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-13","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-14","tree":[{"kind":"tag","at":[8,20],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-15","tree":[{"kind":"tag","at":[0,20],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-16","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-17","tree":[{"kind":"tag","at":[0,14],"name":"ref","content":"a"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/tags-18","tree":[{"kind":"tag","at":[25,37],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-1","tree":[{"kind":"tag","at":[0,22],"name":"nowiki","content":"{{a}}"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-2","tree":[{"kind":"tag","at":[1,10],"name":"nowiki","content":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-3","tree":[{"kind":"tag","at":[0,10],"name":"nowiki","content":null}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-4","tree":[{"kind":"tag","at":[0,30],"name":"nowiki","content":"[[a]] '''b'''"},{"kind":"link","at":[31,36],"target":"c"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-5","tree":[{"kind":"tag","at":[0,18],"name":"nowiki","content":"a"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-6","tree":[{"kind":"tag","at":[0,17],"name":"nowiki","content":""}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-7","tree":[{"kind":"tag","at":[0,29],"name":"ref","content":"<nowiki>a</nowiki>"},{"kind":"tag","at":[5,23],"name":"nowiki","content":"a"},{"kind":"tag","at":[30,48],"name":"nowiki","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-8","tree":[{"kind":"tag","at":[0,26],"name":"nowiki","content":"<nowiki>a"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-9","tree":[{"kind":"template","at":[0,27],"name":"Card","args":[{"name":"1","value":"<nowiki>|</nowiki>","place":true}]},{"kind":"tag","at":[7,25],"name":"nowiki","content":"|"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-10","tree":[{"kind":"tag","at":[0,27],"name":"nowiki","content":"<!-- a -->"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-11","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-12","tree":[{"kind":"tag","at":[11,29],"name":"nowiki","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/nowiki-13","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-1","tree":[{"kind":"comment","at":[1,11]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-2","tree":[{"kind":"comment","at":[0,7]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-3","tree":[{"kind":"comment","at":[2,13]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-4","tree":[{"kind":"comment","at":[0,20]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-5","tree":[{"kind":"comment","at":[2,14]},{"kind":"comment","at":[17,27]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-6","tree":[{"kind":"comment","at":[2,12]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-7","tree":[{"kind":"template","at":[0,21],"name":"Card","args":[{"name":"1","value":"a<!-- | -->b","place":true}]},{"kind":"comment","at":[8,18]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-8","tree":[{"kind":"comment","at":[0,17]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-9","tree":[{"kind":"comment","at":[0,17]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-10","tree":[{"kind":"template","at":[0,18],"name":"Ca<!-- a -->rd","args":[]},{"kind":"comment","at":[4,14]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-11","tree":[{"kind":"comment","at":[1,7]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-12","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-13","tree":[{"kind":"comment","at":[1,7]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-14","tree":[{"kind":"comment","at":[5,15]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/comments-15","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-1","tree":[{"kind":"heading","at":[0,7],"level":2,"title":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-2","tree":[{"kind":"heading","at":[2,7],"level":2,"title":"A"},{"kind":"heading","at":[10,19],"level":3,"title":"B"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-3","tree":[{"kind":"heading","at":[0,5],"level":1,"title":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-4","tree":[{"kind":"heading","at":[0,15],"level":6,"title":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-5","tree":[{"kind":"heading","at":[0,8],"level":2,"title":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-6","tree":[{"kind":"heading","at":[0,11],"level":2,"title":"A = b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-7","tree":[{"kind":"heading","at":[0,18],"level":2,"title":"{{Card|a}} b"},{"kind":"template","at":[3,13],"name":"Card","args":[{"name":"1","value":"a","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-8","tree":[{"kind":"heading","at":[0,18],"level":2,"title":"A"},{"kind":"comment","at":[8,18]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-9","tree":[{"kind":"heading","at":[0,24],"level":2,"title":"[[A]] <ref>b</ref>"},{"kind":"link","at":[3,8],"target":"A"},{"kind":"tag","at":[9,21],"name":"ref","content":"b"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-10","tree":[{"kind":"template","at":[0,18],"name":"Card","args":[{"name":"1","value":"\n== A ==\n","place":true}]},{"kind":"heading","at":[8,15],"level":2,"title":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-11","tree":[{"kind":"tag","at":[0,26],"name":"nowiki","content":"\n== A ==\n"},{"kind":"heading","at":[27,34],"level":2,"title":"B"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-12","tree":[{"kind":"comment","at":[0,10]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-13","tree":[{"kind":"heading","at":[0,6],"level":1,"title":"= A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-14","tree":[{"kind":"heading","at":[0,6],"level":1,"title":"A ="}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-15","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-16","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-17","tree":[{"kind":"heading","at":[0,3],"level":1,"title":"="}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-18","tree":[{"kind":"heading","at":[0,5],"level":2,"title":"="}],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-19","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/headings-20","tree":[{"kind":"heading","at":[0,17],"level":6,"title":"= A ="}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-1","tree":[{"kind":"includeonly","at":[1,29]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-2","tree":[{"kind":"includeonly","at":[0,41]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-3","tree":[{"kind":"includeonly","at":[0,45]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-4","tree":[{"kind":"includeonly","at":[0,28]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-5","tree":[{"kind":"includeonly","at":[0,28]},{"kind":"includeonly","at":[31,59]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-6","tree":[{"kind":"includeonly","at":[0,34]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-7","tree":[{"kind":"template","at":[0,39],"name":"Card","args":[{"name":"1","value":"<includeonly>a|b</includeonly>","place":true}]},{"kind":"includeonly","at":[7,37]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-8","tree":[{"kind":"tag","at":[0,45],"name":"nowiki","content":"<includeonly>a</includeonly>"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-9","tree":[{"kind":"includeonly","at":[1,15]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/includeonly-10","tree":[{"kind":"includeonly","at":[16,44]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-1","tree":[{"kind":"noinclude","at":[1,25]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-2","tree":[{"kind":"template","at":[14,31],"name":"Documentation","args":[]},{"kind":"noinclude","at":[2,44]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-3","tree":[{"kind":"category","at":[11,25],"target":"Category:A"},{"kind":"noinclude","at":[0,37]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-4","tree":[{"kind":"noinclude","at":[0,24]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-5","tree":[{"kind":"noinclude","at":[0,24]},{"kind":"noinclude","at":[27,51]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-6","tree":[{"kind":"template","at":[0,35],"name":"Card","args":[{"name":"1","value":"<noinclude>a","place":true},{"name":"2","value":"b</noinclude>","place":true}]},{"kind":"noinclude","at":[7,33]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-7","tree":[{"kind":"noinclude","at":[0,30]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-8","tree":[{"kind":"tag","at":[0,41],"name":"nowiki","content":"<noinclude>a</noinclude>"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-9","tree":[{"kind":"noinclude","at":[1,13]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/noinclude-10","tree":[{"kind":"noinclude","at":[0,23]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-1","tree":[{"kind":"onlyinclude","at":[1,29]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-2","tree":[{"kind":"template","at":[13,29],"name":"Card","args":[{"name":"1","value":"{{{1}}}","place":true}]},{"kind":"parameter","at":[20,27],"name":"1","default":null},{"kind":"onlyinclude","at":[0,43]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-3","tree":[{"kind":"onlyinclude","at":[2,30]},{"kind":"onlyinclude","at":[33,61]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-4","tree":[{"kind":"onlyinclude","at":[2,32]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-5","tree":[{"kind":"template","at":[0,37],"name":"Card","args":[{"name":"1","value":"<onlyinclude>a</onlyinclude>","place":true}]},{"kind":"onlyinclude","at":[7,35]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-6","tree":[{"kind":"link","at":[13,30],"target":"A"},{"kind":"comment","at":[17,27]},{"kind":"onlyinclude","at":[0,44]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-7","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/onlyinclude-8","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-1","tree":[{"kind":"link","at":[0,11],"target":"Example"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-2","tree":[{"kind":"link","at":[3,14],"target":"example"},{"kind":"link","at":[20,44],"target":"Example page"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-3","tree":[{"kind":"link","at":[0,18],"target":"Example#Part"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-4","tree":[{"kind":"link","at":[0,22],"target":"User:ExampleUser"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-5","tree":[{"kind":"link","at":[0,22],"target":":Category:Examples"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-6","tree":[{"kind":"link","at":[0,23],"target":":File:Example.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-7","tree":[{"kind":"link","at":[0,16],"target":"Example_page"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-8","tree":[{"kind":"link","at":[0,13],"target":" Example "}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-9","tree":[{"kind":"link","at":[0,15],"target":"Special:Log"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-10","tree":[{"kind":"link","at":[0,14],"target":"A"},{"kind":"template","at":[4,12],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-11","tree":[{"kind":"link","at":[0,49],"target":"File:Example.jpg"},{"kind":"link","at":[30,35],"target":"A"},{"kind":"link","at":[40,47],"target":"B"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-12","tree":[{"kind":"tag","at":[0,16],"name":"ref","content":"[[A]]"},{"kind":"link","at":[5,10],"target":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-13","tree":[{"kind":"link","at":[3,14],"target":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-14","tree":[{"kind":"link","at":[0,27],"target":"A"},{"kind":"tag","at":[5,24],"name":"nowiki","content":"]]"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-15","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-16","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-17","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-18","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-19","tree":[{"kind":"link","at":[6,11],"target":"C"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-20","tree":[{"kind":"link","at":[5,10],"target":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-21","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-22","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-23","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/links-24","tree":[{"kind":"link","at":[21,26],"target":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-1","tree":[{"kind":"category","at":[0,21],"target":"Category:Examples"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-2","tree":[{"kind":"category","at":[0,25],"target":"Category:Examples"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-3","tree":[{"kind":"category","at":[0,21],"target":"category:examples"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-4","tree":[{"kind":"category","at":[3,17],"target":"Category:A"},{"kind":"category","at":[18,32],"target":"Category:B"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-5","tree":[{"kind":"category","at":[0,18],"target":" Category : A "}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-6","tree":[{"kind":"category","at":[0,23],"target":"Category:A"},{"kind":"template","at":[13,21],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-7","tree":[{"kind":"tag","at":[0,25],"name":"ref","content":"[[Category:A]]"},{"kind":"category","at":[5,19],"target":"Category:A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-8","tree":[{"kind":"link","at":[0,37],"target":"File:Example.jpg"},{"kind":"category","at":[21,35],"target":"Category:B"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-9","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-10","tree":[{"kind":"category","at":[14,28],"target":"Category:A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-11","tree":[{"kind":"category","at":[17,31],"target":"Category:C"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/categories-12","tree":[{"kind":"link","at":[0,15],"target":":Category:A"},{"kind":"category","at":[16,30],"target":"Category:B"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-1","tree":[{"kind":"link","at":[0,20],"target":"File:Example.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-2","tree":[{"kind":"link","at":[0,42],"target":"File:Example.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-3","tree":[{"kind":"link","at":[0,26],"target":"Image:Example.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-4","tree":[{"kind":"link","at":[0,34],"target":"file:example picture.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-5","tree":[{"kind":"link","at":[0,33],"target":"File:Example.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-6","tree":[{"kind":"link","at":[0,44],"target":"File:Example.jpg"},{"kind":"link","at":[30,37],"target":"A"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-7","tree":[{"kind":"link","at":[0,39],"target":"File:Example.jpg"},{"kind":"template","at":[25,37],"name":"Card","args":[{"name":"1","value":"a","place":true},{"name":"2","value":"b","place":true}]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-8","tree":[{"kind":"link","at":[0,42],"target":"File:A.jpg"},{"kind":"link","at":[19,38],"target":"File:B.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-9","tree":[{"kind":"link","at":[0,24],"target":"File:Example.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-10","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-11","tree":[{"kind":"link","at":[0,21],"target":":File:Example.jpg"},{"kind":"link","at":[22,36],"target":"File:B.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-12","tree":[{"kind":"link","at":[19,24],"target":"B"},{"kind":"link","at":[25,39],"target":"File:C.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/files-13","tree":[{"kind":"link","at":[10,24],"target":"File:A.jpg"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-1","tree":[{"kind":"link","at":[0,15],"target":"de:Beispiel"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-2","tree":[{"kind":"link","at":[2,17],"target":"de:Beispiel"},{"kind":"link","at":[18,32],"target":"fr:Exemple"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-3","tree":[{"kind":"link","at":[0,15],"target":"pl:przykład"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-4","tree":[{"kind":"link","at":[0,15],"target":"DE:Beispiel"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-5","tree":[{"kind":"link","at":[0,19],"target":" de : Beispiel "}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-6","tree":[{"kind":"link","at":[0,16],"target":":de:Beispiel"},{"kind":"link","at":[17,31],"target":"fr:Exemple"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-7","tree":[{"kind":"tag","at":[0,26],"name":"ref","content":"[[de:Beispiel]]"},{"kind":"link","at":[5,20],"target":"de:Beispiel"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-8","tree":[{"kind":"link","at":[0,24],"target":"de:Beispiel"},{"kind":"template","at":[14,22],"name":"Card","args":[]}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-9","tree":[{"kind":"link","at":[0,27],"target":"de:Benutzer:ExampleUser"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-10","tree":[],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-11","tree":[{"kind":"link","at":[15,29],"target":"fr:Exemple"}],"back":true,"lacks":["file","language"]}
+{"id":"tree/languages-12","tree":[{"kind":"link","at":[0,8],"target":"qq:A"},{"kind":"link","at":[9,17],"target":"de:B"}],"back":true,"lacks":["file","language"]}

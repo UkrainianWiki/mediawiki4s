@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.io.StringWriter;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -37,10 +38,19 @@ import org.sweble.wikitext.engine.output.HtmlRendererCallback;
 import org.sweble.wikitext.engine.output.MediaInfo;
 import org.sweble.wikitext.engine.utils.LanguageConfigGenerator;
 import org.sweble.wikitext.engine.utils.NoTransparentRtDataPrettyPrinter;
+import org.sweble.wikitext.parser.nodes.WtIgnored;
+import org.sweble.wikitext.parser.nodes.WtImageLink;
+import org.sweble.wikitext.parser.nodes.WtInternalLink;
 import org.sweble.wikitext.parser.nodes.WtNode;
+import org.sweble.wikitext.parser.nodes.WtOnlyInclude;
+import org.sweble.wikitext.parser.nodes.WtSection;
+import org.sweble.wikitext.parser.nodes.WtTagExtension;
 import org.sweble.wikitext.parser.nodes.WtTemplate;
 import org.sweble.wikitext.parser.nodes.WtTemplateArgument;
+import org.sweble.wikitext.parser.nodes.WtTemplateParameter;
 import org.sweble.wikitext.parser.nodes.WtUrl;
+import org.sweble.wikitext.parser.nodes.WtXmlComment;
+import org.sweble.wikitext.parser.utils.WtRtDataPrinter;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -104,6 +114,10 @@ public final class Adapter {
     PageTitle title = PageTitle.make(config, asked.get("title").getAsString());
     PageId id = new PageId(title, -1);
     String text = asked.get("text").getAsString();
+    if (asked.get("want").getAsString().equals("tree")) {
+      tree(engine, id, text, answer);
+      return;
+    }
     EngProcessedPage page;
     if (asked.get("want").getAsString().equals("html")) {
       page = engine.postprocess(id, text, new Pages(pages));
@@ -116,6 +130,137 @@ public final class Adapter {
     List<String> told = new ArrayList<>();
     page.getWarnings().forEach(warning -> told.add(String.valueOf(warning.getMessage())));
     answer.put("told", told);
+  }
+
+  /** The elements of a page: calls, tags and comments of the parser's first step, what stands in
+   *  tags for other pages of that step for a page that is included, headings and links of its
+   *  second step. It has one kind of links, but for files. */
+  private static void tree(WtEngineImpl engine, PageId id, String text, Map<String, Object> answer)
+      throws Exception {
+    WtNode page = engine.preprocess(id, text, false, null).getPage();
+    Elements viewed = new Elements(page, text);
+    Elements included = new Elements(engine.preprocess(id, text, true, null).getPage(), text);
+    Elements parsed = new Elements(engine.parse(id, text, null).getPage(), text);
+    List<Map<String, Object>> tree = new ArrayList<>();
+    viewed.add(tree, "template", "parameter", "tag", "comment", "includeonly");
+    included.add(tree, "noinclude", "onlyinclude");
+    parsed.add(tree, "heading", "link", "file");
+    answer.put("tree", tree);
+    answer.put("back", WtRtDataPrinter.print(page).equals(text));
+    answer.put("lacks", List.of("category", "language"));
+  }
+
+  /** Writes a tree back as the parser does and notes where each element stands in that text. */
+  private static final class Elements extends WtRtDataPrinter {
+    private static final String OPEN = "<onlyinclude>";
+    private static final String CLOSE = "</onlyinclude>";
+
+    private final String source;
+    private final StringWriter written;
+    private final List<Map<String, Object>> found = new ArrayList<>();
+
+    Elements(WtNode page, String source) {
+      this(page, source, new StringWriter());
+    }
+
+    private Elements(WtNode page, String source, StringWriter to) {
+      super(to);
+      this.source = source;
+      written = to;
+      go(page);
+    }
+
+    String text() {
+      return written.toString();
+    }
+
+    void add(List<Map<String, Object>> tree, String... kinds) {
+      for (Map<String, Object> one : found)
+        if (List.of(kinds).contains(one.get("kind"))) tree.add(one);
+    }
+
+    /** How many characters are written: Java counts units of UTF-16. */
+    private int at() {
+      p.flush();
+      return text().codePointCount(0, text().length());
+    }
+
+    /** The parser leaves the tags of `<onlyinclude>` out of its tree. They have one form only, so
+     *  they are put back, the closing one where the page has it. */
+    private void onlyInclude(WtNode node) {
+      p.verbatim(OPEN);
+      super.dispatch(node);
+      p.flush();
+      if (source.startsWith(CLOSE, text().length())) p.verbatim(CLOSE);
+    }
+
+    @Override
+    protected void dispatch(WtNode node) {
+      int start = at();
+      if (node instanceof WtOnlyInclude) onlyInclude(node);
+      else super.dispatch(node);
+      Map<String, Object> element = element(node);
+      if (element == null) return;
+      // The parser writes the closing tag that a page has not: what is open ends with the page.
+      int length = source.codePointCount(0, source.length());
+      element.put("at", List.of(Math.min(start, length), Math.min(at(), length)));
+      found.add(element);
+    }
+
+    /** What is in a node, without the marks around it. */
+    private static String content(WtNode node) {
+      StringBuilder all = new StringBuilder();
+      for (WtNode one : node) all.append(print(one));
+      return all.toString();
+    }
+
+    private static Map<String, Object> element(WtNode node) {
+      Map<String, Object> made = new HashMap<>();
+      if (node instanceof WtTemplate call) {
+        made.put("kind", "template");
+        made.put("name", print(call.getName()));
+        List<Map<String, Object>> values = new ArrayList<>();
+        int place = 0;
+        for (WtNode one : call.getArgs()) {
+          if (!(one instanceof WtTemplateArgument argument)) continue;
+          boolean isNamed = argument.hasName();
+          if (!isNamed) place++;
+          values.add(Map.of("name", isNamed ? print(argument.getName()) : String.valueOf(place),
+              "value", print(argument.getValue()), "place", !isNamed));
+        }
+        made.put("args", values);
+      } else if (node instanceof WtTemplateParameter parameter) {
+        made.put("kind", "parameter");
+        made.put("name", print(parameter.getName()));
+        made.put("default", parameter.hasDefault() ? print(parameter.getDefault()) : null);
+      } else if (node instanceof WtTagExtension tag) {
+        made.put("kind", "tag");
+        made.put("name", tag.getName());
+        made.put("content", tag.hasBody() ? tag.getBody().getContent() : null);
+      } else if (node instanceof WtXmlComment) {
+        made.put("kind", "comment");
+      } else if (node instanceof WtIgnored ignored) {
+        String text = print(ignored).toLowerCase(Locale.ROOT);
+        if (text.startsWith("<includeonly")) made.put("kind", "includeonly");
+        else if (text.startsWith("<noinclude")) made.put("kind", "noinclude");
+        else return null;
+      } else if (node instanceof WtOnlyInclude) {
+        made.put("kind", "onlyinclude");
+      } else if (node instanceof WtSection section) {
+        made.put("kind", "heading");
+        made.put("level", section.getLevel());
+        made.put("title", content(section.getHeading()));
+      } else if (node instanceof WtInternalLink link) {
+        made.put("kind", "link");
+        made.put("target", print(link.getTarget()));
+      } else if (node instanceof WtImageLink link) {
+        made.put("kind", "file");
+        made.put("target", print(link.getTarget()));
+      } else {
+        return null;
+      }
+      return made;
+    }
   }
 
   private static String name(PageTitle title) {

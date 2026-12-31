@@ -217,6 +217,11 @@ class Read(unittest.TestCase):
         self.write()
         self.assertIsNone(self.read(cases())[0]["cells"])
 
+    def test_who_makes_trees_only_and_results_about_trees_are_left_out(self):
+        self.write(about={**ABOUT, "makes": ["tree"]})
+        (self.root / "results" / "trees-p-1.2.tsv").write_text("")
+        self.assertEqual(self.read(cases()), [])
+
     def test_a_result_of_another_version_is_refused(self):
         self.write(lines=[HEAD, "id\tcase\tstate\tlacks"], version="1.1")
         with self.assertRaisesRegex(Refused, "p-1.1.tsv"):

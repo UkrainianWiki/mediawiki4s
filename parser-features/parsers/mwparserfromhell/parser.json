@@ -1,0 +1,17 @@
+{
+  "name": "mwparserfromhell",
+  "version": "0.7.3",
+  "makes": [
+    "tree"
+  ],
+  "about": "of December 2026",
+  "url": "https://github.com/earwig/mwparserfromhell",
+  "told": [
+    "nothing of the wiki: it reads a text by itself and has its own list of tags"
+  ],
+  "notes": [
+    "It gives an element without its place in the text: the places are counted from the texts of the nodes before it."
+  ],
+  "not_aim": [],
+  "says": []
+}
