@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.categories
 import java.nio.ByteBuffer
 import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.LocalDate
+import java.util.HexFormat
 
 import scala.compiletime.testing.typeCheckErrors
 import scala.util.Using
@@ -13,6 +14,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class CategoryGraphSpec extends AnyFlatSpec with Matchers:
 
@@ -20,11 +22,12 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
 
   private type Row = CategoryGraph.Builder => Unit
 
-  private def category(id: Long, title: String): Row = _.category(PageId(id), title)
-  private def article(id: Long, title: String): Row = _.article(PageId(id), title)
+  private def category(id: Long, title: String): Row = _.category(PageId(id), CategoryName(title))
+  private def article(id: Long, title: String): Row = _.article(PageId(id), PageTitle(title))
   private def item(page: Long, number: Long): Row = _.item(PageId(page), ItemId(number))
   private def hidden(id: Long): Row = _.hidden(PageId(id))
-  private def member(page: Long, category: String): Row = _.member(PageId(page), category)
+  private def member(page: Long, category: String): Row =
+    _.member(PageId(page), CategoryName(category))
 
   private val categories: Vector[Row] = Vector(
     category(10, "Science"),
@@ -83,17 +86,17 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
 
   private val graph = build(rows)
 
-  private def node(title: String): CategoryNode = graph.category(title).get
+  private def node(title: String): CategoryNode = graph.category(CategoryName(title)).get
 
   private def linksOf(graph: CategoryGraph): Vector[(String, String)] =
     Vector.tabulate(graph.links) { number =>
       val link = LinkId(number)
-      graph.title(graph.parent(link)) -> graph.title(graph.child(link))
+      graph.name(graph.parent(link)).value -> graph.name(graph.child(link)).value
     }
 
   private def articlesOf(graph: CategoryGraph, node: CategoryNode): Vector[String] =
     val titles = Vector.newBuilder[String]
-    graph.foreachArticle(node)(found => titles += graph.articleTitle(found))
+    graph.foreachArticle(node)(found => titles += graph.articleTitle(found).value)
     titles.result()
 
   /** Everything a graph tells, by its numbers. */
@@ -101,7 +104,7 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     val categoryRows = graph.allCategories.map { found =>
       (
         found.value,
-        graph.title(found),
+        graph.name(found),
         graph.pageId(found),
         graph.item(found),
         graph.linksFrom(found),
@@ -118,18 +121,18 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     graph.wiki shouldBe "xx.wikipedia"
     graph.date shouldBe Date
     graph.categories shouldBe 7
-    graph.allCategories.map(graph.title).toVector shouldBe Vector(
+    graph.allCategories.map(graph.name(_).value).toVector shouldBe Vector(
       "Science",
       "Physics",
       "Chemistry",
-      "Physical_chemistry",
+      "Physical chemistry",
       "Optics",
       "Loop",
       "Empty"
     )
     graph.allCategories.map(graph.pageId).toVector shouldBe
       Vector(10L, 20L, 30L, 40L, 50L, 70L, 80L).map(PageId(_))
-    graph.category("No_such_category") shouldBe None
+    graph.category(CategoryName("No_such_category")) shouldBe None
   }
 
   it should "give the links between categories, a parent's together and by the child's number" in {
@@ -137,9 +140,9 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     linksOf(graph) shouldBe Vector(
       "Science" -> "Physics",
       "Science" -> "Chemistry",
-      "Physics" -> "Physical_chemistry",
+      "Physics" -> "Physical chemistry",
       "Physics" -> "Optics",
-      "Chemistry" -> "Physical_chemistry",
+      "Chemistry" -> "Physical chemistry",
       "Loop" -> "Loop"
     )
   }
@@ -153,14 +156,14 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     graph.linksFrom(node("Physics")) should have size 2
     graph
       .linksTo(node("Physical_chemistry"))
-      .map(l => graph.title(graph.parent(l)))
+      .map(l => graph.name(graph.parent(l)).value)
       .toVector shouldBe
       Vector("Physics", "Chemistry")
   }
 
   it should "give a category's articles, and keep an article that is in no category" in {
     graph.articles shouldBe 6
-    graph.allArticles.map(graph.articleTitle).toVector shouldBe
+    graph.allArticles.map(graph.articleTitle(_).value).toVector shouldBe
       Vector("Atom", "Light", "Lens", "Molecule", "Stray", "Draft")
     graph.allArticles.map(graph.articleId).toVector shouldBe
       (101L to 106L).map(PageId(_)).toVector
@@ -179,11 +182,11 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave out a hidden category, with its links on either side and its articles" in {
-    graph.category("Maintenance") shouldBe None
+    graph.category(CategoryName("Maintenance")) shouldBe None
     linksOf(graph).flatMap((parent, child) =>
       Vector(parent, child)
     ) should not contain "Maintenance"
-    graph.allArticles.map(graph.articleTitle).toVector should contain("Draft")
+    graph.allArticles.map(graph.articleTitle(_).value).toVector should contain("Draft")
     graph.allCategories.flatMap(articlesOf(graph, _)).toVector should not contain "Draft"
   }
 
@@ -196,22 +199,22 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     // Sixteen of each fills an array builder exactly, which then hands out its own array.
     val builder = CategoryGraph.Builder("xx.wikipedia", Date)
     (1L to 16L).foreach { number =>
-      builder.category(PageId(number), s"C$number")
-      builder.article(PageId(100 + number), s"A$number")
+      builder.category(PageId(number), CategoryName(s"C$number"))
+      builder.article(PageId(100 + number), PageTitle(s"A$number"))
       builder.item(PageId(number), ItemId(100 + number))
-      builder.member(PageId(100 + number), "C1")
+      builder.member(PageId(100 + number), CategoryName("C1"))
     }
     val first = builder.result()
     val told = contents(first)
     contents(builder.result()) shouldBe told
 
-    builder.category(PageId(17), "C17")
-    builder.article(PageId(117), "A17")
+    builder.category(PageId(17), CategoryName("C17"))
+    builder.article(PageId(117), PageTitle("A17"))
     builder.item(PageId(17), ItemId(117))
-    builder.member(PageId(117), "C1")
+    builder.member(PageId(117), CategoryName("C1"))
     val third = builder.result()
     (third.categories, third.articles) shouldBe ((17, 17))
-    articlesOf(third, third.category("C1").get) should have size 17
+    articlesOf(third, third.category(CategoryName("C1")).get) should have size 17
     contents(first) shouldBe told
   }
 
@@ -222,10 +225,10 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
 
   it should "keep the last title of a page declared twice" in {
     val renamed = build(rows :+ category(20, "Natural_physics") :+ article(101, "Atoms"))
-    renamed.category("Natural_physics").map(renamed.pageId) shouldBe Some(PageId(20))
-    renamed.category("Physics") shouldBe None
-    renamed.allArticles.map(renamed.articleTitle).toVector should contain("Atoms")
-    renamed.allArticles.map(renamed.articleTitle).toVector should not contain "Atom"
+    renamed.category(CategoryName("Natural_physics")).map(renamed.pageId) shouldBe Some(PageId(20))
+    renamed.category(CategoryName("Physics")) shouldBe None
+    renamed.allArticles.map(renamed.articleTitle(_).value).toVector should contain("Atoms")
+    renamed.allArticles.map(renamed.articleTitle(_).value).toVector should not contain "Atom"
   }
 
   it should "build an empty graph from no rows" in {
@@ -331,12 +334,14 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     val read = todays
     read.wiki shouldBe "xx.wikipedia"
     read.date shouldBe RunDay
-    read.allCategories.map(read.title).toVector shouldBe
-      Vector("Наука", "Фізика", "Переспрямована_категорія")
+    read.allCategories.map(read.name(_).value).toVector shouldBe
+      Vector("Наука", "Фізика", "Переспрямована категорія")
     linksOf(read) shouldBe
-      Vector("Наука" -> "Фізика", "Наука" -> "Переспрямована_категорія")
-    articlesOf(read, read.category("Фізика").get) shouldBe Vector("Атом", "Світло")
-    articlesOf(read, read.category("Переспрямована_категорія").get) shouldBe Vector("Лінза")
+      Vector("Наука" -> "Фізика", "Наука" -> "Переспрямована категорія")
+    articlesOf(read, read.category(CategoryName("Фізика")).get) shouldBe Vector("Атом", "Світло")
+    articlesOf(read, read.category(CategoryName("Переспрямована_категорія")).get) shouldBe Vector(
+      "Лінза"
+    )
   }
 
   it should "read an older run, which names the parent by title" in {
@@ -399,9 +404,9 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
 
   it should "take the item and the hidden mark from page_props" in {
     val read = todays
-    read.category("Прихована") shouldBe None
-    read.item(read.category("Наука").get) shouldBe Some(ItemId(101))
-    read.item(read.category("Фізика").get) shouldBe None
+    read.category(CategoryName("Прихована")) shouldBe None
+    read.item(read.category(CategoryName("Наука")).get) shouldBe Some(ItemId(101))
+    read.item(read.category(CategoryName("Фізика")).get) shouldBe None
     read.allArticles
       .map(found => read.articleTitle(found) -> read.articleItem(found))
       .toVector shouldBe
@@ -416,7 +421,11 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
 
   it should "leave out redirects" in {
     val read = todays
-    read.allArticles.map(read.articleTitle).toVector shouldBe Vector("Атом", "Світло", "Лінза")
+    read.allArticles.map(read.articleTitle(_).value).toVector shouldBe Vector(
+      "Атом",
+      "Світло",
+      "Лінза"
+    )
   }
 
   it should "pass on a missing column other than cl_target_id" in {
@@ -440,6 +449,20 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
 
   // A kept graph
 
+  /** A graph as the first version of the format was saved, when a graph's titles still had
+    * underscores in memory too.
+    */
+  private val KeptWithUnderscores: Array[Byte] = HexFormat.of.parseHex(
+    Vector(
+      "000000010000000c78782e77696b6970656469610000000000004fe600000002000000000000000a",
+      "00000000000000140000000000000000000000000000006600000000000000100000002c53636965",
+      "6e63655f62795f6669656c644578616d706c655ff09d849e5fd0bcd183d0b7d0b8d0bad0b05fd18b",
+      "0000000100000000000000650000000000000000000000000000000c4f6c645fd0b0d182d0bed0bc",
+      "00000000000000010000000100000001000000000000000000000001000000000000000000000000",
+      "00000001000000006d77347343477068"
+    ).mkString
+  )
+
   /** The bytes of `graph` as [[CategoryGraph.save]] writes them. */
   private def bytesOf(graph: CategoryGraph, folder: Path): Array[Byte] =
     val file = folder.resolve("graph")
@@ -458,7 +481,7 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
       CategoryGraph.save(saved, file)
       val back = CategoryGraph.load(file).get
       toldBy(back) shouldBe toldBy(saved)
-      back.allCategories.foreach(node => back.category(back.title(node)) shouldBe Some(node))
+      back.allCategories.foreach(node => back.category(back.name(node)) shouldBe Some(node))
     }
     Using.resource(Files.list(folder.resolve("kept")))(_.count()) shouldBe 1L
   }
@@ -491,6 +514,16 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "keep the bytes that it had with underscores" in temporary { folder =>
+    val file = Files.write(folder.resolve("kept"), KeptWithUnderscores)
+    val kept = CategoryGraph.load(file).get
+    kept.allCategories.map(kept.name(_).value).toVector shouldBe
+      Vector("Science by field", "Example 𝄞 музика ы")
+    kept.allArticles.map(kept.articleTitle).toVector shouldBe Vector(PageTitle("Old атом"))
+    kept.category(CategoryName("Example_𝄞_музика_ы")).map(kept.pageId) shouldBe Some(PageId(20))
+    bytesOf(kept, folder) shouldBe KeptWithUnderscores
+  }
+
   it should "leave a file that cannot be read as the failure it is" in temporary { folder =>
     a[NoSuchFileException] should be thrownBy CategoryGraph.load(folder.resolve("missing"))
   }
@@ -501,6 +534,12 @@ class CategoryGraphSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors("LinkId(1) == 1") should not be empty
     typeCheckErrors("ItemId(1) == PageId(1)") should not be empty
     typeCheckErrors("LinkId(1) == LinkId(1)") shouldBe empty
+  }
+
+  "The graph's names" should "not compare with a text or with an article's title" in {
+    typeCheckErrors("""graph.name(node("Physics")) == "Physics"""") should not be empty
+    typeCheckErrors("""graph.name(node("Physics")) == PageTitle("Physics")""") should not be empty
+    typeCheckErrors("""graph.name(node("Physics")) == CategoryName("Physics")""") shouldBe empty
   }
 
   "ItemId.parse" should "read Q and a number" in {

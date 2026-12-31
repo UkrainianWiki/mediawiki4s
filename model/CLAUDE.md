@@ -10,7 +10,7 @@ An id, a namespace, a title and a user's name are opaque types: `PageId(101)`, `
 
 - **Each compares with `==` only with its own kind,** by a `CanEqual` given in its companion, which a new type needs too. The build does not turn on `strictEquality` ([why](../docs/code-style-tooling.md)).
 - **Titles and names read every `_` as a space and fold nothing else.** The rest is the wiki's business (`TitleCodec`). A pattern's literal is compared as written: `PageTitle("Example_page")` never matches.
-- **What the library answers and takes is one of them,** by the bindings, the generated setters and the dump tables; [docs/compatibility.md](../docs/compatibility.md#ids) names the setters that still take a `String` or a `Long`. Not yet typed are the titles of `CategoryGraph` and of the topics tool (`String`s with underscores) and some titles and names in the ports of the metrics and the popular bot.
+- **What the library answers and takes is one of them,** by the bindings, the generated setters and the dump tables; [docs/compatibility.md](../docs/compatibility.md#ids) names the setters that still take a `String` or a `Long`. Not yet typed are some titles and names in the ports of the metrics and the popular bot.
 
 | Package | What it holds |
 |---|---|

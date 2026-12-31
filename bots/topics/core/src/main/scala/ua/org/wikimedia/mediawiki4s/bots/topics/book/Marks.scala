@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Direction, Rule}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A whole percentage from 0 to 100, the ceiling of what two subjects may share. An opaque type
   * over `Int`.
@@ -39,23 +39,28 @@ private[book] object Word:
   val Avoid: String = "avoid"
 
 /** A plain fact of `marks.tsv` (a link also of a topic's file), and why it holds. Categories are
-  * titles as the graph keeps them, with underscores and without a prefix.
+  * named without a prefix.
   */
 enum Mark(val reason: String):
 
   /** Nothing below `category` is followed, from any topic. */
-  case Lock(category: String, override val reason: String) extends Mark(reason)
+  case Lock(category: CategoryName, override val reason: String) extends Mark(reason)
 
   /** This one link is followed or stopped. */
-  case Link(direction: Direction, parent: String, child: String, override val reason: String)
-      extends Mark(reason)
+  case Link(
+      direction: Direction,
+      parent: CategoryName,
+      child: CategoryName,
+      override val reason: String
+  ) extends Mark(reason)
 
   /** The subjects `a` and `b` may hold the same articles, up to `ceiling`. */
-  case Share(a: String, b: String, ceiling: Percent, override val reason: String)
+  case Share(a: CategoryName, b: CategoryName, ceiling: Percent, override val reason: String)
       extends Mark(reason)
 
   /** The subject `inner` lies inside `outer`. */
-  case Nested(inner: String, outer: String, override val reason: String) extends Mark(reason)
+  case Nested(inner: CategoryName, outer: CategoryName, override val reason: String)
+      extends Mark(reason)
 
   /** No rule may use `property`, written as Wikidata does: `P47`. */
   case Avoid(property: String, override val reason: String) extends Mark(reason)
@@ -63,13 +68,13 @@ enum Mark(val reason: String):
   /** A short text that names the mark: `lock Абстрактні поняття`. */
   def name: String =
     this match
-      case Lock(category, _)                 => s"${Word.Lock} ${Titles.spaced(category)}"
+      case Lock(category, _)                 => s"${Word.Lock} ${category.value}"
       case Link(direction, parent, child, _) =>
-        val ends = s"${Titles.spaced(parent)} > ${Titles.spaced(child)}"
+        val ends = s"${parent.value} > ${child.value}"
         s"${Word.Link} ${Mark.word(direction)} $ends"
-      case Share(a, b, _, _)       => s"${Word.Share} ${Titles.spaced(a)}, ${Titles.spaced(b)}"
+      case Share(a, b, _, _)       => s"${Word.Share} ${a.value}, ${b.value}"
       case Nested(inner, outer, _) =>
-        s"${Word.Nested} ${Titles.spaced(inner)} in ${Titles.spaced(outer)}"
+        s"${Word.Nested} ${inner.value} in ${outer.value}"
       case Avoid(property, _) => s"${Word.Avoid} $property"
 
   /** The line of `marks.tsv` that reads back as the same mark, without a line break. A tab or a
@@ -99,8 +104,8 @@ object Mark:
     Direction.values.map(direction => word(direction) -> direction).toMap
 
   // With the prefix, so that a title that starts with one reads back whole.
-  private def cell(category: String): String =
-    s"${WikiFile.CanonicalPrefix}:${Titles.spaced(category)}"
+  private def cell(category: CategoryName): String =
+    s"${WikiFile.CanonicalPrefix}:${category.value}"
 
 /** What a rulebook decides links by, and what `except` and the log name. */
 enum Entry:

@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** The lines of `marks.tsv`, and the `link` lines of a topic's file. */
@@ -27,7 +26,7 @@ private[book] object MarkLines:
           _ <- Either.cond(
             parent != child,
             (),
-            line.error(s"a link from ${Titles.spaced(parent)} to itself")
+            line.error(s"a link from ${parent.value} to itself")
           )
           reason <- line.reason(why)
         yield new Mark.Link(direction, parent, child, reason)
@@ -48,7 +47,7 @@ private[book] object MarkLines:
         for
           a <- line.category(wiki, first)
           b <- line.category(wiki, second)
-          _ <- Either.cond(a != b, (), line.error(s"${Titles.spaced(a)} is shared with itself"))
+          _ <- Either.cond(a != b, (), line.error(s"${a.value} is shared with itself"))
           ceiling <- line.percent(most)
           reason <- line.reason(why)
         yield Mark.Share(a, b, ceiling, reason)
@@ -63,7 +62,7 @@ private[book] object MarkLines:
           _ <- Either.cond(
             inner != outer,
             (),
-            line.error(s"${Titles.spaced(inner)} is nested in itself")
+            line.error(s"${inner.value} is nested in itself")
           )
           reason <- line.reason(why)
         yield Mark.Nested(inner, outer, reason)
@@ -92,7 +91,7 @@ private[book] object MarkLines:
     val both = marks.collect { case (line, nested: Mark.Nested) => (line, nested) }.flatMap {
       (line, nested) =>
         shares.get(Set(nested.inner, nested.outer)).map { at =>
-          val pair = s"${Titles.spaced(nested.inner)} and ${Titles.spaced(nested.outer)}"
+          val pair = s"${nested.inner.value} and ${nested.outer.value}"
           line.error(s"$pair are shared at line ${at.toString} and cannot be nested too")
         }
     }
@@ -104,8 +103,8 @@ private[book] object MarkLines:
     val first = nested.reverse.map((line, mark) => (mark.inner, mark.outer) -> line.number).toMap
     nested.flatMap { (line, mark) =>
       first.get((mark.outer, mark.inner)).filter(_ < line.number).map { at =>
-        val inner = Titles.spaced(mark.inner)
-        val outer = Titles.spaced(mark.outer)
+        val inner = mark.inner.value
+        val outer = mark.outer.value
         line.error(s"$inner cannot be nested in $outer, which line ${at.toString} nests in it")
       }
     }
@@ -114,17 +113,17 @@ private[book] object MarkLines:
   private def same(mark: Mark): Option[Same] =
     mark match
       case Mark.Lock(category, _) =>
-        Some(Same(Vector(Word.Lock, category), s"lock of ${Titles.spaced(category)}"))
+        Some(Same(Vector(Word.Lock, category.value), s"lock of ${category.value}"))
       case Mark.Link(_, parent, child, _) =>
-        val what = s"link from ${Titles.spaced(parent)} to ${Titles.spaced(child)}"
-        Some(Same(Vector(Word.Link, parent, child), what))
+        val what = s"link from ${parent.value} to ${child.value}"
+        Some(Same(Vector(Word.Link, parent.value, child.value), what))
       case Mark.Share(a, b, _, _) =>
-        val pair = Vector(a, b).sorted
-        val what = s"share of ${pair.map(Titles.spaced).mkString(" and ")}"
+        val pair = Vector(a, b).sorted.map(_.value)
+        val what = s"share of ${pair.mkString(" and ")}"
         Some(Same(Word.Share +: pair, what))
       case Mark.Nested(inner, outer, _) =>
-        val what = s"nested of ${Titles.spaced(inner)} in ${Titles.spaced(outer)}"
-        Some(Same(Vector(Word.Nested, inner, outer), what))
+        val what = s"nested of ${inner.value} in ${outer.value}"
+        Some(Same(Vector(Word.Nested, inner.value, outer.value), what))
       case Mark.Avoid(_, _) => None
 
 /** What may stand only once: its key, and its name in a message. */

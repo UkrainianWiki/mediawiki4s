@@ -173,14 +173,14 @@ private[cli] final class Commands(wiring: Main.Wiring):
     /** The category that `text` names. */
     def topic(text: String): CategoryNode =
       book.wiki.category(text).flatMap(graph.category).getOrElse {
-        val titles = graph.allCategories.map(node => Titles.spaced(graph.title(node))).toVector
-        val typed = book.wiki.category(text).fold(text)(Titles.spaced)
+        val titles = graph.allCategories.map(node => graph.name(node).value).toVector
+        val typed = book.wiki.category(text).fold(text)(_.value)
         throw UsageError(s"no category $typed in the run", Suggest.nearest(typed, titles))
       }
 
     def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
 
-    def name(topic: CategoryNode): String = Words.title(graph.title(topic))
+    def name(topic: CategoryNode): String = Words.name(graph.name(topic))
 
     /** The notes of a list: the rulebook's, and what the statements lack for it. */
     def notes(list: TopicList): Vector[Note] =
@@ -268,7 +268,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     title
       .flatMap(name => work.graph.allArticles.find(work.graph.articleTitle(_) == name))
       .getOrElse {
-        val typed = title.fold(text)(Titles.spaced)
+        val typed = title.fold(text)(_.value)
         throw UsageError(
           s"no article $typed in the run (a redirect and a page of another namespace are none)"
         )

@@ -4,11 +4,11 @@ import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
-/** A category of a [[SmallWiki]]: its title with underscores, its item's number and how many
-  * articles are in it.
+/** A category of a [[SmallWiki]]: its name, its item's number and how many articles are in it.
   */
-final case class SmallCategory(title: String, item: Option[Long], articles: Int)
+final case class SmallCategory(name: CategoryName, item: Option[Long], articles: Int)
 
 /** A link of a [[SmallWiki]], its ends by their places in `categories`. */
 final case class SmallLink(parent: Int, child: Int)
@@ -33,17 +33,17 @@ final case class SmallWiki(
     val builder = CategoryGraph.Builder("en.example", Day)
     categories.zipWithIndex.foreach { (category, at) =>
       val id = PageId(FirstCategory + at)
-      builder.category(id, category.title)
+      builder.category(id, category.name)
       category.item.foreach(item => builder.item(id, ItemId(item)))
     }
-    val owners = categories.flatMap(category => Vector.fill(category.articles)(category.title))
-    owners.zipWithIndex.foreach { (title, at) =>
+    val owners = categories.flatMap(category => Vector.fill(category.articles)(category.name))
+    owners.zipWithIndex.foreach { (name, at) =>
       val id = PageId(FirstArticle + at)
-      builder.article(id, s"Article_${at.toString}")
-      builder.member(id, title)
+      builder.article(id, PageTitle(s"Article ${at.toString}"))
+      builder.member(id, name)
     }
     links.foreach { link =>
-      builder.member(PageId(FirstCategory + link.child), categories(link.parent).title)
+      builder.member(PageId(FirstCategory + link.child), categories(link.parent).name)
     }
     builder.result()
 
@@ -54,6 +54,6 @@ final case class SmallWiki(
     }
     Facts(graph, builder.result())
 
-  /** The number in the graph of the category of `title`. */
+  /** The number in the graph of the category called `title`. */
   def node(title: String): CategoryNode =
-    CategoryNode(categories.indexWhere(_.title == title))
+    CategoryNode(categories.indexWhere(_.name == CategoryName(title)))

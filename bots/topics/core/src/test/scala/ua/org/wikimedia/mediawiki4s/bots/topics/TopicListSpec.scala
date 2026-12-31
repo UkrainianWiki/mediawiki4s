@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
 }
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.tables.Tsv
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class TopicListSpec extends AnyFlatSpec with Matchers:
 
@@ -49,13 +50,13 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     val graph: CategoryGraph =
       val builder = CategoryGraph.Builder("en.example", Day)
       def categoryId(title: String) = PageId(1000L + titles.indexOf(title))
-      titles.foreach(title => builder.category(categoryId(title), title))
-      links.foreach(link => builder.member(categoryId(link.child), link.parent))
+      titles.foreach(title => builder.category(categoryId(title), CategoryName(title)))
+      links.foreach(link => builder.member(categoryId(link.child), CategoryName(link.parent)))
       articles.zipWithIndex.foreach { (article, at) =>
         val id = PageId(1000000L + at)
-        builder.article(id, article.title)
+        builder.article(id, PageTitle(article.title))
         article.item.foreach(item => builder.item(id, ItemId(item)))
-        article.in.foreach(builder.member(id, _))
+        article.in.foreach(in => builder.member(id, CategoryName(in)))
       }
       builder.result()
 
@@ -67,13 +68,13 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       }
       builder.result()
 
-    def node(title: String): CategoryNode = graph.category(title).get
+    def node(title: String): CategoryNode = graph.category(CategoryName(title)).get
 
     def link(parent: String, child: String): LinkId =
       graph.linksFrom(node(parent)).map(LinkId(_)).find(graph.child(_) == node(child)).get
 
     private def name(id: LinkId): String =
-      s"${graph.title(graph.parent(id))} to ${graph.title(graph.child(id))}"
+      s"${graph.name(graph.parent(id)).value} to ${graph.name(graph.child(id)).value}"
 
     val decisions: Decisions =
       def set(state: State) = LinkSet.of(
@@ -90,13 +91,13 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     def way(links: (String, String)*): Vector[LinkId] = links.toVector.map(link(_, _))
 
     def article(title: String): ArticleNode =
-      graph.allArticles.find(graph.articleTitle(_) == title).get
+      graph.allArticles.find(graph.articleTitle(_) == PageTitle(title)).get
 
     def ways(title: String, most: Int): Ways =
       Explain.ways(graph, decisions, node("Topic"), article(title), most)
 
     def titles(listed: Seq[Listed]): Vector[String] =
-      listed.map(l => graph.articleTitle(l.article)).toVector
+      listed.map(l => graph.articleTitle(l.article).value).toVector
 
   private def wiki(links: Link*)(articles: Article*): Wiki =
     Wiki(links.toVector, articles.toVector, Vector.empty)
@@ -255,7 +256,7 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       "page_id\ttitle\titem\tpart\tway\tentries",
       "1000000\tOwn page\tQ5\tcertain\tTopic\t",
       "1000002\tunreached\tQ1\tcertain\t\tinside P641 Q10",
-      "1000001\topen\t\tundecided\tTopic > Far away > U\tTopic to Far_away | undecided",
+      "1000001\topen\t\tundecided\tTopic > Far away > U\tTopic to Far away | undecided",
       "1000003\tboth\tQ3\tcontradictory\t\tinside P641 Q10 | outside P641 Q20"
     ).mkString("", "\n", "\n")
   }

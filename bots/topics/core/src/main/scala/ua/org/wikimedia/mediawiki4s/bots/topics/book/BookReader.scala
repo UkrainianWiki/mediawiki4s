@@ -3,9 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.book
 import java.nio.file.Path
 
 import cats.data.NonEmptyList
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Reads the files of a rulebook's folder, gathering every error. */
 private[book] object BookReader:
@@ -23,6 +23,9 @@ private[book] object BookReader:
   private val Kinds = Set("general", "local")
   private val LocalKind = "local"
 
+  /** Stands for a root that was not read, which is an error too. */
+  private val NoCategory = CategoryName("")
+
   /** The lines of a table, the entries read of them, and its errors and files. */
   private final case class Table[A](
       lines: Vector[Line],
@@ -35,7 +38,7 @@ private[book] object BookReader:
   private final case class Part[A](value: A, errors: Vector[ReadError], files: Vector[BookFile])
 
   /** A line of `subjects.tsv`. */
-  private final case class Subject(line: Line, local: Boolean, category: String)
+  private final case class Subject(line: Line, local: Boolean, category: CategoryName)
 
   def read(folder: Path): Either[NonEmptyList[ReadError], Rulebook] =
     val wiki = wikiFile(folder)
@@ -98,7 +101,8 @@ private[book] object BookReader:
     // Whether a title's first letter is raised depends on the wiki.
     val named = wikiId.flatMap(_.toOption).getOrElse("")
     val prefix = one("prefix").map(single)
-    val prefixed = WikiFile(named, prefix.flatMap(_.toOption).getOrElse(""), "", Vector.empty)
+    val prefixed =
+      WikiFile(named, prefix.flatMap(_.toOption).getOrElse(""), NoCategory, Vector.empty)
     val root = one("root").map(line => single(line).flatMap(line.category(prefixed, _)))
     val references = one("references").map { line =>
       val wikis = line.cells.drop(1)
@@ -124,7 +128,7 @@ private[book] object BookReader:
     val wiki = WikiFile(
       named,
       prefixed.prefix,
-      root.flatMap(_.toOption).getOrElse(""),
+      root.flatMap(_.toOption).getOrElse(NoCategory),
       references.flatMap(_.toOption).getOrElse(Vector.empty)
     )
     Part(
@@ -160,7 +164,7 @@ private[book] object BookReader:
     )
 
   /** The categories that the second cells of `lines` name. */
-  private def named(wiki: WikiFile, lines: Vector[Line]): Set[String] =
+  private def named(wiki: WikiFile, lines: Vector[Line]): Set[CategoryName] =
     lines.flatMap(_.cells.drop(1).headOption).flatMap(wiki.category).toSet
 
   /** The rules, and the names of the rules' files, those that were not read too. */
@@ -204,7 +208,7 @@ private[book] object BookReader:
       folder: Path,
       wiki: WikiFile,
       rules: Set[String],
-      locks: Set[String],
+      locks: Set[CategoryName],
       avoided: Map[String, String]
   ): Part[Vector[TopicRead]] =
     val found = BookFiles.all(folder, TopicsFolder, TableEnding)
@@ -225,7 +229,7 @@ private[book] object BookReader:
     val first = named.reverse.map((line, topic) => topic -> line.file).toMap
     named.collect {
       case (line, topic) if first(topic) != line.file =>
-        val name = Titles.spaced(topic)
+        val name = topic.value
         line.error(s"a second file of the topic $name, the first is ${first(topic)}")
     }
 
@@ -240,7 +244,7 @@ private[book] object BookReader:
 
   private def secondSubjects(subjects: Vector[(Line, Subject)]): Vector[ReadError] =
     val entries = subjects.map { (line, subject) =>
-      line -> Same(Vector(subject.category), s"subject ${Titles.spaced(subject.category)}")
+      line -> Same(Vector(subject.category.value), s"subject ${subject.category.value}")
     }
     Repeated(entries) { (line, what, first) =>
       line.error(s"a second $what, the first at line ${first.toString}")
@@ -248,7 +252,7 @@ private[book] object BookReader:
 
   private def pair(
       wiki: WikiFile,
-      subjects: Set[String],
+      subjects: Set[CategoryName],
       line: Line
   ): Either[ReadError, ForeignPair] =
     line.cells match
@@ -259,7 +263,7 @@ private[book] object BookReader:
           _ <- Either.cond(
             subjects.contains(subject),
             (),
-            line.error(s"${Titles.spaced(subject)} is not a subject")
+            line.error(s"${subject.value} is not a subject")
           )
         yield ForeignPair(subject, category)
       case _ => Left(line.wrongCells("subject, category"))
