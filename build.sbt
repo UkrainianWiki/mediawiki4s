@@ -584,7 +584,8 @@ lazy val apidocsGen = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// Unpublished: the snippets of the READMEs and the migration guide, compiled and never run.
+// Unpublished: the snippets of the READMEs and the migration guide, compiled and never run, those of
+// Java too.
 lazy val examples = project
   .in(file("examples"))
   .dependsOn(
@@ -595,6 +596,7 @@ lazy val examples = project
     pageviews,
     cache,
     wikitextCore,
+    wikitextJava,
     wikitextExpand,
     wikitextLanguageNames,
     wikitextLua,

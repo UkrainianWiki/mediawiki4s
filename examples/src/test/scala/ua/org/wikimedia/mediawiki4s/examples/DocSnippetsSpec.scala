@@ -7,10 +7,10 @@ import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.matching.Regex
 
-/** Every Scala block of the root's README, of the modules' and of the migration guide is compiled
-  * example code: its lines, trailing spaces removed and common indentation dropped, occur as
-  * consecutive lines in one file under `examples/src/main/scala`. Reads files only; nothing here
-  * touches a wiki.
+/** Every block of Scala, Java and Kotlin in the root's README, in the modules' and in the migration
+  * guide is compiled example code: its lines, trailing spaces removed and common indentation
+  * dropped, occur as consecutive lines in one file of its [[Language]]. Reads files only; nothing
+  * here touches a wiki.
   */
 class DocSnippetsSpec extends AnyFlatSpec with Matchers:
 
@@ -23,7 +23,24 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       p.getFileName == Readme && Published.exists(folder => p.startsWith(folder))
     )
   private val Guide = Paths.get("docs/migration-from-legacy.md")
-  private val Sources = Paths.get("examples/src/main/scala")
+
+  /** A language of the blocks, by the word after their fence, and the folder of its compiled code:
+    * that of Kotlin is compiled by Maven, in CI's `smoke` job.
+    */
+  private enum Language(val fence: String, val sources: String, val extension: String):
+    case Scala extends Language("```scala", "examples/src/main/scala", ".scala")
+    case Java extends Language("```java", "examples/src/main/java", ".java")
+    case Kotlin extends Language("```kotlin", "smoke/java/src/main/kotlin", ".kt")
+
+    /** The lines of each file of its code. */
+    lazy val files: Vector[Vector[String]] =
+      Files
+        .walk(Paths.get(sources))
+        .iterator()
+        .asScala
+        .filter(p => p.toString.endsWith(extension))
+        .map(p => lines(p).map(_.replaceAll("\\s+$", "")).toVector)
+        .toVector
 
   private def lines(path: Path): Vector[String] = Files.readAllLines(path).asScala.toVector
 
@@ -32,12 +49,12 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
     val indent = trimmed.filter(_.nonEmpty).map(_.takeWhile(_ == ' ').length).minOption.getOrElse(0)
     trimmed.map(_.drop(indent))
 
-  /** The text between a line "```scala" and the next "```", for each block. */
-  private def blocks(path: Path): Vector[Vector[String]] =
+  /** The text between the line that begins a block of `language` and the next "```", for each. */
+  private def blocks(path: Path, language: Language = Language.Scala): Vector[Vector[String]] =
     val all = lines(path)
     @tailrec def from(i: Int, found: Vector[Vector[String]]): Vector[Vector[String]] =
       if i >= all.length then found
-      else if all(i).trim != "```scala" then from(i + 1, found)
+      else if all(i).trim != language.fence then from(i + 1, found)
       else
         val body = all.drop(i + 1).takeWhile(_.trim != "```")
         if i + 1 + body.length >= all.length then
@@ -46,23 +63,14 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
         from(i + body.length + 2, found :+ normalised(body))
     from(0, Vector.empty)
 
-  private lazy val sources: Vector[Vector[String]] =
-    Files
-      .walk(Sources)
-      .iterator()
-      .asScala
-      .filter(p => p.toString.endsWith(".scala"))
-      .map(p => lines(p).map(_.replaceAll("\\s+$", "")).toVector)
-      .toVector
+  private def covered(block: Vector[String], language: Language): Boolean =
+    block.exists(_.nonEmpty) && occurs(block, language)
 
-  private def covered(block: Vector[String]): Boolean =
-    block.exists(_.nonEmpty) && occurs(block)
-
-  private def occurs(block: Vector[String]): Boolean =
+  private def occurs(block: Vector[String], language: Language): Boolean =
     // a block is compared as it is; the file's lines are compared with their own indentation dropped
     // by the block's indentation, so the file's lines are matched by their stripped form
     val wanted = block.map(_.trim)
-    sources.exists { file =>
+    language.files.exists { file =>
       val stripped = file.map(_.trim)
       stripped.indexOfSlice(wanted) >= 0 && sameIndentation(file, stripped, block)
     }
@@ -86,7 +94,10 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       }
 
   private def firstUncovered(path: Path): Option[String] =
-    blocks(path).find(!covered(_)).map(_.headOption.getOrElse("(empty block)"))
+    Language.values.toVector
+      .flatMap(language => blocks(path, language).filterNot(covered(_, language)))
+      .headOption
+      .map(_.headOption.getOrElse("(empty block)"))
 
   "README.md" should "have its sections in order" in {
     val headings = lines(Readme).filter(_.startsWith("## ")).map(_.drop(3).trim)
@@ -144,21 +155,25 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "twenty-seven",
       "twenty-eight",
       "twenty-nine",
-      "thirty"
+      "thirty",
+      "thirty-one"
     )
     val rows = all.count(_.matches("""^\| \[`mediawiki4s-[a-z-]+`\]\([a-z0-9/-]+\) \|.*"""))
     stated.map(word => Words.indexOf(word) + 1) shouldBe Some(rows)
   }
 
-  "every Scala block of README.md" should "be compiled example code" in {
+  "every block of README.md" should "be compiled example code" in {
     blocks(Readme) should not be empty
     withClue("first uncovered block starts with: ") {
       firstUncovered(Readme) shouldBe None
     }
   }
 
-  "every Scala block of a module's README.md" should "be compiled example code" in {
+  "every block of a module's README.md" should "be compiled example code" in {
     moduleReadmes should not be empty
+    val java = moduleReadmes.flatMap(blocks(_, Language.Java))
+    java.size should be >= 3
+    moduleReadmes.flatMap(blocks(_, Language.Kotlin)) should not be empty
     moduleReadmes.foreach { path =>
       withClue(s"$path, first uncovered block starts with: ") {
         firstUncovered(path) shouldBe None
@@ -166,7 +181,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  "every Scala block of the migration guide" should "be compiled example code" in {
+  "every block of the migration guide" should "be compiled example code" in {
     blocks(Guide).length should be >= 17
     withClue("first uncovered block starts with: ") {
       firstUncovered(Guide) shouldBe None

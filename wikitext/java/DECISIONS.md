@@ -1,0 +1,32 @@
+# The parser for Java: decisions and known gaps
+
+How a text reads, and which changes are refused, is in [the parser's own list](../core/DECISIONS.md): this module adds nothing to it.
+
+## Decisions
+
+- **The nodes are final classes and no records.** A record shows all its components, so the Scala node in it would be public, and a pattern with all fields (`case Heading(var span, …)`) would break with each new one. `switch` works with the types of classes too.
+- **Nodes are equal by place:** of one kind, at one place of one page. So no depth takes stack in `equals`, `hashCode` and `toString`, and nodes of two pages with the same text differ, as an `Edit` of one is refused by the other. `toString` tells the kind and the place, never the text.
+- **`Node.Argument` has a `span`,** from its name to the end of its value, which the Scala class lacks.
+- **`Page.target` refuses a link of another page** with an `IllegalArgumentException`. The Scala method reads whatever stands at that place of its own page.
+- **`Wiki.ofSiteInfo` refuses an answer that lacks one of its eight sections** and names the `siprop` to ask for: without `functionhooks`, say, a function would silently be read as a template. `interwikimap` and `doubleunderscores` are read when they are there. JSON deeper than 100 is refused. No message repeats more than 100 characters of the answer.
+- **`Wiki.builder()` begins with MediaWiki's own namespaces** under their English names, which every wiki reads beside its own, so that a wiki with only its template namespace named still finds files and categories. `Wiki.english()` is that builder unchanged: the wiki's own namespace is `Project`, not `Wikipedia`, and there is no `Module`.
+- **`Wiki.builder().caseSensitive()`** leaves the capital letter to the namespaces of special pages, accounts and messages, [as MediaWiki does](https://www.mediawiki.org/wiki/Manual:$wgCapitalLinks).
+- **A kind of node that this module does not know** can only come from another version of `mediawiki4s-wikitext`, since `FacesSpec` compares the kinds. It is an `IllegalStateException` that names the two artifacts, and never passed off as text.
+
+## Java 21, not 17
+
+Tried on 2026-12-31 with `-java-output-version 17`: Scala 3.9 itself allows it, our code does not.
+
+- `model` calls `Math.ceilDiv` once (`FileRules`), which is [of Java 18](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Math.html#ceilDiv(long,long)).
+- `wikitextCore` calls `String.indexOf(what, from, until)` in six places of `LinkReader` and `Stretch`, which is [of Java 21](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html#indexOf(int,int,int)). It is what keeps the search in a part of a long text from reading the rest of it, so a stand-in has to be as fast.
+- This module's own code compiles for 17 but for a link in its Javadoc to `MatchException`.
+
+With stand-ins for these calls all tests passed on a Java 17 machine, 594 of `wikitextCore` and 52 of this module, with those left out that are written for a newer Java (a `switch` with patterns) and with small additions for `HttpClient` and `ExecutorService`, which only later versions close by themselves. So Java 17 needs seven calls changed and a build of `model` and `wikitextCore` for 17, not a change of design.
+
+## Known gaps
+
+- **Tables:** `Document.tables` has no counterpart yet. A table's marks are `Node.Text`, and the calls and links in its cells are found as everywhere. Lists and named fields (`call.to(Site.class)`) come with it.
+- **`markupUsed`** is left out: it is for our own counts. Everything left out is in `src/test/resources/…/left-out.txt` with its reason.
+- **On the module path** only this jar works, with the others on the class path: the names of the jars with `_3` give no name of a module, and their manifests have none (`Automatic-Module-Name`).
+- **A Scala program** that has this module on its class path and imports `ua.org.wikimedia.mediawiki4s.wikitext.*` gets the package `java` with it, which hides Java's own: import the names one by one, or write `_root_.java`.
+- **Expanding and rendering** are not here: a module of their own is planned.

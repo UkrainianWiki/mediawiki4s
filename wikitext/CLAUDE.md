@@ -1,8 +1,8 @@
 # wikitext
 
-`wikitext` (`wikitext/`, an unpublished aggregate of seven published modules and `wikitextTools`): a page's text read and expanded as MediaWiki does it, without a wiki.
+`wikitext` (`wikitext/`, an unpublished aggregate of eight published modules and `wikitextTools`): a page's text read and expanded as MediaWiki does it, without a wiki.
 
-`mediawiki4s-wikitext`: where it reads otherwise than MediaWiki, and what its edits refuse or miss, is in [wikitext/core/DECISIONS.md](core/DECISIONS.md); a new decision or gap goes there. The same for `mediawiki4s-wikitext-expand` and [wikitext/expand/DECISIONS.md](expand/DECISIONS.md), for `mediawiki4s-wikitext-lua` and [wikitext/lua/DECISIONS.md](lua/DECISIONS.md), for `mediawiki4s-wikitext-html` and [wikitext/html/DECISIONS.md](html/DECISIONS.md), and for `mediawiki4s-wikitext-api` and [wikitext/api/DECISIONS.md](api/DECISIONS.md).
+`mediawiki4s-wikitext`: where it reads otherwise than MediaWiki, and what its edits refuse or miss, is in [wikitext/core/DECISIONS.md](core/DECISIONS.md); a new decision or gap goes there. The same for `mediawiki4s-wikitext-java`, the parser for Java and Kotlin, and [wikitext/java/DECISIONS.md](java/DECISIONS.md), for `mediawiki4s-wikitext-expand` and [wikitext/expand/DECISIONS.md](expand/DECISIONS.md), for `mediawiki4s-wikitext-lua` and [wikitext/lua/DECISIONS.md](lua/DECISIONS.md), for `mediawiki4s-wikitext-html` and [wikitext/html/DECISIONS.md](html/DECISIONS.md), and for `mediawiki4s-wikitext-api` and [wikitext/api/DECISIONS.md](api/DECISIONS.md).
 
 ## Tests
 

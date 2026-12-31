@@ -35,6 +35,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.java.Wiki as JavaWiki
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
@@ -198,6 +199,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
     .parse("{{Box|{{Example_name|a=1}}}}", WikiSyntax.wikimedia(TitleCodec(Vector.empty)))
     .templates("Example name")
   require(calls.flatMap(_.value("a")) == Vector("1"), s"wikitext: $calls")
+
+  // mediawiki4s-wikitext-java: the same, by the parser for Java
+  val forJava = JavaWiki.english().parse("{{Box|{{Example_name|a=1}}}}").templates("Example name")
+  require(forJava.get(0).value("a").get == "1", s"wikitext-java: $forJava")
 
   // mediawiki4s-wikitext-expand: a template filled in
   val example = SiteInfo.General(

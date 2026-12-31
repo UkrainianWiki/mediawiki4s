@@ -1,6 +1,6 @@
 # mediawiki4s-wikitext
 
-[How to depend on it](../../README.md#install).
+[How to depend on it](../../README.md#install). For programs in Java and Kotlin there is [`mediawiki4s-wikitext-java`](../java/README.md).
 
 ## Reading wikitext
 
