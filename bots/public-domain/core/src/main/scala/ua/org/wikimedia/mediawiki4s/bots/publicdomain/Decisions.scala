@@ -9,3 +9,72 @@ enum Decision:
   case Include(item: EntityId, source: String)
   case Exclude(item: EntityId, why: String)
   case Remark(item: EntityId, text: String)
+
+/** What is wrong with a line of the decisions file; lines count from 1, the header's. */
+final case class DecisionError(line: Int, message: String)
+
+/** The decisions file: a person's TSV in UTF-8 with the header `item kind value source`. Empty
+  * lines and lines that start with `#` are skipped.
+  */
+object Decisions:
+
+  private val Columns = Vector("item", "kind", "value", "source")
+  private val Header = Columns.mkString("\t")
+  private val Comment = "#"
+  private val ByteOrderMark = "\uFEFF"
+  private val Schemes = Vector("http://", "https://")
+
+  /** The decisions of `text` in its order, or every line that is wrong. */
+  def read(text: String): Either[Vector[DecisionError], Vector[Decision]] =
+    val lines = text.stripPrefix(ByteOrderMark).linesIterator.toVector
+    if !lines.headOption.contains(Header) then
+      Left(Vector(DecisionError(1, s"the first line must be the header $Header")))
+    else
+      val (errors, decisions) = lines.zipWithIndex
+        .drop(1)
+        .filterNot((line, _) => line.isBlank || line.startsWith(Comment))
+        .map((line, index) => decision(line).left.map(DecisionError(index + 1, _)))
+        .partitionMap(identity)
+      if errors.isEmpty then Right(decisions) else Left(errors)
+
+  private def decision(line: String): Either[String, Decision] =
+    val cells = line.split("\t", -1).toVector.map(_.trim)
+    // An editor may strip the tabs of the empty cells at a line's end.
+    cells.padTo(Columns.size, "") match
+      case Vector(id, kind, value, source) =>
+        EntityId
+          .parse(id)
+          .filterNot(_.isProperty)
+          .toRight(s"'$id' is not an item id")
+          .flatMap(decision(_, kind, value, source))
+      case _ => Left(s"more than ${Columns.size} columns")
+
+  private def decision(
+      item: EntityId,
+      kind: String,
+      value: String,
+      source: String
+  ): Either[String, Decision] =
+    def year = value.toIntOption.toRight(s"'$value' is not a year")
+    def link = Either.cond(
+      Schemes.exists(source.startsWith),
+      source,
+      s"'$kind' needs a source that starts with ${Schemes.mkString(" or ")}"
+    )
+    def stated(what: String) = Either.cond(value.nonEmpty, value, s"'$kind' needs $what")
+
+    kind match
+      case "rehabilitated" =>
+        for
+          y <- year
+          l <- link
+        yield Decision.Rehabilitated(item, y, l)
+      case "died" =>
+        for
+          y <- year
+          l <- link
+        yield Decision.Died(item, y, l)
+      case "include" => link.map(Decision.Include(item, _))
+      case "exclude" => stated("the reason as its value").map(Decision.Exclude(item, _))
+      case "note"    => stated("the text as its value").map(Decision.Remark(item, _))
+      case _         => Left(s"unknown kind '$kind'")
