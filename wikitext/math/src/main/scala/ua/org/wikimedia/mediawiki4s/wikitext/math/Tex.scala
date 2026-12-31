@@ -54,21 +54,21 @@ private[math] enum Tex:
       case Call(name, _, _)     => Some(name)
       case _                    => None
 
-  /** Every command, sign and letter in it. */
-  def allWords: Iterator[String] =
+  /** Whether `holds` is true of a command, a sign or a letter in it. */
+  def hasWord(holds: String => Boolean): Boolean =
     this match
-      case Literal(text)            => Iterator.single(text.trim)
-      case Big(name, _)             => Iterator.single(name)
-      case Box(name, _)             => Iterator.single(name)
-      case Declaration(name, inner) => Iterator.single(name) ++ inner.allWords
+      case Literal(text)            => holds(text.trim)
+      case Big(name, _)             => holds(name)
+      case Box(name, _)             => holds(name)
+      case Declaration(name, inner) => holds(name) || inner.hasWord(holds)
       case Scripts(base, down, up)  =>
-        base.allWords ++ down.iterator.flatMap(_.allWords) ++ up.iterator.flatMap(_.allWords)
-      case Call(name, arguments, _) =>
-        Iterator.single(name) ++ arguments.iterator.flatMap(_.allWords)
-      case Infix(name, before, after) => Iterator.single(name) ++ before.allWords ++ after.allWords
-      case Fenced(_, _, inner)        => inner.allWords
-      case Matrix(_, _, rows)         => rows.iterator.flatMap(_.cells.iterator.flatMap(_.allWords))
-      case Group(parts, _)            => parts.iterator.flatMap(_.allWords)
+        base.hasWord(holds) || down.exists(_.hasWord(holds)) || up.exists(_.hasWord(holds))
+      case Call(name, arguments, _) => holds(name) || arguments.exists(_.hasWord(holds))
+      case Infix(name, before, after) =>
+        holds(name) || before.hasWord(holds) || after.hasWord(holds)
+      case Fenced(_, _, inner) => inner.hasWord(holds)
+      case Matrix(_, _, rows)  => rows.exists(_.cells.exists(_.hasWord(holds)))
+      case Group(parts, _)     => parts.exists(_.hasWord(holds))
 
   /** The TeX that the extension writes for it: every argument in braces, `\frac ab` as
     * `{\frac {a}{b}}` (`render`).

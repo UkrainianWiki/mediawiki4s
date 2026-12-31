@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.math
 
+import java.util.concurrent.FutureTask
+
 import scala.annotation.tailrec
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.DurationLong
@@ -53,10 +55,48 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
     openings.foreach: opening =>
       withClue(opening)(within(filled(opening)) shouldBe Left(FormulaError.OverLimit("depth")))
 
-  it should "be written when they are closed and not too deep" in:
-    val depth = FormulaLimits.Default.depth / 4
-    within("{".repeat(depth) + "x" + "}".repeat(depth)).isRight shouldBe true
-    within("\\frac{".repeat(depth) + "x" + "}{y}".repeat(depth)).isRight shouldBe true
+  it should "be written when they are closed, down to the limit, with a stack of 512 KB" in:
+    def nested(opening: String, closing: String, depth: Int) =
+      opening.repeat(depth) + "x" + closing.repeat(depth)
+    val shapes = Vector(
+      "{" -> "}",
+      "a^{" -> "}",
+      "\\frac{" -> "}y",
+      "{a\\over " -> "}",
+      "\\left(" -> "\\right)",
+      "\\begin{matrix}" -> "\\end{matrix}",
+      "\\left(\\begin{array}{c}" -> "\\end{array}\\right)",
+      "\\sqrt[" -> "]y",
+      "\\xrightarrow[" -> "]y",
+      "\\sideset{" -> "}{}x",
+      "\\overset{" -> "}y",
+      "\\mathchoice{" -> "}yyy",
+      "\\mathrm{" -> "}",
+      "\\operatorname{" -> "}",
+      "\\color{red}{" -> "}",
+      "\\bf " -> "",
+      "\\sqrt " -> "",
+      "\\hat " -> ""
+    )
+    val limit = FormulaLimits.Default.depth
+    val options = Formula.Options(isChemistry = true)
+    shapes.foreach: (opening, closing) =>
+      withClue(opening):
+        val (written, tex) = withStack(512):
+          val whole = (1 to limit).reverseIterator
+            .map(nested(opening, closing, _))
+            .find(Formula.mathMl(_, options) != Left(FormulaError.OverLimit("depth")))
+            .getOrElse("")
+          Formula.mathMl(whole, options) -> Formula.tex(whole, options)
+        written.map(_.contains("</math>")) shouldBe Right(true)
+        tex.map(_.contains("x")) shouldBe Right(true)
+
+  /** What `made` gives in a thread with a stack of so many kilobytes. */
+  private def withStack[A](kilobytes: Long)(made: => A): A =
+    val task = FutureTask(() => made)
+    val thread = Thread(null, task, "small", kilobytes * 1024)
+    thread.start()
+    task.get
 
   "Many parts side by side" should "end within ten seconds" in:
     Vector(
@@ -93,6 +133,32 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
       "%"
     )
       .foreach(part => withClue(part)(within(filled(part))))
+
+  "What stands on every part" should "not make a formula too large" in:
+    val name = "a" * (Many / 5)
+    val signs = "x" * (Many / 5)
+    val large = Vector(
+      s"\\color{$name}$signs",
+      s"\\color{$name}{$signs}",
+      s"\\color[gray]{0.${"1" * (Many / 5)}}$signs",
+      s"\\definecolor{b}{rgb}{0,0,0.${"1" * (Many / 5)}}\\color{b}$signs",
+      s"{\\color{${"a" * (Many / 20)}}" * 4 + signs + "}" * 4
+    )
+    large.foreach: tex =>
+      withClue(tex.take(20)):
+        within(tex) match
+          case Left(error) => error shouldBe FormulaError.OverLimit("output")
+          case Right(html) => html.length should be <= FormulaLimits.Default.output
+    within(large.head) shouldBe Left(FormulaError.OverLimit("output"))
+
+  "The size of what is written" should "be counted while it is written" in:
+    val limits = FormulaLimits.Default.copy(output = 1000)
+    def written(count: Int) = Formula.mathMl("x" * count, Formula.Options(), limits)
+    written(50).map(_.length < 1000) shouldBe Right(true)
+    written(100) shouldBe Left(FormulaError.OverLimit("output"))
+    // One text or one value is not written in part.
+    Formula.mathMl(s"\\text{${"a" * 1000}}", Formula.Options(), limits) shouldBe
+      Left(FormulaError.OverLimit("output"))
 
   "A large matrix" should "be written within ten seconds" in:
     val row = "a&".repeat(99) + "a\\\\"

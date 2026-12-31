@@ -4,7 +4,7 @@
 [Math](https://www.mediawiki.org/wiki/Extension:Math) on the formulas of three Wikipedias. What the module decides is in [its list of decisions](../../wikitext/math/DECISIONS.md), what a page does with a formula in
 [that of the pages](../../wikitext/html/DECISIONS.md#formulas-math).
 
-**In short:** every formula of the articles of the Ukrainian, Crimean Tatar and German Wikipedia that has no chemistry and could be asked is MediaWiki's to the byte, and was the first time that it was compared: 164,338 different ones in Ukrainian, 335,622 in German.
+**In short:** every formula of the articles of the Ukrainian, Crimean Tatar and German Wikipedia that has no chemistry and could be asked is MediaWiki's to the byte: 164,338 different ones in Ukrainian, 335,622 in German.
 
 ## Conditions
 
@@ -26,7 +26,7 @@
 - **Chemistry** (`<chem>`, `<ce>`, `\ce` with the attribute `chem`) is not there yet: 1.3% of the different formulas in Ukrainian, 0.9% in German. By use it is 0.9% and 0.6%.
 - **Links to Wikidata** (`qid`): the judge had no Wikibase, and gave nothing for these eight. They were not compared.
 - **Errors:** ten of the Ukrainian ones are errors for MediaWiki, seven of them chemistry. The other three have the same notice here. Of the German ones none is.
-- The longest formula has 5,063 characters. None came near a limit of the module (100,000 characters).
+- None came near a limit of the module: the longest formula has 5,063 characters (100,000 may be), the deepest 24 parts within each other (64), and the largest gives 62,442 characters of MathML (a million).
 
 This says less than it seems about formulas that nobody has written yet: articles hold what a wiki has let through. The commands that they lack, and errors, are held by the made-up cases.
 

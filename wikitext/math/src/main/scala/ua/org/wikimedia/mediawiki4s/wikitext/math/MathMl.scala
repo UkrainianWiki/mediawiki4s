@@ -70,10 +70,10 @@ private[math] enum MathMl:
         Element(tag, attributes.updated(name, value), children)
       case Leaf(tag, attributes, text) => Leaf(tag, attributes.updated(name, value), text)
 
-  def html: String =
+  /** The HTML, `None` when it has more than `most` characters: it is not written further then. */
+  def html(most: Int): Option[String] =
     val out = StringBuilder()
-    MathMl.write(this, out)
-    out.toString
+    Option.when(MathMl.write(this, out, most))(out.toString)
 
 private[math] object MathMl:
 
@@ -143,18 +143,22 @@ private[math] object MathMl:
       "⫿"
     )
 
-  /** The one place where the text of a formula becomes HTML. */
-  private def write(node: MathMl, out: StringBuilder): Unit =
+  /** The one place where the text of a formula becomes HTML. It ends, with `false`, once `out` has
+    * more than `most` characters: attributes, as a colour, stand again on every element.
+    */
+  private def write(node: MathMl, out: StringBuilder, most: Int): Boolean =
     node match
-      case Row(children)                       => children.foreach(write(_, out))
+      case Row(children)                       => children.forall(write(_, out, most))
       case Element(name, attributes, children) =>
         open(name, attributes, out)
-        children.foreach(write(_, out))
+        val isWhole = out.length <= most && children.forall(write(_, out, most))
         close(name, out)
+        isWhole && out.length <= most
       case Leaf(name, attributes, text) =>
         open(name, attributes, out)
         out.append(escaped(text))
         close(name, out)
+        out.length <= most
 
   private def open(name: String, attributes: Attributes, out: StringBuilder): Unit =
     out.append('<').append(name): Unit

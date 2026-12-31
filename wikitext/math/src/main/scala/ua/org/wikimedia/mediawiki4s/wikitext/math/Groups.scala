@@ -93,18 +93,21 @@ private[math] object Groups:
     */
   private final case class Part(
       tex: Option[Tex],
-      color: Option[String],
+      color: Option[Color],
       primes: Int,
       colors: Map[String, String],
       links: Links,
       isFunction: Boolean
   )
 
+  /** A colour by its `name`, and its `value` when the formula has not defined it. */
+  private final case class Color(name: String, value: String)
+
   /** What the parts before the next one leave for it. */
   private final case class Pending(
       done: Vector[Part],
       colors: Map[String, String],
-      color: Option[String] = None,
+      color: Option[Color] = None,
       isNegated: Boolean = false,
       primes: Int = 0,
       limitsBase: Option[Tex] = None
@@ -268,12 +271,18 @@ private[math] object Groups:
   private val MaxOfRgb = 255
 
   /** `checkForColor`: `Some(None)` for `\pagecolor`, which ends a colour. */
-  private def colorChange(part: Tex): Option[Option[String]] =
+  private def colorChange(part: Tex): Option[Option[Color]] =
     part match
       case literal @ Literal(text) if text.startsWith("\\color") =>
-        Some(Literals.argumentOf(literal))
+        // PHP takes a colour "0" for none.
+        Some(Literals.argumentOf(literal).filter(_ != "0").map(colorOf))
       case Literal(text) if text.startsWith("\\pagecolor") => Some(None)
       case _                                               => None
+
+  /** The names are those of the table, as `Red`. This is looked up once, not for each part. */
+  private def colorOf(name: String): Color =
+    val known = Commands.of(name.capitalize).flatMap(_.texts.get(Command.Field.Color))
+    Color(name, known.getOrElse(name))
 
   /** `TexArray::renderPlanItem` */
   private def writePart(part: Part, context: Context): MathMl =
@@ -289,12 +298,8 @@ private[math] object Groups:
           case _                  => false
         if part.links.isNegated && !negatesGroup then Negation.through(whole) else whole
     val primed = Primes.on(written, part.primes, part.isFunction)
-    // PHP takes a colour "0" for none.
-    part.color.filter(_ != "0") match
-      case None       => primed
-      case Some(name) =>
-        val color = part.colors
-          .get(name)
-          .orElse(Commands.of(name.capitalize).flatMap(_.texts.get(Command.Field.Color)))
-          .getOrElse(name)
+    part.color match
+      case None              => primed
+      case Some(Color(name, value)) =>
+        val color = part.colors.getOrElse(name, value)
         element("mstyle", attributes = Attributes("mathcolor" -> color))(primed)

@@ -10,8 +10,8 @@ enum FormulaError:
   /** `details` are those of MediaWiki, as "mhchem package required." */
   case Other(details: String)
 
-  /** The formula goes beyond the limit called `limit`: `length`, `depth` or `steps`. MediaWiki may
-    * show it.
+  /** The formula goes beyond the limit called `limit`: `length`, `depth`, `steps` or `output`.
+    * MediaWiki may show it.
     */
   case OverLimit(limit: String)
 

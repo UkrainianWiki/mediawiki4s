@@ -47,7 +47,7 @@ private[math] object TexReader:
   /** `TexVC::postProcess`. */
   private def allowed(tree: Group, rules: TexRules): Either[FormulaError, Group] =
     def has(group: Command.Group): Boolean =
-      tree.allWords.exists(word => Commands.of(word).exists(_.is(group)))
+      tree.hasWord(word => Commands.of(word).exists(_.is(group)))
     if !rules.hasChemistry && has(Command.Group.MhchemRequired) then
       Left(Other("mhchem package required."))
     else if has(Command.Group.IntentRequired) then Left(Other("virtual intent package required."))
@@ -280,11 +280,13 @@ private[math] object TexReader:
         .flatMap(_.parts.headOption)
         .getOrElse(fail(Syntax))
 
-    /** `"\\mbox" "{" nullary_macro_in_mbox "}"`: a letter as this reader writes it itself. */
+    /** `"\\mbox" "{" nullary_macro_in_mbox "}"`: a letter as this reader writes it itself, with no
+      * blanks before it.
+      */
     private def lettersInMbox(at: Int): Option[Read[Tex]] =
       for
-        open <- sign(at, '{')
-        letter <- commandAt(open) if letter.value.is(Command.Group.InMbox)
+        open <- charAt(at) if open == '{'
+        letter <- commandAt(at + 1) if letter.value.is(Command.Group.InMbox)
         end <- sign(blanks(letter.end), '}')
       yield Read(Literal(s"\\mbox{${letter.value.name}} "), end)
 

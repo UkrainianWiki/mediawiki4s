@@ -38,7 +38,8 @@ final case class SavedFormula(
 
   /** What this module writes, in the form of the saved answer. */
   def ours: String =
-    if isSource then
+    // Chemistry has no source.
+    if isSource && !isChemistry then
       val layout = if options.layout == Layout.Block then "display" else "inline"
       val own = SavedFormula.this.options
       val inText =
@@ -74,7 +75,10 @@ object SavedFormula:
     val others = Vector("id", "style").flatMap(name => attributes.get(name).map(name -> _))
     s"""<span class="$classes" dir="ltr"""" +
       others.map((name, value) => s""" $name="$value"""").mkString +
-      s">$$ ${escaped(tex).replace('\n', ' ')} $$</span>"
+      s">$$ ${inText(tex).replace('\n', ' ')} $$</span>"
+
+  /** Another escaping than that of the errors: quotes and `>` stay. */
+  private def inText(tex: String): String = tex.replace("&", "&amp;").replace("<", "&lt;")
 
   /** The error of MediaWiki in English. */
   def notice(error: FormulaError, tex: String, layout: Formula.Layout): String =

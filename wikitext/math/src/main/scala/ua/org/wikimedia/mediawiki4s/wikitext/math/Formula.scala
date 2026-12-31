@@ -54,9 +54,13 @@ object Formula:
       options: Options,
       limits: FormulaLimits
   ): Either[FormulaError, String] =
-    TexReader
-      .read(wrapped(tex, options.layout), TexRules(options.isChemistry, limits))
-      .map(tree => s"${start(options)}${TexWriter.write(tree).html}</math>")
+    for
+      tree <- TexReader.read(wrapped(tex, options.layout), TexRules(options.isChemistry, limits))
+      html <- TexWriter
+        .write(tree)
+        .html(limits.output)
+        .toRight(FormulaError.OverLimit("output"))
+    yield s"${start(options)}$html</math>"
 
   private def start(options: Options): String =
     // Another escaping than that of the elements inside, since other code of MediaWiki writes it.
@@ -88,7 +92,7 @@ object Formula:
 
   /** `tex` with the style that `layout` stands for, as MediaWiki reads it and names it in an error.
     */
-  def wrapped(tex: String, layout: Layout): String =
+  private[wikitext] def wrapped(tex: String, layout: Layout): String =
     layout match
       case Layout.Default | Layout.Block => s"{\\displaystyle $tex}"
       case Layout.Inline                 => s"{\\textstyle $tex}"
