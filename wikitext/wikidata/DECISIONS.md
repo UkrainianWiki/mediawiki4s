@@ -60,3 +60,12 @@ decision or gap goes here. How it is checked against MediaWiki is in [CONTRIBUTI
 - **Languages:** the texts are in the wiki's language, also on a page that is in another one.
 - **The category of pages with an unknown property** (`unresolved-property-category`) is not told, as no other category that MediaWiki keeps for its own
   checks.
+
+## Signs of formulas
+
+For `<math qid="Q…">` `SignsOfItems` tells what the signs of the formula stand for, as the extension Math does (`MathWikibaseConnector`).
+
+- **The properties are Wikidata's**, by the numbers that the extension has and [no wiki of Wikimedia changes](https://noc.wikimedia.org/conf/InitialiseSettings.php.txt): the parts of the item (`P527`), or without any what its formula has (`P7235`); a sign is `P416`, `P2534` or `P7235`, what it stands for `P527` or `P9758`, in the statement or its qualifiers.
+- **Ranks do not count**, deprecated ones neither. Of a sign that is there twice the last one counts, also when it has no page.
+- **Only things whose signs the formula has are asked for**, with their pages and names. An item or a thing that was merged into another has no links, as there.
+- **The entities are not counted** among those that a page may read (`entitiesOfPage`), and `Used.entities` does not have them: the wiki does neither, so it does not make a page anew when such an item changes. The formulas of a page may ask for 5,000 entities, where the wiki has no limit; those after them have no links, with the problem `OverLimit(formula-items)`.

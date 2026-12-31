@@ -4,6 +4,7 @@
 
 - `Wikidata(source, settings)` is the `LuaExtension` for `LuaModules.having`. **Wikibase's own two Lua files run as they are**; `EntityFunctions` answers what they ask of PHP.
 - The entities come from an `item.EntitySource` of `model`, which has names and pages apart from the whole entity; `KeptEntities` asks for each thing once a page. One that the source does not know about leaves the call as it is written, with the problem `ItemNotKnown`.
+- `SignsOfItems` tells where the signs of `<math qid>` lead, for the renderer (`Scripts.signs`).
 - What the page took of which entity is `Used.entities` (`EntityUse`, by Wikibase's aspects).
 - A value of a type that is not known here is the problem `NoValueType`.
 

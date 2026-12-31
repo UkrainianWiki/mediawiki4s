@@ -2,19 +2,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.math
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
   Attribute,
   AttributeFilter,
   Attributes,
   HtmlAttributes
-}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
-  Escaping,
-  MathMessages,
-  Problem,
-  Tag,
-  TagPage,
-  Unsupported
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.html.CoreTags
 import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError, StepsOfPage}

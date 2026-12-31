@@ -61,7 +61,7 @@ private object LinkedFormula:
       s"""<(?<start>\\w++)(?<ofStart>$inside)>"""
   }.r
 
-  private val Attribute = """\s([^\s=]++)="([^"]*+)"""".r
+  private val Attribute = """\s(?<name>[^\s=]++)="(?<value>[^"]*+)"""".r
 
   private def partOf(found: Regex.Match): Part =
     def group(name: String) = Option(found.group(name))
@@ -77,7 +77,7 @@ private object LinkedFormula:
   private def attributes(written: String): String =
     val all = Attribute
       .findAllMatchIn(written)
-      .map(one => one.group(1) -> CharacterReferences.decoded(one.group(2)))
+      .map(one => one.group("name") -> CharacterReferences.decoded(one.group("value")))
       .toVector
     val (namespace, others) = all.partition((name, _) => name == Namespace)
     (namespace ++ others).map(attribute).mkString

@@ -24,7 +24,7 @@
 
 - **The draw** of 5,000 German ones, looked at before all the others, was the same but for one with a link to Wikidata and 53 with chemistry, which was written later.
 - **Chemistry** (`<chem>`, `<ce>`, `\ce` with the attribute `chem`) is 1.3% of the different formulas in Ukrainian, 0.9% in German; by use 0.9% and 0.6%. None of these formulas has a unit (`\pu`), so units are held by the made-up cases alone.
-- **Links to Wikidata** (`qid`): the judge had no Wikibase, and gave nothing for these eight. They were not compared.
+- **Links to Wikidata** (`qid`): the judge of these had no Wikibase, and gave nothing for the eight. They were compared later, with their items ("Links by an item").
 - **Errors:** ten of the Ukrainian ones are errors for MediaWiki, seven of them chemistry. All ten have the same notice here. Of the German ones none is.
 - None came near a limit of the module: the longest formula has 5,063 characters (100,000 may be), the deepest 24 parts within each other (64), and the largest gives 62,442 characters of MathML (a million). The longest TeX that chemistry becomes has 953 characters (100,000). All formulas of an article take 30,400 steps at most (five million).
 
@@ -56,6 +56,14 @@ What else a page can do with a formula (in a heading, a footnote, a link, a capt
 with its reason. Six more with chemistry were asked and are not in the file: MediaWiki leaves its marks in a heading (`chem-26`), in the notice about a `<nowiki>` within the tag (`chem-36`) and in a `title` (`chem-45`); the judge had no Wikidata for a `qid` (`chem-38`); and for `A_ж`, in
 `<chem>` and in `<math chem>` (`chem-41`, `chem-42`), it showed no page. `FormulasInPagesSpec` holds what ours does there.
 
+## Links by an item
+
+Written on 2026-12-31 with the attribute `qid`; the judge was the same MediaWiki with Wikibase and the items.
+
+- **The eight formulas** of the Ukrainian and German Wikipedias, with their eight items and the ten things that these name, as they were on that day: all are the same. Two of the eight get links, five together; the other six items name no sign that is in the formula and has a page. uk.wikipedia.org gives the same eight but for how it writes the first line.
+- **60 pages with made-up items** (`html/math-links.jsonl`): 55 are the same. On two MediaWiki leaves its marks, in a heading and a `title`, and for the three with a thing that is not there it shows no formula.
+- **22,840 formulas with the same made-up item**, which has pages for 40 signs: 2,845 saved ones and 19,995 of articles. All are the same but one with an unknown word in `forcemathmode`, where the judge has another default.
+
 ## Time and memory
 
 On JDK 21 with 2 cores and 2 GB, beside much other work (load 22 on 12 cores), so these are upper bounds more than measurements:
@@ -71,4 +79,4 @@ The article whole, with its templates, took 546 ms on a warm machine; its HTML h
 
 ## What was not looked at
 
-Whether a browser draws the formulas well is MediaWiki's matter, since the HTML is its own. The formulas of `qid`, those that only templates make on pages outside the 31, and wikis other than these three were not compared.
+Whether a browser draws the formulas well is MediaWiki's matter, since the HTML is its own. Those that only templates make on pages outside the 31, and wikis other than these three were not compared.
