@@ -124,5 +124,6 @@ final class HtmlRenderer(
       expansion.displayTitle,
       expansion.defaultSort.map(Marks.removed),
       expansion.coordinates.map(_.withoutMarks),
-      page.indicators
+      page.indicators,
+      tags.formulas.scripts
     )

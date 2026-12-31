@@ -15,4 +15,4 @@
 - `LiveTimelines` looks for the pictures of `<timeline>`s at `upload.wikimedia.org`, only when `LiveWiki` is given a backend for it.
 - What was told is kept for 5 minutes (`Kept`), Wikidata's properties for a day, what the wiki counts for an hour, its description of itself for good. That there is no such property is kept for 5 minutes only. A page that a request names is asked for anew. Whole items have a room of 64 MB, whole properties another.
 
-`ParseAnswerSpec` and `ExpandAnswerSpec` compare with MediaWiki's saved answers (`api/answers.jsonl`); a part that differs for good has its line and reason in `api/differs.tsv`.
+`ParseAnswerSpec`, `ExpandAnswerSpec` and `FormulaAnswerSpec` compare with MediaWiki's saved answers (`api/answers.jsonl`, `api/formulas.jsonl`); a part that differs for good has its line and reason in `api/differs.tsv`.

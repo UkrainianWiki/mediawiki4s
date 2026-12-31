@@ -48,7 +48,9 @@ final class Rendered private[html] (
     /** What the page shows beside its title, which is not in its HTML: those of one name are one,
       * the last of them in the place of the first.
       */
-    val indicators: Vector[Indicator]
+    val indicators: Vector[Indicator],
+    /** The modules of scripts that MediaWiki loads for the page's formulas, none without any. */
+    private[wikitext] val scriptsOfFormulas: Vector[String]
 ):
 
   /** What stands in the page's `<div class="mw-parser-output">`, without that. It has no contents

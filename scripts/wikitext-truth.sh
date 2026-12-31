@@ -92,7 +92,8 @@
 #                                 from lines {"id","query"} to the same with "answer", what the
 #                                 wiki's API answers to that query string, and "error", the code in
 #                                 its header; a line {"saved":[{"title","text"}]} has the pages that
-#                                 are saved first, and gets their ids
+#                                 are saved first, and gets their ids; with "math":true in every line
+#                                 the wiki has formulas, in Wikimedia's mode
 #   official {in.jsonl} {out.jsonl}
 #                                 from the cases of parser-features/official.py, pages of the wikis of
 #                                 parser-features/official/site.json, to a line {"site",…} for each of
@@ -301,6 +302,7 @@ case "$COMMAND" in
     if all_with poem; then POEMS=1; fi
     ;;
   expand) if all_with coordinates; then COORDINATES=1; fi ;;
+  api) if all_with math; then FORMULAS=1; fi ;;
 esac
 case "$COMMAND" in
   html) if all_with extracts; then EXTRACTS=1; fi ;;
@@ -392,6 +394,11 @@ start() {
   if [ -n "$FORMULAS" ]; then
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('Math');\" >> LocalSettings.php" ||
       fail "the wiki could not be set up"
+    # The other modes tell the parser themselves. The mode is Wikimedia's.
+    if [ "$COMMAND" = api ]; then
+      docker exec "$NAME" sh -c "echo \"\\\$wgDefaultUserOptions['math'] = 'mathjax';\" >> LocalSettings.php" ||
+        fail "the wiki could not be set up"
+    fi
   fi
   if [ -n "$POEMS" ]; then
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('Poem');\" >> LocalSettings.php" ||

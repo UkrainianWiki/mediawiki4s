@@ -34,7 +34,7 @@ MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser).
 
 - **The style sheet** `ext.math.styles`, which MediaWiki loads with a formula: who shows the MathML elsewhere needs its [two](https://github.com/wikimedia/mediawiki-extensions-Math/blob/f2a0a12962950c1e1978239006b6690fbb8da1e7/modules/ext.math.css)
   [files](https://github.com/wikimedia/mediawiki-extensions-Math/blob/f2a0a12962950c1e1978239006b6690fbb8da1e7/modules/ext.math.less). Without it `\cancel` and its kin have no stroke, matrices no lines between their cells and no columns to the
-  left or right, `smallmatrix` is as large as a matrix, and a long formula does not scroll on a narrow screen. `action=parse` of [`mediawiki4s-wikitext-api`](../api/DECISIONS.md) does not name it in `modulestyles` yet.
+  left or right, `smallmatrix` is as large as a matrix, and a long formula does not scroll on a narrow screen. `action=parse` of [`mediawiki4s-wikitext-api`](../api/DECISIONS.md) names it in `modulestyles`, and the scripts of formulas in `modules`.
 - **The category of old chemistry**, as `\ce H` without braces: MediaWiki has a name for it, but 1.47.1 puts no page into it.
 - **Links of signs to Wikidata** (`qid`) are made by [`wikitext-html`](../html/DECISIONS.md#formulas-math) from the finished formula.
 - The grammar takes some commands that the extension itself has no function for. They are its `merror`, "Not implemented", here too.

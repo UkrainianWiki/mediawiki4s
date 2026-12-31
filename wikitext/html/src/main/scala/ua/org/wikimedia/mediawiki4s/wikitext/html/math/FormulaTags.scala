@@ -41,6 +41,7 @@ final private[html] class FormulaTags(
       isChemistry = isChemistry || value("type").contains(Chemistry),
       mode = value("forcemathmode").fold(mode)(modeOf(_, mode))
     )
+    formulas.tell(options.mode, value("qid").isDefined)
     if value("forcemathmode").contains("source") && !isChemistry then
       // The TeX stands in the style that it has itself, and `type` tells nothing here.
       val written = options.copy(
