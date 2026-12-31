@@ -477,8 +477,8 @@ class Documents(unittest.TestCase):
         order = [one["name"] for one in told["parsers"] if "makes" not in one]
         self.assertEqual(sorted(order, key=str.lower), [
             "Bliki", "mediawiki4s", "mwlib", "react-wikitext", "scatter-wikitext-expand",
-            "Sweble", "wikiapi", "WikiExtractor", "wikiparser-node", "wikitexthtml",
-            "wikitextprocessor", "XOWA"])
+            "Sweble", "wikiapi", "WikiExtractor", "wikiparser-java", "wikiparser-node",
+            "wikitexthtml", "wikitextprocessor", "XOWA"])
         self.assertEqual({one["name"]: one["makes"] for one in told["parsers"] if "makes" in one},
                          {"rWikiText": ["html"], "wikitext2html": ["html"],
                           "WikiCloth": ["html"], "wtf_wikipedia": ["html"],
