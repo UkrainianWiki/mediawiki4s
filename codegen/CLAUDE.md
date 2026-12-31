@@ -65,6 +65,7 @@ sbt coverageReport                                    # Write docs/coverage.md
 
 ## Tests
 
+- `SumParamsSpec` reads core's snapshot and holds `sum-params.tsv` to its groups, whole: every group has a line, none is stale. Its `Unreached` (the probe's codes it cannot reach, by why) and `ValueConflicts` are kept by hand ([CONTRIBUTING.md](CONTRIBUTING.md#mediawiki-added-or-changed-a-parameter)).
 - `GeneratorSpec` compares what is generated from the sample set in `src/test/resources/golden/snapshots/` with `golden/expected/`.
 - `UnpairedHelpSpec` has a hand-kept table of the texts that each set keeps whole, with the reasons: a new one fails it, and so does one that is no longer there.
 - The specs run in a JVM of their own, one suite after another, since `LocaleSpec` changes the default locale.
