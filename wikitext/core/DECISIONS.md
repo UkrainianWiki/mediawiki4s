@@ -125,7 +125,8 @@ Known gaps:
 - An empty `<references />` ends a list too.
 - In a term that holds a definition (`;: a` with `;; b` under it) MediaWiki's repair of the tags ends the outer term, and here `b` stands beside `a`.
 - `words` leaves out a mark at the beginning of a line inside a link or behind a category.
-- An address in a term goes on over `&lt;`, where MediaWiki ends it: in `; http://example.org/&lt;a:b : c` the first `:` ends the term there, and here the second does.
+- An address in a term goes on over `&lt;`, `&gt;` and `&nbsp;`, where MediaWiki ends it: in `; http://example.org/&lt;a:b : c` the first `:` ends the term there, and here the second does.
+- An address right behind a link is none for MediaWiki, which takes its letters into the link: the `:` of `; [[a]]http://example.org` ends the term there and not here.
 - In `;; a : b` the list of the second mark begins before the item of the `:` that holds it, so their spans overlap.
 
 ### Parameters and rows as values (`Fields`)
