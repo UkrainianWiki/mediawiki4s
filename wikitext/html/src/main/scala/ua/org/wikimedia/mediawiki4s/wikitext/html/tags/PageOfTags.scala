@@ -2,17 +2,17 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPage}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, Tag, TagPage, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
 
-/** What an extension may ask of a page while it is expanded. Afterwards all but the cells refuses:
-  * limits and problems would no longer be counted at the right call.
+/** What an extension may ask of a page while it is expanded. Afterwards all but the cells and the
+  * facts refuses: limits and problems would no longer be counted at the right call.
   *
   * @param take
   *   keeps what a tag has made, in the order in which it was made
   */
-final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
+final private[html] class PageOfTags(page: TagPage, val facts: PageFacts, take: Made => Unit):
   import PageOfTags.*
 
   // One thread expands one page.
@@ -34,13 +34,36 @@ final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
     made
 
   /** `text` of `tag`, expanded as if it stood in no template. */
-  def text(tag: Tag, text: String): Passage =
+  def text(tag: Tag, text: String): Passage = keep(expandedAlone(tag, text))
+
+  private def expandedAlone(tag: Tag, text: String): TagPage.Expanded =
     val whole = TagText.of(tag, text)
-    keep(open.expanded(whole.text, whole.tagAt))
+    open.expanded(whole.text, whole.tagAt)
+
+  /** `text`, a message about `tag`, which MediaWiki parses apart from the page: its links are none
+    * of the page's.
+    */
+  def apart(tag: Tag, text: String): Passage =
+    // A passage would expand it only when it is written.
+    val expanded = expandedAlone(tag, text)
+    keep(Passage(expanded, isShown = true, isOfPage = false))
+
+  /** `text` of `tag`, which may ask for the arguments of the template in which the tag stands. */
+  def inPlace(tag: Tag, place: TagPlace, text: String): Passage =
+    // Before anything is expanded.
+    val page = open
+    val expanded = place.expanded(text, _ => Some(tag))
+    page.holdBeside(expanded.text.length.toLong)
+    keep(expanded)
+
+  /** As [[TagPage.tell]]. */
+  def tell(kind: Problem.Kind): Unit = open.tell(kind)
 
   /** A text of the page that a tag has expanded itself, by its place. */
   def keep(expanded: TagPage.Expanded): Passage =
-    val one = Passage(expanded, isShown = true, isOfPage = true)
+    keep(Passage(expanded, isShown = true, isOfPage = true))
+
+  private def keep(one: Passage): Passage =
     take(one)
     one
 
@@ -54,6 +77,12 @@ final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
 
   /** As [[TagPage.item]]. */
   def item(html: String): String = open.item(html)
+
+  /** As [[TagPage.message]]. */
+  def message(key: String, values: String*): String = open.message(key, values*)
+
+  /** As [[TagPage.ofSite]]. */
+  def ofSite(key: String): Option[String] = open.ofSite(key)
 
   /** As [[TagPage.source]]: `tag` as a page writes it. */
   def source(tag: Tag): String = open.source(tag)

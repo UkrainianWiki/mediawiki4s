@@ -74,9 +74,10 @@ final class ItemDump(val file: Path, val date: LocalDate):
 
         @tailrec
         def go(before: Option[Part[A]]): Option[Part[A]] =
-          folded.next() match
+          val lines = before.fold(0L)(_.lines)
+          located(lines)(folded.next()) match
             case None                                => before
-            case Some(_) if before.exists(_.isAtEnd) => throw damaged(AfterEnd)
+            case Some(_) if before.exists(_.isAtEnd) => throw damagedAt(AfterEnd, lines + 1)
             case Some(part) => go(Some(before.fold(part)(_.and(part, join))))
 
         val all = go(None)
@@ -150,14 +151,24 @@ final class ItemDump(val file: Path, val date: LocalDate):
     val made = WorkInOrder(work, workers, HeldPerThread.toLong * workers.count)
 
     @tailrec
-    def go(isAtEnd: Boolean): Boolean =
-      made.next() match
+    def go(lines: Long, isAtEnd: Boolean): Boolean =
+      located(lines)(made.next()) match
         case None               => isAtEnd
-        case Some(_) if isAtEnd => throw damaged(AfterEnd)
+        case Some(_) if isAtEnd => throw damagedAt(AfterEnd, lines + 1)
         case Some(block)        =>
           add(block)
-          go(block.isLast)
-    go(isAtEnd = false)
+          go(lines + block.lines, block.isLast)
+    go(0, isAtEnd = false)
+
+  /** What `next` gives; a [[DamagedLine]] is told with its place behind `before` lines. */
+  private def located[A](before: Long)(next: => A): A =
+    try next
+    catch case line: DamagedLine => throw damagedAt(line.what, before + line.line)
+
+  /** The failure of a line, of which those after the opening bracket are counted: that is a line of
+    * its own.
+    */
+  private def damagedAt(what: String, line: Long): DumpError = damaged(s"$what, line ${line + 1}")
 
   /** What is in the block `text`, whose frame is `packed`. */
   private def found(text: Array[Byte], isFirst: Boolean, hash: String => Long)(
@@ -169,11 +180,12 @@ final class ItemDump(val file: Path, val date: LocalDate):
     val until = (text.lastIndexOf(LinePieces.LineEnd) + 1).max(from)
     val lines = linesOf(text, from, until)(found): (all, line) =>
       try all.add(line)
-      catch case NonFatal(_) => throw damaged(NoJson)
+      catch case NonFatal(_) => throw DamagedLine(NoJson)
       all
     val closes = text.drop(until).sameElements(LinePieces.Closing)
-    if closes && lines.isAtEnd then throw damaged(AfterEnd)
-    found.ended(text, packed, closes || lines.isAtEnd)
+    if closes && lines.isAtEnd then throw DamagedLine(AfterEnd, lines.lines + 1)
+    val count = lines.lines + (if closes then 1 else 0)
+    found.ended(text, packed, count, closes || lines.isAtEnd)
 
   /** Fails as a read of the file would when it is not there or may not be read. */
   private[wikidata] def requireFile(): Unit = open().close()
@@ -185,9 +197,11 @@ final class ItemDump(val file: Path, val date: LocalDate):
     try Interruptible(FolderFiles.open(file))
     catch case _: NoSuchFileException => throw DumpError.NoFile(file.toString)
 
-  private[wikidata] def damaged(what: String): DumpError = TextParts.damaged(name, what)
+  private def damaged(what: String): DumpError = TextParts.damaged(name, what)
 
-  /** The entities of the lines of `piece` between `start` and `until` added to `zero`. */
+  /** The entities of the lines of `piece` between `start` and `until` added to `zero`. A line that
+    * is wrong is a [[DamagedLine]] with its number among them, also when `add` tells it.
+    */
   private def linesOf[A](piece: Array[Byte], start: Int, until: Int)(zero: A)(
       add: (A, ItemLine) => A
   ): Part[A] =
@@ -196,17 +210,22 @@ final class ItemDump(val file: Path, val date: LocalDate):
       if from >= until then before
       else
         if Thread.interrupted() then throw InterruptedException()
-        if before.isAtEnd then throw damaged(AfterEnd)
+        val number = before.lines + 1
+        if before.isAtEnd then throw DamagedLine(AfterEnd, number)
         val end = Lines.endOf(piece, from, until)
         val after = ItemLine.of(piece, from, end) match
-          case Some(line) => before.copy(add(before.value, line), before.entities + 1)
-          case None       =>
+          case Some(line) =>
+            val value =
+              try add(before.value, line)
+              catch case wrong: DamagedLine => throw DamagedLine(wrong.what, number)
+            Part(value, before.entities + 1, number, isAtEnd = false)
+          case None =>
             if piece.slice(from, end).sameElements(LinePieces.Closing) then
-              before.copy(isAtEnd = true)
-            else if ItemLine.isOther(piece, from, end) then before
-            else throw damaged(NoEntity)
+              before.copy(lines = number, isAtEnd = true)
+            else if ItemLine.isOther(piece, from, end) then before.copy(lines = number)
+            else throw DamagedLine(NoEntity, number)
         go(end + 1, after)
-    go(start, Part(zero, 0, isAtEnd = false))
+    go(start, Part(zero, 0, 0, isAtEnd = false))
 
 object ItemDump:
 
@@ -216,10 +235,12 @@ object ItemDump:
   def in(root: Path, date: LocalDate): ItemDump =
     ItemDump(SiteLayout.in(root, SiteLayout.entities(date)), date)
 
-  /** What came of a part of the file; `isAtEnd` when the dump's last line was in it. */
-  private final case class Part[A](value: A, entities: Long, isAtEnd: Boolean):
+  /** What came of a part of the file that has so many lines; `isAtEnd` when the dump's last one was
+    * in it.
+    */
+  private final case class Part[A](value: A, entities: Long, lines: Long, isAtEnd: Boolean):
     def and(next: Part[A], join: (A, A) => A): Part[A] =
-      Part(join(value, next.value), entities + next.entities, next.isAtEnd)
+      Part(join(value, next.value), entities + next.entities, lines + next.lines, next.isAtEnd)
 
   private val ThreadName = "dump-items-"
 
