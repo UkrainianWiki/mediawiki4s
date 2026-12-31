@@ -96,16 +96,23 @@ None says that it runs Lua modules, so the official tests of Lua, Scribunto and 
 
 **Files:** Create `parser-features/parsers/{wikioxide,wikiapi,wikrs}/`, `results/`; modify `run.py`, `cases/` where decision 4 needs links and categories of an expanded page
 
-- [ ] The cases of trees of the first round; for wikiapi also whether the text comes back unchanged and the changes of a call; for wikrs its plain text by the rows that `overview.tsv` has for it
-- [ ] WikiOxide by decision 4, with the names of our wiki through its `SiteConfig`
-- [ ] Ten wrong answers of each read by hand; the official tests of ParserFunctions for WikiOxide if it gives the text; a commit for each
+- [x] The cases of trees of the first round; for wikiapi also whether the text comes back unchanged and the changes of a call; for wikrs its plain text by the rows that `overview.tsv` has for it
+- [x] WikiOxide by decision 4, with the names of our wiki through its `SiteConfig`
+- [x] Ten wrong answers of each read by hand; the official tests of ParserFunctions for WikiOxide if it gives the text; a commit for each
+
+**As built (2026-12-31),** where the runs of real tasks (#243) and the owner's principle are newer than this plan:
+
+- Decision 4 asked for rows of the links, categories and calls of an expanded page. Every parser would have to be asked them. Instead a parser may give a page as words alone (`"makes": ["plain"]`), and the probes that are there are judged by their words: WikiOxide and wikrs.
+- Each of the three has a program too (tree, read, change, stays, tables, lists), as far as its interface offers these.
+- wikiapi asks a wiki for its settings and pages, so its container has a small API of its own. Asked are the newest commits of wikiapi and CeJS, since the last release is of 2024.
+- wikrs stands in neither table: it puts no template in, writes no HTML and changes nothing. What it has is told below the tables.
 
 ### Task 5: The page as a whole
 
-- [ ] Read as somebody who chooses a parser: which would they take for a page, for reading, for changing, and does the page tell it in a minute? What does not help goes
-- [ ] The list of parsers that were looked at and not run, with the reason and the date, brought up to date
-- [ ] In the pull request, for each parser what surprised us, so that the owner can write to its authors if they want
-- [ ] Checks and review as in task 3; pull request
+- [x] Read as somebody who chooses a parser: which would they take for a page, for reading, for changing, and does the page tell it in a minute? What does not help goes
+- [x] The list of parsers that were looked at and not run, with the reason and the date, brought up to date
+- [x] In the pull request, for each parser what surprised us, so that the owner can write to its authors if they want
+- [x] Checks and review as in task 3; pull request
 
 ## Not in this plan
 
