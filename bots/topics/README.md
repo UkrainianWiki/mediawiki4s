@@ -132,13 +132,16 @@ of Wikidata, once for all wikis and all properties: half an hour, 2 GB.
 java -Xmx4g -jar "$JAR" prepare --wiki uk.wikipedia --run 20261201 --wikidata DIR
 ```
 
-These statements are of the dump's day. So the statements for an old run can be made at any time, if there
-is a dump of about its day. `status`, and the file beside a list, tell the day and the source.
+These statements are of the dump's day. So the statements for an old run can be made at any time, if
+there is a dump of about its day. `status`, and the file beside a list, tell the day and the source,
+and whether the dump was cut short. Statements of a cut dump are never taken as kept: the next
+`prepare --wikidata` makes them again.
 
 The other commands take the statements of the newest day, whatever their source. When there are newer
-ones than those just made, `prepare` says so and gives the `--statements` option that takes these. One file is
-kept for a day: when both sources have the same day, the older file goes to
-`statements-{wiki}-{yyyyMMdd}.service.tsv.gz` or `….dump.tsv.gz`, which `--statements` takes.
+ones than those just made, `prepare` says so and gives the `--statements` option that takes these.
+One file is kept for a day. When both sources have the same day, the one that was there is kept as
+`statements-{wiki}-{yyyyMMdd}.service.tsv.gz` or `….dump.tsv.gz`, which `--statements` takes. One that
+was put aside before is never written over: the next is `….service-2.tsv.gz`.
 
 #### From the replicas
 
@@ -417,7 +420,7 @@ What a rule may say:
   it has);
 - `wdt:` with P31 (instance of), P279 (subclass of), P301 (a category's main topic), P425 (field of an
   occupation), P971 (the topics a category combines), P4224 (what a category contains) and P361 (part
-  of; only of the items with a page on the wiki), and `wd:` with an item;
+  of; of the wiki's pages and the topics of its categories), and `wd:` with an item;
 - paths with `/`, `|` and parentheses, and `*` or `+` on one `wdt:` property;
 - `FILTER` with `=`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `+`, `-`, `CONTAINS`, `STRSTARTS`,
   `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`, `REPLACE`, `STRBEFORE`, `CONCAT`, and `EXISTS` and
@@ -455,8 +458,8 @@ tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed
 
 ## Without the network
 
-With `--folder DIR` nothing at all is asked of the network. With `--wikidata DIR` beside it the statements are
-made too. The folder holds the files of any number
+With `--folder DIR` nothing at all is asked of the network. With `--wikidata DIR` beside it the
+statements are made too. The folder holds the files of any number
 of wikis and runs where the dumps' site has them, as `~/.cache/mediawiki4s/dumps` does:
 `DIR/ukwiki/20261201/ukwiki-20261201-page.sql.gz`.
 
@@ -522,10 +525,8 @@ the dumps' site instead, it makes that graph again from checked files.
   Wikidata of its time.
 - The query service leaves out the items that are scholarly articles, a dump has them: 39 with a page on
   ukwiki.
-- Whether a dump of Wikidata was cut short is told by `prepare` alone, not by the commands that use its
-  statements.
-- P361 (part of) is taken only when a rule names it, and only of the items with a page on the wiki, so
-  a rule cannot follow it from whole to whole beyond them.
+- P361 (part of) is taken only when a rule names it, and only of the items with a page on the wiki
+  and of the topics of its categories, so a rule cannot follow it from whole to whole beyond them.
 - Without `--folder`, `prepare` always takes a run too: statements alone cannot be fetched.
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.

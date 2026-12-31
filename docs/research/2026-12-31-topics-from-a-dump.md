@@ -23,6 +23,8 @@ P31 is asked for the pages of the wiki and for the topics of its categories; the
 - 9: the item was given a page on the wiki, or lost it;
 - 1: the item is a scholarly article (P31 Q13442814). The service has [a graph of their own](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/WDQS_graph_split) for these and does not answer about them otherwise. The dump has 39 such items with a page on the wiki; the service has no statement of any of them.
 
+An "unknown value" is no part of this comparison. The service writes one as an address under `/.well-known/genid/`, the tool leaves such rows out, and the links of a dump only count them. Asked on 31 December, the seven sets had 55 of them: 50 of P279, 5 of P31.
+
 ## The lists
 
 | Topic | Service | Dump | Only the service | Only the dump |
@@ -31,13 +33,17 @@ P31 is asked for the pages of the wiki and for the topics of its categories; the
 | Музика | 39,130 | 39,118 | 12 | 0 |
 | Біологія | 9,347 | 8,765 | 582 | 0 |
 
-Two causes were followed to their edits:
+The causes were found by making the lists from the service's statements again without single rows of them:
 
-- **Біологія:** on 24 December "organ system" (Q188193) became a subclass of "biological system" (Q30336093). By that `class-follow` follows the link from "Біологічні системи" to "Системи органів". From the dump the link is undecided.
-- **Музика:** 7 of the 12 articles stand under "Музика Франції", 5 under "Музика Нідерландів". On 22 December categories about France were given "France" (Q142) among the topics they combine (P971): 659 of the statements that only the service has are of this kind, and 433 more have "Netherlands" (Q55). Two of the categories were looked up in their histories, "Музика Франції" and "Франція на пісенному конкурсі Євробачення"; which rule each of the 12 articles needs was not followed.
+- **Біологія:** on 24 December "organ system" (Q188193) became a subclass of "biological system" (Q30336093). By that `class-follow` follows the link from "Біологічні системи" to "Системи органів", which is undecided from the dump. Without this one row the list has 8,774 articles, so the edit explains 573 of the 582. The other 9 stand under "Палеонтологія у Франції" > "Скам'янілості Франції" and have the cause that follows.
+- **Музика:** from 22 December on, categories about France and the Netherlands were given the country (Q142, Q55) among the topics they combine (P971); 1,092 of the statements that only the service has are of this kind. By them `topics-follow` follows links to 8 articles under "Музика Франції" (4 under "Дискографії французьких виконавців", 2 under "Франція на пісенному конкурсі Євробачення", 1 each under "Музичні журнали Франції" and "Музичні нагороди Франції") and to 4 under "Нідерланди на пісенному конкурсі Євробачення".
 
-So one edit of a general class can move hundreds of articles from certain to undecided, whichever the source is. It is a reason to compare lists of the same day only.
+Without these rows the lists of both topics have exactly the articles of the dump's.
+
+So one edit of a general class can make hundreds of articles certain that were undecided before, whichever the source is. It is a reason to compare only lists that are made of the statements of one day.
 
 ## What it takes
 
 With the graph of the run, read from local files, `prepare` took 138 seconds and 3 GB of memory on two threads, while the computer had much other work. The seven sets were 8 million statements.
+
+P361 is taken when a rule names it: 134,281 statements of the wiki's pages and 25,784 of the topics of its categories, 141,058 together. The 6,777 that only the second set has are a quarter of what a rule about the categories' main topics asks for.
