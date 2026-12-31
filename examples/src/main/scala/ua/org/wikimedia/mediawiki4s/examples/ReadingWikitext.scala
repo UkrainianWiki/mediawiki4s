@@ -46,6 +46,21 @@ object ReadingWikitext:
     println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
     println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 
+    val city = Wikitext.parse(
+      """* [[Kyiv]]
+        |** [[Podil]]
+        |* [[Lviv]]
+        |
+        |; Area : 839 km²
+        |; Founded : 482""".stripMargin,
+      syntax
+    )
+    val cities = city.lists.head
+    println(cities.items.map(_.words)) // Vector(Kyiv, Lviv)
+    println(cities.items.head.lists.flatMap(_.items).map(_.text)) // Vector([[Podil]])
+    println(city.lists(1).items.map(item => item.isTerm -> item.words))
+    // Vector((true,Area), (false,839 km²), (true,Founded), (false,482))
+
   def fields(): Unit =
     import ua.org.wikimedia.mediawiki4s.title.TitleCodec
     import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, FieldReader, WikiSyntax, Wikitext}

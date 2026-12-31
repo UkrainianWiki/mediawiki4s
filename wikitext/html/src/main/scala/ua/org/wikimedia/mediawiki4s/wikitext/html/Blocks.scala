@@ -5,7 +5,7 @@ import java.util.regex.Pattern
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.wikitext.Blanks
+import ua.org.wikimedia.mediawiki4s.wikitext.{Blanks, DefinitionColon}
 
 /** Makes the lists, the paragraphs and the preformatted lines of a page (`BlockLevelPass`). */
 private[html] object Blocks:

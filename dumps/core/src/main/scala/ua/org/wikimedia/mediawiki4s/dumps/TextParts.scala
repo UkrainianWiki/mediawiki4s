@@ -21,6 +21,19 @@ private[dumps] trait TextParts extends AutoCloseable:
   /** The failure that ended the file before its end, by its class; `None` when none is known. */
   def brokenOff: Option[String] = None
 
+/** Another way than bzip2 to pack a file, of a module that brings the library for it.
+  *
+  * @param start
+  *   what such a file begins with
+  * @param open
+  *   its text, unpacked on the threads, from the file and its name. The threads and the file stay
+  *   the caller's; all else is closed with the text.
+  */
+private[dumps] final case class Packing(
+    start: Array[Byte],
+    open: (InputStream, String, ReadThreads) => TextParts
+)
+
 /** A file that ends where it could not be read further, so that what came before is not lost. */
 private[dumps] trait BrokenOff:
 
@@ -34,14 +47,22 @@ private[dumps] object TextParts:
 
   def damaged(name: String, what: String): DumpError = DumpError.Damaged(s"$name: $what")
 
-  /** The text of the file `in`, unpacked on `threads` when it is packed with bzip2. Nothing is read
-    * before the first part is asked for. The file is closed with it, the threads are not.
+  /** The text of the file `in`, unpacked on `threads` when it is packed with bzip2 or in one of the
+    * other ways in `packings`. Nothing is read before the first part is asked for. The file is
+    * closed with it, the threads are not.
     */
-  def ofFile(in: InputStream, name: String, threads: ReadThreads): TextParts =
+  def ofFile(
+      in: InputStream,
+      name: String,
+      threads: ReadThreads,
+      packings: Vector[Packing] = Vector.empty
+  ): TextParts =
+    val all = packings :+ Packing(PackedStart, ofBzip2)
     OfFile(
-      PushbackInputStream(in, PackedStart.length),
+      PushbackInputStream(in, all.map(_.start.length).max),
       name,
       threads,
+      all,
       () =>
         in match
           case broken: BrokenOff => broken.brokenOff
@@ -55,6 +76,7 @@ private[dumps] object TextParts:
       in: PushbackInputStream,
       name: String,
       threads: ReadThreads,
+      packings: Vector[Packing],
       failure: () => Option[String]
   ) extends TextParts:
     // scalafix:off DisableSyntax.var
@@ -73,21 +95,23 @@ private[dumps] object TextParts:
 
     /** Looks at the first bytes. */
     private def open(): TextParts =
-      val start = read(in, PackedStart.length)
+      val start = read(in, packings.map(_.start.length).max)
       in.unread(start)
-      val parts =
-        if start.sameElements(PackedStart) then
-          val blocks = FileBlocks(in, name)
-          UnpackedText(blocks, name, threads, _.data, () => blocks.isCut)
-        else PlainText(in)
+      val parts = packings
+        .find(packing => start.startsWith(packing.start))
+        .fold(PlainText(in))(_.open(in, name, threads))
       opened = Some(parts)
       parts
 
+  private def ofBzip2(in: InputStream, name: String, threads: ReadThreads): TextParts =
+    val blocks = FileBlocks(in, name)
+    UnpackedText(blocks, name, threads, _.data, () => blocks.isCut)
+
   /** The bytes read at a time. */
-  private val ChunkSize = 1 << 20
+  val ChunkSize: Int = 1 << 20
 
   /** Up to `size` bytes, fewer only at the end of the file. An interrupt ends it. */
-  private def read(in: InputStream, size: Int): Array[Byte] =
+  def read(in: InputStream, size: Int): Array[Byte] =
     if Thread.interrupted() then throw InterruptedException()
     val bytes = new Array[Byte](size)
     val length = Interruptible(in.readNBytes(bytes, 0, size))

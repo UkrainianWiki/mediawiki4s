@@ -10,10 +10,10 @@
 - **It reads only as far as it is asked.** Calls, values and changes seldom need the links, and code here must not ask for `nodes`, `all` or `links` where the readings without links do: that reads the page a second time.
 - `nodes` and `all` give `Node`s, each a `Span` of the source; no depth takes stack. An `Extension` has `children` only for the tags that hold wikitext, a list kept by hand.
 - `templates` gives functions and variables too. `TemplateCall.title` is `None` where no page of this wiki is called or only the wiki can tell. Nothing is expanded.
-- `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`).
+- `tables` is a reading of its own beside the tree (`TableReader` on `SourceLines`), joined to the nodes by places (`TableCell.contains`). `lists` is one too (`ListReader`, with `TermColons` for the `:` of `; term : text`). `Quotes` and `DefinitionColon` are here because the renderer needs them as well.
 - `TemplateCall` and `TableRecord` (a row of `Table.records`, still a `Map` of its cells) are `Fields`: `as`, `to` and `over` read them into a named tuple or a case class by `FieldReader`s and `FieldNames`, and tell all `FieldErrors`. Only the names and the readers are inlined (`FieldPlan`); the reading is an ordinary method.
 - `WikiSyntax` is what a wiki decides: `of(titles, words)` with the wiki's own words is exact, `wikimedia(titles)` knows the English ones only.
-- Not there yet: links to the web, HTML tags, bold and italic (stage 2), lists ([their design](../../docs/superpowers/specs/2026-12-30-wikitext-tables-lists-design.md)).
+- Not there yet: links to the web, HTML tags, bold and italic (stage 2).
 
 ## Editing
 

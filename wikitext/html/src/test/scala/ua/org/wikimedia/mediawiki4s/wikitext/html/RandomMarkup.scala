@@ -132,4 +132,48 @@ object RandomMarkup:
         .fill(length)(one(random, if random.nextInt(3) == 0 then Texts else Pieces(name)))
         .mkString
 
+  private val OfLists =
+    (Vector(
+      "\n*",
+      "\n#",
+      "\n:",
+      "\n;",
+      "\n* a",
+      "\n** b",
+      "\n*: c",
+      "\n; d : e",
+      "\n;; f",
+      "*",
+      "#"
+    )
+      ++ Vector(":", ";", " : ", ": ", "\n", "\n\n", "\n ", "<b>", "</b>", "''", ", ''")
+      ++ Vector(
+        "<br />",
+        "<span title=\"a:b\">",
+        "</span>",
+        "<span/>",
+        "<div>",
+        "</div>",
+        "-{",
+        "}-"
+      )
+      ++ Vector(
+        "<pre>",
+        "<!--c-->",
+        "\n<!--c-->",
+        "<",
+        ">",
+        "\n{|",
+        "\n|",
+        "\n|}",
+        "\n=="
+      ))
+
+  /** `count` texts of lists. */
+  def lists(seed: Long, count: Int): Vector[String] =
+    val random = Random(seed)
+    Vector.fill(count):
+      val length = 1 + random.nextInt(if random.nextInt(4) == 0 then 40 else 12)
+      Vector.fill(length)(one(random, if random.nextInt(4) == 0 then Texts else OfLists)).mkString
+
   private def one(random: Random, all: Vector[String]): String = all(random.nextInt(all.size))
