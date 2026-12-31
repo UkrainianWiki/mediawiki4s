@@ -1,9 +1,31 @@
 # wikitext
 
-`wikitext` (`wikitext/`, an unpublished aggregate of eight published modules and `wikitextTools`): a page's text read and expanded as MediaWiki does it, without a wiki.
+A page's text read, expanded and rendered as MediaWiki 1.47 does it, without a wiki. `wikitext` is an unpublished aggregate of the modules here, which build on each other: `core`, `expand`, `lua` (with `language-names`), `wikidata`, and beside these two `html`; then `api`; `java` is `core` for programs in Java and Kotlin. `server` and `tools` are not published.
 
-`mediawiki4s-wikitext`: where it reads otherwise than MediaWiki, and what its edits refuse or miss, is in [wikitext/core/DECISIONS.md](core/DECISIONS.md); a new decision or gap goes there. The same for `mediawiki4s-wikitext-java`, the parser for Java and Kotlin, and [wikitext/java/DECISIONS.md](java/DECISIONS.md), for `mediawiki4s-wikitext-expand` and [wikitext/expand/DECISIONS.md](expand/DECISIONS.md), for `mediawiki4s-wikitext-lua` and [wikitext/lua/DECISIONS.md](lua/DECISIONS.md), for `mediawiki4s-wikitext-html` and [wikitext/html/DECISIONS.md](html/DECISIONS.md), and for `mediawiki4s-wikitext-api` and [wikitext/api/DECISIONS.md](api/DECISIONS.md).
+## What holds for all
+
+- **MediaWiki 1.47 decides**, its classic parser and not Parsoid.
+- **No wiki is asked.** What a page needs of one comes through ports that the caller fills (`PageSource`, `EntitySource`, `ServedWiki`). Only the `Live…` classes of `api`, and the server, use the network.
+- **No page makes them fail**: expansion, rendering and the API's answers fail only by what the caller's ports throw. (The parser refuses some edits with an `IllegalArgumentException`.)
+- **What is not supported is not left out in silence**: expansion and rendering leave it as it is written, with a `Problem`; the API refuses a parameter with `mediawiki4s-unsupported`. The exceptions are in the `DECISIONS.md` files. The parser has no problems: what it does not read is text.
+- **A new decision or gap goes to the `DECISIONS.md` of its module**; that of `language-names` to lua's, that of `tools` to [parser-features/README.md](../parser-features/README.md).
+
+## Recorded files
+
+Their scripts alone write the answers and the tables. A new case, a made-up one, is added by hand, often to the very file that has the answers, and the script then writes its answer. An extension that the script's wiki does not load has to be loaded by a flag in each case of the file, as `"imagemap":true`: without it a tag gives an empty answer and no error ([CONTRIBUTING.md](CONTRIBUTING.md#the-wikitext-parser) has the commands).
+
+| Script | What it writes |
+|---|---|
+| `scripts/wikitext-truth.sh` | MediaWiki's answers in the test resources and in `parser-features/answers/`, but for those below; `rules.tsv` (expand), `languages.tsv` and the names of languages (lua, language-names), `numbers.tsv` and `grammar.tsv` (html) |
+| `scripts/lua-truth.sh` | the answers of LuaSandbox |
+| `scripts/php-dates.sh` | how PHP reads dates, and `zones.tsv` (expand) |
+| `scripts/live-timelines.py` | uk.wikipedia's answers to timelines |
+| `scripts/scribunto-files.sh`, `scripts/wikibase-files.sh` | the Lua files of Scribunto, TemplateStyles and Wikibase |
+
+No script writes `named-characters.tsv` (core, MediaWiki's own table) and `maps/languages.txt` (html, held by `MapArgumentsSpec`).
 
 ## Tests
 
-- The wikitext parser: `SavedTreesSpec` compares it with trees of MediaWiki 1.47's preprocessor, about 3,900 of pages as they are viewed and 1,000 as they are transcluded, saved in `wikitext/core/src/test/resources/trees/`, which only `scripts/wikitext-truth.sh` writes (`save`, `save-transcluded`). `ParserTestsSpec` (of `wikitextHtml`) runs MediaWiki's own tests of its parser, `TokenSuiteSpec` and `SwebleSuiteSpec` run the test suites of mwparserfromhell (580 cases) and Sweble (244), which `SuiteFiles` downloads once, each at a pinned commit and checked by its SHA-256, into `$XDG_CACHE_HOME/mediawiki4s/suites` (else `~/.cache/…`) and never into the repository, since they hold pages that name accounts. A case that does not pass whole has its line in `suites/mwparserfromhell.tsv` or `suites/sweble.tsv` of the test resources: an `exception` with what MediaWiki does, or the `stage` that reads what it has; a line no longer needed fails as well ([CONTRIBUTING.md](CONTRIBUTING.md#the-wikitext-parser)).
+- The test suites of other projects are never put in the repository, since some hold pages that name accounts: `SuiteFiles` (core) downloads each once into the cache, at a pinned commit or version and checked by its SHA-256.
+- A case of a suite that does not pass has a line with its reason in `suites/*.tsv` of the test resources, and a line that is no longer needed fails too.
+- `OurAnswersSpec` and `OfficialAnswersSpec` (tools) fail when a change of a module changes what [docs/parser-features.md](../docs/parser-features.md) says, until the answers and the page are [made again](../parser-features/README.md#making-it-again).
