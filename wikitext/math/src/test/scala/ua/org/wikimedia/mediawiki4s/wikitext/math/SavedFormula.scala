@@ -32,7 +32,8 @@ final case class SavedFormula(
     id = attributes.get("id"),
     isChemistry = isChemistry,
     mode = attributes.get("forcemathmode") match
-      case None            => mode
+      case None => mode
+      // An unknown word is the default of the wiki that gave the answers, which is `native`.
       case Some("mathjax") => Mode.MathJax
       case Some(_)         => Mode.Native
   )

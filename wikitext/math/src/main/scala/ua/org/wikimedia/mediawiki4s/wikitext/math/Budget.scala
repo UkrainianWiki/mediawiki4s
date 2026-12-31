@@ -15,7 +15,9 @@ final private[wikitext] class StepsOfPage(most: Long = StepsOfPage.Most):
 
 private[wikitext] object StepsOfPage:
 
-  /** Five formulas of the largest kind. Those of the real article with the most take 30,400. */
+  /** Five formulas of the largest kind. Those of the real article with the most take 30,400. It is
+    * no fixed time: a step of one kind of formula takes twenty times that of another.
+    */
   val Most: Long = 5_000_000L
 
 /** What a formula has taken so far, with the chemistry in it and what that becomes. */

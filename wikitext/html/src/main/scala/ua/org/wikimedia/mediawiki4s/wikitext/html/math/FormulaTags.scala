@@ -41,9 +41,11 @@ final private[html] class FormulaTags(
       mode = value("forcemathmode").fold(mode)(modeOf(_, mode))
     )
     if value("forcemathmode").contains("source") && !isChemistry then
-      // The TeX stands in the style that it has itself.
-      val written =
-        if style.isEmpty then options.copy(layout = Formula.Layout.AsWritten) else options
+      // The TeX stands in the style that it has itself, and `type` tells nothing here.
+      val written = options.copy(
+        layout = if style.isEmpty then Formula.Layout.AsWritten else options.layout,
+        isChemistry = false
+      )
       Formula
         .tex(tex, written, steps)
         .fold(
@@ -135,7 +137,8 @@ private[html] object FormulaTags:
       case "native"  => Formula.Mode.Native
       // Chemistry has no source.
       case "source" => Formula.Mode.Native
-      case _        => ofWiki
+      // The option `math` that the wiki has by default.
+      case _ => ofWiki
 
   /** What a reader sees of `html` as text, for the name of a heading. */
   private def wordsOf(html: String): String =

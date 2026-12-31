@@ -52,8 +52,9 @@ The five have seven or eight fractions in one another, whose TeX is longer than 
 - **28 of the 31 pages are the same to the byte.** The other three have a tag that we lack, `<syntaxhighlight>`. We tell so on each.
 - **40 more, drawn of the 506 with chemistry**, and the one of these with the most formulas (146): all 437 formulas and 40 of the 41 pages are the same. The other one has a `<timeline>`, which the judge was told to leave empty too.
 
-What else a page can do with a formula (in a heading, a footnote, a link, a caption, a module, an indicator, with an error) is in 281 made-up pages (`html/math.jsonl`). 262 are the same; the other 19 are otherwise on purpose, 18 of them where MediaWiki leaves marks of its own in the page, and each is named in `SavedHtmlSpec`
-with its reason.
+What else a page can do with a formula (in a heading, a footnote, a link, a caption, a module, an indicator, with an error) is in 292 made-up pages. 267 are the same; the other 25 are otherwise on purpose. 19 of these are in `html/math.jsonl` with the equal ones, 18 of them where MediaWiki leaves marks of its own in the page, and each is named in `SavedHtmlSpec`
+with its reason. Six more with chemistry were asked and are not in the file: MediaWiki leaves its marks in a heading (`chem-26`), in the notice about a `<nowiki>` within the tag (`chem-36`) and in a `title` (`chem-45`); the judge had no Wikidata for a `qid` (`chem-38`); and for `A_ж`, in
+`<chem>` and in `<math chem>` (`chem-41`, `chem-42`), it showed no page. `FormulasInPagesSpec` holds what ours does there.
 
 ## Time and memory
 

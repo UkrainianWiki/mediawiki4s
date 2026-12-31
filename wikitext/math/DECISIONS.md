@@ -26,7 +26,7 @@ MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTING.md#the-wikitext-parser).
   - `steps`: a million parts read, those read again too;
   - `output`: a million characters of MathML (62,442), counted while they are written. A colour stands on every part in it, so 96,000 characters of TeX could give billions.
   - Chemistry within a formula counts with it: its depth goes on from where it stands, and its steps are those of the formula, one for each step of a machine and for 16 characters that it looks through.
-- **The formulas of a page** may take five million steps together (`StepsOfPage`), since a short unit can be long to read and give little MathML. The 2,078 formulas of the German article with the most take 30,400. What comes after them is `OverLimit(steps)`.
+- **The formulas of a page** may take five million steps together (`StepsOfPage`), since a short unit can be long to read and give little MathML. The 2,078 formulas of the German article with the most take 30,400. What comes after them is `OverLimit(steps)`. This bounds the work, but is no fixed time: five million steps took 1.7 to 33 seconds of processor time by the kind of formula, on a busy computer.
 - **Errors** are those of MediaWiki: the first unknown command by its name, else `Syntax`. `Other` has the few texts that it does not translate.
 - **Commands of `\intent`** are refused as MediaWiki refuses them, whose setting for them is off.
 
