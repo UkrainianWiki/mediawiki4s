@@ -1649,9 +1649,9 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.sent shouldBe empty
   }
 
-  it should "only warn of cmtitel let through: paraminfo marks neither cmtitle nor cmpageid required" in {
-    // MediaWiki asks for exactly one of the two at run time, which paraminfo does not record
-    // (api/apidocs/DECISIONS.md), so the check finds nothing to refuse.
+  it should "refuse cmtitel let through: one of cmtitle and cmpageid is required, as recorded" in {
+    // paraminfo marks neither required; the probe recorded that MediaWiki asks for exactly one of
+    // the two (snapshots/core/groups.json), so the check refuses the request.
     val backend = ScriptedBackend.sync()
     val ran = run(
       anonymous - "MWX_WIKI",
@@ -1662,8 +1662,11 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "--unknown",
       "--check"
     )
-    ran.status shouldBe ExitStatus.Ok
-    ran.io.errText shouldBe Vector(
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText should contain(
+      "Refused cmpageid (query+categorymembers): one of cmpageid, cmtitle is required"
+    )
+    ran.io.errText should contain(
       "Warned cmtitel (query+categorymembers): unknown parameter; nearest: cmtitle"
     )
     backend.sent shouldBe empty
