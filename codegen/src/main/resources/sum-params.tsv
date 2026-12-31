@@ -1,0 +1,15 @@
+# The sums of parameters that exclude each other (codegen/CLAUDE.md, "What is kept by hand").
+# module	setter	line	what	reason
+# group:    what = {sum} {members,…} [only|max]; the sum is `own` or a shared one (PageRef, DiffTo,
+#           CompareSide, UserFilter, PageSelection); a check is given only for a group no probe
+#           finds (`alone`), and then a reason is required
+# case:     what = {Case} {member} …; a member is `wire` or `wire?` (a field), `wire:Kind` or
+#           `wire:Instant/yyyyMMddHHmmss` (a string member's kind), `wire=value` (a fixed value),
+#           `wire!` (a boolean sent as a flag), or `PageRef(wire,wire)` (a nested shared sum); a
+#           member of the group in no case has no setter and is reached through `.param`
+# php:      what = {check} {members,…}[<{trigger}] {file}:{line}; reason required; it is then a
+#           recorded group like the others: a sum covers it or a left-out line names it; its
+#           setter is the setter of the sum that covers it, or `-`
+# left-out: what = {check} {members,…}[<{trigger}]; reason required (setter is `-`)
+# A field that is empty is `-`. Lines are sorted whole, so a sum's cases come in the order of
+# their names.
