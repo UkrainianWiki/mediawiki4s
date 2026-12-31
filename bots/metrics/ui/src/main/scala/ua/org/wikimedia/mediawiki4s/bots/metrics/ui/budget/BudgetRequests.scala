@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import java.time.LocalDate
 
@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.{HeadRow, Sepa
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PlainNumber
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.Api
 
 /** Where a workbook is to be read. */
 enum BudgetFrom:

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
@@ -7,6 +7,7 @@ import java.nio.file.attribute.FileTime
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.BudgetFixture
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Response}
 
 /** The requests of what was moved and spent of a budget. */

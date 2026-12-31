@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
@@ -8,6 +8,8 @@ import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Outcome
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.Workspace
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{BudgetFixture, Handlers, StatementRequests}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Method
 
 /** The requests by which a person puts payments of a bank's statement on lines of the budget. */

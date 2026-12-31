@@ -10,6 +10,14 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.PaymentId
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{Labels, Report}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{Engine, Options}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.{
+  BudgetAnswer,
+  BudgetFiles,
+  BudgetRefusal,
+  BudgetRequests,
+  PaidSumsView
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.{HeldSave, PartView, Workspace}
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response, Routes}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import upickle.default.Writer
