@@ -109,6 +109,9 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     */
   def holdBeside(length: Long): Unit = run.holdBeside(length)
 
+  /** How many characters may be held beside the page's text ([[holdBeside]]). */
+  def mostBeside: Long = run.limits.mostText
+
   /** Whether the tag that is read now stands in a call. */
   def isInCall: Boolean = run.standsInCall
 

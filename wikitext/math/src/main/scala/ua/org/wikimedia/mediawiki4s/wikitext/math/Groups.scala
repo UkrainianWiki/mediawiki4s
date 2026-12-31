@@ -299,7 +299,7 @@ private[math] object Groups:
         if part.links.isNegated && !negatesGroup then Negation.through(whole) else whole
     val primed = Primes.on(written, part.primes, part.isFunction)
     part.color match
-      case None              => primed
+      case None                     => primed
       case Some(Color(name, value)) =>
         val color = part.colors.getOrElse(name, value)
         element("mstyle", attributes = Attributes("mathcolor" -> color))(primed)

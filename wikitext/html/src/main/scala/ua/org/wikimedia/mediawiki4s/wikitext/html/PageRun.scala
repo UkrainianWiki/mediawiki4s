@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Repaired, Tidy}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.math.Formulas
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.TemplateStyles
 
 /** Makes the HTML of one expanded page, which had `length` characters, step by step in MediaWiki's
@@ -35,9 +36,12 @@ final private[html] class PageRun(
   def switches: Set[String] = (body +: (before ++ after)).flatMap(_.switches).toSet
 
   lazy val sections: Vector[Section] =
-    Sections
-      .of(body.anchored.headings, title, expansion.sections)
-      .map(one => one.copy(line = tags.formulas.shown(one.line)))
+    withoutFormulas.zip(lines.texts).map((one, line) => one.copy(line = line))
+
+  private lazy val withoutFormulas: Vector[Section] =
+    Sections.of(body.anchored.headings, title, expansion.sections)
+
+  private lazy val lines: Formulas.Shown = tags.formulas.inLines(withoutFormulas.map(_.line))
 
   def links: PageLinks = steps.pageLinks
 
@@ -45,7 +49,9 @@ final private[html] class PageRun(
   private lazy val (linked: String, unknown: Vector[Met], beside: Vector[(String, Repaired)]) =
     // The titles and the indicators come first, so that what their links lack is told with that of
     // the page's.
-    val withMapIds = steps.mapIds(title => Php.trimmed(withoutParagraph(repairedApart(title).html)))
+    val withMapIds = steps.mapIds: title =>
+      // The ids are made of the titles, so nothing may be in them that stands for a formula.
+      tags.formulas.shown(Php.trimmed(withoutParagraph(repairedApart(title).html)))
     val beside = ofNames.map: (name, text) =>
       val whole = repairedApart(steps.htmlOf(Vector(PageTags.Part.Of(text))))
       name -> whole.copy(html = withMapIds(withoutParagraph(whole.html)))
@@ -75,17 +81,19 @@ final private[html] class PageRun(
     Tidy.repaired(linked, FrenchSpaces.armoured)
 
   /** The page and its indicators, in which no style stands twice. */
-  private lazy val texts: Vector[String] =
-    TemplateStyles
-      .withoutRepeated(repaired.html +: beside.map((_, one) => one.html))
-      .map(html => tags.formulas.shown(HeadingTags.read(html)))
+  private lazy val shown: Formulas.Shown =
+    tags.formulas.shown(
+      TemplateStyles
+        .withoutRepeated(repaired.html +: beside.map((_, one) => one.html))
+        .map(HeadingTags.read)
+    )
 
   /** The page with the places of its contents box and of the links for editing. */
-  def html: String = texts.head
+  def html: String = shown.texts.head
 
   def indicators: Vector[Indicator] =
     beside
-      .zip(texts.tail)
+      .zip(shown.texts.tail)
       .map:
         case ((name, _), html) => Indicator(name, ContentsBox.without(EditLinks.removed(html)))
 
@@ -93,7 +101,8 @@ final private[html] class PageRun(
   lazy val problems: Vector[Problem] =
     val formatting =
       Option.unless((repaired +: beside.map((_, one) => one)).forall(_.isWhole))("formatting")
-    val limits = (steps.aside.passed ++ formatting)
+    val formulas = Option.unless(shown.areAll && lines.areAll)("formulas")
+    val limits = (steps.aside.passed ++ formatting ++ formulas)
       .map(name => Problem(Problem.Kind.OverLimit(name), body.places.whole))
     val met = Places.byLink(steps.met ++ unknown)
     val texts = body +: (before ++ after)

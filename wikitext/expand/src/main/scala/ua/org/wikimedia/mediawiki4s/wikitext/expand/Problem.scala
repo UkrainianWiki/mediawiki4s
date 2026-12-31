@@ -126,6 +126,9 @@ object Problem:
       * so does one that needs a message more than `messages`, which is no limit of MediaWiki.
       * `formatting` is no limit of MediaWiki: a tag such as `<b>` that is not closed begins again
       * in every paragraph, and after 200,000 of these the rest of the page is not formatted, nor
-      * that of a title of its own after 10,000.
+      * that of a title of its own after 10,000. Nor are these: `formula-length`, `formula-depth`,
+      * `formula-steps` and `formula-output` for a `<math>` that stays as it is written, and
+      * `formulas` when a page repeats formulas until they have more than twenty times
+      * `includeBytes`; a notice stands for the others then.
       */
     case OverLimit(limit: String)

@@ -52,9 +52,24 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     html should not include "\u007f"
   }
 
-  "A formula in an attribute" should "leave nothing there" in {
-    render("<span title=\"a<math>x</math>b\">c</span> <math>y</math>").html shouldBe
-      s"<p><span title=\"ab\">c</span> ${formula("y")}\n</p>"
+  "A formula in a title" should "be its words, as Parsoid has it" in {
+    render("<span title=\"a<math>\\frac{x}{y}</math>b\">c</span> <math>y</math>").html shouldBe
+      s"<p><span title=\"axyb\">c</span> ${formula("y")}\n</p>"
+    // An error is told there too.
+    render("<span title='a<math>\\foo\"'</math>b'>c</span>").html should not include "\u007f"
+  }
+
+  it should "stay a text" in {
+    val page = render("<span title=\"<math>\\text{'}\\&<\\text{= a}</math>\">c</span>")
+    page.html shouldBe "<p><span title=\"&#039;&amp;&lt;= a\">c</span>\n</p>"
+    HtmlCheck.faults(page.html) shouldBe empty
+  }
+
+  "A formula in another attribute" should "leave nothing there" in {
+    // Nobody looks whether the words of a formula may stand in a style.
+    render("<span style=\"color:<math>red</math>\">c</span>").html should not include "red"
+    render("<span class=\"a<math>b</math>\" id=\"d<math>e</math>\">c</span>").html shouldBe
+      "<p><span class=\"a\" id=\"d\">c</span>\n</p>"
   }
 
   "A formula in an indicator" should "be shown" in {
@@ -109,6 +124,46 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     val page = renderer(Map("Шаблон:Т" -> "{{#tag:math|{{{1}}}}}" * 3), limits)
       .render(PageTitle("Приклад"), s"{{Т|$long}}", wiki.at)
     page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("includeBytes"))
+  }
+
+  "Formulas of a page" should "be bounded by the length of their HTML" in {
+    // 4,000 characters may be held beside the text of the page.
+    val limits = Limits.Default.copy(includeBytes = 200)
+    val text = (1 to 50).map(n => s"<math>x_{$n}</math>").mkString(" ")
+    val page = renderer(limits = limits).render(PageTitle("Приклад"), text, wiki.at)
+    page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("includeBytes"))
+    val shown = page.html.split("<math", -1).length - 1
+    shown should (be > 5 and be < 25)
+    page.html should include("&lt;math&gt;x_{50}&lt;/math&gt;")
+  }
+
+  it should "be bounded also where each is too large by itself" in {
+    val text = (1 to 25)
+      .map(n => s"<math>\\color{${"a" * 1000}${('a' + n).toChar}}${"x" * 20_000}</math>")
+      .mkString
+    val page = render(text)
+    page.html.length should be < 2 * text.length
+    page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formula-output"))
+  }
+
+  it should "be bounded when a template repeats one" in {
+    val limits = Limits.Default.copy(includeBytes = 20_000)
+    val templates = Map("Шаблон:Т" -> "{{{1}}}" * 300)
+    val large = s"<math>${"\\frac12" * 200}</math>"
+    val page = renderer(templates, limits)
+      .render(PageTitle("Приклад"), s"{{Т|$large}} == x ==", wiki.at)
+    page.html.length should be < 20 * 20_000 * 2
+    page.html should not include "\u007f"
+    page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formulas"))
+  }
+
+  it should "be bounded in the contents box and in the names of headings" in {
+    val templates = Map("Шаблон:Т" -> s"== ${"{{{1}}}" * 300} ==\n")
+    val page = renderer(templates)
+      .render(PageTitle("Приклад"), s"{{Т|<math>${"x" * 2000}</math>}}", wiki.at)
+    page.sections.map(_.line.length).sum should (be > 900_000 and be < 1_100_000)
+    page.headings.map(_.anchor.length) shouldBe Vector(1024)
+    page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formulas"))
   }
 
   "The text of an article" should "have the signs of a formula in an extract only" in {

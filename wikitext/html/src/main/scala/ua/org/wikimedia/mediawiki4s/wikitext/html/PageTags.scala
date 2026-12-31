@@ -50,7 +50,7 @@ final private[html] class PageTags(
   )
 
   /** Those that the page shows once it is whole. */
-  val formulas: Formulas = Formulas()
+  val formulas: Formulas = Formulas(page.mostBeside, Notices(site.messages))
   private val formulaTags = FormulaTags(page, formulaMode, filter, formulas)
 
   private val maps = mapRules.map(MapTags(page, site, _, language))

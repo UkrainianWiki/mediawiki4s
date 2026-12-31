@@ -51,7 +51,8 @@ final private[html] class HeadingAnchors(
             one.inside.substring(length).dropWhile(Blanks.isBlank)
           val line = ContentsLine.of(unmarked(inside))
           val words = named(line.text)
-          val own = Attributes.read(one.attributes).find(_.name == "id").map(_.value)
+          val own =
+            Attributes.read(one.attributes).find(_.name == "id").map(one => named(one.value))
           val id = own.filter(_.nonEmpty).getOrElse(Anchors.section(words))
           val (anchor, inAddress, old) = names.of(id)
           val places = Attribute(Anchor, anchor) +: old.map(Attribute(OldAnchor, _)).toVector

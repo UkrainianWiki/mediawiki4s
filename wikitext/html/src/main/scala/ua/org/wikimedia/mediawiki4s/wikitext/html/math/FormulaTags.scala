@@ -55,11 +55,16 @@ final private[html] class FormulaTags(
         Formula
           .mathMl(tex, options)
           .fold(
-            failed(tag, _, tex, options.layout)(html => formulas.placeOf(html, wordsOf(html))),
+            failed(tag, _, tex, options.layout)(placed),
             html =>
               if value("qid").exists(Item.matches) then page.tell(Problem.Kind.NoFormulaLinks)
-              formulas.placeOf(html, wordsOf(html))
+              placed(html)
           )
+
+  /** What stands for `html`, which is held beside the page: it is far longer than its TeX. */
+  private def placed(html: String): String =
+    page.holdBeside(html.length.toLong)
+    formulas.placeOf(html, wordsOf(html))
 
   /** MediaWiki would show marks of its own here. */
   private def withoutMarks(text: String): String = page.unmarked(text)(_ => Some(""))

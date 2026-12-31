@@ -63,7 +63,7 @@ private[math] enum Tex:
       case Declaration(name, inner) => holds(name) || inner.hasWord(holds)
       case Scripts(base, down, up)  =>
         base.hasWord(holds) || down.exists(_.hasWord(holds)) || up.exists(_.hasWord(holds))
-      case Call(name, arguments, _) => holds(name) || arguments.exists(_.hasWord(holds))
+      case Call(name, arguments, _)   => holds(name) || arguments.exists(_.hasWord(holds))
       case Infix(name, before, after) =>
         holds(name) || before.hasWord(holds) || after.hasWord(holds)
       case Fenced(_, _, inner) => inner.hasWord(holds)
