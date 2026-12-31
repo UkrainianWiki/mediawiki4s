@@ -132,6 +132,9 @@ enum Source:
   case WikisourceAuthor(page: PageTitle, rehabilitated: Int)
   case WikipediaHint(article: PageTitle, year: Int)     // a pattern over the article; never a source of the year
   case Decided                                          // added by the decisions file
+  case WikidataDeath(year: Int, ties: Vector[Tie])      // the dump: P570 in year, with its ties to Ukraine
+
+enum Tie { case Article, Citizenship, Birthplace, Deathplace, Language }
 
 enum Basis { case Death(year: Int); case Rehabilitation(year: Int) } // Article 31(2), 31(6)
 
@@ -219,6 +222,28 @@ A page without `wikibase_item` goes to `withoutItem`, so the review table can na
 - [ ] **Step 2–4:** fail, implement, pass (scalafix).
 - [ ] **Step 5: Commit** `feat: the authors uk.wikipedia and uk.wikisource name for a year`.
 
+### Task 4b: Who the Wikidata dump names
+
+**Files:**
+- Modify: `build.sbt` (core also depends on `dumpsWikidata % "compile->compile;test->test"`)
+- Create: `.../publicdomain/DumpCandidates.scala`
+- Test: `DumpCandidatesSpec.scala` (a small made-up dump file written by the spec, as `dumps/wikidata`'s own specs write theirs; read their helpers first)
+
+**Interfaces:**
+- Consumes: `ItemDump(file).fold(threads)(zero)(add, join): DumpRead[A]` over `ItemLine` (its `id` and its text; read `ItemLine.scala` for how to get the JSON); `IndexedDump.open(file).of("ukwiki").entities(ids): Map[EntityId, EntityAnswer]` for the places' countries; Task 1's `Statements`; Task 4's `Found`, `Candidates`.
+- Produces:
+
+```scala
+object DumpCandidates:
+  val Ukraine = "Q212"; val UkrainianSsr = "Q133356"; val Ukrainian = "Q8798"; val CrimeanTatar = "Q33357"; val Human = "Q5"
+  def died(dump: Path, year: Int, threads: Int, tell: String => Unit): Candidates
+```
+
+One pass. A line is parsed only when its raw text has both `"P570"` and the year written as Wikibase writes it (`"+1956-`): an exact pre-filter, since every such statement holds both strings. Kept: humans (P31 Q5) with a best P570 of year precision or finer in `year`, and a tie: a uk.wikipedia sitelink (`Tie.Article`, which also sets `Found.article`), P27 Ukraine or the Ukrainian SSR, P1412 Ukrainian or Crimean Tatar, or P19/P20 a place whose P17 (any statement, not only the best: places changed countries) is Ukraine, read from the indexed dump after the pass. Each gives `Source.WikidataDeath(year, ties)`. `tell` gets a line every 10 million entities and the totals. `Candidates.withoutItem` is empty here.
+
+- [ ] **Step 1: Tests:** `"keep a human who died in the year with a ukwiki article"`; `"keep one without an article whose birthplace is in Ukraine"` (the place's P17 is Ukraine only in a non-best statement); `"pass over a death in another year and a non-human"`; `"pass over a year-only match in another property"` (`"+1956-"` in P569 only: not kept); `"give no candidate for a decade"`.
+- [ ] **Step 2–4.** **Step 5: Commit** `feat: the public domain candidates of the Wikidata dump`.
+
 ### Task 5: Facts from Wikidata and the views
 
 **Files:**
@@ -267,20 +292,20 @@ Every request of `Undelete in {year}` is a lead, with the people its text names 
 - Produces:
 
 ```scala
-final case class Prepared(year: Int, made: Instant, people: Vector[Person], withoutItem: Vector[PageTitle], missing: Vector[EntityId], leads: Vector[Lead])
+final case class Prepared(year: Int, made: Instant, dump: Option[LocalDate], people: Vector[Person], withoutItem: Vector[PageTitle], missing: Vector[EntityId], leads: Vector[Lead])
 object Prepared:
   def file(cache: Path, year: Int): Path               // {cache}/mediawiki4s/public-domain/{year}/prepared.json
   def save(prepared: Prepared, file: Path): Unit       // written to a temporary file, then moved
   def load(file: Path): Either[String, Prepared]
-trait Sites:   // what prepare reads; the cli gives the live one, specs a scripted one
+trait Wikis:   // what prepare reads; the cli gives the live one, specs a scripted one
   def wikipedia: Wiki[Identity]; def wikisource: Wiki[Identity]; def wikidata: Wiki[Identity]; def commons: Wiki[Identity]; def views: PageviewsApi
 object Prepare:
-  def run(sites: Sites, year: Int, decisions: Vector[Decision], clock: () => Instant, tell: String => Unit): Prepared
+  def run(wikis: Wikis, dump: Option[Path], year: Int, decisions: Vector[Decision], clock: () => Instant, tell: String => Unit): Prepared
 ```
 
-`run` takes the items of `Include` decisions as `Found(item, Vector(Source.Decided), None, None)`, and tells one line a step with its count. Upickle `ReadWriter`s for `EntityId`, `PageTitle` and the enums live in `Prepared.scala`.
+Without `dump`, `run` tells that the Wikidata candidates are left out (the review table says so too, through `Prepared.dump: Option[LocalDate]`, the dump's date, added to `Prepared`). `run` takes the items of `Include` decisions as `Found(item, Vector(Source.Decided), None, None)`, and tells one line a step with its count. Upickle `ReadWriter`s for `EntityId`, `PageTitle` and the enums live in `Prepared.scala`.
 
-- [ ] **Step 1: Tests:** `"save and load a run"` (round trip equal); `"refuse a file of another year"`; `PrepareSpec` `"join the four sources"` (a fake `Sites` over ScriptedBackends: one died, one rehabilitated, one hinted, one decided, giving four people).
+- [ ] **Step 1: Tests:** `"save and load a run"` (round trip equal); `"refuse a file of another year"`; `PrepareSpec` `"join the four sources"` (a fake `Wikis` over ScriptedBackends: one died, one rehabilitated, one hinted, one decided, giving four people, with `dump = None`).
 - [ ] **Step 2–4.** **Step 5: Commit** `feat: prepare a year's public domain run`.
 
 ### Task 8: The outputs
@@ -318,8 +343,8 @@ The list's columns are the design's (№, author, years, occupations up to three
 - Test: `.../cli/CommandLineSpec.scala`, `.../cli/MainSpec.scala`
 
 **Interfaces:**
-- Consumes: decline as the topics cli (`bots/topics/cli/.../CommandLine.scala`); `Main.Wiring` shape of the topics cli (`env`, `program`, `today`, `network: UserAgent => Sites`, `stdout`, `tell`); `Sites.anonymous(BotConfig.forSite(Site.wikimediaWiki(name), userAgent, tell), backend)` for `uk.wikipedia`, `uk.wikisource`, `www.wikidata`, `commons.wikimedia`; `PageviewsApi(Http(backend, userAgent, wait => Thread.sleep(wait.toMillis)))`.
-- Produces: `public-domain prepare --year Y [--decisions FILE]` and `public-domain list --year Y [--decisions FILE] [--top N] [--out DIR]` (`--top` default 40, at least 1; `--out` default `public-domain-{Y}` in the current folder; files `list.wiki`, `review.tsv`, `review.wiki`, `press.md`, `commons.tsv`, `wikisource.tsv`). `prepare` refuses a User-Agent without a contact with `UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")`; `list` uses no network. Exit codes through `ExitStatus` as the topics cli.
+- Consumes: decline as the topics cli (`bots/topics/cli/.../CommandLine.scala`); `Main.Wiring` shape of the topics cli (`env`, `program`, `today`, `network: UserAgent => Wikis`, `stdout`, `tell`); `Sites.anonymous(BotConfig.forSite(Site.wikimediaWiki(name), userAgent, tell), backend)` for `uk.wikipedia`, `uk.wikisource`, `www.wikidata`, `commons.wikimedia`; `PageviewsApi(Http(backend, userAgent, wait => Thread.sleep(wait.toMillis)))`.
+- Produces: `public-domain prepare --year Y [--decisions FILE] [--wikidata-dump FILE] [--threads N]` (the indexed `.blocks.json.zst` with its index beside; `--threads` default the processors less one, at least 1) and `public-domain list --year Y [--decisions FILE] [--top N] [--out DIR]` (`--top` default 40, at least 1; `--out` default `public-domain-{Y}` in the current folder; files `list.wiki`, `review.tsv`, `review.wiki`, `press.md`, `commons.tsv`, `wikisource.tsv`). `prepare` refuses a User-Agent without a contact with `UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")`; `list` uses no network. Exit codes through `ExitStatus` as the topics cli.
 
 - [ ] **Step 1: Tests:** `CommandLineSpec`: `"read prepare"`, `"refuse a year before 1900"`, `"default top to 40"`; `MainSpec`: `"refuse prepare without a contact"`, `"write the six files from a kept run"` (a saved `Prepared` in a temporary cache, `noNetwork`), `"write nothing when the decisions do not read"` (every error printed with its line, exit `Usage`, no out folder).
 - [ ] **Step 2–4.** Also `sbt botsPublicDomainCli/assembly` and `java -jar bots/public-domain/cli/target/mediawiki4s-public-domain.jar --help` work.
@@ -327,7 +352,7 @@ The list's columns are the design's (№, author, years, occupations up to three
 
 ### Task 10: The 2027 run, the note, the pull request
 
-- [ ] **Step 1:** In `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-31-public-domain-lists/run-2027/` write `run.sh` (assembly, then `prepare --year 2027` and `list --year 2027 --out .`, with `MEDIAWIKI4S_USER_AGENT` taken from the environment, never written) and a README; the operator sets the contact and runs it.
+- [ ] **Step 1:** In `$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-31-public-domain-lists/run-2027/` write `run.sh` (assembly, then `prepare --year 2027 --wikidata-dump {the dump of 2026-12-21}` and `list --year 2027 --out .`, with `MEDIAWIKI4S_USER_AGENT` taken from the environment, never written) and a README; the operator sets the contact and runs it.
 - [ ] **Step 2:** Check the acceptance of the design: every one of the 29 uk.wikisource authors with `реабілітація=1956` is in `review.tsv` as listed or with a reason; no listed row lacks a basis; `press.md` names only P800 works. Record the counts (candidates, listed, review, leads) with the dump and run dates in `docs/research/2027-01-01-public-domain-2027-run.md` (no personal data; people are named only as the list names them).
 - [ ] **Step 3:** Full checks: `sbt botsPublicDomain/test botsPublicDomainCli/test "scalafixAll --check" scalafmtCheckAll scalafmtSbtCheck "examples/testOnly *DocumentsSpec"`.
 - [ ] **Step 4: Commit**, push, open pull request 2 (base `wikibase-statements` until pull request 1 lands, then `main`), body naming the design, this plan and the open questions of the design. Do not merge.

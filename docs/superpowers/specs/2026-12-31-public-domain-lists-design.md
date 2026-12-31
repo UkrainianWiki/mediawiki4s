@@ -76,7 +76,7 @@ Two commands:
 Each candidate keeps every source that named it, so differences between sources are shown and never merged away.
 
 1. **uk.wikipedia, `Категорія:Померли {Y − 71}`:** its members (articles), joined to their items. A member whose item does not date its death to that year is a review reason. The category and Wikidata agreed to 1% in 2026 (637 and 644).
-2. **Wikidata, died in Y − 71, later step:** humans with P570 in that year whose article is not in the category, and those without a uk.wikipedia article but with a tie to Ukraine (P19 or P20 in Ukraine, P27 Ukraine or the Ukrainian SSR, P1412 Ukrainian or Crimean Tatar; citizenship alone finds 9 of 765). This needs a query service client outside the topics tool, whose `StatementSource` reads only links between items; it is the first later step, and until then a known gap in DECISIONS.md.
+2. **The Wikidata dump, died in Y − 71:** one pass over the whole dump (`dumps/wikidata`' `ItemDump`; the owner asked for the dump, 2026-12-31): humans with P570 in that year, with a uk.wikipedia article that the category may lack, or without one but with a tie to Ukraine (P19 or P20 a place in Ukraine, P27 Ukraine or the Ukrainian SSR, P1412 Ukrainian or Crimean Tatar; citizenship alone finds 9 of 765). No query service is needed, the answer is never cut, and a run names the dump's date. Without a dump the run says these candidates are left out.
 3. **uk.wikisource, rehabilitated in Y − 71:** the pages of the `Автор` namespace (102) whose template `автор` has `реабілітація = Y − 71`, found by a phrase search (`insource:"реабілітація Y−71"`, 29 hits for 1956 on 2026-12-31) and confirmed by reading the template's field with `wikitext` `Fields`, so a match in other text is not taken; joined to their items by the page's `wikibase_item`.
 4. **uk.wikipedia, posthumously rehabilitated:** members of `Категорія:Посмертно реабілітовані` whose text says they were rehabilitated in Y − 71 (a pattern over the article's text). This is a **hint**, never a source of the year: it opens a review reason that a person closes with a source.
 5. **A person's decisions:** a row the file adds.
@@ -140,7 +140,6 @@ Texts are Ukrainian, with English beside them, in `i18n/{uk,en,qqq}.json` throug
 
 ## Later steps
 
-- The Wikidata candidates (source 2 above), with a query service client in a library module.
 - Saving the list page with `--publish-list --confirm`, keeping the text around the markers.
 - Confirmed rehabilitation years added to Wikidata as P793 = Q705943 with P585 and a reference, by a person, so that any Listeria list gains from them.
 - Monuments: the authors of each monument of the Wiki Loves Monuments lists from its item (P170, P84), so the undeletion leads come from the lists and not from names in text.
