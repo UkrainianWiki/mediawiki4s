@@ -52,7 +52,8 @@ final case class ExpansionSite(
     LanguageRules.of(code).map(rules => if ownDigits then rules else rules.withPlainDigits)
 
   /** Whether the wiki has the extension Disambiguator, whose switch it lists then. */
-  private[wikitext] def hasDisambiguation: Boolean = syntax.words.switches(ExpansionSite.Disambiguation)
+  private[wikitext] def hasDisambiguation: Boolean =
+    syntax.words.switches(ExpansionSite.Disambiguation)
 
   /** `title` by the wiki's name for it, `None` when it is no special page that the wiki lists. */
   private[wikitext] def specialPage(title: Title): Option[Title] =

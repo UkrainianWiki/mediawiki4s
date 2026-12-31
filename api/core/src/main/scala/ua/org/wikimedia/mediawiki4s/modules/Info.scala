@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.Protection
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optionalId, required}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf, SliceOf}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title}
@@ -99,6 +99,16 @@ object Info:
     */
   val displaytitle: Fields["displaytitle" *: EmptyTuple, String *: EmptyTuple] =
     required[String]("displaytitle")
+
+  /** The CSS classes that a link to the page has, which extensions add to: `mw-redirect`, and
+    * `mw-disambig` for a page of disambiguation or a redirect to one (Disambiguator).
+    *
+    * `ApiQueryInfo::extractPageInfo` (REL1_43 and master) writes it for every page that is there
+    * when `inprop=linkclasses` is asked, an empty array without a class. REL1_35 does not have the
+    * value and only warns of it: `None`.
+    */
+  val linkclasses: Fields["linkclasses" *: EmptyTuple, Option[Vector[String]] *: EmptyTuple] =
+    optional[Vector[String]]("linkclasses")
 
   /** The record of a page from its `pageid`, `ns` and `title` (prefixed, as the API gives it) and
     * its [[default]] row. The API tells no redirect target: `redirectTarget` is `None`.

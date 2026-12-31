@@ -148,6 +148,28 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "read the classes that links to a page have, None from a wiki that does not tell" in {
+    def classesIn(page: ujson.Obj): Option[Vector[String]] =
+      val answer =
+        ujson.Obj("batchcomplete" -> true, "query" -> ujson.Obj("pages" -> ujson.Arr(page)))
+      val backend = ScriptedBackend.sync(
+        Step.api(
+          "action" -> "query",
+          "titles" -> "Example page",
+          "prop" -> "info",
+          "inprop" -> "linkclasses"
+        )(Reply.json(ujson.write(answer)))
+      )
+      val asked = wiki(backend).query.titles(Seq(PageTitle("Example page")))
+      asked.prop(Info(Info.linkclasses)).pages.all match
+        case Vector(Found(_, _, _, props, _)) => props.info.linkclasses
+        case other                            => fail(s"not one found page: $other")
+    val classed = infoWithout("none")
+    classed("linkclasses") = ujson.Arr("mw-redirect", "mw-disambig")
+    classesIn(classed) shouldBe Some(Vector("mw-redirect", "mw-disambig"))
+    classesIn(infoFixture) shouldBe None
+  }
+
   it should "send an empty inprop never, and decode without failing" in {
     InfoParams().toParams shouldBe empty
     Info().params shouldBe empty

@@ -133,7 +133,7 @@ final class LiveWiki private (
       val told = texts.here(titles).view.mapValues(_.isDefined).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.id.isDefined)
     override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
-      states(titles).collect { case (title, State(_, Some(id), _)) => title -> id }
+      states(titles).collect { case (title, State(_, Some(id), _, _)) => title -> id }
     override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
       texts(titles).collect { case (title, Some(page)) => title -> page.model }
     override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
@@ -142,6 +142,11 @@ final class LiveWiki private (
     override def protections(
         titles: Vector[PageTitle]
     ): Map[PageTitle, Vector[OwnProtection]] = guarded(titles)
+    override def disambiguations(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+      for
+        (title, state) <- states(titles)
+        told <- state.isDisambiguation
+      yield title -> told
     override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
       for
         case (title, Some(page)) <- texts(titles)
@@ -231,7 +236,7 @@ final class LiveWiki private (
     try
       wiki.query
         .generator(OfPages(Links.generator(), Vector(page)))
-        .prop(Info())
+        .prop(Info(OfState))
         .batches
         .all
         .foreach(batch => states.keep(statesIn(batch)))
@@ -239,7 +244,7 @@ final class LiveWiki private (
 
   private def statesOf(titles: Vector[PageTitle]): Map[PageTitle, State] =
     val found = for
-      batch <- wiki.query.titles(titles).prop(Info()).batches.all
+      batch <- wiki.query.titles(titles).prop(Info(OfState)).batches.all
       known = statesIn(batch)
       title <- titles
       state <- known.get(batch.titles.resolve(title))
@@ -251,19 +256,19 @@ final class LiveWiki private (
     */
   private def protectionsOf(titles: Vector[PageTitle]): Map[PageTitle, Vector[OwnProtection]] =
     val found = for
-      batch <- wiki.query.titles(titles).prop(Info(Info.default ++ Info.protection)).batches.all
+      batch <- wiki.query.titles(titles).prop(Info(OfState ++ Info.protection)).batches.all
       known = batch.pages.collect { case PageResult.Found(_, _, title, page, _) =>
         title -> page.info.protection.flatMap(ownOf)
       }.toMap
       missing = batch.pages.collect { case PageResult.Missing(Some(title), _) => title }.toVector
       there = batch.pages.collect { case PageResult.Found(id, _, title, page, _) =>
-        title -> State(shown(page.info.redirect), Some(id), page.info.length.toLong)
+        val classes = page.info.linkclasses
+        title -> stateOf(id, page.info.redirect, page.info.length, classes)
       }
       // A file of another repository has no page here, and a link to it is as to one that is there.
       elsewhere = batch.pages.collect { case PageResult.Known(_, title, _, _) => title }
       _ = states.keep(
-        (there ++ missing.map(_ -> State(LinkedPage.Missing, None, 0L)) ++
-          elsewhere.map(_ -> State(LinkedPage.Page, None, 0L))).toMap
+        (there ++ missing.map(_ -> NotThere) ++ elsewhere.map(_ -> Elsewhere)).toMap
       )
       without = missing ++ elsewhere
       all = known ++ (if without.isEmpty then Map.empty else protectionsOfMissing(without))
@@ -363,14 +368,40 @@ object LiveWiki:
   private val TextFields =
     Revisions.ids ++ Revisions.slots ++ Revisions.timestamp ++ Revisions.user
 
-  /** What a page is to a link, its number when it is there, and the bytes of its text. */
-  final private case class State(shown: LinkedPage, id: Option[PageId], size: Long)
+  /** What a page is to a link, its number when it is there, the bytes of its text, and whether it
+    * is of disambiguation, `None` when the wiki does not tell.
+    */
+  final private case class State(
+      shown: LinkedPage,
+      id: Option[PageId],
+      size: Long,
+      isDisambiguation: Option[Boolean]
+  )
+
+  private val NotThere = State(LinkedPage.Missing, None, 0L, Some(false))
+
+  /** A file of another repository, which has no page here. */
+  private val Elsewhere = State(LinkedPage.Page, None, 0L, Some(false))
+
+  /** What is asked of each page for its [[State]]. */
+  private val OfState = Info.default ++ Info.linkclasses
+
+  private def stateOf(
+      id: PageId,
+      isRedirect: Boolean,
+      length: Int,
+      classes: Option[Vector[String]]
+  ): State =
+    State(shown(isRedirect), Some(id), length.toLong, classes.map(_.contains(OfDisambiguation)))
+
+  /** The class of links to pages of disambiguation, and to redirects to them. */
+  private val OfDisambiguation = "mw-disambig"
 
   /** The most requests by names for which the links of a page are not asked for together. */
   private val FewRequests = 2
 
   private type Asked = QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
-  private type Informed = (info: Info.default.Row)
+  private type Informed = (info: OfState.Row)
 
   private def shown(isRedirect: Boolean): LinkedPage =
     if isRedirect then LinkedPage.Redirect else LinkedPage.Page
@@ -378,9 +409,9 @@ object LiveWiki:
   private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
     batch.pages.collect {
       case PageResult.Found(id, _, title, page, _) =>
-        title -> State(shown(page.info.redirect), Some(id), page.info.length.toLong)
-      case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None, 0L)
-      case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None, 0L)
+        title -> stateOf(id, page.info.redirect, page.info.length, page.info.linkclasses)
+      case PageResult.Known(_, title, _, _)   => title -> Elsewhere
+      case PageResult.Missing(Some(title), _) => title -> NotThere
     }.toMap
 
   /** `None` for one that the page has from another, which is protected with all that it shows. */
