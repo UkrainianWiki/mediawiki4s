@@ -6,7 +6,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.PaymentId
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.PaymentId
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{Labels, Report}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{Engine, Options}

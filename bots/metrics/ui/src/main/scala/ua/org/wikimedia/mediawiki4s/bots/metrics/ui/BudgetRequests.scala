@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{Nth, NumberedPayment, PaymentId}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.{HeadRow, Separator}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PlainNumber
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels

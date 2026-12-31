@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.nio.file.Path
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.*
 import upickle.default.ReadWriter
 
 /** The [[Columns]] of a table as the page and `project.json` name them: `head` is the row of the

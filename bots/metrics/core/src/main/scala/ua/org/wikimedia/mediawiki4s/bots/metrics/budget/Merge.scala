@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import scala.annotation.tailrec
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.form.{BudgetRows, ReadFund}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.KeptCell
 
 /** Which sums of the project's lines a workbook gives, as the person says who has it read. */

@@ -4,7 +4,8 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedMoney
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.form.{ReadFund, ReadLine}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.PublishedMoney
 
 /** The sums of made-up budgets, and what does not add up in them. */
 class BudgetViewSpec extends AnyFlatSpec with Matchers:

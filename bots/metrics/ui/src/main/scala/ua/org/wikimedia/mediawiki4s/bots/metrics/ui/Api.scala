@@ -6,7 +6,7 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.count.{Finding, Reached, ReachedTarget}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.ProgrammeName
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.findings.ProgrammeName
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.ListedSizes
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.ReportCodecs.given
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.ReportData
