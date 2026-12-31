@@ -11,7 +11,13 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, SmallCategory, SmallLink, SmallWiki}
+import ua.org.wikimedia.mediawiki4s.bots.topics.{
+  ProjectName,
+  Property,
+  SmallCategory,
+  SmallLink,
+  SmallWiki
+}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
 import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}
@@ -195,7 +201,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
             "a made-up link"
           )
         ),
-        Some(OwnProject.Named("Історія"))
+        Some(OwnProject.Named("Історія")),
+        None
       )
     )
     read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво").map(CategoryName(_))
@@ -569,6 +576,36 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       _.startsWith("project")
     ) :+ "project\t-"))
     book(files).topics.head.project shouldBe Some(OwnProject.NoProject)
+  }
+
+  "The project of another wiki" should "stand beside the topic's own" in {
+    val files = Full + ("topics/kozatstvo.tsv" -> (Cossacks :+ "project\ten.wikipedia\tCossacks"))
+    val read = book(files)
+    read.topics.head.project shouldBe Some(OwnProject.Named("Історія"))
+    read.topics.head.beside shouldBe Some(ProjectName("en.wikipedia", "Cossacks"))
+    val (resolved, _) = read.resolve(Graph.graph)
+    resolved.topics.values.head.beside shouldBe Some(ProjectName("en.wikipedia", "Cossacks"))
+  }
+
+  it should "be named once, with a wiki that is another" in {
+    val own = book(Full).wiki.wiki
+    val lines = Cossacks ++ Vector(
+      "project\ten.wikipedia\tCossacks",
+      "project\tpl.wikipedia\tKozacy",
+      "project\tenglish\tChess",
+      s"project\t$own\tФізика",
+      "project\ten.wikipedia\tA\tB"
+    )
+    val second = "a second project of another wiki"
+    errors(Full + ("topics/kozatstvo.tsv" -> lines)) shouldBe Vector(
+      s"topics/kozatstvo.tsv:9: $second",
+      "topics/kozatstvo.tsv:10: english is not a wiki's name, such as en.wikipedia; the line of the wiki's own project is: project, its name or -",
+      s"topics/kozatstvo.tsv:10: $second",
+      s"topics/kozatstvo.tsv:11: $own is the wiki of the rulebook: leave it out",
+      s"topics/kozatstvo.tsv:11: $second",
+      "topics/kozatstvo.tsv:12: a line is: project, another wiki, its project's name there; the line of the wiki's own project is: project, its name or -",
+      s"topics/kozatstvo.tsv:12: $second"
+    )
   }
 
   "Resolving" should "put nodes in the place of titles" in {

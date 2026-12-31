@@ -28,11 +28,15 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   PageTable
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource}
+import ua.org.wikimedia.mediawiki4s.replicas.Access
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
 
 /** Every error of a rulebook's files. */
 private[cli] final case class BookErrors(errors: Vector[ReadError])
     extends RuntimeException("the rulebook has errors")
+
+/** The project of another wiki beside a list, and the `file` to write it to. */
+private[cli] final case class Compared(file: Path, project: TheirProject, comparison: Comparison)
 
 /** The commands, on `wiring`. What stops one is thrown. */
 private[cli] final class Commands(wiring: Main.Wiring):
@@ -40,7 +44,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
   private val kept = Kept(Kept.folder(wiring.env))
 
   def run(invocation: Invocation): Unit = invocation match
-    case Invocation.Prepare(common)            => prepare(common)
+    case asked: Invocation.Prepare             => prepare(asked)
     case Invocation.Status(common, statements) => status(opened(common, statements))
     case asked: Invocation.ListOf              => list(asked)
     case asked: Invocation.Explain             => explain(asked)
@@ -63,21 +67,35 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   // prepare
 
-  private def prepare(common: Common): Unit =
+  /** What `prepare` asks of the network: the dumps of `dumps`, and the replicas by `access`. */
+  private final case class Asked(dumps: DumpSource, access: Option[Access])
+
+  private def prepare(asked: Invocation.Prepare): Unit =
+    val common = asked.common
     // First of all, so that a wrong one is told whatever else is wrong.
-    val dumps = common.folder.toLeft(chosen())
+    val online =
+      common.folder.toLeft(Asked(chosen(), if asked.replicas then reached() else None))
     val book = rulebook(common)
     Files.createDirectories(kept.folder): Unit
     Outputs.writable(kept.folder)
     val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
-    dumps match
-      case Left(folder)  => prepareIn(common, book, existing(folder), preparation)
-      case Right(source) => prepareFrom(common, book, source, preparation)
+    online match
+      case Left(folder) => prepareIn(common, book, existing(folder), preparation)
+      case Right(from)  => prepareFrom(common, book, from, preparation)
 
   /** Where the dumps are read from by the environment. */
   private def chosen(): DumpSource =
     try wiring.source(wiring.env)
     catch case e: IllegalArgumentException => throw UsageError(e.getMessage)
+
+  /** How the environment reaches the replicas, if it does. */
+  private def reached(): Option[Access] =
+    wiring
+      .replicas(wiring.env)
+      .fold(
+        why => throw UsageError(s"$why, or run with --no-replicas to ask the wikis' API instead"),
+        identity
+      )
 
   /** Makes the graph of the run in `--folder`. */
   private def prepareIn(
@@ -94,12 +112,13 @@ private[cli] final class Commands(wiring: Main.Wiring):
     }
     wiring.tell(s"statements left as they are, since --folder asks nothing of the network: $those")
     held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
+    if besides(book).nonEmpty then wiring.tell("projects of other wikis left as they are too")
 
-  /** Makes the graph of the run in `source` and fetches the statements. */
+  /** Makes the graph of the run in the dumps of `from` and fetches the statements. */
   private def prepareFrom(
       common: Common,
       book: Rulebook,
-      source: DumpSource,
+      from: Asked,
       preparation: Preparation
   ): Unit =
     val userAgent = BotConfig.userAgent("topics", wiring.env)
@@ -107,10 +126,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
     if !userAgent.hasContact then
       throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
     val today = wiring.today()
-    Using.resource(wiring.network(userAgent, source)) { network =>
-      wiring.tell(s"looking for the run; source: ${source.line}${downloads(source)}")
+    Using.resource(wiring.network(userAgent, from.dumps, from.access)) { network =>
+      wiring.tell(s"looking for the run; source: ${from.dumps.line}${downloads(from.dumps)}")
       val run = preparation.graph(common.wiki, common.run, network.runs)
       book.ratings.foreach(preparation.ratings(common.wiki, run, network.runs, _))
+      preparation.projects(besides(book), network.projects, today)
       preparation.statements(common.wiki, named(book), network.statements, today)
       Warnings.apart(run, today).foreach(wiring.tell)
     }
@@ -118,6 +138,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
   private def downloads(source: DumpSource): String = source match
     case _: DumpSource.Site   => "; a table that is not kept yet is downloaded"
     case _: DumpSource.Folder => ""
+
+  /** The projects of other wikis that the topics' files name. */
+  private def besides(book: Rulebook): Vector[ProjectName] = book.topics.flatMap(_.beside)
 
   /** The properties that the topics' files name. */
   private def named(book: Rulebook): Set[Property] =
@@ -169,6 +192,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
   /** The rulebook, and the graph and the statements it is asked about. */
   private final class Work(common: Common, val book: Rulebook, file: Option[Path]):
 
+    /** The run that `prepare` is to be asked for; none beside a folder, whose run the site may not
+      * have.
+      */
+    private def runToPrepare: Option[LocalDate] = common.run.filter(_ => common.folder.isEmpty)
+
     val prepared: Prepared =
       common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
       try
@@ -177,9 +205,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         }
       catch
         case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
-          // Statements alone are asked for beside a folder, whose run the site may not have.
-          val run = common.run.filter(_ => common.folder.isEmpty)
-          throw UsageError(s"${error.getMessage}; run: ${command(common, run)}")
+          throw UsageError(s"${error.getMessage}; run: ${command(common, runToPrepare)}")
 
     val graph: CategoryGraph = prepared.graph
     val statements: Statements = prepared.statements
@@ -197,6 +223,26 @@ private[cli] final class Commands(wiring: Main.Wiring):
       }
 
     def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
+
+    /** The project of another wiki that the file of `topic` names, as it was kept last. */
+    def theirs(topic: CategoryNode): TheirProject =
+      def prepared(what: String) = UsageError(s"$what; run: ${command(common, runToPrepare)}")
+      val name = file(topic).flatMap(_.beside).getOrElse {
+        throw UsageError(
+          s"no project of another wiki to compare ${this.name(topic)} with: its file in topics/ " +
+            "names it by a line of three cells, such as project, en.wikipedia, Chess, with tabs " +
+            "between them"
+        )
+      }
+      val day = kept
+        .projects(name)
+        .headOption
+        .getOrElse(throw prepared(s"no project ${Words.project(name)} is kept"))
+      val stored = kept.projectFile(name, day)
+      TheirProject
+        .load(stored)
+        .filter(_.name == name)
+        .getOrElse(throw prepared(s"cannot read the project in ${stored.toString}"))
 
     /** The ratings of the graph's articles; only `list` and `status` take the time to read them. */
     def ratings: Either[NoRatings, ArticleRatings] =
@@ -253,7 +299,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val book = rulebook(asked.common)
     val aboutFile = Outputs.about(asked.out)
     Outputs.check(
-      Vector(asked.out, aboutFile) ++ asked.undecided,
+      Vector(asked.out, aboutFile) ++ asked.undecided ++ asked.beside,
       Inputs.of(
         rulesOf(asked.common),
         kept.folder,
@@ -265,14 +311,20 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val topic = work.topic(asked.topic)
     val decisions = work.decider.topic(topic)
     val file = work.file(topic)
+    // Before the ratings, which take time, so that a project that is not there is told at once.
+    val theirs = asked.beside.map(at => at -> work.theirs(topic))
     val ratings = work.ratings
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, file, ratings.toOption)
+    val beside = theirs.map { (at, project) =>
+      Compared(at, project, Comparison.of(work.graph, list, ratings.toOption, project))
+    }
     val about = ListText(
       work.prepared,
       work.book.version,
       work.name(topic),
       list,
+      beside,
       LinkText(work.graph, decisions).name,
       work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),
       work.noticeOf(ratings, list)
@@ -283,7 +335,13 @@ private[cli] final class Commands(wiring: Main.Wiring):
     Outputs.write(
       Output(aboutFile, _.write(Shown.lines(about.mkString("", "\n", "\n")))),
       table(asked.out, _ == Part.Certain),
-      asked.undecided.toVector.map(table(_, _ != Part.Certain))
+      asked.undecided.toVector.map(table(_, _ != Part.Certain)) ++
+        beside.map(found =>
+          Output(
+            found.file,
+            out => Tsv.write(Comparison.columns, found.comparison.rows, out): Unit
+          )
+        )
     )
     about.foreach(wiring.tell)
     if asked.undecided.isEmpty && list.summary.undecided > 0 then

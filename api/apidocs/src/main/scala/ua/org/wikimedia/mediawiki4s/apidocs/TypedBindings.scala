@@ -295,6 +295,13 @@ private[apidocs] object TypedBindings:
       Set(EntryForm.Empty, EntryForm.Params),
       None
     ).copy(refused = PropRefused),
+    fixed(
+      "query+pageprops",
+      PageProps,
+      Shape.Prop,
+      Set(EntryForm.Empty, EntryForm.Params),
+      None
+    ).copy(refused = PropRefused),
     fixed("query+links", Links, Shape.Prop, Set(EntryForm.Empty, EntryForm.Params), Some(Generator))
       .copy(refused = PropRefused),
     fixed(
@@ -427,6 +434,7 @@ private[apidocs] object TypedBindings:
       Some(EntryForm.FieldsParams),
       Vector(
         Selection.of("changetype", RecentChanges.changetype),
+        Selection.of("change", RecentChanges.change),
         Selection.of("title", RecentChanges.title),
         Selection.of("ids", RecentChanges.ids),
         Selection.of("user", RecentChanges.user),

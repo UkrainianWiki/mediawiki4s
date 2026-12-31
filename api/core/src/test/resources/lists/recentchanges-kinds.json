@@ -1,0 +1,18 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "recentchanges": [
+      {"type": "edit", "pageid": 101, "revid": 5002, "old_revid": 5001, "rcid": 9011},
+      {"type": "new", "pageid": 102, "revid": 5003, "old_revid": 0, "rcid": 9012},
+      {"type": "log", "pageid": 0, "revid": 0, "old_revid": 0, "rcid": 9013, "logid": 7005,
+       "logtype": "block", "logaction": "block", "logparams": {}},
+      {"type": "log", "actionhidden": true, "rcid": 9014},
+      {"type": "log", "pageid": 105, "revid": 5007, "old_revid": 0, "rcid": 9019, "logid": 7006,
+       "logtype": "move", "logaction": "move", "logparams": {}},
+      {"type": "categorize", "pageid": 103, "revid": 5004, "old_revid": 5000, "rcid": 9015},
+      {"type": "categorize", "pageid": 104, "revid": 5006, "old_revid": 0, "rcid": 9016},
+      {"type": "external", "pageid": 101, "revid": 5005, "old_revid": 5004, "rcid": 9017},
+      {"type": "external", "pageid": 0, "revid": 0, "old_revid": 0, "rcid": 9018}
+    ]
+  }
+}

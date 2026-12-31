@@ -7,6 +7,7 @@
   "about": "of November 2026, from crates.io",
   "url": "https://github.com/librewiki/rWikiText",
   "purpose": "a Rust library that converts wikitext to HTML and Markdown, and back",
+  "language": "Rust",
   "told": [
     "the pages of the case and the one picture of the probes, by its own `WikiData`, under the English names of namespaces, which it asks by",
     "the title of the page, the wiki's language and the time (`WikiContext`). It has no place for a wiki's own names of functions and namespaces or its messages"

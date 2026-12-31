@@ -155,7 +155,8 @@ object OracleModules:
     * they apply to (`ApiQueryUserInfo::getRateLimits`), and `imageinfo`'s extended metadata by
     * field name (`FormatMetadata::fetchExtendedMetadata`, read as a `Map`), and `paraminfo`'s
     * template variables and submodules by name (`ApiParamInfo::getModuleInfo`, read as `Map`s), and
-    * what a parsed text sets by name (`ApiParse::execute`).
+    * what a parsed text sets by name (`ApiParse::execute`), and a page's properties by name
+    * (`ApiQueryPageProps::execute`).
     */
   private val Maps: Map[String, Set[KeyPath]] = Map(
     SiteInfoParams.meta.path -> Set(KeyPath.parse("query.namespaces")),
@@ -164,6 +165,7 @@ object OracleModules:
       KeyPath.parse("query.userinfo.ratelimits{}")
     ),
     ImageInfoParams.meta.path -> Set(KeyPath.parse("query.pages[].imageinfo[].extmetadata")),
+    PagePropsParams.meta.path -> Set(KeyPath.parse("query.pages[].pageprops")),
     ParamInfoParams.meta.path -> (for
       list <- Set("parameters", "templatedparameters")
       named <- Set("submodules", "templatevars")
@@ -576,6 +578,7 @@ object OracleModules:
     fixedProp(TemplatesParams.meta, pageRows("templates"))(Templates()),
     fixedProp(ImagesParams.meta, pageRows("images"))(Images()),
     fixedProp(CategoryInfoParams.meta, Pages)(CategoryInfo()),
+    fixedProp(PagePropsParams.meta, Pages)(PageProps()),
     // list modules of a selection
     selected(
       UsersParams.meta,
