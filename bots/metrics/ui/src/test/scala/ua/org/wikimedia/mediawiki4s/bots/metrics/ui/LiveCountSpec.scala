@@ -4,7 +4,6 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 
 /** What a count has so far, where no thread can be had to make its report. */
 class LiveCountSpec extends AnyFlatSpec with Matchers with LiveReports:

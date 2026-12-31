@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import java.nio.file.Path
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** What a person said of a finding of a `year`, by its [[Finding.key]] and its two figures: with

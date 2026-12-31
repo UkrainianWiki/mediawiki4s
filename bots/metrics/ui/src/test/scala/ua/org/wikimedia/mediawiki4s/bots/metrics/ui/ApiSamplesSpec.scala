@@ -6,10 +6,9 @@ import java.time.{Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
-  CategoryKey,
   BudgetCheck,
+  CategoryKey,
   Fills,
   LineOf,
   Money,
@@ -21,13 +20,15 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
   SpentNotCompared,
   UnusedReason
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
   FetchProblem,
+  Finding as PublishedFinding,
   FindingKind,
   Level,
   LinkedFrom,
-  NotRead,
   NamesAre,
+  NotRead,
   Part,
   ProgrammeName,
   PublishedMoney,
@@ -35,9 +36,11 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
   ReadProblem,
   ReadingFile,
   Reason,
-  Remark,
-  Finding as PublishedFinding
+  Remark
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
 import upickle.default.Writer
 
 /** The words that stand for something in the answers, by the names of the web project's lists. */

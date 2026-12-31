@@ -1608,7 +1608,7 @@ such as the files of a training.
 ### Adding a language
 
 The texts of `report.wiki` are kept in the format of MediaWiki's own: a JSON file a language in
-`bots/metrics/core/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/metrics/i18n/`.
+`bots/metrics/core/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/metrics/report/i18n/`.
 
 1. Copy `en.json` to `{language}.json` and translate the texts; `qqq.json` says where each one stands and what
    `$1`, `$2` and `$3` are.

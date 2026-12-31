@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{HistoryPass, RunUnit}
 
 /** Reckons how long the reading and counting of the activities still takes, by what is done of the
   * `works`, in the groups `inTurn`, and of the `passes` over the history files. Those that `failed`

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Checked
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Checked
 
 /** What a project keeps beside the lines of its budget once it follows the money spent: five TSV
   * files that staff may edit, none of which has to be there. The `categories` are `None` without

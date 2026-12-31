@@ -2,13 +2,24 @@
 
 The metrics bot counts a year's activities of an affiliate from its register, and only reads wikis:
 
-- `botsMetrics` (`bots/metrics/core`, package `bots.metrics`): the engine, with no `Main` and no argument reading.
+- `botsMetrics` (`bots/metrics/core`, packages under `bots.metrics`): the engine, with no `Main` and no argument reading.
 - `botsMetricsCli` (`bots/metrics/cli`): the command line. `Counting` runs one count for it and for the page, opens only Wikimedia hosts and refuses a User-Agent set without a contact.
 - `botsMetricsUi` ([ui/CLAUDE.md](ui/CLAUDE.md)) and [web](web/CLAUDE.md): the local page.
 
 What a person sees and types is in [README.md](README.md), what was decided and is missing in [DECISIONS.md](DECISIONS.md), the first design [here](../../docs/superpowers/specs/2026-12-24-metrics-report-design.md). `sbt botsMetricsCli/assembly` makes the jar, the page in it.
 
 Read a class's scaladoc, which has its details and traps, before you use or change it.
+
+## The packages
+
+A new file goes in the package of its job, never in `bots.metrics` itself, where only the fixtures that specs share are. The packages refer to each other.
+
+- `input`: what staff edit, and the names in it.
+- `reads`: what a wiki, a file or a replica is asked, and what is kept.
+- `count`: from facts to an activity and a year, and who still edits.
+- `report`: a report's files, their texts in `i18n/` beside `Labels`.
+- `run`: one run, from its options to its outcome.
+- `published` and `budget`: below.
 
 ## The input files
 

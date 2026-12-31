@@ -6,8 +6,9 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, InputFile, Target}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, InputFile, ReportData, Target}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.ReportData
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 

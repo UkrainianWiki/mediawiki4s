@@ -10,7 +10,9 @@ import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
 
 /** The report of what a count has so far, which is made while the count goes on. */
 class WorkspaceLiveSpec

@@ -6,7 +6,7 @@ import java.time.{LocalDate, YearMonth}
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Checked
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Checked
 
 /** Made-up rates, pairs and moves, and their files. */
 class BudgetMoneySpec extends AnyFlatSpec with Matchers with EitherValues:

@@ -3,6 +3,11 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 import java.time.{Instant, LocalDate}
 
 import org.scalatest.EitherValues
+import ua.org.wikimedia.mediawiki4s.bots.metrics.count.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.ReadSource
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Counted
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{Failure, FailureKind}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The made-up year that the specs of the report share, counted on its 182nd day. The golden files

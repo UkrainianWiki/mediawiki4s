@@ -15,7 +15,8 @@ import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Failure, PageText}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Failure
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.modules.Revisions

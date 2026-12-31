@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, TargetMetric}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Metric, TargetMetric}
 
 /** A column of figures, and the id of the metric that they are of. */
 private[published] final case class MetricColumn(at: Int, metric: String):

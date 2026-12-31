@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.nio.file.Path
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile.{filled, problem}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile.{filled, problem}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** A person's word that the accounting means the line of this `key` by what is `written`, in one

@@ -7,7 +7,10 @@ import java.util.concurrent.locks.ReentrantLock
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.ProgrammePlace
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.{HistoryChoice, ListedSizes, ReadSource}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{FigureData, Mark, Report, ReportData}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
 
 /** What a count is doing: its kind (a constant of [[StepView$ StepView]]), the history file it is
   * about and, for a download, the file's size in bytes when the site lists it.

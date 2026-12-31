@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Finding as _, *}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Affiliate
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
 
 /** The published results against the count, by the affiliate's method: `year` those of the year,
   * `directions` and `rows` those of directions and programmes. A figure that is not complete yet is
