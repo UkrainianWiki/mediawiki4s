@@ -4,7 +4,8 @@ Date: 2026-12-31. Status: written, awaiting the owner's approval. This is the fi
 the opaque-types order the owner set in the opaque-ids design (`2026-12-22-opaque-ids-design.md`,
 "Continuation: names, titles and sums"). That design already decided the shape of a sum and named
 the first cases. This design adds what the owner decided on 2026-12-31: the sums go in the generator
-too, and the single setters of a group are removed.
+too, the single setters of a group are removed, and pull requests 2 and 3 are under the
+generated-code exception.
 
 ## Intent
 
@@ -58,6 +59,7 @@ Added on 2026-12-31:
   was not chosen because it keeps the misuse possible. There is no release yet, so only the
   repository's own call sites change. A caller that wants an unusual combination still has the raw
   `.param(…)`.
+- **Pull requests 2 and 3 are under the generated-code exception** (see "Pull requests").
 
 ## What the sources say (MediaWiki 1.47.1, read 2026-12-31)
 
@@ -299,8 +301,9 @@ That matters for chaining and the pipeline API.
    their call sites.
 
 Pull requests 2 and 3 cannot be split into a generated half and a hand-written half: a removed
-setter breaks the build between the two. Each would need the owner's exception to "generated code
-in a pull request of its own", as the earlier steps had, recorded in `CLAUDE.md`'s "Pull requests".
+setter breaks the build between the two. The owner granted both the exception to "generated code in
+a pull request of its own" on 2026-12-31, as for the earlier steps. Pull request 2 records it in
+`CLAUDE.md`'s "Pull requests".
 
 ## Left out, with reasons (the `SumLeftOut` list)
 
