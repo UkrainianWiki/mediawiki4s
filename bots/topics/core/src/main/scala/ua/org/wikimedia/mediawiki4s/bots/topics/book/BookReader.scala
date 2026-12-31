@@ -4,6 +4,7 @@ import java.nio.file.Path
 
 import cats.data.NonEmptyList
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{Rule, RuleParser}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -14,6 +15,7 @@ private[book] object BookReader:
   private val MarksName = "marks.tsv"
   private val SubjectsName = "subjects.tsv"
   private val ForeignName = "foreign.tsv"
+  private val RatingsName = "ratings.tsv"
   val RulesFolder: String = "rules"
   val TopicsFolder: String = "topics"
   private val RuleEnding = ".rq"
@@ -55,16 +57,20 @@ private[book] object BookReader:
     val names = subjects.value.map((_, subject) => subject.category)
     val foreign =
       table(folder, ForeignName)(pair(settings, named(settings, subjects.lines), _))
+    val ratings = ratingsFile(folder)
 
     val errors = wiki.errors ++ rules.part.errors ++ marks.errors ++
       MarkLines.clashes(marks.value) ++ avoidedRules(rules.part.value, avoided) ++ topics.errors ++
-      twoFiles(topics.value) ++ subjects.errors ++ secondSubjects(subjects.value) ++ foreign.errors
+      twoFiles(topics.value) ++ subjects.errors ++ secondSubjects(
+        subjects.value
+      ) ++ foreign.errors ++
+      ratings.errors
     NonEmptyList.fromList(errors.sortBy(e => (e.file, e.line.getOrElse(0L))).toList) match
       case Some(all) => Left(all)
       case None      =>
         val files =
           wiki.files ++ rules.part.files ++ marks.files ++ topics.files ++ subjects.files ++
-            foreign.files
+            foreign.files ++ ratings.files
         val places =
           wiki.value.root.map(line => Entered.OfRoot -> line.place).toVector ++
             marks.value.map((line, mark) => Entered.OfMark(mark) -> line.place) ++
@@ -80,6 +86,7 @@ private[book] object BookReader:
             names,
             foreign.value.map((_, pair) => pair),
             subjects.value.collect { case (_, s) if s.local => s.category }.toSet,
+            ratings.value,
             BookFiles.version(files),
             places.toMap
           )
@@ -136,6 +143,15 @@ private[book] object BookReader:
       errors ++ absent ++ missing ++ repeated ++ unknown ++ bad,
       files
     )
+
+  /** `ratings.tsv`, `None` when the folder has none. */
+  private def ratingsFile(folder: Path): Part[Option[RatingNames]] =
+    val (lines, errors, files) = linesOf(folder, RatingsName)
+    if files.isEmpty || errors.nonEmpty then Part(None, errors, files)
+    else
+      RatingLines(RatingsName, lines) match
+        case Left(wrong)  => Part(None, wrong, files)
+        case Right(names) => Part(Some(names), Vector.empty, files)
 
   /** The lines of the file `name`, none when there is no such file. */
   private def linesOf(
