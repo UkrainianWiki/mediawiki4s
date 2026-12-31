@@ -19,7 +19,9 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     "text-34" -> HtmlCases.indicators,
     // A width above a thousand million is taken as so many; MediaWiki has one of 64 bits.
     "imagemap-342" -> HtmlCases.imageMaps,
-    "imagemap-345" -> HtmlCases.imageMaps
+    "imagemap-345" -> HtmlCases.imageMaps,
+    // The tag is not supported.
+    "block-20" -> HtmlCases.extracts
   )
 
   for
@@ -30,14 +32,19 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       "" -> HtmlCases.pictures,
       "" -> HtmlCases.styles,
       "" -> HtmlCases.moduleFiles,
+      "" -> HtmlCases.fileAddresses,
+      " that ask for styles" -> HtmlCases.moduleStyles,
       " read by modules" -> HtmlCases.moduleNowiki,
       " of silent functions" -> HtmlCases.silent,
       " of indicators" -> HtmlCases.indicators,
       " of maps" -> HtmlCases.maps,
       " of maps" -> HtmlCases.englishMaps,
+      " of tables" -> HtmlCases.tables,
+      " of lists" -> HtmlCases.lists,
       " of grouped maps" -> HtmlCases.groupedMaps,
       " of maps without groups" -> HtmlCases.ungroupedMaps,
-      " of image maps" -> HtmlCases.imageMaps
+      " of image maps" -> HtmlCases.imageMaps,
+      " of extracts" -> HtmlCases.extracts
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
   do

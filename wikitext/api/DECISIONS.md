@@ -10,7 +10,7 @@ in `src/test/resources/api/differs.tsv`.
 - **What is known and not supported is refused** with the code `mediawiki4s-unsupported` (`Unsupported` has the list), not left out in silence, but for these, which are taken and
   change nothing:
   - `sectionpreview`: MediaWiki shows the footnotes of a section's preview in a box of their own and gives no error for a note that stands in another section. Here they are shown as in a page;
-  - `preview`: in MediaWiki it changes who saved the page (`{{REVISIONUSER}}`), which is told as not known here in any case;
+  - `preview`: in MediaWiki it changes who saved the page (`{{REVISIONUSER}}`): there it is the reader, here whoever saved the revision, or not known for a text that is not saved;
   - `variant`: no language with variants is supported;
   - `maxlag`, `maxage`, `smaxage`, `origin`, `crossorigin` and `servedby` are for the server that sends the answer;
   - `utf8` and `ascii`: the answer is a tree of JSON, and whoever writes it chooses the characters;
@@ -60,10 +60,17 @@ in `src/test/resources/api/differs.tsv`.
 - **The renderer asks for templates one by one**, so a wiki is told before what a text calls (`ServedWiki.expect`). `LiveWiki` then asks for all templates that the wiki knows the page to have, and for the calls that are not among them with their own. What a new parameter of a template brings in is still asked for by itself.
 - **The links of a page are asked for together**: when more than 100 of them are not known (1,000 with a login that may ask for more), the wiki is asked for all that the saved page has, 500 at a time (or 5,000), and then by name for those left. Whether a page is there whose text is known is not asked.
 - **Templates, links and files are kept for 5 minutes**, also that one is missing. A page that a request names is asked for anew each time, and its text then serves the modules that read it. When it is edited while two requests render it, a module of the one may read the text of the other.
+- **`{{filepath:}}` in a template asks for one file at a time.** The files that the page's own text names are asked for in one question; those that a template or an argument names are known only when it is
+  expanded, and nothing limits them, as in MediaWiki, which has the files in its own database: a made-up page with 10,000 calls of such a template asks 10,000 questions (2026-12-30), each a request to the wiki. A file that
+  was asked for is not asked for again. To gather them the page would have to be expanded twice.
 - **The settings are those of most Wikipedias** (`ReferenceRules.ofWikimedia`, `StyleRules.Wikimedia`): a wiki does not tell its own. The 19 wikis of Wikimedia that write numbers, dates and footnotes with the digits 0 to 9, not with those of their language, are known by their ids (`ExpansionSite.ownDigitsOn`).
 - **Not known**: in which languages a drawing has texts, and a template whose text the reader may not see. The last is told as a problem.
 - **A message that a page names** beyond `WikitextApi.MessageKeys`, which come with the site, is asked for when it is needed, those of one question 50 to a request, and kept for 5 minutes, also that it is missing. A usual one that the wiki did not say was missing is asked for again. No request is sent for a key longer than a page's name may be, which no message has, nor for `*`, by which the API means all messages: that one is told as not known. So is one for which the wiki answers with an error.
 - **Pictures of timelines are looked for at `upload.wikimedia.org`** (`LiveTimelines`), only for a wiki whose files lie there and only when `LiveWiki` is given a backend for it: `HEAD` for the picture, and the file of its links only where the text has a `[` or the word `link`. Three requests at a time for all pages together, which take turns, 5 s for one answer and 10 s for all timelines of a page, 5 MB for a file. Of a page only the first 500 are looked for; the page with the most writes 40 itself in the German Wikipedia and 10 in the Ukrainian one (dumps of 2026-12-01). What is not answered by then, or was not asked for, is the problem `TimelineNotSeen`. After an error, a 429 or a 5xx, or an answer that does not come in time, nothing is asked for 10 s, by any page; another refusal is known for 5 minutes. A picture is asked for once, since another text has another name; that there is none is known for 5 minutes, as the wiki may draw it.
+- **When a page was saved and by whom comes with its text**, so `{{REVISIONUSER:}}` of a page asks for its text too. It is kept as the text is.
+- **Protections are asked for page by page, when a page needs them**, and kept for 5 minutes. They come with what the page is, so whether it is there is not asked again. Of a page that is not there the protection
+  from being made is asked for by itself.
+- **What the wiki counts is asked for when a page first needs it**, and used again for an hour, for all pages: on a big wiki it is another with each edit, and a page is rarely made anew for that.
 - **Links to pages of disambiguation** have no class `mw-disambig`, which the extension Disambiguator adds.
 
 ## The items of Wikidata (`LiveEntities`)

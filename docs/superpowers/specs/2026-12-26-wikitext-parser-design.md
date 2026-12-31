@@ -119,6 +119,7 @@ Each stage is useful alone and lands as its own pull requests.
    suite but for tables.
 3. **Blocks.** Tables, lists, rules, preformatted lines. Completes both suites. scalawiki's `WlxTableParser` needs of it a
    page's first table: the texts of the first row's header cells, and each later row's cells as texts, cut of blanks.
+   Tables and lists are now a reading of their own beside the tree, [designed apart](2026-12-30-wikitext-tables-lists-design.md).
 
 `WikiSyntax` from a wiki needs `extensiontags`, `functionhooks`, `variables`, `magicwords` (the words for the last two, with their case rule) and `protocols` of
 `meta=siteinfo`, which the binding does not read yet: a small pull request before stage 1.

@@ -17,11 +17,15 @@ enum PageState:
     *   whole of it or another; else they are those of the text
     * @param own
     *   what the page gets that asks for the size or the revision of itself
+    * @param made
+    *   when the revision was saved and by whom, for `{{REVISIONDAY}}`, `{{REVISIONUSER}}` and their
+    *   like; without it they stay as they are written, with a [[Problem]]
     */
   case Saved(
       revision: RevisionId,
       size: Option[Long] = None,
-      own: OwnRevision = OwnRevision.OfSource
+      own: OwnRevision = OwnRevision.OfSource,
+      made: Option[LastRevision] = None
   )
 
 /** What a page gets that asks for the size or the revision of itself (`{{PAGESIZE:}}`). */

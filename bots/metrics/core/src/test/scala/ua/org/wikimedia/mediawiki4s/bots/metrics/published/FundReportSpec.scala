@@ -344,6 +344,15 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
       Vector("Contributions to Wikimedia Projects" -> "the table's merged cells make it too big")
   }
 
+  it should "tell a table whose merged cells are not known, and read nothing of it" in {
+    val byTemplate = Projects.replace("|33\n", "|rowspan={{Two}}|33\n")
+    results(People + byTemplate + Others).keys.filter(_.startsWith("pages")) shouldBe empty
+    told(People + byTemplate + Others) shouldBe Vector(
+      "Contributions to Wikimedia Projects" ->
+        "a template or HTML leaves unknown which column its cells are in"
+    )
+  }
+
   it should "have the comments of a column with a singular name too" in {
     val one = reading(Text.replace("!Comments and tools used", "!Comment"))
     one.figures.find(_.metric == "editors").flatMap(_.comment) shouldBe Some("About editors")
@@ -615,6 +624,8 @@ class FundReportSpec extends AnyFlatSpec with Matchers:
       Vector(s"$InMoney: Example staff" -> "short-row")
     toldOf(Money.replace("22,000 || ", "colspan=2 | ")) shouldBe Vector(total -> "merged")
     toldOf(Money + Money) shouldBe Vector(InMoney -> "several-tables")
+    toldOf(Money.replace("22,000 || ", "{{Span}} | 22,000 || ")) shouldBe
+      Vector(InMoney -> "unknown-cells")
   }
 
   it should "tell a column that is not there alone, and one without its currency" in {

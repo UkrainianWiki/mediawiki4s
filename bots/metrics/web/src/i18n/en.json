@@ -784,6 +784,7 @@
 	"not-read-no-table": "the page has no such table",
 	"not-read-several-tables": "the page has several such tables",
 	"not-read-wide-table": "its merged cells make the table too big",
+	"not-read-unknown-cells": "a template or HTML leaves unknown which column its cells are in",
 	"not-read-loose-text": "it has text outside the cells, which was not read",
 	"not-read-no-column": "the table has no column with just this name",
 	"not-read-large-sheet": "the sheet is too large, so nothing of it was read",

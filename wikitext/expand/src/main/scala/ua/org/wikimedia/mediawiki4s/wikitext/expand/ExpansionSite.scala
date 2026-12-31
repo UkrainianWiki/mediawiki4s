@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.ZoneId
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, SiteInfo, SpecialPages, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** What an expansion needs to know about the wiki.
@@ -30,6 +30,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   whether numbers have the digits of the language where it has its own (`$wgTranslateNumerals`).
   *   A wiki does not tell it in its `siteinfo`; `{{formatnum:1}}` shows it, and
   *   [[ExpansionSite.ownDigitsOn]] knows it of Wikimedia's wikis
+  * @param files
+  *   where its files are and in which sizes it shows them (`wiki.site.fileRules`), for
+  *   `{{filepath:…}}`; without them such a call is left as written, with a [[Problem]]
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
@@ -38,7 +41,8 @@ final case class ExpansionSite(
     zone: ZoneId,
     interwiki: Option[Vector[SiteInfo.Interwiki]],
     specialPages: Option[SpecialPages],
-    ownDigits: Boolean
+    ownDigits: Boolean,
+    files: Option[FileRules] = None
 ):
 
   /** The rules of the language `code` as this wiki has them, `None` for one that MediaWiki does not

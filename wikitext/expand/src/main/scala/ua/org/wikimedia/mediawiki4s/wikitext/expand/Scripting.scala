@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.{Argument, Document, Wikitext}
 
 import Problem.Kind
@@ -182,6 +182,13 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
   def file(title: Title): Option[FileFacts] =
     run.pages.file(title.copy(ns = Namespace.Media, fragment = None))
 
+  /** The levels of protection of `title` for each action; `None` when the page may ask no more. */
+  def protections(title: Title): Option[Vector[(String, Vector[String])]] =
+    Protection.of(run, title).map(_.all)
+
+  /** What the wiki counts, `None` when the source does not know it. */
+  def numbers: Option[SiteInfo.Numbers] = run.pages.numbers
+
   /** The number of the page `title`, which is there. */
   def id(title: Title): Long = run.pages.id(title).value
 
@@ -331,17 +338,20 @@ private[mediawiki4s] final class ScriptFrame private[expand] (
           val opened = frame.called(document.source, reached.name, arguments, startsLine = false)
           Template.Expanded(opened.expand(document.nodesWithoutLinks.iterator))
 
-  /** What the parser function `name` gives for `first` and `rest`, `None` when there is none. */
+  /** What the parser function `name` gives for `first` and `rest`, `None` when there is none. The
+    * blanks around `first` count only for a function of Wikidata's extension.
+    */
   def function(name: String, first: String, rest: Vector[Ready]): Option[String] =
-    run.site.syntax
-      .functionId(name)
-      .flatMap: id =>
-        Functions.result(id, FunctionCall(first, rest, frame)) match
-          case Result.Text(text)     => Some(text)
-          case Result.Wikitext(text) => Some(expanded(Wikitext.parse(text, run.site.syntax), rest))
-          case Result.Message(message, values) =>
-            Some(expanded(run.messages.document(message, values), rest))
-          case Result.NotFound => None
+    for
+      id <- run.site.syntax.functionId(name)
+      argument = if run.scripting.functions(id) then first else Php.trimmed(first)
+      text <- Functions.result(id, FunctionCall(argument, rest, frame)) match
+        case Result.Text(text)     => Some(text)
+        case Result.Wikitext(text) => Some(expanded(Wikitext.parse(text, run.site.syntax), rest))
+        case Result.Message(message, values) =>
+          Some(expanded(run.messages.document(message, values), rest))
+        case Result.NotFound => None
+    yield text
 
   private def expanded(document: Document, arguments: Vector[Ready]): String =
     frame

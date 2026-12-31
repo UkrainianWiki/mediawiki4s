@@ -45,11 +45,29 @@ final class WikiSyntax private (val titles: TitleCodec, val words: MarkupWords):
       .maxOption
       .map(text.substring)
 
+  /** What stands in `text` for the `$1` of a word of `id`, as `100` in `100px`. */
+  private[wikitext] def insideWord(id: String, text: String): Option[String] =
+    other(id).iterator
+      .filter(_.text.contains(WikiSyntax.Value))
+      .flatMap: word =>
+        val place = word.text.indexOf(WikiSyntax.Value)
+        val (before, after) =
+          (word.text.substring(0, place), word.text.substring(place + WikiSyntax.Value.length))
+        val end = text.length - after.length
+        def has(part: String, at: Int) =
+          text.regionMatches(!word.caseSensitive, at, part, 0, part.length)
+        Option.when(end >= before.length && has(before, 0) && has(after, end)):
+          text.substring(before.length, end)
+      .nextOption()
+
   /** The English words are the wiki's own too, so they stand for those that it has not told. */
   private def other(id: String): Set[MarkupWords.Word] =
     words.others.getOrElse(id, WikiSyntax.WikimediaWords.others.getOrElse(id, Set.empty))
 
 object WikiSyntax:
+
+  /** Stands in a word for what a page writes there. */
+  private val Value = "$1"
 
   /** Tells which of `words` a text is, without looking at each of them: first a word whose case
     * matters, as `Parser::callParserFunction` does.

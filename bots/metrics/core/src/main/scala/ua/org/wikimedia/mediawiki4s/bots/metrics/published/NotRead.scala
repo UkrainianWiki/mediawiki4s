@@ -76,6 +76,11 @@ enum Reason(val id: String, val text: String):
   case NoTable extends Reason("no-table", "the page has no such table")
   case SeveralTables extends Reason("several-tables", "the page has several such tables")
   case WideTable extends Reason("wide-table", "the table's merged cells make it too big")
+  case UnknownCells
+      extends Reason(
+        "unknown-cells",
+        "a template or HTML leaves unknown which column its cells are in"
+      )
   case LooseText extends Reason("loose-text", "it has text in no cell, which is not read")
   case NoColumn extends Reason("no-column", "the table has no column of this name alone")
   case LargeSheet extends Reason("large-sheet", "the sheet is too large, so nothing of it is read")
