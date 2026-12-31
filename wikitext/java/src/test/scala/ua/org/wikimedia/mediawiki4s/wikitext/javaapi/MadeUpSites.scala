@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.java
+package ua.org.wikimedia.mediawiki4s.wikitext.javaapi
 
 /** What five wikis that do not exist say of themselves, as MediaWiki's API answers in both of its
   * formats.

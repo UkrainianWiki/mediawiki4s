@@ -14,7 +14,7 @@
 
 ## Decided here, for the owner to look at
 
-1. **The package is `ua.org.wikimedia.mediawiki4s.wikitext.java`** in the folder `wikitext/java`. Inside it Java's own package is still `java.…`, since a full name begins at the root.
+1. **The package is `ua.org.wikimedia.mediawiki4s.wikitext.java`** in the folder `wikitext/java`. Inside it Java's own package is still `java.…`, since a full name begins at the root. *Changed on 2026-12-31 to `ua.org.wikimedia.mediawiki4s.wikitext.javaapi`, folder, project and artifact as before: a trial showed that a package called `java` hides Java's own from Scala code with a wildcard import of `wikitext` or in that package ([DECISIONS.md](../../../wikitext/java/DECISIONS.md)).*
 2. **A wiki is described in one of three ways:** `Wiki.english()`; `Wiki.ofSiteInfo(json)`, the answer of `action=query&meta=siteinfo&siprop=general|namespaces|namespacealiases|magicwords|functionhooks|variables|extensiontags|protocols`, saved by the caller; or `Wiki.builder()` with namespaces by hand. The module asks no wiki. It reads the JSON itself, in about 100 lines, so that it needs no JSON library.
 3. **Nodes tell of new kinds by a new release**: `Node` is sealed, so a `switch` without `default` stops compiling when a kind is added. The Scala documentation asks for a last `case _`; the Javadoc asks for `default` in the same words. Records' fields may grow until HTML tags and tables are read, so the Javadoc says to use the methods and not the patterns with all fields.
 4. **`==` of deep trees**: records compare level by level, and hostile pages nest tens of thousands of nodes. Records hold the Scala node and their children lazily, compare by the place in the document, and `Page.all()` walks without recursion.

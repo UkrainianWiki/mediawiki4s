@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.java;
+package ua.org.wikimedia.mediawiki4s.wikitext.javaapi;
 
 /**
  * A change of a page that is not made yet. Only {@link Template#set(String, String)} and {@link

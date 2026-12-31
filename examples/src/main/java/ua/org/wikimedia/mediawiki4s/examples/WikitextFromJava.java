@@ -4,12 +4,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Category;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Edit;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Node;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Page;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Template;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Wiki;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Category;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Edit;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Node;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Page;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Template;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
 
 /** The snippets of {@code wikitext/java/README.md}. Compiled, never run. */
 final class WikitextFromJava {

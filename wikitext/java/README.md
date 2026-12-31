@@ -1,6 +1,6 @@
 # mediawiki4s-wikitext-java
 
-The [parser of `mediawiki4s-wikitext`](../core/README.md) for programs in Java and Kotlin: it finds the template calls, links and categories of a wikitext as MediaWiki reads them, and changes the parameters of a call without touching the rest of the text. Its classes are in the package `ua.org.wikimedia.mediawiki4s.wikitext.java`, and no type of Scala is seen.
+The [parser of `mediawiki4s-wikitext`](../core/README.md) for programs in Java and Kotlin: it finds the template calls, links and categories of a wikitext as MediaWiki reads them, and changes the parameters of a call without touching the rest of the text. Its classes are in the package `ua.org.wikimedia.mediawiki4s.wikitext.javaapi`, and no type of Scala is seen.
 
 ## In a build
 

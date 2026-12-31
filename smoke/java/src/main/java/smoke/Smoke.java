@@ -1,8 +1,8 @@
 package smoke;
 
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Node;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Page;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Wiki;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Node;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Page;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
 
 /** A program in Java on the published artifact, built with Maven. */
 public final class Smoke {

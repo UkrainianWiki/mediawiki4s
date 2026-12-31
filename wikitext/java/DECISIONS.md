@@ -4,6 +4,7 @@ How a text reads, and which changes are refused, is in [the parser's own list](.
 
 ## Decisions
 
+- **The package is `wikitext.javaapi`,** called as Scala's own [`scala.jdk.javaapi`](https://www.scala-lang.org/api/3.x/scala/jdk/javaapi.html), while the artifact is `mediawiki4s-wikitext-java`. It was `wikitext.java` at first, which broke Scala code that did not even use it: with that jar on the class path, a file with `import ua.org.wikimedia.mediawiki4s.wikitext.*` and `java.util.List` below it did not compile (`value util is not a member of ua.org.wikimedia.mediawiki4s.wikitext.java`), nor did one of the package `wikitext` itself. Tried on 2026-12-31 with Scala 3.9.0 and 2.13.16; with `javaapi` all the same files compile, and so do wildcard imports in Java 21 and Kotlin 2.4.21.
 - **The nodes are final classes and no records.** A record shows all its components, so the Scala node in it would be public, and a pattern with all fields (`case Heading(var span, …)`) would break with each new one. `switch` works with the types of classes too.
 - **Nodes are equal by place:** of one kind, at one place of one page. So no depth takes stack in `equals`, `hashCode` and `toString`, and nodes of two pages with the same text differ, as an `Edit` of one is refused by the other. `toString` tells the kind and the place, never the text.
 - **`Node.Argument` has a `span`,** from its name to the end of its value, which the Scala class lacks.
@@ -14,6 +15,8 @@ How a text reads, and which changes are refused, is in [the parser's own list](.
 - **A kind of node that this module does not know** can only come from another version of `mediawiki4s-wikitext`, since `FacesSpec` compares the kinds. It is an `IllegalStateException` that names the two artifacts, and never passed off as text.
 
 ## Java 21, not 17
+
+The module stays at Java 21 (decided on 2026-12-31). Java 17 would take seven replaced calls and a second version in CI. It can be added later without breaking anybody, so it waits until somebody asks.
 
 Tried on 2026-12-31 with `-java-output-version 17`: Scala 3.9 itself allows it, our code does not.
 
@@ -27,6 +30,5 @@ With stand-ins for these calls all tests passed on a Java 17 machine, 594 of `wi
 
 - **Tables:** `Document.tables` has no counterpart yet. A table's marks are `Node.Text`, and the calls and links in its cells are found as everywhere. Lists and named fields (`call.to(Site.class)`) come with it.
 - **`markupUsed`** is left out: it is for our own counts. Everything left out is in `src/test/resources/…/left-out.txt` with its reason.
-- **On the module path** only this jar works, with the others on the class path: the names of the jars with `_3` give no name of a module, and their manifests have none (`Automatic-Module-Name`).
-- **The name of the package gets in the way of Scala code** (tried on 2026-12-31 with Scala 3.9.0 and 2.13.16). With this jar on the class path, a file with `import ua.org.wikimedia.mediawiki4s.wikitext.*` above an `import java.…`, or with `java.util.List` written out below it, does not compile (`value util is not a member of ua.org.wikimedia.mediawiki4s.wikitext.java`), and neither does one that begins with `package ua.org.wikimedia.mediawiki4s.wikitext`. Without the jar both compile. What helps in the file: import the names one by one, import Java's above the wildcard and write none out, or write `_root_.java`. Another name of the package would end it.
+- **On the module path** only this jar works, with the others on the class path: the names of the jars with `_3` give no name of a module, and their manifests have none (`Automatic-Module-Name`). None is added for now (decided on 2026-12-31): such a name is a public promise.
 - **Expanding and rendering** are not here: a module of their own is planned.

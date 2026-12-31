@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.java
+package ua.org.wikimedia.mediawiki4s.wikitext.javaapi
 
 import java.util.List as JavaList
 import java.util.concurrent.{Callable, Executors}

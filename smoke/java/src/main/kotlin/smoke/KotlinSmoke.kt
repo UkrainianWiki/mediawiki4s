@@ -1,7 +1,7 @@
 package smoke
 
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Node
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Wiki
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Node
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki
 import kotlin.jvm.optionals.getOrNull
 
 /** A program in Kotlin on the published artifact, built with Maven. */

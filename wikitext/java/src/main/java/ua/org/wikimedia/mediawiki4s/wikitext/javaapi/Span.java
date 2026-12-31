@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.java;
+package ua.org.wikimedia.mediawiki4s.wikitext.javaapi;
 
 /**
  * A piece of a page's source, from {@code start} until {@code end}, as {@link

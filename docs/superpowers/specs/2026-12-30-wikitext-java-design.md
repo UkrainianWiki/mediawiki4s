@@ -67,6 +67,8 @@ shown.problems();     // what was shown as it is written, and why
 
 ## Modules
 
+The package of the first is `ua.org.wikimedia.mediawiki4s.wikitext.javaapi`. The plan had `wikitext.java`, changed on 2026-12-31 because that name hides Java's own package from Scala code ([DECISIONS.md](../../../wikitext/java/DECISIONS.md)).
+
 | Module | Has | Needs | Jars |
 | --- | --- | --- | --- |
 | `mediawiki4s-wikitext-java` | parsing, links, categories, edits | `mediawiki4s-wikitext` | ours below 1 MB, and Scala's library of 9.8 MB |

@@ -2,9 +2,9 @@ package ua.org.wikimedia.caller;
 
 import java.util.List;
 import java.util.Optional;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Node;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Page;
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Wiki;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Node;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Page;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
 
 /** A program in Java that uses the public face alone. {@code FromJavaSpec} calls it. */
 public final class FromJava {

@@ -35,7 +35,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
-import ua.org.wikimedia.mediawiki4s.wikitext.java.Wiki as JavaWiki
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki as JavaWiki
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 

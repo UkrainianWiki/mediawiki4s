@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.java;
+package ua.org.wikimedia.mediawiki4s.wikitext.javaapi;
 
 import org.jspecify.annotations.Nullable;
 import ua.org.wikimedia.mediawiki4s.wikitext.Document;

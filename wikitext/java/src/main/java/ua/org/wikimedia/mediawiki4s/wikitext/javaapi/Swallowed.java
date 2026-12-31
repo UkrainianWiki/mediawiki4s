@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.java;
+package ua.org.wikimedia.mediawiki4s.wikitext.javaapi;
 
 /**
  * What {@link Template#set(String, String, Swallowed)} and {@link Template#remove(String,

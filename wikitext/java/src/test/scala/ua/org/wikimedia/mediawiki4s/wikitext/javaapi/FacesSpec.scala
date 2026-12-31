@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.java
+package ua.org.wikimedia.mediawiki4s.wikitext.javaapi
 
 import java.lang.reflect.{Executable, Member as JavaMember, Modifier}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
@@ -110,7 +110,7 @@ class FacesSpec extends AnyFlatSpec with Matchers:
       face.getDeclaredFields.filter(isShown).map(_.toGenericString)
 
   private val Foreign =
-    """\bscala\.|\bua\.org\.wikimedia\.mediawiki4s\.(?!wikitext\.java\.)""".r.unanchored
+    """\bscala\.|\bua\.org\.wikimedia\.mediawiki4s\.(?!wikitext\.javaapi\.)""".r.unanchored
 
   "every public signature" should "have no type of Scala and none of the other modules" in {
     shown should contain allOf (classOf[Wiki], classOf[Wiki.Builder], classOf[Node.Link])
@@ -119,7 +119,7 @@ class FacesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be marked as never null, for Kotlin" in {
-    val name = "/ua/org/wikimedia/mediawiki4s/wikitext/java/package-info.class"
+    val name = "/ua/org/wikimedia/mediawiki4s/wikitext/javaapi/package-info.class"
     val bytes = Using.resource(classOf[Wiki].getResourceAsStream(name))(_.readAllBytes())
     String(bytes, ISO_8859_1) should include("Lorg/jspecify/annotations/NullMarked;")
   }
