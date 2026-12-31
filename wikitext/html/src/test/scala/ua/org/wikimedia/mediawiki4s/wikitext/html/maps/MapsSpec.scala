@@ -84,7 +84,7 @@ class MapsSpec extends AnyFlatSpec with Matchers:
     rendered("<mapframe width=1 height=1>{</mapframe><maplink zoom=x/>").problems shouldBe empty
 
   "What a title shows that is not here" should "be told" in:
-    rendered(titled("<poem>x</poem>")).problems.map(_.kind) shouldBe Vector(NoTag("poem"))
+    rendered(titled("<score>x</score>")).problems.map(_.kind) shouldBe Vector(NoTag("score"))
 
   "A title that leads to a page nobody knows about" should "be told as a problem" in:
     val silent = new Knowing():

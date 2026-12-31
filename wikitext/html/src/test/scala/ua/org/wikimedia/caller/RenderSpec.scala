@@ -26,12 +26,12 @@ class RenderSpec extends AnyFlatSpec with Matchers:
     )
       .render(
         PageTitle("Приклад"),
-        "== c ==\n{{A|d}} <ref>e</ref> <poem>f</poem>",
+        "== c ==\n{{A|d}} <ref>e</ref> <score>f</score>",
         answers.at
       )
     page.html should include("<b>d</b>")
     page.html should include("<span class=\"reference-text\">e</span>")
     page.headings.map(one => (one.level, one.text, one.anchor)) shouldBe Vector((2, "c", "c"))
     page.links shouldBe Vector(PageTitle("B"))
-    page.problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("poem"))
+    page.problems.map(_.kind) shouldBe Vector(Problem.Kind.NoTag("score"))
   }

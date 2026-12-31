@@ -46,6 +46,8 @@
 #                                 formulas (Math), in Wikimedia's mode unless a line has "mathMode"
 #                                 With "imagemap":true in every line, which html and wikidata take, it
 #                                 has the image's own ImageMap
+#                                 With "poem":true in every line, which html and wikidata take, it has
+#                                 the image's own Poem
 #                                 With "extracts":true in every line it has the image's own TextExtracts
 #                                 with what Wikimedia's wikis add to its settings, and each line gets the
 #                                 page's text: "extract" with headings as in wikitext, "plain" with
@@ -196,7 +198,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" EXTRACTS="" FORMULAS=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" POEMS="" EXTRACTS="" FORMULAS=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -287,7 +289,7 @@ all_with() {
   fi
 }
 if [ "$COMMAND" = formulas ]; then WIKI=en FORMULAS=1; fi
-# Cases with maps, coordinates, image maps, formulas, silent functions or extracts have a wiki of their own, so that the
+# Cases with maps, coordinates, image maps, poems, formulas, silent functions or extracts have a wiki of their own, so that the
 # answers to all others stay as they are.
 case "$COMMAND" in
   html | wikidata)
@@ -296,6 +298,7 @@ case "$COMMAND" in
     if all_with coordinates; then COORDINATES=1; fi
     if all_with imagemap; then IMAGE_MAPS=1; fi
     if all_with math; then FORMULAS=1; fi
+    if all_with poem; then POEMS=1; fi
     ;;
   expand) if all_with coordinates; then COORDINATES=1; fi ;;
 esac
@@ -388,6 +391,10 @@ start() {
   fi
   if [ -n "$FORMULAS" ]; then
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('Math');\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
+  if [ -n "$POEMS" ]; then
+    docker exec "$NAME" sh -c "echo \"wfLoadExtension('Poem');\" >> LocalSettings.php" ||
       fail "the wiki could not be set up"
   fi
   if [ -n "$EXTRACTS" ]; then with_extracts; fi

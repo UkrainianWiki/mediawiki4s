@@ -42,6 +42,11 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     "error-15" -> HtmlCases.formulas,
     // An unknown mode is the usual one, which the wiki of the answers has otherwise than Wikimedia.
     "attribute-28" -> HtmlCases.formulas,
+    // MediaWiki leaves the mark of a tag in an attribute, with the number of its own count.
+    "poem-49" -> HtmlCases.poems,
+    // It leaves its marks for the ends of lines in the error about a formula of several lines.
+    "poem-math-6" -> HtmlCases.poemsWithFormulas,
+    "poem-math-7" -> HtmlCases.poemsWithFormulas,
     // The tag is not supported.
     "block-20" -> HtmlCases.extracts
   )
@@ -67,6 +72,8 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of maps without groups" -> HtmlCases.ungroupedMaps,
       " of image maps" -> HtmlCases.imageMaps,
       " of formulas" -> HtmlCases.formulas,
+      " of poems" -> HtmlCases.poems,
+      " of poems with formulas" -> HtmlCases.poemsWithFormulas,
       " of extracts" -> HtmlCases.extracts
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))

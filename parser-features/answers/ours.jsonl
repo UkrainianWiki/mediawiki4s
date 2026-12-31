@@ -37,9 +37,9 @@
 {"id":"tag-pagequality-1","problems":["NoTag:pagequality"]}
 {"id":"tag-pages-1","problems":["NoTag:pages"]}
 {"id":"tag-phonos-1","problems":["NoTag:phonos"]}
-{"id":"tag-poem-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;poem&gt;\nа\n б '''в'''\n----\n&lt;/poem&gt;</span>\n</p>"},"problems":["NoTag:poem"]}
-{"id":"tag-poem-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;poem&gt;&lt;/poem&gt;</span>\n</p>"},"problems":["NoTag:poem"]}
-{"id":"tag-poem-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;poem class=\"г\" style=\"color:red\"&gt;\n:а\n\nб\n&lt;/poem&gt;</span>\n</p>"},"problems":["NoTag:poem"]}
+{"id":"tag-poem-1","same":true,"problems":[]}
+{"id":"tag-poem-2","same":true,"problems":[]}
+{"id":"tag-poem-3","same":true,"problems":[]}
 {"id":"tag-quiz-1","problems":["NoTag:quiz"]}
 {"id":"tag-rss-1","problems":["NoTag:rss"]}
 {"id":"tag-score-1","problems":["NoTag:score"]}

@@ -95,7 +95,7 @@ object ExpandingWikitext:
     val state = saved.fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
     val shown = renderer.render(title, saved.fold("")(_.content), Instant.now(), state)
     println(shown.html)
-    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(poem)
+    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(score)
 
   def plainText(shown: Rendered): Unit =
     import ua.org.wikimedia.mediawiki4s.wikitext.html.text.TextRules

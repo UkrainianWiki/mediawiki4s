@@ -21,7 +21,7 @@ class FormulaMarksSpec extends AnyFlatSpec with Matchers:
     saved.copy(wiki = saved.wiki.copy(site = site.copy(syntax = syntax)))
 
   private lazy val MoreTags =
-    Set("maplink", "mapframe", "imagemap", "timeline", "templatestyles", "indicator", "ref")
+    Set("maplink", "mapframe", "imagemap", "timeline", "templatestyles", "indicator", "poem", "ref")
 
   private val like = HtmlCases.formulas.pages.head.page
   private val files = HtmlCases.imageMaps.pages.map(_.page.files).maxBy(_.size)
@@ -74,6 +74,8 @@ class FormulaMarksSpec extends AnyFlatSpec with Matchers:
     s"[[Файл:Example.jpg|thumb|alt=$Formula|$Formula]] [[Файл:Example.jpg|20px|link=Є|$Formula]]",
     s"[[Файл:$Formula.jpg|20px]] [[$Formula]] [[Є#$Formula|$Formula]] [https://example.org/$Formula $Formula]",
     s"{{#tag:timeline|$Formula}}",
+    s"<poem>\n:$Formula\n  a $Formula\n</poem> <poem title='$Formula'>$Formula</poem> {{#tag:poem|$Formula\nb}}",
+    s"<ref name=a><poem>$Formula</poem></ref><ref name=a><poem>$Formula</poem></ref>",
     s"{{#tag:ref|a|name=$Formula}} {{#tag:ref|b $Formula|group=$Formula}} {{#tag:ref||name=$Formula}} <references /> {{#tag:references||group=$Formula}}",
     s"== $Formula ==\n== $Formula ==\n== <span id='$Formula'>a</span> ==\n<h2 id='$Formula'>b</h2>\n__TOC__",
     s"[[Категорія:А|$Formula]] {{DEFAULTSORT:$Formula}} {{DISPLAYTITLE:<span title='$Formula'>Приклад</span>}}",
@@ -84,12 +86,17 @@ class FormulaMarksSpec extends AnyFlatSpec with Matchers:
     s"* $Formula\n; $Formula : $Formula\n $Formula\n<pre>$Formula</pre> <nowiki>$Formula</nowiki>"
   )
 
-  /** The mark of the tag itself, which is no secret, stays in an area there, as in MediaWiki. */
-  private val withMarksOfTags =
-    s"{{#tag:imagemap|\nФайл:Example.jpg{{!}}300px\nrect 0 0 9 9 [https://example.org/ $Formula]\n}}"
+  /** The marks of the tags themselves, which are no secret, stay in an area and in the attributes
+    * of a poem there, as in MediaWiki.
+    */
+  private val withMarksOfTags = Vector(
+    s"{{#tag:imagemap|\nФайл:Example.jpg{{!}}300px\nrect 0 0 9 9 [https://example.org/ $Formula]\n}}",
+    s"{{#tag:poem|b|class=$Formula|title=$Formula|id=$Formula}}"
+  )
 
   "A page with formulas" should "be the same each time" in:
-    val pages = HtmlCases.formulas.pages.map(_.page.text) ++ texts :+ withMarksOfTags
+    val pages = (HtmlCases.formulas.pages ++ HtmlCases.poemsWithFormulas.pages)
+      .map(_.page.text) ++ texts ++ withMarksOfTags
     pages.foreach: text =>
       withClue(s"$text\n")(told(render(text)) shouldBe told(render(text)))
 

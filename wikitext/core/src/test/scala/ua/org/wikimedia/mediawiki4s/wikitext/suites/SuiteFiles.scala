@@ -155,6 +155,17 @@ object SuiteFiles:
     sha256 = "d6f51f4fe37787d27789ce3236a95c91dadbc10517f3ede36ae6a86e114c539b"
   )
 
+  /** The tests of its extension Poem, at a commit of the branch REL1_47: the same file as in
+    * MediaWiki 1.47.1.
+    */
+  val Poem: Suite = Suite.gitHub(
+    name = "poem",
+    repository = "wikimedia/mediawiki-extensions-Poem",
+    commit = "e9b878bf3ebe72bd12a7f7f68074de66b32895c5",
+    folder = "tests/parser",
+    sha256 = "20dbe218a2fbd71ac4021dce1efe7876976e0f3f49709c1bbe6aa2e6df5019c0"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

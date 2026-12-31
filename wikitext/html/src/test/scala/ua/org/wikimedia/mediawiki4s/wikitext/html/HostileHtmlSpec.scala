@@ -85,6 +85,13 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
         HtmlCheck.faults(made.html) shouldBe empty
   }
 
+  "No poem" should "have one either" in {
+    for page <- RandomPages.poems(seed = 23L, count = 2_000) if !page.text.contains("<h") do
+      withClue(s"${page.text}\n"):
+        val made = HtmlCases.poems.ours(page, hasMagicLinks = true)
+        HtmlCheck.faults(made.html) shouldBe empty
+  }
+
   "No indicator" should "have one either" in {
     for page <- RandomPages.indicators(seed = 17L, count = 2_000) if !page.text.contains("<h") do
       withClue(s"${page.text}\n"):
