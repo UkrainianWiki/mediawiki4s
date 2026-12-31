@@ -94,7 +94,7 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
   /** What `made` gives in a thread with a stack of so many kilobytes. */
   private def withStack[A](kilobytes: Long)(made: => A): A =
     val task = FutureTask(() => made)
-    val thread = Thread(null, task, "small", kilobytes * 1024)
+    val thread = Thread(Thread.currentThread.getThreadGroup, task, "small", kilobytes * 1024)
     thread.start()
     task.get
 
