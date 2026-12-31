@@ -7,7 +7,8 @@ import ua.org.wikimedia.mediawiki4s.replicas.{Access, AssessedPage, Replicas}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The wikis' replicas, of which `read` gives the pages of a project. One question gives what takes
-  * the wiki's API many, and the articles are the same.
+  * the wiki's API many, and the articles are the same. A rating with one word alone comes only from
+  * here, since the API then leaves out both.
   */
 final class ReplicaProjects(read: ProjectName => Vector[AssessedPage]) extends ProjectSource:
 

@@ -97,7 +97,7 @@ export MEDIAWIKI4S_REPLICA_TUNNEL=ukwiki=3307,commonswiki=3308,links.commonswiki
 MEDIAWIKI4S_REPLICA=1 sbt --server "replicas/testOnly *ReplicaLiveSpec"
 ```
 
-`--server` starts an sbt of its own, since the server that a native client (`sbt --client`) talks to does not see these variables.
+All four ports are needed: without one every test is cancelled and says which is missing. `--server` starts an sbt of its own, since the server that a native client (`sbt --client`) talks to does not see these variables.
 
 ## A tool's own database
 

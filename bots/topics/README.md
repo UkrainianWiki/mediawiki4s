@@ -107,12 +107,19 @@ told: the wiki may have a new grade. A graph that was kept before has no ratings
 again; when the site has its run no more, `prepare` says so and goes on without them.
 
 When a topic's file names a [project of another wiki](#beside-another-wiki), `prepare` reads that project
-from the wiki's API, once a day. One that cannot be read, or that has no articles, is told, and
+from [the wiki's replica](#from-the-replicas) or its API, once a day. One that cannot be read, or that has no articles, is told, and
 `prepare` goes on:
 
 ```text
 project Chess of en.wikipedia, read from the wiki's API: 8,105 articles, 86 of them without an item, kept in {file}
 ```
+
+Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
+ask, and the statements with every other property that a topic's file names. The service sometimes
+cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
+come whole. A graph or a statements' file of today that is kept already is not made again. The file
+says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
+day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
 #### From the replicas
 
@@ -134,13 +141,6 @@ project Chess of en.wikipedia is not read from the replicas: cannot reach {host}
 
 `--no-replicas` asks the API alone. Only these projects are read from the replicas; the graph is always
 made of the dumps.
-
-Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
-ask, and the statements with every other property that a topic's file names. The service sometimes
-cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
-come whole. A graph or a statements' file of today that is kept already is not made again. The file
-says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
-day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
 ### status
 

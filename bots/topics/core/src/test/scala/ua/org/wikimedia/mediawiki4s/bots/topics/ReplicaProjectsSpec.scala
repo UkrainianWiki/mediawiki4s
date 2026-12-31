@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.replicas.{AssessedPage, Page}
+import ua.org.wikimedia.mediawiki4s.replicas.{Access, AssessedPage, DbAccount, Page, ReplicaError}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 
 class ReplicaProjectsSpec extends AnyFlatSpec with Matchers:
@@ -39,6 +39,14 @@ class ReplicaProjectsSpec extends AnyFlatSpec with Matchers:
       TheirArticle(PageTitle("Lens"), None, Some("Stub"), None),
       TheirArticle(PageTitle("Rook"), Some(ItemId(103)), None, None)
     )
+  }
+
+  they should "be asked on the host of the project's wiki" in {
+    // Nothing is opened: the tunnel has no port for that host.
+    val tunnel = Access.Tunnel(Map("ukwiki" -> 3307), DbAccount("s1", "p1"))
+    val error = the[ReplicaError.NoPort] thrownBy
+      ReplicaProjects.over(tunnel).articles(ProjectName("en.wikipedia", "Physics"))
+    error.key shouldBe "enwiki"
   }
 
   they should "take an item that does not read as none" in {
