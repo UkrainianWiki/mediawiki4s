@@ -10,8 +10,11 @@ import Words.*
   *
   * The nodes give one text first, in which what is shown as it is stands under a number: a call, or
   * what `<nowiki>` holds. The marks are taken out of that text, and then the kept pieces put back.
+  *
+  * @param seam
+  *   what is written where a mark, a tag, a link's end or something that is not shown was
   */
-private final class Words(document: Document):
+private final class Words(document: Document, seam: String):
 
   import document.{source, syntax}
 
@@ -20,7 +23,7 @@ private final class Words(document: Document):
 
   private def of(parts: Vector[Vector[Node]]): String =
     val written = parts.map(piece => marked(LinkReader.read(source, piece, syntax))).mkString("\n")
-    val seen = withoutQuotes(withoutTags(withoutAddresses(withoutLineMarks(written))))
+    val seen = withoutQuotes(withoutTags(withoutAddresses(withoutLineMarks(written)), seam), seam)
     val all = betweenKept(seen)(CharacterReferences.decoded): one =>
       kept.lift(one.group(1).toInt).getOrElse("")
     Blank.replaceAllIn(all, " ").trim
@@ -46,26 +49,30 @@ private final class Words(document: Document):
     case Node.Heading(_, _, _, children)           => marked(SourceLines.flat(children))
     case link: Node.Link                           => ofLink(link)
     case Node.Extension(_, tag, content, children) =>
-      if Shown(tag) then marked(LinkReader.read(source, children, syntax))
+      if Shown(tag) then seamed(marked(LinkReader.read(source, children, syntax)))
       else if Plain(tag) then
-        keep(content.fold("")(span => CharacterReferences.decoded(span.in(source))))
-      else ""
+        seamed(keep(content.fold("")(span => CharacterReferences.decoded(span.in(source)))))
+      else seam
+
+  private def seamed(text: String): String = s"$seam$text$seam"
 
   private def textOf(span: Span, node: Node): String = document.kept(Part(span, Vector(node)))
 
   private def ofLink(link: Node.Link): String =
     val target = Siblings(source, link.target.nodes).text
-    if isHidden(target) then ""
+    if isHidden(target) then seam
     else
       link.parts.headOption match
-        case Some(label) => marked(label.nodes)
+        case Some(label) => seamed(marked(label.nodes))
         case None        =>
           // A call in it stays; the `:` before a file or a category is no part of its name.
           val name = marked(link.target.nodes)
           // What its codes give is text: `%27%27` makes nothing italic.
-          betweenKept(name.dropWhile(_ == ' ').stripPrefix(":"))(text =>
-            keep(CharacterReferences.decoded(Escapes.percentDecoded(text)))
-          )(_.matched)
+          seamed(
+            betweenKept(name.dropWhile(_ == ' ').stripPrefix(":"))(text =>
+              keep(CharacterReferences.decoded(Escapes.percentDecoded(text)))
+            )(_.matched)
+          )
 
   /** Whether the page shows no text for a link to `target`: a file, or its own category. */
   private def isHidden(target: String): Boolean =
@@ -96,7 +103,9 @@ private final class Words(document: Document):
           from(start, end)
         else
           val label = text.substring(address, end)
-          out ++= (if label.isBlank then text.substring(start, address) else label.stripLeading)
+          out ++= seamed(
+            if label.isBlank then text.substring(start, address) else label.stripLeading
+          )
           from(end + 1, end)
 
     if text.contains('[') then
@@ -107,7 +116,18 @@ private final class Words(document: Document):
 private[wikitext] object Words:
 
   /** What a reader sees of `pieces` of `document`, each of siblings with their links as text. */
-  def of(document: Document, pieces: Vector[Vector[Node]]): String = Words(document).of(pieces)
+  def of(document: Document, pieces: Vector[Vector[Node]]): String = Words(document, "").of(pieces)
+
+  /** Whether [[of]] gives a text that stands in the source in one piece, with marks, tags and what
+    * is not shown around it only: of `10<sup>6</sup>` it gives `106`, which the page does not say.
+    */
+  def isTogether(document: Document, pieces: Vector[Vector[Node]]): Boolean =
+    val parted =
+      Words(document, Seam.toString).of(pieces).split(Seam).map(_.trim).filter(_.nonEmpty)
+    parted.sameElements(Array(of(document, pieces)))
+
+  /** No page shows this character, and in a number it is none. */
+  private val Seam = Siblings.Marker
 
   /** Stands before and after the number of a piece that is kept. */
   private val Mark = Siblings.Unknown
@@ -159,7 +179,7 @@ private[wikitext] object Words:
   private val ListMarks = "*#:;"
 
   /** `text` without the tags of HTML, a blank for those where a line or a block ends. */
-  private def withoutTags(text: String): String =
+  private def withoutTags(text: String, seam: String): String =
     val out = StringBuilder()
     @tailrec def from(at: Int): Unit =
       val open = text.indexOf('<', at)
@@ -170,6 +190,7 @@ private[wikitext] object Words:
           val end = text.indexOf('>', open)
           val tag = text.substring(open + 1, end).stripPrefix("/")
           if Parting(Stretch.lowerCase(tag.takeWhile(_.isLetterOrDigit))) then out += ' '
+          else out ++= seam
           from(end + 1)
         else
           out += '<'
@@ -184,9 +205,9 @@ private[wikitext] object Words:
       |ul""".stripMargin.split("\\s+").toSet
 
   /** Two `'` begin or end italic text, three bold text and five both; what is more is text. */
-  private def withoutQuotes(text: String): String =
+  private def withoutQuotes(text: String, seam: String): String =
     if text.contains("''") then
-      Quotes.replaceAllIn(text, found => "'".repeat(shownOf(found.matched.length)))
+      Quotes.replaceAllIn(text, found => "'".repeat(shownOf(found.matched.length)) + seam)
     else text
 
   private def shownOf(quotes: Int): Int =
