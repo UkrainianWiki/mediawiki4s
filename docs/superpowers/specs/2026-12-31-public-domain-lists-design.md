@@ -140,7 +140,7 @@ Texts are Ukrainian, with English beside them, in `i18n/{uk,en,qqq}.json` throug
 
 ## Later steps
 
-- The Wikidata candidates (source 2 above), with a query service client in a library module.
+- The Wikidata candidates (source 2 above), read from the prepared Wikidata facts once they hold dates (`docs/superpowers/specs/2026-12-31-wikidata-facts-design.md`, "Open, for the owner"): who died in a year is then a lookup, not a pass over the dump (owner, 2026-12-31: no half-hour pass per run).
 - Saving the list page with `--publish-list --confirm`, keeping the text around the markers.
 - Confirmed rehabilitation years added to Wikidata as P793 = Q705943 with P585 and a reference, by a person, so that any Listeria list gains from them.
 - Monuments: the authors of each monument of the Wiki Loves Monuments lists from its item (P170, P84), so the undeletion leads come from the lists and not from names in text.
