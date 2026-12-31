@@ -15,23 +15,33 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php
 private[wikidata] final class SignsOfItems(page: ScriptPage, kept: KeptEntities, site: String):
   import SignsOfItems.*
 
-  private val named = mutable.Map.empty[EntityId, Map[String, Option[EntityId]]]
-  private val found = mutable.Map.empty[EntityId, Option[SignLink]]
+  private val named = mutable.Map.empty[EntityId, Either[Kind, Map[String, Option[EntityId]]]]
+  private val found = mutable.Map.empty[EntityId, Either[Kind, Option[SignLink]]]
 
   /** Where those of `asked` lead by `item`. */
   def links(item: EntityId, asked: Set[String], calls: Calls): Map[String, SignLink] =
-    val things = named.getOrElseUpdate(item, thingsOf(item, calls))
+    val things = once(named, item)(thingsOf(item, calls))
     for
       (sign, thing) <- things if asked(sign)
       id <- thing
-      link <- found.getOrElseUpdate(id, linkTo(id, calls))
+      link <- once(found, id)(linkTo(id, calls))
     yield sign -> link
+
+  /** What `read` tells of `id`, asked for once, also when nobody knows about it. The wiki has no
+    * limit for the entities.
+    */
+  private def once[A](kept: mutable.Map[EntityId, Either[Kind, A]], id: EntityId)(read: => A): A =
+    def told =
+      if named.size + found.size >= MostAsked then Left(Kind.OverLimit("formula-items"))
+      else
+        try Right(read)
+        catch case unknown: Unsupported => Left(unknown.kind)
+    kept.getOrElseUpdate(id, told).fold(kind => throw Unsupported(kind), identity)
 
   /** What each sign of the formula of `item` stands for, `None` for what is no item. A sign that is
     * there twice has the last one, whatever their ranks.
     */
   private def thingsOf(item: EntityId, calls: Calls): Map[String, Option[EntityId]] =
-    count()
     if item.isProperty || kept.mergedInto(item).isDefined then Map.empty
     else
       val claims =
@@ -58,7 +68,6 @@ private[wikidata] final class SignsOfItems(page: ScriptPage, kept: KeptEntities,
     yield sign -> EntityTables.textIn(thing, "id").flatMap(EntityId.parse).filterNot(_.isProperty)
 
   private def linkTo(thing: EntityId, calls: Calls): Option[SignLink] =
-    count()
     for
       title <- kept.pageOf(thing, site, calls.steps)
       address <- page.address("canonicalurl", title, "")
@@ -67,10 +76,6 @@ private[wikidata] final class SignsOfItems(page: ScriptPage, kept: KeptEntities,
       val labels = kept.names(thing, TermLanguages.chain(own), calls.steps).labels
       val (_, label) = TermLanguages.first(own)(labels.get)
       SignLink(address, label.fold("")((text, _) => text))
-
-  /** Counts an entity that is asked for; the wiki has no limit for them. */
-  private def count(): Unit =
-    if named.size + found.size >= MostAsked then throw Unsupported(Kind.OverLimit("formula-items"))
 
 private object SignsOfItems:
 

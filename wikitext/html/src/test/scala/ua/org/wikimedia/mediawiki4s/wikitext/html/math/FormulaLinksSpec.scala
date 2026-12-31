@@ -81,6 +81,20 @@ class FormulaLinksSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formula-items"))
   }
 
+  it should "not ask again and again for what nobody knows" in {
+    val source = Items(item("Q1", "a" -> "Q8"))
+    val page = render("<math qid=\"Q1\">a</math><math qid=\"Q9\">a</math>" * 100, source)
+    source.asked.toVector shouldBe Vector("Q1", "Q8", "Q9").flatMap(EntityId.parse)
+    page.problems.map(_.kind).distinct shouldBe
+      Vector("Q8", "Q9").map(Kind.ItemNotKnown(_))
+  }
+
+  it should "not ask without end for what nobody knows" in {
+    val source = Items()
+    render((1 to 6_000).map(n => s"<math qid=\"Q$n\">a</math>").mkString, source): Unit
+    source.asked should have size 5_000
+  }
+
   it should "not get longer by the names of things without end" in {
     val source = Items(item("Q1", "a" -> "Q2"), thing("Q2", "Ж" * 120))
     val text = s"<math qid=\"Q1\">${"a " * 20_000}</math>"
