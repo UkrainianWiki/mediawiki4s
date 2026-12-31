@@ -284,7 +284,8 @@ That matters for chaining and the pipeline API.
   two members of one group, stay `.param(…)` pairs, as a value a setter would change does today.
   `TypedSnippet` gets this through `paramsExpression`.
 - **`Explain` gains findings from the groups:**
-  - two members of one group: `Refused`, as MediaWiki's `invalidparammix`;
+  - two members of one `only` or `max` group, or a member of a `conflict` group with its trigger:
+    `Refused`, as MediaWiki's `invalidparammix` (a `least` group allows several of its members);
   - an `only` group with no member: `Refused` (`missingparam`);
   - a `least` set with no member: also `Refused`.
 

@@ -392,8 +392,11 @@ Expected: PASS.
   userprefix]`; `purge` and `query` a `max` group of the page set's parameters; every pair the trial
   found (its `out/1.47/results.jsonl`). An `unreached` entry for each miss the design lists. A pair
   the trial found that the recording lacks is a bug of Task 5 or 6: fix it, record again.
-- [ ] **Step 3: Record a second time**, without restarting the wiki. Expected: `git diff` of
-  `groups.json` is empty. Take the wiki down: `scripts/mediawiki-container.sh --scan down`.
+- [ ] **Step 3: Record a second time** on another fresh wiki (`--scan down`, `--scan up`), with the
+  first file saved aside. Expected: `cmp` of the two files finds no difference (the file is not
+  committed yet, so `git diff` would show nothing either way; a second run on the same wiki keeps
+  the groups but may reach other errors, since the probe writes). Take the wiki down:
+  `scripts/mediawiki-container.sh --scan down`.
 - [ ] **Step 4: Write the two documents' lines**, and run
   `sbt "examples/testOnly *DocumentsSpec"`. Expected: PASS.
 - [ ] **Step 5: Check that nothing generated changed**: `sbt generateModules` then `git status`.
