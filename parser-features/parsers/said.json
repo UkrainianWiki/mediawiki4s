@@ -132,8 +132,8 @@
     "says": [
       {
         "row": "plain text",
-        "answer": "no",
-        "url": "../wikitext/html/DECISIONS.md"
+        "answer": "yes",
+        "url": "../wikitext/html/README.md#the-text-of-an-article"
       },
       {
         "row": "rows and cells of tables",

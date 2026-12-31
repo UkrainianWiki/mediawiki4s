@@ -64,11 +64,10 @@ def own_names(rows, expanded, place, calls):
 
 
 def of_library(cases, answers):
-    """The probes of a tree and of changes, which have an expected answer of their own."""
+    """The probes of changes, which have an expected answer of their own."""
     by_id = {answer["id"]: answer for answer in answers}
-    keys = {"tree": "tree", "edit": "text"}
-    return {case["id"]: "same" if by_id[case["id"]].get(keys[case["as"]]) == case["expect"]
-            else "other" for case in cases if case["as"] in keys}
+    return {case["id"]: "same" if by_id[case["id"]].get("text") == case["expect"] else "other"
+            for case in cases if case["as"] == "edit"}
 
 
 def of_probes(cells):
@@ -102,11 +101,13 @@ def by_tests(parsers):
     return sorted(parsers, key=lambda one: (-mean(one), one["name"].lower()))
 
 
-def made(rows, expanded, parsers, probes, library, answers, cases, docs):
+def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=None):
     """The columns in their order: MediaWiki's two parsers, then the others as `parsers` has them, those
     of the tables of expansion in the order of their states there; `library`
-    are the probes of a tree and of changes with the `answers` of mediawiki4s, which alone was asked
-    them; `cases` are the names of groups of cases."""
+    are the probes of changes with the `answers` of mediawiki4s, which alone was asked them; `cases`
+    are the names of groups of cases, and `trees` has what is known of the trees of a parser by its
+    name."""
+    trees = trees or {}
     told = said()
     calls = {row["name"] for row in rows if row["kind"] == "call"}
     others = []
@@ -116,10 +117,13 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs):
             check_own(one["says"], docs)
             names = own_names(rows, expanded, place, calls)
             given = {**given, **of_library(library, answers)}
+        names = {**names, **trees.get(one["name"], {})}
         others.append({"name": one["name"], "says": one["says"], "not_aim": one["not_aim"],
                        "remarks": one.get("remarks", []), "names": names, "probes": given,
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
-    return [classic(rows, cases, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
+    # MediaWiki's own trees are what the others are compared with.
+    judged_trees = {key for states in trees.values() for key in states}
+    return [classic(rows, cases | judged_trees, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
             *others]
 
 

@@ -6,6 +6,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
+import ua.org.wikimedia.mediawiki4s.wikitext.html.Rendered
 
 /** The snippets of the READMEs of `wikitext/expand`, `lua`, `language-names`, `html` and `api`.
   * Compiled, never run.
@@ -84,6 +85,18 @@ object ExpandingWikitext:
     val shown = renderer.render(title, saved.fold("")(_.content), Instant.now(), state)
     println(shown.html)
     println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
+
+  def plainText(shown: Rendered): Unit =
+    import ua.org.wikimedia.mediawiki4s.wikitext.html.text.TextRules
+
+    println(shown.plainText.text) // what the wiki's TextExtracts gives
+
+    val article = shown.plainText(TextRules.Reading)
+    println(article.introduction)
+    article.sections.foreach(section => println(s"${section.heading}: ${section.text.length}"))
+
+    val more = TextRules.Reading.withTables.withCaptions.without(".quotebox")
+    println(shown.plainText(more).text)
 
   def api(live: LiveWiki): Unit =
     import java.time.Instant

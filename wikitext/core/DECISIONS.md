@@ -55,6 +55,8 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 
 - The headings are the preprocessor's, which are the page's sections. One between `<noinclude>` marks on its own line (`<noinclude>== a ==</noinclude>`)
   is none, though the page shows one.
+- A heading behind a comment on its line (`<!-- a -->== b ==`) is not in the tree either, as in the preprocessor's, though the page shows it: MediaWiki
+  takes comments out before it looks for headings again.
 
 ### Tables (`Document.tables`)
 
