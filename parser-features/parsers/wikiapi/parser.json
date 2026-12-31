@@ -138,7 +138,7 @@
       "rows": [
         "rows and cells of tables"
       ],
-      "note": "`table_to_array` gives the caption as a row, and a comment before the first cell as a cell"
+      "note": "a comment before the first cell is taken for a cell"
     },
     {
       "rows": [

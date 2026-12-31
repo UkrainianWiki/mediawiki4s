@@ -54,7 +54,8 @@
     {
       "row": "plain text",
       "answer": "yes",
-      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L12-L20"
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L12-L20",
+      "note": "templates, and tables that it does not read, are left out"
     },
     {
       "row": "conditions and calculation",
@@ -182,13 +183,13 @@
       "rows": [
         "items of lists"
       ],
-      "note": "a list is one only where a blank line parts it from the text beside it, and terms and explanations (`;`, `:`) are items as `*` has them"
+      "note": "a list is one only where a blank line, a heading or a table parts it from the text beside it, and terms and explanations (`;`, `:`) are items as `*` has them"
     },
     {
       "rows": [
         "rows and cells of tables"
       ],
-      "note": "a table with a caption or with cells over several rows or lines stays a piece of wikitext, and it says so"
+      "note": "a table with a cell over several rows, columns or lines stays a piece of wikitext, and it says so; a caption is left out, and it does not say so"
     }
   ]
 }

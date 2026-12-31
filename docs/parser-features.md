@@ -71,8 +71,8 @@ Open a group to see its rows, the most widely supported first.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | read a value of a template call | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 14 of 15](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 13 of 15](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45) | [yes](#the-probes) | [yes](#the-probes) |
 | expanded text | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) | [no, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33) | [no, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/nodes/template.py#L71-L75) |
-| rows and cells of tables | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [partly, 11 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 10 of 13](#the-probes) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45) | [partly, 12 of 13](#the-probes) | [partly, 10 of 13](#the-probes) |
-| items of lists | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45) | [yes](#the-probes) | [partly, 1 of 13](#the-probes) |
+| rows and cells of tables | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [partly, 11 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45) | [partly, 12 of 13](#the-probes) | [partly, 10 of 13](#the-probes) |
+| items of lists | [no, by its source](https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189) | [yes](#the-probes) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45) | [yes](#the-probes) | [partly, 1 of 13](#the-probes) |
 | plain text | [says yes](https://www.mediawiki.org/w/index.php?oldid=8341926) | unknown | [says yes](../wikitext/html/README.md#the-text-of-an-article) | unknown | [partly, by its source](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/core.py#L2039-L2046) | [yes, by its source](https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/filter/PlainTextConverter.java#L12-L16) | [partly, by its source](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-example-basic/src/main/java/org/sweble/wikitext/example/TextConverter.java#L84-L86) | [yes, by its source](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/index.ts#L1361-L1371) | [partly, by its source](https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/parser/section.js#L447-L456) | [yes, by its source](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/nodes.py#L61-L66) | [yes, by its source](https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L70) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298) | [yes, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45) | [yes, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L665-L681) | [yes, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/wikicode.py#L1018-L1040) |
 | tree | [partly, 3 of 15](#the-probes) | [partly, 12 of 15](#the-probes) | [partly, 9 of 15](#the-probes) | [partly, 6 of 15](#the-probes) | [partly, 13 of 15](#the-probes) | [partly, 3 of 15](#the-probes) | [partly, 11 of 15](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 5 of 15](#the-probes) | [partly, 12 of 15](#the-probes) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298) | [partly, 2 of 15](#the-probes) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45) | [yes](#the-probes) | [yes](#the-probes) |
 | HTML | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [no, by its source](https://github.com/kanasimi/CeJS/blob/4adfeab094b93359cd60b0193218b21ab64f006d/application/net/wiki/page.js#L1848-L1908) | [no, by its source](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71) | [yes](#the-probes) | [yes](#the-probes) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34) | [partly, 1 of 3](#the-probes) | [no, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33) | [no, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/nodes/_base.py#L48-L65) |
@@ -103,7 +103,7 @@ Open a group to see its rows, the most widely supported first.
 - **Parsoid**, expanded text: it gives no expanded text, so the words of its page were compared.
 - **WikiOxide**, expanded text: by the words of its plain text: it gives no expanded wikitext.
 - **mediawiki4s**, rows and cells of tables, items of lists: those written in HTML (`<table>`, `<ul>`) are not found.
-- **wikiapi**, rows and cells of tables: `table_to_array` gives the caption as a row, and a comment before the first cell as a cell.
+- **wikiapi**, rows and cells of tables: a comment before the first cell is taken for a cell.
 - **mwparserfromhell**, items of lists: it has the mark of an item (`*`, `#`) as a tag of its own, without what stands behind it; only a list written in HTML has its items.
 - **Classic**, tree: the tree of its preprocessor has calls, parameters, tags, comments and headings; links are a list beside the page, and bold text and tables are only in its HTML.
 - **Parsoid**, tree: a call in a value of another call, and a comment there, are only text in its HTML (`data-mw`); a program can have that text read again.
@@ -122,7 +122,7 @@ What each row holds:
 - **expanded text**: probes `expanded-text-1`, `expanded-text-2`.
 - **rows and cells of tables**: probes `run-tables-1` to `run-tables-13`.
 - **items of lists**: probes `run-lists-1` to `run-lists-13`.
-- **tree**: probes `run-tree-1` to `run-tree-15`. Pages by mediawiki4s's authors. Of five of the parsers there are [more counts](#trees), by short texts and against the tree of MediaWiki's own preprocessor.
+- **tree**: probes `run-tree-1` to `run-tree-15`. Pages by mediawiki4s's authors. The [section on trees](#trees) has more counts of some of the parsers, by short texts and against the tree of MediaWiki's own preprocessor.
 - **HTML**: probes `html-1`, `html-2`, `html-3`. Two of the three probes have a template in them, so who puts none in has a "partly" at best.
 
 </details>
@@ -195,7 +195,7 @@ What each row holds:
 | parameters | [yes](#the-probes) | [yes](#the-probes) | [yes](#the-probes) | [partly, 3 of 4](#expansion-text) | [yes](#the-probes) | [partly, 2 of 4 (1 in part)](#expansion-text) | [yes](#the-probes) | [yes](#the-probes) | [partly, 3 of 4 (1 in part)](#expansion-text) | [partly, 2 of 4 (1 in part)](#expansion-text) | [partly, 2 of 4 (1 in part)](#expansion-text) | [yes (2 not measured)](#the-probes) | [yes (2 not measured)](#the-probes) | [no (2 not measured)](#the-probes) |
 | conditions and calculation | [yes](#conditions-and-calculation) | [yes](#conditions-and-calculation) | [tests 100 %](#the-official-tests) | [tests 61 %](#the-official-tests) | [tests 78 %](#the-official-tests) | [tests 72 %](#the-official-tests) | [tests 100 %](#the-official-tests) | [tests 83 %](#the-official-tests) | [tests 67 %](#the-official-tests) | [tests 78 %](#the-official-tests) | [tests 39 %](#the-official-tests) | [says partly](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37) | [partly, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
 | text functions | [yes](#text) | [yes](#text) | [2 of 8 tests](#the-official-tests) | [4 of 8 tests](#the-official-tests) | [5 of 8 tests](#the-official-tests) | [1 of 8 tests](#the-official-tests) | [2 of 8 tests](#the-official-tests) | [8 of 8 tests](#the-official-tests) | [2 of 8 tests](#the-official-tests) | [3 of 8 tests](#the-official-tests) | [0 of 8 tests](#the-official-tests) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
-| variables of page and wiki | [yes (4 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 41 of 72 (16 in part, 2 not measured)](#expansion-titles-and-namespaces) | [partly, 5 of 66 (34 in part, 8 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (26 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 65 (22 in part, 9 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (24 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 2 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (2 in part, 6 not measured)](#expansion-addresses-and-links) | [says partly](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37) | [partly, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L389-L433) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
+| variables of page and wiki | [yes (4 not measured)](#addresses-and-links) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) | [partly, 41 of 72 (16 in part, 2 not measured)](#expansion-titles-and-namespaces) | [partly, 5 of 66 (34 in part, 8 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (26 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 2 of 68 (33 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 8 of 65 (22 in part, 9 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (23 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 2 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) | [partly, 0 of 68 (2 in part, 6 not measured)](#expansion-addresses-and-links) | [says partly](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37) | [partly, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L389-L433) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
 | dates | [yes](#dates-and-times) | [yes](#dates-and-times) | [tests 100 %](#the-official-tests) | [tests 41 %](#the-official-tests) | [tests 35 %](#the-official-tests) | [tests 29 %](#the-official-tests) | [tests 59 %](#the-official-tests) | [tests 0 %](#the-official-tests) | [tests 24 %](#the-official-tests) | [tests 0 %](#the-official-tests) | [tests 0 %](#the-official-tests) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
 
 - **rWikiText**, conditions and calculation: `#if`, `#ifeq`, `#ifexist` and `#switch`, no `#ifexpr` or `#iferror`. Asked for the pages of the row's 18 official tests, it showed 10 right.
@@ -853,7 +853,7 @@ On the Ukrainian wiki:
 | Addresses and links | 69 | 100 % | 99 % of 78 pages | 90 % | 32 % | 20 % | 1 % | 57 % | 14 % | 3 % | 6 % | 0 % | 0 % |
 | Titles and namespaces | 182 | 100 % | 100 % of 168 pages | 92 % | 67 % | 28 % | 46 % | 66 % | 64 % | 38 % | 37 % | 4 % | 0 % |
 | Languages | 388 | 100 % | 100 % of 46 pages | 90 % | 48 % | 30 % | 23 % | 43 % | 21 % | 15 % | 12 % | 0 % | 1 % |
-| The page and its revision | 34 | 100 % | 94 % of 65 pages | 85 % | 35 % | 9 % | 15 % | 15 % | 15 % | 3 % | 12 % | 0 % | 0 % |
+| The page and its revision | 34 | 100 % | 94 % of 65 pages | 85 % | 35 % | 9 % | 15 % | 15 % | 15 % | 0 % | 12 % | 0 % | 0 % |
 | Dates and times | 151 | 100 % | 100 % of 129 pages | 97 % | 75 % | 19 % | 38 % | 64 % | 46 % | 7 % | 11 % | 1 % | 0 % |
 | The wiki | 30 | 100 % | 100 % of 35 pages | 90 % | 13 % | 0 % | 0 % | 13 % | 0 % | 0 % | 0 % | 0 % | 0 % |
 | Conditions and calculation | 80 | 100 % | 100 % of 19 pages | 100 % | 60 % | 46 % | 46 % | 68 % | 61 % | 40 % | 42 % | 35 % | 0 % |
@@ -880,8 +880,8 @@ By the cases of the Ukrainian wiki:
 | Pages of | Wikis | Covered | MediaWiki, classic | Parsoid | mediawiki4s (this repository) | XOWA 4.6.15.2101 | wikitextprocessor 76598f8 | Bliki 05f830e | Sweble 4.1.0 | wikiparser-node 2.4.0 | wikiapi 1.20.0-55a7733 | mwlib 0.19.0 | wikitexthtml 1.3.1 | scatter-wikitext-expand 0.2.0 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Wikipedias | 15 | 74 % | 100 % | by design | 98 % (97 to 99 %) | 65 % (61 to 69 %) | 49 % (45 to 53 %) | 46 % (41 to 51 %) | 65 % (63 to 68 %) | 66 % (61 to 71 %) | 42 % (38 to 45 %) | 44 % (40 to 48 %) | 21 % (18 to 24 %) | 2 % (under 1 to 4 %) |
-| Wikisources | 7 | 65 % | 100 % | by design | 97 % (89 to 99 %) | 63 % (59 to 66 %) | 49 % (42 to 55 %) | 40 % (22 to 48 %) | 64 % (46 to 72 %) | 69 % (64 to 76 %) | 35 % (18 to 43 %) | 43 % (22 to 51 %) | 21 % (10 to 30 %) | 5 % (under 1 to 30 %) |
-| Wiktionaries | 7 | 53 % | 100 % | by design | 98 % (94 to over 99 %) | 66 % (57 to 70 %) | 49 % (43 to 59 %) | 46 % (32 to 57 %) | 66 % (58 to 71 %) | 70 % (55 to 75 %) | 40 % (25 to 53 %) | 49 % (38 to 60 %) | 25 % (18 to 36 %) | 2 % (under 1 to 7 %) |
+| Wikisources | 7 | 65 % | 100 % | by design | 97 % (89 to 99 %) | 63 % (59 to 66 %) | 49 % (42 to 55 %) | 40 % (22 to 48 %) | 64 % (46 to 72 %) | 69 % (64 to 76 %) | 35 % (18 to 42 %) | 43 % (22 to 51 %) | 21 % (10 to 30 %) | 5 % (under 1 to 30 %) |
+| Wiktionaries | 7 | 53 % | 100 % | by design | 98 % (94 to over 99 %) | 66 % (57 to 70 %) | 49 % (43 to 59 %) | 46 % (32 to 57 %) | 66 % (58 to 71 %) | 70 % (55 to 75 %) | 39 % (21 to 53 %) | 49 % (38 to 60 %) | 25 % (18 to 36 %) | 2 % (under 1 to 7 %) |
 | Wikivoyage | 1 | 71 % | 100 % | by design | 98 % | 64 % | 45 % | 39 % | 62 % | 63 % | 30 % | 36 % | 13 % | 3 % |
 
 By the cases of the English wiki there is no such table: the names with enough of its cases make as little as 1 % of all uses. The table by area has these cases.
@@ -941,7 +941,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `uc` | en | 10 | yes | partly 8/10 | yes | yes | yes | yes | yes | yes | yes | no, says so |
 | `ucfirst` | uk | 13 | yes | partly 11/13 | partly 10/13 | partly 10/13 | partly 10/13 | partly 10/13 | partly 10/13 | partly 10/13 | partly 10/13 | no, says so |
 | `ucfirst` | en | 10 | yes | partly 9/10 | partly 8/10 | partly 8/10 | partly 8/10 | partly 8/10 | partly 8/10 | partly 8/10 | partly 8/10 | no, says so |
-| `urlencode` | uk | 4 | yes | partly 2/4 | partly 3/4 | partly 2/4 | yes | yes | no (1/4 right, only 0 or nothing) | partly 2/4 | no (1/4 right, only 0 or nothing) | no, says so |
+| `urlencode` | uk | 4 | yes | partly 2/4 | partly 3/4 | partly 2/4 | yes | yes | no, says so (1/4 right, only 0 or nothing) | partly 2/4 | no (1/4 right, only 0 or nothing) | no, says so |
 | `lc` | uk | 17 | yes | partly 13/17 | partly 14/17 | partly 14/17 | partly 15/17 | partly 15/17 | partly 12/17 | partly 15/17 | partly 13/17 | no, says so |
 | `lc` | en | 10 | yes | partly 7/10 | yes | yes | yes | yes | yes | yes | yes | no, says so |
 | `!` | uk | 3 | yes | yes | yes | partly 2/3 | yes | yes | partly 2/3 | no, says so | no | no, says so |
@@ -961,7 +961,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `fullurle` | uk | 7 | yes | partly 3/7 | partly 4/7 | no | partly 4/6 | no | no, says so | no, says so | no | no, says so |
 | `interlanguagelink` | uk | 6 | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so |
 | `interwikilink` | uk | 5 | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so |
-| `localurl` | uk, en | 11 | yes | partly 5/11 | partly 4/11 | partly 1/11 | partly 8/10 | partly 1/11 | no | no | no, says so | no, says so |
+| `localurl` | uk, en | 11 | yes | partly 5/11 | partly 4/11 | partly 1/11 | partly 8/10 | partly 1/11 | no, says so | no | no, says so | no, says so |
 | `localurle` | uk | 7 | yes | partly 2/7 | no | no, says so | partly 4/6 | no | no, says so | partly 1/7 | no | no, says so |
 | `scriptpath` | uk | 4 | yes | no | no, says so | no | partly 3/4 | no, says so | no, says so | no, says so | no, says so | no, says so |
 | `server` | uk | 5 | yes | partly 2/5 | partly 1/5 | no | partly 3/4 | partly 3/4 | no, says so | partly 1/5 | no, says so | no, says so |
@@ -977,8 +977,8 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `fullpagename` | uk | 13 | partly 12/13 | partly 8/13 | partly 5/13 | partly 5/13 | partly 7/13 | partly 8/13 | partly 4/13 | partly 6/13 | partly 2/13 | no, says so |
 | `fullpagename` | en | 3 | yes | yes | partly 2/3 | partly 2/3 | yes | partly 2/3 | partly 2/3 | partly 2/3 | partly 1/3 | no, says so |
 | `fullpagenamee` | uk, en | 11 | partly 10/11 | partly 9/11 | partly 5/11 | partly 5/11 | partly 8/11 | partly 4/11 | partly 2/11 | partly 3/11 | no, says so | no, says so |
-| `namespace` | uk | 6 | yes | yes | partly 4/6 | partly 4/6 | partly 5/6 | yes | partly 5/6 | yes | no (1/6 right, only 0 or nothing) | no, says so |
-| `namespacee` | uk | 6 | yes | partly 3/6 | no, says so | partly 5/6 | partly 5/6 | yes | partly 5/6 | yes | no, says so | no, says so |
+| `namespace` | uk | 6 | yes | yes | partly 4/6 | partly 4/6 | partly 5/6 | yes | partly 4/6 | yes | no (1/6 right, only 0 or nothing) | no, says so |
+| `namespacee` | uk | 6 | yes | partly 3/6 | no, says so | partly 5/6 | partly 5/6 | yes | partly 4/6 | yes | no, says so | no, says so |
 | `namespacenumber` | uk | 6 | yes | yes | no (2/6 right, only 0 or nothing) | partly 5/6 | partly 5/6 | yes | partly 5/6 | no, says so | no, says so | no, says so |
 | `nse` | uk | 3 | yes | no (1/3 right, only 0 or nothing) | no | no, 1 failed | yes | yes | no, says so | no, says so | no, says so | no, says so |
 | `pagename` | uk | 17 | partly 16/17 | partly 12/17 | partly 7/17 | partly 9/17 | partly 11/17 | partly 12/17 | partly 7/17 | partly 8/17 | partly 5/17 | no, says so |
@@ -988,8 +988,8 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `rootpagenamee` | uk | 9 | partly 8/9 | partly 1/9 | partly 6/9 | no, says so | partly 6/9 | partly 6/9 | partly 5/9 | no, says so | no, says so | no, says so |
 | `subjectpagename` | uk, en | 11 | partly 10/11 | partly 7/11 | no, says so | partly 3/11 | partly 6/11 | partly 6/11 | partly 2/11 | no | no, says so | no, says so |
 | `subjectpagenamee` | uk | 9 | partly 8/9 | partly 7/9 | no, says so | partly 5/9 | partly 6/9 | partly 4/9 | partly 2/9 | no | no, says so | no, says so |
-| `subjectspace` | uk | 6 | yes | yes | no, says so | partly 5/6 | partly 5/6 | yes | partly 5/6 | partly 5/6 | no, says so | no, says so |
-| `subjectspacee` | uk | 6 | yes | partly 3/6 | no, says so | partly 5/6 | partly 5/6 | yes | partly 5/6 | partly 5/6 | no, says so | no, says so |
+| `subjectspace` | uk | 6 | yes | yes | no, says so | partly 5/6 | partly 5/6 | yes | partly 4/6 | partly 5/6 | no, says so | no, says so |
+| `subjectspacee` | uk | 6 | yes | partly 3/6 | no, says so | partly 5/6 | partly 5/6 | yes | partly 4/6 | partly 5/6 | no, says so | no, says so |
 | `subpagename` | uk, en | 13 | partly 12/13 | partly 9/13 | partly 5/13 | partly 5/13 | partly 8/13 | partly 8/13 | partly 4/13 | partly 5/13 | no | no, says so |
 | `subpagenamee` | uk | 10 | partly 9/10 | partly 8/10 | no, says so | partly 6/10 | partly 7/10 | partly 5/10 | partly 3/10 | partly 6/10 | no, says so | no, says so |
 | `talkpagename` | uk, en | 11 | partly 10/11 | partly 6/11 | partly 1/11 | partly 2/11 | partly 6/11 | partly 5/11 | partly 1/11 | partly 1/11 | no, says so | no, says so |
@@ -1029,17 +1029,17 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `pageid` | uk | 3 | no, says so | no (2/3 right, only 0 or nothing) | no, says so | no | no, says so | no (2/3 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
 | `pagesize` | uk | 3 | yes | yes | partly 1/3 | no | no, says so | no (2/3 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
 | `protectionexpiry` | uk | 4 | yes | no | no, says so | no | no, says so | no, says so | no, says so | no, says so | no, says so | no, says so |
-| `protectionlevel` | uk | 4 | yes | no (2/4 right, only 0 or nothing) | no (1/4 right, only 0 or nothing) | no | no (2/4 right, only 0 or nothing) | no, says so | no, says so (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so |
+| `protectionlevel` | uk | 4 | yes | no (2/4 right, only 0 or nothing) | no (1/4 right, only 0 or nothing) | no | no (2/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so | no, says so |
 | `revisionday` | uk | 4 | yes | partly 1/4 | no, says so | partly 1/4 | no, says so | no (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
-| `revisionday2` | uk | 4 | yes | partly 1/4 | no, says so | partly 1/4 | no, says so | no (2/4 right, only 0 or nothing) | no, says so (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so |
-| `revisionid` | uk | 4 | yes, only 0 or nothing | no | no | no | no, says so | yes, only 0 or nothing | no, says so (1/4 right, only 0 or nothing) | no, 4 failed | no, says so | no, says so |
-| `revisionmonth` | uk | 4 | yes | partly 1/4 | no, says so | partly 1/4 | no, says so | no (2/4 right, only 0 or nothing) | no, says so (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so |
+| `revisionday2` | uk | 4 | yes | partly 1/4 | no, says so | partly 1/4 | no, says so | no (2/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
+| `revisionid` | uk | 4 | yes, only 0 or nothing | no | no | no | no, says so | yes, only 0 or nothing | no, says so | no, 4 failed | no, says so | no, says so |
+| `revisionmonth` | uk | 4 | yes | partly 1/4 | no, says so | partly 1/4 | no, says so | no (2/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
 | `revisionmonth1` | uk | 4 | yes | partly 1/4 | no | partly 1/4 | no, says so | no (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
 | `revisionsize` | uk | 5 | yes, only 0 or nothing | no | no | no, says so | no, says so | yes, only 0 or nothing | no, says so | no, says so | no | no, says so |
-| `revisiontimestamp` | uk | 4 | yes | partly 1/4 | no, says so | no | no, says so | no (2/4 right, only 0 or nothing) | no, says so (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so |
-| `revisionuser` | uk | 4 | partly 3/4 | no (3/4 right, only 0 or nothing) | no | no (3/4 right, only 0 or nothing) | no, says so | no (3/4 right, only 0 or nothing) | no, says so (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so |
-| `revisionyear` | uk | 4 | yes | partly 1/4 | no, says so | partly 1/4 | no, says so | no (2/4 right, only 0 or nothing) | no, says so (1/4 right, only 0 or nothing) | no, says so | no, says so | no, says so |
-| `defaultsort` | uk | 17 | yes | partly 12/17 | partly 7/17 | no | partly 12/17 | partly 11/17 | partly 2/17 | partly 11/17 | no, says so | no, says so |
+| `revisiontimestamp` | uk | 4 | yes | partly 1/4 | no, says so | no | no, says so | no (2/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
+| `revisionuser` | uk | 4 | partly 3/4 | no (3/4 right, only 0 or nothing) | no | no (3/4 right, only 0 or nothing) | no, says so | no (3/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
+| `revisionyear` | uk | 4 | yes | partly 1/4 | no, says so | partly 1/4 | no, says so | no (2/4 right, only 0 or nothing) | no, says so | no, says so | no, says so | no, says so |
+| `defaultsort` | uk | 17 | yes | partly 12/17 | partly 7/17 | no | partly 12/17 | partly 11/17 | no, says so | partly 11/17 | no, says so | no, says so |
 | `displaytitle` | uk | 4 | yes | no (3/4 right, only 0 or nothing) | no (3/4 right, only 0 or nothing) | no | no (3/4 right, only 0 or nothing) | no (3/4 right, only 0 or nothing) | no, says so | no (3/4 right, only 0 or nothing) | no, says so | no, says so |
 
 ### Expansion: Other
@@ -1235,14 +1235,14 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 
 | Parser | Newest release | What it gives, by its own words | Why not | Looked at |
 | --- | --- | --- | --- | --- |
-| [wtf_wikipedia](https://www.npmjs.com/package/wtf_wikipedia) | 10.4.2, 2026-05-27 (JavaScript) | plain text, and the parts of a page as data; HTML by a plugin | nobody asked for it yet | 2026-12-31 |
-| [Pandoc](https://pandoc.org/MANUAL.html) | 3.15, 2026-12-17 (Haskell) | HTML, plain text and many other formats | it keeps a template as raw text; nobody asked for it yet | 2026-12-31 |
-| [scatter-wikitext](https://crates.io/crates/scatter-wikitext) | 0.2.0, 2026-12-17 (Rust) | HTML, links, categories and sections | found after the runs; its sister scatter-wikitext-expand, which puts templates in, was run | 2026-12-31 |
-| [react-wikitext](https://www.npmjs.com/package/react-wikitext) | 0.12.0, 2026-12-30 (JavaScript) | wikitext as components of React | found after the runs | 2026-12-31 |
-| [tree-sitter-wikitext](https://crates.io/crates/tree-sitter-wikitext) | 0.1.3, 2026-06-24 (C, Rust) | a grammar for editors of code | found after the runs | 2026-12-31 |
-| [wikitext-parser](https://crates.io/crates/wikitext-parser) | 0.3.3, 2023-08-05 (Rust) | a tree, in part | no release for three years | 2026-12-31 |
-| [parse_wiki_text](https://crates.io/crates/parse_wiki_text) | 0.1.5, 2019-02-12 (Rust) | a tree | no release for seven years | 2026-12-31 |
-| [smc.mw](https://pypi.org/project/smc.mw/) | 0.3, 2013-11-22 (Python) | a "MediaWiki-compatible parser" | no release for thirteen years | 2026-12-31 |
+| [wtf_wikipedia](https://www.npmjs.com/package/wtf_wikipedia) | 10.4.2, 2026-05-27 (JavaScript) | plain text, and the parts of a page as data; HTML by a plugin | not done yet | 2026-12-31 |
+| [Pandoc](https://pandoc.org/MANUAL.html) | 3.15, 2026-12-17 (Haskell) | HTML, plain text and many other formats | not done yet; it keeps a template as raw text | 2026-12-31 |
+| [scatter-wikitext](https://crates.io/crates/scatter-wikitext) | 0.2.0, 2026-12-17 (Rust) | HTML, links, categories and sections | not done yet; its sister scatter-wikitext-expand, which puts templates in, was run | 2026-12-31 |
+| [react-wikitext](https://www.npmjs.com/package/react-wikitext) | 0.12.0, 2026-12-30 (JavaScript) | wikitext as components of React | not done yet | 2026-12-31 |
+| [tree-sitter-wikitext](https://crates.io/crates/tree-sitter-wikitext) | 0.1.3, 2026-06-24 (C, Rust) | a grammar for editors of code | not done yet | 2026-12-31 |
+| [wikitext-parser](https://crates.io/crates/wikitext-parser) | 0.3.3, 2023-08-05 (Rust) | a tree, in part | not done yet: parsers with a release or a commit within two years came first, and of the older ones Bliki and XOWA, by a wish | 2026-12-31 |
+| [parse_wiki_text](https://crates.io/crates/parse_wiki_text) | 0.1.5, 2019-02-12 (Rust) | a tree | not done yet: parsers with a release or a commit within two years came first, and of the older ones Bliki and XOWA, by a wish | 2026-12-31 |
+| [smc.mw](https://pypi.org/project/smc.mw/) | 0.3, 2013-11-22 (Python) | a "MediaWiki-compatible parser" | not done yet: parsers with a release or a commit within two years came first, and of the older ones Bliki and XOWA, by a wish | 2026-12-31 |
 | [parsoid of npm](https://www.npmjs.com/package/parsoid) | 0.11.1, 2021-04-08 (JavaScript) | HTML, and wikitext from it | MediaWiki's own Parsoid, which is in PHP now, is asked | 2026-12-31 |
 
 ### Trees
@@ -1273,9 +1273,9 @@ What a parser finds in a page, and where: we asked for the calls, tags, links an
 | `<includeonly>` | 10 | 100 % | 90 % | 100 % | 90 % | 0 % | 100 % | 90 % | 0 % |
 | `<noinclude>` | 10 | 100 % | 80 % | 100 % | 80 % | 0 % | 100 % | 80 % | 0 % |
 | `<onlyinclude>` | 8 | 100 % | 100 % | 100 % | 75 % | 0 % | 100 % | 100 % | 0 % |
-| links to pages | 24 | 100 % | 92 % | 92 % | 92 % | 83 % | 100 % | 92 % | 62 % |
-| categories | 12 | 100 % | not told apart | not told apart | 100 % | 92 % | 100 % | not told apart | not told apart |
-| files | 13 | not told apart | not told apart | 100 % | 100 % | not told apart | 100 % | not told apart | not told apart |
+| links to pages | 24 | 100 % | 92 % | 92 % | 92 % | 88 % | 100 % | 92 % | 62 % |
+| categories | 12 | 100 % | not told apart | not told apart | 100 % | 92 % | 100 % | not told apart | 8 % |
+| files | 13 | not told apart | not told apart | 100 % | 100 % | 8 % | 100 % | not told apart | 8 % |
 | links to other languages | 12 | not told apart | not told apart | not told apart | not told apart | 83 % | not told apart | not told apart | not told apart |
 | the text comes back unchanged | 223 | 100 % | 100 % | over 99 % | 100 % | 0 % | 100 % | 100 % | 0 % |
 
@@ -1283,9 +1283,9 @@ The same by the sort of the text, all rows together:
 
 | Texts | How many | mediawiki4s | mwparserfromhell 0.7.3 | Sweble 4.1.0 | wikiapi 1.20.0-55a7733 | WikiOxide 0.1.1 | wikiparser-node 2.4.0 | wikitextparser 4.0.7 | wikrs 0.4.0 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| usual | 96 | 100 % | 99 % | 99 % | 100 % | 51 % | 100 % | 99 % | 19 % |
-| one in another | 61 | 98 % | 92 % | 91 % | 93 % | 42 % | 100 % | 98 % | 6 % |
-| broken or odd | 66 | 100 % | 78 % | 93 % | 84 % | 48 % | 100 % | 85 % | 13 % |
+| usual | 96 | 100 % | 99 % | 99 % | 100 % | 49 % | 100 % | 99 % | 17 % |
+| one in another | 61 | 98 % | 92 % | 91 % | 93 % | 39 % | 100 % | 98 % | 5 % |
+| broken or odd | 66 | 100 % | 78 % | 93 % | 84 % | 47 % | 100 % | 85 % | 14 % |
 
 Only asked for trees:
 
@@ -1340,8 +1340,8 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | a value | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 14 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 13 of 15 | 15 of 15 | – | 15 of 15 | 15 of 15 | – | 15 of 15 | 15 of 15 |
 | a change of a call | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | – | 15 of 15 | 15 of 15 | 15 of 15 | – | 15 of 15 | – | 14 of 15 | – | – | 15 of 15 | 15 of 15 |
 | all but the change as it was | 13 of 13 | 11 of 13 | 13 of 13 | 4 of 13 | 2 of 13 | – | 13 of 13 | 13 of 13 | 13 of 13 | – | 9 of 13 | – | 0 of 13 | – | – | 13 of 13 | 13 of 13 |
-| the cells of tables | – | 13 of 13 | 12 of 13 | 13 of 13 | 12 of 13 | 11 of 13 | 13 of 13 | 13 of 13 | 10 of 13 | 13 of 13 | 12 of 13 | – | – | – | 5 of 13 | 10 of 13 | 12 of 13 |
-| the items of lists | – | 13 of 13 | 12 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 12 of 13 | 13 of 13 | 13 of 13 | – | – | – | 2 of 13 | 1 of 13 | 13 of 13 |
+| the cells of tables | – | 13 of 13 | 12 of 13 | 13 of 13 | 12 of 13 | 11 of 13 | 13 of 13 | 13 of 13 | 12 of 13 | 13 of 13 | 12 of 13 | – | – | – | 5 of 13 | 10 of 13 | 12 of 13 |
+| the items of lists | – | 13 of 13 | 12 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | – | – | – | 2 of 13 | 1 of 13 | 13 of 13 |
 
 <details>
 <summary>Each of these pages</summary>
@@ -1408,7 +1408,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | `run-stays-13` | yes | yes | yes | no | no | – | yes | yes | yes | – | no | – | no | – | – | yes | yes |
 | `run-tables-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | yes | yes | yes |
 | `run-tables-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | yes | yes | yes |
-| `run-tables-3` | – | yes | yes | yes | yes | yes | yes | yes | no | yes | yes | – | – | – | no | no | yes |
+| `run-tables-3` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
 | `run-tables-4` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | yes | yes | yes |
 | `run-tables-5` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | yes | yes |
 | `run-tables-6` | – | yes | yes | yes | yes | no | yes | yes | no | yes | yes | – | – | – | no | yes | yes |
@@ -1417,7 +1417,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | `run-tables-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | yes | yes | yes |
 | `run-tables-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | yes | yes |
 | `run-tables-11` | – | yes | yes | yes | no | no | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
-| `run-tables-12` | – | yes | no | yes | yes | yes | yes | yes | no | yes | yes | – | – | – | no | yes | yes |
+| `run-tables-12` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | yes | yes |
 | `run-tables-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | yes | yes |
 | `run-lists-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | yes | no | yes |
 | `run-lists-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
@@ -1429,7 +1429,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | `run-lists-8` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
 | `run-lists-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
 | `run-lists-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
-| `run-lists-11` | – | yes | no | yes | yes | yes | yes | yes | no | yes | yes | – | – | – | no | yes | yes |
+| `run-lists-11` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | yes | yes |
 | `run-lists-12` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
 | `run-lists-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | – | no | no | yes |
 

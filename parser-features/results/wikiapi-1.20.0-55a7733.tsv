@@ -1,15 +1,15 @@
-# wiki 0ddf6b2e, adapter f8a749b5
+# wiki 0ddf6b2e, adapter 95cc8631
 id	case	state	lacks
 names/call-=-1	81dc9411	same	
 names/call-=-2	7f4f11fc	same	
 names/call-=-3	54b2000c	same	
 names/call-=-4	2c5a36b0	other	
 names/call-articlepath-1	86a9c781	other	yes
-names/call-articlepath-2	7c21febf	other	
+names/call-articlepath-2	7c21febf	other	yes
 names/call-articlepath-3	8e0389e2	other	yes
 names/call-articlepath-4	9c0e5b31	other	yes
 names/call-basepagename-1	21275863	same	
-names/call-basepagename-2	1bd38bfb	other	
+names/call-basepagename-2	1bd38bfb	other	yes
 names/call-basepagename-3	e6e11bf5	same	
 names/call-basepagename-4	90cef917	same	
 names/call-basepagename-5	908652d9	other	
@@ -18,7 +18,7 @@ names/call-basepagename-7	126a11a2	other
 names/call-basepagename-8	056a2865	other	
 names/call-basepagename-9	fec28aaf	other	
 names/call-basepagenamee-1	aa5ad4fc	same	
-names/call-basepagenamee-2	0d9ed25b	other	
+names/call-basepagenamee-2	0d9ed25b	other	yes
 names/call-basepagenamee-3	737005ba	same	
 names/call-basepagenamee-4	93d29cef	same	
 names/call-basepagenamee-5	8aa0dbaa	other	
@@ -56,77 +56,77 @@ names/call-categorytree-1	ea66cdae	other	yes
 names/call-categorytree-2	cbfc3ea0	other	
 names/call-categorytree-3	4b7d33e6	other	yes
 names/call-contentlanguage-1	3848b527	other	yes
-names/call-contentlanguage-2	74aa9330	other	
+names/call-contentlanguage-2	74aa9330	other	yes
 names/call-contentlanguage-3	1a07cab9	other	yes
 names/call-contentlanguage-4	e3eff35e	same	yes
 names/call-contentmodel-1	779f2ea2	other	yes
 names/call-contentmodel-2	4ff2fdc7	other	yes
 names/call-contentmodel-3	a7b978fa	other	yes
 names/call-currentday-1	6b50e391	same	
-names/call-currentday-2	9e829215	other	
-names/call-currentday-3	d35a85ff	other	
+names/call-currentday-2	9e829215	other	yes
+names/call-currentday-3	d35a85ff	other	yes
 names/call-currentday-4	514c9018	other	
 names/call-currentday2-1	a38f8828	same	
-names/call-currentday2-2	afa9b4dd	other	
-names/call-currentday2-3	cfb137cb	other	
+names/call-currentday2-2	afa9b4dd	other	yes
+names/call-currentday2-3	cfb137cb	other	yes
 names/call-currentday2-4	5488c553	other	
 names/call-currentdayname-1	4b1728c7	other	
-names/call-currentdayname-2	ff89a8ef	other	
-names/call-currentdayname-3	da12491d	other	
+names/call-currentdayname-2	ff89a8ef	other	yes
+names/call-currentdayname-3	da12491d	other	yes
 names/call-currentdayname-4	e10f906d	other	
 names/call-currentdow-1	d29b9295	same	
-names/call-currentdow-2	5711e363	other	
-names/call-currentdow-3	b6a01415	other	
+names/call-currentdow-2	5711e363	other	yes
+names/call-currentdow-3	b6a01415	other	yes
 names/call-currentdow-4	f40ecc17	other	
 names/call-currenthour-1	1bb608a0	same	
-names/call-currenthour-2	9b3713dd	other	
-names/call-currenthour-3	2f63bb73	other	
+names/call-currenthour-2	9b3713dd	other	yes
+names/call-currenthour-3	2f63bb73	other	yes
 names/call-currenthour-4	def8350d	other	
 names/call-currentmonth-1	e2cd4ef6	other	yes
-names/call-currentmonth-2	76093ee7	other	
+names/call-currentmonth-2	76093ee7	other	yes
 names/call-currentmonth-3	d6dff28d	other	yes
 names/call-currentmonth-4	f4813b26	same	yes
 names/call-currentmonth1-1	104e911c	same	
-names/call-currentmonth1-2	95c58ffc	other	
-names/call-currentmonth1-3	6fd75a9c	other	
+names/call-currentmonth1-2	95c58ffc	other	yes
+names/call-currentmonth1-3	6fd75a9c	other	yes
 names/call-currentmonth1-4	9f893dbc	other	
 names/call-currentmonthabbrev-1	cc1d4c19	other	yes
-names/call-currentmonthabbrev-2	91e0007c	other	
+names/call-currentmonthabbrev-2	91e0007c	other	yes
 names/call-currentmonthabbrev-3	78c0ac51	other	yes
 names/call-currentmonthabbrev-4	df0566d8	same	yes
 names/call-currentmonthname-1	37654b2a	other	yes
-names/call-currentmonthname-2	38d345bb	other	
+names/call-currentmonthname-2	38d345bb	other	yes
 names/call-currentmonthname-3	9d319f47	other	yes
 names/call-currentmonthname-4	cc1f391b	same	yes
 names/call-currentmonthnamegen-1	2aa00615	other	yes
-names/call-currentmonthnamegen-2	a24c1f1c	other	
+names/call-currentmonthnamegen-2	a24c1f1c	other	yes
 names/call-currentmonthnamegen-3	c32ec237	other	yes
 names/call-currentmonthnamegen-4	4098b33c	same	yes
 names/call-currenttime-1	3017c524	same	
-names/call-currenttime-2	57bb60e3	other	
-names/call-currenttime-3	98bf5640	other	
+names/call-currenttime-2	57bb60e3	other	yes
+names/call-currenttime-3	98bf5640	other	yes
 names/call-currenttime-4	7d26f7c0	other	
 names/call-currenttimestamp-1	2b08e4ff	same	
-names/call-currenttimestamp-2	190462f3	other	
-names/call-currenttimestamp-3	b2384966	other	
+names/call-currenttimestamp-2	190462f3	other	yes
+names/call-currenttimestamp-3	b2384966	other	yes
 names/call-currenttimestamp-4	59bef5ed	other	
 names/call-currentversion-1	4c177a90	other	yes
-names/call-currentversion-2	b4e30237	other	
+names/call-currentversion-2	b4e30237	other	yes
 names/call-currentversion-3	8a8fc51a	other	yes
 names/call-currentversion-4	289e2575	same	yes
 names/call-currentweek-1	9b0817ad	same	
-names/call-currentweek-2	561b50ed	other	
-names/call-currentweek-3	c2303357	other	
+names/call-currentweek-2	561b50ed	other	yes
+names/call-currentweek-3	c2303357	other	yes
 names/call-currentweek-4	98d3d96a	other	
 names/call-currentyear-1	fe06cbab	same	
-names/call-currentyear-2	fb1a03cb	other	
-names/call-currentyear-3	5b6ebb5e	other	
+names/call-currentyear-2	fb1a03cb	other	yes
+names/call-currentyear-3	5b6ebb5e	other	yes
 names/call-currentyear-4	10d0f9df	other	
 names/call-dir-1	9d1ea05a	other	yes
 names/call-dir-2	aac25d74	other	yes
 names/call-dir-3	dda9161a	other	yes
 names/call-directionmark-1	2e222166	other	yes
-names/call-directionmark-2	8cc87204	other	
+names/call-directionmark-2	8cc87204	other	yes
 names/call-directionmark-3	f2aa1006	other	yes
 names/call-directionmark-4	6254daa7	same	yes
 names/call-directionmark-5	5bec338d	same	yes
@@ -145,7 +145,7 @@ names/call-formatdate-2	57cefd9b	other
 names/call-formatdate-3	3685d20b	other	
 names/call-formatdate-4	8cd7ad93	same	
 names/call-fullpagename-1	feb7384f	same	
-names/call-fullpagename-2	fb8ff847	other	
+names/call-fullpagename-2	fb8ff847	other	yes
 names/call-fullpagename-3	028909fc	other	
 names/call-fullpagename-4	3b1d7b53	other	
 names/call-fullpagename-5	478ad041	other	
@@ -154,7 +154,7 @@ names/call-fullpagename-7	ac0d1049	other
 names/call-fullpagename-8	ff73114e	other	
 names/call-fullpagename-9	9b09d866	other	
 names/call-fullpagenamee-1	06233f3a	same	
-names/call-fullpagenamee-2	7c77d90c	other	
+names/call-fullpagenamee-2	7c77d90c	other	yes
 names/call-fullpagenamee-3	c0a4adc8	other	
 names/call-fullpagenamee-4	b5873c1f	other	
 names/call-fullpagenamee-5	08c1208d	other	
@@ -163,14 +163,14 @@ names/call-fullpagenamee-7	aa899f6d	other
 names/call-fullpagenamee-8	954b44be	other	
 names/call-fullpagenamee-9	c8352d93	other	
 names/call-fullurl-1	353f5d83	other	
-names/call-fullurl-2	a3d84d65	other	
+names/call-fullurl-2	a3d84d65	other	yes
 names/call-fullurl-3	03639be8	other	
 names/call-fullurl-4	e39f7adf	other	
 names/call-fullurl-5	5072580d	other	
 names/call-fullurl-6	9ac8cf51	same	
 names/call-fullurl-7	4209610d	other	
 names/call-fullurle-1	fc3f008e	other	yes
-names/call-fullurle-2	981b80e1	other	
+names/call-fullurle-2	981b80e1	other	yes
 names/call-fullurle-3	ec50dee0	same	yes
 names/call-fullurle-4	10bf3563	other	yes
 names/call-fullurle-5	8fd05b57	other	yes
@@ -202,86 +202,86 @@ names/call-language-2	6d51731d	other
 names/call-language-3	572752f9	same	
 names/call-language-4	0655b027	other	yes
 names/call-lcfirst-1	305dd8b7	same	
-names/call-lcfirst-2	c1eaa9c6	other	
+names/call-lcfirst-2	c1eaa9c6	other	yes
 names/call-lcfirst-3	091c09ac	same	
 names/call-localday-1	d926047f	other	yes
-names/call-localday-2	0e1bc3fa	other	
+names/call-localday-2	0e1bc3fa	other	yes
 names/call-localday-3	2c567762	other	yes
 names/call-localday-4	eb1a3ee2	same	yes
 names/call-localday2-1	5296126e	other	yes
-names/call-localday2-2	1897c2b5	other	
+names/call-localday2-2	1897c2b5	other	yes
 names/call-localday2-3	5163b57a	other	yes
 names/call-localday2-4	07bc4414	same	yes
 names/call-localdayname-1	e608aa2b	other	yes
-names/call-localdayname-2	e1811465	other	
+names/call-localdayname-2	e1811465	other	yes
 names/call-localdayname-3	78ebe079	other	yes
 names/call-localdayname-4	9f8993cf	same	yes
 names/call-localdow-1	00028b9f	other	yes
-names/call-localdow-2	87c846f4	other	
+names/call-localdow-2	87c846f4	other	yes
 names/call-localdow-3	af363650	other	yes
 names/call-localdow-4	bf262e52	same	yes
 names/call-localhour-1	d8a11384	other	yes
-names/call-localhour-2	9d5c06c2	other	
+names/call-localhour-2	9d5c06c2	other	yes
 names/call-localhour-3	3c13ce12	other	yes
 names/call-localhour-4	43e746bc	same	yes
 names/call-localmonth-1	48d82729	other	yes
-names/call-localmonth-2	1a90a331	other	
+names/call-localmonth-2	1a90a331	other	yes
 names/call-localmonth-3	c0e84e4a	other	yes
 names/call-localmonth-4	9c739452	same	yes
 names/call-localmonth1-1	c30e3b1e	other	yes
-names/call-localmonth1-2	19657388	other	
+names/call-localmonth1-2	19657388	other	yes
 names/call-localmonth1-3	1278c6f1	other	yes
 names/call-localmonth1-4	1f737d46	same	yes
 names/call-localmonthabbrev-1	f2f64718	other	yes
-names/call-localmonthabbrev-2	5df969ef	other	
+names/call-localmonthabbrev-2	5df969ef	other	yes
 names/call-localmonthabbrev-3	3d09f948	other	yes
 names/call-localmonthabbrev-4	c7f20fb3	same	yes
 names/call-localmonthname-1	4dc67322	other	yes
-names/call-localmonthname-2	5d9698cd	other	
+names/call-localmonthname-2	5d9698cd	other	yes
 names/call-localmonthname-3	d1a50d57	other	yes
 names/call-localmonthname-4	d6c4290e	same	yes
 names/call-localmonthnamegen-1	70c83a34	other	yes
-names/call-localmonthnamegen-2	b66f6839	other	
+names/call-localmonthnamegen-2	b66f6839	other	yes
 names/call-localmonthnamegen-3	20ce345c	other	yes
 names/call-localmonthnamegen-4	204b8160	same	yes
 names/call-localtime-1	41ae2eab	other	yes
-names/call-localtime-2	88e401f1	other	
+names/call-localtime-2	88e401f1	other	yes
 names/call-localtime-3	d565f415	other	yes
 names/call-localtime-4	9ffd772d	same	yes
 names/call-localtimestamp-1	d6add036	other	yes
-names/call-localtimestamp-2	609e706a	other	
+names/call-localtimestamp-2	609e706a	other	yes
 names/call-localtimestamp-3	afb816dd	other	yes
 names/call-localtimestamp-4	c34daf1b	same	yes
 names/call-localurl-1	50b23a70	other	
-names/call-localurl-2	bdbc6294	other	
+names/call-localurl-2	bdbc6294	other	yes
 names/call-localurl-3	272006cc	other	
 names/call-localurl-4	9e382802	other	
 names/call-localurl-5	eec437a6	other	
 names/call-localurl-6	0691ae52	other	
 names/call-localurl-7	1c0575e5	other	
 names/call-localurle-1	4f09a5d7	other	yes
-names/call-localurle-2	3d09f2fb	other	
+names/call-localurle-2	3d09f2fb	other	yes
 names/call-localurle-3	a32ff54f	same	yes
 names/call-localurle-4	3c295ed5	other	yes
 names/call-localurle-5	47b1f29d	other	yes
 names/call-localurle-6	e0620da9	other	yes
 names/call-localurle-7	4a639712	other	yes
 names/call-localweek-1	467546e1	other	yes
-names/call-localweek-2	fd342371	other	
+names/call-localweek-2	fd342371	other	yes
 names/call-localweek-3	25c0fa8d	other	yes
 names/call-localweek-4	247b5a14	same	yes
 names/call-localyear-1	2dad1d31	other	yes
-names/call-localyear-2	7d40451e	other	
+names/call-localyear-2	7d40451e	other	yes
 names/call-localyear-3	ff833e28	other	yes
 names/call-localyear-4	44626af2	same	yes
 names/call-namespace-1	500a9c2a	same	
-names/call-namespace-2	fb2bcfc7	same	
+names/call-namespace-2	fb2bcfc7	same	yes
 names/call-namespace-3	813937b0	same	
 names/call-namespace-4	1931c1db	same	
 names/call-namespace-5	58b4b98e	other	
 names/call-namespace-6	79462d30	same	
 names/call-namespacee-1	682b62f8	same	
-names/call-namespacee-2	0d5dcd12	same	
+names/call-namespacee-2	0d5dcd12	same	yes
 names/call-namespacee-3	788d4ac5	same	
 names/call-namespacee-4	63933c76	same	
 names/call-namespacee-5	68f5f383	other	
@@ -293,38 +293,38 @@ names/call-namespacenumber-4	91d10ea4	same
 names/call-namespacenumber-5	97da4bc0	other	
 names/call-namespacenumber-6	45576eb7	same	
 names/call-nse-1	01357bba	other	yes
-names/call-nse-2	802cb5d6	other	
+names/call-nse-2	802cb5d6	other	yes
 names/call-nse-3	13ec5d15	other	yes
 names/call-numberingroup-1	8fa87d38	other	yes
 names/call-numberingroup-2	f9ee6998	other	yes
 names/call-numberingroup-3	cb49e36d	other	yes
 names/call-numberofactiveusers-1	748c156c	other	yes
-names/call-numberofactiveusers-2	822d7f4e	other	
+names/call-numberofactiveusers-2	822d7f4e	other	yes
 names/call-numberofactiveusers-3	a0cc747e	other	yes
 names/call-numberofadmins-1	af4591e1	other	yes
-names/call-numberofadmins-2	10f7022d	other	
+names/call-numberofadmins-2	10f7022d	other	yes
 names/call-numberofadmins-3	79e4ec1d	other	yes
 names/call-numberofarticles-1	34f35071	other	yes
-names/call-numberofarticles-2	3fd07a1a	other	
+names/call-numberofarticles-2	3fd07a1a	other	yes
 names/call-numberofarticles-3	ddee55bd	other	yes
 names/call-numberofedits-1	17480b27	other	yes
-names/call-numberofedits-2	ed2bdf8b	other	
+names/call-numberofedits-2	ed2bdf8b	other	yes
 names/call-numberofedits-3	1b4d6386	other	yes
 names/call-numberoffiles-1	34e9f2f3	other	yes
-names/call-numberoffiles-2	e993deb6	other	
+names/call-numberoffiles-2	e993deb6	other	yes
 names/call-numberoffiles-3	2ac52962	other	yes
 names/call-numberofpages-1	d67e84f4	other	yes
-names/call-numberofpages-2	85862835	other	
+names/call-numberofpages-2	85862835	other	yes
 names/call-numberofpages-3	22658fa1	other	yes
 names/call-numberofusers-1	13fc6622	other	yes
-names/call-numberofusers-2	ebb92af3	other	
+names/call-numberofusers-2	ebb92af3	other	yes
 names/call-numberofusers-3	96de3966	other	yes
 names/call-padleft-1	f74ec407	same	
 names/call-padleft-2	9b7fd629	same	
-names/call-padleft-3	d9206318	other	
+names/call-padleft-3	d9206318	other	yes
 names/call-padleft-4	446d9cd8	same	
 names/call-pageid-1	5ed967ab	other	yes
-names/call-pageid-2	3ad14a14	other	
+names/call-pageid-2	3ad14a14	other	yes
 names/call-pageid-3	07d9ba39	other	yes
 names/call-pagelanguage-1	99681d7d	other	yes
 names/call-pagelanguage-2	e6aa58f7	other	yes
@@ -333,7 +333,7 @@ names/call-pagelanguage-4	0245c27c	same	yes
 names/call-pagelanguage-5	498eecc7	same	yes
 names/call-pagelanguage-6	e612dd1e	other	yes
 names/call-pagename-1	bee48cff	same	
-names/call-pagename-2	49bcfe0e	other	
+names/call-pagename-2	49bcfe0e	other	yes
 names/call-pagename-3	6445eea1	other	
 names/call-pagename-4	2f4394f0	other	
 names/call-pagename-5	b102db3c	other	
@@ -342,7 +342,7 @@ names/call-pagename-7	fd33a2d3	other
 names/call-pagename-8	c20286d2	other	
 names/call-pagename-9	29554649	other	
 names/call-pagenamee-1	7005c283	same	
-names/call-pagenamee-2	396eca40	other	
+names/call-pagenamee-2	396eca40	other	yes
 names/call-pagenamee-3	7bfb6d0f	other	
 names/call-pagenamee-4	db5fcb82	other	
 names/call-pagenamee-5	b7597e3e	other	
@@ -361,26 +361,26 @@ names/call-protectionexpiry-2	d8d75e45	other	yes
 names/call-protectionexpiry-3	7800b46e	other	yes
 names/call-protectionexpiry-4	65904f38	other	yes
 names/call-protectionlevel-1	f0e9ca81	other	yes
-names/call-protectionlevel-2	f8405836	same	
+names/call-protectionlevel-2	f8405836	same	yes
 names/call-protectionlevel-3	005ef650	other	yes
 names/call-protectionlevel-4	89b65642	other	yes
 names/call-revisionday-1	88fe0a62	other	yes
-names/call-revisionday-2	1a896586	other	
+names/call-revisionday-2	1a896586	other	yes
 names/call-revisionday-3	9b21a164	other	yes
 names/call-revisionday-4	33b4d4a9	other	yes
 names/call-revisionday2-1	ac4cbaed	other	yes
-names/call-revisionday2-2	0f4103ae	same	
+names/call-revisionday2-2	0f4103ae	same	yes
 names/call-revisionday2-3	273d1e3e	other	yes
 names/call-revisionday2-4	7a33113e	other	yes
 names/call-revisionid-1	e797554d	other	yes
-names/call-revisionid-2	38339847	same	
+names/call-revisionid-2	38339847	same	yes
 names/call-revisionid-3	a588ee46	other	yes
 names/call-revisionmonth-1	861c295f	other	yes
-names/call-revisionmonth-2	51814b76	same	
+names/call-revisionmonth-2	51814b76	same	yes
 names/call-revisionmonth-3	f36e3024	other	yes
 names/call-revisionmonth-4	9487b456	other	yes
 names/call-revisionmonth1-1	f6db4831	other	yes
-names/call-revisionmonth1-2	11ff00c1	other	
+names/call-revisionmonth1-2	11ff00c1	other	yes
 names/call-revisionmonth1-3	72718e94	other	yes
 names/call-revisionmonth1-4	6f30b5d9	other	yes
 names/call-revisionsize-1	52f11a05	other	yes
@@ -389,15 +389,15 @@ names/call-revisionsize-3	de8d9fe6	other	yes
 names/call-revisionsize-4	281037a1	same	yes
 names/call-revisionsize-5	d85d78b4	same	yes
 names/call-revisiontimestamp-1	83825a26	other	yes
-names/call-revisiontimestamp-2	a250af11	same	
+names/call-revisiontimestamp-2	a250af11	same	yes
 names/call-revisiontimestamp-3	5834791e	other	yes
 names/call-revisiontimestamp-4	a5879bf2	other	yes
 names/call-revisionuser-1	9245bef6	other	yes
-names/call-revisionuser-2	2e7c4b94	same	
+names/call-revisionuser-2	2e7c4b94	same	yes
 names/call-revisionuser-3	b7606dc1	other	yes
 names/call-revisionuser-4	5399d29a	other	yes
 names/call-revisionyear-1	ac6be247	other	yes
-names/call-revisionyear-2	653cdb9b	same	
+names/call-revisionyear-2	653cdb9b	same	yes
 names/call-revisionyear-3	98079e7a	other	yes
 names/call-revisionyear-4	6e99b671	other	yes
 names/call-rootpagename-1	e29b5dfb	other	
@@ -413,7 +413,7 @@ names/call-rootpagenamee-7	e95080b8	other
 names/call-rootpagenamee-8	ae7470fa	other	
 names/call-rootpagenamee-9	f6b32ebd	other	
 names/call-scriptpath-1	d3eeb9f1	other	yes
-names/call-scriptpath-2	5d0b1b28	other	
+names/call-scriptpath-2	5d0b1b28	other	yes
 names/call-scriptpath-3	22a036db	other	yes
 names/call-scriptpath-4	23e795ba	other	yes
 names/call-server-1	df3769fd	other	yes
@@ -422,11 +422,11 @@ names/call-server-3	302b8ff3	other	yes
 names/call-server-4	d72a26b3	other	yes
 names/call-server-5	3f12e334	same	yes
 names/call-servername-1	a7cb3961	other	yes
-names/call-servername-2	38d9f135	other	
+names/call-servername-2	38d9f135	other	yes
 names/call-servername-3	aad95a8c	other	yes
 names/call-servername-4	1cf57c52	other	yes
 names/call-sitename-1	bee5fdd5	other	yes
-names/call-sitename-2	a3086783	other	
+names/call-sitename-2	a3086783	other	yes
 names/call-sitename-3	869d9d07	other	yes
 names/call-sitename-4	45d0cf75	same	yes
 names/call-special-1	a615a9be	other	
@@ -436,11 +436,11 @@ names/call-speciale-1	82cc4dcd	other
 names/call-speciale-2	5aa5f2cc	other	
 names/call-speciale-3	63d30bec	other	
 names/call-stylepath-1	c5809c21	other	yes
-names/call-stylepath-2	d0af8f94	other	
+names/call-stylepath-2	d0af8f94	other	yes
 names/call-stylepath-3	aae7350b	other	yes
 names/call-stylepath-4	6fd04541	other	yes
 names/call-subjectpagename-1	43b3df23	same	
-names/call-subjectpagename-2	c5d30e58	other	
+names/call-subjectpagename-2	c5d30e58	other	yes
 names/call-subjectpagename-3	afd5ddb3	other	
 names/call-subjectpagename-4	576bcd7e	other	
 names/call-subjectpagename-5	965896eb	other	
@@ -449,7 +449,7 @@ names/call-subjectpagename-7	784e2636	other
 names/call-subjectpagename-8	c6c51213	other	
 names/call-subjectpagename-9	0eb4f550	other	
 names/call-subjectpagenamee-1	88f336f5	same	
-names/call-subjectpagenamee-2	4b283599	other	
+names/call-subjectpagenamee-2	4b283599	other	yes
 names/call-subjectpagenamee-3	18d5b56b	other	
 names/call-subjectpagenamee-4	df8d73ca	other	
 names/call-subjectpagenamee-5	e8d4337d	other	
@@ -458,19 +458,19 @@ names/call-subjectpagenamee-7	c0901b5e	other
 names/call-subjectpagenamee-8	b8ba91b2	other	
 names/call-subjectpagenamee-9	852c6f57	other	
 names/call-subjectspace-1	78e856c3	same	
-names/call-subjectspace-2	dbb3c9cc	same	
+names/call-subjectspace-2	dbb3c9cc	same	yes
 names/call-subjectspace-3	1b0d2a68	same	
 names/call-subjectspace-4	5466b95d	same	
 names/call-subjectspace-5	77d2fa04	other	
 names/call-subjectspace-6	7b8f0efc	same	
 names/call-subjectspacee-1	d6387fb7	same	
-names/call-subjectspacee-2	dbeb501f	same	
+names/call-subjectspacee-2	dbeb501f	same	yes
 names/call-subjectspacee-3	b0b8870d	same	
 names/call-subjectspacee-4	648fa560	same	
 names/call-subjectspacee-5	1ed9aa11	other	
 names/call-subjectspacee-6	0d22afe9	same	
 names/call-subpagename-1	60959016	same	
-names/call-subpagename-2	d969e580	other	
+names/call-subpagename-2	d969e580	other	yes
 names/call-subpagename-3	fab752fb	other	
 names/call-subpagename-4	2458f1ff	other	
 names/call-subpagename-5	eb5e2a59	other	
@@ -479,7 +479,7 @@ names/call-subpagename-7	5e4f7797	other
 names/call-subpagename-8	572ddad8	other	
 names/call-subpagename-9	a2c712de	other	
 names/call-subpagenamee-1	bcb52897	same	
-names/call-subpagenamee-2	14474174	other	
+names/call-subpagenamee-2	14474174	other	yes
 names/call-subpagenamee-3	6b3bf922	other	
 names/call-subpagenamee-4	4af6dd3b	other	
 names/call-subpagenamee-5	459780fe	other	
@@ -488,7 +488,7 @@ names/call-subpagenamee-7	d6075bb4	other
 names/call-subpagenamee-8	da48ce33	other	
 names/call-subpagenamee-9	cbaf754c	other	
 names/call-talkpagename-1	93f93d4e	same	
-names/call-talkpagename-2	f22018df	other	
+names/call-talkpagename-2	f22018df	other	yes
 names/call-talkpagename-3	ba7a17b4	other	
 names/call-talkpagename-4	ba25375a	other	
 names/call-talkpagename-5	1bf31e12	other	
@@ -497,7 +497,7 @@ names/call-talkpagename-7	5d2f679e	other
 names/call-talkpagename-8	1d2fd54b	other	
 names/call-talkpagename-9	93e456c0	other	
 names/call-talkpagenamee-1	d6d80209	same	
-names/call-talkpagenamee-2	8ef2fbbc	other	
+names/call-talkpagenamee-2	8ef2fbbc	other	yes
 names/call-talkpagenamee-3	40aa3b78	other	
 names/call-talkpagenamee-4	94f59604	other	
 names/call-talkpagenamee-5	0611c92f	other	
@@ -506,13 +506,13 @@ names/call-talkpagenamee-7	790ccab3	other
 names/call-talkpagenamee-8	74abe235	other	
 names/call-talkpagenamee-9	1c017554	other	
 names/call-talkspace-1	08ede005	same	
-names/call-talkspace-2	ea9aa2e7	other	
+names/call-talkspace-2	ea9aa2e7	other	yes
 names/call-talkspace-3	cf01016b	same	
 names/call-talkspace-4	e34c5020	same	
 names/call-talkspace-5	377245a8	other	
 names/call-talkspace-6	a62e97eb	other	yes
 names/call-talkspacee-1	038cd896	same	
-names/call-talkspacee-2	0063a747	other	
+names/call-talkspacee-2	0063a747	other	yes
 names/call-talkspacee-3	69ad2e89	same	
 names/call-talkspacee-4	3d789039	same	
 names/call-talkspacee-5	10227e82	other	
@@ -529,11 +529,11 @@ names/call-uc-1	104b7763	same
 names/call-uc-2	49a7e145	other	yes
 names/call-uc-3	b89b26f6	same	
 names/call-ucfirst-1	df95ea98	same	
-names/call-ucfirst-2	ef7a9f79	other	
+names/call-ucfirst-2	ef7a9f79	other	yes
 names/call-ucfirst-3	29549cad	same	
 names/call-urlencode-1	f3387533	other	
 names/call-urlencode-2	45824ba4	other	
-names/call-urlencode-3	dd03a6d4	other	
+names/call-urlencode-3	dd03a6d4	other	yes
 names/call-urlencode-4	1087eca1	same	
 names/call-userlanguage-1	8395d99a	other	yes
 names/call-userlanguage-2	3e74a81d	other	yes
@@ -964,7 +964,7 @@ expansions/formatnum-129	b9ee44b7	same
 expansions/formatnum-130	ae02b8ac	other	yes
 expansions/formatnum-131	0169938e	other	
 expansions/formatnum-132	5ff5fd1f	other	yes
-expansions/formatnum-133	3578abfd	other	
+expansions/formatnum-133	3578abfd	other	yes
 expansions/formatnum-138	9f8632b2	other	
 expansions/formatnum-139	4b9c523e	other	
 expansions/formatnum-140	4ea2d6b3	other	
@@ -1257,7 +1257,7 @@ expansions/random-20261227-121	c5873ad5	same
 expansions/random-20261227-128	b9504116	other	
 expansions/random-20261227-134	4fa474f8	same	
 expansions/random-20261227-139	8e858999	same	
-expansions/random-20261227-140	7e26c20e	same	
+expansions/random-20261227-140	7e26c20e	same	yes
 expansions/random-20261227-142	22bc61e9	same	
 expansions/random-20261227-146	565fe80c	other	
 expansions/random-20261227-153	96868e55	same	
@@ -1281,12 +1281,12 @@ expansions/random-20261227-278	cb02d3bd	other
 expansions/random-20261227-289	f23fa5f8	same	
 expansions/random-20261227-293	878034ac	other	
 expansions/random-20261227-297	9d2e9494	other	
-expansions/random-20261227-301	913c22b9	other	
+expansions/random-20261227-301	913c22b9	other	yes
 expansions/random-20261227-319	0b0796ca	other	yes
 expansions/random-20261227-324	872aaffb	other	
 expansions/random-20261227-338	3df68662	same	
 expansions/random-20261227-341	c3fad8ab	same	yes
-expansions/random-20261227-354	cf8059db	other	
+expansions/random-20261227-354	cf8059db	other	yes
 expansions/random-20261227-374	c9af085e	other	
 expansions/random-20261227-383	a7850246	other	yes
 expansions/random-20261227-390	9d184b86	same	
@@ -1295,7 +1295,7 @@ expansions/random-20261227-410	21774a5a	other	yes
 expansions/random-20261227-411	56d3bf72	same	
 expansions/random-20261227-424	d1229fa6	other	
 expansions/random-20261227-438	2f689839	same	
-expansions/random-20261227-443	22f1b188	other	
+expansions/random-20261227-443	22f1b188	other	yes
 expansions/random-20261227-445	5fc7ab8e	same	
 expansions/random-20261227-453	6b347626	other	
 expansions/random-20261227-464	c40a7e36	other	
@@ -1304,7 +1304,7 @@ expansions/random-20261227-483	16c17552	other	yes
 expansions/random-20261227-507	100a8f28	same	
 expansions/random-20261227-509	ee424e92	same	
 expansions/random-20261227-511	d88c48e9	other	
-expansions/random-20261227-519	eca6819f	same	
+expansions/random-20261227-519	eca6819f	same	yes
 expansions/random-20261227-535	429f8402	other	yes
 expansions/random-20261227-539	47fb43d6	same	
 expansions/random-20261227-540	3b9dc70f	same	
@@ -1314,7 +1314,7 @@ expansions/random-20261227-568	86637495	other
 expansions/random-20261227-599	8baecd25	other	
 expansions/random-20261227-611	1abc07aa	same	
 expansions/random-20261227-617	805e92be	same	
-expansions/random-20261227-619	a82636ea	other	
+expansions/random-20261227-619	a82636ea	other	yes
 expansions/random-20261227-620	b27d4ba4	same	
 expansions/random-20261227-624	32555b28	other	
 expansions/random-20261227-626	bd0edd8d	same	

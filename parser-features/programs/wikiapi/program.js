@@ -93,29 +93,58 @@ const expanded = async ({text, title, pages}) => {
 	return parse(String(await parser.expand_transclusion(text, options)));
 };
 
+/** The name of a tag that is written in HTML. */
+const tagOf = token => token.type === 'tag' ? token.tag.toLowerCase() : undefined;
+
+/** What stands between the two ends of a tag. */
+const inner = token => {
+	const parts = token[1];
+	return Array.isArray(parts) && [undefined, 'plain', 'tag_inner'].includes(parts.type)
+		? parts : [parts];
+};
+
+/** The outermost tokens of a kind in a token, without those in tokens to stop at. */
+const within = (token, isWanted, isEnd = () => false) => token.filter(Array.isArray).flatMap(
+	part => isWanted(part) ? [part] : isEnd(part) ? [] : within(part, isWanted, isEnd));
+
 /** The words of some parts of a page, without the tables or lists in them. */
-const wordsOf = (parts, kind) => parser.wikitext_to_plain_text(
-	parts.filter(part => part.type !== kind).map(String).join('')).trim();
+const wordsOf = (parts, isOut) => parser.wikitext_to_plain_text(
+	parts.filter(part => !isOut(part)).map(String).join('')).trim();
+
+const isTable = token => token.type === 'table' || tagOf(token) === 'table';
+
+/** The rows of a table: its caption is a token of another kind. */
+const rowsOf = table => {
+	if (table.type === 'table') {
+		return table.filter(row => row.type === 'table_row').map(row =>
+			row.filter(cell => cell.type === 'table_cell').map(cell => wordsOf(cell,
+				part => isTable(part) || part.type === 'table_attributes')));
+	}
+	return within(table, token => tagOf(token) === 'tr', isTable).map(row =>
+		within(row, token => ['td', 'th'].includes(tagOf(token)), isTable)
+			.map(cell => wordsOf(inner(cell), isTable)));
+};
 
 const tables = async asked => {
-	const found = [];
-	(await expanded(asked)).each('table', table => {
-		found.push(parser.table_to_array(table, {cell_processor: cell => wordsOf(cell, 'table')}));
-	});
-	return found;
+	const walk = token => within(token, isTable).flatMap(table => [rowsOf(table), ...walk(table)]);
+	return walk(await expanded(asked));
 };
 
 const KINDS = {'*': () => 'ul', '#': () => 'ol', d: item => item.is_term ? 'dt' : 'dd'};
 
+const isList = token => token.type === 'list' || ['ul', 'ol'].includes(tagOf(token));
+
+/** The items of a list with their kinds and parts. */
+const itemsOf = list => list.type === 'list'
+	? list.map(item => [KINDS[list.list_type](item), item, item])
+	: within(list, token => tagOf(token) === 'li', isList)
+		.map(item => [tagOf(list), item, inner(item)]);
+
 const lists = async asked => {
-	const walk = (token, level) => token.filter(Array.isArray).flatMap(part => {
-		if (part.type !== 'list') {
-			return walk(part, level);
-		}
-		return part.flatMap(item => [
-			[KINDS[part.list_type](item), level + 1, wordsOf(item, 'list')], ...walk(item, level + 1),
-		]);
-	});
+	const walk = (token, level) => within(token, isList).flatMap(list =>
+		itemsOf(list).flatMap(([kind, item, parts]) => [
+			[kind, level + 1, wordsOf(parts, isList)], ...walk(item, level + 1),
+		]));
 	return walk(await expanded(asked), 0);
 };
 

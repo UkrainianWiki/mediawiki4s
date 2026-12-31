@@ -17,12 +17,15 @@ const write = process.stdout.write.bind(process.stdout);
 process.stdout.write = process.stderr.write.bind(process.stderr);
 const say = value => write(`${JSON.stringify(value)}\n`);
 
-/** The names of the wiki's functions and variables by their words, as they stand in a call. */
+/** A word as it stands in a call: the title of a page has blanks where a word may have `_`. */
+const wordOf = text => text.replace(/^#|:$/gu, '').replaceAll('_', ' ').trim().toLowerCase();
+
+/** The names of the wiki's functions and variables by their words. */
 const wordsOf = ({magicwords, functionhooks, variables}) => {
 	const used = new Set([...functionhooks, ...variables]), words = new Map();
 	for (const {name, aliases} of magicwords.filter(one => used.has(one.name))) {
 		for (const alias of aliases) {
-			words.set(alias.replace(/^#|:$/gu, '').toLowerCase(), name);
+			words.set(wordOf(alias), name);
 		}
 	}
 	return words;
@@ -134,7 +137,7 @@ class Adapter {
 		const page = await this.parser.expand_transclusion(asked.text, options);
 		const lacks = new Set();
 		const lack = name => {
-			const own = this.words.get(name.replace(/^#/u, '').split(':')[0].trim().toLowerCase());
+			const own = this.words.get(wordOf(name.split(':')[0]));
 			if (own) {
 				lacks.add(own);
 			}

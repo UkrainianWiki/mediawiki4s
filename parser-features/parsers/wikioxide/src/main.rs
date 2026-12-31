@@ -17,7 +17,7 @@ const VERSION: &str = "0.1.1";
 const INLINE: &[&str] = &["ref", "poem"];
 /// What the parser does not tell, or tells without its place: see ../parser.json.
 const LACKS: &[&str] =
-    &["parameter", "tag", "comment", "includeonly", "noinclude", "onlyinclude", "file"];
+    &["parameter", "tag", "comment", "includeonly", "noinclude", "onlyinclude"];
 const MONTHS: [&str; 12] = [
     "january", "february", "march", "april", "may", "june", "july", "august", "september",
     "october", "november", "december",

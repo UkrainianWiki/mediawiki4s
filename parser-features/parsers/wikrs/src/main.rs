@@ -7,10 +7,11 @@ use std::io::{stdin, stdout, BufRead, Write};
 use wikrs::ast::Node;
 
 const VERSION: &str = "0.4.0";
-/// All but links and headings: its tree does not have the others.
+/// What its tree does not have, or, of links to other languages, has as any other link. It leaves
+/// files and categories out, which is an answer.
 const LACKS: &[&str] = &[
-    "template", "parameter", "tag", "comment", "includeonly", "noinclude", "onlyinclude", "file",
-    "category", "language",
+    "template", "parameter", "tag", "comment", "includeonly", "noinclude", "onlyinclude",
+    "language",
 ];
 
 /// The links to pages and the headings, of which it tells no places. A link to an address on the
