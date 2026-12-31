@@ -228,11 +228,11 @@ class FactsSpec extends AnyFlatSpec with Matchers with OptionValues:
     val page = title("Автор:Приклад")
     val twice = Vector(
       found("Q101"),
-      Found(id("Q101"), Vector(Source.WikisourceAuthor(page, 1956)), None, Some(page))
+      Found(id("Q101"), Vector(Source.WikisourceAuthor(page, Some(1956))), None, Some(page))
     )
     val result = read(Views(), twice)(people("Q101")(entity("Q101")))
     result.people.map(_.sources) shouldBe
-      Vector(Vector(Source.DiedCategory(1956), Source.WikisourceAuthor(page, 1956)))
+      Vector(Vector(Source.DiedCategory(1956), Source.WikisourceAuthor(page, Some(1956))))
   }
 
   it should "join an item with the one that redirects to it" in {

@@ -78,7 +78,8 @@ object Term:
           .fold(Basis.Death(died))(Basis.Rehabilitation(_))
         val free = from(basis) + Offset
         val status = if free == year then Status.Listed else Status.OtherYear(free)
-        val inLife = rehabilitated.filter(_ <= died).map(Note.RehabilitatedInLife(_))
+        // One in the death year may have come after the death: the sources cannot tell.
+        val inLife = rehabilitated.filter(_ < died).map(Note.RehabilitatedInLife(_))
         Verdict(Some(free), Some(basis), status, occupations ++ inLife)
       case Left(_) =>
         val reasons = Vector(death, rehabilitation).flatMap(_.left.toSeq.flatten)
@@ -111,10 +112,16 @@ object Term:
       died: Option[Int],
       year: Int
   ): Either[Vector[Reason], Option[Int]] =
+    val counted = year - Offset
     val decided = decisions.collect { case Decision.Rehabilitated(_, year, _) => year }
-    val wikisource = person.sources.collect { case Source.WikisourceAuthor(_, year) => year }
+    val fields = person.sources.collect { case Source.WikisourceAuthor(_, year) => year }
+    val wikisource = fields.flatten
+    // A hint matters when it comes after the death and may free the works this year: in the
+    // counted year, or any year for one whom the death would list.
     val hints = person.sources
       .collect { case Source.WikipediaHint(_, year) => year }
+      .filter(hint => died.forall(hint > _))
+      .filter(hint => hint == counted || died.forall(_ == counted))
       .distinct
       .sorted
     val sourced =
@@ -122,10 +129,11 @@ object Term:
       else if wikisource.nonEmpty then wikisource
       else if included then hints
       else Vector.empty
-    // Posthumously rehabilitated in no known year: it matters only to a row the death would list.
+    // Rehabilitated in no known year, after the death (the category) or at an unknown time
+    // (uk.wikisource's field without a year): it matters only to a row the death would list.
     def unknown =
-      !included && person.sources.contains(Source.PosthumouslyRehabilitated) &&
-        died.contains(year - Offset)
+      !included && died.contains(counted) &&
+        (person.sources.contains(Source.PosthumouslyRehabilitated) || fields.contains(None))
     sourced.distinct.sorted match
       case Vector(only)               => Right(Some(only))
       case Vector() if hints.nonEmpty => Left(hints.map(Reason.RehabilitationUnsourced(_)))

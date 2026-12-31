@@ -66,8 +66,10 @@ enum Source:
   /** uk.wikipedia's `Категорія:Посмертно реабілітовані`. */
   case PosthumouslyRehabilitated
 
-  /** The author template of a page of uk.wikisource. */
-  case WikisourceAuthor(page: PageTitle, rehabilitated: Int)
+  /** The field `реабілітація` of the author template of a page of uk.wikisource: its first year,
+    * `None` where it writes no year.
+    */
+  case WikisourceAuthor(page: PageTitle, rehabilitated: Option[Int])
 
   /** A pattern over the text of an article: a hint, never a source of the year. */
   case WikipediaHint(article: PageTitle, year: Int)

@@ -149,7 +149,7 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
       Vector(
         Found(
           item(101),
-          Vector(Source.WikisourceAuthor(PageTitle(first), Year)),
+          Vector(Source.WikisourceAuthor(PageTitle(first), Some(Year))),
           None,
           Some(PageTitle(first))
         )
@@ -184,6 +184,26 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "read the field of author pages whatever year it gives" in {
+    val later = "Автор:Приклад Перший"
+    val undated = "Автор:Приклад Другий"
+    val empty = "Автор:Приклад Третій"
+    val gone = "Автор:Приклад Четвертий"
+    val titles = Vector(later, undated, empty, gone)
+    val fields = run(
+      textsOf(titles*)(
+        (1, 102, later, "{{автор|реабілітація=1958 <!-- 1956? -->}}"),
+        (2, 102, undated, "{{автор|реабілітація=так}}"),
+        (3, 102, empty, "{{автор|реабілітація= }}\nРеабілітація 1956."),
+        (4, 102, gone, "")
+      )(using Set(gone)),
+      codec,
+      markupWords
+    )(WikiCandidates.authorFields(_, titles.map(PageTitle(_))))
+
+    fields shouldBe Map(PageTitle(later) -> Vector(Some(1958)), PageTitle(undated) -> Vector(None))
+  }
+
   it should "ask for nothing more when the search finds nothing" in {
     val found = run(searched(total = 0)())(WikiCandidates.rehabilitated(_, Year))
     found shouldBe Candidates(Vector.empty, Vector.empty)
@@ -197,7 +217,7 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
       run(searched(total = 2)(hit))(WikiCandidates.rehabilitated(_, Year))
   }
 
-  it should "mark every member as posthumously rehabilitated and hint the year" in {
+  it should "mark every member as posthumously rehabilitated and hint each year" in {
     val titles = Vector("Приклад Перший", "Приклад Другий", "Приклад Третій")
     val found = run(
       listed("Category:Посмертно реабілітовані")(
@@ -213,7 +233,7 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
         (2, 0, titles(1), "Q102"),
         (3, 0, titles(2), "")
       )
-    )(WikiCandidates.hinted(_, Year))
+    )(WikiCandidates.hinted)
 
     def article(n: Int) = PageTitle(titles(n))
     found shouldBe Candidates(
@@ -224,7 +244,12 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
           Some(article(0)),
           None
         ),
-        Found(item(102), Vector(Source.PosthumouslyRehabilitated), Some(article(1)), None)
+        Found(
+          item(102),
+          Vector(Source.PosthumouslyRehabilitated, Source.WikipediaHint(article(1), 1989)),
+          Some(article(1)),
+          None
+        )
       ),
       Vector(article(2))
     )
@@ -245,7 +270,7 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
       texts(rest),
       items(first),
       items(rest)
-    )(WikiCandidates.hinted(_, Year))
+    )(WikiCandidates.hinted)
 
     found.found should have size 51
   }

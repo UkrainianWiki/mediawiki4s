@@ -77,7 +77,7 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     sitelinks = 5,
     occupations = Vector(Writer),
     sources = Vector(
-      Source.WikisourceAuthor(PageTitle("Автор:Приклад Третій"), 1956),
+      Source.WikisourceAuthor(PageTitle("Автор:Приклад Третій"), Some(1956)),
       Source.PosthumouslyRehabilitated
     )
   )

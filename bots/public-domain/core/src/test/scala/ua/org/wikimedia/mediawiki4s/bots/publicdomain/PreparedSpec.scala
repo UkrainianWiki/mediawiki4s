@@ -43,7 +43,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers with EitherValues:
     sources = Vector(
       Source.DiedCategory(1956),
       Source.PosthumouslyRehabilitated,
-      Source.WikisourceAuthor(Author, 1956),
+      Source.WikisourceAuthor(Author, Some(1956)),
       Source.WikipediaHint(Article, 1956),
       Source.Decided
     )

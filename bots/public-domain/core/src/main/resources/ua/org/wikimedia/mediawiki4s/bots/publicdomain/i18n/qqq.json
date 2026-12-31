@@ -43,7 +43,7 @@
 	"publicdomain-reason-death-dates-disagree": "A review reason. $1 lists the years.",
 	"publicdomain-reason-rehabilitation-unsourced": "A review reason. $1 is the year the article's text gives.",
 	"publicdomain-reason-rehabilitations-disagree": "A review reason. $1 lists the years.",
-	"publicdomain-reason-rehabilitated-after-death-unknown": "A review reason.",
+	"publicdomain-reason-rehabilitated-after-death-unknown": "A review reason: a source says that the author was rehabilitated, after death or at a time it does not give, and none gives the year.",
 	"publicdomain-reason-no-item": "A review reason of a page that has no Wikidata item.",
 	"publicdomain-reason-unconfirmed": "A review reason of a uk.wikisource page that the search found but whose author template does not give the year.",
 	"publicdomain-reason-not-read": "A review reason of an item that could not be read.",

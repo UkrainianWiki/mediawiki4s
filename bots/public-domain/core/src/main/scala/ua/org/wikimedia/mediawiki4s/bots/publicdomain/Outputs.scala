@@ -290,7 +290,7 @@ object Outputs:
     case Source.DiedCategory(year)           => m(Label.SourceDiedCategory, year.toString)
     case Source.PosthumouslyRehabilitated    => m(Label.SourcePosthumouslyRehabilitated)
     case Source.WikisourceAuthor(page, year) =>
-      m(Label.SourceWikisource, w.text(page.value), year.toString)
+      m(Label.SourceWikisource, w.text(page.value), year.fold(Unknown)(_.toString))
     case Source.WikipediaHint(article, year) =>
       m(Label.SourceHint, w.text(article.value), year.toString)
     case Source.Decided => m(Label.SourceDecided)

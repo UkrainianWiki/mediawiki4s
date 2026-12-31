@@ -26,6 +26,7 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
   private val Died = "Приклад Перший"
   private val Author = "Автор:Приклад Другий"
   private val Doubtful = "Автор:Приклад Непевний"
+  private val DiedAuthor = "Автор:Приклад Перший"
   private val Hinted = "Приклад Третій"
   private val NoItem = "Приклад Без Елемента"
   private val Request = "Commons:Deletion requests/A"
@@ -84,7 +85,7 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
     members("Category:Померли 1956", "0")(0 -> Died, 0 -> NoItem),
     itemsOf(0)(Died -> "Q101", NoItem -> ""),
     members("Category:Посмертно реабілітовані", "0")(0 -> Hinted, 0 -> NoItem),
-    texts(0)(Hinted -> Some("Реабілітований 1956 року."), NoItem -> Some("Текст.")),
+    texts(0)(Hinted -> Some("Реабілітований 1956 року (вдруге 1958)."), NoItem -> Some("Текст.")),
     itemsOf(0)(Hinted -> "Q103", NoItem -> "")
   )
 
@@ -127,12 +128,17 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
       "meta" -> "siteinfo",
       "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords|doubleunderscores"
     )(json(""""query":{"extensiontags":["<ref>"]}""")),
-    itemsOf(102)(Author -> "Q102")
+    itemsOf(102)(Author -> "Q102"),
+    // After Wikidata: the page of one who died in 1956, which the search did not name.
+    texts(102)(DiedAuthor -> Some("{{автор|реабілітація=1958}}"))
   )
 
-  private def entity(id: String, name: String): String =
+  private def entity(id: String, name: String, sitelinks: String = "{}"): String =
     s""""$id":{"type":"item","id":"$id","labels":{"uk":{"language":"uk","value":"$name"}},
-       |"descriptions":{},"aliases":{},"claims":{},"sitelinks":{}}""".stripMargin
+       |"descriptions":{},"aliases":{},"claims":{},"sitelinks":$sitelinks}""".stripMargin
+
+  private val DiedSitelinks =
+    s"""{"ukwikisource":{"site":"ukwikisource","title":"$DiedAuthor","badges":[]}}"""
 
   private val Wikidata = Vector(
     Step.api(
@@ -143,7 +149,7 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
     )(
       Reply.json(
         Vector(
-          entity("Q101", "Приклад Перший"),
+          entity("Q101", "Приклад Перший", DiedSitelinks),
           entity("Q102", "Приклад Другий"),
           entity("Q103", "Приклад Третій"),
           entity("Q104", "Приклад Четвертий"),
@@ -193,15 +199,28 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
     prepared.year shouldBe Year
     prepared.made shouldBe Made
     prepared.people.map(p => (p.item, p.sources, p.views)) shouldBe Vector(
-      (item(101), Vector(Source.DiedCategory(1956)), 5L),
-      (item(102), Vector(Source.WikisourceAuthor(PageTitle(Author), 1956)), 0L),
+      (
+        item(101),
+        Vector(
+          Source.DiedCategory(1956),
+          Source.WikisourceAuthor(PageTitle(DiedAuthor), Some(1958))
+        ),
+        5L
+      ),
+      (item(102), Vector(Source.WikisourceAuthor(PageTitle(Author), Some(1956))), 0L),
       (
         item(103),
-        Vector(Source.PosthumouslyRehabilitated, Source.WikipediaHint(PageTitle(Hinted), 1956)),
+        Vector(
+          Source.PosthumouslyRehabilitated,
+          Source.WikipediaHint(PageTitle(Hinted), 1956),
+          Source.WikipediaHint(PageTitle(Hinted), 1958)
+        ),
         5L
       ),
       (item(104), Vector(Source.Decided), 0L)
     )
+    // Died in 1956, rehabilitated in 1958 by uk.wikisource only: not in the list of 2027.
+    Term.verdict(prepared.people.head, Vector.empty, Year).status shouldBe Status.OtherYear(2029)
     prepared.withoutItem shouldBe Vector(PageTitle(NoItem))
     prepared.unconfirmed shouldBe Vector(PageTitle(Doubtful))
     prepared.missing shouldBe Vector(item(105))
@@ -216,6 +235,7 @@ class PrepareSpec extends AnyFlatSpec with Matchers:
       "uk.wikipedia, posthumously rehabilitated: 1 items, 1 pages without an item",
       "decisions, include: 2 items",
       "Wikidata: 4 people, 1 items missing",
+      "uk.wikisource, author pages: 1 read, 1 with the field",
       "Commons: 2 leads, 1 requests unread"
     )
   }

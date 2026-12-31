@@ -47,7 +47,7 @@ class TermSpec extends AnyFlatSpec with Matchers:
     )
 
   private def wikisource(year: Int): Source =
-    Source.WikisourceAuthor(PageTitle("Автор:Приклад"), year)
+    Source.WikisourceAuthor(PageTitle("Автор:Приклад"), Some(year))
 
   private def hint(year: Int): Source = Source.WikipediaHint(PageTitle("Приклад"), year)
 
@@ -158,6 +158,64 @@ class TermSpec extends AnyFlatSpec with Matchers:
   it should "pass over a decision on another item" in {
     verdict(author(Vector(died(1956))), Decision.Exclude(Other, "not an author")).status shouldBe
       Status.Listed
+  }
+
+  it should "give no note for a rehabilitation in the year of the death" in {
+    verdict(author(Vector(died(1956)), Vector(wikisource(1956)))) shouldBe
+      Verdict(Some(2027), Some(Basis.Death(1956)), Status.Listed, Vector.empty)
+  }
+
+  it should "leave out one who died in 1956 and whom uk.wikisource rehabilitates later" in {
+    val later =
+      verdict(author(Vector(died(1956)), Vector(Source.DiedCategory(1956), wikisource(1958))))
+    later shouldBe
+      Verdict(Some(2029), Some(Basis.Rehabilitation(1958)), Status.OtherYear(2029), Vector.empty)
+  }
+
+  it should "hold one who died in 1956 whose uk.wikisource field writes no year" in {
+    val undated = Source.WikisourceAuthor(PageTitle("Автор:Приклад"), None)
+    verdict(author(Vector(died(1956)), Vector(undated))).status shouldBe
+      review(Reason.RehabilitatedAfterDeathUnknown)
+    verdict(author(Vector(died(1937)), Vector(undated))).status shouldBe Status.OtherYear(2008)
+  }
+
+  it should "hold one who died in 1956 for a hint of a later rehabilitation" in {
+    val person =
+      author(Vector(died(1956)), Vector(Source.PosthumouslyRehabilitated, hint(1956), hint(1958)))
+    verdict(person).status shouldBe review(Reason.RehabilitationUnsourced(1958))
+    val included = verdict(person, Decision.Include(Id, Link))
+    included.status shouldBe Status.OtherYear(2029)
+  }
+
+  it should "pass over a hint that does not touch the list's year" in {
+    val person =
+      author(Vector(died(1937)), Vector(Source.PosthumouslyRehabilitated, hint(1937), hint(1989)))
+    verdict(person).status shouldBe Status.OtherYear(2008)
+    val hinted = author(Vector(died(1937)), Vector(hint(1937), hint(1956)))
+    verdict(hinted, Decision.Include(Id, Link)).basis shouldBe Some(Basis.Rehabilitation(1956))
+  }
+
+  it should "take the category's year where the item's date is vague" in {
+    val person = author(Vector(died(1950, TimePrecision.Decade)), Vector(Source.DiedCategory(1956)))
+    verdict(person) shouldBe
+      Verdict(Some(2027), Some(Basis.Death(1956)), Status.Listed, Vector.empty)
+  }
+
+  it should "count a uk.wikisource rehabilitation after a decided death" in {
+    val person = author(Vector(died(1935)), Vector(Source.DiedCategory(1937), wikisource(1956)))
+    verdict(person, Decision.Died(Id, 1937, Link)) shouldBe
+      Verdict(Some(2027), Some(Basis.Rehabilitation(1956)), Status.Listed, Vector.empty)
+    verdict(person).status shouldBe review(Reason.DeathDatesDisagree(Vector(1935, 1937)))
+  }
+
+  it should "exclude a row for review and one it is also told to include" in {
+    val excluded = Verdict(None, None, Status.Excluded("not an author"), Vector.empty)
+    verdict(author(Vector.empty), Decision.Exclude(Id, "not an author")) shouldBe excluded
+    verdict(
+      author(Vector(died(1956))),
+      Decision.Include(Id, Link),
+      Decision.Exclude(Id, "not an author")
+    ) shouldBe excluded
   }
 
   it should "note films without leaving the row out" in {

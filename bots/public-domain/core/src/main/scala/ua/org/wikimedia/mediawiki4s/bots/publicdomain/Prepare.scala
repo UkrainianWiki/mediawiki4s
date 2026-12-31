@@ -5,6 +5,7 @@ import java.time.Instant
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.pageviews.PageviewsApi
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** What `prepare` reads: the live services, or a spec's scripted ones. The wikis are uk.wikipedia,
   * uk.wikisource, Wikidata and Commons.
@@ -41,7 +42,7 @@ object Prepare:
       s"uk.wikisource, rehabilitated in $counted: ${tally(rehabilitated)}, " +
         s"${rehabilitated.unconfirmed.size} unconfirmed"
     )
-    val hinted = WikiCandidates.hinted(wikis.wikipedia, counted)
+    val hinted = WikiCandidates.hinted(wikis.wikipedia)
     tell(s"uk.wikipedia, posthumously rehabilitated: ${tally(hinted)}")
     val included = decisions.collect { case Decision.Include(item, _) =>
       Found(item, Vector(Source.Decided), None, None)
@@ -50,8 +51,9 @@ object Prepare:
 
     val read = Vector(died, rehabilitated, hinted)
     val found = read.flatMap(_.found) ++ included
-    val people = Facts.people(wikis.wikidata, wikis.views, found, year)
-    tell(s"Wikidata: ${people.people.size} people, ${people.missing.size} items missing")
+    val facts = Facts.people(wikis.wikidata, wikis.views, found, year)
+    tell(s"Wikidata: ${facts.people.size} people, ${facts.missing.size} items missing")
+    val people = facts.copy(people = withAuthorFields(wikis, facts.people, tell))
     val leads = CommonsLeads.leads(wikis.commons, year, people.people)
     tell(s"Commons: ${leads.leads.size} leads, ${leads.unread.size} requests unread")
 
@@ -65,6 +67,29 @@ object Prepare:
       leads = leads.leads,
       unread = leads.unread
     )
+
+  /** `people` with the field `реабілітація` of their uk.wikisource pages, whatever year it gives,
+    * so that a rehabilitation after a death in the counted year is not missed; the pages that the
+    * search has read already are not read again.
+    */
+  private def withAuthorFields(
+      wikis: Wikis,
+      people: Vector[Person],
+      tell: String => Unit
+  ): Vector[Person] =
+    def readAlready(person: Person, page: PageTitle) = person.sources.exists {
+      case Source.WikisourceAuthor(read, _) => read == page
+      case _                                => false
+    }
+    val pages = people.flatMap(person => person.wikisource.filterNot(readAlready(person, _)))
+    val fields = WikiCandidates.authorFields(wikis.wikisource, pages.distinct)
+    tell(s"uk.wikisource, author pages: ${pages.distinct.size} read, ${fields.size} with the field")
+    people.map { person =>
+      val stated = person.wikisource.toVector.flatMap { page =>
+        fields.getOrElse(page, Vector.empty).map(Source.WikisourceAuthor(page, _))
+      }
+      person.copy(sources = (person.sources ++ stated).distinct)
+    }
 
   private def tally(candidates: Candidates): String =
     s"${candidates.found.size} items, ${candidates.withoutItem.size} pages without an item"
