@@ -1,6 +1,6 @@
 # The whole Wikidata dump with an index
 
-Status: design, awaits approval.
+Status: approved 2026-12-31; [the plan](../plans/2026-12-31-wikidata-dump-index.md).
 
 ## Why
 
@@ -51,7 +51,7 @@ A block of 4 MB is unpacked in 3.4 ms by [zstd-jni](https://github.com/luben/zst
 | --- | --- | ---: |
 | blocks | where each frame begins | 14 MB |
 | items | for each number the block that has it, or none | 0.6 GB |
-| titles, one file a wiki | the hash of each title and its item, sorted | 12 bytes a page: 23 MB for the Ukrainian Wikipedia, all wikis at once |
+| titles, one file a wiki | the hash of each title and its item, sorted | 12 bytes a page: 23 MB for the Ukrainian Wikipedia, some 1.6 GB for all wikis (1.1 pages an item) |
 | labels | the hash of each property's label in each language | a few MB |
 | merged | what each merged item leads to, when Wikidata's tables were given | 40 MB |
 
@@ -79,7 +79,7 @@ dump.of("trwiki"): EntitySource        // any wiki that the dump names
 ## What it needs
 
 - **Time:** some 40 minutes on 6 threads, estimated from 120 MB/s a thread at level 9.
-- **Room:** 110 GB. The disk has 20 GB free beside the bzip2 dump (105 GB) and the present copy (98 GB). So the bzip2 dump would have to go first; its text is in the present copy, checked by its checksum, and it can be downloaded again. The present copy could go once the new one is checked. Each is the owner's to decide.
+- **Room:** 112 GB. The disk has 20 GB free beside the bzip2 dump (105 GB) and the present copy (98 GB). So the bzip2 dump would have to go first; its text is in the present copy, checked by its checksum, and it can be downloaded again. The present copy could go once the new one is checked. Each is the owner's to decide.
 
 ## How it is checked
 
