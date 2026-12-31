@@ -1,5 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.bots.oversight.run.{
+  ConsoleOperator,
+  ExitCode,
+  Options,
+  Run,
+  RunResult,
+  RunSpec
+}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.site.{WikiSiteReader, WikiSiteWriter}
 import java.nio.file.Path
 
 import java.nio.charset.StandardCharsets.UTF_8
