@@ -21,6 +21,9 @@ final class LiveQuestions:
   import LiveQuestions.*
 
   val uk: WikiAnswers = WikiAnswers(Wiki("uk.wikipedia.org"))
+
+  /** The wiki of the projects. */
+  val en: WikiAnswers = WikiAnswers(Wiki("en.wikipedia.org"))
   val commons: WikiAnswers = WikiAnswers(Wiki("commons.wikimedia.org"))
 
   /** The pages that came into [[PageCategory]] last, the newest page first. */
@@ -87,6 +90,9 @@ object LiveQuestions:
 
   /** The list of a page's sources, on over a million pages. */
   val CommonTemplate: Title = Title(Namespace.Template, TitleText("Reflist"))
+
+  /** A project of the English Wikipedia with some ten thousand pages. */
+  val Project: String = "Chess"
 
   /** `items`, of which there have to be `least`: a category or a template can get another name. */
   def enough[A <: Iterable[?]](question: String, least: Int)(items: A): A =

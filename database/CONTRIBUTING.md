@@ -6,11 +6,13 @@
 made from Wikimedia's own definitions. Nothing of the library is generated from them. The folder
 `snapshots/replicas/` holds:
 
-- `sources.tsv`, kept by hand: the three files below, each with its repository, commit, path and
+- `sources.tsv`, kept by hand: the four files below, each with its repository, commit, path and
   licence;
 - `maintain-views.yaml`: the views that hide something;
 - `tables-catalog.yaml`: which tables are public whole;
-- `tables-generated.sql`: MediaWiki's own tables.
+- `tables-generated.sql`: MediaWiki's own tables;
+- `pageassessments-tables.sql`: those of its extension PageAssessments, which `setup.sh` leaves out of
+  Commons' database, since Commons has no such extension.
 
 A maintainer refreshes them by hand, never from a workflow:
 

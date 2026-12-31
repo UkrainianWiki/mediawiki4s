@@ -407,3 +407,24 @@ class LookupsContainerSpec extends AnyFlatSpec with Matchers with NeedsReplicaCo
       commons.uploads(absent.map(FileName(_)) ++ names).keySet shouldBe
         Set(FileName("Приклад.jpg"), FileName("One second.oga"))
       uk.uploads(names) shouldBe Map.empty
+
+  "a project's pages" should "come from every namespace, each with its item" taggedAs Container in:
+    val found = uk.pagesOfProject("Приклади").toVector.map(one => one.page.id.value -> one).toMap
+
+    found.view.mapValues(one => (one.quality, one.importance, one.item)).toMap shouldBe Map(
+      101L -> (Some("B"), Some("High"), Some("Q101")),
+      102L -> (Some("Stub"), Some(""), None),
+      103L -> (Some("NA"), Some("NA"), None),
+      104L -> (None, Some("Top"), Some("Q104"))
+    )
+    found(103).page.title.ns shouldBe Namespace.Talk
+    found(104).page shouldBe quoted
+
+  they should "be found by the project's whole name alone" taggedAs Container in:
+    uk.pagesOfProject("Example & Co/One's").toVector.map(_.quality) shouldBe Vector(Some("FA"))
+    for name <- Vector("приклади", "Example & Co", "%", "Порожній", "Missing", "") do
+      withClue(name)(uk.pagesOfProject(name).toVector shouldBe Vector.empty)
+
+  they should "fail on a wiki without PageAssessments" taggedAs Container in:
+    val error = the[ReplicaError.NoTable] thrownBy commons.pagesOfProject("Приклади").toVector
+    error.getMessage shouldBe "no table for the ratings of the project's pages"

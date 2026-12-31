@@ -27,6 +27,7 @@ x-server: &server
     - /var/lib/mysql
   volumes:
     - ../../snapshots/replicas/tables-generated.sql:/replicas/tables.sql:ro
+    - ../../snapshots/replicas/pageassessments-tables.sql:/replicas/pageassessments-tables.sql:ro
     - ./views.sql:/replicas/views.sql:ro
     - ./rows.sql:/replicas/rows.sql:ro
     - ./setup.sh:/replicas/setup.sh:ro

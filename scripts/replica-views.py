@@ -38,6 +38,9 @@ WANTED = [
     "file",
     "filerevision",
     "filetypes",
+    "page_props",
+    "page_assessments",
+    "page_assessments_projects",
 ]
 
 KEY = re.compile(r"([A-Za-z0-9_]+):(?:\s+(.*))?$")

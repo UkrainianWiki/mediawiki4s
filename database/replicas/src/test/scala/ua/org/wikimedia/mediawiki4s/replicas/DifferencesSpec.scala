@@ -265,6 +265,22 @@ class DifferencesSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Lasting(Vector.empty, 0)
   }
 
+  "The pages of a project" should "differ in a rating or an item, but not in what the API leaves out" in {
+    val record =
+      PageRecord(PageId(101), Title(Namespace.Main, TitleText("Example page")), latestRevId = None)
+    val both = AssessedRecord(record, Some("B"), Some(""), Some("Q101"))
+    def differing(replica: AssessedRecord, api: AssessedRecord) =
+      Differences.of(Sides(Map(101L -> replica), Map(101L -> api)), ComparedFields.Assessed)
+    differing(both, both) shouldBe empty
+    // The API says nothing of the two when one is missing.
+    val half = both.copy(quality = None)
+    differing(half, half.copy(importance = None)) shouldBe empty
+    differing(both, both.copy(quality = None, importance = None)) should not be empty
+    val other = both.copy(quality = Some("C"), importance = Some("Top"), item = None)
+    differing(both, other) shouldBe
+      Vector(Difference(101, Difference.What.Fields(Vector("quality", "importance", "item"))))
+  }
+
   "Sides" should "leave out the items that changed later than a time" in {
     val old = revision.copy(timestamp = at.minusSeconds(1))
     val sides = Sides(Map(1L -> old, 2L -> old), Map(1L -> old, 2L -> revision))
