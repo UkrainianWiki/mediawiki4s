@@ -95,7 +95,8 @@ class Others(unittest.TestCase):
             ("X", {"probe/a-1": ("same", "")}), ("mediawiki4s", {"probe/a-1": ("other", "")}),
             ("A", {"probe/a-1": ("slow", "")}))]
         programs = {"mediawiki4s": {"probe/run-read-1": "same"},
-                    "Parsoid": {"probe/run-read-1": "other"}}
+                    "Parsoid": {"probe/run-read-1": "other"},
+                    "Classic": {"probe/run-read-1": "slow"}}
         found = columns.made([name("call", "lc", cases=3), name("tag", "ref", state=YES)],
                              [expanded("lc", YES, PARTLY, NO)],
                              parsers, [], programs, set(),
@@ -105,7 +106,8 @@ class Others(unittest.TestCase):
                          [("X", YES, {"probe/a-1": "same"}),
                           ("mediawiki4s", PARTLY, {"probe/a-1": "other", "probe/run-read-1": "same"}),
                           ("A", NO, {"probe/a-1": "slow"})])
-        self.assertEqual([one["probes"] for one in found[:2]], [{}, {"probe/run-read-1": "other"}])
+        self.assertEqual([one["probes"] for one in found[:2]], [{"probe/run-read-1": "slow"},
+                                                             {"probe/run-read-1": "other"}])
         # Only its own answers to the tags were asked.
         self.assertEqual([one["names"].get(("tag", "ref")) for one in found[2:]], [None, YES, None])
 

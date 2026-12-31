@@ -4,12 +4,6 @@
     "purpose": "MediaWiki's older parser, which makes the HTML of a page",
     "says": [
       {
-        "row": "tree",
-        "answer": "partly",
-        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L431",
-        "note": "the tree of its preprocessor: calls, parameters, tags, comments and headings, but no links, bold text or tables"
-      },
-      {
         "row": "plain text",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8341926",
@@ -19,7 +13,7 @@
         "row": "rows and cells of tables",
         "answer": "no",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285",
-        "note": "the function that cuts tables is private and writes HTML as one text"
+        "note": "the function that cuts tables is private and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
       },
       {
         "row": "music",
@@ -66,28 +60,24 @@
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440"
       },
       {
-        "row": "change, add, remove a value of a template call",
-        "answer": "no",
-        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
-        "note": "a program can ask the nodes of a call and not change them"
-      },
-      {
-        "row": "the rest stays as it was when a call is changed",
-        "answer": "no",
-        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
-        "note": "the rows of Editing are of a template call, so that it can put a new text in the place of a whole section and leave the others (`replaceSection`) is not in them"
-      },
-      {
-        "row": "read a value of a template call",
-        "answer": "yes",
-        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
-        "note": "a program can ask the nodes of a call for its parts"
-      },
-      {
         "row": "items of lists",
         "answer": "no",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189",
-        "note": "the class that makes lists is internal and writes HTML as one text"
+        "note": "the class that makes lists is internal and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
+      }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "tree"
+        ],
+        "note": "the tree of its preprocessor has calls, parameters, tags, comments and headings; links are a list beside the page, and bold text and tables are only in its HTML"
+      },
+      {
+        "rows": [
+          "change, add, remove a value of a template call"
+        ],
+        "note": "the nodes of a page cannot be changed; our program gives a frame (`PPFrame`) the parts of the call with the new one among them, and the frame writes it"
       }
     ]
   },

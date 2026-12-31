@@ -113,10 +113,11 @@ def made(rows, expanded, parsers, probes, programs, cases, docs, readers=()):
     others += [{**about(one), "names": {},
                 "probes": of_probes(one.get("cells") or {}),
                 **({"by_page": True} if makes_pages(one) else {})} for one in readers]
-    others.insert(0, parsoid(rows, probes, told["parsoid"]))
+    others = [classic(rows, cases, probes, told["classic"]),
+              parsoid(rows, probes, told["parsoid"]), *others]
     for one in others:
         one["probes"] = {**one["probes"], **programs.get(one["name"], {})}
-    return [classic(rows, cases, probes, told["classic"]), *others]
+    return others
 
 
 def judged(rows, cases):

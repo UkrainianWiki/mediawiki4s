@@ -415,7 +415,9 @@ ROWS = [
         "note below the table tells it.",
         "- **unknown** does not mean \"no\". **only … was run**: the others were not asked, so "
         "they had no chance to show it.",
-        "- Classic's \"yes\" is so by definition; Parsoid is compared by what a reader sees.",
+        "- Classic's \"yes\" is so by definition, but in the rows that "
+        "[a program](#the-probes) was run for: there it was asked as the others were. Parsoid is "
+        "compared by what a reader sees.",
         "- **The word of a group** is the mean of its rows, each row counting the same: a row "
         "gives its share of official tests, else n of m, and half for what is right in part; a "
         "\"yes\" that nobody ran gives 1, such a \"partly\" a half, \"no\", \"unknown\" and "
@@ -483,7 +485,7 @@ def runs_section(cases, wanted, parsers):
         "character does. Tables and lists are those of the page with its templates put in, for "
         "whoever can expand them. \"–\": the parser has nothing to call for it.",
         "**Who keeps the blanks around a value** that is changed: mwparserfromhell, "
-        "wikitextparser, Parsoid and mediawiki4s do by themselves. In the trees of "
+        "wikitextparser, Parsoid and mediawiki4s do by themselves. In the trees of Classic, "
         "wikiparser-node, Sweble, wikitextprocessor and XOWA they are part of the value, and our "
         "program puts them around the new one, as who uses these parsers would have to.",
         table(["Asked for", *(parser["name"] for parser in asked)], [
@@ -854,7 +856,7 @@ INTRODUCTIONS = {
           "mediawiki4s was built with, and those with the same mean by their shares in this table.",
     TEXT: "They change wikitext, at least in part, by the rows of Editing. No official tests are "
           "of that, so "
-          "behind Parsoid they stand by the mean of their shares in this table, without the group "
+          "behind MediaWiki's two they stand by the mean of their shares in this table, without the group "
           "of where the data comes from, which says nothing of reading. What was run is by "
           "[small pages](#the-probes) that mediawiki4s's authors made, nearly all before they ran "
           "any parser, with right answers that MediaWiki confirms."}

@@ -1,5 +1,5 @@
 FROM mediawiki:1.47.1@sha256:e2e3e9db737b3a24720bd381ebcca2952b211a1637f32a546e426ff4af40efae
-COPY parsoid/Program.php /program/Program.php
+COPY Protocol.php parsoid/Program.php /program/
 # A wiki with a database that is made here; a run takes a copy of it, since it may write to /tmp only.
 RUN mkdir /wiki \
  && php maintenance/run.php install --dbtype sqlite --dbpath /wiki --lang en \

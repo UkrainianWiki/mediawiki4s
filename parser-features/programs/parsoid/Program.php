@@ -3,7 +3,6 @@
 // its specification tells, where a call stands in the attribute data-mw.
 
 use MediaWiki\Content\WikitextContent;
-use MediaWiki\Maintenance\Maintenance;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Revision\MutableRevisionRecord;
@@ -14,33 +13,12 @@ use Wikimedia\Parsoid\Parsoid;
 use Wikimedia\Parsoid\Utils\DOMCompat;
 use Wikimedia\Parsoid\Utils\DOMUtils;
 
-/** The parser has no such call in the page, which is its answer and no fault of the program. */
-class NotFound extends Exception {
-}
+require_once __DIR__ . '/Protocol.php';
 
-class Program extends Maintenance {
+class Program extends Protocol {
     private const LISTS = ['ul', 'ol', 'dl'];
 
-    public function execute() {
-        // The parser may print; only answers go to where they are read from.
-        $out = fopen('php://stdout', 'w');
-        fgets(STDIN);
-        fwrite($out, json_encode(['ready' => MW_VERSION]) . "\n");
-        while (($line = fgets(STDIN)) !== false) {
-            $case = json_decode($line, true);
-            try {
-                $said = $this->answer($case);
-            } catch (Throwable $error) {
-                fwrite(STDERR, "$error\n");
-                $said = ['failed' => get_class($error) . ': ' . $error->getMessage()]
-                    + (!$error instanceof NotFound && $error->getFile() === __FILE__
-                        ? ['by' => 'program'] : []);
-            }
-            fwrite($out, json_encode(['id' => $case['id']] + $said, JSON_UNESCAPED_UNICODE) . "\n");
-        }
-    }
-
-    private function answer($case) {
+    protected function answer($case) {
         $services = MediaWikiServices::getInstance();
         $parsoid = new Parsoid($services->getParsoidSiteConfig(), $services->getParsoidDataAccess());
         $page = $this->page($case);
@@ -111,10 +89,6 @@ class Program extends Maintenance {
     }
 
     // The tree.
-
-    private static function element($kind, $name, $children) {
-        return ['kind' => $kind, 'name' => $name, 'children' => $children];
-    }
 
     /** The elements of a node, with those that a template made left out: they are not the page's. */
     private function tree($node, $document, $about = null) {
