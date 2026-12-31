@@ -10,7 +10,7 @@
 
 **Spec:** [the design](../specs/2026-12-31-wikitext-extension-interface-design.md).
 
-**When:** after the branch `wikitext-chemistry` is on `main`, since it changes `FormulaTags`. Four pull requests: task 0; tasks 1 to 3; tasks 4 and 5; tasks 6 and 7. Each starts from `main` after the one before is merged, and each merge needs the owner's word.
+**When:** after two branches are on `main`: `wikitext-chemistry`, since it changes `FormulaTags`, and `wikitext-late-footnote-numbers` (task 0). Three pull requests: tasks 1 to 3; tasks 4 and 5; tasks 6 and 7. Each starts from `main` after the one before is merged, and each merge needs the owner's word.
 
 ## Global Constraints
 
@@ -29,7 +29,7 @@
 |---|---|
 | the name `StepsOfPage` | the chemistry branch has a class of this name in `wikitext-math`, so the design's `StepsOfPage` is called `PageWriting` here |
 | the end of the expansion | `PageTags.ended()` still reads tags: `listOf()` expands the texts of the footnotes that have no list, and `numbered()` the numbers of footnotes in groups (the message `cite_reference_link`, not their texts). So `PageOfTags` closes at the **end** of `ended()` |
-| a fault that is there today (run) | a footnote of a group **in the text of a footnote without a list** gets its number only after `ended()`, in `FirstSteps.askForFiles`: its problem `MessageNotKnown` is lost, and a tag in that message leaves a raw mark in the page. With a closed `PageOfTags` there would be no page, so task 0 mends it first |
+| a fault that is there today (run) | a footnote of a group **in the text of a footnote without a list** gets its number only after `ended()`, in `FirstSteps.askForFiles`: its problem `MessageNotKnown` is lost, and a tag in that message leaves a raw mark in the page. With a closed `PageOfTags` there would be no page, so it is mended first (task 0) |
 | how two footnotes of one name are compared | written with `<ref>`, by their wikitext; only `{{#tag:ref|…|name=a}}` is compared by what its tags show, the print (run) |
 | where ids of maps go in | in the page **before** `Tidy` (`linked`), in an indicator after `repairedApart`. Formulas come after `TemplateStyles.withoutRepeated` in both |
 | the steps that formulas count for a page | the chemistry branch counts them in `FormulaTags`, and a call that is given up does not set them back. They stay so: they go in no cell |
@@ -40,25 +40,18 @@
 ## Review Focus
 
 - **A tag in a call that is given up**: its state, its parts and its things to ask for are gone, and the next tag counts on from before. Tasks 2, 3 and 5.
-- **An extension's tag in a footnote without `<references/>`**, which is expanded only in `ended()`: it is read, asked for and shown as before. Tasks 0 and 3.
+- **An extension's tag in a footnote without `<references/>`**, which is expanded only in `ended()`: it is read, asked for and shown as before. Task 3.
 - **An extension's tag inside another's**: a map in the title of a map, an image map in a poem, a formula in the words of a map. Tasks 4 to 6.
 - **Two footnotes with one name whose texts differ only in what an extension shows**: a poem with another argument, a map with another number, a formula written twice. Tasks 2, 5 and 6.
 - **A tag with too much text**, in a call and outside one: left as it is written, with its problem, for each extension. Tasks 2 to 6.
 
 ---
 
-### Task 0: The numbers that are made too late
+### Task 0: Wait for the numbers that are made too late
 
-A pull request of its own, since it changes a page.
+Mended in a pull request of its own, from the branch `wikitext-late-footnote-numbers`; nothing of it is built here.
 
-**Files:**
-- Modify: `{H}/PageTags.scala` (`ended`, `numbered`)
-- Test: `{S}/cite/ReferencesSpec.scala`
-
-- [ ] **Step 1: write the failing tests:** `x<ref>a {{#tag:ref|b|group=g}}</ref>`, without a list and with a source that does not know `cite_link_label_group-g`, has the problem `MessageNotKnown` of it (today none), and its number is `g 1`; the same with a `cite_reference_link` of the wiki that has a `<nowiki>` and a `<timeline>` leaves no `\u007f` in the page, and the timeline is shown.
-- [ ] **Step 2: see them fail.**
-- [ ] **Step 3: mend it.** `numbered()` empties `state.groups`; `ended()` calls it after its lists again, until no group waits. What it makes there comes after `ofPage`, as the lists do; `last` stays as it is.
-- [ ] **Step 4:** `sbt wikitextHtml/test`, no saved answer changed; **commit** `fix: the number of a group's footnote in a footnote without a list`; review; the pull request.
+- [ ] **Step 1: once it is on `main`**, see in `PageTags.ended()` that nothing which `FirstSteps` reads is expanded for the first time after it: neither a text nor a number of a footnote. Only then can `PageOfTags` close there.
 
 ### Task 1: What the pages give today
 
@@ -70,9 +63,9 @@ Nothing of this task is committed.
 **Interfaces:**
 - Produces: `run.sh {name} dump` writes for each page one line: its id, a SHA-256 of the HTML, of all else that `Rendered` has (links, categories, files, `used`, switches, indicators and the rest), of its problems with their places, what it throws, and each question to `PageSource` in order (a `PageSource` that notes them); `cmp.py {a} {b}` prints the pages that differ and exits 1 when one does
 
-- [ ] **Step 1: the pages.** Up to 60 expanded articles with each of the tags and 60 without; 3,000 random pages with a fixed seed of each kind that `RandomPages` makes; and pages that mix the kinds, the tags within each other and in footnotes of one name, by `#tag` too. The settings go in turn over the pages: with maps and without, groups of maps, each mode of formulas, files in `local` and only elsewhere, little room by `unstripBytes` and by `includeBytes`, a wiki that tells its special pages, a source that knows nothing.
+- [ ] **Step 1: the pages.** Up to 60 expanded articles with each of the tags and 60 without; 3,000 random pages with a fixed seed of each kind that `RandomPages` makes; and pages that mix the kinds, the tags within each other and in footnotes of one name, by `#tag` too; and **aimed pages**: each tag in a call that is given up, twice under one name with the same and with another text, by `<ref>` and by `#tag`, in a footnote without a list, in a group, in a poem, a gallery, a heading and an indicator, and too long (random pages hardly ever have these). The settings go in turn over the pages: with maps and without, groups of maps, each mode of formulas, files in `local` and only elsewhere, little room by `unstripBytes` and by `includeBytes`, a wiki that tells its special pages, a source that knows nothing.
 - [ ] **Step 2: the kinds that are missing.** `RandomPages` makes neither timelines nor formulas: add `timelines(seed, count)` and `formulas(seed, count)` as `poems` is made, each with its tag in a template, in `#tag`, in a footnote and in the other extensions' tags, and use them in `HostileHtmlSpec` as the others are. This one change goes into the first pull request, and the baseline is made with it. A `run.sh dump` takes about a minute: split the kinds over processes, no more at once than half of the processor's threads.
-- [ ] **Step 3: the baseline**, after task 0 is on `main`. `keep.sh before {checkout of main}`, `run.sh before dump` twice: `cmp.py` finds no difference. Then `run.sh before time`, three rounds.
+- [ ] **Step 3: the baseline**, after task 0 is on `main`. `keep.sh before {checkout of main}`, `run.sh before dump` three times: `cmp.py` finds no difference, so sets and maps are written sorted and nothing is told by its address. Then `mutants.sh`, which plants one mistake at a time: the counters of maps not set back, the print of a map without its ids, that of a poem by its source, a poem that holds its length twice, the special page behind an image map not told, a timeline without `orWritten`. Each must be found; tried on 2026-12-31, each was. Then `run.sh before time`, three rounds.
 
 ### Task 2: The interface, with poems
 
