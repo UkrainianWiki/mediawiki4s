@@ -224,7 +224,7 @@ object Sums:
       }
 
   /** The cases of a shared sum over `params`, by their kinds. */
-  private def sharedCases(
+  private[codegen] def sharedCases(
       shared: SharedSum,
       params: Vector[ApiParam],
       error: String => GenerationError

@@ -20,6 +20,10 @@ object TestModules:
   /** The title parameter of the golden set: `query+samples`' `title`, any page. */
   val sampleTitles: TitleParams = TitleParams.parse("query+samples\ttitle\tpage\n")
 
+  /** The sum of the golden set: `query+samples`' `title` and `pageid`, a recorded `max` group. */
+  val sampleSums: SumParams =
+    SumParams.parse("query+samples\tpage\tgroup\tPageRef title,pageid\t-\n")
+
   def module(path: String): SnapshotModule =
     sample.modules.find(_.path == path).getOrElse(throw new NoSuchElementException(path))
 

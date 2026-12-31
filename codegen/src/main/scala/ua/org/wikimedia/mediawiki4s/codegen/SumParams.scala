@@ -89,7 +89,7 @@ object SumParams:
   private val Fields = 5
 
   /** An empty field. */
-  private val Empty = "-"
+  private val Dash = "-"
 
   /** The kinds a string member's field may take. */
   private val Kinds = Set("RevisionId", "PageId", "LogId", "FileArchiveId", "Instant")
@@ -119,7 +119,7 @@ object SumParams:
           setter,
           kind,
           what.split(" ").toVector,
-          Option.unless(reason == Empty)(reason)
+          Option.unless(reason == Dash)(reason)
         )
       // entries has checked the count; never reached.
       case TsvFile.Entry(number, line, _) =>
@@ -127,6 +127,9 @@ object SumParams:
     })
 
   def load(): SumParams = parse(TsvFile.read("/sum-params.tsv"))
+
+  /** No line: every module without a sum. */
+  val Empty: SumParams = SumParams(Vector.empty)
 
   private def line(
       number: Int,
@@ -142,7 +145,7 @@ object SumParams:
       case Identifier() => setter
       case _            => throw bad(s"a $kind line needs a setter, an identifier: '$setter'")
     def unnamed(): Unit =
-      if setter != Empty then throw bad(s"a $kind line has no setter: '$setter'")
+      if setter != Dash then throw bad(s"a $kind line has no setter: '$setter'")
     kind match
       case "group" =>
         what match

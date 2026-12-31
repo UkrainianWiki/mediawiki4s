@@ -63,7 +63,7 @@ object RevisionDelete:
       reason: String
   ): ApiCall[RevisionDeleteResult[Instant]] =
     def params: RevisionDeleteParams =
-      val names = at.iterator.map(archiveName).toVector
+      val names = at.iterator.map(ParamsSupport.archiveTimestamp).toVector
       val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Archive, names)
       change(chosen.target(target), hide, show, suppress, reason)
     typed(params)(number => Instant.from(ArchiveTimestamp.parse(number.toString)))
@@ -85,14 +85,6 @@ object RevisionDelete:
   /** A deleted revision's name in `type=archive`: its timestamp as MediaWiki writes it. */
   private val ArchiveTimestamp =
     DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC)
-
-  private def archiveName(instant: Instant): String =
-    if instant.getNano != 0 then
-      throw new IllegalArgumentException(
-        s"RevisionDelete.archived: $instant is not a whole second; " +
-          "MediaWiki names a deleted revision by its second (yyyyMMddHHmmss)"
-      )
-    ArchiveTimestamp.format(instant)
 
   private def change(
       params: RevisionDeleteParams,

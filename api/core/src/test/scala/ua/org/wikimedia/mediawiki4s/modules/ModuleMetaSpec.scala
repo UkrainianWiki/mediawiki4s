@@ -170,6 +170,22 @@ class ModuleMetaSpec extends AnyFlatSpec with Matchers:
     ParamsSupport.drop(v, "a") shouldBe Vector("b" -> Flag)
   }
 
+  "ParamsSupport.dropAll" should "drop every name given" in {
+    val v = Vector("a" -> Single("1"), "b" -> Flag, "c" -> Single("3"))
+    ParamsSupport.dropAll(v, Vector("a", "c", "d")) shouldBe Vector("b" -> Flag)
+  }
+
+  "ParamsSupport.archiveTimestamp" should "write a whole second as MediaWiki names it" in {
+    ParamsSupport.archiveTimestamp(Instant.parse("2026-01-02T03:04:05Z")) shouldBe
+      "20260102030405"
+  }
+
+  it should "refuse an instant with a fraction of a second" in {
+    (the[IllegalArgumentException] thrownBy
+      ParamsSupport.archiveTimestamp(Instant.parse("2026-01-02T03:04:05.5Z"))).getMessage should
+      include("not a whole second")
+  }
+
   "ParamsSupport.instant" should "write whole seconds in UTC" in {
     ParamsSupport.instant(Instant.parse("2026-01-02T03:04:05.678Z")) shouldBe
       "2026-01-02T03:04:05Z"
