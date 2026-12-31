@@ -7,9 +7,9 @@ import re
 
 from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, ONLY_NOTHING, OWN, PARTLY, SAYS_SO,
                     VARIANT, YES, Refused, cell, code, compared, makes_pages, table)
-from run import (ADAPTER, CANNOT, FAILED, OTHER, SAME, SLOW, digest, is_probe, our_answers, state_of)
+from run import (ADAPTER, CANNOT, FAILED, OTHER, SAME, SLOW, asked_of, digest, is_probe,
+                 our_answers, state_of)
 
-NOT_AIM = "not its aim"
 
 OPENING = (
     "What the parsers but MediaWiki's make of the cases above whose answer is an expanded text: "
@@ -48,16 +48,16 @@ def how_to_read(cases):
             "`nil`, `true` or `false`. When others are wrong, the cell is a \"no\", and says how "
             "many were right so;",
             "- **no**: none is right; **no, says so**: none is, and the parser itself tells that "
-            "it lacks the name. wikitextprocessor and wikiparser-node tell it by an error, "
-            "Bliki and Sweble by their lists of names, mediawiki4s by a `Problem`: one that is in "
-            "a list and does nothing is a \"no\". So a \"no\" of "
+            "it lacks the name. wikitextprocessor, wikiparser-node and wikitexthtml tell it by an "
+            "error, Bliki, Sweble and mwlib by their lists of names (mwlib by its log too), "
+            "scatter-wikitext-expand by its count of the calls that it left, mediawiki4s by a "
+            "`Problem`: one that is in a list and does nothing is a \"no\". So a \"no\" of "
             "[all names](#all-names) may be a \"no, says so\" here;",
             "- **failed**: the parser gave an error or ended; **slow**: no answer in 10 seconds, "
             "twice;",
             f"- **not measured**: fewer than {FEWEST_CASES} cases, or no result;",
-            "- **not its aim**: its own pages say so.",
-            "- the [first table](#at-a-glance) leaves the controls out, so a \"partly\" here may be "
-            "a \"yes\" there;",
+            "- the [first tables](#at-a-glance) leave the controls out, so a \"partly\" here may "
+            "be a \"yes\" there;",
         ]),
         "Not held against any of them:",
         "\n".join([
@@ -72,9 +72,8 @@ def how_to_read(cases):
         "`DISPLAYTITLE` shows, since neither is in the text. What may look worse than it "
         "is: in a case that is no control, a template that is not there has to be written as "
         "MediaWiki's link. The wiki's system messages were given to each parser that has a place "
-        "for them: mediawiki4s, wikiparser-node and wikitextprocessor. Nobody was told the gender "
-        "of an "
-        "account.",
+        "for them: mediawiki4s, wikiparser-node, wikitextprocessor and scatter-wikitext-expand. "
+        "Nobody was told the gender of an account.",
     ]
 
 
@@ -92,13 +91,10 @@ def parsers(folder, results, cases, head_of):
         if not makes_pages(about):
             continue
         name = path.parent.name
-        for aim in about["not_aim"]:
-            if not re.match(r"https://\S+$", aim.get("url", "")):
-                raise Refused(f"{name}: what is not its aim needs the address where it says so")
         file = f"{name}-{about['version']}.tsv"
         cells = None
         if file in files:
-            cells = states_in(results / file, name, cases, head_of(path.parent))
+            cells = states_in(results / file, name, asked_of(about, cases), head_of(path.parent))
         files.discard(file)
         found.append({**about, "cells": cells})
     if files:
@@ -159,8 +155,8 @@ def languages_of(cases):
 
 def rows(cases, names, groups, some):
     """A row for each name, or for each group of cases of a name, and for each language with enough
-    cases, with a state for each parser of `some`, and the state that the first table takes, which
-    leaves the controls out. `names` has the group of each name."""
+    cases, with a state for each parser of `some`, and the state that the first tables take, which
+    leave the controls out. `names` has the group of each name."""
     of_row = collections.defaultdict(list)
     for case in cases:
         of_row[row_of(case, names, groups)].append(case)
@@ -211,9 +207,6 @@ def state(name, cases, parser):
         return {**told, "state": NOT_MEASURED}
     if telling or same == len(judged):
         return {**told, "state": compared(same, len(judged))}
-    for aim in parser["not_aim"]:
-        if name in aim["rows"]:
-            return {**told, "state": NOT_AIM, "url": aim["url"]}
     return {**told, "state": SAYS_SO if any(lacks for _, lacks in judged) else NO}
 
 
@@ -226,8 +219,6 @@ def without_controls(name, cases, parser):
 
 def short(found):
     """A state in a cell."""
-    if found["state"] == NOT_AIM:
-        return f"[{NOT_AIM}]({found['url']})"
     text = f"{PARTLY} {found['same']}/{found['cases']}" if found["state"] == PARTLY \
         else found["state"]
     if found["state"] in (PARTLY, NO):
@@ -253,8 +244,9 @@ def about_of(parser):
     return "\n".join(parts)
 
 
-def section(found, some):
-    """The table, by groups of names, and below it what each parser was told."""
+def section(found, some, pages_only=()):
+    """The table, by groups of names, and below it what each parser was told. `pages_only` are those
+    that give no expanded text, and so have no column."""
     shown = [row for row in found if any(one["state"] != NOT_MEASURED for one in row["states"])]
     left = [name_of(row["name"]) for row in found if row not in shown]
     groups = {}
@@ -270,7 +262,7 @@ def section(found, some):
         parts.append(f"Without a row, since fewer than {FEWEST_CASES} cases count: "
                      f"{', '.join(left)}.")
     return [*parts, "### What the parsers were told",
-            "\n".join(about_of(parser) for parser in some)]
+            "\n".join(about_of(parser) for parser in [*some, *pages_only])]
 
 
 def name_of(name):
