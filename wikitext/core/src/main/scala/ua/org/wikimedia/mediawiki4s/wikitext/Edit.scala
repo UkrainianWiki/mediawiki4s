@@ -22,14 +22,14 @@ object Edit:
   /** The source of `page` with all `edits`, as [[Document.edited]] tells. */
   private[wikitext] def applied(page: Document, edits: Iterable[Edit]): String =
     val made = edits.toVector
-    require(
-      made.forall(_.madeFor eq page.mark),
-      "an edit is of another document: a page that is parsed again is another one"
-    )
+    if !made.forall(_.madeFor eq page.mark) then
+      refuse("an edit is of another page: a text that is parsed again is another one")
     val changes = inOrder(made)
-    require(!overlap(changes), "two edits change the same place")
-    require(!addTwice(page, changes), "two edits add a parameter of one name to the same call")
+    if overlap(changes) then refuse("two edits change the same place")
+    if addTwice(page, changes) then refuse("two edits add a parameter of one name to the same call")
     put(inPlaceOfRemoved(changes), page.source)
+
+  private def refuse(why: String): Nothing = throw IllegalArgumentException(why)
 
   /** A parameter that is added where the last one is removed takes its place, line and all: with a
     * line of its own it would add one to the parameter before it.

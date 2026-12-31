@@ -2,6 +2,8 @@
 
 `wikitextCore` (`mediawiki4s-wikitext`, package `wikitext`, on `model` alone): a parser of our own, which reads wikitext as MediaWiki 1.47 does and changes the values of calls ([the design](../../docs/superpowers/specs/2026-12-26-wikitext-parser-design.md); [decisions and gaps](DECISIONS.md)).
 
+[`wikitext/java`](../java/CLAUDE.md) gives the same to programs in Java: its `FacesSpec` fails for a public member that is added here and not there.
+
 ## Reading
 
 - `Wikitext.parse(source, syntax)` gives a `Document` for any text and never fails. It reads the page as it is viewed: an `<includeonly>` is one `Ignored` node, and a call in it is not found. `Wikitext.parseTranscluded` reads it as the pages that call it get it, for reading only.
