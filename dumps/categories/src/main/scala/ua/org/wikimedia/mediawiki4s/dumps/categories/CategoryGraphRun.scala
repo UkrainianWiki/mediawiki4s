@@ -32,7 +32,7 @@ private[dumps] object CategoryGraphRun:
     val builder = CategoryGraph.Builder(run.wiki, run.date)
     pages(run, builder)
     properties(run, builder)
-    memberships(run, builder)
+    memberships(run)(builder.member)
     builder.result()
 
   private def pages(run: DumpRun, builder: CategoryGraph.Builder): Unit =
@@ -53,17 +53,17 @@ private[dumps] object CategoryGraphRun:
         case _              => ()
     }: Unit
 
-  private def memberships(run: DumpRun, builder: CategoryGraph.Builder): Unit =
-    if run.columns(CategoryLinksTable.tableName).contains(TitleColumn) then byTitle(run, builder)
-    else byTargetId(run, builder)
+  /** Gives `use` each page that is no file, with each category that it is in. */
+  def memberships(run: DumpRun)(use: (PageId, CategoryName) => Unit): Unit =
+    if run.columns(CategoryLinksTable.tableName).contains(TitleColumn) then byTitle(run, use)
+    else byTargetId(run, use)
 
-  private def byTargetId(run: DumpRun, builder: CategoryGraph.Builder): Unit =
+  private def byTargetId(run: DumpRun, use: (PageId, CategoryName) => Unit): Unit =
     import CategoryLinksTable.*
     // Read at the first membership, so that an older run is never asked for it.
     lazy val categories = categoryTargets(run)
     run.foreach(CategoryLinksTable)(from ++ targetId ++ `type`) { row =>
-      if row.`type` != Type.File then
-        categories.get(row.targetId.value).foreach(builder.member(row.from, _))
+      if row.`type` != Type.File then categories.get(row.targetId.value).foreach(use(row.from, _))
     }: Unit
 
   /** The categories that are link targets, by the target's id. */
@@ -77,7 +77,7 @@ private[dumps] object CategoryGraphRun:
     names
 
   /** By the parent's title, and by its target's id where the title is empty. */
-  private def byTitle(run: DumpRun, builder: CategoryGraph.Builder): Unit =
+  private def byTitle(run: DumpRun, use: (PageId, CategoryName) => Unit): Unit =
     // Read at the first membership without a title: a run whose titles are all there needs none.
     lazy val categories = categoryTargets(run)
     run.raw(CategoryLinksTable.tableName) { row =>
@@ -85,8 +85,8 @@ private[dumps] object CategoryGraphRun:
       if kind != CategoryLinksTable.Type.File then
         val from = PageId(whole(required(row, FromColumn), FromColumn))
         val title = required(row, TitleColumn)
-        if title.nonEmpty then builder.member(from, CategoryName(title))
-        else targetOf(row).flatMap(categories.get).foreach(builder.member(from, _))
+        if title.nonEmpty then use(from, CategoryName(title))
+        else targetOf(row).flatMap(categories.get).foreach(use(from, _))
     }: Unit
 
   /** The link target of a membership, when the table has the column and the row a value in it. */

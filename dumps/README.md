@@ -33,7 +33,7 @@ The example downloads one file of about 180 MB, ukwiki's `page` table (182,967,2
 
 `DumpSource.site` keeps every downloaded file in `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/mediawiki4s/dumps`), checked against the size and SHA-1 its run gives, so the second read above downloads nothing. With `DumpSource.site(sys.env).streaming` nothing is kept and a table is read as it streams. `fold` cuts the table into blocks, folds them on two threads (or as many as you say) and joins the results in the file's order, so the function that adds a row must not touch shared state.
 
-`CategoryGraph`, of `mediawiki4s-dumps-categories` (package `dumps.categories`), reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file.
+`CategoryGraph`, of `mediawiki4s-dumps-categories` (package `dumps.categories`), reads from a run its categories with their subcategories, articles and Wikidata items, and keeps them in a file. `ArticleRatings`, beside it, has the quality and importance that each project of the wiki gives an article, on a wiki that keeps them in categories of talk pages, as the Ukrainian Wikipedia does; `RatingNames` says how that wiki names them. All projects' ratings are kept apart: which of them counts is yours to decide.
 
 `run.raw("page")` gives every row by the names of its columns, also of a table the library has no object for; `TableFile` reads a file or a stream of your own in the same ways; and `PageIndex` holds a run's `page` and `redirect` tables in memory and follows a title through its redirects, offline.
 

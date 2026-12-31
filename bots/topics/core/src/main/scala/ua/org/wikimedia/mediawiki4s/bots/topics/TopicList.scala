@@ -3,14 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Statement}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{
-  ArticleNode,
-  CategoryGraph,
-  CategoryNode,
-  ItemId,
-  LinkId
-}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.record.Rating
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
@@ -124,6 +119,12 @@ object TopicList:
     * @param entries
     *   what decides each link of the way, `undecided` for a link nothing decides, then the `inside`
     *   line, joined by ` | `
+    * @param quality
+    *   what the project of the topic says, else the best that any project does
+    * @param importance
+    *   what the project of the topic says: that of others is not for this topic
+    * @param ratings
+    *   what every project says, `Physics: III, high | Kyiv: II, ?`, `?` for what is unknown
     */
   final case class Row(
       pageId: PageId,
@@ -131,7 +132,10 @@ object TopicList:
       item: Option[ItemId],
       part: Part,
       way: String,
-      entries: String
+      entries: String,
+      quality: Option[String],
+      importance: Option[String],
+      ratings: String
   )
 
   val columns: Columns[Row] = Columns[Row](
@@ -140,26 +144,34 @@ object TopicList:
     Column.optionalText("item")(_.item.map(_.text)),
     Column.text("part")(_.part.word),
     Column.text("way")(_.way),
-    Column.text("entries")(_.entries)
+    Column.text("entries")(_.entries),
+    Column.optionalText("quality")(_.quality),
+    Column.optionalText("importance")(_.importance),
+    Column.text("ratings")(_.ratings)
   )
 
   private val WaySeparator = " > "
   private val EntrySeparator = " | "
   private val Undecided = "undecided"
+  private val Unknown = "?"
 
   /** The list of the topic of the category `topic`.
     *
     * @param decisions
     *   the links as decided for the topic ([[Decider.topic]])
     * @param file
-    *   the topic's file, whose `inside` and `outside` lines are applied here
+    *   the topic's file, whose `inside` and `outside` lines are applied here, and whose project's
+    *   ratings come first
+    * @param ratings
+    *   what the projects of the wiki say of its articles
     */
   def of(
       graph: CategoryGraph,
       statements: Statements,
       decisions: Decisions,
       topic: CategoryNode,
-      file: Option[ResolvedTopic]
+      file: Option[ResolvedTopic],
+      ratings: Option[ArticleRatings]
   ): TopicList =
     Listing(
       graph,
@@ -167,7 +179,9 @@ object TopicList:
       decisions,
       topic,
       file.fold(Vector.empty)(_.inside),
-      file.fold(Vector.empty)(_.outside)
+      file.fold(Vector.empty)(_.outside),
+      article => ratings.fold(Vector.empty)(_.of(article)),
+      file.flatMap(_.project)
     ).result()
 
   /** The way to a category as a row writes it: its categories, and what decides its links. */
@@ -180,7 +194,9 @@ object TopicList:
       decisions: Decisions,
       topic: CategoryNode,
       insideLines: Vector[Statement],
-      outsideLines: Vector[Statement]
+      outsideLines: Vector[Statement],
+      ratingsOf: PageId => Vector[Rating],
+      project: Option[String]
   ):
 
     private val walk = Walk(graph, decisions, topic)
@@ -310,18 +326,28 @@ object TopicList:
         val lines =
           Option.when(isInside(article))(text("inside", insideLines(inside(article)))) ++
             Option.when(isOutside(article))(text("outside", outsideLines(outside(article))))
+        val ratings = ratingsOf(graph.articleId(node))
+        val own = project.flatMap(Rating.of(ratings, _))
+        val quality = own.flatMap(_.quality).orElse(Rating.bestQuality(ratings))
         Row(
           graph.articleId(node),
           graph.articleTitle(node),
           graph.articleItem(node),
           part,
           found.fold("")(_.categories),
-          (found.fold(Vector.empty)(_.entries) ++ lines).mkString(EntrySeparator)
+          (found.fold(Vector.empty)(_.entries) ++ lines).mkString(EntrySeparator),
+          quality.map(_.word),
+          own.flatMap(_.importance).map(_.word),
+          ratings.map(rated).mkString(EntrySeparator)
         )
 
       certain.iterator.map(row(_, Part.Certain)) ++
         undecided.iterator.map(row(_, Part.Undecided)) ++
         contradictory.iterator.map(row(_, Part.Contradictory))
+
+    private def rated(rating: Rating): String =
+      val quality = rating.quality.fold(Unknown)(_.word)
+      s"${rating.project}: $quality, ${rating.importance.fold(Unknown)(_.word)}"
 
     private def named(node: CategoryNode): String = graph.name(node).value
 

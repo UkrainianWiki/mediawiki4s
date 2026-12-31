@@ -19,11 +19,18 @@ import sttp.client4.testing.{BackendStub, ResponseStub}
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{
+  ArticleRatings,
+  CategoryGraph,
+  ItemId,
+  MadeRatings
+}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality, Rating}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class MainSpec extends AnyFlatSpec with Matchers:
@@ -618,10 +625,10 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Files.writeString(out, "old")
     fx.offline("list", "--topic", "category:physics", "--out", out.toString) shouldBe ExitStatus.Ok
     Files.readString(out) shouldBe
-      "page_id\ttitle\titem\tpart\tway\tentries\n" +
-      "101\tAtom\t\tcertain\tPhysics\t\n" +
-      "102\tLight ray\t\tcertain\tPhysics > Physics of light\tname-follow\n" +
-      "107\tQuantum chess\tQ7\tcertain\t\tinside P641 Q2\n"
+      "page_id\ttitle\titem\tpart\tway\tentries\tquality\timportance\tratings\n" +
+      "101\tAtom\t\tcertain\tPhysics\t\t\t\t\n" +
+      "102\tLight ray\t\tcertain\tPhysics > Physics of light\tname-follow\t\t\t\n" +
+      "107\tQuantum chess\tQ7\tcertain\t\tinside P641 Q2\t\t\t\n"
     fx.stdout.toString shouldBe empty
     val about = Files.readString(fx.folder.resolve("f.tsv.about.txt"))
     Vector(
@@ -645,8 +652,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--undecided", fx.path("u"))
     fx.offline("list", args*) shouldBe ExitStatus.Ok
     Files.readString(fx.folder.resolve("u")) shouldBe
-      "page_id\ttitle\titem\tpart\tway\tentries\n" +
-      "103\tLens\t\tundecided\tPhysics > Optics\tundecided\n"
+      "page_id\ttitle\titem\tpart\tway\tentries\tquality\timportance\tratings\n" +
+      "103\tLens\t\tundecided\tPhysics > Optics\tundecided\t\t\t\n"
     fx.told.last should not include "--undecided"
   }
 
@@ -797,6 +804,119 @@ class MainSpec extends AnyFlatSpec with Matchers:
   private def explained(fx: Fixture, article: String): String =
     fx.offline("explain", "--topic", "Physics", "--article", article) shouldBe ExitStatus.Ok
     fx.stdout.toString
+
+  private val RatingsFile = """project	проєкту
+    |kind	-	Статті
+    |level	III	III рівня
+    |level	-	невідомого рівня
+    |importance	висока	високої важливості
+    |""".stripMargin
+
+  private def withRatings(test: Fixture => Unit): Unit = fixture { fx =>
+    fx.write(
+      Map(
+        "ratings.tsv" -> RatingsFile,
+        "topics/physics.tsv" -> (book("topics/physics.tsv") + "project\tФізика\n")
+      )
+    )
+    test(fx)
+  }
+
+  private def listed(fx: Fixture): Vector[String] =
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("f.tsv")) shouldBe ExitStatus.Ok
+    Files.readAllLines(fx.folder.resolve("f.tsv")).asScala.toVector.drop(1)
+
+  private def keepRatings(fx: Fixture, project: String): Unit =
+    val names = Rulebook.read(fx.rules.resolve(Wiki)).toOption.get.ratings.get
+    val fair = Rating(project, Some(Quality("III", 0)), Some(Importance("висока", 0)))
+    val ratings = MadeRatings(Wiki, Day, names, Map(101L -> Vector(fair)))
+    ArticleRatings.save(ratings, fx.kept.ratingsFile(Wiki, Day))
+
+  "Ratings" should "be in the list and counted by status" in withRatings { fx =>
+    keepRatings(fx, "Фізика")
+    listed(fx).head should endWith("\tIII\tвисока\tФізика: III, висока")
+    fx.told.filter(_.contains("ratings")) shouldBe empty
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.stdout.toString should include("\nratings     1 article, by 1 project\n")
+  }
+
+  they should "be told when they are not kept or are of other names, with what to do" in
+    withRatings { fx =>
+      def told(why: String): Unit =
+        val line = s"warning: quality and importance are left empty: $why; " +
+          s"while the dumps have that run, this reads them: topics prepare --wiki $Wiki --run 20261201"
+        listed(fx).head should endWith("\t\t\t")
+        fx.told should contain(line)
+        Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(line)
+      told("no ratings of the run 20261201 are kept")
+      fx.offline("status") shouldBe ExitStatus.Ok
+      fx.stdout.toString should include(
+        "\nratings     no ratings of the run 20261201 are kept\n"
+      )
+      keepRatings(fx, "Фізика")
+      fx.write(Map("ratings.tsv" -> (RatingsFile + "level\tIV\tIV рівня\n")))
+      told("ratings.tsv has changed since those of the run 20261201 were read")
+      fx.offline("explain", "--topic", "Physics", "--article", "Atom") shouldBe ExitStatus.Ok
+      fx.told.filter(_.contains("importance")) shouldBe empty
+    }
+
+  they should "say why importance is empty when the topic names no project" in withRatings { fx =>
+    val line =
+      "importance is left empty: no file of topics/ names the wiki's project for this topic"
+    keepRatings(fx, "Фізика")
+    listed(fx): Unit
+    fx.told should not contain line
+    fx.write(book)
+    listed(fx).head should endWith("\tIII\t\tФізика: III, висока")
+    fx.told should contain(line)
+    Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(line)
+  }
+
+  they should "tell a topic's project that has rated nothing" in withRatings { fx =>
+    keepRatings(fx, "Київ")
+    listed(fx).head should endWith("\tIII\t\tКиїв: III, висока")
+    fx.told should contain("  topics/physics.tsv:4: no article is rated by the project Фізика")
+    Files.delete(fx.rules.resolve(Wiki).resolve("ratings.tsv"))
+    listed(fx).head should endWith("\t\t\t")
+    fx.told should contain(
+      "  topics/physics.tsv:4: the project Фізика is not looked at: the rulebook has no ratings.tsv"
+    )
+  }
+
+  they should "be made by prepare, which tells the names that almost fit" in fresh { fx =>
+    fx.write(Map("ratings.tsv" -> RatingsFile))
+    val online = Online("20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    fx.told should contain(
+      s"ratings of 1 article by 1 project kept in ${fx.kept.ratingsFile(Wiki, Day)}"
+    )
+    fx.told should contain("1 category is almost named as those of ratings.tsv, and is not read:")
+    fx.told should contain("  Статті проєкту Фізика V рівня")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    fx.told should contain(
+      s"ratings of the run kept already: ${fx.kept.ratingsFile(Wiki, Day)}"
+    )
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+    fx.told.count(_.startsWith("ratings of 1 article")) shouldBe 1
+  }
+
+  they should "be left out by prepare, which goes on, when the run is gone" in fresh { fx =>
+    fx.write(Map("ratings.tsv" -> RatingsFile))
+    fx.kept.keep(graph, Checking.Checked)
+    val online = Online("20270101")
+    fx.run(online.network, "prepare", "--wiki", Wiki, "--run", "20261201") shouldBe ExitStatus.Ok
+    fx.told should contain("no ratings of the run 20261201 are made: it is not there")
+    fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
+  "Many names that almost fit" should "be told by the first ten" in {
+    val names = (1 to 12).map(n => CategoryName(s"N$n")).toVector
+    val told = PrepareText(Preparing.RatingsMade(Path.of("f"), 1200, 3, names))
+    told.head shouldBe "ratings of 1,200 articles by 3 projects kept in f"
+    told(1) shouldBe "12 categories are almost named as those of ratings.tsv, and are not read:"
+    told.drop(2) shouldBe (1 to 10).map(n => s"  N$n") :+ "  and 2 more"
+  }
 
   "explain" should "give the ways with the entry that decides each link" in fixture { fx =>
     explained(fx, "light_ray") shouldBe

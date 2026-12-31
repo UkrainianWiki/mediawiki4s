@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Shown
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, LinkId}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
@@ -84,9 +84,10 @@ private[cli] object PrepareText:
 
   /** The lines of `step`. */
   def apply(step: Preparing): Vector[String] = step match
-    case Preparing.Reading(run, checking)      => line(step) +: unchecked(run, checking)
-    case Preparing.GraphKept(run, _, checking) => line(step) +: unchecked(run, checking)
-    case _                                     => Vector(line(step))
+    case Preparing.Reading(run, checking)       => line(step) +: unchecked(run, checking)
+    case Preparing.GraphKept(run, _, checking)  => line(step) +: unchecked(run, checking)
+    case Preparing.RatingsMade(_, _, _, almost) => line(step) +: RatingText.almost(almost)
+    case _                                      => Vector(line(step))
 
   private def unchecked(run: LocalDate, checking: Checking): Vector[String] =
     Option.when(checking != Checking.Checked)(Warnings.unchecked(run)).toVector
@@ -98,6 +99,12 @@ private[cli] object PrepareText:
     case Preparing.GraphMade(file, categories, articles, links) =>
       s"graph of ${Words.number(categories)} categories, ${Words.number(articles)} articles and " +
         s"${Words.number(links)} links kept in ${file.toString}"
+    case Preparing.RatingsKept(file) => s"ratings of the run kept already: ${file.toString}"
+    case Preparing.RatingsMade(file, articles, projects, _) =>
+      s"ratings of ${Words.counted(articles, "article")} by ${Words.counted(projects, "project")} " +
+        s"kept in ${file.toString}"
+    case Preparing.RatingsNotMade(run, why) =>
+      s"no ratings of the run ${Kept.stamp(run)} are made: $why"
     case Preparing.StatementsKept(file) =>
       s"statements of today kept already: ${file.toString}"
     case Preparing.StatementsLack(_, lacking) =>
@@ -117,6 +124,58 @@ private[cli] object PrepareText:
     case Scope.PagesOf(_)  => "the wiki's pages"
     case Scope.TopicsOf(_) => "the topics of the wiki's categories"
 
+/** What is told of the ratings of articles. */
+private[cli] object RatingText:
+
+  /** The most names that almost fit that are told. */
+  private val Most = 10
+
+  /** The categories whose names almost fit. */
+  def almost(names: Vector[CategoryName]): Vector[String] =
+    val more = names.size - Most
+    val head =
+      if names.size == 1 then "1 category is almost named as those of ratings.tsv, and is not read:"
+      else
+        s"${Words.number(names.size)} categories are almost named as those of ratings.tsv, and " +
+          "are not read:"
+    if names.isEmpty then Vector.empty
+    else
+      head +: names.take(Most).map(name => s"  ${Words.name(name)}") :++
+        Option.when(more > 0)(s"  and ${Words.number(more)} more")
+
+  /** Why there are none, `None` where a wiki has none. */
+  def why(run: LocalDate, none: NoRatings): Option[String] = none match
+    case NoRatings.NotKept    => Some(s"no ratings of the run ${Kept.stamp(run)} are kept")
+    case NoRatings.OtherNames =>
+      Some(s"ratings.tsv has changed since those of the run ${Kept.stamp(run)} were read")
+    case NoRatings.NotForWiki => None
+
+  def warning(why: String, command: String): String =
+    s"warning: quality and importance are left empty: $why; " +
+      s"while the dumps have that run, this reads them: $command"
+
+  /** Of a topic without a project beside ratings that are there. */
+  val NoProject: String =
+    "importance is left empty: no file of topics/ names the wiki's project for this topic"
+
+  /** The line of `status`. */
+  def counts(run: LocalDate, ratings: Either[NoRatings, ArticleRatings]): Option[String] =
+    val says = ratings match
+      case Left(none) => why(run, none)
+      case Right(all) =>
+        val articles = Words.counted(all.rated, "article")
+        Some(s"$articles, by ${Words.counted(all.projects.size, "project")}")
+    says.map(Words.line("ratings", _))
+
+  /** That a topic's `project` has rated nothing. */
+  def ofProject(project: String, ratings: Either[NoRatings, ArticleRatings]): Option[String] =
+    ratings match
+      case Left(NoRatings.NotForWiki) =>
+        Some(s"the project $project is not looked at: the rulebook has no ratings.tsv")
+      case Right(all) if !all.projects(project) =>
+        Some(s"no article is rated by the project $project")
+      case _ => None
+
 /** What `status` prints. */
 private[cli] object StatusText:
 
@@ -126,6 +185,7 @@ private[cli] object StatusText:
 
   def apply(
       prepared: Prepared,
+      ratings: Option[String],
       version: String,
       decisions: Decisions,
       entries: Vector[EntryCount],
@@ -136,7 +196,8 @@ private[cli] object StatusText:
       s"${Words.number(graph.articles)} articles, ${Words.number(graph.links)} links"
     val head = Vector(
       Words.line("wiki", graph.wiki),
-      Words.line("run", run),
+      Words.line("run", run)
+    ) ++ ratings ++ Vector(
       Words.line("statements", Kept.stamp(prepared.statements.date)),
       Words.line("rulebook", version)
     )
@@ -190,7 +251,8 @@ private[cli] object ListText:
       topic: String,
       list: TopicList,
       name: LinkId => String,
-      notes: Vector[Note]
+      notes: Vector[Note],
+      ofRatings: Option[String]
   ): Vector[String] =
     val summary = list.summary
     def number(count: Int) = Words.number(count)
@@ -224,10 +286,10 @@ private[cli] object ListText:
       (if settle.isEmpty then settle
        else Vector("", "undecided links that would settle the most articles:") ++ settle) ++
       Words.notes(notes) ++
-      warnings(prepared)
+      warnings(prepared, ofRatings)
 
-  private def warnings(prepared: Prepared): Vector[String] =
-    val warnings = Warnings.of(prepared)
+  private def warnings(prepared: Prepared, ofRatings: Option[String]): Vector[String] =
+    val warnings = Warnings.of(prepared) ++ ofRatings
     if warnings.isEmpty then warnings else "" +: warnings
 
 /** What `explain` prints. */
