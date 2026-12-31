@@ -43,9 +43,9 @@ twice on 2026-12-31; the findings of both rounds are folded in.
   generator writes runs `sbt generateModules` and commits what it writes, since CI's `generated`
   job fails on any difference.
 - Pull requests 3 and 4 hold the generator, the regenerated files and the hand-written call sites
-  together; the owner granted that exception on 2026-12-31. Pull request 3 records it in the root
-  `CLAUDE.md`'s "Pull requests". That file is at 19,805 of `DocumentsSpec`'s 20,000 bytes, so the
-  sentence replaces text and is not added.
+  together; the owner granted that exception on 2026-12-31. Pull request 3 records it in
+  `codegen/CLAUDE.md` (the owner's choice), with a short pointer from the root `CLAUDE.md`'s
+  "Pull requests", which must stay under `DocumentsSpec`'s 20,000 bytes (19,805 now).
 - Code style (CONTRIBUTING.md#code-style): for-comprehensions instead of nested `flatMap`, no
   `_1`/`_2`, named constants, no fully qualified names. Generated code is checked too
   (`NoQualifiedName`). Scalafix and fatal warnings must pass.
