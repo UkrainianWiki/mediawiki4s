@@ -158,8 +158,8 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
   /** What a line has of `<pre>`: whether one begins and whether one ends in it. */
   private def preIn(from: Int, until: Int): Pre =
     @tailrec def after(at: Int, found: Pre): Pre =
-      val next = lines.text.indexOf('<', at)
-      if next < 0 || next >= until then found
+      val next = lines.text.indexOf('<', at, until)
+      if next < 0 then found
       else
         after(
           next + 1,

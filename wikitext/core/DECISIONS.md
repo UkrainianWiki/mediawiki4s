@@ -95,6 +95,32 @@ Known gaps:
 - A call in a value without quotes may give a blank and another attribute: `style={{a}}` with `red colspan=2` covers two columns, and nothing tells of it. In quotes it cannot.
 - `words` keeps behaviour switches and the links to other languages, and has nothing of the lists that `{{#tag:references}}` makes.
 
+### Lists (`Document.lists`)
+
+A list is made as `BlockLevelPass` does it, line by line, [checked against MediaWiki](../../docs/research/2026-12-31-wikitext-lists.md). These are the lists that stand in no other one;
+those under an item are in it.
+
+- **One piece:** a line does not end in a call, a comment, a link or an extension's tag, and no `:` of these ends a term, nor one in a tag of HTML, in an element that is still
+  open, in bold text or in an address. MediaWiki has other text there by then.
+- **A mark too many** (`** a` alone) makes a list in an item without text.
+- **A category** is not there, with the blanks and ends of lines before it, so it ends no list, and a mark behind it at the beginning of a line counts.
+- **A line that begins with a call** ends the list. The call may give more items, and nothing tells of it: read the lists of the expanded text of a page with such calls.
+- **`<gallery>`, `<poem>`, `<references />` and a `<pre>` over several lines** end a list behind their item, since their HTML has lines without marks. Of `<poem>` this follows from its
+  HTML and was not checked, as the wiki of the tests has no such tag.
+- **Lists in cells and in tags that hold wikitext** are given in the order of the text. The first line of a `<ref>` begins no list, since MediaWiki puts its text into a line.
+- **`ListItem.span`** begins at the item's own mark, the last one of its line, and has the lists under it. `content` has neither.
+
+Known gaps:
+
+- `<ul>`, `<ol>` and `<dl>` are not read, and an item that holds one has its text in its words: 301 of the 1,712 lists of 225 expanded articles are written so.
+- `:{|` makes no list; the table is among the tables. MediaWiki puts it into a definition, and what stands under it goes there too.
+- A list in an argument of a call is found in the expanded text only, and the default of a parameter is not looked for.
+- The lines in a `<pre>` that stands in an item are not looked at. MediaWiki makes items of those with a mark.
+- A behaviour switch (`__NOTOC__* a`) and a link to another language before the mark hide it, since the wiki's words do not tell them from text.
+- An empty `<references />` ends a list too.
+- In a term that holds a definition (`;: a` with `;; b` under it) MediaWiki's repair of the tags ends the outer term, and here `b` stands beside `a`.
+- `words` leaves out a mark at the beginning of a line inside a link.
+
 ### Parameters and rows as values (`Fields`)
 
 [The design](../../docs/superpowers/specs/2026-12-30-wikitext-named-fields-design.md).
@@ -157,8 +183,6 @@ Until stage 2:
 - `<meta itemprop="a" content="b">` and `<link itemprop="a" href="b">` in a link's target are text; MediaWiki keeps them as tags and makes no link.
 - A link in an HTML tag (`<span title="[[a]]">`) is given, though the page has none.
 - A comment after a tag that does not close (`<ref <!-- … -->`) stays text.
-
-Lists are text until they are read ([their design](../../docs/superpowers/specs/2026-12-30-wikitext-tables-lists-design.md)).
 
 `Document.links` heeds no table: a link on a table's own line (`|- [[a]]`) is given, and so is one over two cells (`| [[a||b]]`), which stands in neither
 cell.

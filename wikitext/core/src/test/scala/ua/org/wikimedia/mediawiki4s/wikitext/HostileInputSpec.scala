@@ -414,7 +414,7 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "lines that go one deeper each" -> (1 to 3000).map("*" * _ + " a\n").mkString,
     "deep lines and short ones" -> ("*" * 1000 + " a\n* b\n") * 1000,
     "many items" -> times("* a\n"),
-    "many lists" -> times("* a\n\n"),
+    "many lists" -> times("* a\n\n") * 4,
     "terms on every line" -> times("; a : b\n"),
     "a term with links that do not end" -> ("; " + times("[http://a ") + ": b"),
     "a term with addresses" -> ("; " + times("http://a:: ") + ": b"),

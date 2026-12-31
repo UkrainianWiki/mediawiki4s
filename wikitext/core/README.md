@@ -66,7 +66,28 @@ println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))
 
 A template may make rows, and only the wiki knows them: a call where a row is expected is in the table's `loose`, and so is each line that begins with a call. **Look at `loose` before you count the rows:** where it is not empty, `column` and `records` may lack some of them. For those rows, and for the tables that a template makes as a whole, expand the page with [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates) and read the tables of that text in the same way: `Wikitext.parse(expanded, syntax).tables`. Tables written as HTML are not read, nor are rows and cells written as `<tr>` and `<td>` in a `{| … |}`, which some infoboxes have: their tags are in `loose`, and `column` and `records` give nothing for such a table.
 
-Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). Lists, HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
+`lists` gives the lists that lines with `*`, `#`, `:` and `;` make, as MediaWiki makes them. An item has the `lists` under it, and its `text` and `words` leave them out. `; term : text` makes two items, and the first `isTerm`:
+
+```scala
+val city = Wikitext.parse(
+  """* [[Kyiv]]
+    |** [[Podil]]
+    |* [[Lviv]]
+    |
+    |; Area : 839 km²
+    |; Founded : 482""".stripMargin,
+  syntax
+)
+val cities = city.lists.head
+println(cities.items.map(_.words)) // Vector(Kyiv, Lviv)
+println(cities.items.head.lists.flatMap(_.items).map(_.text)) // Vector([[Podil]])
+println(city.lists(1).items.map(item => item.isTerm -> item.words))
+// Vector((true,Area), (false,839 km²), (true,Founded), (false,482))
+```
+
+A line without a mark ends a list, an empty one and a call alone on its line too. A template may make items, so for a page with such calls read the lists of the expanded text, as with tables. Lists written as HTML are not read.
+
+Templates are found, not expanded: that is for [`mediawiki4s-wikitext-expand`](../expand/README.md#expanding-templates). HTML tags, links to the web, bold and italic are still text. `WikiSyntax.wikimedia` has the English words of functions and variables; `WikiSyntax.of(wiki.site.titleCodec, wiki.site.markupWords)` takes the wiki's own. Where the parser reads otherwise than MediaWiki, and which edits it refuses, is in [its list of decisions](DECISIONS.md).
 
 ## Parameters and rows as values of your own
 
