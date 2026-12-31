@@ -5,7 +5,8 @@ import java.nio.file.Path
 
 import scala.util.control.NonFatal
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Options, ReadSource}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.ReadSource
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Options
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import upickle.default.{ReadWriter, read as parse, write}

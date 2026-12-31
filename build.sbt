@@ -1210,6 +1210,7 @@ lazy val botsTopics = project
   .dependsOn(
     botsCommon % "compile->compile;test->test",
     dumpsCategories % "compile->compile;test->test",
+    dumpsWikidata % "compile->compile;test->test",
     extWikimedia,
     replicas,
     tablesCore

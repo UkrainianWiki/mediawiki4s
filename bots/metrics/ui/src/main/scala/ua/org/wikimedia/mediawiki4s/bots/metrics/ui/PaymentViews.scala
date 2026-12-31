@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{Money, Tally}
 import upickle.default.ReadWriter
 
 import BudgetJson.given

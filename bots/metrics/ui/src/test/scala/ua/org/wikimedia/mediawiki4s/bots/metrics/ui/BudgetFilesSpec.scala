@@ -11,8 +11,12 @@ import scala.util.Using
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.BudgetExplained
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{InputFiles, Outcome, PageText}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Outcome
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Response}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 

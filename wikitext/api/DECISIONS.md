@@ -72,6 +72,7 @@ in `src/test/resources/api/differs.tsv`.
   from being made is asked for by itself.
 - **What the wiki counts is asked for when a page first needs it**, and used again for an hour, for all pages: on a big wiki it is another with each edit, and a page is rarely made anew for that.
 - **Which links lead to pages of disambiguation** comes with what the pages are, by `inprop=linkclasses`: the wiki has followed redirects then, and no request more is sent. A wiki that does not tell the classes (MediaWiki 1.35) leaves it unknown.
+- **Known gap of the tests:** `LiveTimelinesSpec`, "be asked by two pages in turns", waits for the second page with ScalaTest's usual 150 ms (`eventually`), so it can fail on a busy computer.
 
 ## The items of Wikidata (`LiveEntities`)
 

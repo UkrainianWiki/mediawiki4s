@@ -19,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 class StatementsSpec extends AnyFlatSpec with Matchers:
 
   private val Date = LocalDate.of(2026, 1, 2)
-  private val Header = "mediawiki4s-statements\t2\txx.wikipedia\t2026-01-02"
+  private val Header = "mediawiki4s-statements\t3\txx.wikipedia\t2026-01-02\tservice"
   private val Wiki = "xx.wikipedia"
 
   /** One of each scope. */
@@ -207,11 +207,17 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be refused with a wrong first line, version or date" in {
-    val notStatements = (Some(1L), None, "not a statements file of version 2")
+    val notStatements = (Some(1L), None, "not a statements file of version 3")
     refused() shouldBe notStatements
     refused("something else", "end\t0") shouldBe notStatements
+    refused(
+      "mediawiki4s-statements\t4\txx.wikipedia\t2026-01-02\tservice",
+      "end\t0"
+    ) shouldBe notStatements
     refused("mediawiki4s-statements\t3\txx.wikipedia\t2026-01-02", "end\t0") shouldBe notStatements
     refused("mediawiki4s-statements\t2\txx.wikipedia", "end\t0") shouldBe notStatements
+    refused(Header.replace("service", "elsewhere"), "end\t0") shouldBe
+      ((Some(1L), None, "not a source of statements"))
     refused("mediawiki4s-statements\t2\txx.wikipedia\tJanuary", "end\t0") shouldBe
       ((Some(1L), None, "not a date"))
     refused("mediawiki4s-statements\t2\txx\t2026-01-02", "end\t0") shouldBe
@@ -227,6 +233,26 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
   it should "be refused in the first version, which does not name its wiki" in {
     refused("mediawiki4s-statements\t1\t2026-01-02", "end\t0") shouldBe
       ((Some(1L), None, "a statements file of version 1, which does not name its wiki"))
+  }
+
+  it should "be the service's in the second version, which does not tell a source" in {
+    val older = "mediawiki4s-statements\t2\txx.wikipedia\t2026-01-02\tP31 pages"
+    val read = readBytes(bytes(older, "P31\tQ102\tQ101", "end\t1")).toOption.get
+    read.origin shouldBe StatementOrigin.Service
+    read.fetched shouldBe Vector(Wanted(Property.InstanceOf, Scope.PagesOf(Wiki)))
+    read.size(Property.InstanceOf) shouldBe 1
+  }
+
+  it should "tell that they are from a dump, and whether it was whole" in {
+    for (word, whole) <- Vector("dump" -> true, "cut-dump" -> false) do
+      val origin = StatementOrigin.Dump(whole)
+      val made = Statements.builder(Wiki, Date, Vector.empty, origin).result()
+      val file = Files.createTempFile("statements", ".tsv.gz")
+      try
+        Statements.write(made, file)
+        lines(file) shouldBe Vector(Header.replace("service", word), "end\t0")
+        Statements.read(file).map(_.origin) shouldBe Right(origin)
+      finally Files.delete(file)
   }
 
   "What was fetched" should "be of the statements' wiki, and known without a row" in {

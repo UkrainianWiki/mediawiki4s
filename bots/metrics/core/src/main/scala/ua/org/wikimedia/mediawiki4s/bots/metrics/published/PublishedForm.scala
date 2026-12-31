@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.{FundReport, PublishedMoney}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.sheet.ProgrammeSheet
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.Sheet
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** What an affiliate published its figures in: a wiki's page by its wikitext, or a tab of a
