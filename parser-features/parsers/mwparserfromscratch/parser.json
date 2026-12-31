@@ -13,7 +13,7 @@
     "the wiki's tags of extensions, names of files, and names of functions and variables"
   ],
   "notes": [
-    "It gives what stands in a tag of an extension, and in `<includeonly>` and the like, as it is written. For `<ref>`, `<poem>` and a few others whose text is wikitext, it was asked to read that text too.",
+    "It gives what stands in a tag of an extension, and in `<includeonly>` and the like, as one text: a call or a link in a `<ref>` is not in its tree. A program can have that text read again.",
     "It has a node for the marks of bold text, one where it begins and one where it ends, and no element with what stands between them.",
     "It has classes for tables, but its parser never makes one: a table in wikitext is plain text with links and calls in it.",
     "The blanks around a value of a template call are part of the value, so our program puts them around a new one."
@@ -48,6 +48,14 @@
       "answer": "no",
       "url": "https://github.com/CXuesong/MwParserFromScratch/blob/43d4b979c0e3bbac2024dfd7fdd2767eac449164/README.md?plain=1#L137-L139",
       "note": "a program gives it the text; another library of its author reads wikis"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "the inside of `<ref>` is one text for it; a program can have that text read again"
     }
   ]
 }

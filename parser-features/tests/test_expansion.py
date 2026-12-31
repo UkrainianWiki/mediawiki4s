@@ -138,18 +138,19 @@ class Telling(unittest.TestCase):
     def test_a_control_tells_nothing(self):
         self.assertFalse(expansion.is_telling(case("a/a-1", control=True)))
 
-    def test_a_broken_call_that_stays_beside_an_empty_answer_is_not_firm(self):
+    def test_a_broken_call_that_stays_beside_an_empty_answer_tells_nothing(self):
         broken = {**case("names/call-lc-0", expected="|{{X:[[}}"), "text": "{{X:}}|{{X:[[}}"}
-        self.assertTrue(expansion.is_telling(broken))
-        self.assertTrue(expansion.is_empty_or_left(broken))
-        self.assertTrue(expansion.is_empty_or_left(
+        self.assertFalse(expansion.is_telling(broken))
+        self.assertFalse(expansion.is_telling(
             {**broken, "text": "а{{X:{{y}}}}", "expected": "а{{X:{{y}}}}"}))
-        self.assertFalse(expansion.is_empty_or_left({**broken, "expected": "а|{{X:[[}}"}))
-        self.assertFalse(expansion.is_empty_or_left({**broken, "expected": "|{{Y:[[}}"}))
+        self.assertTrue(expansion.is_telling({**broken, "expected": "а|{{X:[[}}"}))
+        self.assertTrue(expansion.is_telling({**broken, "expected": "|{{Y:[[}}"}))
+
+    def test_such_an_answer_counts_where_another_shows_that_the_parser_has_the_name(self):
+        broken = {**case("names/call-lc-0", expected="|{{X:[[}}"), "text": "{{X:}}|{{X:[[}}"}
         some = [broken, *(case(f"names/call-lc-{n}") for n in (1, 2))]
-        for states, wanted in (([SAME, OTHER, OTHER], (1, 0)), ([SAME, SAME, OTHER], (2, 1))):
-            cell = found(some, states)
-            self.assertEqual((cell["telling"], cell["firm"]), wanted)
+        self.assertEqual(shown(some, [SAME, OTHER, OTHER]), "no (1/3 right, only 0 or nothing)")
+        self.assertEqual(shown(some, [SAME, SAME, OTHER]), "partly 2/3")
 
     def test_a_cell_whose_right_answers_all_tell_nothing_is_marked(self):
         some = [*cases(number=1), *(case(f"names/call-lc-{n}", expected="0") for n in (2, 3))]

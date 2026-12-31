@@ -73,18 +73,6 @@ def counts_of(expanded, place, calls):
     return found
 
 
-def not_firm(expanded, place, calls):
-    """The names that a parser has, whole or in part, only by answers that are empty or leave a call
-    as it is written, in every language."""
-    found = {}
-    for row in expanded:
-        state = row["states"][place]
-        key = ("call" if row["name"] in calls else "cases", row["name"].replace("`", ""))
-        telling, firm = found.get(key, (0, 0))
-        found[key] = telling + state.get("telling", 0), firm + state.get("firm", 0)
-    return {key for key, (telling, firm) in found.items() if telling and not firm}
-
-
 def own_counts(rows, expanded, place, calls):
     """Those of mediawiki4s: a name without a row beside the others' has the count of its own
     table."""
@@ -151,7 +139,6 @@ def made(rows, expanded, parsers, probes, programs, cases, docs, readers=()):
             names = own_names(rows, expanded, place, calls)
             counts = own_counts(rows, expanded, place, calls)
         others.append({**about(one), "names": names, "cases": counts, "probes": given,
-                       "not_firm": not_firm(expanded, place, calls),
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
     others += [{**about(one), "names": {},
                 "probes": of_probes(one.get("cells") or {}),

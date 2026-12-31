@@ -17,7 +17,8 @@ YES, PARTLY, NO = "yes", "partly", "no"
 SAYS_SO, NOT_MEASURED = "no, says so", "not measured"
 # An adapter failed, and nothing is known of its parser.
 UNKNOWN = "unknown"
-# A name whose right answers are all empty, 0 or a word like `nil`, which a parser may always say.
+# A name whose right answers are all empty, 0, a word like `nil` or the call as it is written, which
+# a parser without the name may give too.
 ONLY_NOTHING = "only 0 or nothing"
 
 

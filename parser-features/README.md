@@ -91,7 +91,7 @@ python3 -I parser-features/make.py
 
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when mediawiki4s does the same, since a name that it lacks would do so too; it counts when it differs. `make.py` refuses a case that is wrongly one or none.
 
-The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls and the cases whose answer is nothing, 0 or a word like `nil` (`is_telling` in `expansion.py`).
+The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls and the cases whose answer is nothing, 0 or a word like `nil`, or a call that stays as it is written (`is_telling` in `expansion.py`). A right answer of that kind counts for a name only where another shows that the parser has it.
 
 **The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. It has two tables (`tables`): of the parsers that make a page, and of those that read or change wikitext. A parser is judged by what it does, not by what its authors say of their aims, and that decides the table too (`kinds_of`): it makes a page when it has "expanded text" or "HTML" at least in part, and changes wikitext when it has a row of Editing at least in part, whether by a run, its documentation or its source. It may stand in both. One that stands in neither is told below the tables. Each row of `overview.tsv` is of one of them or of both.
 

@@ -760,17 +760,11 @@ def documents():
     archive.check_all_there(not_compared, wiki_list.read(HERE / "wiki-list.tsv"), names_compared)
     for one in compared_parsers:
         overview.check_purpose(one)
-
-    def of_all(some):
-        return overview.made(overview.rows(), some, columns.judged(rows, of_cases),
-                             {("call", row["name"].replace("`", "")) for row in expanded
-                              if row["name"] in of_names})
-    of_rows = of_all(compared_parsers)
+    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases),
+                            {("call", row["name"].replace("`", "")) for row in expanded
+                             if row["name"] in of_names})
     kinds = overview.kinds_of(of_rows)
     in_rows = overview.by_support(of_rows, kinds, judges)
-    in_place = {one["row"]: one for one in of_all(
-        list(map(overview.without_not_firm, compared_parsers)))}
-    less = [in_place[one["row"]] for one in in_rows]
     first = overview.tables(in_rows, compared_parsers, kinds, judges)
     group_of = {("call" if row["name"] in of_names else "cases", row["name"].replace("`", "")):
                 f"Expansion: {row['group']}" for row in expanded}
@@ -808,7 +802,6 @@ def documents():
                                    [*overview.first_tables(first, compared_parsers, in_rows),
                                     archive.short(not_compared), *overview.ROWS,
                                     *overview.halves(in_rows, compared_parsers, kinds),
-                                    *overview.doubtful(in_rows, less, compared_parsers, kinds),
                                     *overview.section(in_rows, first, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(

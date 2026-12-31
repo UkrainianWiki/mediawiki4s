@@ -71,14 +71,6 @@ class Expanded(unittest.TestCase):
                                             row_(NOT_MEASURED, 1, 1)], 0, {"lc"}),
                          {("call", "lc"): (1, 4)})
 
-    def test_a_name_is_not_firm_when_no_language_shows_it(self):
-        def row(name, telling, firm):
-            return {"name": name, "states": [{"telling": telling, "firm": firm}]}
-        rows = [row("a", 1, 0), row("a", 1, 0), row("b", 2, 0), row("b", 1, 1), row("c", 0, 0),
-                row("`#invoke` d", 1, 0)]
-        self.assertEqual(columns.not_firm(rows, 0, {"a", "b", "c"}),
-                         {("call", "a"), ("cases", "#invoke d")})
-
     def test_rows_of_cases_have_their_own_kind(self):
         rows = [expanded("`mw.title`", YES)]
         self.assertEqual(columns.of_expansion(rows, 0, {"lc"}), {("cases", "mw.title"): YES})

@@ -437,42 +437,6 @@ class Halves(unittest.TestCase):
         self.assertIn("- **Lost**: Whole (Lua 100 to 56 %).", text)
 
 
-class Doubtful(unittest.TestCase):
-    """Names that are right only by answers that a parser without them may give."""
-
-    def told(self, *some):
-        rows = [row("a", names=[A, B], group="Templates"),
-                row("HTML", names=[C], group="Output")]
-
-        def of(parsers):
-            return overview.made(rows, parsers, {A, B, C}, {A, B, C})
-        found = of(some)
-        return "".join(overview.doubtful(found, of(list(map(overview.without_not_firm, some))),
-                                         some, kinds_in(some)))
-
-    def test_what_they_add_is_told_of_each_that_has_some(self):
-        some = {**parser("Some", {A: "partly", B: "partly", C: "yes"}),
-                "cases": {A: (1, 5), B: (4, 5)}, "not_firm": {A}}
-        firm = {**parser("Firm", {A: "partly", B: "partly", C: "yes"}), "not_firm": set()}
-        text = self.told(some, firm)
-        self.assertIn("without: Some (1 name, 50 to 40 %). No parser would leave", text)
-        self.assertNotIn("Firm", text)
-        self.assertEqual(self.told(firm), "")
-
-    def test_who_would_leave_the_first_table_is_named(self):
-        text = self.told({**parser("Some", {A: "partly", B: "partly", C: "yes"}),
-                          "cases": {A: (3, 5), B: (2, 5)}, "not_firm": {A}})
-        self.assertIn("Without them the first table would not have Some.", text)
-
-    def test_a_parser_that_is_judged_by_words_too(self):
-        words = {"names": {A: "partly", B: "yes"}, "cases": {A: (1, 5)}, "not_firm": {A},
-                 "tests": {}}
-        text = self.told({**parser("Words", {C: "yes"},
-                                   says=[{"row": "a", "answer": "partly", "url": URL}]),
-                          "words": words})
-        self.assertIn("Words (1 name, 60 to 50 %)", text)
-
-
 class Said(unittest.TestCase):
     """What may be told of a documentation."""
 

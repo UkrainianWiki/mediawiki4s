@@ -137,7 +137,8 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
     parts = [INTRODUCTION, COLUMNS, "### Cases right, by area",
              "Of the cases of an area, how many a parser has right to the character. Left out are "
              "cases that a parser may have right without the name: those in which MediaWiki leaves "
-             "the call, and those whose answer is nothing, 0 or a word like `nil`. An area "
+             "the call, and those whose answer is nothing, 0 or a word like `nil`, or a call that "
+             "stays as it is written. An area "
              "counts what we chose to ask, a rare function as much as a common one."]
     few = []
     for language, every in found["by_area"].items():

@@ -35,7 +35,7 @@ Lines.Serve(first =>
         case "tree":
             var text = (string)asked["text"]!;
             var page = parser.Parse(text);
-            said["tree"] = new Reader(parser).Read(page, new Places(text, 0));
+            said["tree"] = new Reader().Read(page, new Places(text));
             said["back"] = page.ToString() == text;
             // A category and a link to another language are links as any other to it.
             said["lacks"] = new JsonArray("category", "language");
@@ -46,27 +46,26 @@ Lines.Serve(first =>
     }
 }, "adapter");
 
-/// <summary>The places of a text, a part of the page from `start`, in characters: the parser tells
-/// lines, and in them units of UTF-16.</summary>
-class Places(string text, int start)
+/// <summary>The places of a text in characters: the parser tells lines, and in them units of UTF-16.
+/// </summary>
+class Places(string text)
 {
     readonly int[] lines = text.Select((one, at) => (one, at)).Where(pair => pair.one == '\n')
         .Select(pair => pair.at + 1).Prepend(0).ToArray();
 
     public int Unit(int line, int position) => lines[line] + position;
 
-    public int At(int unit) => start + text[..unit].EnumerateRunes().Count();
-
-    /// <summary>The places of the text that stands in a tag.</summary>
-    public Places Inside(string part, int unit) => new(part, At(unit));
+    public int At(int unit) => text[..unit].EnumerateRunes().Count();
 
     public (int From, int Until) Of(IWikitextLineInfo node) =>
         (Unit(node.StartLineNumber, node.StartLinePosition),
             Unit(node.EndLineNumber, node.EndLinePosition));
 }
 
-/// <summary>Reads the elements of the parser's tree.</summary>
-class Reader(WikitextParser parser)
+/// <summary>Reads the elements of the parser's tree. What stands in a tag of an extension or of the
+/// preprocessor is one text there, and is not read again: the parser does not do it, and does not
+/// tell which of these texts are wikitext.</summary>
+class Reader
 {
     readonly JsonArray found = [];
 
@@ -81,14 +80,6 @@ class Reader(WikitextParser parser)
         foreach (var child in node.EnumChildren())
         {
             Read(child, places);
-        }
-        if (node is ParserTag tag && Lines.HasWikitext(tag))
-        {
-            var written = tag.ToString();
-            var end = $"</{tag.ClosingTagName ?? tag.Name}{tag.ClosingTagTrailingWhitespace}>";
-            var before = written.Length - end.Length - tag.Content!.Length;
-            var inside = places.Inside(tag.Content, places.Of(tag).From + before);
-            Read(parser.Parse(tag.Content), inside);
         }
         return found;
     }
