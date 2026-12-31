@@ -1,6 +1,8 @@
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import gplx.Bry_;
+import gplx.Bry_bfr;
+import gplx.Bry_bfr_;
 import gplx.String_;
 import gplx.xowa.Xoae_page;
 import gplx.xowa.Xowe_wiki;
@@ -19,6 +21,7 @@ import gplx.xowa.parsers.amps.Xop_amp_tkn_ent;
 import gplx.xowa.parsers.tmpls.Arg_itm_tkn;
 import gplx.xowa.parsers.tmpls.Arg_nde_tkn;
 import gplx.xowa.parsers.tmpls.Xot_fmtr;
+import gplx.xowa.parsers.tmpls.Xot_fmtr_prm;
 import gplx.xowa.parsers.tmpls.Xot_invk_tkn;
 import gplx.xowa.parsers.tmpls.Xot_prm_tkn;
 import gplx.xowa.parsers.xndes.Xop_xnde_tkn;
@@ -36,7 +39,7 @@ import java.util.List;
 import java.util.Map;
 
 /** The probes of runs.py with XOWA: see ../README.md. It reads a page twice: first its templates,
- *  parameters and tags, then the page that they were expanded in. It has no wikitext to give back. */
+ *  parameters and tags, then the page that they were expanded in. It writes the first tree as wikitext again. */
 public final class Program {
   /** What its first step tells apart. */
   private static final List<String> OF_FIRST =
@@ -81,6 +84,10 @@ public final class Program {
         List<Object> lists = new ArrayList<>();
         lists(children(whole), whole.Root_src(), 0, "ul", lists);
         answer.put("lists", lists);
+        return true;
+      case "change":
+      case "stays":
+        answer.put("text", changed(text, asked));
         return true;
       default:
         return false;
@@ -178,15 +185,90 @@ public final class Program {
     byte[] src = Bry_.new_u8(text);
     Xot_invk_tkn call = call(first(text), src, asked.get("call").getAsString());
     if (call == null) throw new Protocol.NotFound();
-    String found = null;
+    int at = names(call, src).lastIndexOf(asked.get("name").getAsString());
+    return at < 0 ? null : written(call.Args_get_by_idx(at).Val_tkn(), src);
+  }
+
+  /** What the values of a call are called, those without a name by their number. */
+  private static List<String> names(Xot_invk_tkn call, byte[] src) {
+    List<String> names = new ArrayList<>();
     int place = 0;
     for (int at = 0; at < call.Args_len(); at++) {
       Arg_nde_tkn argument = call.Args_get_by_idx(at);
-      String name = argument.KeyTkn_exists() ? written(argument.Key_tkn(), src)
-          : String.valueOf(++place);
-      if (name.equals(asked.get("name").getAsString())) found = written(argument.Val_tkn(), src);
+      names.add(argument.KeyTkn_exists() ? written(argument.Key_tkn(), src)
+          : String.valueOf(++place));
     }
-    return found;
+    return names;
+  }
+
+  /** Its writer goes through the tree, and a program that extends it writes a part otherwise. The
+   *  blanks around a value are in the value, so the program writes them anew. */
+  private static final class Changed extends Xot_fmtr_prm {
+    private final Xot_invk_tkn call;
+    private final Map<String, String> set = new HashMap<>();
+    private final List<String> removed = new ArrayList<>();
+
+    Changed(Xot_invk_tkn call, JsonObject asked) {
+      this.call = call;
+      if (asked.has("set"))
+        asked.getAsJsonObject("set").entrySet()
+            .forEach(one -> set.put(one.getKey(), one.getValue().getAsString()));
+      if (asked.has("remove"))
+        asked.getAsJsonArray("remove").forEach(name -> removed.add(name.getAsString()));
+    }
+
+    private void write(String text) {
+      for (byte one : Bry_.new_u8(text)) Write(one);
+    }
+
+    @Override
+    public void Reg_tmpl(Xop_ctx context, byte[] src, Xop_tkn_itm name, int count,
+        Arg_nde_tkn[] arguments) {
+      if (name != call.Name_tkn()) {
+        super.Reg_tmpl(context, src, name, count, arguments);
+        return;
+      }
+      write("{{");
+      name.Tmpl_fmt(context, src, this);
+      List<String> names = names(call, src);
+      for (int at = 0; at < count; at++) {
+        Arg_nde_tkn argument = arguments[at];
+        boolean named = argument.KeyTkn_exists();
+        String own = names.get(at);
+        if (removed.contains(own)) continue;
+        write("|");
+        // Of two with one name a template gets the last.
+        if (!set.containsKey(own) || names.lastIndexOf(own) != at) {
+          argument.Tmpl_fmt(context, src, this);
+          continue;
+        }
+        if (named) {
+          argument.Key_tkn().Tmpl_fmt(context, src, this);
+          write("=");
+        }
+        String was = printed(argument.Val_tkn(), context, src, new Xot_fmtr_prm());
+        String behind = was.trim().isEmpty() ? "" : was.replaceFirst("(?s)^.*\\S", "");
+        write(was.replaceFirst("(?s)\\S.*$", "") + set.remove(own) + behind);
+      }
+      set.forEach((own, value) -> write("|" + own + "=" + value));
+      write("}}");
+    }
+  }
+
+  private static String printed(
+      Xop_tkn_itm token, Xop_ctx context, byte[] src, Xot_fmtr_prm writer) {
+    Bry_bfr written = Bry_bfr_.New();
+    token.Tmpl_fmt(context, src, writer);
+    writer.Print(written);
+    return written.To_str_and_clear();
+  }
+
+  private static String changed(String text, JsonObject asked) {
+    byte[] src = Bry_.new_u8(text);
+    Xop_root_tkn root = first(text);
+    Xot_invk_tkn call = call(root, src, asked.get("call").getAsString());
+    if (call == null) throw new Protocol.NotFound();
+    return printed(root, wiki.Parser_mgr().Ctx(), src, new Changed(call, asked));
   }
 
   private static Xot_invk_tkn call(Xop_tkn_itm token, byte[] src, String name) {

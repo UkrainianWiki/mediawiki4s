@@ -3,6 +3,9 @@ import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.sweble.wikitext.engine.ExpansionCallback;
+import org.sweble.wikitext.engine.ExpansionFrame;
+import org.sweble.wikitext.engine.FullPage;
 import org.sweble.wikitext.engine.PageId;
 import org.sweble.wikitext.engine.PageTitle;
 import org.sweble.wikitext.engine.WtEngineImpl;
@@ -67,12 +70,12 @@ public final class Program {
       }
       case "tables" -> {
         List<Object> found = new ArrayList<>();
-        tables(parsed(id, text), found);
+        tables(expanded(id, text, asked), found);
         answer.put("tables", found);
       }
       case "lists" -> {
         List<Object> found = new ArrayList<>();
-        lists(parsed(id, text), 0, "", found);
+        lists(expanded(id, text, asked), 0, "", found);
         answer.put("lists", found);
       }
       default -> {
@@ -85,6 +88,27 @@ public final class Program {
   /** The tree as the README shows how to get it; without a source of pages the calls stay. */
   private static WtNode parsed(PageId id, String text) throws Exception {
     return ENGINE.postprocess(id, text, null).getPage();
+  }
+
+  /** The same with the templates put in, from the pages of the case. */
+  private static WtNode expanded(PageId id, String text, JsonObject asked) throws Exception {
+    return ENGINE.postprocess(id, text, new Pages(asked.getAsJsonObject("pages"))).getPage();
+  }
+
+  private record Pages(JsonObject texts) implements ExpansionCallback {
+    @Override
+    public FullPage retrieveWikitext(ExpansionFrame frame, PageTitle title) {
+      for (Map.Entry<String, JsonElement> page : texts.entrySet())
+        if (page.getKey().substring(page.getKey().indexOf(':') + 1)
+            .equals(title.getDenormalizedTitle()))
+          return new FullPage(new PageId(title, -1), page.getValue().getAsString());
+      return null;
+    }
+
+    @Override
+    public String fileUrl(PageTitle title, int width, int height) {
+      return null;
+    }
   }
 
   private static String print(WtNode node) {

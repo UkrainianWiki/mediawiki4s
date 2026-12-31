@@ -1,17 +1,26 @@
-"""The probes of runs.py with mwlib: see ../README.md. It expands templates before it makes its
-tree, and has no wikitext to give back."""
+"""The probes of runs.py with mwlib: see ../README.md. It reads a page twice: first its calls and
+parameters, then the page that they were expanded in. It has no wikitext to give back."""
 
 import importlib.metadata
 
 from mwlib.network.siteinfo import get_siteinfo
 from mwlib.parser import advtree
-from mwlib.parser.nodes import ItemList, Link, Table
+from mwlib.parser.expander import find_template, get_template_args, get_templates
+from mwlib.parser.nodes import ItemList, Link, Table, Text
 from mwlib.parser.refine.uparser import parse_string
+from mwlib.parser.templ.evaluate import Expander
+from mwlib.parser.templ.misc import DictDB
+from mwlib.parser.templ.nodes import Template, Variable
+from mwlib.parser.templ.parser import parse
 
-from protocol import serve
+from protocol import first, serve
 
 ITEMS = (advtree.Item, advtree.DefinitionTerm, advtree.DefinitionDescription)
 LISTS = (ItemList, advtree.DefinitionList, *ITEMS)
+
+
+# What the first step of a parser tells apart, by ../README.md.
+OF_FIRST = {"template", "parameter", "tag", "comment"}
 
 
 class Page:
@@ -42,6 +51,29 @@ def parsed(case):
     return page
 
 
+def read(case):
+    """By the functions with which its own programs read the calls of a page about a picture."""
+    name = first(name for name in get_templates(case["text"])
+                 if name.strip()[:1].upper() + name.strip()[1:] == case["call"])
+    call = find_template(case["text"], name)
+    return get_template_args(call, Expander("", wikidb=DictDB())).get(case["name"], None)
+
+
+def tree_of_calls(case):
+    """Its first step, a tree of calls and parameters with texts."""
+    def walked(node):
+        if isinstance(node, str):
+            return []
+        name, *others = node if isinstance(node, (Template, Variable)) else (None, *node)
+        inside = [found for child in others for found in walked(child)]
+        if name is None:
+            return inside
+        kind = "template" if isinstance(node, Template) else "parameter"
+        return [{"kind": kind, "name": name if isinstance(name, str) else "",
+                 "children": walked(name) + inside}]
+    return walked(parse(case["text"], replace_tags=Expander("", wikidb=DictDB()).replace_tags))
+
+
 def element(node):
     if isinstance(node, Link):
         return {"kind": "link", "name": node.full_target or node.target}
@@ -57,6 +89,9 @@ def element(node):
 
 
 def tree(case):
+    if OF_FIRST.issuperset(case["kinds"]):
+        return tree_of_calls(case)
+
     def walked(node):
         one = element(node)
         if one is None:
@@ -70,8 +105,18 @@ def tree(case):
     return walked(parsed(case))
 
 
+def text_of(node):
+    """The words that a reader sees. Its own `get_all_display_text` gives of a link both the page and
+    the words, and `as_text` nothing for a link without words."""
+    if isinstance(node, Text):
+        return node.caption
+    if isinstance(node, Link) and not node.children:
+        return node.target
+    return "".join(map(text_of, node.children))
+
+
 def tables(case):
-    return [[[cell.get_all_display_text() for cell in row.cells] for row in table.rows]
+    return [[[text_of(cell) for cell in row.cells] for row in table.rows]
             for table in parsed(case).find(Table)]
 
 
@@ -87,11 +132,12 @@ def lists(case):
         else:
             continue
         level = 1 + sum(isinstance(one, ITEMS) for one in node.get_parents())
-        found.append([kind, level, "".join(child.get_all_display_text() for child in node
+        found.append([kind, level, "".join(text_of(child) for child in node
                                            if not isinstance(child, LISTS))])
     return found
 
 
 if __name__ == "__main__":
     serve(importlib.metadata.version("mwlib"), {
-        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists)})
+        "read": ("value", read), "tree": ("tree", tree),
+        "tables": ("tables", tables), "lists": ("lists", lists)})

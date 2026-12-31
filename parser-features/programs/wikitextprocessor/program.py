@@ -2,18 +2,30 @@
 
 from wikitextprocessor import NodeKind, WikiNode, Wtp
 
-from protocol import NotFound, serve
+from protocol import NotFound, first, serve
 
 KINDS = {"*": "ul", "#": "ol", ";": "dt", ":": "dd"}
 LEVELS = {NodeKind.LEVEL1: 1, NodeKind.LEVEL2: 2, NodeKind.LEVEL3: 3, NodeKind.LEVEL4: 4,
           NodeKind.LEVEL5: 5, NodeKind.LEVEL6: 6}
 CELLS = NodeKind.TABLE_CELL | NodeKind.TABLE_HEADER_CELL
+TEMPLATES = 10
 wtp = Wtp()
 
 
-def parsed(case):
+def parsed(case, **how):
     wtp.start_page(case["title"])
-    return wtp.parse(case["text"])
+    return wtp.parse(case["text"], **how)
+
+
+def expanded(case):
+    """The page with its templates put in, on a wiki that has the pages of this case only."""
+    global wtp
+    wtp.close_db_conn()
+    wtp = Wtp()
+    for title, text in case["pages"].items():
+        wtp.add_page(f"Template:{title.partition(':')[2]}", TEMPLATES, body=text)
+    wtp.db_conn.commit()
+    return parsed(case, expand_all=True)
 
 
 def call_of(root, name):
@@ -24,10 +36,16 @@ def call_of(root, name):
 
 
 def read(case):
-    call = call_of(parsed(case), case["call"])
+    """Whoever expands a page is given the name and the values of each call."""
+    found = []
+
+    def given(name, values):
+        if name[:1].upper() + name[1:] == case["call"]:
+            found.append(dict(values))
+    wtp.start_page(case["title"])
+    wtp.expand(case["text"], template_fn=given)
     name = int(case["name"]) if case["name"].isdigit() else case["name"]
-    value = call.template_parameters.get(name)
-    return None if value is None else wtp.node_to_wikitext(value)
+    return first(found).get(name)
 
 
 def changed(case):
@@ -104,7 +122,7 @@ def tree(case):
 
 def tables(case):
     """Those of wikitext, and those written in HTML, which are other nodes of the same tree."""
-    root = parsed(case)
+    root = expanded(case)
 
     def text(cell):
         return wtp.node_to_wikitext(
@@ -139,7 +157,7 @@ def lists(case):
                                and child.tag in ("ul", "ol"))]
                 found.append([one.tag, level, wtp.node_to_wikitext(own)])
                 of_html(item, level + 1)
-    root = parsed(case)
+    root = expanded(case)
     for item in root.find_child_recursively(NodeKind.LIST_ITEM):
         add(item)
     of_html(root, 1)

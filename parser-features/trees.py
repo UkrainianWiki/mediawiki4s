@@ -6,7 +6,7 @@ import json
 import pathlib
 import re
 
-from common import NO, OWN, PARTLY, YES, Refused, hashed, lines, makes_pages, once, percent, table
+from common import OWN, Refused, hashed, lines, makes_pages, once, percent, table
 
 HERE = pathlib.Path(__file__).resolve().parent
 ASKED = HERE / "cases" / "trees.jsonl"
@@ -367,7 +367,6 @@ def read(path, first, some):
 # The page.
 
 HEADING = "Trees"
-ELEMENT = "element"
 YES_BACK = BACK[True]
 SORTS = {"usual": "usual", "nested": "one in another", "broken": "broken or odd"}
 # A kind that the parser has not apart from others.
@@ -415,23 +414,6 @@ def share(some, parser):
 
 def of_rows(some):
     return {row: [case for case in some if case["row"] == row] for row in ROWS}
-
-
-def states_of(parser, some):
-    """The state of each row for the first tables: right in every case, in some or in none, or not
-    told apart."""
-    found = {}
-    for row, mine in of_rows(some).items():
-        right = share(mine, parser)
-        if right is not None:
-            found[ELEMENT, row] = NOT_TOLD if right == CANNOT else \
-                NO if right == 0 else YES if right == 1 else PARTLY
-    return found
-
-
-def names():
-    """The rows as names of the first tables."""
-    return [{"kind": ELEMENT, "name": row, "group": HEADING, "wikis": []} for row in ROWS]
 
 
 def made(found, some):

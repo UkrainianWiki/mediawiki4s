@@ -128,7 +128,7 @@ class Program extends Maintenance {
             }
             $types = explode(' ', $child->getAttribute('typeof') ?? '');
             $said = json_decode($child->getAttribute('data-mw') ?? '');
-            if (in_array('mw:Transclusion', $types, true)) {
+            if (array_intersect(['mw:Transclusion', 'mw:Param'], $types)) {
                 $about = $child->getAttribute('about');
                 foreach ($said->parts as $part) {
                     if (isset($part->template)) {

@@ -741,14 +741,12 @@ def documents():
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
         with_programs(), of_cases, DOCS,
-        {one.name: trees.states_of(one, of_trees) for one in with_trees},
         [*pages_only,
          *(one.about for one in with_trees if one.about and not makes_pages(one.about))])
     judges = {columns.CLASSIC, columns.PARSOID}
     for one in compared_parsers:
         overview.check_purpose(one)
-    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases) | {
-        (one["kind"], one["name"]) for one in trees.names()})
+    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
     kinds = overview.kinds_of(of_rows)
     in_rows = overview.by_support(of_rows, kinds, judges)
     first = overview.tables(in_rows, compared_parsers, kinds, judges)
@@ -758,8 +756,6 @@ def documents():
 
     def places(parser, key):
         """The heading of the table that has a name for a parser."""
-        if key[0] == trees.ELEMENT:
-            return trees.HEADING
         own = parser in (columns.CLASSIC, columns.PARSOID) or key not in group_of
         return own_group.get(key, group_of.get(key)) if own else group_of[key]
     told = {**about, "glance": [group for one in first for group in one.groups],

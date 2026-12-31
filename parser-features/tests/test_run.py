@@ -682,5 +682,29 @@ class TreesOnly(unittest.TestCase):
             self.assertIn("--trees all", told.getvalue())
 
 
+class Programs(unittest.TestCase):
+    def test_a_program_goes_by_what_installs_the_parser_and_not_by_the_adapter(self):
+        with tempfile.TemporaryDirectory() as folder:
+            parsers, programs = (pathlib.Path(folder) / name for name in ("parsers", "programs"))
+            for file, text in ((parsers / "a/parser.json", '{"version": "1"}'),
+                               (parsers / "a/Dockerfile", "b"), (parsers / "a/a.lock", "b"),
+                               (parsers / "a/adapter.py", "b"),
+                               (programs / "a/Dockerfile", "COPY shared.py"),
+                               (programs / "a/program.py", "b"), (programs / "shared.py", "b"),
+                               (programs / "other.py", "b")):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(text, encoding="utf-8")
+            with unittest.mock.patch.object(run, "PARSERS", parsers), \
+                    unittest.mock.patch.object(run.runs, "PROGRAMS", programs):
+                for file, moves in ((parsers / "a/Dockerfile", True), (parsers / "a/a.lock", True),
+                                    (programs / "a/program.py", True),
+                                    (programs / "shared.py", True),
+                                    (parsers / "a/adapter.py", False),
+                                    (programs / "other.py", False)):
+                    before = run.program_of("a")
+                    file.write_text("c", encoding="utf-8")
+                    self.assertEqual(run.program_of("a") != before, moves, file)
+
+
 if __name__ == "__main__":
     unittest.main()

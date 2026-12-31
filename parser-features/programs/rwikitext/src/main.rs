@@ -27,6 +27,7 @@ fn converted(source: Format, target: Format, input: &str, title: &str) -> Result
 }
 
 const ATTRIBUTE: &str = "data-mw=\"";
+const ORIGINAL: &str = " data-parsoid=\"";
 
 /// The attributes `data-mw` of a page: where each value stands, and what it says.
 fn attributes(html: &str) -> Vec<(std::ops::Range<usize>, Value)> {
@@ -74,7 +75,17 @@ fn answer(case: &Value) -> Result<Value, String> {
     }
     let written = said.to_string()
         .replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;").replace('>', "&gt;");
-    html.replace_range(place, &written);
+    html.replace_range(place.clone(), &written);
+    if case["remove"].is_array() {
+        // The names that the call had when it was read stand in `data-parsoid` too, which may go.
+        let from = place.start + written.len();
+        let end = from + html[from..].find('>').ok_or("a tag without an end")?;
+        if let Some(at) = html[from..end].find(ORIGINAL) {
+            let value = from + at + ORIGINAL.len();
+            let stop = value + html[value..].find('"').ok_or("a value without an end")? + 1;
+            html.replace_range(from + at..stop, "");
+        }
+    }
     Ok(json!({"text": converted(Format::Html, Format::Wikitext, &html, text("title"))?}))
 }
 

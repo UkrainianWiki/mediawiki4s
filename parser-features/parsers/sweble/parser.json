@@ -92,5 +92,13 @@
       "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/nodes/WtTemplateArgument.java#L64-L77",
       "note": "a program sets the values in the tree, whose nodes are lists that it can add to and take from"
     }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "the inside of `<ref>` is one text for it; a program can have that text read again"
+    }
   ]
 }

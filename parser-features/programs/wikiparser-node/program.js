@@ -108,8 +108,17 @@ const own = (one, inside) => one.nodes.filter(node => {
 		&& start <= other.end);
 }).map(node => node.type === 'text' ? String(node) : node.text()).join('');
 
-const tables = ({text}) => {
-	const page = Parser.parse(text), ofHtml = pairs(page, 'table');
+/** The page with its templates put in. */
+const expanded = ({text, pages}) => {
+	Parser.templates.clear();
+	for (const [title, body] of Object.entries(pages)) {
+		Parser.templates.set(`Template:${title.slice(title.indexOf(':') + 1)}`, body);
+	}
+	return Parser.parse(text).expand();
+};
+
+const tables = asked => {
+	const page = expanded(asked), ofHtml = pairs(page, 'table');
 	const rows = pairs(page, 'tr'), cells = pairs(page, 'td', 'th');
 	return [
 		...page.querySelectorAll('table').map(table => ({
@@ -131,9 +140,9 @@ const KINDS = {'*': 'ul', '#': 'ol', ';': 'dt', ':': 'dd'};
 
 /** An item is the marks before it and the range that they lead; `:` in a line with `;` stands on
  * the level of that one. */
-const lists = ({text}) => {
+const lists = asked => {
 	let level = 0;
-	const page = Parser.parse(text), ofHtml = pairs(page, 'ul', 'ol');
+	const page = expanded(asked), ofHtml = pairs(page, 'ul', 'ol');
 	const items = pairs(page, 'li').map(item => ({
 		start: item.start, item: [
 			around(item, ofHtml)?.name ?? 'ul', ofHtml.filter(list => isIn(item, list)).length,

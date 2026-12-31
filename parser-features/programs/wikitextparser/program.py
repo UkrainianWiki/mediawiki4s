@@ -61,7 +61,7 @@ def tables(case):
     page = wikitextparser.parse(case["text"])
     return [*(table.data(span=False) for table in page.tables),
             *([[cell.contents for cell in row.get_tags() if cell.name in ("td", "th")]
-               for row in table.get_tags("tr")] for table in page.get_tags("table"))]
+               for row in table.get_tags() if row.name == "tr"] for table in page.get_tags("table"))]
 
 
 def lists(case):
@@ -75,7 +75,8 @@ def lists(case):
                 found.append([KINDS[mark], one.level, item])
                 add(one.sublists(place))
     page = wikitextparser.parse(case["text"])
-    add(page.get_lists())
+    # The lists of a page leave out those that stand in a call.
+    add([*page.get_lists(), *(one for call in page.templates for one in call.get_lists())])
     # Of HTML there are tags, and those that stand in them.
     around = [one for name in ("ul", "ol") for one in page.get_tags(name)]
     for item in sorted(page.get_tags("li"), key=lambda one: one.span):

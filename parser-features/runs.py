@@ -108,12 +108,27 @@ def is_same_cell(given, wanted, sources):
     return given == words(wanted) or given in map(words, sources.get(wanted, []))
 
 
-BESIDE = re.compile(r"(?<=\{\{)\s+|(?<=[|=])\s+|\s+(?=\}\}|[|=])")
+BRACES = re.compile(r"\{\{|\}\}")
+# The blanks beside a mark of a call: its braces, `|` and `=`.
+BESIDE = re.compile(r"\s*(\{\{|\}\}|[|=])\s*")
+BLANKS = re.compile(r"\s+")
 
 
 def squeezed(text):
-    """A text without the blanks beside the marks of a call, inside of it."""
-    return BESIDE.sub("", text)
+    """A text without the blanks beside the marks of its calls. Outside of a call, one that is
+    closed, some blanks are as good as others: "stays" is what measures them."""
+    calls, open_ = [], []
+    for mark in BRACES.finditer(text):
+        if mark[0] == "{{":
+            open_.append(mark.start())
+        elif open_:
+            start = open_.pop()
+            calls = [one for one in calls if one[0] < start] + [(start, mark.end())]
+    found, at = [], 0
+    for start, end in calls:
+        found += [BLANKS.sub(" ", text[at:start]).strip(), BESIDE.sub(r"\1", text[start:end])]
+        at = end
+    return "".join([*found, BLANKS.sub(" ", text[at:]).strip()])
 
 
 def is_right(case, given):

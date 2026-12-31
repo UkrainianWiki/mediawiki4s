@@ -21,7 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 /** The probes of runs.py with Bliki: see ../README.md. It expands templates before it makes its tree,
- *  and has no wikitext to give back. */
+ *  tells whoever extends its model the name and the values of each, and has no wikitext to give
+ *  back. */
 public final class Program {
   private static final Map<Character, String> KINDS = Map.of('*', "ul", '#', "ol", ';', "dt", ':', "dd");
 
@@ -31,7 +32,8 @@ public final class Program {
 
   private static boolean answer(JsonObject asked, Map<String, Object> answer) throws Exception {
     String row = asked.get("row").getAsString();
-    if (!List.of("tree", "tables", "lists").contains(row)) return false;
+    if (!List.of("read", "tree", "tables", "lists").contains(row)) return false;
+    List<Map<String, String>> calls = new ArrayList<>();
     Map<String, String> pages = new HashMap<>();
     for (Map.Entry<String, JsonElement> page : asked.getAsJsonObject("pages").entrySet())
       pages.put(page.getKey().substring(page.getKey().indexOf(':') + 1),
@@ -42,6 +44,14 @@ public final class Program {
           throws WikiModelContentException {
         String own = super.getRawWikiContent(page, parameters);
         return own != null ? own : pages.get(page.pagename);
+      }
+
+      @Override
+      public void substituteTemplateCall(String name, Map<String, String> values, Appendable to)
+          throws IOException {
+        if (row.equals("read") && (name.substring(0, 1).toUpperCase() + name.substring(1))
+            .equals(asked.get("call").getAsString())) calls.add(new HashMap<>(values));
+        super.substituteTemplateCall(name, values, to);
       }
     };
     // The nodes of a page are what the parser gives to a converter.
@@ -62,6 +72,11 @@ public final class Program {
       }
     }, asked.get("text").getAsString());
     model.setUp();
+    if (row.equals("read")) {
+      if (calls.isEmpty()) throw new Protocol.NotFound();
+      answer.put("value", calls.get(0).get(asked.get("name").getAsString()));
+      return true;
+    }
     List<Object> found = new ArrayList<>();
     if (row.equals("tree")) found = tree(nodes);
     else if (row.equals("tables")) tables(nodes, model, found);

@@ -761,14 +761,19 @@ def run_trees(folder, about, row):
 
 
 def program_of(name):
-    """What a program was made with: its version of the parser, its files and those that it shares."""
+    """What a program was made with: its version of the parser and what installs that, its files and
+    those that it shares. The adapter itself is not part of it."""
     folder = runs.PROGRAMS / name
     built_by = (folder / "Dockerfile").read_text(encoding="utf-8")
     files = [(str(path.relative_to(runs.PROGRAMS)), path.read_text(encoding="utf-8"))
              for path in sorted([*folder.rglob("*"), *runs.PROGRAMS.glob("*")])
              if path.is_file() and "__pycache__" not in path.parts
              and (folder in path.parents or path.name in built_by)]
-    return hashed([about_of(name)["version"], files])
+    installed = [(path.name, path.read_text(encoding="utf-8"))
+                 for path in sorted((PARSERS / name).glob("*"))
+                 if path.is_file() and path.name != "parser.json"
+                 and not path.name.lower().startswith("adapter")]
+    return hashed([about_of(name)["version"], installed, files])
 
 
 def about_of(name):

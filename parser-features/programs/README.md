@@ -16,7 +16,11 @@ sbt "wikitextTools/run answers parser-features"            # the answers of medi
 - **The parser's own public interface**, as its documentation shows it, and the shortest way that a user would take. Where there are two, the one that keeps more.
 - **Nothing of ours stands in for what the parser lacks**, and nothing that its authors document is held back. A program may walk through a tree, choose the nodes of a kind and join texts; it does not read wikitext itself.
 - **The same pages for all**, mediawiki4s too, judged by the same code (`is_right` in [runs.py](../runs.py)).
-- **The pages and their right answers were made before any parser was run.** One that is changed or added later has its reason in the commit.
+- **A place in the text is not an edit.** A program does not cut the page at the places that a parser tells and put a value in between: that would be an editor of ours. The parser itself has to write the page.
+- **Look before a "no".** Before a "no" or a wrong answer is put down to a parser, look for the way that its documentation or its public interface offers: a hook, a class to extend, a function that its own programs use. The ledger of the work names where you looked.
+- **Tables and lists are those of the page with its templates put in**, by whoever can expand, in the parser's own way to be given pages. Who cannot is asked for the page as it is written, which is right too.
+- **Two steps.** A parser that first makes a tree of calls and then, from the expanded text, one of the rest (XOWA, Sweble, mwlib) answers "tree" by the first where a page asks for nothing else than calls, parameters, tags and comments, and by the second else.
+- **The pages and their right answers were made before any parser was run**, but for `run-tree-13` to `run-tree-15`, which came after four parsers: all other trees have a template call, so a parser that expands first could show nothing. One that is changed or added later has its reason in the commit.
 - The parsers run as the adapters do: in a container without a network, on a disk that they cannot write to.
 
 ## The pages
@@ -27,7 +31,7 @@ sbt "wikitextTools/run answers parser-features"            # the answers of medi
 | --- | --- | --- | --- |
 | `tree` | `kinds`, those that count | `tree`: elements `{"kind", "name", "children"}`, one in another | the same elements of these kinds, in the same order and in the same one of them. A comment, bold text and a table have no name |
 | `read` | `call`, `name` | `value`, null for none | the value without the blanks around it |
-| `change` | `call`, and `set` or `remove` | `text`, the whole page | the page with the change, whatever blanks stand beside the marks inside of a call. Some have several right texts |
+| `change` | `call`, and `set` or `remove` | `text`, the whole page | the page with the change, whatever blanks stand beside the marks of a call, and however many outside of it. Some have several right texts |
 | `stays` | the same | the same | the same to the character |
 | `tables` | | `tables`: rows of cells, each the text of one, without tables inside of it | the same rows and cells. A cell has the words that a reader sees, or is as the page writes it |
 | `lists` | | `lists`: items `[kind, level, text]`, `ul`, `ol`, `dt` or `dd`, without lists inside of it | the same, compared as cells are |

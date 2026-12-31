@@ -1,4 +1,4 @@
-# program 01f6ece8
+# program c8d3dc79
 id	case	state
 run/tree-1	94776d6a	cannot
 run/tree-2	d320e77b	cannot
@@ -31,7 +31,7 @@ run/read-13	1ece95c0	same
 run/read-14	061770a2	same
 run/read-15	77061e19	same
 run/change-1	db8762f7	same
-run/change-2	da49bad8	other
+run/change-2	da49bad8	same
 run/change-3	9f4b9af2	same
 run/change-4	c282e9bb	same
 run/change-5	092ac4b8	same
@@ -39,11 +39,11 @@ run/change-6	b2b57673	same
 run/change-7	d74fb1a6	same
 run/change-8	4e052720	same
 run/change-9	6c1aa94c	same
-run/change-10	f5656778	other
+run/change-10	f5656778	same
 run/change-11	a2abe13d	same
-run/change-12	147e918c	other
-run/change-13	21be02ba	other
-run/change-14	4787f5fb	other
+run/change-12	147e918c	same
+run/change-13	21be02ba	same
+run/change-14	4787f5fb	same
 run/change-15	909ed036	other
 run/stays-1	4feff2fa	other
 run/stays-2	67fe47bc	other

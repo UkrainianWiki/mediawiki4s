@@ -1,5 +1,5 @@
 group	row	table	names	probes	suite	note
-Output	tree	both	element:calls, element:names, element:arguments, element:parameters, element:tags, element:nowiki, element:comments, element:headings, element:includeonly, element:noinclude, element:onlyinclude, element:links, element:categories, element:files, element:languages	run-tree		Short texts by mediawiki4s's authors, compared with MediaWiki's own tree ([the shares](#trees))
+Output	tree	both		run-tree		Pages by mediawiki4s's authors. Of five of the parsers there are [more counts](#trees), by short texts and against the tree of MediaWiki's own preprocessor
 Output	expanded text	both		expanded-text		
 Output	HTML	both		html		Two of the three probes have a template in them, so who puts none in has a "partly" at best
 Output	plain text	both				

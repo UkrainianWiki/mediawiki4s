@@ -59,9 +59,18 @@ class Judging(unittest.TestCase):
     def test_a_change_may_put_blanks_beside_the_marks_and_the_rest_may_not_change(self):
         given, wanted = "{{А | б = 1\n}}  в", "{{А|б=1}}  в"
         self.assertTrue(runs.is_right(case("change", [wanted]), given))
-        self.assertFalse(runs.is_right(case("change", [wanted]), "{{А|б=1}} в"))
+        # What stands outside of the call is measured by the other row.
+        self.assertTrue(runs.is_right(case("change", [wanted]), " {{А|б=1}}\nв\n"))
+        for wrong in ("{{А|б=1}}", "{{А|б=1}} в в", "{{А|б =2}}  в", "{{Аб=1}}  в"):
+            self.assertFalse(runs.is_right(case("change", [wanted]), wrong))
         self.assertFalse(runs.is_right(case("stays", [wanted]), given))
         self.assertTrue(runs.is_right(case("stays", [wanted]), wanted))
+
+    def test_blanks_count_but_beside_the_marks_of_a_call_and_as_one_outside(self):
+        for text, less in (("a  |  b = c", "a | b = c"), ("a {{ А | б  в }} c", "a{{А|б  в}}c"),
+                           ("{{ А | {{ Б }} | в }} | г", "{{А|{{Б}}|в}}| г"),
+                           ("{{ А | б\n\n{{ В | г }}", "{{ А | б{{В|г}}")):
+            self.assertEqual(runs.squeezed(text), less)
 
     def test_the_state_of_an_answer(self):
         one = case("read", ["5"])

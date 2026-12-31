@@ -11,7 +11,6 @@ import re
 from fractions import Fraction
 
 import official
-import trees
 from common import (NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES, Refused,
                     cell as escaped, code, percent, table)
 from shown import HIDDEN, VOID, Shown
@@ -23,7 +22,7 @@ RUN, SAYS, TESTS = "run", "says", "tests"
 # An address of a program's source, where nobody says it but we read it so.
 SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?")
 
-KINDS = ("tag", "call", "switch", "cases", trees.ELEMENT)
+KINDS = ("tag", "call", "switch", "cases")
 # The group whose names may stand in another group too.
 FAMILIES = "Families of wikis"
 
@@ -114,7 +113,7 @@ def cases_of_groups():
 def rows():
     names = json.loads((HERE / "names.json").read_text(encoding="utf-8"))["names"]
     return [row._replace(names=row.names - {DIVIDED}) for row in
-            rows_of(HERE / "overview.tsv", [*names, *cases_of_groups(), *trees.names()])]
+            rows_of(HERE / "overview.tsv", [*names, *cases_of_groups()])]
 
 
 def of_names(states):
@@ -225,7 +224,7 @@ def by_any_run(parser):
 
 def by_run(row, parser, judged):
     """What the runs of a parser say of a row: its state, or None, with how many names and probes
-    are right, right in part, asked, left out and not told apart from others, and with them all.
+    are right, right in part, asked and left out, and with them all.
     `judged` are the names of which MediaWiki's answer is known. A few of them do not speak for the
     row: without a probe a parser has to be asked for half."""
     if row.probes == ANY:
@@ -235,19 +234,16 @@ def by_run(row, parser, judged):
     names = {key: parser["names"][key] for key in sorted(row.names) if key in parser["names"]}
     behind = {**({"probes": probes} if probes else {}),
               **({"names": [[*key, state] for key, state in names.items()]} if names else {})}
-    untold = list(names.values()).count(trees.NOT_TOLD)
-    asked = [state for state in names.values()
-             if state not in (NOT_MEASURED, ONLY_NOTHING, trees.NOT_TOLD)]
-    if not probes and 2 * (len(asked) + untold) < len(row.names & judged):
+    asked = [state for state in names.values() if state not in (NOT_MEASURED, ONLY_NOTHING)]
+    if not probes and 2 * len(asked) < len(row.names & judged):
         return None, behind
     states = [OF_PROBE[state] for state in probes.values()] + [of_names([one]) for one in asked]
     if not states:
         return None, behind
     return joined(states), {"right": states.count(YES), "in_part": states.count(PARTLY),
                             "of": len(states),
-                            "left": len(row.names) - len(asked) - untold
+                            "left": len(row.names) - len(asked)
                             + len(given) - len(probes),
-                            **({"untold": untold} if untold else {}),
                             **behind}
 
 
@@ -368,7 +364,7 @@ def link_of(cell, parser, places):
     if cell.get("from") != RUN:
         return cell.get("url")
     names = [((kind, name), state) for kind, name, state in cell.get("names", [])
-             if state not in (NOT_MEASURED, ONLY_NOTHING, trees.NOT_TOLD)]
+             if state not in (NOT_MEASURED, ONLY_NOTHING)]
     lesser = [key for key, state in names if state != YES]
     if lesser or not cell.get("probes"):
         return anchor(places(parser, lesser[0] if lesser else names[0][0]))
@@ -413,8 +409,6 @@ ROWS = [
         "- **not measured**: so many names and probes of the row are not in m. MediaWiki or the "
         "parser was not asked for them, or for too few cases, or all that was right was 0 or "
         "nothing, which a parser may always say. A \"yes\" does not speak for them.",
-        f"- **{trees.NOT_TOLD}**: the parser has them, as one kind with others. They are not among "
-        "the m, as in the [table of trees](#trees).",
         "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
         "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its "
         "authors do not say it, we read it in its code, at the link. Where we tried something, a "
@@ -476,13 +470,22 @@ def runs_section(cases, wanted, parsers):
         "wrote a small [program](../parser-features/programs/README.md) as its documentation "
         "shows it, and asked all the same small pages: to change, add or remove a value of a "
         "call, to read one, to give the tree, the cells of tables and the items of lists. "
-        "mediawiki4s's authors made the pages before any parser was run, mediawiki4s too; they "
-        "stand with their right answers in "
+        "mediawiki4s's authors made the pages, 81 of them with their right answers before any "
+        "parser was run, mediawiki4s too. Three, `run-tree-13` to `run-tree-15`, came after a "
+        "first look at four parsers: each of the first twelve trees had a template call, so a "
+        "parser that expands calls before it makes its tree could show nothing of what it has. "
+        "All were asked them. mwlib, Bliki and XOWA have three right pages more by them, and "
+        "mediawiki4s has all three wrong. The pages stand in "
         "[runs.jsonl](../parser-features/cases/runs.jsonl). MediaWiki was asked whether these are "
         "right: a changed call has to give the new value there, and the cells, items and elements "
-        "are those of its page. Blanks beside the marks inside of a call do not count in a "
-        "change; in \"all but the change as it was\" every character does. \"–\": the parser has "
-        "nothing to call for it.",
+        "are those of its page. In a change neither the blanks beside the marks of a call count "
+        "nor how many blanks stand outside of it; in \"all but the change as it was\" every "
+        "character does. Tables and lists are those of the page with its templates put in, for "
+        "whoever can expand them. \"–\": the parser has nothing to call for it.",
+        "**Who keeps the blanks around a value** that is changed: mwparserfromhell, "
+        "wikitextparser, Parsoid and mediawiki4s do by themselves. In the trees of "
+        "wikiparser-node, Sweble, wikitextprocessor and XOWA they are part of the value, and our "
+        "program puts them around the new one, as who uses these parsers would have to.",
         table(["Asked for", *(parser["name"] for parser in asked)], [
             [wanted[row], *(share(parser, ids) for parser in asked)]
             for row, ids in by_row.items()]),
@@ -628,7 +631,6 @@ def words(cell):
     if cell.get("from") != RUN:
         return cell["state"]
     beside = [f"{cell['in_part']} in part" if cell["state"] == PARTLY and cell["in_part"] else "",
-              f"{cell['untold']} {trees.NOT_TOLD}" if "untold" in cell else "",
               f"{cell['left']} not measured" if cell["left"] else ""]
     count = f", {cell['right']} of {cell['of']}" if cell["state"] == PARTLY else ""
     return cell["state"] + count + in_brackets(beside)
@@ -854,8 +856,8 @@ INTRODUCTIONS = {
           "of that, so "
           "behind Parsoid they stand by the mean of their shares in this table, without the group "
           "of where the data comes from, which says nothing of reading. What was run is by "
-          "[small pages](#the-probes) that mediawiki4s's authors made before they ran any parser, "
-          "with right answers that MediaWiki confirms."}
+          "[small pages](#the-probes) that mediawiki4s's authors made, nearly all before they ran "
+          "any parser, with right answers that MediaWiki confirms."}
 
 
 def introduction(one, parsers):
@@ -909,13 +911,13 @@ MANY = 6
 def holds(one):
     """The names and probes behind a row, and what is to be known of it."""
     names = [f"`<{name}>`" if kind == "tag" else escaped(name) if kind == "cases"
-             else trees.ROWS[name].name if kind == trees.ELEMENT else code(name)
+             else code(name)
              for kind, name in one["names"]]
     probes = [f"`{id_}`" for id_ in one["probes"]]
     if len(probes) > MANY:
         probes = [f"{probes[0]} to {probes[-1]}"]
     # The names of groups of cases have commas themselves.
-    between = "; " if any(kind in ("cases", trees.ELEMENT) for kind, _ in one["names"]) else ", "
+    between = "; " if any(kind == "cases" for kind, _ in one["names"]) else ", "
     parts = [between.join(names), f"probes {', '.join(probes)}" if probes else ""]
     text = "; ".join(filter(None, parts))
     if one.get("suite"):

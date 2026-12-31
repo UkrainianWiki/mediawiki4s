@@ -120,12 +120,6 @@
       "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
-    },
-    {
-      "row": "read a value of a template call",
-      "answer": "no",
-      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71",
-      "note": "the calls are expanded before it makes its tree"
     }
   ],
   "remarks": [
@@ -134,6 +128,12 @@
         "dates"
       ],
       "note": "`#time` gives nothing on a wiki of MediaWiki 1.47: `#timef` has an option there that is called `time` too, and it takes the function's place in the parser's table of words. Without the words of `#timef` in the siteinfo it passes 5 of these 17 tests"
+    },
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "it reads a page in two steps, first the calls and then the page that they were expanded in, so a page that asks for calls and links at once has no right tree"
     }
   ]
 }
