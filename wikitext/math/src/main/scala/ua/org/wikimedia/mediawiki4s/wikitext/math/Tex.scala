@@ -88,6 +88,7 @@ private[math] enum Tex:
       case Call(name, Vector(argument), CallForm.Loose) => s"$name ${argument.texInBraces} "
       case Call(name, arguments, CallForm.Loose)        =>
         s"$name ${arguments.map(_.texInBraces).mkString}"
+      case Call(_, arguments, CallForm.Translated)  => arguments.map(_.tex).mkString
       case Call(name, arguments, CallForm.Optional) =>
         s"{$name[${arguments.headOption.fold("")(_.tex)}]" +
           s"${arguments.drop(1).map(_.texInBraces).mkString}}"
@@ -112,10 +113,10 @@ private[math] enum Tex:
       case _               => s"{$tex}"
 
 /** How a command with arguments is written again: `{\frac {a}{b}}`, `\mathbf {a} `,
-  * `{\sqrt[a]{b}}`.
+  * `{\sqrt[a]{b}}`. Chemistry is the TeX that it was translated into, without its command.
   */
 private[math] enum CallForm:
-  case Plain, Loose, Optional
+  case Plain, Loose, Optional, Translated
 
 /** A row of an environment.
   *

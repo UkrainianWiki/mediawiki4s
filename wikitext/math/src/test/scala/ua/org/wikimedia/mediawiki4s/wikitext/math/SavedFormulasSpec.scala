@@ -20,3 +20,8 @@ class SavedFormulasSpec extends AnyFlatSpec with Matchers:
     val formulas = SavedFormula.read("formulas/commands.jsonl")
     formulas.size should be > 800
     differing(formulas).mkString("\n") shouldBe ""
+
+  "Chemistry" should "be as in MediaWiki" in:
+    val formulas = SavedFormula.read("formulas/chemistry.jsonl")
+    formulas.size should be > 600
+    differing(formulas).mkString("\n") shouldBe ""

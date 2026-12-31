@@ -36,6 +36,13 @@ object MathSuite:
                 _.collect { case (name, ujson.Str(value)) => name -> value }.toMap
             Case(id, tex, parameters, answer("output").str)
 
-  /** `Mhchemv4mml.json`: chemistry translated into TeX. */
-  lazy val translatedChemistry: Vector[String] =
-    json("Mhchem/Mhchemv4mml.json").arr.toVector.map(_("texNew").str)
+  /** `Mhchemv4mml.json`: chemistry and units with the TeX that they are translated into.
+    *
+    * @param kind
+    *   the command without its backslash
+    */
+  final case class Chemistry(kind: String, text: String, tex: String)
+
+  lazy val chemistry: Vector[Chemistry] =
+    json("Mhchem/Mhchemv4mml.json").arr.toVector.map: one =>
+      Chemistry(one("typeC").str, one("tex").str, one("texNew").str)
