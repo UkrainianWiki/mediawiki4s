@@ -124,9 +124,10 @@ object Term:
       .filter(hint => hint == counted || died.forall(_ == counted))
       .distinct
       .sorted
+    // A hint that disagrees with uk.wikisource holds the row; a decision settles it.
     val sourced =
       if decided.nonEmpty then decided
-      else if wikisource.nonEmpty then wikisource
+      else if wikisource.nonEmpty then wikisource ++ hints
       else if included then hints
       else Vector.empty
     // Rehabilitated in no known year, after the death (the category) or at an unknown time

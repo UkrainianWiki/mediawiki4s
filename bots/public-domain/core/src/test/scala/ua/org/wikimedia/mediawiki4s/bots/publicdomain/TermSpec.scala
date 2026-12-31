@@ -195,6 +195,15 @@ class TermSpec extends AnyFlatSpec with Matchers:
     verdict(hinted, Decision.Include(Id, Link)).basis shouldBe Some(Basis.Rehabilitation(1956))
   }
 
+  it should "hold a row whose hint disagrees with uk.wikisource" in {
+    val person = author(Vector(died(1956)), Vector(wikisource(1956), hint(1957)))
+    verdict(person).status shouldBe review(Reason.RehabilitationsDisagree(Vector(1956, 1957)))
+    verdict(person, Decision.Rehabilitated(Id, 1956, Link)) shouldBe
+      Verdict(Some(2027), Some(Basis.Death(1956)), Status.Listed, Vector.empty)
+    verdict(author(Vector(died(1956)), Vector(wikisource(1958)))).status shouldBe
+      Status.OtherYear(2029)
+  }
+
   it should "take the category's year where the item's date is vague" in {
     val person = author(Vector(died(1950, TimePrecision.Decade)), Vector(Source.DiedCategory(1956)))
     verdict(person) shouldBe

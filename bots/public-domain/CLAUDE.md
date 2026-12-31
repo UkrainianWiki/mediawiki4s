@@ -16,9 +16,9 @@ It lists the authors whose works become free in Ukraine on 1 January of a year (
 
 1. An `Exclude` decision.
 2. The death year: a `Died` decision, else the item's dates that have at least a year, with the year of the death category.
-3. The rehabilitation year: a `Rehabilitated` decision, else uk.wikisource's field, of any year. A year from a uk.wikipedia article's text is a hint and never a source; it counts only after the death, and in the counted year or for one who died in it. A rehabilitated author with no year at all is held when the death rule would free them in the year of the list.
+3. The rehabilitation year: a `Rehabilitated` decision, else uk.wikisource's field, of any year. A year from a uk.wikipedia article's text is a hint and never a source; it counts only after the death, and in the counted year or for one who died in it, and one that disagrees with uk.wikisource's year holds the row. A rehabilitated author with no year at all is held when the death rule would free them in the year of the list.
 4. A rehabilitation after the death counts from its own year (part 6); one before it was in life, and the death counts (part 2), as for one in the death year, which gets no "in life" note.
-5. An `Include` decision takes the hint's year and lets an unknown rehabilitation pass. It does not settle a death date, or rehabilitation years that disagree: those need `Died` or `Rehabilitated`.
+5. An `Include` decision takes the hint's year and lets an unknown rehabilitation pass. It does not settle a death date, or rehabilitation years that disagree (also a hint against uk.wikisource): those need `Died` or `Rehabilitated`.
 6. A row with a reason is for review. A row free in another year is told which.
 
 Notes by occupation (`Occupations`) never hold a row back.
