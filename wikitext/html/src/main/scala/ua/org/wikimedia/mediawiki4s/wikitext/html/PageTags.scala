@@ -162,9 +162,9 @@ final private[html] class PageTags(
       false
 
   private def read(tag: Tag, place: TagPlace, reader: TagsOnPage): Vector[Part] =
-    val ReadTag(parts, print) = reader.read(tag, place)
-    printsBy.put(tag, print)
-    parts
+    val made = reader.read(tag, place)
+    printsBy.put(tag, made.print)
+    made.parts
 
   /** What `read` gives for `tag`, or the tag as it is written when it has too much text and no call
     * that could be left so.

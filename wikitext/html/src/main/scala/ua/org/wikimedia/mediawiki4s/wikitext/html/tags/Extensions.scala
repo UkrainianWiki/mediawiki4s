@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, PageTags}
 
 /** The extensions whose tags the renderer knows only by [[TagExtension]]. */

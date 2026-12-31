@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.TagFilter
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapHtml, MapIds, PageMap}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{MadeHtml, OwnMade, PageWriting}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{OwnMade, PageWriting}
 
 /** The steps that each text of a page goes through by itself, the page's own and those that its
   * tags have made (`Parser::internalParse`). What they find is the page's: the links of all texts
@@ -160,9 +160,9 @@ final private[html] class FirstSteps(
           problemsOfMade.put(map, unknown.toVector ++ holders.takeNotListed()): Unit
           before
         case own: OwnMade =>
-          val MadeHtml(html, problems) = own.html(writing)
-          htmlOfMade.put(own, html): Unit
-          problemsOfMade.put(own, problems ++ holders.takeNotListed()): Unit
+          val written = own.html(writing)
+          htmlOfMade.put(own, written.html): Unit
+          problemsOfMade.put(own, written.problems ++ holders.takeNotListed()): Unit
           before
         case map: PageMap =>
           val words = htmlOf(Vector(map.words))

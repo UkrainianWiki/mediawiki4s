@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
+import scala.collection.mutable
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -39,7 +41,7 @@ class ExtensionsSpec extends AnyFlatSpec with Matchers:
   it should "be asked about once, when all of the page is read" in {
     val extension = Counted()
     render("<counted>a</counted><ref><counted>b</counted></ref>", extension): Unit
-    extension.askedAt shouldBe Vector(2)
+    extension.askedAt.toVector shouldBe Vector(2)
   }
 
   it should "be read in lower case" in {
@@ -117,7 +119,7 @@ private object ExtensionsSpec:
   final class Counted(print: (Int, Passage) => Print = (_, _) => Print.Source) extends TagExtension:
 
     /** How many tags were read each time that it was told to ask. */
-    var askedAt: Vector[Int] = Vector.empty
+    val askedAt: mutable.ArrayBuffer[Int] = mutable.ArrayBuffer.empty
 
     def names: Set[String] = Set("counted")
 
@@ -137,7 +139,7 @@ private object ExtensionsSpec:
             MadeHtml(s"<b>$number of ${count.value}: $words</b>", Vector.empty)
         ReadTag(Vector(page.keep(made)), print(number, inside))
 
-      def ask(): Unit = askedAt = askedAt :+ count.value
+      def ask(): Unit = askedAt += count.value: Unit
 
   /** Asks for a text when its HTML is written. */
   object Late extends TagExtension:
