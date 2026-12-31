@@ -3,6 +3,7 @@
   "version": "05f830e",
   "about": "of 2026-01, the newest commit after the release 3.1.0 of 2016",
   "url": "https://github.com/axkr/info.bliki.wikipedia_parser",
+  "purpose": "a Java library that turns wikitext into HTML",
   "told": [
     "the wiki's language, address and prefixes of other wikis",
     "the wiki's names of namespaces, functions and variables, for those that it knows by any name",
@@ -16,7 +17,6 @@
     "It runs Lua with a part of Scribunto's functions. An error of a module is written into the page as `TemplateParserError:LuaError`, which counts as failed, also where MediaWiki writes an error of its own there.",
     "Its `mw.wikibase` is a stand-in without data, and it has no place to take items from, so it was told none."
   ],
-  "not_aim": [],
   "says": [
     {
       "row": "tree",
@@ -84,6 +84,17 @@
       "row": "a dump",
       "answer": "yes",
       "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/wiki/dump/WikiXMLParser.java#L23-L31"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/html/HTML2WikiConverter.java#L9-L31",
+      "note": "it writes wikitext from HTML only, where the calls are expanded already"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/html/HTML2WikiConverter.java#L9-L31"
     }
   ],
   "remarks": [

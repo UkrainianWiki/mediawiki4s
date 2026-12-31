@@ -55,6 +55,8 @@ The groups, their rows and which names and tests each takes are one file, `parse
 | **not its aim** | its documentation promises no such thing; the address too |
 | **unknown** | none of these. It never reads as "no" |
 
+**"Not its aim" was replaced on 2026-12-31** by the owner's principle that parsers are judged by what they do, not by how we read what their authors say of their aims: such a cell is "no", with a run or the source as its evidence, and counts as nothing. The example below still shows the old state.
+
 A **probe** is one to three small made-up pages for the plain use of a thing, such as a table of two rows. It asks whether, never how well. MediaWiki's answer decides; for editing, the text that must come out is written beside it.
 
 **How well**, two numbers that stand side by side and are never joined:

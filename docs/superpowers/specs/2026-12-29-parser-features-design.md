@@ -159,7 +159,7 @@ MediaWiki's own tests (`TestUtils::normalizeOut` of Parsoid), so that no line of
 | **not its aim** | the parser's documentation promises no such output, or says that it leaves this out. The cell links to the place |
 | **not measured** | no adapter yet, or a broken one ("since 4.0.7"), or **no judge**: the container lacks the extension. It never reads as "no" |
 
-"Not its aim" is the only state that a person sets, in the adapter's folder, with the address that supports it.
+"Not its aim" is the only state that a person sets, in the adapter's folder, with the address that supports it. It was given up on 2026-12-31: parsers are judged by what they do ([the overview's design](2026-12-30-parser-overview-design.md#a-cell)).
 
 **A disputed cell** has a note in `disputes.tsv`: case, parser, what each side says, one address. A parser may differ on purpose; the cell stays as measured and shows the note. A wrong adapter or case is
 mended, and then all columns run again.
