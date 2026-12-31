@@ -4,9 +4,13 @@ import java.time.{Instant, LocalDate}
 
 import scala.util.control.NonFatal
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.ReportCodecs.given
+import ua.org.wikimedia.mediawiki4s.bots.metrics.count.{Finding, Reached, ReachedTarget}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.ProgrammeName
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.ListedSizes
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.ReportCodecs.given
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.ReportData
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.FailureKind
 import upickle.default.{ReadWriter, Writer, macroRW, readwriter}
 
 /** Why a request was not done. It never holds a path. */
@@ -121,13 +125,13 @@ object LacksView:
 
 /** The report of a year. `report` is there when `state` is [[ReportView.Ready]], and `changed` then
   * has the keys of the inputs and settings that are not as they were counted
-  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Fingerprint Fingerprint]]). `files` are the names
-  * that `files/{name}` gives now, and `newer` those of the report's files, `people.tsv` too, that
-  * were changed after `report.json`, so that they may say something else. `certain` has the targets
-  * that are reached whatever is counted beside what the report has
-  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.Reached Reached]]). `lacks` tells what the report
-  * is without, and `estimated` has by the id of each programme the metrics whose figure by the
-  * affiliate's method is an estimate; the others are plain sums ([[ReportData.estimated]]).
+  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.run.Fingerprint Fingerprint]]). `files` are the
+  * names that `files/{name}` gives now, and `newer` those of the report's files, `people.tsv` too,
+  * that were changed after `report.json`, so that they may say something else. `certain` has the
+  * targets that are reached whatever is counted beside what the report has
+  * ([[ua.org.wikimedia.mediawiki4s.bots.metrics.count.Reached Reached]]). `lacks` tells what the
+  * report is without, and `estimated` has by the id of each programme the metrics whose figure by
+  * the affiliate's method is an estimate; the others are plain sums ([[ReportData.estimated]]).
   */
 final case class ReportView(
     state: String,

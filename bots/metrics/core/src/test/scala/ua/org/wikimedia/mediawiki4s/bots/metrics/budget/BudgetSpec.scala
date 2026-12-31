@@ -7,15 +7,15 @@ import java.time.LocalDate
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{
   Activity,
   Affiliate,
   Checked,
   Direction,
-  InputFiles,
   Programme,
   Register
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
 
 /** The files of a made-up budget. */
 class BudgetSpec extends AnyFlatSpec with Matchers with EitherValues with InputFiles:

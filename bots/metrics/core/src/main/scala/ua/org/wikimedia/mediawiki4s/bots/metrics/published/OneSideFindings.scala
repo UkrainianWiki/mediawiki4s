@@ -1,6 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Finding as _, *}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Metric
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{
+  FigureData,
+  Mark,
+  ProgrammeData,
+  ReportData,
+  YearData
+}
 
 /** What only the published results have, or only the count. What may stand on the other side after
   * all is not told: something not read or not paired, or an activity that is still to be counted.

@@ -7,7 +7,7 @@ import java.util.Locale
 import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** Where a published report is had from: each document is asked for once, one after another. */

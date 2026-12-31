@@ -8,8 +8,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, InputFile, Register}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, InputFile, Register}
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 

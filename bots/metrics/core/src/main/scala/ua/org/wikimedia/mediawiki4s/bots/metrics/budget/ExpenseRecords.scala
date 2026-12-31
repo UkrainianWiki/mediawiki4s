@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 import de.siegmar.fastcsv.reader.{CsvParseException, CsvReader, FieldMismatchStrategy}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 
 /** How many cells most rows have, of those with several, and how many `rows` these are. */
 private[budget] final case class CommonWidth(width: Int, rows: Int)
