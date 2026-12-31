@@ -102,7 +102,6 @@ final class HtmlRenderer private[html] (
           _,
           expander.site,
           rules.references,
-          rules.formulas,
           PageFacts(name, revision, languageOf(name)),
           sheets,
           known
