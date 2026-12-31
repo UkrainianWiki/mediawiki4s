@@ -158,10 +158,10 @@
 - Test: `formula-links.jsonl` with items
 
 **Interfaces:**
-- Produces: a question of `ExpansionSite`'s item source, `symbols(item: String): Map[String, SymbolLink]`; without items the problem `NoFormulaLinks`
+- Produces: `TagPage.signs(item, asked): Option[Map[String, SignLink]]`, answered by the extension `Wikidata` of the page's modules, which has the items already; `None`, without them, is the problem `NoFormulaLinks`. (The plan had a question of an item source of `ExpansionSite`, which does not exist: the items come with the modules, and a second source would ask for each twice.)
 
-- [ ] Save cases with items made up; links as `<mrow href title>`, as MediaWiki writes them; an address is escaped and only the wiki's own
-- [ ] Commit
+- [x] Save cases with items made up; links as `<mrow href title>`, as MediaWiki writes them; an address is escaped and only the wiki's own
+- [x] Commit
 
 ### Task 10: What the API tells, and the documents
 

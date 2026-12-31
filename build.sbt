@@ -184,7 +184,8 @@ lazy val wikitextHtml = project
     wikitextExpand % "compile->compile;test->test",
     wikitextMath,
     wikitextCore % "test->test",
-    wikitextLua % Test
+    wikitextLua % Test,
+    wikitextWikidata % Test
   )
   .settings(
     compatSettings,
