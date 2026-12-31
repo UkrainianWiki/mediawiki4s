@@ -480,6 +480,18 @@ class Results(unittest.TestCase):
             with self.assertRaisesRegex(run.Refused, text):
                 run.saved_answers(cases, lines, old, first)
 
+    def test_saved_answers_tell_what_made_them(self):
+        some = [{"id": "a-1", "text": "а"}]
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "a.jsonl"
+            run.save_answers(path, self.HEAD, some)
+            self.assertEqual(run.answers_in(path, self.HEAD), some)
+            with self.assertRaisesRegex(run.Refused, "another adapter or wiki"):
+                run.answers_in(path, "# wiki 1, adapter 2")
+            path.write_text('{"id": "a-1"}\n', encoding="utf-8")
+            with self.assertRaisesRegex(run.Refused, "do not tell"):
+                run.answers_in(path, self.HEAD)
+
     def test_a_case_without_a_saved_answer_is_new(self):
         asked = {"id": "probe/a-1", "title": "Zz", "text": "a", "pages": {}, "as": "html",
                  "elements": ["b"], "expected": "<p><b>a</b></p>", "control": False}
@@ -487,6 +499,10 @@ class Results(unittest.TestCase):
         other, changed = {**asked, "id": "probe/a-2"}, {**asked, "text": "b"}
         self.assertEqual(run.new_ones([asked, other], saved), [other])
         self.assertEqual(run.new_ones([changed], saved), [changed])
+        # A probe that moves to another wiki is asked there.
+        moved = {**asked, "language": "uk"}
+        self.assertEqual(run.new_ones([{**moved, "language": "en"}],
+                                      [{**saved[0], **moved}]), [{**moved, "language": "en"}])
         # Another expected answer is judged anew, and asks for nothing.
         self.assertEqual(run.new_ones([{**asked, "expected": "<p>a</p>"}], saved), [])
 

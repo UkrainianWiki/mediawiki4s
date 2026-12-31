@@ -33,8 +33,8 @@ PAGE, TEXT = "page", "text"
 TABLES = {PAGE: (PAGE,), TEXT: (TEXT,), "both": (PAGE, TEXT)}
 
 # A row of overview.tsv: `tables` are the kinds of parsers that it is asked of, `names` are pairs of
-# a kind and a name, `probes` is the beginning of the ids of its probes or nothing, `suite` the
-# official tests that speak for the row in the place of them (a suite, or some of its tests, see
+# a kind and a name, `probes` is the beginning of the ids of its probes, `ANY` or nothing, `suite`
+# the official tests that speak for the row in the place of them (a suite, or some of its tests, see
 # `official.part_of`), or nothing, `note` what a reader has to know of the row.
 Row = collections.namedtuple("Row", "group name tables names probes suite note")
 
@@ -206,11 +206,30 @@ def probes_of(row, states):
 OF_PROBE = {"same": YES, "other": NO, "failed": NO, "slow": NO}
 
 
+# In the place of a row's probes: any right answer that a parser gave in a run speaks for the row.
+ANY = "any"
+
+
+def by_any_run(parser):
+    """The state of a row that asks for no more than that a parser gave some right answer in a run,
+    with one such answer: a probe, else a name that is right at least in part."""
+    probe = next(({id_: state} for id_, state in parser["probes"].items()
+                  if OF_PROBE.get(state) == YES), None)
+    name = next(([[*key, state]] for key, state in sorted(parser["names"].items())
+                 if state in (YES, PARTLY)), None)
+    if not (probe or name):
+        return None, {}
+    return YES, {"right": 1, "in_part": 0, "of": 1, "left": 0,
+                 **({"probes": probe} if probe else {"names": name})}
+
+
 def by_run(row, parser, judged):
     """What the runs of a parser say of a row: its state, or None, with how many names and probes
     are right, right in part, asked, left out and not told apart from others, and with them all.
     `judged` are the names of which MediaWiki's answer is known. A few of them do not speak for the
     row: without a probe a parser has to be asked for half."""
+    if row.probes == ANY:
+        return by_any_run(parser)
     given = probes_of(row, parser["probes"])
     probes = {id_: state for id_, state in given.items() if state in OF_PROBE}
     names = {key: parser["names"][key] for key in sorted(row.names) if key in parser["names"]}

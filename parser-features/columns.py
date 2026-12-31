@@ -95,10 +95,10 @@ def about(one):
 
 
 def made(rows, expanded, parsers, probes, programs, cases, docs, trees=None, readers=()):
-    """The columns in their order: MediaWiki's two parsers, then the others as `parsers` has them, those
-    of the tables of expansion in the order of their states there; `programs` has what became of
-    the probes of the programs in a parser by its name; `cases` are the names of groups of cases, and `trees` has what is known of the trees of a parser by its
-    name. `readers` are the parsers that give no expanded text: they were asked for trees
+    """The columns in their order: MediaWiki's two parsers, then the others as `parsers` has them,
+    those of the tables of expansion in the order of their states there. `programs` has what became
+    of the probes of the programs in a parser by its name; `cases` are the names of groups of cases,
+    and `trees` has what is known of the trees of a parser by its name. `readers` are the parsers that give no expanded text: they were asked for trees
     only, or for the pages of the probes."""
     trees = trees or {}
     told = said()

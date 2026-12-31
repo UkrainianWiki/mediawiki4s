@@ -49,8 +49,8 @@ class Wiki:
 def page_of(wiki, case):
     """The page of a case, with the methods that the parser leaves to its user."""
     pages = {wiki.title(title): text for title, text in case["pages"].items()}
-    files = {EXAMPLE, *(title.partition(":")[2] for title in case["pages"]
-                        if title.startswith("Media:"))}
+    files = {wiki.title(EXAMPLE), *(wiki.title(title.partition(":")[2]) for title in case["pages"]
+                                    if title.startswith("Media:"))}
 
     class CasePage(Page):
         def page_load(self, page):
@@ -66,7 +66,7 @@ def page_of(wiki, case):
             return pages[wiki.title(template, TEMPLATES)]
 
         def file_exists(self, file):
-            return wiki.title(file).replace("_", " ") in files
+            return wiki.title(file) in files
 
         def clean_url(self, url):
             return wiki.address.replace("$1", wiki.title(url).replace(" ", "_")) if url else url

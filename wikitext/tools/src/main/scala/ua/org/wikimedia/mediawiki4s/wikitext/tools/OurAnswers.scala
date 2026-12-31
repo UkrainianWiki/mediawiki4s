@@ -3,12 +3,12 @@ package ua.org.wikimedia.mediawiki4s.wikitext.tools
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.title.{FirstLetter, MarkupWords, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
 import ua.org.wikimedia.mediawiki4s.wikitext.wikidata.{SavedWikidata, Wikidata}
-import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** What our modules give for the cases of `parser-features/`, on the wiki of `answers`, the
   * container that MediaWiki answered from. Its files are where that wiki has them.

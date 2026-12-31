@@ -59,6 +59,8 @@ The groups, their rows and which names and tests each takes are one file, `parse
 
 A **probe** is one to three small made-up pages for the plain use of a thing, such as a table of two rows. It asks whether, never how well. MediaWiki's answer decides; for editing, the text that must come out is written beside it.
 
+Trees, tables, lists and changes of calls are asked by a program for each parser, with 8 to 15 pages a row ([plan](../plans/2026-12-31-parser-editing-runs.md)).
+
 **How well**, two numbers that stand side by side and are never joined:
 
 1. **Official tests: n %.** The share of the tests that MediaWiki's developers, or Lua's, wrote for this thing.

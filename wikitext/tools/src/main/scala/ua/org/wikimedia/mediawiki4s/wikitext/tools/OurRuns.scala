@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.wikitext.tools
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 
 /** Our answers to the probes of `cases/runs.jsonl` in `parser-features/`, what a program does with
   * a page: the counterpart of the programs in `programs/` there, by the same rules.
