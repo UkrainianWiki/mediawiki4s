@@ -48,7 +48,7 @@ The dump has over 100 GB, and you download it yourself. How, which languages to 
 
 3. **Memory and room.** With the usage of Ukrainian Wikipedia (2.7 million entities) and 5 million merged ones, seven threads were enough with `-Xmx4g`; the process
    took 3.4 GB at most. The store of the whole dump has 10.3 GB, and an open one holds its index, 118 MB.
-4. **Time.** Nearly all of it goes into unpacking bzip2: some five hours with seven threads. Unpacked by another program into a pipe, from a copy packed with zstd, the
+4. **Time.** Nearly all of it goes into unpacking bzip2: some five hours with seven threads. A dump packed with zstd is read as well. Unpacked by another program into a pipe, from a copy packed with zstd, the
    whole dump took 26 minutes ([the measurement](../../docs/research/2026-12-29-wikitext-wikidata.md)).
 
 ## Making a store
