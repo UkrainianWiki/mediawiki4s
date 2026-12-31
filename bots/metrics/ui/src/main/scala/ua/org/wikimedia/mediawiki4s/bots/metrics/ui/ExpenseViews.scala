@@ -5,6 +5,14 @@ import java.time.{LocalDate, YearMonth}
 import scala.math.BigDecimal.RoundingMode
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.{
+  ExpenseHeading,
+  ExpenseHeadings,
+  ExpenseNote,
+  ExpenseProblem,
+  ExpenseQuestion
+}
 import upickle.default.ReadWriter
 
 import BudgetJson.given

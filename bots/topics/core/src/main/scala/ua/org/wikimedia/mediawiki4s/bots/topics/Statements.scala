@@ -23,11 +23,14 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   *   the wiki whose pages the statements are about, `{language}.{project}`
   * @param fetched
   *   the sets that were asked for, whether they had statements or not
+  * @param origin
+  *   where they are from
   */
 final class Statements private (
     val wiki: String,
     val date: LocalDate,
     val fetched: Vector[Wanted],
+    val origin: StatementOrigin,
     private val properties: Map[Property, Statements.Index]
 ):
 
@@ -94,16 +97,21 @@ object Statements:
   private def pair(upper: Long, lower: Long): Long = (upper << HalfBits) | lower
 
   /** A builder of the statements for `wiki` as they were on `date`, of the sets `fetched`, none of
-    * which may be of another wiki.
+    * which may be of another wiki, from `origin`.
     */
-  def builder(wiki: String, date: LocalDate, fetched: Vector[Wanted]): Builder =
+  def builder(
+      wiki: String,
+      date: LocalDate,
+      fetched: Vector[Wanted],
+      origin: StatementOrigin = StatementOrigin.Service
+  ): Builder =
     val ofWiki = fetched.map(_.scope).forall {
       case Scope.Whole          => true
       case Scope.PagesOf(name)  => name == wiki
       case Scope.TopicsOf(name) => name == wiki
     }
     require(ofWiki, "a set of another wiki")
-    Builder(wiki, date, fetched)
+    Builder(wiki, date, fetched, origin)
 
   /** Writes `statements` to `file` as gzip TSV ([[StatementsFile]]), which is replaced whole or not
     * at all: it is written beside it first, in a folder that is made when it is not there.
@@ -116,7 +124,12 @@ object Statements:
   def read(file: Path): Either[ReadError, Statements] = StatementsFile.read(file)
 
   /** Gathers statements in any order, repeated ones too. */
-  final class Builder private[Statements] (wiki: String, date: LocalDate, fetched: Vector[Wanted]):
+  final class Builder private[Statements] (
+      wiki: String,
+      date: LocalDate,
+      fetched: Vector[Wanted],
+      origin: StatementOrigin
+  ):
 
     // Each property's (item, value) pairs, as they were added.
     private val added = mutable.Map.empty[Property, mutable.ArrayBuilder.ofLong]
@@ -139,7 +152,7 @@ object Statements:
         Arrays.sort(byValue)
         property -> Index(byItem, byValue)
       }
-      Statements(wiki, date, fetched, indexes.toMap)
+      Statements(wiki, date, fetched, origin, indexes.toMap)
 
     /** `pairs` sorted, each once, in an array of its own; `pairs` is sorted in place. */
     private def distinct(pairs: Array[Long]): Array[Long] =

@@ -4,7 +4,10 @@ import java.time.Instant
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.YearEvents
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 class RunProgressSpec extends AnyFlatSpec with Matchers:
