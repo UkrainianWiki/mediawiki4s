@@ -3,6 +3,8 @@
 This folder makes [docs/parser-features.md](../docs/parser-features.md) and [docs/parser-archive.md](../docs/parser-archive.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether mediawiki4s and other parsers have it. It is outside the sbt build.
 The [design](../docs/superpowers/specs/2026-12-29-parser-features-design.md) says why, and the [plan](../docs/superpowers/plans/2026-12-29-parser-features-gaps.md) what comes next.
 
+What is known to be wrong or missing stands in [DECISIONS.md](DECISIONS.md).
+
 MediaWiki decides. Nothing here is written by hand but the list of wikis, the made-up cases, the notes and the scripts.
 
 | | What it is | Made by |
@@ -112,8 +114,9 @@ A cell comes from a run where there is one, then from what the parser's document
 
 - It writes `results/words-official-{parser}-{version}.tsv` and `results/words-{parser}-{version}.tsv`, by the case and its state, as the other results are.
 - A test is right when the page shows the words of the test's own HTML, and a case when it shows the words that a reader sees of MediaWiki's expanded text. An empty page for an empty answer shows nothing, as for all parsers.
-- The counts are used where `says` has "partly", and nowhere else: a "yes" or "no" that is said stays.
-- A "partly" in `says` for a row with official tests, or with mostly functions and variables, is refused without its count (`by_words` in `overview.py`), so a new one cannot count a half.
+- The counts are used where `says` has "partly" or "yes". A "no" that is said stays.
+- A "partly" or "yes" in `says` for a row with official tests, or with mostly functions and variables that parsers are asked cases of, is refused without its count, whatever the parser gives (`by_words` in `overview.py`), so a new one cannot count a half or a whole.
+- What the counts change against a half for each is worked out at every run of `make.py` (`moved`), and the page names each change of three points or more.
 
 ### The official tests
 

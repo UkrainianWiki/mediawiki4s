@@ -79,7 +79,7 @@
       "row": "variables of page and wiki",
       "answer": "partly",
       "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/README#L67",
-      "note": "`PAGENAME` alone, whose value the program gives; it has none of its own"
+      "note": "`PAGENAME`, whose value the program gives, and [`ns`](https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L145-L156) for the usual namespaces. `DEFAULTSORT` has cases right only because a call that it does not know leaves nothing, as `DEFAULTSORT` does in MediaWiki"
     },
     {
       "row": "values in the text",

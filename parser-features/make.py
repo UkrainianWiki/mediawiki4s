@@ -759,7 +759,9 @@ def documents():
     archive.check_all_there(not_compared, wiki_list.read(HERE / "wiki-list.tsv"), names_compared)
     for one in compared_parsers:
         overview.check_purpose(one)
-    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
+    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases),
+                            {("call", row["name"].replace("`", "")) for row in expanded
+                             if row["name"] in of_names})
     kinds = overview.kinds_of(of_rows)
     in_rows = overview.by_support(of_rows, kinds, judges)
     first = overview.tables(in_rows, compared_parsers, kinds, judges)
@@ -798,7 +800,7 @@ def documents():
                                     *trees.section(with_trees, of_trees)],
                                    [*overview.first_tables(first, compared_parsers, in_rows),
                                     archive.short(not_compared), *overview.ROWS,
-                                    *overview.halves(in_rows),
+                                    *overview.halves(in_rows, compared_parsers, kinds),
                                     *overview.section(in_rows, first, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(

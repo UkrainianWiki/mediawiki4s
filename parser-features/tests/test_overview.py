@@ -353,25 +353,43 @@ class Counted(unittest.TestCase):
                                "cases": {}})
         self.assertEqual(overview.cell_of(mine, one, set())["count"],
                          {"by": "words", "tests": {"passed": 5, "of": 9}})
-        for answer in ("yes", "no"):
-            self.assertNotIn("count", overview.cell_of(mine, self.said(answer), set()))
+        self.assertNotIn("count", overview.cell_of(mine, self.said("no"), set()))
+
+    def test_a_yes_beside_official_tests_or_functions_needs_its_count_too(self):
+        mine = row("a")._replace(suite=self.SUITE)
+        with self.assertRaisesRegex(Refused, "Other: a is \"yes\".*--words all"):
+            overview.cell_of(mine, self.said("yes"), set())
+        with self.assertRaisesRegex(Refused, "is \"yes\""):
+            overview.cell_of(row("a", names=[A]), self.said("yes"), {A}, {A})
+        one = self.said("yes", words={"tests": {self.SUITE: official.Share(5, 9, 0, [])}})
+        self.assertEqual(overview.share_of(overview.cell_of(mine, one, set())), Fraction(5, 9))
+
+    def test_a_share_that_nobody_knows_is_refused(self):
+        mine = row("a")._replace(suite=self.SUITE)
+        for share_ in ("unknown", "not measured"):
+            one = self.said(words={"tests": {self.SUITE: share_}, "names": {}, "cases": {}})
+            with self.assertRaisesRegex(Refused, f"Other: a is \"partly\".*{share_}"):
+                overview.cell_of(mine, one, set())
 
     def test_functions_and_variables_said_to_be_in_part_need_their_count(self):
         mine = row("a", names=[A, B, C])
         with self.assertRaisesRegex(Refused, "--words all"):
-            overview.cell_of(mine, self.said(), {A, B, C})
-        # Who gives its expanded text was asked by that, and here not enough.
-        self.assertNotIn("count", overview.cell_of(mine, self.said(by_page=False), {A, B, C}))
+            overview.cell_of(mine, self.said(), {A, B, C}, {A, B, C})
+        # So has who gives its expanded text, or trees alone: a half is for nobody here.
+        with self.assertRaisesRegex(Refused, "Other: a is \"partly\""):
+            overview.cell_of(mine, self.said(by_page=False), {A, B, C}, {A, B, C})
+        # Functions of which no parser is asked a case cannot be counted.
+        self.assertNotIn("count", overview.cell_of(mine, self.said(), {A, B, C}, {A}))
         one = self.said(words={"tests": {}, "names": {A: "yes", B: "partly", C: "no"},
                                "cases": {B: (1, 4)}})
-        count = overview.cell_of(mine, one, {A, B, C})["count"]
+        count = overview.cell_of(mine, one, {A, B, C}, {A, B, C})["count"]
         self.assertEqual(overview.share_of({"state": "says partly", "from": "says",
                                             "count": count}), Fraction(5, 12))
 
     def test_tags_and_probes_have_no_count_and_keep_the_half(self):
         # A function among them does not speak for the row.
         names = {("tag", "math"), A}
-        cell = overview.cell_of(row("a", names=names, probes="math"), self.said(), names)
+        cell = overview.cell_of(row("a", names=names, probes="math"), self.said(), names, {A})
         self.assertNotIn("count", cell)
         self.assertEqual(overview.share_of(cell), overview.HALF)
 
@@ -382,13 +400,26 @@ class Halves(unittest.TestCase):
         some = [{**parser("Counted", {A: "partly", B: "no"}), "cases": {A: (1, 3)}},
                 parser("Half", {A: "partly", B: "no"},
                        says=[{"row": "b", "answer": "partly", "url": URL}]),
-                parser("Yes", says=[{"row": "a", "answer": "yes", "url": URL}]),
+                parser("Yes", says=[{"row": "b", "answer": "yes", "url": URL}]),
                 {**parser("Tests", says=[{"row": "c", "answer": "partly", "url": URL}]),
                  "words": {"tests": {"parserfunctions/a/1": official.Share(1, 4, 0, [])}}}]
         rows.append(row("c")._replace(suite="parserfunctions/a/1"))
-        *_, told = overview.halves(overview.made(rows, some, {A, B}))
+        *_, told = overview.halves(overview.made(rows, some, {A, B}), some, kinds_in(some))
         self.assertEqual(told, "A half is left only where nobody counted: Half (a, b).")
-        self.assertEqual(len(overview.halves(overview.made(rows, some[:1], {A, B}))), 2)
+        self.assertNotIn("A half is left", "".join(overview.halves(
+            overview.made(rows, some[:1], {A, B}), some[:1], kinds_in(some))))
+
+    def test_the_page_names_each_change_of_three_points(self):
+        rows = [row("a", names=[A, B]), row("c", names=[C], group="Output")]
+        some = [{**parser("Less", {A: "partly", B: "partly"}), "cases": {A: (1, 10), B: (1, 2)}},
+                {**parser("More", {A: "yes", B: "partly"}), "cases": {B: (9, 10)}},
+                {**parser("Same", {A: "partly", B: "no"}), "cases": {A: (51, 100)}}]
+        found = overview.made(rows, some, {A, B, C})
+        text = "\n".join(overview.halves(found, some, kinds_in(some)))
+        self.assertIn("- **Gained**: More (Lua 75 to 95 %).", text)
+        self.assertIn("- **Lost**: Less (Lua 50 to 30 %).", text)
+        self.assertIn("- **Another word**: Less (Lua, few in the place of some).", text)
+        self.assertNotIn("Same", text)
 
 
 class Said(unittest.TestCase):

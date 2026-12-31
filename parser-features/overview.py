@@ -233,30 +233,30 @@ def counts_in(names, parser):
     return {"counts": some} if some else {}
 
 
-def by_words(row, parser, judged):
-    """What a parser that gives no expanded text shows of a row that it is said to have in part, by
-    the words of its pages (words.py): the row's official tests, else its functions and variables.
-    None where neither can be asked, as of a row that is mostly tags, or of a parser whose expanded
-    text was compared and says nothing of the row. One that could be asked and was not is refused,
-    or a new "partly" would count a half beside the others' counts."""
-    calls = {key for key in row.names & judged if key[0] == "call"}
-    is_asked = parser.get("by_page") or parser.get("by_words")
-    if not row.suite and (not is_asked or 2 * len(calls) <= len(row.names & judged)):
+def by_words(row, parser, judged, asked, answer):
+    """What a parser shows of a row that it is said to have, whole or in part, by the words of its
+    pages (words.py): the row's official tests, else its functions and variables. None where a row
+    is mostly tags, or functions of which no parser is `asked` a case. Every other row can be
+    counted, so one without a count is refused, or what is said would count a half or a whole
+    beside the others' counts."""
+    calls = {key for key in row.names & judged & asked if key[0] == "call"}
+    if not row.suite and 2 * len(calls) <= len(row.names & judged):
         return None
-    told = parser.get("words")
+    told, why = parser.get("words"), "nobody counted what it shows of it"
     if told and row.suite in told["tests"]:
         share = told["tests"][row.suite]
-        return {"by": WORDS, "tests": {"passed": share.passed, "of": share.of}}
+        if isinstance(share, official.Share):
+            return {"by": WORDS, "tests": {"passed": share.passed, "of": share.of}}
+        why = f"its share of the official tests is {share}"
     if told and not row.suite:
         names = {key: told["names"][key] for key in sorted(calls) if key in told["names"]}
-        asked = [of_names([state]) for state in names.values()
-                 if state not in (NOT_MEASURED, ONLY_NOTHING)]
-        if 2 * len(asked) >= len(calls):
-            return {"by": WORDS, "right": asked.count(YES), "in_part": asked.count(PARTLY),
-                    "of": len(asked), **counts_in(names, told)}
-    raise Refused(f"{parser['name']}: {row.name} is \"partly\" by what is said, and what it "
-                  "shows of it was not counted: python3 -I parser-features/run.py {parser} "
-                  "--words all")
+        states = [of_names([state]) for state in names.values()
+                  if state not in (NOT_MEASURED, ONLY_NOTHING)]
+        if 2 * len(states) >= len(calls):
+            return {"by": WORDS, "right": states.count(YES), "in_part": states.count(PARTLY),
+                    "of": len(states), **counts_in(names, told)}
+    raise Refused(f"{parser['name']}: {row.name} is \"{answer}\" by what is said, and {why}: "
+                  "python3 -I parser-features/run.py {parser} --words all")
 
 
 def by_run(row, parser, judged):
@@ -343,7 +343,7 @@ def of_tests(share, behind):
             "tests": share._asdict()}
 
 
-def cell_of(row, parser, judged):
+def cell_of(row, parser, judged, asked=frozenset()):
     """The state of a row for a parser and what it comes from: a run, then what its documentation
     says or its source shows. What a run overrules stays beside it."""
     state, behind = by_run(row, parser, judged)
@@ -360,13 +360,14 @@ def cell_of(row, parser, judged):
     if state:
         return {"state": state, "from": RUN, **found}
     if said:
-        count = by_words(row, parser, judged) if said["answer"] == PARTLY else None
+        count = by_words(row, parser, judged, asked, said["answer"]) \
+            if said["answer"] != NO else None
         return {"state": of_said(said), "from": SAYS, **found,
                 **({"count": count} if count else {})}
     return {"state": UNKNOWN, **found}
 
 
-def made(rows, parsers, judged):
+def made(rows, parsers, judged, asked=frozenset()):
     """The rows with what each holds and a cell for each parser, `parsers` in the order of the
     columns."""
     for parser in parsers:
@@ -382,7 +383,8 @@ def made(rows, parsers, judged):
              "names": [list(key) for key in sorted(
                  row.names, key=lambda key: (key[1].lower(), key))],
              "probes": probes(row),
-             "cells": {parser["name"]: cell_of(row, parser, judged) for parser in parsers}}
+             "cells": {parser["name"]: cell_of(row, parser, judged, asked)
+                       for parser in parsers}}
             for row in rows]
 
 
@@ -756,7 +758,17 @@ def is_run(cell):
     return cell.get("from") == RUN or "tests" in cell
 
 
-def in_short(cells, others_run=()):
+def share_by_halves(cell):
+    """The share of a cell if all that is right in part counted a half, as it did until
+    2026-12-31."""
+    if "count" in cell:
+        return HALF
+    if cell.get("from") == RUN:
+        return share_of({**cell, "counts": []})
+    return share_of(cell)
+
+
+def in_short(cells, others_run=(), share_of=share_of):
     """The cells of a group's rows in one word, with the share that it goes by, and whether some row
     was `said` and not run, or is `unknown`. `others_run` tells of each cell whether any parser was
     run for its row: without a run of its own there a parser has not "all"."""
@@ -858,11 +870,12 @@ def only_one_run(rows):
             if name]
 
 
-def glance(found, parsers):
+def glance(found, parsers, share_of=share_of):
     """Each group with a word for each parser. What is not measured yet has no part in it."""
     def line(rows):
         run = [any(map(is_run, one["cells"].values())) for one in rows]
-        return {parser["name"]: in_short([one["cells"][parser["name"]] for one in rows], run)
+        return {parser["name"]: in_short([one["cells"][parser["name"]] for one in rows], run,
+                                         share_of)
                 for parser in parsers}
     return [{"group": group, "cells": line([one for one in mine if one["row"] != WIKTIONARY])}
             for group, mine in by_group(found).items()]
@@ -984,9 +997,39 @@ def wide(name):
     return f"{space}{name}{space}"
 
 
-def halves(found):
-    """How what is right in part counts, and for whom a half is left, by the rows with their
-    cells."""
+# A change of a share by so many points of a percent is told by its name.
+TOLD = 3
+
+
+def moved(found, parsers, kinds):
+    """What the counts change against a half for each: who gained and who lost at least `TOLD`
+    points in a group, by the numbers that a table shows, and who has another word."""
+    gained, lost, words_ = {}, {}, {}
+    for kind in (PAGE, TEXT):
+        rows = [one for one in found if kind in one["tables"]]
+        some = [parser for parser in parsers if kind in kinds[parser["name"]]]
+        for now, before in zip(glance(rows, some), glance(rows, some, share_by_halves)):
+            group = now["group"]
+            for name, cell in now["cells"].items():
+                old = before["cells"][name]
+                was, is_ = (round(100 * one.get("share", 0)) for one in (old, cell))
+                if abs(is_ - was) >= TOLD:
+                    (gained if is_ > was else lost).setdefault(name, {})[group] = \
+                        f"{group} {was} to {is_} %"
+                if old["word"] != cell["word"]:
+                    words_.setdefault(name, {})[group] = \
+                        f"{group}, {cell['word']} in the place of {old['word']}"
+
+    def line(head, of):
+        return f"- **{head}**: " + "; ".join(
+            f"{name} ({', '.join(some.values())})" for name, some in of.items()) + "."
+    return [line(head, of) for head, of in (
+        ("Gained", gained), ("Lost", lost), ("Another word", words_)) if of]
+
+
+def halves(found, parsers, kinds):
+    """How what is right in part counts, what that changes, and for whom a half is left, by the
+    rows with their cells."""
     left = {}
     for one in found:
         for name, cell in one["cells"].items():
@@ -999,6 +1042,7 @@ def halves(found):
                 is_left = SAID.search(cell["state"])[0] == PARTLY
             if is_left:
                 left.setdefault(name, []).append(one["row"])
+    changes = moved(found, parsers, kinds)
     return [
         f"#### {HALVES_HEADING}",
         "Something that works in part counts by how much of it works, wherever we counted that: a "
@@ -1006,11 +1050,14 @@ def halves(found):
         "which a parser shows 5 of 18 official tests right gives 28 % of a feature. This holds for "
         "every parser, mediawiki4s too. Until 2026-12-31 each of these counted a half. **We "
         "changed that after we had seen the results**, since a half was more than some parsers "
-        "show and less than others do. No order and no word changed by it but one: WikiCloth has "
-        "30 % of Templates in the place of 50 %, and so left the first table. mediawiki4s, whose "
-        "authors write this page, gained: Templates went from 79 % to 80 %, tags of extensions "
-        "from 54 % to 59 %, languages and settings from 38 % to 41 %. XOWA lost in Wikidata, from "
-        "42 % to 35 %, and rWikiText in Templates, from 40 % to 33 %, just over the bar.",
+        "show and less than others do. WikiCloth left the first table by it, and the order of the "
+        "others stayed.",
+        "**Tags are not counted alike for all.** A tag that is right in part counts by its cases "
+        "for mediawiki4s, from the tests of its own authors, who write this page, and by the "
+        "compared pages for Parsoid. For the other parsers nobody counted the cases of tags, so "
+        "what they have in part there keeps a half, which may be more or less than they do.",
+        *([f"What differs by {TOLD} points or more from a half for each, and which words:\n\n"
+           + "\n".join(changes)] if changes else []),
         *(["A half is left only where nobody counted: "
            + "; ".join(f"{name} ({', '.join(rows)})" for name, rows in left.items()) + "."]
           if left else [])]

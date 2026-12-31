@@ -33,7 +33,7 @@ They put templates in or write HTML. The bar: "some" of Templates or more, and "
 
 *Tags*: tags of extensions; *Data*: where the data comes from.
 
-Just over the bar, by less than 5 points in a share that decides: mwlib (Templates 37.4 %, with a bar of 33.3 %), rWikiText (Templates 33.4 %, with a bar of 33.3 %; Basic markup in HTML 66.7 %, with a bar of 66.7 %). The bars are compared unrounded.
+Just over the bar, by less than 5 points in a share that decides: mwlib (Templates 37.4 %, with a bar of 33.3 %), rWikiText (Templates 35.6 %, with a bar of 33.3 %; Basic markup in HTML 66.7 %, with a bar of 66.7 %). The bars are compared unrounded.
 
 Below the bar here, with the shares that decide: wikiparser-java (Templates 43 %, Output 29 %, Basic markup in HTML 50 %; [narrower](#narrower-parsers)), WikiExtractor (Templates 29 %, Output 55 %, Basic markup in HTML 33 %; [narrower](#narrower-parsers)), wikitexthtml (Templates 19 %, Output 96 %, Basic markup in HTML 58 %; in [the other table](#parsers-that-read-or-change-wikitext)), WikiCloth (Templates 30 %, Output 40 %, Basic markup in HTML 83 %; [narrower](#narrower-parsers)), wtf_wikipedia (Templates 16 %, Output 40 %, Basic markup in HTML 33 %; [narrower](#narrower-parsers)), WikiOxide (Templates 35 %, Output 45 %, Basic markup in HTML 0 %; [narrower](#narrower-parsers)), wikitext2html (Templates 0 %, Output 5 %, Basic markup in HTML 46 %; [narrower](#narrower-parsers)), scatter-wikitext-expand (Templates 11 %, Output 15 %, Basic markup in HTML 0 %; [narrower](#narrower-parsers)).
 
@@ -95,7 +95,15 @@ Open a group to see its features, the most widely supported first, with a row fo
 
 #### How partly counts
 
-Something that works in part counts by how much of it works, wherever we counted that: a function that is right in 3 of its 10 cases gives 30 % of a function, and a feature of which a parser shows 5 of 18 official tests right gives 28 % of a feature. This holds for every parser, mediawiki4s too. Until 2026-12-31 each of these counted a half. **We changed that after we had seen the results**, since a half was more than some parsers show and less than others do. No order and no word changed by it but one: WikiCloth has 30 % of Templates in the place of 50 %, and so left the first table. mediawiki4s, whose authors write this page, gained: Templates went from 79 % to 80 %, tags of extensions from 54 % to 59 %, languages and settings from 38 % to 41 %. XOWA lost in Wikidata, from 42 % to 35 %, and rWikiText in Templates, from 40 % to 33 %, just over the bar.
+Something that works in part counts by how much of it works, wherever we counted that: a function that is right in 3 of its 10 cases gives 30 % of a function, and a feature of which a parser shows 5 of 18 official tests right gives 28 % of a feature. This holds for every parser, mediawiki4s too. Until 2026-12-31 each of these counted a half. **We changed that after we had seen the results**, since a half was more than some parsers show and less than others do. WikiCloth left the first table by it, and the order of the others stayed.
+
+**Tags are not counted alike for all.** A tag that is right in part counts by its cases for mediawiki4s, from the tests of its own authors, who write this page, and by the compared pages for Parsoid. For the other parsers nobody counted the cases of tags, so what they have in part there keeps a half, which may be more or less than they do.
+
+What differs by 3 points or more from a half for each, and which words:
+
+- **Gained**: mediawiki4s (Tags of extensions 54 to 59 %, Languages and settings 38 to 41 %); XOWA (Languages and settings 59 to 62 %); wikiparser-node (Languages and settings 73 to 76 %).
+- **Lost**: rWikiText (Templates 40 to 36 %); WikiCloth (Templates 50 to 30 %); WikiOxide (Templates 40 to 35 %); wtf_wikipedia (Templates 30 to 16 %); XOWA (Wikidata 42 to 35 %); wikitextprocessor (Wikidata 23 to 17 %).
+- **Another word**: WikiCloth (Templates, few in the place of some).
 
 A half is left only where nobody counted: wikitextprocessor (plain text); Sweble (plain text, highlighted code); wikiapi (plain text); wtf_wikipedia (footnotes, formulas); XOWA (highlighted code, timelines, music, Wikivoyage); react-wikitext (highlighted code, others); WikiCloth (highlighted code, formulas, others); Bliki (formulas); mwlib (formulas, image maps); wikiparser-node (others, a dump); mediawiki4s (a dump); wikiparser-java (a dump).
 
@@ -294,7 +302,7 @@ What each feature holds:
 | **Classic** | [yes](#the-probes) | [yes](#conditions-and-calculation) | [yes](#text) | [yes](#dates-and-times) | [yes (4 not measured)](#addresses-and-links) |
 | **Parsoid** | [yes](#the-probes) | [yes](#conditions-and-calculation) | [yes](#text) | [yes](#dates-and-times) | [partly, 65 of 68 (3 in part, 6 not measured)](#the-page-and-its-revision) |
 | mediawiki4s | [yes](#the-probes) | [tests 100 %](#the-official-tests) | [2 of 8 tests](#the-official-tests) | [tests 100 %](#the-official-tests) | [partly, 41 of 72 (16 in part, 2 not measured)](#expansion-titles-and-namespaces) |
-| XOWA | [partly, 3 of 4](#expansion-text) | [tests 61 %](#the-official-tests) | [4 of 8 tests](#the-official-tests) | [tests 41 %](#the-official-tests) | [partly, 12 of 66 (34 in part, 8 not measured)](#expansion-addresses-and-links) |
+| XOWA | [partly, 3 of 4](#expansion-text) | [tests 67 %](#the-official-tests) | [4 of 8 tests](#the-official-tests) | [tests 41 %](#the-official-tests) | [partly, 12 of 66 (34 in part, 8 not measured)](#expansion-addresses-and-links) |
 | wikitext&#8203;processor | [yes](#the-probes) | [tests 78 %](#the-official-tests) | [5 of 8 tests](#the-official-tests) | [tests 35 %](#the-official-tests) | [partly, 0 of 68 (19 in part, 6 not measured)](#expansion-addresses-and-links) |
 | wikiparser-java | [yes](#the-probes) | [tests 50 %](#the-official-tests) | [1 of 8 tests](#the-official-tests) | [tests 35 %](#the-official-tests) | [partly, 0 of 68 (26 in part, 6 not measured)](#expansion-addresses-and-links) |
 | Bliki | [partly, 2 of 4 (1 in part)](#expansion-text) | [tests 72 %](#the-official-tests) | [1 of 8 tests](#the-official-tests) | [tests 29 %](#the-official-tests) | [partly, 0 of 68 (26 in part, 6 not measured)](#expansion-addresses-and-links) |
@@ -306,7 +314,7 @@ What each feature holds:
 | WikiExtractor | [partly, 2 of 4 (2 in part)](#expansion-text) | [tests 22 %](#the-official-tests) | [4 of 8 tests](#the-official-tests) | [tests 0 %](#the-official-tests) | [partly, 0 of 65 (5 in part, 9 not measured)](#expansion-addresses-and-links) |
 | wikitext&#8203;html | [partly, 2 of 4 (1 in part)](#expansion-text) | [tests 39 %](#the-official-tests) | [0 of 8 tests](#the-official-tests) | [tests 0 %](#the-official-tests) | [partly, 0 of 68 (2 in part, 6 not measured)](#expansion-addresses-and-links) |
 | WikiCloth | [yes (2 not measured)](#the-probes) | [says partly, 6 of 18 tests by its words](https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L74-L114) | [says partly, 1 of 8 tests by its words](https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L114-L136) | [says no](https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L72-L161) | [says partly, 0 of 65 (3 in part) by its words](https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/README#L67) |
-| rWikiText | [yes (2 not measured)](#the-probes) | [says partly, 10 of 18 tests by its words](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | [says partly, 0 of 68 (22 in part) by its words](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37) |
+| rWikiText | [yes (2 not measured)](#the-probes) | [says partly, 12 of 18 tests by its words](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | [no, by its source](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879) | [says partly, 0 of 68 (22 in part) by its words](https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37) |
 | wtf_wikipedia | [no (2 not measured)](#the-probes) | [partly, by its source, 7 of 18 tests by its words](https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/parser-functions.ts#L175-L276) | [partly, by its source, 1 of 8 tests by its words](https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/functions.ts#L630-L654) | [partly, by its source, 5 of 17 tests by its words](https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/parser-functions.ts#L269-L275) | [no, by its source](https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/index.ts) |
 | WikiOxide | [yes (2 not measured)](#the-probes) | [partly, by its source, 12 of 18 tests by its words](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148) | [no, by its source](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148) | [partly, by its source, 1 of 66 (9 in part) by its words](https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L389-L433) |
 | wikitext&#8203;2html | [no (2 not measured)](#the-probes) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) | [no, by its source](https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19) |
@@ -324,7 +332,7 @@ What each feature holds:
 - **rWikiText**, dates: `#time` is of an extension. Asked for the pages of the feature's 17 official tests, it left all calls as they are written.
 - **wtf_wikipedia**, dates: `#time` with English names.
 - **WikiOxide**, dates: `#time` works with its general settings only. With a wiki's own words, all 17 official tests of the feature are wrong.
-- **WikiCloth**, variables of page and wiki: `PAGENAME` alone, whose value the program gives; it has none of its own.
+- **WikiCloth**, variables of page and wiki: `PAGENAME`, whose value the program gives, and [`ns`](https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L145-L156) for the usual namespaces. `DEFAULTSORT` has cases right only because a call that it does not know leaves nothing, as `DEFAULTSORT` does in MediaWiki.
 - **rWikiText**, variables of page and wiki: the title, the language and the time, under their English names.
 - **wtf_wikipedia**, variables of page and wiki: none of `PAGENAME`, `NAMESPACE`, `SITENAME` and `FULLURL` is among its templates and functions.
 - **WikiOxide**, variables of page and wiki: the title, the namespace and the time in UTC; of the wiki's numbers and addresses it writes nothing.
@@ -712,7 +720,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 | *How many* | 12 | 923 | 208 | 43 |
 | *Left out* | 1 | 19 | 0 | 0 |
 | mediawiki4s | 75 %, 9 of 12 | 95 %, 876 of 923 | 97 %, 202 of 208 | 86 %, 37 of 43 |
-| XOWA | 50 %, 6 of 12 | 71 %, 653 of 923 | 60 %, 124 of 208 | 51 %, 22 of 43 |
+| XOWA | 50 %, 6 of 12 | 71 %, 653 of 923 | 60 %, 124 of 208 | 53 %, 23 of 43 |
 | wikitext&#8203;processor | 83 %, 10 of 12 | 36 %, 335 of 923 | 21 %, 44 of 208 | 58 %, 25 of 43 |
 | wikiparser-java | 42 %, 5 of 12 | 69 %, 637 of 923 | 3 %, 7 of 208 | 37 %, 16 of 43 |
 | Bliki | 33 %, 4 of 12 | 68 %, 625 of 923 | 1 %, 3 of 208 | 44 %, 19 of 43 |
@@ -787,7 +795,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 | Lua 5.1 | 50 %, 6 of 12 | 92 %, 11 of 12 |
 | Scribunto | 71 %, 653 of 923 | 80 %, 736 of 923 |
 | Wikibase | 60 %, 124 of 208 | 78 %, 163 of 208 |
-| ParserFunctions | 51 %, 22 of 43 | 51 %, 22 of 43 |
+| ParserFunctions | 53 %, 23 of 43 | 53 %, 23 of 43 |
 | Our cases of Lua modules | 45 % | 43 % |
 | Our cases of modules and Wikidata | 27 % | 29 % |
 
@@ -1486,7 +1494,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
   - What it lacks it tells by a `Problem`. That counts as said to be lacking when the problem names the function or variable of the case.
   - It ran without the limit of 10 seconds that the others have.
 - **[XOWA 4.6.15.2101](https://github.com/gnosygnu/xowa)**, of January 2021, its last release.
-  - It was told the wiki's name, its names of namespaces, the prefixes of other wikis, the letters behind a link that belong to it, and the wiki's own names of the functions and variables that it has; the wiki's texts of messages, and the pages of the case, as pages of its own database; the items and properties as pages of a wiki `www.wikidata.org`, and pages of tables as those of `commons.wikimedia.org`, where it looks for them; the numbers of the wiki, where it keeps those of a dump (`Stats().Load_by_db`); the clock and the wiki's time zone, as those of the computer.
+  - It was told the wiki's name, its names of namespaces, the prefixes of other wikis, the letters behind a link that belong to it, and the wiki's own names of the functions and variables that it has; the wiki's texts of messages, and the pages of the case, as pages of its own database; the items and properties as pages of a wiki `www.wikidata.org`, and pages of tables and the files of the official tests as those of `commons.wikimedia.org`, where it looks for them; the numbers of the wiki, where it keeps those of a dump (`Stats().Load_by_db`); the clock and the wiki's time zone, as those of the computer.
   - It is a program to read whole wikis offline, not a library. Its own class for programs that want its parser, `Xop_mediawiki_mgr`, was asked, without its window and without a dump.
   - It follows MediaWiki, Scribunto and Wikibase of about 2020 and is compared with those of 2026: a function that came later counts as wrong.
   - It knows Wikimedia's wikis only, so each wiki of the cases was given to it as the Wikipedia of its language. Its address is read as the wiki's, but not in the official tests, whose modules compare for themselves: three of them fail for that alone. Addresses of pages on other made-up wikis lack its `/wiki/`.
@@ -1569,7 +1577,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
   - What it lacks was read by its own `census`, told of the wiki's names, from the calls that it left in its answer.
   - It writes no HTML; that is the work of another library of the same project, `scatter-wikitext`, which was not asked.
 - **[rWikiText 1.0.1](https://github.com/librewiki/rWikiText)**, of November 2026, from crates.io.
-  - It was told the pages of the case and the one picture of the probes, by its own `WikiData`, under the English names of namespaces, which it asks by; the title of the page, the wiki's language and the time (`WikiContext`). It has no place for a wiki's own names of functions and namespaces or its messages.
+  - It was told the pages and files of the case and the one picture of the probes, by its own `WikiData`, under the English names of namespaces, which it asks by; the title of the page, the wiki's language and the time (`WikiContext`). It has no place for a wiki's own names of functions and namespaces or its messages.
   - It puts templates and functions in on the way to HTML and gives no expanded text, so it was asked only the probes, each for its HTML.
   - Its README leaves the tags and parser functions of extensions out of the first release.
 - **[WikiCloth 0.9.0.rc1](https://github.com/nricciar/wikicloth)**, the newest version on RubyGems, of December 2026, a candidate for a release.
