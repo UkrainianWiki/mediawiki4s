@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, Path}
+import java.net.ConnectException
+import java.nio.file.{AccessDeniedException, Files, Path}
 import java.time.LocalDate
 
 import scala.collection.mutable.ArrayBuffer
@@ -13,8 +14,15 @@ import sttp.client4.testing.BackendStub
 
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{
+  ArticleRatings,
+  CategoryGraph,
+  ItemId,
+  Ukrainian
+}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class PreparedSpec extends AnyFlatSpec with Matchers:
 
@@ -327,6 +335,103 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
         Fixture(root).preparation.graph(Wiki, asked, mountedIn(gone))) shouldBe
         DumpError.NoFile(gone.toString)
     }
+  }
+
+  private val Names = Ukrainian.Names
+  private val OtherNames = Names.copy(levels = Names.levels.drop(1))
+  private val AlmostRated = Vector(CategoryName("Статті проєкту Фізика V рівня"))
+
+  private def ratings(fx: Fixture): Either[NoRatings, ArticleRatings] =
+    val graph = CategoryGraph.load(fx.kept.graphFile(Wiki, Day)).get
+    Prepared.ratings(graph, Some(Names), None, fx.kept)
+
+  "The ratings" should "be made once of the run of the graph, and again for other names" in prepared {
+    fx =>
+      val runs = siteOf("20261201" -> MadeRun.whole)
+      val file = fx.kept.ratingsFile(Wiki, Day)
+      file.getFileName.toString shouldBe "ratings-xx.wikipedia-20261201.tsv.gz"
+      fx.preparation.graph(Wiki, None, runs)
+      ratings(fx).left.toOption shouldBe Some(NoRatings.NotKept)
+      fx.told.clear()
+      fx.preparation.ratings(Wiki, Day, runs, OtherNames)
+      ratings(fx).left.toOption shouldBe Some(NoRatings.OtherNames)
+      fx.preparation.ratings(Wiki, Day, runs, Names)
+      fx.preparation.ratings(Wiki, Day, noRuns, Names)
+      ratings(fx).map(_.of(PageId(101)).map(_.project)) shouldBe Right(Vector("Фізика"))
+      fx.told.toVector shouldBe Vector(
+        Preparing.RatingsMade(file, 1, 1, AlmostRated),
+        Preparing.RatingsMade(file, 1, 1, AlmostRated),
+        Preparing.RatingsKept(file)
+      )
+      Files.write(file, Array[Byte](1, 2, 3))
+      ratings(fx).left.toOption shouldBe Some(NoRatings.NotKept)
+      fx.preparation.ratings(Wiki, Day, runs, Names)
+      ratings(fx).isRight shouldBe true
+  }
+
+  they should "not outlive the graph that they were read for" in prepared { fx =>
+    val runs = siteOf("20261201" -> MadeRun.whole)
+    fx.preparation.graph(Wiki, None, runs)
+    fx.preparation.ratings(Wiki, Day, runs, Names)
+    fx.kept.keep(CategoryGraph.load(fx.kept.graphFile(Wiki, Day)).get, Checked)
+    ratings(fx).left.toOption shouldBe Some(NoRatings.NotKept)
+  }
+
+  they should "be told as not made of a run that is gone or lacks a table" in prepared { fx =>
+    fx.preparation.graph(Wiki, None, siteOf("20261201" -> MadeRun.whole))
+    fx.told.clear()
+    fx.preparation.ratings(Wiki, Day, siteOf("20270101" -> MadeRun.whole), Names)
+    fx.preparation.ratings(Wiki, Day, siteOf("20261201" -> MadeRun.withoutTargets), Names)
+    fx.told.toVector match
+      case Vector(gone, broken) =>
+        gone shouldBe Preparing.RatingsNotMade(Day, "it is not there")
+        broken match
+          case Preparing.RatingsNotMade(Day, why) => why should include("linktarget")
+          case other                              => fail(other.toString)
+      case other => fail(other.toString)
+    ratings(fx).left.toOption shouldBe Some(NoRatings.NotKept)
+  }
+
+  they should "be told as not made, and stop nothing, when the site or a file fails" in prepared {
+    fx =>
+      val whole = siteOf("20261201" -> MadeRun.whole)
+      fx.preparation.graph(Wiki, None, whole)
+      def failing(error: => Exception): Runs = new Runs:
+        def dates(wiki: String) = whole.dates(wiki)
+        def open(wiki: String, date: LocalDate) = throw error
+        def newest(wiki: String) = whole.newest(wiki)
+        val remade = false
+        val mounted = false
+      val request = basicRequest.get(uri"https://example.org")
+      val broken = MadeRun.whole.map: job =>
+        if job.table == "linktarget" then
+          job.copy(body = Some(() => throw AccessDeniedException("/dumps/linktarget")))
+        else job
+      def why(runs: Runs): String =
+        fx.told.clear()
+        fx.preparation.ratings(Wiki, Day, runs, Names)
+        fx.told.toVector match
+          case Vector(Preparing.RatingsNotMade(Day, told)) => told
+          case other                                       => fail(other.toString)
+      why(failing(DumpError.Http(503, "https://example.org"))) shouldBe
+        "HTTP 503 from https://example.org"
+      why(
+        failing(SttpClientException.ConnectException(request, ConnectException("a detail")))
+      ) should
+        include("ConnectException")
+      why(siteOf("20261201" -> broken)) should not be empty
+      an[InterruptedException] should be thrownBy
+        fx.preparation.ratings(Wiki, Day, failing(InterruptedException()), Names)
+  }
+
+  they should "be read from a folder's run, and be none without names" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(folder))
+    val graph = CategoryGraph.load(fx.kept.graphFile(Wiki, Day)).get
+    Prepared.ratings(graph, Some(Names), Some(folder), fx.kept).map(_.rated) shouldBe Right(1)
+    Prepared.ratings(graph, None, Some(folder), fx.kept).left.toOption shouldBe
+      Some(NoRatings.NotForWiki)
   }
 
   "The statements" should "be fetched for the rules and the topics, and kept" in prepared { fx =>

@@ -42,6 +42,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
     Vector.empty,
     Vector.empty,
     Set.empty,
+    None,
     "0123456789ab",
     Map.empty
   )
@@ -60,7 +61,7 @@ class EntryCountSpec extends AnyFlatSpec with Matchers:
   "The notes" should "name what the rules and the topics' files ask for and the statements lack" in {
     val sport = Statement(Property.parse("P641").get, ItemId(1), false, "made up")
     val topic =
-      TopicFile(CategoryName("A"), Vector.empty, Vector(sport), Vector.empty, Vector.empty)
+      TopicFile(CategoryName("A"), Vector.empty, Vector(sport), Vector.empty, Vector.empty, None)
     val asking = book.copy(topics = Vector(topic))
     def notes(fetched: Vector[Wanted]) =
       val none = Statements.builder("en.example", LocalDate.of(2026, 1, 1), fetched).result()
