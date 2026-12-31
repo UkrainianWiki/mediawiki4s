@@ -1,0 +1,70 @@
+{
+  "name": "ParseWiki",
+  "version": "2.0-1c67b21",
+  "makes": [
+    "tree"
+  ],
+  "about": "of July 2025: the newest commit, a few days after the release 2.0",
+  "url": "https://github.com/wiki-connect/ParseWiki",
+  "purpose": "a PHP library that finds the templates, links, footnotes and categories of a page, and changes the values of a call",
+  "language": "PHP",
+  "changed": "2025-07-05",
+  "told": [
+    "the names of the wiki's namespace of categories, one after another; it takes nothing else of a wiki"
+  ],
+  "notes": [
+    "It has a list of each kind of elements, by patterns, and does not tell what stands in what.",
+    "It tells no places, but the text of each call and of each footnote; the places were counted from these."
+  ],
+  "says": [
+    {
+      "row": "expanded text",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "none of its classes writes HTML"
+    },
+    {
+      "row": "plain text",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "it can write a table that a program makes, and reads none"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/ParserTemplates.php",
+      "note": "it reads the text that a program gives it"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/ParserTemplates.php",
+      "note": "it reads the text that a program gives it"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "change, add, remove a value of a template call",
+        "the rest stays as it was when a call is changed"
+      ],
+      "note": "it writes the changed call and not the page: our program put it in the place of the text that the parser tells for the call"
+    }
+  ]
+}
