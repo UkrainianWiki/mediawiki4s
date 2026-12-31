@@ -6,7 +6,7 @@
   "language": "JavaScript",
   "purpose": "a JavaScript library for bots, whose parser (of CeJS, by the same authors) reads and changes wikitext and puts templates in",
   "told": [
-    "the wiki's settings and the pages of the case, by an API like MediaWiki's in its own container, where it asks for them itself",
+    "the wiki's settings, its numbers and the pages of the case, by an API like MediaWiki's in its own container, where it asks for them itself",
     "the language of the wiki, which it otherwise takes from an address like `uk.wikipedia.org`",
     "the title of the page"
   ],
@@ -14,7 +14,7 @@
     "It puts templates in only with a wiki's API at hand. To read and change a page it needs none.",
     "It knows functions and variables by their English names only, though the API tells it the others: a function by another name stays as it is written, and a call such as `{{ВР:а}}` is taken for a template that does not exist.",
     "A template that the wiki does not have leaves nothing in the text, where MediaWiki writes a link to it.",
-    "It can read the wiki's counts of pages and users from the API. No parser was told them, so these cases (some 20) are wrong here.",
+    "It writes the numbers of the wiki (`NUMBEROFARTICLES`) with the marks of English, `1,234,567`, whatever the wiki's language is.",
     "It runs no Lua. For some templates and modules of the Chinese and English Wikipedias it has functions of its own in JavaScript.",
     "It tells no places in the text. In the tree they were counted from the texts of its parts, which stand one after another."
   ],

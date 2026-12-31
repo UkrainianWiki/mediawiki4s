@@ -14,13 +14,19 @@ const LACKS: &[&str] = &[
     "language",
 ];
 
+/// Whether a link leads to an address: its node is that of a link to a page, and the parser takes
+/// for an address what begins with one of these.
+fn is_address(target: &str) -> bool {
+    ["http://", "https://", "ftp://", "mailto:", "//"].iter().any(|one| target.starts_with(one))
+}
+
 /// The links to pages and the headings, of which it tells no places. A link to an address on the
 /// web is the same node, and the title of a heading is there as nodes only, so its words are given.
 fn elements_of(nodes: &[Node]) -> Vec<Value> {
     nodes.iter()
         .flat_map(|node| match node {
             Node::Link { target, label } => {
-                let own = (!target.contains("://"))
+                let own = (!is_address(target))
                     .then(|| json!({"kind": "link", "target": target}));
                 own.into_iter().chain(elements_of(label)).collect()
             }

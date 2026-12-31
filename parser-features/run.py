@@ -202,7 +202,8 @@ def question(case):
     `#ifexist:Media:…` among the pages."""
     return {"id": case["id"], "title": case["title"], "text": case["text"],
             "pages": {**case["pages"], **{f"Media:{name}": "" for name in case.get("files", {})}},
-            "want": wanted(case)}
+            "want": wanted(case),
+            **({"statistics": case["statistics"]} if "statistics" in case else {})}
 
 
 def is_answer(case, answer):
@@ -452,6 +453,8 @@ def digest(case):
              case.get("items", "")]
     if is_probe(case):
         asked += [wanted(case), case.get("elements", [])]
+    if "statistics" in case:
+        asked.append(case["statistics"])
     return hashed(asked)
 
 
@@ -529,7 +532,7 @@ def result(cases, answers, first):
 
 
 # What a parser is asked with. The rest of a case is for the judging.
-ASKED = ("title", "text", "pages", "as", "language")
+ASKED = ("title", "text", "pages", "as", "language", "statistics")
 
 
 def save_answers(path, first, some):
@@ -596,13 +599,21 @@ def language_of(site):
     return site["query"]["general"]["lang"]
 
 
+def statistics_of(numbers):
+    """The numbers of a wiki by the names that MediaWiki's API gives them (`siprop=statistics`)."""
+    return {**{name: numbers[name] for name in ("pages", "articles", "edits", "users")},
+            "images": numbers["files"], "activeusers": numbers["activeUsers"],
+            "admins": numbers["inGroups"]["sysop"]}
+
+
 def made_up(file, prefix):
     """The cases for a function or a variable that MediaWiki answered with a text."""
     site, *answers = lines(file)
     return Cases(site, [], [
         {"id": f"{prefix}/{one['id']}", "kind": one["kind"], "name": one["name"],
          "title": title_of(one["title"], site), "text": one["text"], "pages": one["pages"],
-         "expected": one["given"]["text"], "control": is_left(one), "language": language_of(site)}
+         "expected": one["given"]["text"], "control": is_left(one), "language": language_of(site),
+         **({"statistics": statistics_of(one["numbers"])} if "numbers" in one else {})}
         for one in answers if one["judged"] and one["kind"] == "call" and one["as"] == "text"])
 
 

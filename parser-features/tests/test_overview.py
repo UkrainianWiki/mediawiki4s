@@ -691,6 +691,8 @@ class Tables(unittest.TestCase):
                       "2026-12-31 |", section[-1])
         with self.assertRaisesRegex(Refused, "Old"):
             overview.not_run([lines[0], [*lines[1][:4], "", "2026-12-31"]])
+        with self.assertRaisesRegex(Refused, "an empty line"):
+            overview.not_run([lines[0], []])
 
     def test_what_a_parser_is_needs_a_sentence(self):
         overview.check_purpose(parser("P"))

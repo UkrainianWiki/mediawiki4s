@@ -509,6 +509,9 @@ class Results(unittest.TestCase):
         moved = {**asked, "language": "uk"}
         self.assertEqual(run.new_ones([{**moved, "language": "en"}],
                                       [{**saved[0], **moved}]), [{**moved, "language": "en"}])
+        # So is one whose wiki has other numbers.
+        counted = {**asked, "statistics": {"pages": 1}}
+        self.assertEqual(run.new_ones([counted], saved), [counted])
         # Another expected answer is judged anew, and asks for nothing.
         self.assertEqual(run.new_ones([{**asked, "expected": "<p>a</p>"}], saved), [])
 
@@ -526,7 +529,7 @@ class Results(unittest.TestCase):
         one = run.digest(case(1))
         self.assertEqual(len(one), 8)
         for changed in (case(1, text="x"), case(1, expected="x"), case(1, pages={"A": "b"}),
-                        case(1, title="Yy")):
+                        case(1, title="Yy"), case(1, statistics={"pages": 1})):
             self.assertNotEqual(run.digest(changed), one)
         self.assertEqual(run.digest(case(1, name="other")), one)
 
@@ -622,6 +625,15 @@ class Question(unittest.TestCase):
         self.assertEqual(run.question(case)["pages"], {"P": "p"})
         self.assertEqual(run.question({**case, "files": {"A.jpg": {}}})["pages"],
                          {"P": "p", "Media:A.jpg": ""})
+
+    def test_the_numbers_of_the_wiki_are_told_as_its_api_has_them(self):
+        [case] = [one for one in run.case_sets()["names"].cases
+                  if one["id"] == "names/call-numberofpages-1"]
+        self.assertEqual(run.question(case)["statistics"], {
+            "pages": 4321987, "articles": 1234567, "edits": 43210987, "images": 101234,
+            "users": 765432, "activeusers": 2345, "admins": 45})
+        self.assertNotIn("statistics", run.question(
+            {"id": "a", "title": "T", "text": "x", "pages": {}, "name": "ref"}))
 
 
 class PagesOnly(unittest.TestCase):

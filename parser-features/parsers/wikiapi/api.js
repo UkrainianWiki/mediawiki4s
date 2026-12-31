@@ -9,7 +9,8 @@
 const http = require('node:http');
 
 const SITE_PARTS = ['general', 'namespaces', 'namespacealiases', 'specialpagealiases', 'magicwords',
-	'functionhooks', 'variables', 'interwikimap', 'extensiontags', 'protocols', 'languages'];
+	'functionhooks', 'variables', 'interwikimap', 'extensiontags', 'protocols', 'languages',
+	'statistics'];
 /** What the API says of its own modules: their parameters with the values that each may have. */
 const MODULES = {
 	query: {
@@ -69,8 +70,9 @@ class Wiki {
 		return {ns: ns ?? 0, title: ns ? `${this.names.get(ns)}:${name}` : name};
 	}
 
-	/** The pages of a case, which are all that the wiki has. */
-	take(pages) {
+	/** The pages of a case, which are all that the wiki has, and its numbers where they are known. */
+	take(pages, statistics) {
+		this.statistics = statistics;
 		this.missing = new Set();
 		this.pages = new Map(Object.entries(pages)
 			.map(([title, text], at) => [this.title(title).title, {pageid: at + 1, text}]));
@@ -118,7 +120,9 @@ class Wiki {
 			return {paraminfo: {modules: [{name: path.split('+').at(-1), path, parameters}]}};
 		}
 		if (asked.get('meta') === 'siteinfo') {
-			return {batchcomplete: '', query: this.info};
+			return {batchcomplete: '', query: {
+				...this.info, ...this.statistics && {statistics: this.statistics},
+			}};
 		}
 		if (asked.has('titles')) {
 			return {batchcomplete: '',

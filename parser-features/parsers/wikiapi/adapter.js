@@ -121,8 +121,8 @@ class Adapter {
 	}
 
 	/** A session of its own for each case, since one keeps the pages that it has seen. */
-	async options({title, pages}) {
-		this.wiki.take(pages);
+	async options({title, pages, statistics}) {
+		this.wiki.take(pages, statistics);
 		const options = new this.Wikiapi(this.address).append_session_to_options({on_page_title: title});
 		// The library takes the language from an address like uk.wikipedia.org, and not from the wiki.
 		options.session.set_language(this.language);

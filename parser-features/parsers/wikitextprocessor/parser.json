@@ -20,7 +20,8 @@
     "Some 150 cases of the Ukrainian wiki call a function or a variable by a Ukrainian name without `#`, which it cannot be told. Nearly all of them are wrong.",
     "A part of its `mw.wikibase` always gives the same: `isValidEntityId` true, `entityExists` false, `getBadges`, `getBestStatements` and `getPropertyOrder` an empty table, `getGlobalSiteId` `enwiktionary`, and `getEntityUrl`, `getLabelByLang`, `resolvePropertyId`, `getReferencedEntityId` and all that writes a value (`formatValue`, `renderSnak`) nil.",
     "It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing.",
-    "Its `node_to_html` was asked for the probes that want HTML. It expands the templates and leaves the marks of wikitext as they are, as a comment in its code says."
+    "Its `node_to_html` was asked for the probes that want HTML. It expands the templates and leaves the marks of wikitext as they are, as a comment in its code says.",
+    "It has no place for the numbers of the wiki (`NUMBEROFARTICLES`): it [counts the pages that it was given](https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/parserfns.py#L1718-L1727), and has only pages and articles."
   ],
   "says": [
     {

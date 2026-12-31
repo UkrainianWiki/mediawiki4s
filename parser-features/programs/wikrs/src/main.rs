@@ -6,6 +6,12 @@ use std::io::{stdin, stdout, BufRead, Write};
 use wikrs::ast::Node;
 use wikrs::render::plain;
 
+/// Whether a link leads to an address: its node is that of a link to a page, and the parser takes
+/// for an address what begins with one of these.
+fn is_address(target: &str) -> bool {
+    ["http://", "https://", "ftp://", "mailto:", "//"].iter().any(|one| target.starts_with(one))
+}
+
 /// What is found of the page, in the order of the text.
 #[derive(Default)]
 struct Found {
@@ -28,8 +34,7 @@ impl Found {
             Node::Text(_) | Node::Unsupported(_) => vec![],
             Node::Bold(inner) => element("bold", Value::Null, self.walk(inner, depth)),
             Node::Italic(inner) | Node::Paragraph(inner) => self.walk(inner, depth),
-            // A link to an address on the web is the same node.
-            Node::Link { target, label } if target.contains("://") => self.walk(label, depth),
+            Node::Link { target, label } if is_address(target) => self.walk(label, depth),
             Node::Link { target, label } => element("link", json!(target), self.walk(label, depth)),
             Node::Heading { level, content } => {
                 element("heading", json!(level.to_string()), self.walk(content, depth))

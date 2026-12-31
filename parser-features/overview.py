@@ -917,7 +917,8 @@ def not_run(lines):
     with the reasons."""
     for line in lines:
         if len(line) != 6 or not all(line):
-            raise Refused(f"not-run.tsv: {line[0]} needs an address, its newest release, what it "
+            name = next(filter(None, line), "an empty line")
+            raise Refused(f"not-run.tsv: {name} needs an address, its newest release, what it "
                           "gives, a reason and a date")
     short = f"Looked at and not run: {', '.join(name for name, *_ in lines)} " \
             f"([why]({anchor(NOT_RUN)}))."
