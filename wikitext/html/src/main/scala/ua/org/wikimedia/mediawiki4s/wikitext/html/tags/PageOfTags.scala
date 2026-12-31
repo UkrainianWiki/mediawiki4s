@@ -34,13 +34,25 @@ final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
     made
 
   /** `text` of `tag`, expanded as if it stood in no template. */
-  def text(tag: Tag, text: String): Passage =
+  def text(tag: Tag, text: String): Passage = keep(expandedAlone(tag, text))
+
+  private def expandedAlone(tag: Tag, text: String): TagPage.Expanded =
     val whole = TagText.of(tag, text)
-    keep(open.expanded(whole.text, whole.tagAt))
+    open.expanded(whole.text, whole.tagAt)
+
+  /** `text`, a message about `tag`, which MediaWiki parses apart from the page: its links are none
+    * of the page's.
+    */
+  def apart(tag: Tag, text: String): Passage =
+    // A passage would expand it only when it is written.
+    val expanded = expandedAlone(tag, text)
+    keep(Passage(expanded, isShown = true, isOfPage = false))
 
   /** A text of the page that a tag has expanded itself, by its place. */
   def keep(expanded: TagPage.Expanded): Passage =
-    val one = Passage(expanded, isShown = true, isOfPage = true)
+    keep(Passage(expanded, isShown = true, isOfPage = true))
+
+  private def keep(one: Passage): Passage =
     take(one)
     one
 
@@ -54,6 +66,12 @@ final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
 
   /** As [[TagPage.item]]. */
   def item(html: String): String = open.item(html)
+
+  /** As [[TagPage.message]]. */
+  def message(key: String, values: String*): String = open.message(key, values*)
+
+  /** As [[TagPage.ofSite]]. */
+  def ofSite(key: String): Option[String] = open.ofSite(key)
 
   /** As [[TagPage.source]]: `tag` as a page writes it. */
   def source(tag: Tag): String = open.source(tag)

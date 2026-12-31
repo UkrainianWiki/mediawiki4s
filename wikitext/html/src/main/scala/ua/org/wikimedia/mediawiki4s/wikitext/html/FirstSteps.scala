@@ -72,13 +72,11 @@ final private[html] class FirstSteps(
     )
   private val free = FreeLinks(protocols, web, titles, site, rules.links.magicLinks)
 
-  private val imageMaps =
-    ImageMapHtml(pictures, titles, site.general, links, holders, web, aside.all)
-
   private val maps = rules.maps.map(MapHtml(_, site.general, title, revision))
   private val idsOfMaps = MapIds()
 
-  private val writing = PageWriting(htmlOf(_: Vector[Part]))
+  private val writing =
+    PageWriting(htmlOf(_: Vector[Part]), pictures, titles, links, holders, web, aside.all)
 
   private val htmlOfMade = IdentityHashMap[Made, String]
   private val problemsOfMade = IdentityHashMap[Made, Vector[Problem.Kind]]
@@ -90,7 +88,6 @@ final private[html] class FirstSteps(
     val ofTags = made.flatMap:
       case passage: Passage => internal.filesIn(passage.expanded.text)
       case gallery: Gallery => gallery.files
-      case map: ImageMap    => imageMaps.filesOf(map)
       case own: OwnMade     => own.files(writing)
       case _: PageMap       => Vector.empty
     files.ask(internal.filesIn(text) ++ ofTags)
@@ -152,12 +149,6 @@ final private[html] class FirstSteps(
           htmlOfMade.put(gallery, html): Unit
           val problems = unknown.map(Problem.Kind.NoFile(_)) ++ holders.takeNotListed()
           problemsOfMade.put(gallery, problems): Unit
-          before
-        case map: ImageMap =>
-          val html = imageMaps.html(map, htmlOf(_: Made))
-          htmlOfMade.put(map, html.getOrElse(CoreTags.unsupported(map.written))): Unit
-          val unknown = Option.when(html.isEmpty)(Problem.Kind.NoFile(map.file))
-          problemsOfMade.put(map, unknown.toVector ++ holders.takeNotListed()): Unit
           before
         case own: OwnMade =>
           val written = own.html(writing)

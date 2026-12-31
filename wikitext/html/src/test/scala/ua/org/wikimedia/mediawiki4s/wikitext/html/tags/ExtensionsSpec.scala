@@ -59,6 +59,11 @@ class ExtensionsSpec extends AnyFlatSpec with Matchers:
     askedFor.map(_.map(_.value).toSet).toVector shouldBe Vector(Set("A.jpg", "B.jpg"))
   }
 
+  it should "be told of the special page that its picture leads to" in {
+    val page = render("<counted file=\"B.jpg\" link=\"Special:Nosuch page\">a</counted>")
+    page.problems.map(_.kind) shouldBe Vector(Problem.Kind.SpecialPage("Nosuch page"))
+  }
+
   it should "be read in lower case" in {
     render("<Counted>a</COUNTED>").html should include("<b>1 of 1: a</b>")
   }
@@ -162,11 +167,14 @@ private object ExtensionsSpec:
         page.holdBeside(text.length.toLong)
         val inside = page.text(tag, text)
         val made = new OwnMade:
-          def files(writing: PageWriting): Vector[FileName] =
-            Attributes.of(tag).filter(_.name == "file").map(one => FileName(one.value))
+          private def written(name: String): Vector[String] =
+            Attributes.of(tag).filter(_.name == name).map(_.value)
+          def files(writing: PageWriting): Vector[FileName] = written("file").map(FileName(_))
           def html(writing: PageWriting): MadeHtml =
             val words = writing.html(Vector(Part.Of(inside)))
-            MadeHtml(s"<b>$number of ${count.value}: $words</b>", Vector.empty)
+            val options = written("link").map(page => s"link=$page").mkString
+            val pictures = files(writing).flatMap(writing.pictures.html(_, options)).mkString
+            MadeHtml(s"<b>$number of ${count.value}: $words$pictures</b>", Vector.empty)
         ReadTag(Vector(page.keep(made)), print(number, inside))
 
       def ask(): Unit = askedAt += count.value: Unit

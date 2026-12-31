@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.files.{Gallery, ImageMap, ImageMapHtml}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapError, MapFault, MapTags, PageMap}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.math.{FormulaTags, Formulas}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
@@ -44,12 +44,6 @@ final private[html] class PageTags(
   private val titles = Titles.of(site)
   private val styles = TemplateStyles(page, titles, sheets)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
-
-  private val imageMaps = ImageMap.Reader(
-    titles,
-    site.syntax.words.protocols.toSet,
-    page.message(ImageMapMessages.Places)
-  )
 
   /** Those that the page shows once it is whole. */
   val formulas: Formulas = Formulas(page.mostBeside, Notices(site.messages))
@@ -142,9 +136,6 @@ final private[html] class PageTags(
       state = state.copy(made = state.made :+ gallery)
       results.put(tag, Vector(Part.Of(gallery)))
       false
-    case Parted =>
-      results.put(tag, orWritten(tag)(tag.content.fold(Vector.empty)(imageMap(tag, _))))
-      false
     case Styles =>
       results.put(tag, styled(tag))
       false
@@ -177,32 +168,6 @@ final private[html] class PageTags(
         forget()
         page.tell(tooMuch.kind)
         Vector(Part.Html(Escaping.htmlWithApostrophe(page.source(tag))))
-
-  private def imageMap(tag: Tag, text: String): Vector[Part] =
-    page.holdBeside(text.length.toLong)
-    imageMaps.read(text) match
-      case None =>
-        val message = page.message(ImageMapMessages.NoImage)
-        // MediaWiki parses the message apart from the page, whose links have none of its.
-        val inside = passage(TagText.of(tag, message), isOfPage = false)
-        Vector(Part.Html(ImageMapHtml.Opening), inside, Part.Html(ImageMapHtml.Closing))
-      case Some(lines) =>
-        def ofMessage(text: String) = made(TagText.of(tag, text), isOfPage = false)
-        val options = lines.options.map: written =>
-          val one = made(TagText.of(tag, written))
-          page.holdBeside(one.expanded.text.length.toLong)
-          one
-        val areas =
-          lines.areas.left.map(fault => ofMessage(page.message(fault.key, fault.value)))
-        // Whether it is needed is known only when the files are.
-        val noPicture = ofMessage(
-          page
-            .ofSite(ImageMapMessages.InvalidImage)
-            .getOrElse(ImageMapMessages.English(ImageMapMessages.InvalidImage))
-        )
-        val map = ImageMap(lines.title, options, areas, noPicture, page.source(tag))
-        state = state.copy(made = state.made :+ map)
-        Vector(Part.Of(map))
 
   private def map(tag: Tag, place: TagPlace, reader: MapTags): Vector[Part] =
     reader.read(tag, place) match
@@ -450,12 +415,11 @@ private[html] object PageTags:
   private val Ref = "ref"
   private val List = "references"
   private val Shown = "gallery"
-  private val Parted = "imagemap"
   private val Styles = "templatestyles"
   private val Beside = "indicator"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Parted, Styles, Beside) ++ FormulaTags.Names
+  private val BySource = Set(Shown, Styles, Beside) ++ FormulaTags.Names
 
   /** The tags that are read whatever the wiki has. */
   private val Always = BySource ++ Set(Ref, List)
@@ -464,7 +428,7 @@ private[html] object PageTags:
   val OwnNames: Set[String] = Always ++ MapTags.Names ++ Set("nowiki", "pre")
 
   /** What a tag has made, read after what was made before it. */
-  type Made = Passage | Gallery | ImageMap | PageMap | OwnMade
+  type Made = Passage | Gallery | PageMap | OwnMade
 
   /** A text. One that is not shown still counts for its links, and one that is not of the page, a
     * message, does not.
