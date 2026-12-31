@@ -1,0 +1,193 @@
+{
+  "name": "wikrs",
+  "version": "0.4.0",
+  "makes": [
+    "plain"
+  ],
+  "about": "of July 2026, from crates.io",
+  "url": "https://github.com/SFARL/wikrs",
+  "purpose": "a Rust library and program that make plain text, Markdown and a tree of the pages of a dump",
+  "told": [
+    "nothing of the wiki: it takes the text of a page alone, and knows files and categories by their English names"
+  ],
+  "notes": [
+    "It drops templates and functions with a warning, and gives neither expanded text nor HTML, so it was asked only the probes, each for its plain text, whose words were compared."
+  ],
+  "says": [
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L1-L12",
+      "note": "it writes plain text and Markdown"
+    },
+    {
+      "row": "text and headings",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L1-L12",
+      "note": "it writes no HTML"
+    },
+    {
+      "row": "links",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L1-L12",
+      "note": "it writes no HTML"
+    },
+    {
+      "row": "lists and tables",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L1-L12",
+      "note": "it writes no HTML"
+    },
+    {
+      "row": "pictures and galleries",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L1-L12",
+      "note": "it writes no HTML"
+    },
+    {
+      "row": "variants of a script",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/render.rs#L12-L20"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/parser.rs#L27-L58",
+      "note": "a call is dropped, with a warning"
+    },
+    {
+      "row": "text functions",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/parser.rs#L27-L58",
+      "note": "a call is dropped, with a warning"
+    },
+    {
+      "row": "dates",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/parser.rs#L27-L58",
+      "note": "a call is dropped, with a warning"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/parser.rs#L27-L58",
+      "note": "a call is dropped, with a warning"
+    },
+    {
+      "row": "values in the text",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/parser.rs#L27-L58",
+      "note": "a call is dropped, with a warning"
+    },
+    {
+      "row": "others",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/parser.rs#L27-L58",
+      "note": "a call is dropped, with a warning"
+    },
+    {
+      "row": "footnotes",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "formulas",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no node for a tag"
+    },
+    {
+      "row": "read a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "its tree has no calls"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "it writes no wikitext"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/ast.rs#L18-L69",
+      "note": "it writes no wikitext"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/dump.rs#L48-L64",
+      "note": "a program gives it the text"
+    },
+    {
+      "row": "a dump",
+      "answer": "yes",
+      "url": "https://github.com/SFARL/wikrs/blob/ba6b1376dbfc7dcc36602198f08da6e9eed9fb8b/src/dump.rs#L63-L91",
+      "note": "the files of pages, also several parts at once by their index"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "it has headings, links, bold text, lists and tables, and neither calls nor tags"
+    },
+    {
+      "rows": [
+        "items of lists"
+      ],
+      "note": "a list is one only where a blank line parts it from the text beside it, and terms and explanations (`;`, `:`) are items as `*` has them"
+    },
+    {
+      "rows": [
+        "rows and cells of tables"
+      ],
+      "note": "a table with a caption or with cells over several rows or lines stays a piece of wikitext, and it says so"
+    }
+  ]
+}

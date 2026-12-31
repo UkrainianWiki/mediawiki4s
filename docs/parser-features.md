@@ -41,6 +41,10 @@ They change wikitext, at least in part, by the rows of Editing. No official test
 | [Editing](#group-editing) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![most](parser-features/most.svg) | ![all](parser-features/all.svg) | ![all](parser-features/all.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) | ![some](parser-features/some.svg) |
 | [Where the data comes from](#group-where-the-data-comes-from) | ![all](parser-features/all.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? | ![most](parser-features/most.svg)&nbsp;\* | ![some](parser-features/some.svg)&nbsp;\*? | ![few](parser-features/few.svg)&nbsp;\*? | ![few](parser-features/few.svg)&nbsp;\*? | ![few](parser-features/few.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? | ![some](parser-features/some.svg)&nbsp;\*? | ![few](parser-features/few.svg)&nbsp;\*? |
 
+In neither table, since no row that decides it is "yes" or "partly" for these. What became of their probes stands [below](#the-probes), all else in [parser-features.json](parser-features.json):
+
+- **[wikrs](https://github.com/SFARL/wikrs)**: a Rust library and program that make plain text, Markdown and a tree of the pages of a dump.
+
 ### The rows and their counts
 
 Open a group to see its rows, the most widely supported first.
@@ -383,7 +387,7 @@ Lua's authors and MediaWiki's developers wrote these tests, for their own progra
 | [Wikibase](https://github.com/wikimedia/mediawiki-extensions-Wikibase/tree/551f71f0ea5a44eb83663fe24cb13761ca9db330/client/tests/phpunit/integration/includes/DataAccess/Scribunto) | items in modules | 208 | 0 | 97 %, 202 of 208 | 60 %, 124 of 208 | 21 %, 44 of 208 | 1 %, 3 of 208 | runs no Lua | runs no Lua | runs no Lua | runs no Lua | runs no Lua |
 | [ParserFunctions](https://github.com/wikimedia/mediawiki-extensions-ParserFunctions/tree/4564102029dd6a58d3cd3f4e036cde83ddced40b/tests/parser) | conditions and calculation, text functions, dates | 43 | 0 | 86 %, 37 of 43 | 51 %, 22 of 43 | 58 %, 25 of 43 | 44 %, 19 of 43 | 70 %, 30 of 43 | 53 %, 23 of 43 | 40 %, 17 of 43 | 16 %, 7 of 43 | 0 %, 0 of 43 |
 
-**The order of the parsers**, here and in every table but that of [parsers that read or change wikitext](#parsers-that-read-or-change-wikitext), goes by each one's plain mean of its percentages in these 4 suites, the highest first. A suite that a parser cannot run counts 0. Every suite weighs the same, whatever its size: Lua 5.1's 12 tests weigh as much as Scribunto's 923. Not asked, and so with 0: rWikiText, wikitext2html, which give no expanded text to compare.
+**The order of the parsers**, here and in every table but that of [parsers that read or change wikitext](#parsers-that-read-or-change-wikitext), goes by each one's plain mean of its percentages in these 4 suites, the highest first. A suite that a parser cannot run counts 0. Every suite weighs the same, whatever its size: Lua 5.1's 12 tests weigh as much as Scribunto's 923. Not asked, and so with 0: rWikiText, wikitext2html, wikrs, which give no expanded text to compare.
 
 <details>
 <summary>Scribunto's tests by library</summary>
@@ -1159,6 +1163,9 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
   - It was told the address of the wiki's pages, as `linkURLTemplate`; it can be told nothing else.
   - It gives no expanded text, so it was asked only the probes, each for its HTML.
   - It writes bold, italics, titles, lists and links as HTML, and leaves all else as it is written.
+- **[wikrs 0.4.0](https://github.com/SFARL/wikrs)**, of July 2026, from crates.io.
+  - It was told nothing of the wiki: it takes the text of a page alone, and knows files and categories by their English names.
+  - It drops templates and functions with a warning, and gives neither expanded text nor HTML, so it was asked only the probes, each for its plain text, whose words were compared.
 
 ### Trees
 
@@ -1210,142 +1217,142 @@ Only asked for trees:
 
 Small pages made for the first tables, for what no name stands for. Expanded text has to be MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as HTML is, which tells less ("by its page"). Who writes no HTML either, but gives a page as words without markup, has these compared ("by its words"). HTML has to show the same words as the classic parser's and to have the elements named here, `strong` and `em` being as good as `b` and `i`; other elements, attributes and spaces do not count. The pages of `html-1` and `html-2` need templates. The texts are in [probes.jsonl](../parser-features/cases/probes.jsonl).
 
-| Probe | Wiki | Asked for | Classic | Parsoid | mediawiki4s | XOWA | wikitextprocessor | Bliki | Sweble | wikiparser-node | mwlib | wikitexthtml | scatter-wikitext-expand | rWikiText | wikitext2html | mwparserfromhell | wikitextparser |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `expanded-text-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | not asked | not asked |
-| `expanded-text-2` | en | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | not asked | not asked |
-| `html-1` | uk | HTML with `b` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | no | not asked | not asked |
-| `html-2` | en | HTML with `b` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | no | not asked | not asked |
-| `html-3` | en | HTML with `b` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | not asked | not asked |
-| `headings-1` | uk | HTML with `h2`, `h3`, `b`, `i` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | not asked | not asked |
-| `headings-2` | en | HTML with `h2`, `h3`, `b`, `i` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | not asked | not asked |
-| `links-1` | uk | HTML with `a[href]` | yes | yes | yes | yes | no | yes | yes | no | cannot be asked | no | cannot be asked | no | no | not asked | not asked |
-| `links-2` | uk | HTML with `a[href]` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | not asked | not asked |
-| `links-3` | uk | HTML with `a[href]` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | no | cannot be asked | no | no | not asked | not asked |
-| `lists-tables-1` | uk | HTML with `ul li ul li`, `ol li` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | not asked | not asked |
-| `lists-tables-2` | uk | HTML with `table tr th`, `table tr td` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | no | not asked | not asked |
-| `pictures-1` | uk | HTML with `a img[src=*]`, `b` | yes | yes | yes | no | no | yes | yes | yes | cannot be asked | no | cannot be asked | no | no | not asked | not asked |
-| `pictures-2` | uk | HTML with `ul li img[src=*]` | yes | yes | yes | no | no | no | no | yes | cannot be asked | no | cannot be asked | no | no | not asked | not asked |
-| `pictures-3` | en | HTML with `a img[src=*]` | yes | yes | yes | no | no | yes | yes | yes | cannot be asked | no | cannot be asked | yes | no | not asked | not asked |
-| `parameters-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | not asked | not asked |
-| `parameters-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | not asked | not asked |
-| `lua-language-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `lua-language-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `lua-libraries-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `lua-libraries-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `lua-libraries-3` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `language-rules-1` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `language-rules-2` | en | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `language-rules-3` | de | expanded text | yes | yes, by its page | yes | yes | no | yes | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `language-rules-4` | ar | expanded text | yes | yes, by its page | yes | no | no | no | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `language-rules-5` | tr | expanded text | yes | yes, by its page | yes | yes | no | yes | no | no | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `right-to-left-1` | ar | expanded text | yes | yes, by its page | no | no | no | no | no | yes | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `variants-1` | sr | HTML with `b` | yes | yes | no | yes | no | no | no | yes | cannot be asked | no | cannot be asked | no | no | not asked | not asked |
-| `own-names-1` | uk | expanded text | yes | yes, by its page | yes | yes | no | yes | yes | yes | no | no | no | no, by its page | no, by its page | not asked | not asked |
-| `own-names-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | no | no | yes | no | no | yes | no, by its page | no, by its page | not asked | not asked |
+| Probe | Wiki | Asked for | Classic | Parsoid | mediawiki4s | XOWA | wikitextprocessor | Bliki | Sweble | wikiparser-node | mwlib | wikitexthtml | scatter-wikitext-expand | rWikiText | wikitext2html | wikrs | mwparserfromhell | wikitextparser |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `expanded-text-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | no, by its words | not asked | not asked |
+| `expanded-text-2` | en | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | no, by its words | not asked | not asked |
+| `html-1` | uk | HTML with `b` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | no | cannot be asked | not asked | not asked |
+| `html-2` | en | HTML with `b` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | no | cannot be asked | not asked | not asked |
+| `html-3` | en | HTML with `b` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | cannot be asked | not asked | not asked |
+| `headings-1` | uk | HTML with `h2`, `h3`, `b`, `i` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | cannot be asked | not asked | not asked |
+| `headings-2` | en | HTML with `h2`, `h3`, `b`, `i` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | cannot be asked | not asked | not asked |
+| `links-1` | uk | HTML with `a[href]` | yes | yes | yes | yes | no | yes | yes | no | cannot be asked | no | cannot be asked | no | no | cannot be asked | not asked | not asked |
+| `links-2` | uk | HTML with `a[href]` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | cannot be asked | not asked | not asked |
+| `links-3` | uk | HTML with `a[href]` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | no | cannot be asked | no | no | cannot be asked | not asked | not asked |
+| `lists-tables-1` | uk | HTML with `ul li ul li`, `ol li` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | yes | cannot be asked | not asked | not asked |
+| `lists-tables-2` | uk | HTML with `table tr th`, `table tr td` | yes | yes | yes | yes | no | yes | yes | yes | cannot be asked | yes | cannot be asked | yes | no | cannot be asked | not asked | not asked |
+| `pictures-1` | uk | HTML with `a img[src=*]`, `b` | yes | yes | yes | no | no | yes | yes | yes | cannot be asked | no | cannot be asked | no | no | cannot be asked | not asked | not asked |
+| `pictures-2` | uk | HTML with `ul li img[src=*]` | yes | yes | yes | no | no | no | no | yes | cannot be asked | no | cannot be asked | no | no | cannot be asked | not asked | not asked |
+| `pictures-3` | en | HTML with `a img[src=*]` | yes | yes | yes | no | no | yes | yes | yes | cannot be asked | no | cannot be asked | yes | no | cannot be asked | not asked | not asked |
+| `parameters-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | no, by its words | not asked | not asked |
+| `parameters-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes, by its page | no, by its page | no, by its words | not asked | not asked |
+| `lua-language-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `lua-language-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `lua-libraries-1` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `lua-libraries-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | yes | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `lua-libraries-3` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `language-rules-1` | uk | expanded text | yes | yes, by its page | yes | yes | no | no | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `language-rules-2` | en | expanded text | yes | yes, by its page | yes | yes | yes | yes | yes | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `language-rules-3` | de | expanded text | yes | yes, by its page | yes | yes | no | yes | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `language-rules-4` | ar | expanded text | yes | yes, by its page | yes | no | no | no | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `language-rules-5` | tr | expanded text | yes | yes, by its page | yes | yes | no | yes | no | no | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `right-to-left-1` | ar | expanded text | yes | yes, by its page | no | no | no | no | no | yes | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `variants-1` | sr | HTML with `b` | yes | yes | no | yes | no | no | no | yes | cannot be asked | no | cannot be asked | no | no | cannot be asked | not asked | not asked |
+| `own-names-1` | uk | expanded text | yes | yes, by its page | yes | yes | no | yes | yes | yes | no | no | no | no, by its page | no, by its page | no, by its words | not asked | not asked |
+| `own-names-2` | uk | expanded text | yes | yes, by its page | yes | yes | yes | no | no | yes | no | no | yes | no, by its page | no, by its page | no, by its words | not asked | not asked |
 
 **What a program does with a parser.** For each parser that has something to call we wrote a small [program](../parser-features/programs/README.md) as its documentation shows it, and asked all the same small pages: to change, add or remove a value of a call, to read one, to give the tree, the cells of tables and the items of lists. mediawiki4s's authors made the pages, 81 of them with their right answers before any parser was run, mediawiki4s too. Three, `run-tree-13` to `run-tree-15`, came after a first look at four parsers: each of the first twelve trees had a template call, so a parser that expands calls before it makes its tree could show nothing of what it has. All were asked them. mwlib, Bliki and XOWA have three right pages more by them, and mediawiki4s has all three wrong. The pages stand in [runs.jsonl](../parser-features/cases/runs.jsonl). MediaWiki was asked whether these are right: a changed call has to give the new value there, and the cells, items and elements are those of its page. In a change neither the blanks beside the marks of a call count nor how many blanks stand outside of it; in "all but the change as it was" every character does. Tables and lists are those of the page with its templates put in, for whoever can expand them. "–": the parser has nothing to call for it.
 
 **Who keeps the blanks around a value** that is changed: mwparserfromhell, wikitextparser (and wikitexthtml by it), Parsoid and mediawiki4s do by themselves. In the trees of Classic, wikiparser-node, Sweble, wikitextprocessor and XOWA they are part of the value, and our program puts them around the new one, as who uses these parsers would have to.
 
-| Asked for | Classic | Parsoid | mediawiki4s | XOWA | wikitextprocessor | Bliki | Sweble | wikiparser-node | mwlib | wikitexthtml | scatter-wikitext-expand | rWikiText | mwparserfromhell | wikitextparser |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a tree | 3 of 15 | 12 of 15 | 9 of 15 | 6 of 15 | 13 of 15 | 3 of 15 | 11 of 15 | 15 of 15 | 5 of 15 | 12 of 15 | 1 of 15 | – | 15 of 15 | 15 of 15 |
-| a value | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 14 of 15 | 15 of 15 | 15 of 15 | 13 of 15 | 15 of 15 | – | 15 of 15 | 15 of 15 | 15 of 15 |
-| a change of a call | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | – | 15 of 15 | 15 of 15 | – | 15 of 15 | – | 14 of 15 | 15 of 15 | 15 of 15 |
-| all but the change as it was | 13 of 13 | 11 of 13 | 13 of 13 | 4 of 13 | 2 of 13 | – | 13 of 13 | 13 of 13 | – | 9 of 13 | – | 0 of 13 | 13 of 13 | 13 of 13 |
-| the cells of tables | – | 13 of 13 | 12 of 13 | 13 of 13 | 12 of 13 | 11 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 12 of 13 | – | – | 10 of 13 | 12 of 13 |
-| the items of lists | – | 13 of 13 | 12 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | – | – | 1 of 13 | 13 of 13 |
+| Asked for | Classic | Parsoid | mediawiki4s | XOWA | wikitextprocessor | Bliki | Sweble | wikiparser-node | mwlib | wikitexthtml | scatter-wikitext-expand | rWikiText | wikrs | mwparserfromhell | wikitextparser |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a tree | 3 of 15 | 12 of 15 | 9 of 15 | 6 of 15 | 13 of 15 | 3 of 15 | 11 of 15 | 15 of 15 | 5 of 15 | 12 of 15 | 1 of 15 | – | 2 of 15 | 15 of 15 | 15 of 15 |
+| a value | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 14 of 15 | 15 of 15 | 15 of 15 | 13 of 15 | 15 of 15 | – | 15 of 15 | – | 15 of 15 | 15 of 15 |
+| a change of a call | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | 15 of 15 | – | 15 of 15 | 15 of 15 | – | 15 of 15 | – | 14 of 15 | – | 15 of 15 | 15 of 15 |
+| all but the change as it was | 13 of 13 | 11 of 13 | 13 of 13 | 4 of 13 | 2 of 13 | – | 13 of 13 | 13 of 13 | – | 9 of 13 | – | 0 of 13 | – | 13 of 13 | 13 of 13 |
+| the cells of tables | – | 13 of 13 | 12 of 13 | 13 of 13 | 12 of 13 | 11 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 12 of 13 | – | – | 5 of 13 | 10 of 13 | 12 of 13 |
+| the items of lists | – | 13 of 13 | 12 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | 13 of 13 | – | – | 2 of 13 | 1 of 13 | 13 of 13 |
 
 <details>
 <summary>Each of these pages</summary>
 
-| Page | Classic | Parsoid | mediawiki4s | XOWA | wikitextprocessor | Bliki | Sweble | wikiparser-node | mwlib | wikitexthtml | scatter-wikitext-expand | rWikiText | mwparserfromhell | wikitextparser |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `run-tree-1` | yes | yes | yes | yes | yes | no | yes | yes | yes | yes | yes | – | yes | yes |
-| `run-tree-2` | no | no | yes | no | yes | no | no | yes | no | yes | no | – | yes | yes |
-| `run-tree-3` | no | yes | no | no | yes | no | yes | yes | no | yes | no | – | yes | yes |
-| `run-tree-4` | no | yes | no | no | yes | no | yes | yes | no | yes | no | – | yes | yes |
-| `run-tree-5` | no | yes | yes | no | no | no | no | yes | no | no | no | – | yes | yes |
-| `run-tree-6` | no | yes | yes | no | yes | no | no | yes | no | yes | no | – | yes | yes |
-| `run-tree-7` | yes | no | yes | yes | yes | no | yes | yes | yes | no | no | – | yes | yes |
-| `run-tree-8` | no | yes | yes | no | yes | no | yes | yes | no | yes | no | – | yes | yes |
-| `run-tree-9` | no | yes | yes | no | yes | no | yes | yes | no | yes | no | – | yes | yes |
-| `run-tree-10` | no | yes | no | no | yes | no | yes | yes | no | yes | no | – | yes | yes |
-| `run-tree-11` | no | yes | yes | no | yes | no | yes | yes | no | yes | no | – | yes | yes |
-| `run-tree-12` | yes | no | yes | yes | no | no | yes | yes | no | no | no | – | yes | yes |
-| `run-tree-13` | no | yes | no | yes | yes | yes | yes | yes | yes | yes | no | – | yes | yes |
-| `run-tree-14` | no | yes | no | yes | yes | yes | yes | yes | yes | yes | no | – | yes | yes |
-| `run-tree-15` | no | yes | no | yes | yes | yes | no | yes | yes | yes | no | – | yes | yes |
-| `run-read-1` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-2` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-3` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-4` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-5` | yes | yes | yes | yes | yes | no | yes | yes | no | yes | – | yes | yes | yes |
-| `run-read-6` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-7` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-8` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-9` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-10` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-11` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-12` | yes | yes | yes | yes | yes | yes | yes | yes | no | yes | – | yes | yes | yes |
-| `run-read-13` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-14` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-read-15` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes |
-| `run-change-1` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-2` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-3` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-4` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-5` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-6` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-7` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-8` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-9` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-10` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-11` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-12` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-13` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-14` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | yes | yes |
-| `run-change-15` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-1` | yes | no | yes | no | no | – | yes | yes | – | no | – | no | yes | yes |
-| `run-stays-2` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-3` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-4` | yes | yes | yes | yes | no | – | yes | yes | – | yes | – | no, failed | yes | yes |
-| `run-stays-5` | yes | yes | yes | yes | no | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-6` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-7` | yes | yes | yes | yes | no | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-8` | yes | yes | yes | yes | no | – | yes | yes | – | no | – | no | yes | yes |
-| `run-stays-9` | yes | yes | yes | no | no | – | yes | yes | – | no | – | no | yes | yes |
-| `run-stays-10` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-11` | yes | no, failed | yes | no | yes | – | yes | yes | – | yes | – | no, failed | yes | yes |
-| `run-stays-12` | yes | yes | yes | no | yes | – | yes | yes | – | yes | – | no | yes | yes |
-| `run-stays-13` | yes | yes | yes | no | no | – | yes | yes | – | no | – | no | yes | yes |
-| `run-tables-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-3` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-tables-4` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-5` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-6` | – | yes | yes | yes | yes | no | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-7` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-8` | – | yes | yes | yes | yes | yes | yes | yes | yes | no | – | – | no | no |
-| `run-tables-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-11` | – | yes | yes | yes | no | no | yes | yes | yes | yes | – | – | no | yes |
-| `run-tables-12` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-tables-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-lists-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-3` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-4` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-5` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-6` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-7` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-8` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-11` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes |
-| `run-lists-12` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
-| `run-lists-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes |
+| Page | Classic | Parsoid | mediawiki4s | XOWA | wikitextprocessor | Bliki | Sweble | wikiparser-node | mwlib | wikitexthtml | scatter-wikitext-expand | rWikiText | wikrs | mwparserfromhell | wikitextparser |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `run-tree-1` | yes | yes | yes | yes | yes | no | yes | yes | yes | yes | yes | – | no | yes | yes |
+| `run-tree-2` | no | no | yes | no | yes | no | no | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-3` | no | yes | no | no | yes | no | yes | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-4` | no | yes | no | no | yes | no | yes | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-5` | no | yes | yes | no | no | no | no | yes | no | no | no | – | no | yes | yes |
+| `run-tree-6` | no | yes | yes | no | yes | no | no | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-7` | yes | no | yes | yes | yes | no | yes | yes | yes | no | no | – | no | yes | yes |
+| `run-tree-8` | no | yes | yes | no | yes | no | yes | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-9` | no | yes | yes | no | yes | no | yes | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-10` | no | yes | no | no | yes | no | yes | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-11` | no | yes | yes | no | yes | no | yes | yes | no | yes | no | – | no | yes | yes |
+| `run-tree-12` | yes | no | yes | yes | no | no | yes | yes | no | no | no | – | no | yes | yes |
+| `run-tree-13` | no | yes | no | yes | yes | yes | yes | yes | yes | yes | no | – | yes | yes | yes |
+| `run-tree-14` | no | yes | no | yes | yes | yes | yes | yes | yes | yes | no | – | yes | yes | yes |
+| `run-tree-15` | no | yes | no | yes | yes | yes | no | yes | yes | yes | no | – | no | yes | yes |
+| `run-read-1` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-2` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-3` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-4` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-5` | yes | yes | yes | yes | yes | no | yes | yes | no | yes | – | yes | – | yes | yes |
+| `run-read-6` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-7` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-8` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-9` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-10` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-11` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-12` | yes | yes | yes | yes | yes | yes | yes | yes | no | yes | – | yes | – | yes | yes |
+| `run-read-13` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-14` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-read-15` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | yes | yes |
+| `run-change-1` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-2` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-3` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-4` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-5` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-6` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-7` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-8` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-9` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-10` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-11` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-12` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-13` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-14` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | yes | – | yes | yes |
+| `run-change-15` | yes | yes | yes | yes | yes | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-1` | yes | no | yes | no | no | – | yes | yes | – | no | – | no | – | yes | yes |
+| `run-stays-2` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-3` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-4` | yes | yes | yes | yes | no | – | yes | yes | – | yes | – | no, failed | – | yes | yes |
+| `run-stays-5` | yes | yes | yes | yes | no | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-6` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-7` | yes | yes | yes | yes | no | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-8` | yes | yes | yes | yes | no | – | yes | yes | – | no | – | no | – | yes | yes |
+| `run-stays-9` | yes | yes | yes | no | no | – | yes | yes | – | no | – | no | – | yes | yes |
+| `run-stays-10` | yes | yes | yes | no | no | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-11` | yes | no, failed | yes | no | yes | – | yes | yes | – | yes | – | no, failed | – | yes | yes |
+| `run-stays-12` | yes | yes | yes | no | yes | – | yes | yes | – | yes | – | no | – | yes | yes |
+| `run-stays-13` | yes | yes | yes | no | no | – | yes | yes | – | no | – | no | – | yes | yes |
+| `run-tables-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes | yes |
+| `run-tables-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes | yes |
+| `run-tables-3` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-tables-4` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes | yes |
+| `run-tables-5` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes | yes |
+| `run-tables-6` | – | yes | yes | yes | yes | no | yes | yes | yes | yes | – | – | no | yes | yes |
+| `run-tables-7` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes | yes |
+| `run-tables-8` | – | yes | yes | yes | yes | yes | yes | yes | yes | no | – | – | yes | no | no |
+| `run-tables-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | yes | yes |
+| `run-tables-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes | yes |
+| `run-tables-11` | – | yes | yes | yes | no | no | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-tables-12` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes | yes |
+| `run-tables-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes | yes |
+| `run-lists-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | no | yes |
+| `run-lists-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-3` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | yes | no | yes |
+| `run-lists-4` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-5` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-6` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-7` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-8` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-9` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-10` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-11` | – | yes | no | yes | yes | yes | yes | yes | yes | yes | – | – | no | yes | yes |
+| `run-lists-12` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
+| `run-lists-13` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | – | no | no | yes |
 
 </details>
 
