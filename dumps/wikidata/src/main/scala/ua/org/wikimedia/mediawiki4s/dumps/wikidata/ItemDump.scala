@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
 
 import scala.annotation.tailrec
+import scala.util.control.NonFatal
 import scala.util.{Try, Using}
 
 import ua.org.wikimedia.mediawiki4s.dumps.*
@@ -22,8 +23,8 @@ final case class DumpRead[+A](value: A, entities: Long, isWhole: Boolean)
 
 /** Wikidata's dump in JSON at `file`: every item and property, each in a line, in no order of their
   * numbers (https://www.wikidata.org/wiki/Wikidata:Database_download). It is packed with bzip2 or
-  * not at all, as its first bytes tell. It has no merged entities, and those of other kinds are
-  * passed over.
+  * zstd or not at all, as its first bytes tell. It has no merged entities, and those of other kinds
+  * are passed over.
   *
   * The file is only read, and no checksum of it is compared. One that is not there is
   * [[DumpError.NoFile]] when it is read; one that is corrupt before its end, or no such dump,
@@ -63,10 +64,10 @@ final class ItemDump(val file: Path, val date: LocalDate):
       join: (A, A) => A
   ): DumpRead[A] =
     Using.resource(ReadThreads(threads, ThreadName)): workers =>
-      val parts = TextParts.ofFile(Seen(open(), seen), name, workers)
+      val parts = TextParts.ofFile(Seen(open(), seen), name, workers, ZstdText.packings)
       Using.resource(LinePieces(parts, name)): pieces =>
         val folded = WorkInOrder(
-          pieces.map(piece => () => linesOf(piece)(zero)(add)),
+          pieces.map(piece => () => linesOf(piece, 0, piece.length)(zero)(add)),
           workers,
           HeldPerThread.toLong * threads
         )
@@ -85,6 +86,95 @@ final class ItemDump(val file: Path, val date: LocalDate):
           all.exists(_.isAtEnd) && !pieces.endsEarly
         )
 
+  /** The text of the dump in blocks of `blockSize` bytes, each packed on `threads` threads and
+    * given to `add` in the file's order, with what is in it, on the caller's thread, which also
+    * gives `told` now and then, and at the end, how many bytes of the file were read. Names are
+    * hashed by `hash`. It gives whether the closing bracket of the dump was read, which the packed
+    * file tells too: a file that is cut behind it lacks nothing. It fails as [[fold]].
+    */
+  private[wikidata] def pack(threads: Int, blockSize: Int, hash: String => Long)(
+      add: BlockEntities => Unit,
+      told: Long => Unit
+  ): Boolean =
+    reading(threads, told): (in, workers) =>
+      val parts = TextParts.ofFile(in, name, workers, ZstdText.packings)
+      Using.resource(LineBlocks(parts, blockSize, name)): blocks =>
+        val work = blocks.zipWithIndex.map: (text, number) =>
+          () => found(text, number == 0, hash)(BlockFrame.packed(text))
+        inOrder(work, workers)(add)
+
+  /** The same of a file that has such blocks already, which stay as they are: each must be a frame
+    * that tells its length, with whole lines. A file of others is [[DumpError.Damaged]], and so is
+    * one that is cut short.
+    */
+  private[wikidata] def blocks(threads: Int, hash: String => Long)(
+      add: BlockEntities => Unit,
+      told: Long => Unit
+  ): Boolean =
+    reading(threads, told): (in, workers) =>
+      Using.resource(DumpFrames(in, name)): frames =>
+        if !frames.hasNext then throw damaged(LinePieces.NoDump)
+        val work = frames.zipWithIndex.map: (frame, number) =>
+          val isLast = !frames.hasNext
+          () =>
+            val text = BlockFrame
+              .unpacked(frame)
+              .getOrElse(throw damaged(s"the block $number does not unpack"))
+            if !isLast && !text.lastOption.contains(LinePieces.LineEnd) then
+              throw damaged(DumpFrames.NotBlocks)
+            // One that was cut may end in its opening
+            val begins = text.startsWith(LinePieces.Opening) ||
+              (isLast && LinePieces.Opening.startsWith(text))
+            if number == 0 && !begins then throw damaged(LinePieces.NoDump)
+            found(text, number == 0, hash)(frame)
+        inOrder(work, workers)(add)
+
+  /** What `read` gives of the file and of `threads` threads for it, while `told` is given now and
+    * then, and at the end, how many bytes of the file were read.
+    */
+  private def reading[A](threads: Int, told: Long => Unit)(
+      read: (InputStream, ReadThreads) => A
+  ): A =
+    val progress = BytesRead(told)
+    val result = Using.resource(ReadThreads(threads, ThreadName)): workers =>
+      read(Seen(open(), progress.seen), workers)
+    progress.tell()
+    result
+
+  /** Gives `add` the blocks that the threads make, in their order, and tells whether the end of the
+    * dump was in the last one.
+    */
+  private def inOrder(work: Iterator[() => BlockEntities], workers: ReadThreads)(
+      add: BlockEntities => Unit
+  ): Boolean =
+    val made = WorkInOrder(work, workers, HeldPerThread.toLong * workers.count)
+
+    @tailrec
+    def go(isAtEnd: Boolean): Boolean =
+      made.next() match
+        case None               => isAtEnd
+        case Some(_) if isAtEnd => throw damaged(AfterEnd)
+        case Some(block)        =>
+          add(block)
+          go(block.isLast)
+    go(isAtEnd = false)
+
+  /** What is in the block `text`, whose frame is `packed`. */
+  private def found(text: Array[Byte], isFirst: Boolean, hash: String => Long)(
+      packed: => Array[Byte]
+  ): BlockEntities =
+    val found = BlockEntities.Found(hash)
+    val from = if isFirst then LinePieces.Opening.length.min(text.length) else 0
+    // Only the last block may have a line without its end, which is the closing bracket or was cut
+    val until = (text.lastIndexOf(LinePieces.LineEnd) + 1).max(from)
+    val lines = linesOf(text, from, until)(found): (all, line) =>
+      try all.add(line)
+      catch case NonFatal(_) => throw damaged(NoJson)
+      all
+    val closes = text.drop(until).sameElements(LinePieces.Closing)
+    if closes && lines.isAtEnd then throw damaged(AfterEnd)
+    found.ended(text, packed, closes || lines.isAtEnd)
+
   /** Fails as a read of the file would when it is not there or may not be read. */
   private[wikidata] def requireFile(): Unit = open().close()
 
@@ -97,15 +187,17 @@ final class ItemDump(val file: Path, val date: LocalDate):
 
   private[wikidata] def damaged(what: String): DumpError = TextParts.damaged(name, what)
 
-  /** The entities of a piece added to `zero`. */
-  private def linesOf[A](piece: Array[Byte])(zero: A)(add: (A, ItemLine) => A): Part[A] =
+  /** The entities of the lines of `piece` between `start` and `until` added to `zero`. */
+  private def linesOf[A](piece: Array[Byte], start: Int, until: Int)(zero: A)(
+      add: (A, ItemLine) => A
+  ): Part[A] =
     @tailrec
     def go(from: Int, before: Part[A]): Part[A] =
-      if from >= piece.length then before
+      if from >= until then before
       else
         if Thread.interrupted() then throw InterruptedException()
         if before.isAtEnd then throw damaged(AfterEnd)
-        val end = lineEnd(piece, from)
+        val end = Lines.endOf(piece, from, until)
         val after = ItemLine.of(piece, from, end) match
           case Some(line) => before.copy(add(before.value, line), before.entities + 1)
           case None       =>
@@ -114,7 +206,7 @@ final class ItemDump(val file: Path, val date: LocalDate):
             else if ItemLine.isOther(piece, from, end) then before
             else throw damaged(NoEntity)
         go(end + 1, after)
-    go(0, Part(zero, 0, isAtEnd = false))
+    go(start, Part(zero, 0, isAtEnd = false))
 
 object ItemDump:
 
@@ -134,14 +226,9 @@ object ItemDump:
   /** How many pieces, or what came of them, are held for each thread. */
   private val HeldPerThread = 2
 
+  private[wikidata] val NoJson = "an entity that is not in JSON"
   private val NoEntity = "a line that is no entity"
   private val AfterEnd = "something after the end of the dump"
-
-  /** The end of the line at `from`, by a loop that boxes no byte: it passes over the whole dump. */
-  @tailrec
-  private def lineEnd(text: Array[Byte], from: Int): Int =
-    if from == text.length || text(from) == LinePieces.LineEnd then from
-    else lineEnd(text, from + 1)
 
   private val Day = "[0-9]{8}".r
 
@@ -161,3 +248,28 @@ object ItemDump:
       val count = super.read(bytes, from, length)
       if count > 0 then seen(count)
       count
+
+/** Counts the bytes of a file that are read, and gives them to `told` now and then. One thread uses
+  * it.
+  */
+private[wikidata] final class BytesRead(told: Long => Unit):
+
+  import BytesRead.Step
+
+  // scalafix:off DisableSyntax.var
+  private var bytes = 0L
+  private var next = Step
+  // scalafix:on DisableSyntax.var
+
+  def seen(more: Int): Unit =
+    bytes += more
+    if bytes >= next then
+      next = bytes + Step
+      tell()
+
+  def tell(): Unit = told(bytes)
+
+private object BytesRead:
+
+  /** How many bytes are read before it is told again. */
+  private val Step = 1L << 28

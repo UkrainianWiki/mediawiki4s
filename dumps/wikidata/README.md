@@ -1,7 +1,8 @@
 # Wikidata's items from its dump
 
 `mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a **store** of the items and properties that chosen wikis use, once, from Wikidata's dump. Pages of
-these wikis are then rendered with what they take from Wikidata and without any request. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
+these wikis are then rendered with what they take from Wikidata and without any request. It also packs the dump so that [any item](#any-item-the-dump-with-an-index) is
+found in it, for any wiki. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
 
 ## Wikidata's items
 
@@ -24,7 +25,8 @@ do
   val extract = ItemExtract(dump, Vector(wiki), Vector("ukwiki"), Some(wikidata))
   println(extract.write(folder, Vector("uk", "mul", "en"), 8, println(_)))
 
-val items = ItemStore.open(folder).of("ukwiki") // an EntitySource
+val store = ItemStore.open(folder) // close it after the last page
+val items = store.of("ukwiki") // an EntitySource
 val wikidata = Wikidata(items, WikidataSettings.wikimedia("ukwiki")) // for the Lua modules
 ```
 
@@ -47,7 +49,7 @@ The dump has over 100 GB, and you download it yourself. How, which languages to 
 
 3. **Memory and room.** With the usage of Ukrainian Wikipedia (2.7 million entities) and 5 million merged ones, seven threads were enough with `-Xmx4g`; the process
    took 3.4 GB at most. The store of the whole dump has 10.3 GB, and an open one holds its index, 118 MB.
-4. **Time.** Nearly all of it goes into unpacking bzip2: some five hours with seven threads. Unpacked by another program into a pipe, from a copy packed with zstd, the
+4. **Time.** Nearly all of it goes into unpacking bzip2: some five hours with seven threads. A dump packed with zstd is read as well. Unpacked by another program into a pipe, from a copy packed with zstd, the
    whole dump took 26 minutes ([the measurement](../../docs/research/2026-12-29-wikitext-wikidata.md)).
 
 ## Making a store
@@ -63,3 +65,82 @@ The code is [above](#wikidatas-items). `ItemExtract.write` makes the store and t
   says `false`.
 - **Look at what is told**: `Progress.Linked` with no items for a wiki is a sign that Wikidata calls it otherwise.
 - What a page asks and the store cannot know is never told as missing: the call stays as it is written, with the problem `ItemNotKnown`.
+
+## Any item: the dump with an index
+
+A store has what some wikis use. `IndexedDump` keeps **the whole dump** on your disk and finds any item, property, or page of any wiki in it, by an index beside it:
+
+```scala
+import java.nio.file.Path
+import scala.util.Using
+import ua.org.wikimedia.mediawiki4s.dumps.tables.*
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.IndexedDump
+
+// dump and dumps as above; these tables tell which items were merged
+val tables = dumps.latest("www.wikidata", Set(PageTable, RedirectTable))
+val packed = Path.of("wikidata-20261221-all.blocks.json.zst")
+// the index is made beside the packed file
+println(IndexedDump.make(dump.file, packed, tables, threads = 8, println(_)))
+
+Using.resource(IndexedDump.open(packed)): all =>
+  render(all.of("trwiki")) // any wiki, an EntitySource as that of a store
+```
+
+`make` packs the text of the dump anew with zstd, in blocks of whole lines, and to the byte: any program for zstd unpacks the file, `ItemDump` reads it, and the
+published dump need not be kept. It reads the dump as it is published, one packed with zstd, or one that is not packed.
+
+| | a store | the dump with an index |
+|---|---|---|
+| has | what the wikis that you named use | everything |
+| for | pages of these wikis | a wiki that you did not think of, items that no page uses yet, analysis |
+| room | 10 GB for two wikis | some 110 GB, and 2 to 3 GB of index |
+| an item | some 0.1 ms | a block has to be unpacked, [below](#the-size-of-a-block) |
+
+**Both together** are best for pages: the store answers what it has, and only the rest is asked of the dump:
+
+```scala
+Using.resources(ItemStore.open(folder), IndexedDump.open(packed)): (store, all) =>
+  render(store.of("ukwiki").orElse(all.of("ukwiki")))
+```
+
+- **Many pages at once:** tell the dump beforehand which items they will ask for, as the table `wbc_entity_usage` names them. Each block is then unpacked once for all of
+  them, and what was read stays in memory up to the bounds of `IndexedDump.Settings`:
+
+  ```scala
+  all.warm(ids, languages = Vector("uk", "mul", "en"), wikis = Vector("ukwiki"))
+  ```
+
+- **All items of a wiki** are `all.itemsOn("ukwiki")`. To read every item of the dump use `ItemDump.fold`, which unpacks nothing twice.
+- `all.check()` reads the whole index and compares its checksums, such as after it was copied. Blocks are compared whenever they are read.
+
+### An index made again
+
+An index that is damaged, lost, or of an older version of this library, as `open` or `check` tells, is made again from the packed file alone, which stays as it is:
+
+```scala
+println(IndexedDump.index(packed, tables, threads = 8, println(_)))
+```
+
+That is some 20 to 25 minutes for the whole dump on 3 threads, by a part of it, where packing takes some 2 hours; the disk must read 109 GB for it. The old index stays until the new one is whole. A file that `make` did not pack, such as the published one or one that the program `zstd` packed, is
+refused: `make` a packed dump of it. Without the tables of merged entities (`None`) the index says less of what the dump lacks, as with `make`.
+
+### What it needs
+
+- **Memory:** 4 bytes for each number up to the highest of an item, some 600 MB for the whole dump, and besides some blocks for each thread; blocks of 256 MiB on many threads
+  take gigabytes. `-Xmx2g` should do for 3 threads and blocks of 1 MiB, by a part of the dump. With the tables of merged entities, memory that is too small for the numbers is told before the dump is read.
+- **Disk:** beside the packed file its index, and until that is done the titles once more, some 1.6 GB. The published dump is read meanwhile, so both files need room.
+
+### The size of a block
+
+To read one item, the whole block that has it is unpacked. Small blocks are faster to read from, large ones take less room. `blockSize` of `make` chooses, 1 MiB when it is not
+named:
+
+| `blockSize` | the whole dump takes, about | one item | the 125 items of a typical page, together |
+|---|---:|---:|---:|
+| 256 KiB | 125 GB | 0.6 ms | 60 ms |
+| 1 MiB | 109 GB | 1.5 ms | 150 ms |
+| 4 MiB | 101 GB | 4.3 ms | 500 ms |
+
+The times are those of one processor core for items that were not read before; the disk comes to that, and `Settings.threads` divides what is asked for together. An item
+that is still in memory takes 0.02 ms. The sizes were worked out from the first 20 GB of the text, which has 1.9 TB ([the
+measurement](../../docs/research/2026-12-29-wikitext-wikidata.md)). To take another size later, `make` the packed file anew from itself.
