@@ -184,7 +184,10 @@ A published module is a project in the folder of its group, and these name it to
 - `smoke/`: the artifact in `smoke/build.sbt`, and a use of it in `Smoke.scala`.
 
 One written in Java adds `javaArtifact` after `compatSettings`, as `wikitextJava` does: its name has no Scala
-version, MiMa looks for it so, and `javac` and `javadoc` take no warning.
+version, MiMa looks for it so, and `javac` and `javadoc` take no warning, in the tests either. Its tests of
+what a user sees are in Java, with JUnit: `jupiter-interface` and `junit-jupiter` in `TestOnly`, which keeps
+them out of the POM, in the versions that the sbt plugin gives. `sbt test` runs them beside the ScalaTest
+specs.
 
 A module that reads a new kind of dump file takes its place on the site from `SiteLayout`
 (`dumps/core`), so that a mirror and a mounted copy work too.
