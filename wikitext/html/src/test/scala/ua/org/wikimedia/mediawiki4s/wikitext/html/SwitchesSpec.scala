@@ -8,9 +8,12 @@ import ua.org.wikimedia.mediawiki4s.title.MarkupWords.Word
 
 class SwitchesSpec extends AnyFlatSpec with Matchers:
 
-  private def of(words: (String, Word)*): Switches =
+  private def of(words: (String, Word)*): Switches = listed(Set.empty)(words*)
+
+  /** On a wiki that tells that it has the switches `ids`. */
+  private def listed(ids: Set[String])(words: (String, Word)*): Switches =
     val others = words.groupMap((id, _) => id)((_, word) => word).view.mapValues(_.toSet).toMap
-    Switches(MarkupWords(Set.empty, Map.empty, Map.empty, others, Vector.empty))
+    Switches(MarkupWords(Set.empty, Map.empty, Map.empty, others, Vector.empty, ids))
 
   private val japanese = of(
     "notoc" -> Word("__NOTOC__", caseSensitive = false),
@@ -42,4 +45,27 @@ class SwitchesSpec extends AnyFlatSpec with Matchers:
   it should "be found when its word begins with a character of a pattern" in {
     of("notoc" -> Word("^no", true), "index" -> Word("]in", true)).read("a^no]in-") shouldBe
       Switched("a-", Set("notoc", "index"))
+  }
+
+  private val disambiguation = "disambiguation" -> Word("__DISAMBIG__", caseSensitive = true)
+
+  "A switch of an extension" should "be found when the wiki tells that it is one" in {
+    listed(Set("disambiguation", "toc"))(disambiguation).read("a __DISAMBIG__ b") shouldBe
+      Switched("a  b", Set("disambiguation"))
+  }
+
+  it should "stay in the text of a wiki that does not have it" in {
+    listed(Set("toc", "notoc"))(disambiguation).read("a __DISAMBIG__ b") shouldBe
+      Switched("a __DISAMBIG__ b", Set.empty)
+    of(disambiguation).read("a __DISAMBIG__ b") shouldBe Switched("a __DISAMBIG__ b", Set.empty)
+  }
+
+  it should "be found whatever characters its name has" in {
+    listed(Set("a-b_1", "a"))("a-b_1" -> Word("__AB__", true), "a" -> Word("__A__", true))
+      .read("__A__x__AB__") shouldBe Switched("x", Set("a-b_1", "a"))
+  }
+
+  "The switches of MediaWiki itself" should "be known on a wiki that does not list them" in {
+    of("notoc" -> Word("__NOTOC__", false)).read("a__NOTOC__") shouldBe
+      Switched("a", Set("notoc"))
   }

@@ -29,3 +29,8 @@ parse-pst-problems	parse.psttext	numbers of the database are not known
 parse-pst-problems	warnings.parse	the warning that tells so
 parse-error-wikitext	warnings	MediaWiki leaves the markup in values that it lists, which are escaped here as all others
 expand-deprecated-html	warnings	addresses in the texts of errors are no links
+parse-own-size-many	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-many-text	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-asked-missing	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-asked-missing-first	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category
+parse-own-size-asked-itself	warnings.parse	what a limit leaves out is told as a warning, and MediaWiki counts such pages in a category

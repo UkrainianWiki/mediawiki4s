@@ -72,11 +72,11 @@ private[published] object FundMoney:
     def nothing(place: String, reason: Reason) =
       PublishedMoney(year, None, Vector.empty, None, notes :+ NotRead(place, reason))
     tables match
-      case Vector(one) if !one.isLaidOut => nothing(Place, Reason.WideTable)
-      case Vector(one)                   =>
-        columnsOf(one).fold(nothing(s"$Place, $SpentColumn", Reason.NoColumn))(
-          rowsOf(one, _, year, notes)
-        )
+      case Vector(one) =>
+        one.notLaidOut
+          .map(nothing(Place, _))
+          .orElse(columnsOf(one).map(rowsOf(one, _, year, notes)))
+          .getOrElse(nothing(s"$Place, $SpentColumn", Reason.NoColumn))
       case _ => nothing(Place, Reason.SeveralTables)
 
   /** The first row that has the column of what was spent. */

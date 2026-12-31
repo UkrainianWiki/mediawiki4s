@@ -70,9 +70,9 @@
 
 **Interfaces:** Produces `PageSource.sizes(titles: Vector[PageTitle]): Map[PageTitle, Long]`, 0 for a page that is not there; one the source does not know about is left out, as everywhere there, and its call is a problem. By default from the texts of `pages`, in UTF-8 bytes. `{{REVISIONSIZE}}` needs nothing new: it is the bytes of the text given to `expand`.
 
-- [ ] **Step 1:** cases for the judge: a page, a missing one, a special one, a redirect, one of another wiki, a bad title, an empty name, `|R`, a number that is grouped, over the limit, the page itself; `{{REVISIONSIZE}}` of a saved page and of a preview. Save MediaWiki's answers.
-- [ ] **Step 2:** see them fail; implement; see them pass. `LiveWiki.sizes` asks `Info`'s `length` for all at once and keeps it as other facts.
-- [ ] **Step 3:** commit.
+- [x] **Step 1:** cases for the judge: a page, a missing one, a special one, a redirect, one of another wiki, a bad title, an empty name, `|R`, a number that is grouped, over the limit, the page itself; `{{REVISIONSIZE}}` of a saved page and of a preview. Save MediaWiki's answers.
+- [x] **Step 2:** see them fail; implement; see them pass. `LiveWiki.sizes` asks `Info`'s `length` for all at once and keeps it as other facts.
+- [x] **Step 3:** commit.
 
 ### Task 2: Image maps
 
@@ -80,10 +80,10 @@
 
 **Interfaces:** Consumes `TagPlace`, `Pictures`. Produces no public type; `Rendered.links`, `files`, `webLinks` have the map's.
 
-- [ ] **Step 1:** about 150 cases for the judge, a few for each row of the table, each error among them, with `thumb`, `frame`, `frameless`, `none`, a caption with a link and a footnote, `desc` in the wiki's language, rounding at .5 and negative numbers in `poly`.
-- [ ] **Step 2:** see them fail; implement; every case equal to the byte or in `DECISIONS.md` with its reason.
-- [ ] **Step 3:** hostile and random pages of `HtmlCheck` get the tag; MediaWiki's own tests of ImageMap (`imageMapParserTests.txt`) join `ParserTestsSpec`, downloaded at the commit of 1.47 as the others are.
-- [ ] **Step 4:** commit.
+- [x] **Step 1:** about 150 cases for the judge, a few for each row of the table, each error among them, with `thumb`, `frame`, `frameless`, `none`, a caption with a link and a footnote, `desc` in the wiki's language, rounding at .5 and negative numbers in `poly`.
+- [x] **Step 2:** see them fail; implement; every case equal to the byte or in `DECISIONS.md` with its reason.
+- [x] **Step 3:** hostile and random pages of `HtmlCheck` get the tag; MediaWiki's own tests of ImageMap (`imageMapParserTests.txt`) join `ParserTestsSpec`, downloaded at the commit of 1.47 as the others are.
+- [x] **Step 4:** commit.
 
 ### Task 3: Timelines
 
@@ -91,18 +91,18 @@
 
 **Interfaces:** Produces `PageSource.timelines(names: Vector[String]): Map[String, TimelineFile]`, where `TimelineFile` is `Drawn(areas: Option[String])` or `NotDrawn` and a name that is left out was not looked at (the default); `Problem.Kind.TimelineNotSeen`, `TimelineNotDrawn`.
 
-- [ ] **Step 1:** a test of the hash with the two texts tried, one with letters of other scripts and one of nothing; see it fail; implement `Timelines.nameOf(text: String): String`.
-- [ ] **Step 2:** tests of the areas: allowed, forbidden attribute, `javascript:`, broken XML, entities, a file of 5 MB, empty; see them fail; implement by the table.
-- [ ] **Step 3:** the tag as a whole against the live answers, and each of the three states (not looked at, not drawn, drawn).
-- [ ] **Step 4:** `LiveWiki.timelines` asks the host of uploads for the picture (`HEAD`) and the areas only of a text with `[[` or `link:`, all of a page at once but at most 3 together, with the project's User-Agent, 10 s and 5 MB at most, and keeps them for good, since the text gives the name. Only for a wiki whose uploads lie on `upload.wikimedia.org`. A failure is `TimelineNotSeen`, not an exception.
-- [ ] **Step 5:** commit.
+- [x] **Step 1:** a test of the hash with the two texts tried, one with letters of other scripts and one of nothing; see it fail; implement `Timelines.nameOf(text: String): String`.
+- [x] **Step 2:** tests of the areas: allowed, forbidden attribute, `javascript:`, broken XML, entities, a file of 5 MB, empty; see them fail; implement by the table.
+- [x] **Step 3:** the tag as a whole against the live answers, and each of the three states (not looked at, not drawn, drawn).
+- [x] **Step 4:** `LiveWiki.timelines` asks the host of uploads for the picture (`HEAD`) and the areas only of a text with `[[` or `link:`, all of a page at once but at most 3 together, with the project's User-Agent, 10 s and 5 MB at most, and keeps them for good, since the text gives the name. Only for a wiki whose uploads lie on `upload.wikimedia.org`. A failure is `TimelineNotSeen`, not an exception.
+- [x] **Step 5:** commit.
 
 ### Task 4: Real pages and documents
 
-- [ ] **Step 1:** the 200 Ukrainian articles again. Expected: 199 without a problem, or the reason of each other one; image maps equal to the judge's to the byte, timelines to the live wiki's.
-- [ ] **Step 2:** 100 random pages of the Crimean Tatar Wikipedia that have an image map, against the judge.
-- [ ] **Step 3:** time of a page with neither tag: no change beyond noise.
-- [ ] **Step 4:** `DECISIONS.md` of the three modules, the design, `docs/parser-features.md` made again, CLAUDE.md, a note in `docs/research/`. All checks. Commit.
+- [x] **Step 1:** the 200 Ukrainian articles again. Expected: 199 without a problem, or the reason of each other one; image maps equal to the judge's to the byte, timelines to the live wiki's.
+- [x] **Step 2:** 100 random pages of the Crimean Tatar Wikipedia that have an image map, against the judge. (There are 13; 100 random Ukrainian articles stand in for the rest: [the note](../../research/2026-12-30-wikitext-image-maps-timelines.md).)
+- [x] **Step 3:** time of a page with neither tag: no change beyond noise.
+- [x] **Step 4:** `DECISIONS.md` of the three modules, the design, `docs/parser-features.md` made again, CLAUDE.md, a note in `docs/research/`. All checks. Commit.
 
 ## Not in this plan
 

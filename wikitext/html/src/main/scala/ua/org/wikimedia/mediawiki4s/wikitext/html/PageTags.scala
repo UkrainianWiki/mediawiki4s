@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery
+import ua.org.wikimedia.mediawiki4s.wikitext.html.files.{Gallery, ImageMap, ImageMapHtml}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapError, MapFault, MapTags, PageMap}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
 
@@ -37,6 +37,12 @@ final private[html] class PageTags(
   private val titles = Titles.of(site)
   private val styles = TemplateStyles(page, titles, sheets)
   private val arguments = CiteArguments(texts.encoded, rules.inParts)
+
+  private val imageMaps = ImageMap.Reader(
+    titles,
+    site.syntax.words.protocols.toSet,
+    page.message(ImageMapMessages.Places)
+  )
 
   private val maps = mapRules.map(MapTags(page, site, _, language))
 
@@ -74,6 +80,8 @@ final private[html] class PageTags(
   /** What stands for `tag`, if it was read here. */
   def partsOf(tag: Tag): Option[Vector[Part]] = results.get(tag)
 
+  def nowiki(tag: Tag): Option[String] = Some(core.html(tag).html)
+
   def undo(): () => Unit =
     val (known, read, printed) = (state, results.size, prints.size)
     val forgetStyles = styles.undo()
@@ -102,6 +110,12 @@ final private[html] class PageTags(
       state = state.copy(made = state.made :+ gallery)
       results.put(tag, Vector(Part.Of(gallery)))
       false
+    case Parted =>
+      results.put(tag, orWritten(tag)(tag.content.fold(Vector.empty)(imageMap(tag, _))))
+      false
+    case Drawn =>
+      results.put(tag, orWritten(tag)(timeline(tag)))
+      false
     case Styles =>
       results.put(tag, styled(tag))
       false
@@ -124,6 +138,39 @@ final private[html] class PageTags(
         forget()
         page.tell(tooMuch.kind)
         Vector(Part.Html(Escaping.htmlWithApostrophe(page.source(tag))))
+
+  private def imageMap(tag: Tag, text: String): Vector[Part] =
+    page.holdBeside(text.length.toLong)
+    imageMaps.read(text) match
+      case None =>
+        val message = page.message(ImageMapMessages.NoImage)
+        // MediaWiki parses the message apart from the page, whose links have none of its.
+        val inside = passage(TagText.of(tag, message), isOfPage = false)
+        Vector(Part.Html(ImageMapHtml.Opening), inside, Part.Html(ImageMapHtml.Closing))
+      case Some(lines) =>
+        def ofMessage(text: String) = made(TagText.of(tag, text), isOfPage = false)
+        val options = lines.options.map: written =>
+          val one = made(TagText.of(tag, written))
+          page.holdBeside(one.expanded.text.length.toLong)
+          one
+        val areas =
+          lines.areas.left.map(fault => ofMessage(page.message(fault.key, fault.value)))
+        // Whether it is needed is known only when the files are.
+        val noPicture = ofMessage(
+          page
+            .ofSite(ImageMapMessages.InvalidImage)
+            .getOrElse(ImageMapMessages.English(ImageMapMessages.InvalidImage))
+        )
+        val map = ImageMap(lines.title, options, areas, noPicture, page.source(tag))
+        state = state.copy(made = state.made :+ map)
+        Vector(Part.Of(map))
+
+  private def timeline(tag: Tag): Vector[Part] =
+    val text = tag.content.getOrElse("")
+    page.holdBeside(text.length.toLong)
+    val one = Timelines.of(text, page.source(tag))
+    state = state.copy(made = state.made :+ one)
+    Vector(Part.Of(one))
 
   private def map(tag: Tag, place: TagPlace, reader: MapTags): Vector[Part] =
     reader.read(tag, place) match
@@ -190,7 +237,29 @@ final private[html] class PageTags(
     else
       val (references, one) = state.references.used(tag, used, text)(isSame)
       state = state.copy(references = references)
-      one.toVector.map(known => passage(TagText.of(tag, texts.mark(known))))
+      one.toVector.map: known =>
+        if known.group.isEmpty then passage(TagText.of(tag, texts.mark(known)))
+        else
+          state = state.copy(groups = state.groups :+ known.group)
+          Part.Of(kept(Passage(ofGroup(tag, known), isShown = true, isOfPage = true)))
+
+  /** The number of a footnote in a group, which waits until all groups are known: the wiki is asked
+    * about their labels at once.
+    */
+  private def ofGroup(tag: Tag, one: Reference): TagPage.Expanded = page.at(tag):
+    val mark = TagText.of(tag, texts.mark(one))
+    page.expanded(mark.text, mark.tagAt)
+
+  private def numbered(): Unit = if state.groups.nonEmpty then
+    page.ask(state.groups.distinct.map(CiteMessages.ofGroup))
+    val waiting = state.made
+    state = state.copy(made = Vector.empty)
+    waiting.foreach: one =>
+      one match
+        case passage: Passage => passage.expanded: Unit
+        case _                => ()
+      // What it has made itself is read before it.
+      state = state.copy(made = state.made :+ one)
 
   /** Takes in a `<ref>` of a list. What is wrong with it is told after the list. */
   private def defined(used: RefArguments, text: Option[TagText]): Unit =
@@ -267,7 +336,8 @@ final private[html] class PageTags(
     Part.Of(made(text, isShown, isOfPage))
 
   private def made(text: TagText, isShown: Boolean = true, isOfPage: Boolean = true): Passage =
-    kept(Passage(page.expanded(text.text, text.tagAt), isShown, isOfPage))
+    val expanded = page.expanded(text.text, text.tagAt)
+    kept(Passage(expanded, isShown, isOfPage))
 
   private def kept(one: Passage): Passage =
     state = state.copy(made = state.made :+ one)
@@ -315,8 +385,9 @@ final private[html] class PageTags(
         prints.put(what, made)
         made
 
-  /** Makes the lists of the groups that have none. */
+  /** Writes the numbers that wait, and makes the lists of the groups that have none. */
   def ended(): Unit =
+    numbered()
     ofPage = state.made.size
     val parts = state.references.names.flatMap: group =>
       if group.isEmpty then listOf(group, None)
@@ -330,26 +401,30 @@ private[html] object PageTags:
   private val Ref = "ref"
   private val List = "references"
   private val Shown = "gallery"
+  private val Parted = "imagemap"
+  private val Drawn = Timelines.Tag
   private val Styles = "templatestyles"
   private val Beside = "indicator"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Styles, Beside)
+  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside)
 
   /** The tags that are read whatever the wiki has. */
   private val Always = BySource ++ Set(Ref, List)
 
   /** What a tag has made, read after what was made before it. */
-  type Made = Passage | Gallery | PageMap
+  type Made = Passage | Gallery | ImageMap | Timeline | PageMap
 
   /** A text. One that is not shown still counts for its links, and one that is not of the page, a
     * message, does not.
     */
   final class Passage(
-      val expanded: TagPage.Expanded,
+      expansion: => TagPage.Expanded,
       val isShown: Boolean,
       val isOfPage: Boolean
-  )
+  ):
+    /** Made when it is first asked for. */
+    lazy val expanded: TagPage.Expanded = expansion
 
   /** A part of what stands for a tag. */
   enum Part:
@@ -358,6 +433,8 @@ private[html] object PageTags:
 
   /** What was read so far.
     *
+    * @param groups
+    *   those of the footnotes whose numbers wait
     * @param isInRef
     *   whether what is read now stands in the text that a `<ref>` has made
     * @param list
@@ -370,6 +447,7 @@ private[html] object PageTags:
   final private case class State(
       references: References,
       made: Vector[Made],
+      groups: Vector[String],
       indicators: Vector[(String, Passage)],
       isInRef: Boolean,
       list: Option[String],
@@ -381,6 +459,7 @@ private[html] object PageTags:
     val Empty: State =
       State(
         References.empty,
+        Vector.empty,
         Vector.empty,
         Vector.empty,
         isInRef = false,

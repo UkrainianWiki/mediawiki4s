@@ -14,6 +14,7 @@ import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import make  # noqa: E402
+import official  # noqa: E402
 import run  # noqa: E402
 
 START = """
@@ -109,6 +110,58 @@ class Adapters(unittest.TestCase):
                 say(id=case["id"], text="B")
                 say(id=case["id"], text="B")
                 """, [case(1)])
+
+    def official(self, body, seconds=5.0):
+        cases = [{"id": f"official/s/F/{n}", "title": "A", "text": f"t{n}", "pages": {},
+                  "site": "a" if n != 3 else "b", "token": f"k{n}"} for n in ("load", 1, 2, 3)]
+        judge = {one["id"]: official.State(official.digest(one), "passed", "") for one in cases}
+        path = pathlib.Path(self.folder.name) / "adapter.py"
+        path.write_text(START + 'say(ready="1.0")\nfor line in sys.stdin:\n    case = json.loads(line)\n'
+                        '    number = case["id"].rpartition("/")[2]\n'
+                        + textwrap.indent(textwrap.dedent(body), "    "), encoding="utf-8")
+
+        def start():
+            self.started += 1
+            return run.Program([sys.executable, "-I", str(path)], subprocess.DEVNULL)
+        wikis = {name: {"site": name, "entities": []} for name in "ab"}
+        states, answers = run.official_of(start, wikis, cases, judge,
+                                          run.Limits(start=20.0, case=seconds), "1.0")
+        return {id_.rpartition("/")[2]: one.state for id_, one in states.items()}, answers
+
+    def test_a_suite_is_asked_on_its_wikis(self):
+        states, answers = self.official("""
+            say(id=case["id"], text="k" + number if number != "2" else site)
+            """)
+        self.assertEqual(states, {"load": "passed", "1": "passed", "2": "failed", "3": "passed"})
+        self.assertEqual(answers["official/s/F/2"]["text"], "a")
+        # For the first case, and for each wiki.
+        self.assertEqual(self.started, 3)
+
+    def test_a_suite_that_does_not_load_still_has_all_its_tests(self):
+        states, _ = self.official("""
+            say(id=case["id"], text="did not load: x")
+            """)
+        self.assertEqual(states, dict.fromkeys(["load", "1", "2", "3"], "failed"))
+
+    def test_a_parser_without_lua_is_asked_one_case(self):
+        states, _ = self.official("""
+            say(id=case["id"], text=case["text"], lacks=["invoke"])
+            """)
+        self.assertEqual(states, {"load": "no Lua"})
+
+    def test_a_failure_of_the_adapter_ends_the_suite(self):
+        states, _ = self.official("""
+            say(id=case["id"], failed="KeyError", by="adapter")
+            """)
+        self.assertEqual(states, {"load": "unknown"})
+
+    def test_a_test_that_is_slow_has_failed(self):
+        states, _ = self.official("""
+            if number == "1":
+                time.sleep(60)
+            say(id=case["id"], text="k" + number)
+            """, seconds=0.7)
+        self.assertEqual(states, {"load": "passed", "1": "slow", "2": "passed", "3": "passed"})
 
     def test_one_that_answers_never(self):
         states, _ = self.asked("pass", [case(1)], seconds=0.7)
@@ -484,6 +537,14 @@ class Cases(unittest.TestCase):
             if one:
                 same = run.state_of(one, ours[one["id"]]) == "same"
                 self.assertTrue(same == answer["same"] or same and one["control"], one["id"])
+
+
+class Question(unittest.TestCase):
+    def test_a_file_is_told_as_a_page_since_parsers_have_no_word_for_files(self):
+        case = {"id": "a", "title": "T", "text": "x", "pages": {"P": "p"}, "name": "ref"}
+        self.assertEqual(run.question(case)["pages"], {"P": "p"})
+        self.assertEqual(run.question({**case, "files": {"A.jpg": {}}})["pages"],
+                         {"P": "p", "Media:A.jpg": ""})
 
 
 if __name__ == "__main__":

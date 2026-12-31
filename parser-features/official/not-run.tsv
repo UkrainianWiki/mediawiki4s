@@ -1,0 +1,13 @@
+file	reason
+lua/all.lua	it only runs the other files
+lua/api.lua	it asks for a library in C that only a Lua built for these tests has, and ends without it
+lua/attrib.lua	it tests `require` with files that it writes
+lua/big.lua	it makes its strings with `loadstring`, which no wiki has
+lua/checktable.lua	it has no test, but a help for the library in C
+lua/code.lua	it asks for a library in C that only a Lua built for these tests has, and ends without it
+lua/db.lua	it tests the library `debug`, of which a wiki has `traceback` alone
+lua/files.lua	it tests the library `io`, which no wiki has
+lua/gc.lua	it tests `collectgarbage`, which no wiki has
+lua/main.lua	it tests the program `lua` and its options
+lua/verybig.lua	it writes a program into a file and reads it with `dofile`
+scribunto/UstringLibraryNormalizationTests.lua	it reads a file of Unicode that MediaWiki's developers leave out too, unless somebody puts it there

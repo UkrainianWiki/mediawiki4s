@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import columns  # noqa: E402
+import official  # noqa: E402
 from common import NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, YES, Refused  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT  # noqa: E402
 
@@ -78,15 +79,25 @@ class Ours(unittest.TestCase):
 
 
 class Others(unittest.TestCase):
-    def test_the_columns_stand_by_their_names_whoever_they_are(self):
+    def test_mediawiki_s_parsers_are_first_and_the_others_as_they_are_given(self):
         def one(name_, cells):
             return {"name": name_, "cells": cells, **NOTHING}
         parsers = [one("mediawiki4s", {}), one("b", None), one("C", None),
                    one("A", {"probe/a-1": ("same", ""), "names/call-lc-1": ("other", "")})]
         found = columns.made([], [], parsers, [], [], [], set(), columns.HERE.parent / "docs")
         self.assertEqual([one["name"] for one in found],
-                         ["Classic", "Parsoid", "A", "b", "C", "mediawiki4s"])
-        self.assertEqual(found[2]["probes"], {"probe/a-1": "same"})
+                         ["Classic", "Parsoid", "mediawiki4s", "b", "C", "A"])
+        self.assertEqual(found[5]["probes"], {"probe/a-1": "same"})
+
+    def test_the_columns_stand_by_their_shares_of_the_official_tests(self):
+        def one(name_, *shares):
+            return {"name": name_, "suites": {str(at): share if isinstance(share, str)
+                                              else official.Share(share, 100, 0, [])
+                                              for at, share in enumerate(shares)}}
+        # Without Lua, or without a result, a suite gives nothing: nobody gains by it.
+        found = columns.by_tests([one("a", "no Lua", 90), one("B", 50, 50), one("c", 90, 90),
+                                  one("d", "not measured", 90), one("E", "unknown", 100)])
+        self.assertEqual([each["name"] for each in found], ["c", "B", "E", "a", "d"])
 
     def test_each_parser_has_its_own_answers(self):
         parsers = [{"name": name_, "cells": cells, **NOTHING} for name_, cells in (
@@ -99,9 +110,9 @@ class Others(unittest.TestCase):
                              columns.HERE.parent / "docs")
         key = ("call", "lc")
         self.assertEqual([(one["name"], one["names"].get(key), one["probes"]) for one in found[2:]],
-                         [("A", NO, {"probe/a-1": "slow"}),
+                         [("X", YES, {"probe/a-1": "same"}),
                           ("mediawiki4s", PARTLY, {"probe/a-1": "other", "probe/tree-1": "same"}),
-                          ("X", YES, {"probe/a-1": "same"})])
+                          ("A", NO, {"probe/a-1": "slow"})])
         # Only its own answers to the tags were asked.
         self.assertEqual([one["names"].get(("tag", "ref")) for one in found[2:]], [None, YES, None])
 

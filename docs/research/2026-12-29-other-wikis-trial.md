@@ -169,6 +169,54 @@ Each was made small with made-up text and asked of the judge.
 
 The last silent page of the first results was the `http` address of our setup.
 
+## What is closed since
+
+Measured on 2026-12-30 with the same saved pages and judge, at `81ebab29a` (with coordinates, `<indicator>` and the languages, #211 and #215) and at `fca47b382` (with [the small gaps](../superpowers/plans/2026-12-30-wikitext-small-gaps.md) too), JDK 21, 2 threads. Both runs were given the switches that each wiki lists (`siprop=doubleunderscores`), which the first results lacked. **This sample is no longer new to us**, so its shares tell only what was closed.
+
+| Wiki | Expansion the same: first, before the small gaps, after | HTML the same: first, before, after | HTML silent: first, before, after |
+| --- | --- | --- | --- |
+| English Wikipedia | 4%, 8%, 96% | 4%, 8%, 96% | 0%, 0%, 0% |
+| German Wikipedia | 32%, 60%, 100% | 8%, 42%, 96% | 17%, 21%, 0% |
+| French Wikipedia | 4%, 100%, 100% | 4%, 92%, 100% | 0%, 8%, 0% |
+| Polish Wikipedia | 72%, 100%, 100% | 32%, 76%, 100% | 16%, 24%, 0% |
+| Japanese Wikipedia | 27%, 82%, 91% | 14%, 71%, 90% | 14%, 10%, 0% |
+| Arabic Wikipedia | 21%, 67%, 100% | 0%, 56%, 92% | 8%, 8%, 0% |
+| English Wiktionary | 92%, 100%, 100% | 96%, 100%, 100% | 0%, 0%, 0% |
+| English Wikivoyage | 0%, 0%, 100% | 0%, 0%, 92% | 0%, 8%, 0% |
+| **The eight** | **32%, 65%, 98%** | **19%, 55%, 96%** | **7%, 10%, 0%** |
+| *Ukrainian Wikipedia, apart* | 71%, 100%, 100% | 50%, 88%, 96% | 8%, 8%, 0% |
+
+No page became worse. What is left is told: `{{PAGESIZE:}}`, `{{PAGESINCATEGORY:}}`, `{{filepath:}}`, `<imagemap>`, `<timeline>`, `<poem>`, `<phonos>`, and a few messages and files that were not saved with the pages.
+
+**Four wikis that nobody had studied**, 10 random pages each, drawn before anything was run on them and judged in the same way (too few for a share; the 95% interval of each is about 50 points wide):
+
+| Wiki | HTML the same: before the small gaps, after | Silent: before, after | What is left, all told |
+| --- | --- | --- | --- |
+| Spanish Wikipedia | 80%, 80% | 0%, 0% | `{{PROTECTIONEXPIRY:}}`, `<timeline>` |
+| Dutch Wikipedia | 60%, 70% | 10%, 0% | `{{#formatdate:}}`, `{{filepath:}}` |
+| Hindi Wikipedia | 70%, 80% | 0%, 0% | `{{NUMBEROFUSERS}}`, `{{filepath:}}` |
+| German Wikivoyage | 0%, 10% | 0%, 0% | the Lua library `mw.ext.TemplateStyles`, on 9 of the 10 pages |
+
+The library `mw.ext.TemplateStyles` is a gap of a whole community, as `{{SHORTDESC:}}` was: every article of German Wikivoyage's sample but one calls it through one module.
+
+**After [the small functions](../superpowers/plans/2026-12-30-wikitext-small-functions.md)** (`mw.ext.TemplateStyles`, `{{filepath:}}`, `{{#formatdate:}}`, protections, last revisions, the wiki's
+numbers), measured on 2026-12-30 at `ff076701d` (before) and `64eccb7dc` (after) in the same way, JDK 21, 2 threads. The last two rows are new pages, 20 of each wiki, drawn before anything was run on
+them; nobody had tried the Turkish Wikipedia before:
+
+| Wiki | Pages | HTML the same: before, after | Silent: before, after | What is left, all told |
+| --- | --- | --- | --- | --- |
+| Spanish Wikipedia | 10 | 80%, 80% | 0%, 0% | `<timeline>`, whose pictures were not looked for; whether pages are protected that the saved inputs do not have |
+| Dutch Wikipedia | 10 | 70%, 100% | 0%, 0% | |
+| Hindi Wikipedia | 10 | 80%, 100% | 0%, 0% | |
+| German Wikivoyage | 10 | 10%, 100% | 0%, 0% | |
+| German Wikivoyage, new pages | 20 | 10%, 95% | 0%, 0% | `<phonos>` |
+| Turkish Wikipedia, new pages | 20 | 70%, 90% | 0%, 0% | two messages that the saved inputs do not have |
+
+No page became worse, and the 200 Ukrainian articles are the same to the byte with as many questions to the source. The judge was told the protections, last revisions and numbers only of the new
+pages; on the older ones it has no protections, and ours was told the same. Before and after had the same
+inputs. A live wiki would tell what three pages lacked. With that put in beside the saved inputs, after the change alone, the Turkish pages are 100% the same and the Spanish ones 90%: the two Turkish
+messages were asked of the wiki, which has neither, and seven Spanish categories were put in by hand as pages that are not there, as the judge, which has only the saved pages, sees them.
+
 ## What surprised us
 
 - **Languages, not wikitext, are the largest gap.** For 20 of the 25 French pages they are the only problem; nearly every one asks for the names of languages. We found no page of the nine wikis that is wrong in its lists, tables or quotes, though a told problem may still hide one, on Wikivoyage above all.
@@ -198,6 +246,6 @@ The last silent page of the first results was the `http` address of our setup.
 - HTML of the other parsers, and Parsoid's HTML.
 - The failures of the other parsers were not studied; some may be faults of our adapters.
 - Times were not measured, only the limit of 10 s.
-- Nothing was fixed.
+- Nothing was fixed in the trial itself; what was fixed later is under [What is closed since](#what-is-closed-since).
 
 The pages, settings, answers and scripts are kept outside the repository, in the folder `2026-12-29-other-wikis` of [the measurements' cache](../../CLAUDE.md#experiments-and-measurements), with a README and a checksum for each file. One command there runs any later commit over them and tells what became better and worse. Two of the wikis were made again from the saved files alone, with the judge's image built anew: the same answers on all 50 pages, of the judge and of ours.

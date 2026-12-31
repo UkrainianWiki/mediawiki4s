@@ -85,11 +85,10 @@ object FundReport extends PublishedForm:
 
   private def readKind(kind: FundTable, tables: Vector[Headed]): Partly[PublishedFigure] =
     tables match
-      case Vector(one) if !one.table.isLaidOut =>
-        Partly.told(kind.place, Reason.WideTable)
-      case Vector(one) => readTable(one)
-      case Vector()    => Partly.told(kind.place, Reason.NoTable)
-      case _           => Partly.told(kind.place, Reason.SeveralTables)
+      case Vector(one) =>
+        one.table.notLaidOut.fold(readTable(one))(Partly.told(kind.place, _))
+      case Vector() => Partly.told(kind.place, Reason.NoTable)
+      case _        => Partly.told(kind.place, Reason.SeveralTables)
 
   /** A column of figures, and where it stands. */
   private final case class Placed(column: FundColumn, at: Int)

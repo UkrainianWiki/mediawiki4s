@@ -23,7 +23,25 @@ object ReadingWikitext:
       "[[Example|An example]] [[File:Example.jpg|thumb|From [[A]]]] [[Category:Example files|key]]",
       syntax
     )
-    println(article.links.map(link => article.text(link.target.span)))
+    val links = article.links // read anew each time, so keep them
+    println(links.map(link => article.text(link.target.span)))
     // Vector(Example, File:Example.jpg, A, Category:Example files)
     println(article.categories.map(category => category.name -> category.sortKey))
     // Vector((Example files,Some(key)))
+
+    val results = Wikitext.parse(
+      """== Results ==
+        |{| class="wikitable"
+        |! Name !! Place !! Photos
+        ||-
+        || [[User:ExampleUser|Example]] || rowspan="2" | 1 || 12
+        ||-
+        || Another || 12
+        ||}""".stripMargin,
+      syntax
+    )
+    val table = results.tables.head
+    println(table.rows(2).cells.map(_.text)) // Vector(Another, 12)
+    println(table.column("Name").map(_.map(_.words))) // Some(Vector(Example, Another))
+    println(table.grid.rows(2).map(_.cell.words)) // Vector(Another, 1, 12)
+    println(table.records.map(_.map(_("Photos").words))) // Some(Vector(12, 12))

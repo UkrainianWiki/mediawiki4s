@@ -11,7 +11,7 @@ ELSEWHERE = 0.001
 HIGH_THERE, HIGH_ELSEWHERE = 50, 100
 
 # The libraries of Lua that our modules have. Of any other one they tell that they lack it.
-OUR_LIBRARIES = {"mw.ext.ParserFunctions", "mw.ext.data"}
+OUR_LIBRARIES = {"mw.ext.ParserFunctions", "mw.ext.TemplateStyles", "mw.ext.data"}
 
 
 class Refused(Exception):

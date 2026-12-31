@@ -13,9 +13,9 @@
 {"id":"tag-dynamicpagelist-1","problems":["NoTag:dynamicpagelist"]}
 {"id":"tag-graph-1","problems":["NoTag:graph"]}
 {"id":"tag-hiero-1","problems":["NoTag:hiero"]}
-{"id":"tag-imagemap-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;\nФайл:Example.png|100px|б\nrect 0 0 10 10 [[А|б]]\ndefault [[В]]\n&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
-{"id":"tag-imagemap-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
-{"id":"tag-imagemap-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;imagemap&gt;\nФайл:Example.png\npoly 1 2\n&lt;/imagemap&gt;</span>\n</p>"},"problems":["NoTag:imagemap"]}
+{"id":"tag-imagemap-1","same":true,"problems":[]}
+{"id":"tag-imagemap-2","same":true,"problems":[]}
+{"id":"tag-imagemap-3","same":true,"problems":[]}
 {"id":"tag-indicator-1","same":true,"problems":[]}
 {"id":"tag-indicator-2","same":true,"problems":[]}
 {"id":"tag-indicator-3","same":true,"problems":[]}
@@ -54,18 +54,18 @@
 {"id":"tag-templatedata-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;{\"params\":{\"а\":{\"label\":\"б\",\"required\":true}}}&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
 {"id":"tag-templatedata-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
 {"id":"tag-templatedata-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;templatedata&gt;{а&lt;/templatedata&gt;</span>\n</p>"},"problems":["NoTag:templatedata"]}
-{"id":"tag-timeline-1","problems":["NoTag:timeline"]}
+{"id":"tag-timeline-1","problems":["TimelineNotSeen"]}
 {"id":"tag-קטע-1","problems":["NoTag:קטע"]}
 {"id":"call-=-1","same":true,"problems":[]}
 {"id":"call-=-2","same":true,"problems":[]}
 {"id":"call-=-3","same":true,"problems":[]}
 {"id":"call-=-4","same":true,"problems":[]}
-{"id":"call-PAGEBANNER-1","problems":["NoFunction:PAGEBANNER"]}
+{"id":"call-PAGEBANNER-1","problems":[]}
 {"id":"call-articlepath-1","same":true,"problems":[]}
 {"id":"call-articlepath-2","same":true,"problems":[]}
 {"id":"call-articlepath-3","same":true,"problems":[]}
 {"id":"call-articlepath-4","same":true,"problems":[]}
-{"id":"call-assessment-1","problems":["NoFunction:assessment"]}
+{"id":"call-assessment-1","problems":[]}
 {"id":"call-babel-1","problems":["NoFunction:babel"]}
 {"id":"call-basepagename-1","same":true,"problems":[]}
 {"id":"call-basepagename-2","same":true,"problems":[]}
@@ -196,19 +196,19 @@
 {"id":"call-directionmark-4","same":true,"problems":[]}
 {"id":"call-directionmark-5","same":true,"problems":[]}
 {"id":"call-directionmark-6","same":true,"problems":[]}
-{"id":"call-filepath-1","same":false,"given":{"text":"{{filepath:Example.png}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:filepath"]}
-{"id":"call-filepath-2","same":false,"given":{"text":"{{filepath:Example.png|100}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:filepath"]}
-{"id":"call-filepath-3","same":false,"given":{"text":"{{filepath:Немає.png}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:filepath"]}
-{"id":"call-filepath-4","same":false,"given":{"text":"{{filepath:Example.png|nowiki}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:filepath"]}
+{"id":"call-filepath-1","same":true,"problems":[]}
+{"id":"call-filepath-2","same":true,"problems":[]}
+{"id":"call-filepath-3","same":true,"problems":[]}
+{"id":"call-filepath-4","same":true,"problems":[]}
 {"id":"call-formal-1","same":false,"given":{"text":"{{#FORMAL:ти|ви}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formal"]}
 {"id":"call-formal-2","same":true,"problems":[]}
 {"id":"call-formal-3","same":false,"given":{"text":"{{#FORMAL:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formal"]}
 {"id":"call-formal-4","same":false,"given":{"text":"{{#FORMAL:|ви}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formal"]}
 {"id":"call-formal-5","same":false,"given":{"text":"{{#FORMAL: ти | ви | вони }}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formal"]}
-{"id":"call-formatdate-1","same":false,"given":{"text":"{{#formatdate:2009-12-25}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formatdate"]}
-{"id":"call-formatdate-2","same":false,"given":{"text":"{{#dateformat:25 December 2009|ymd}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formatdate"]}
-{"id":"call-formatdate-3","same":false,"given":{"text":"{{#форматдати:нічого|mdy}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formatdate"]}
-{"id":"call-formatdate-4","same":false,"given":{"text":"{{#formatdate:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:formatdate"]}
+{"id":"call-formatdate-1","same":true,"problems":[]}
+{"id":"call-formatdate-2","same":true,"problems":[]}
+{"id":"call-formatdate-3","same":true,"problems":[]}
+{"id":"call-formatdate-4","same":true,"problems":[]}
 {"id":"call-fullpagename-1","same":true,"problems":[]}
 {"id":"call-fullpagename-2","same":true,"problems":[]}
 {"id":"call-fullpagename-3","same":true,"problems":[]}
@@ -243,7 +243,7 @@
 {"id":"call-fullurle-7","same":true,"problems":[]}
 {"id":"call-geoLink-1","problems":["NoFunction:geoLink"]}
 {"id":"call-ifexist-1","same":true,"problems":[]}
-{"id":"call-insider-1","problems":["NoFunction:insider"]}
+{"id":"call-insider-1","problems":[]}
 {"id":"call-int-1","same":true,"problems":[]}
 {"id":"call-int-2","same":false,"given":{"text":"{{ВНУТР:немає такого}}","defaultSort":null,"displayTitle":null},"problems":["MessageNotKnown:немає_такого"]}
 {"id":"call-int-3","same":true,"problems":[]}
@@ -264,7 +264,7 @@
 {"id":"call-isbn-3","same":true,"problems":["NoFunction:isbn"]}
 {"id":"call-isbn-4","same":false,"given":{"text":"{{#isbn:0-306-40615-2}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:isbn"]}
 {"id":"call-isbn-5","same":false,"given":{"text":"{{#isbn:978 0 306 40615 7}}б","defaultSort":null,"displayTitle":null},"problems":["NoFunction:isbn"]}
-{"id":"call-isin-1","problems":["NoFunction:isin"]}
+{"id":"call-isin-1","problems":[]}
 {"id":"call-language-1","same":true,"problems":[]}
 {"id":"call-language-2","same":true,"problems":[]}
 {"id":"call-language-3","same":true,"problems":[]}
@@ -365,34 +365,34 @@
 {"id":"call-namespacenumber-4","same":true,"problems":[]}
 {"id":"call-namespacenumber-5","same":true,"problems":[]}
 {"id":"call-namespacenumber-6","same":true,"problems":[]}
-{"id":"call-noexternallanglinks-1","problems":["NoVariable:noexternallanglinks"]}
+{"id":"call-noexternallanglinks-1","problems":[]}
 {"id":"call-nse-1","same":true,"problems":[]}
 {"id":"call-nse-2","same":true,"problems":[]}
 {"id":"call-nse-3","same":true,"problems":[]}
-{"id":"call-numberingroup-1","same":false,"given":{"text":"{{NUMBERINGROUP:sysop}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberingroup"]}
-{"id":"call-numberingroup-2","same":false,"given":{"text":"{{NUMINGROUP:немає}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberingroup"]}
-{"id":"call-numberingroup-3","same":false,"given":{"text":"{{NUMBERINGROUP:sysop|R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberingroup"]}
-{"id":"call-numberofactiveusers-1","same":false,"given":{"text":"{{NUMBEROFACTIVEUSERS}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofactiveusers"]}
-{"id":"call-numberofactiveusers-2","same":false,"given":{"text":"{{КІЛЬКІСТЬ_АКТИВНИХ_КОРИСТУВАЧІВ:R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofactiveusers"]}
-{"id":"call-numberofactiveusers-3","same":false,"given":{"text":"{{NUMBEROFACTIVEUSERS:x}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofactiveusers"]}
-{"id":"call-numberofadmins-1","same":false,"given":{"text":"{{NUMBEROFADMINS}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofadmins"]}
-{"id":"call-numberofadmins-2","same":false,"given":{"text":"{{КІЛЬКІСТЬ_АДМІНІСТРАТОРІВ:R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofadmins"]}
-{"id":"call-numberofadmins-3","same":false,"given":{"text":"{{NUMBEROFADMINS:x}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofadmins"]}
-{"id":"call-numberofarticles-1","same":false,"given":{"text":"{{NUMBEROFARTICLES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofarticles"]}
-{"id":"call-numberofarticles-2","same":false,"given":{"text":"{{КІЛЬКІСТЬ_СТАТЕЙ:R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofarticles"]}
-{"id":"call-numberofarticles-3","same":false,"given":{"text":"{{NUMBEROFARTICLES:x}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofarticles"]}
-{"id":"call-numberofedits-1","same":false,"given":{"text":"{{NUMBEROFEDITS}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofedits"]}
-{"id":"call-numberofedits-2","same":false,"given":{"text":"{{КІЛЬКІСТЬ_РЕДАГУВАНЬ:R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofedits"]}
-{"id":"call-numberofedits-3","same":false,"given":{"text":"{{NUMBEROFEDITS:x}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofedits"]}
-{"id":"call-numberoffiles-1","same":false,"given":{"text":"{{NUMBEROFFILES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberoffiles"]}
-{"id":"call-numberoffiles-2","same":false,"given":{"text":"{{КІЛЬКІСТЬ_ФАЙЛІВ:R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberoffiles"]}
-{"id":"call-numberoffiles-3","same":false,"given":{"text":"{{NUMBEROFFILES:x}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberoffiles"]}
-{"id":"call-numberofpages-1","same":false,"given":{"text":"{{NUMBEROFPAGES}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofpages"]}
-{"id":"call-numberofpages-2","same":false,"given":{"text":"{{КІЛЬКІСТЬ_СТОРІНОК:R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofpages"]}
-{"id":"call-numberofpages-3","same":false,"given":{"text":"{{NUMBEROFPAGES:x}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofpages"]}
-{"id":"call-numberofusers-1","same":false,"given":{"text":"{{NUMBEROFUSERS}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:numberofusers"]}
-{"id":"call-numberofusers-2","same":false,"given":{"text":"{{КІЛЬКІСТЬ_КОРИСТУВАЧІВ:R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofusers"]}
-{"id":"call-numberofusers-3","same":false,"given":{"text":"{{NUMBEROFUSERS:x}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:numberofusers"]}
+{"id":"call-numberingroup-1","same":true,"problems":[]}
+{"id":"call-numberingroup-2","same":true,"problems":[]}
+{"id":"call-numberingroup-3","same":true,"problems":[]}
+{"id":"call-numberofactiveusers-1","same":true,"problems":[]}
+{"id":"call-numberofactiveusers-2","same":true,"problems":[]}
+{"id":"call-numberofactiveusers-3","same":true,"problems":[]}
+{"id":"call-numberofadmins-1","same":true,"problems":[]}
+{"id":"call-numberofadmins-2","same":true,"problems":[]}
+{"id":"call-numberofadmins-3","same":true,"problems":[]}
+{"id":"call-numberofarticles-1","same":true,"problems":[]}
+{"id":"call-numberofarticles-2","same":true,"problems":[]}
+{"id":"call-numberofarticles-3","same":true,"problems":[]}
+{"id":"call-numberofedits-1","same":true,"problems":[]}
+{"id":"call-numberofedits-2","same":true,"problems":[]}
+{"id":"call-numberofedits-3","same":true,"problems":[]}
+{"id":"call-numberoffiles-1","same":true,"problems":[]}
+{"id":"call-numberoffiles-2","same":true,"problems":[]}
+{"id":"call-numberoffiles-3","same":true,"problems":[]}
+{"id":"call-numberofpages-1","same":true,"problems":[]}
+{"id":"call-numberofpages-2","same":true,"problems":[]}
+{"id":"call-numberofpages-3","same":true,"problems":[]}
+{"id":"call-numberofusers-1","same":true,"problems":[]}
+{"id":"call-numberofusers-2","same":true,"problems":[]}
+{"id":"call-numberofusers-3","same":true,"problems":[]}
 {"id":"call-numberofwikis-1","problems":["NoVariable:numberofwikis"]}
 {"id":"call-padleft-1","same":true,"problems":[]}
 {"id":"call-padleft-2","same":true,"problems":[]}
@@ -428,47 +428,56 @@
 {"id":"call-pagesincategory-1","same":false,"given":{"text":"{{PAGESINCATEGORY:Немає}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
 {"id":"call-pagesincategory-2","same":false,"given":{"text":"{{PAGESINCAT:Немає|files}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
 {"id":"call-pagesincategory-3","same":false,"given":{"text":"{{PAGESINCATEGORY:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesincategory"]}
-{"id":"call-pagesize-1","same":false,"given":{"text":"{{PAGESIZE:Є така}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
-{"id":"call-pagesize-2","same":false,"given":{"text":"{{РОЗМІР:Немає такої|R}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
-{"id":"call-pagesize-3","same":false,"given":{"text":"{{PAGESIZE:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:pagesize"]}
+{"id":"call-pagesize-1","same":true,"problems":[]}
+{"id":"call-pagesize-2","same":true,"problems":[]}
+{"id":"call-pagesize-3","same":true,"problems":[]}
 {"id":"call-pendingchangelevel-1","problems":["NoVariable:pendingchangelevel"]}
 {"id":"call-property-1","problems":[]}
-{"id":"call-protectionexpiry-1","same":false,"given":{"text":"{{PROTECTIONEXPIRY:edit}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionexpiry"]}
-{"id":"call-protectionexpiry-2","same":false,"given":{"text":"{{PROTECTIONEXPIRY:edit|Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionexpiry"]}
-{"id":"call-protectionexpiry-3","same":false,"given":{"text":"[[:Шаблон:PROTECTIONEXPIRY]]{{PROTECTIONEXPIRY:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionexpiry"]}
-{"id":"call-protectionlevel-1","same":false,"given":{"text":"{{PROTECTIONLEVEL:edit}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionlevel"]}
-{"id":"call-protectionlevel-2","same":false,"given":{"text":"{{РІВЕНЬ_ЗАХИСТУ:edit|Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionlevel"]}
-{"id":"call-protectionlevel-3","same":false,"given":{"text":"[[:Шаблон:PROTECTIONLEVEL]]{{PROTECTIONLEVEL:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:protectionlevel"]}
-{"id":"call-related-1","problems":["NoFunction:related"]}
-{"id":"call-revisionday-1","same":false,"given":{"text":"{{REVISIONDAY}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionday"]}
-{"id":"call-revisionday-2","same":false,"given":{"text":"{{ДЕНЬ_ВЕРСІЇ:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionday"]}
-{"id":"call-revisionday-3","same":false,"given":{"text":"{{REVISIONDAY:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionday"]}
-{"id":"call-revisionday2-1","same":false,"given":{"text":"{{REVISIONDAY2}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionday2"]}
-{"id":"call-revisionday2-2","same":false,"given":{"text":"{{ДЕНЬ_ВЕРСІЇ_2:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionday2"]}
-{"id":"call-revisionday2-3","same":false,"given":{"text":"{{REVISIONDAY2:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionday2"]}
+{"id":"call-protectionexpiry-1","same":true,"problems":[]}
+{"id":"call-protectionexpiry-2","same":true,"problems":[]}
+{"id":"call-protectionexpiry-3","same":true,"problems":[]}
+{"id":"call-protectionexpiry-4","same":true,"problems":[]}
+{"id":"call-protectionlevel-1","same":true,"problems":[]}
+{"id":"call-protectionlevel-2","same":true,"problems":[]}
+{"id":"call-protectionlevel-3","same":true,"problems":[]}
+{"id":"call-protectionlevel-4","same":true,"problems":[]}
+{"id":"call-related-1","problems":[]}
+{"id":"call-revisionday-1","same":true,"problems":[]}
+{"id":"call-revisionday-2","same":true,"problems":[]}
+{"id":"call-revisionday-3","same":true,"problems":[]}
+{"id":"call-revisionday-4","same":true,"problems":[]}
+{"id":"call-revisionday2-1","same":true,"problems":[]}
+{"id":"call-revisionday2-2","same":true,"problems":[]}
+{"id":"call-revisionday2-3","same":true,"problems":[]}
+{"id":"call-revisionday2-4","same":true,"problems":[]}
 {"id":"call-revisionid-1","same":true,"problems":[]}
 {"id":"call-revisionid-2","same":true,"problems":[]}
 {"id":"call-revisionid-3","same":true,"problems":[]}
-{"id":"call-revisionmonth-1","same":false,"given":{"text":"{{REVISIONMONTH}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionmonth"]}
-{"id":"call-revisionmonth-2","same":false,"given":{"text":"{{МІСЯЦЬ_ВЕРСІЇ:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionmonth"]}
-{"id":"call-revisionmonth-3","same":false,"given":{"text":"{{REVISIONMONTH:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionmonth"]}
-{"id":"call-revisionmonth1-1","same":false,"given":{"text":"{{REVISIONMONTH1}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionmonth1"]}
-{"id":"call-revisionmonth1-2","same":false,"given":{"text":"{{МІСЯЦЬ_ВЕРСІЇ_1:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionmonth1"]}
-{"id":"call-revisionmonth1-3","same":false,"given":{"text":"{{REVISIONMONTH1:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionmonth1"]}
-{"id":"call-revisionsize-1","same":false,"given":{"text":"{{REVISIONSIZE}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionsize"]}
-{"id":"call-revisionsize-2","same":false,"given":{"text":"а{{REVISIONSIZE}}б","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionsize"]}
-{"id":"call-revisionsize-3","same":false,"given":{"text":"{{ REVISIONSIZE\n}}|{{REVISIONSIZE}}{{REVISIONSIZE}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionsize"]}
+{"id":"call-revisionmonth-1","same":true,"problems":[]}
+{"id":"call-revisionmonth-2","same":true,"problems":[]}
+{"id":"call-revisionmonth-3","same":true,"problems":[]}
+{"id":"call-revisionmonth-4","same":true,"problems":[]}
+{"id":"call-revisionmonth1-1","same":true,"problems":[]}
+{"id":"call-revisionmonth1-2","same":true,"problems":[]}
+{"id":"call-revisionmonth1-3","same":true,"problems":[]}
+{"id":"call-revisionmonth1-4","same":true,"problems":[]}
+{"id":"call-revisionsize-1","same":true,"problems":[]}
+{"id":"call-revisionsize-2","same":true,"problems":[]}
+{"id":"call-revisionsize-3","same":true,"problems":[]}
 {"id":"call-revisionsize-4","same":true,"problems":[]}
 {"id":"call-revisionsize-5","same":true,"problems":[]}
-{"id":"call-revisiontimestamp-1","same":false,"given":{"text":"{{REVISIONTIMESTAMP}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisiontimestamp"]}
-{"id":"call-revisiontimestamp-2","same":false,"given":{"text":"{{МІТКА_ЧАСУ_ВЕРСІЇ:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisiontimestamp"]}
-{"id":"call-revisiontimestamp-3","same":false,"given":{"text":"{{REVISIONTIMESTAMP:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisiontimestamp"]}
+{"id":"call-revisiontimestamp-1","same":true,"problems":[]}
+{"id":"call-revisiontimestamp-2","same":true,"problems":[]}
+{"id":"call-revisiontimestamp-3","same":true,"problems":[]}
+{"id":"call-revisiontimestamp-4","same":true,"problems":[]}
 {"id":"call-revisionuser-1","same":false,"given":{"text":"{{REVISIONUSER}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionuser"]}
-{"id":"call-revisionuser-2","same":false,"given":{"text":"{{ВЕРСІЯ_КОРИСТУВАЧА:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionuser"]}
-{"id":"call-revisionuser-3","same":false,"given":{"text":"{{REVISIONUSER:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionuser"]}
-{"id":"call-revisionyear-1","same":false,"given":{"text":"{{REVISIONYEAR}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:revisionyear"]}
-{"id":"call-revisionyear-2","same":false,"given":{"text":"{{РІК_ВЕРСІЇ:Немає такої}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionyear"]}
-{"id":"call-revisionyear-3","same":false,"given":{"text":"{{REVISIONYEAR:}}","defaultSort":null,"displayTitle":null},"problems":["NoFunction:revisionyear"]}
+{"id":"call-revisionuser-2","same":true,"problems":[]}
+{"id":"call-revisionuser-3","same":true,"problems":[]}
+{"id":"call-revisionuser-4","same":true,"problems":[]}
+{"id":"call-revisionyear-1","same":true,"problems":[]}
+{"id":"call-revisionyear-2","same":true,"problems":[]}
+{"id":"call-revisionyear-3","same":true,"problems":[]}
+{"id":"call-revisionyear-4","same":true,"problems":[]}
 {"id":"call-rootpagename-1","same":true,"problems":[]}
 {"id":"call-rootpagename-2","same":false,"given":{"text":"ǅ|ß|Fi","defaultSort":null,"displayTitle":null},"problems":[]}
 {"id":"call-rootpagename-3","same":true,"problems":[]}
@@ -494,7 +503,7 @@
 {"id":"call-servername-2","same":true,"problems":[]}
 {"id":"call-servername-3","same":true,"problems":[]}
 {"id":"call-servername-4","same":true,"problems":[]}
-{"id":"call-shortdesc-1","problems":["NoFunction:shortdesc"]}
+{"id":"call-shortdesc-1","problems":[]}
 {"id":"call-sitename-1","same":true,"problems":[]}
 {"id":"call-sitename-2","same":true,"problems":[]}
 {"id":"call-sitename-3","same":true,"problems":[]}
@@ -619,9 +628,9 @@
 {"id":"call-userlanguage-3","same":false,"given":{"text":"{{ USERLANGUAGE\n}}|{{USERLANGUAGE}}{{USERLANGUAGE}}","defaultSort":null,"displayTitle":null},"problems":["NoVariable:userlanguage"]}
 {"id":"call-userlanguage-4","same":true,"problems":[]}
 {"id":"call-wbreponame-1","problems":[]}
-{"id":"switch-archivedtalk-1","stays":true,"problems":[]}
-{"id":"switch-disambiguation-1","stays":true,"problems":[]}
-{"id":"switch-expectedUnconnectedPage-1","stays":true,"problems":[]}
+{"id":"switch-archivedtalk-1","problems":[]}
+{"id":"switch-disambiguation-1","problems":[]}
+{"id":"switch-expectedUnconnectedPage-1","problems":[]}
 {"id":"switch-expectshortpage-1","same":true,"problems":[]}
 {"id":"switch-expectshortpage-2","same":true,"problems":[]}
 {"id":"switch-expectshortpage-3","same":true,"problems":[]}
@@ -631,7 +640,7 @@
 {"id":"switch-expectunusedtemplate-1","same":true,"problems":[]}
 {"id":"switch-expectunusedtemplate-2","same":true,"problems":[]}
 {"id":"switch-expectunusedtemplate-3","same":true,"problems":[]}
-{"id":"switch-expectwithoutscans-1","stays":true,"problems":[]}
+{"id":"switch-expectwithoutscans-1","problems":[]}
 {"id":"switch-hiddencat-1","same":true,"problems":[]}
 {"id":"switch-hiddencat-2","same":true,"problems":[]}
 {"id":"switch-hiddencat-3","same":true,"problems":[]}
@@ -655,15 +664,15 @@
 {"id":"switch-nogallery-3","same":true,"problems":[]}
 {"id":"switch-nogallery-4","same":true,"problems":[]}
 {"id":"switch-nogallery-5","same":true,"problems":[]}
-{"id":"switch-noglobal-1","stays":true,"problems":[]}
+{"id":"switch-noglobal-1","problems":[]}
 {"id":"switch-noindex-1","same":true,"problems":[]}
 {"id":"switch-noindex-2","same":true,"problems":[]}
 {"id":"switch-noindex-3","same":true,"problems":[]}
-{"id":"switch-nomediaviewercarousel-1","stays":true,"problems":[]}
+{"id":"switch-nomediaviewercarousel-1","problems":[]}
 {"id":"switch-nonewsectionlink-1","same":true,"problems":[]}
 {"id":"switch-nonewsectionlink-2","same":true,"problems":[]}
 {"id":"switch-nonewsectionlink-3","same":true,"problems":[]}
-{"id":"switch-notalk-1","stays":true,"problems":[]}
+{"id":"switch-notalk-1","problems":[]}
 {"id":"switch-notitleconvert-1","same":true,"problems":[]}
 {"id":"switch-notitleconvert-2","same":true,"problems":[]}
 {"id":"switch-notitleconvert-3","same":true,"problems":[]}

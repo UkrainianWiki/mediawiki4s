@@ -26,6 +26,12 @@
       "note": "an example beside the library"
     },
     {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/nodes/WtTable.java",
+      "note": "nodes of the tree; merged cells are left to the caller"
+    },
+    {
       "row": "the rest stays as it was",
       "answer": "yes",
       "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/utils/WtRtDataPrettyPrinter.java#L44-L68",

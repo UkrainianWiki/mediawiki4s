@@ -15,6 +15,15 @@ object SavedModules:
     val others = Answers.savedIn("/modules/mediawiki-1.47.jsonl")
     others.copy(pages = others.pages ++ titles.pages)
 
+  /** The pages about styles of templates, which other parsers are not asked. */
+  lazy val styles: Answers = Answers.savedIn("/modules/template-styles.jsonl")
+
+  /** Those about protections and the wiki's numbers, which other parsers are not told. */
+  lazy val facts: Answers = Answers.savedIn("/modules/facts.jsonl")
+
+  /** Those that call parser functions with blanks around the arguments. */
+  lazy val calls: Answers = Answers.savedIn("/modules/calls.jsonl")
+
   private val lua = LuaModules()
 
   /** What is not the same, `None` when all is. */
@@ -63,7 +72,9 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
   )
 
   private val byGroup =
-    SavedModules.answers.pages.groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
+    Vector(SavedModules.answers, SavedModules.styles, SavedModules.facts, SavedModules.calls)
+      .flatMap(_.pages)
+      .groupBy(_.page.id.replaceFirst("(-\\d+)+$", ""))
 
   "The modules that give coordinates" should "be as MediaWiki has them" in {
     val wiki = Answers.savedCoordinates

@@ -49,7 +49,7 @@ private[lua] final class TitleFunctions(
     "getFileInfo" -> fileInfo,
     "getFileMetadata" -> fileMetadata,
     "getCategories" -> notHere("mw.title.categories"),
-    "protectionLevels" -> notHere("mw.title.protectionLevels"),
+    "protectionLevels" -> protectionLevels,
     "cascadingProtection" -> notHere("mw.title.cascadingProtection"),
     "recordVaryFlag" -> (_ => Array.empty),
     "getPageLangCode" -> (call =>
@@ -215,6 +215,18 @@ private[lua] final class TitleFunctions(
     else if isOfInterface && name.endsWith(".css") then Css
     else if isOfInterface && name.endsWith(".js") then Script
     else Wikitext
+
+  /** The levels of each action that `title` is protected from, or could be. */
+  private def protectionLevels(call: Arguments): Array[Value] =
+    val levels = titleOf("protectionLevels", call).map: title =>
+      page
+        .protections(title)
+        .getOrElse(fail("too many expensive function calls"))
+        .map: (action, levels) =>
+          val each =
+            levels.zipWithIndex.map((level, n) => (n + 1L) -> Php.Text(LuaString.of(level)))
+          LuaString.of(action) -> Php.Entries(each)
+    Array(levels.fold[Value](Nil)(all => exchange.toLua(Php.Entries(all))))
 
   // Files, addresses and many titles at once
 

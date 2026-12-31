@@ -107,14 +107,21 @@ class MapDataSpec extends AnyFlatSpec with Matchers:
     right(titled(32_768)).titles.size shouldBe 1
 
   "Markers" should "be counted by their names" in:
-    val (first, counters, text) =
+    val (first, counters, marker) =
       right(s"[${marked("-number")},${marked("-letter-x")},${marked("-number")},${marked("bar")}]")
         .numbered(Map("-number" -> 4))
     json(first) shouldBe
       s"[${marked("5")},${marked("a")},${marked("6")},${marked("bar")}]"
     counters shouldBe Map("-number" -> 6, "-letter-x" -> 1)
-    text shouldBe Some("5")
-    right(marked("-letter")).numbered(counters)(2) shouldBe Some("A")
+    marker.map(_.words) shouldBe Some("5")
+    right(marked("-letter")).numbered(counters)(2).map(_.words) shouldBe Some("A")
+
+  they should "have a colour when theirs is written as one" in:
+    def colour(written: String) = right(
+      s"""{"type":"Feature","geometry":null,"properties":{"marker-symbol":"-number","marker-color":"$written"}}"""
+    ).numbered(Map.empty)(2).flatMap(_.colour)
+    Vector("AbC", "#abc", "12ab9F", "#12ab9f").flatMap(colour) shouldBe
+      Vector("#abc", "#abc", "#12ab9f", "#12ab9f")
 
   it should "stay at the last number and letter" in:
     val counters = Map("-number" -> 98, "-letter" -> 25)
@@ -128,12 +135,12 @@ class MapDataSpec extends AnyFlatSpec with Matchers:
     last shouldBe Map("-number" -> 99, "-letter" -> 26)
 
   it should "not be counted in a collection after the first one" in:
-    val (data, _, text) = right(
+    val (data, _, marker) = right(
       s"[${collection(marked("-number"), marked("-number"))},${collection(marked("-number"))}]"
     ).numbered(Map.empty)
     json(data) shouldBe
       s"[${collection(marked("1"), marked("2"))},${collection(marked("-number"))}]"
-    text shouldBe Some("1")
+    marker.map(_.words) shouldBe Some("1")
 
   "The id" should "be that of the data as PHP writes it" in:
     val text = """{"type":"ExternalData","service":"geoshape","ids":"Q1"}"""

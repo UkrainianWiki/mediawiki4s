@@ -64,7 +64,7 @@
 {"from":"expansions","id":"facts-11","kind":"call","name":"displaytitle"}
 {"from":"expansions","id":"int-1","kind":"call","name":"int"}
 {"from":"expansions","id":"not-yet-5","kind":"call","name":"numberofarticles","text":"{{NUMBEROFARTICLES}}","lacks":true}
-{"from":"expansions","id":"not-yet-7","kind":"call","name":"revisionid","text":"{{REVISIONID}}","lacks":true}
+{"from":"expansions","id":"not-yet-7","kind":"call","name":"revisionid"}
 {"from":"expansions","id":"not-yet-8","kind":"call","name":"displaytitle"}
 {"from":"expansions","id":"not-yet-11","kind":"call","name":"ifexist"}
 {"from":"expansions","id":"lines-23","kind":"call","name":"switch"}
@@ -2563,3 +2563,11 @@
 {"from":"items","id":"rich calls-2","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"rich calls-5","kind":"library","name":"mw.wikibase"}
 {"from":"items","id":"plain name of the source-1","kind":"call","name":"wbreponame"}
+{"from":"items","id":"blanks by module-1","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-2","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-3","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-4","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-5","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-6","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-7","kind":"library","name":"mw.wikibase"}
+{"from":"items","id":"blanks by module-8","kind":"library","name":"mw.wikibase"}

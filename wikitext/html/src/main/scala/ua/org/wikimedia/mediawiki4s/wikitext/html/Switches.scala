@@ -14,27 +14,33 @@ final private[html] class Switches(words: MarkupWords):
 
   import Switches.*
 
+  /** Those of the wiki, or MediaWiki's own when it does not tell them, in one order. */
+  private val ids: Vector[String] =
+    if words.switches.isEmpty then Own else words.switches.toVector.sorted
+
   /** Those of any case first, as MediaWiki does: what is left may make one of the others. */
-  private val passes: Vector[Pattern] =
+  private val passes: Vector[Pass] =
     val all = for
-      id <- Ids
+      id <- ids
       word <- words.others.getOrElse(id, Set.empty).toVector.sortBy(_.text)
     yield id -> word
     val (exact, anyCase) = all.partition((_, word) => word.caseSensitive)
     Vector(
-      pattern(anyCase, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
-      pattern(exact, 0)
+      Pass.of(anyCase, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE),
+      Pass.of(exact, 0)
     ).flatten
 
   private val contents: Option[Pattern] =
-    pattern(
-      words.others.getOrElse(Contents, Set.empty).toVector.map(Contents -> _),
-      Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
-    )
+    Pass
+      .of(
+        words.others.getOrElse(Contents, Set.empty).toVector.map(Contents -> _),
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+      )
+      .map(_.pattern)
 
   /** What a text with a switch has, `__` in most languages; nothing when that cannot be told. */
   private val openings: Vector[String] =
-    val all = Ids.flatMap(id => words.others.getOrElse(id, Set.empty)).map(_.text)
+    val all = ids.flatMap(id => words.others.getOrElse(id, Set.empty)).map(_.text)
     if all.exists(_.headOption.forall(mayHaveCase)) then Vector.empty
     else all.map(_.takeWhile(!mayHaveCase(_))).distinct
 
@@ -48,10 +54,11 @@ final private[html] class Switches(words: MarkupWords):
     val found = mutable.Set.from(place.map(_ => Contents))
     val once = contents.fold(marked)(_.matcher(marked).replaceAll(""))
     val left = passes.foldLeft(once): (before, pass) =>
-      pass
+      pass.pattern
         .matcher(before)
         .replaceAll: switch =>
-          found ++= Ids.find(id => switch.namedGroups.containsKey(id) && switch.start(id) >= 0)
+          found ++= pass.ids.zipWithIndex.collectFirst:
+            case (id, n) if switch.start(n + 1) >= 0 => id
           ""
     Switched(left, found.toSet)
 
@@ -65,8 +72,8 @@ private[html] object Switches:
 
   private val Contents = "toc"
 
-  /** The switches of MediaWiki (`MagicWordFactory`); an extension's stay in the text. */
-  private val Ids = Vector(
+  /** The switches of MediaWiki itself (`MagicWordFactory`). */
+  private val Own = Vector(
     "expectshortpage",
     "expectunusedcategory",
     "expectunusedtemplate",
@@ -91,15 +98,21 @@ private[html] object Switches:
   private def mayHaveCase(char: Char): Boolean =
     char.isLetter || char.isSurrogate || char.toUpper != char || char.toLower != char
 
-  /** Finds any of `words`, each in a group with the name of its id. */
-  private def pattern(words: Vector[(String, MarkupWords.Word)], flags: Int): Option[Pattern] =
-    val groups = words
-      .groupMap((id, _) => id)((_, word) => Pattern.quote(word.text))
-      .toVector
-      .sortBy((id, _) => id)
-      .map((id, texts) => s"(?<$id>${texts.mkString("|")})")
-    // One that begins with such a character may stand there in another case.
-    val starts =
-      if words.exists((_, word) => word.text.headOption.exists(mayHaveCase)) then ""
-      else AnyOf.startOf(words.map((_, word) => word.text))
-    Option.when(groups.nonEmpty)(Pattern.compile(s"$starts(?:${groups.mkString("|")})", flags))
+  /** Finds the words of any of `ids`, those of each in a group of the pattern in their order. */
+  final private class Pass(val ids: Vector[String], val pattern: Pattern)
+
+  private object Pass:
+
+    def of(words: Vector[(String, MarkupWords.Word)], flags: Int): Option[Pass] =
+      val (ids, groups) = words
+        .groupMap((id, _) => id)((_, word) => Pattern.quote(word.text))
+        .toVector
+        .sortBy((id, _) => id)
+        .map((id, texts) => id -> s"(${texts.mkString("|")})")
+        .unzip
+      // One that begins with such a character may stand there in another case.
+      val starts =
+        if words.exists((_, word) => word.text.headOption.exists(mayHaveCase)) then ""
+        else AnyOf.startOf(words.map((_, word) => word.text))
+      Option.when(ids.nonEmpty):
+        Pass(ids, Pattern.compile(s"$starts(?:${groups.mkString("|")})", flags))

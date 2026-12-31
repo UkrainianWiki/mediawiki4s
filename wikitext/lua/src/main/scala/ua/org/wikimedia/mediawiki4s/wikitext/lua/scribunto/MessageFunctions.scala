@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ScriptPage, Unsupported}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{MessageAnswer, ScriptPage, Unsupported}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.{Arguments, Buffer, LuaTable, Meter}
 
@@ -25,20 +25,27 @@ private[lua] final class MessageFunctions(page: ScriptPage, exchange: Exchange):
     exchange.parsing(text)
     Utf8.repaired(text)
 
-  /** The text of what `data` describes, `None` when the wiki has no such message. */
-  private def written(data: LuaTable): Option[String] =
+  /** The text of what `data` describes, or the key of the message that the wiki does not have: the
+    * first of its messages that is there and has a text, else the last of all
+    * (`Message::fetchMessage`).
+    */
+  private def written(data: LuaTable): Either[String, String] =
     val language = languageOf(data)
     field(data, "rawMessage") match
-      case text: LuaString => Some(read(text))
+      case text: LuaString => Right(read(text))
       case _               =>
         if language != page.site.general.lang then throw Unsupported(Kind.NoLanguage(language))
         val keys = values(field(data, "keys")).collect { case Php.Text(key) => read(key) }
         // The software's own text is asked for, and only the wiki's is known
         if field(data, "useDB") eq Bool.False then
           throw Unsupported(Kind.MessageNotKnown(keys.headOption.getOrElse("")))
-        // Whether there is a message is not known without its text, so the next key is never asked
-        keys.headOption.map: key =>
-          page.site.messages.getOrElse(key, throw Unsupported(Kind.MessageNotKnown(key)))
+        val texts = keys.iterator.map(textOf)
+        texts.find(_.exists(_.nonEmpty)).orElse(keys.lastOption.map(textOf)).getOrElse(Left(""))
+
+  /** Each is asked for only once a page, also when it is read again here. */
+  private def textOf(key: String): Either[String, String] = page.messageOf(key) match
+    case MessageAnswer.Found(text) => Right(text)
+    case MessageAnswer.Missing     => Left(key)
 
   private def languageOf(data: LuaTable): String = field(data, "lang") match
     case text: LuaString =>
@@ -52,7 +59,7 @@ private[lua] final class MessageFunctions(page: ScriptPage, exchange: Exchange):
     case _                => Vector.empty
 
   private def check(what: String, data: LuaTable): Boolean =
-    val found = written(data)
+    val found = written(data).toOption
     what match
       case "exists"     => found.isDefined
       case "isBlank"    => found.forall(_.isEmpty)
@@ -60,8 +67,11 @@ private[lua] final class MessageFunctions(page: ScriptPage, exchange: Exchange):
       case _            => fail("invalid what for 'messageCheck'")
 
   /** The text with its parameters in it, each `$1` once: what a parameter brings is not read. */
-  private def filled(data: LuaTable): LuaString =
-    val message = written(data).getOrElse("")
+  private def filled(data: LuaTable): LuaString = written(data) match
+    case Right(message) => filled(message, data)
+    case Left(key)      => LuaString.of(page.withoutMessage(key))
+
+  private def filled(message: String, data: LuaTable): LuaString =
     val language = languageOf(data)
     val all = values(field(data, "params")).map(value => LuaString.of(parameter(value, language)))
     val out = Buffer(machine)
