@@ -103,7 +103,7 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     Wiki(links.toVector, articles.toVector, Vector.empty)
 
   private def file(inside: Vector[Statement], outside: Vector[Statement]): Option[ResolvedTopic] =
-    Some(ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside))
+    Some(ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside, None))
 
   private def statement(item: Long, subclasses: Boolean) =
     Statement(Sport, ItemId(item), subclasses, "made up")

@@ -1,0 +1,18 @@
+# How the talk pages of rated articles are categorised: {kind} {project} {name}[ {level}][ {importance}].
+# The best comes first; "-" stands for no word: an unknown grade, or a kind whose level tells it.
+project	проєкту
+kind	Вибрана стаття	Вибрані статті
+kind	Вибраний список	Вибрані списки
+kind	Добра стаття	Добрі статті
+kind	-	Статті
+level	I	I рівня
+level	II	II рівня
+level	III	III рівня
+level	IV	IV рівня
+level	-	невідомого рівня
+kind	Список	Списки
+importance	найвища	найвищої важливості
+importance	висока	високої важливості
+importance	середня	середньої важливості
+importance	низька	низької важливості
+importance	-	невідомої важливості

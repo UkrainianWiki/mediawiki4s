@@ -15,6 +15,7 @@ private[book] object TopicLines:
 
   private val Subclasses = "with subclasses"
   private val TopicWord = "topic"
+  private val ProjectWord = "project"
   private val TopicUsage = "topic, category"
 
   /** One entry of a topic's file. */
@@ -23,6 +24,7 @@ private[book] object TopicLines:
     case Linking(link: Mark.Link)
     case Inside(statement: Statement)
     case Outside(statement: Statement)
+    case OfProject(name: String)
 
   /** The topic file `path`, whose lines are `lines`.
     *
@@ -64,7 +66,9 @@ private[book] object TopicLines:
     val repeated = Repeated(links) { (line, what, at) =>
       line.error(s"a second $what, the first at line ${at.toString}")
     }
-    val errors = read.collect { case Left(error) => error } ++ repeated
+    val projects = rest.filter(_.word == ProjectWord).drop(1)
+    val errors = read.collect { case Left(error) => error } ++ repeated ++
+      projects.map(_.error(s"a second $ProjectWord line"))
     topic match
       case Left(error)         => TopicRead(None, error +: errors, Vector.empty, None)
       case Right((line, name)) =>
@@ -73,7 +77,8 @@ private[book] object TopicLines:
           entries.collect { case (_, Own.Excepting(except)) => except },
           entries.collect { case (_, Own.Inside(statement)) => statement },
           entries.collect { case (_, Own.Outside(statement)) => statement },
-          entries.collect { case (_, Own.Linking(link)) => link }
+          entries.collect { case (_, Own.Linking(link)) => link },
+          entries.collectFirst { case (_, Own.OfProject(name)) => name }
         )
         val places = entries.collect {
           case (at, Own.Excepting(except)) => Entered.OfExcept(name, except) -> at.place
@@ -98,9 +103,15 @@ private[book] object TopicLines:
             .map(why => line.error(s"${found.property.text} is avoided: $why"))
             .toLeft(Own.Inside(found))
         }
-      case "outside" => statement(line).map(Own.Outside(_))
-      case TopicWord => Left(line.error("a second topic line"))
-      case other     => Left(line.error(s"unknown word $other"))
+      case "outside"   => statement(line).map(Own.Outside(_))
+      case ProjectWord => project(line).map(Own.OfProject(_))
+      case TopicWord   => Left(line.error("a second topic line"))
+      case other       => Left(line.error(s"unknown word $other"))
+
+  private def project(line: Line): Either[ReadError, String] =
+    line.cells match
+      case Vector(_, name) if name.nonEmpty => Right(name)
+      case _ => Left(line.wrongCells("project, its name on the wiki"))
 
   private def except(
       wiki: WikiFile,
