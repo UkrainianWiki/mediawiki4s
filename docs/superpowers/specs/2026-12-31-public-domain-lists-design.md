@@ -58,7 +58,7 @@ Law of Ukraine No. 2811-IX of 1 December 2022 "Про авторське пра�
 - There is no rule counting from publication within 30 years of death (that was the 1993 law) and none for authors of the aggressor state.
 - Whether part 6 may lengthen a term that had already ended is not settled by the text. It does not arise for rehabilitations before the term ended, which is every case of a list year; it is written in the bot's DECISIONS.md as an open question, not decided in code.
 
-**Commons also requires the US.** A work from Ukraine had its US term restored in 1996 (URAA), so a work published in 1931 or later is protected in the US for 95 years from publication, whoever its author. Buildings are free to photograph in the US; sculptures and paintings are not. The Commons output says this per kind of work and never marks a file as uploadable for the US.
+**Commons also requires the US.** A work from Ukraine had its US term restored in 1996 (URAA), so a work published in Y − 95 or later (1932 for the list of 2027) is protected in the US for 95 years from publication, whoever its author. Buildings are free to photograph in the US; sculptures and paintings are not. The Commons output says this per kind of work and never marks a file as uploadable for the US.
 
 Freedom of panorama: Article 22(10) allows pictures of works permanently in public places only where they "do not have independent economic value"; Commons reads that as non-commercial and keeps `NoFoP-Ukraine` ([Commons:Copyright rules by territory/Ukraine](https://commons.wikimedia.org/wiki/Commons:Copyright_rules_by_territory/Ukraine)). A monument or building becomes free to photograph when all its authors are free.
 
@@ -68,8 +68,8 @@ The bot is `bots/public-domain`, split as the others: `botsPublicDomain` (`core/
 
 Two commands:
 
-- **`prepare --year Y`** reads the sources and keeps what it read in a run folder (`$XDG_CACHE_HOME/mediawiki4s/public-domain/{Y}/{date}/`, else `~/.cache/…`), as the topics tool keeps its statements. It is the only command that uses the network.
-- **`list --year Y [--decisions FILE] [--top N]`** applies the rules and a person's decisions to a prepared run and writes the outputs. It is offline and gives the same files for the same run and decisions.
+- **`prepare --year Y [--decisions FILE]`** reads the sources and keeps what it read in `$XDG_CACHE_HOME/mediawiki4s/public-domain/{Y}/prepared.json` (else `~/.cache/…`), with the time it started inside; the next run of the year replaces it (changed while building, 2026-12-31). The file holds the people, and beside them what gives no row: the pages without an item, the uk.wikisource hits that their text does not confirm, the items that give no person, the Commons leads and the requests that could not be read. It is the only command that uses the network.
+- **`list --year Y [--decisions FILE] [--top N] [--out DIR]`** applies the rules and a person's decisions to a prepared run and writes the outputs. It is offline and gives the same files for the same run and decisions.
 
 ### Candidates (prepare)
 
@@ -78,10 +78,10 @@ Each candidate keeps every source that named it, so differences between sources 
 1. **uk.wikipedia, `Категорія:Померли {Y − 71}`:** its members (articles), joined to their items. A member whose item does not date its death to that year is a review reason. The category and Wikidata agreed to 1% in 2026 (637 and 644).
 2. **Wikidata, died in Y − 71, later step:** humans with P570 in that year whose article is not in the category, and those without a uk.wikipedia article but with a tie to Ukraine (P19 or P20 in Ukraine, P27 Ukraine or the Ukrainian SSR, P1412 Ukrainian or Crimean Tatar; citizenship alone finds 9 of 765). This needs a query service client outside the topics tool, whose `StatementSource` reads only links between items; it is the first later step, and until then a known gap in DECISIONS.md.
 3. **uk.wikisource, rehabilitated in Y − 71:** the pages of the `Автор` namespace (102) whose template `автор` has `реабілітація = Y − 71`, found by a phrase search (`insource:"реабілітація Y−71"`, 29 hits for 1956 on 2026-12-31) and confirmed by reading the template's field with `wikitext` `Fields`, so a match in other text is not taken; joined to their items by the page's `wikibase_item`.
-4. **uk.wikipedia, posthumously rehabilitated:** members of `Категорія:Посмертно реабілітовані` whose text says they were rehabilitated in Y − 71 (a pattern over the article's text). This is a **hint**, never a source of the year: it opens a review reason that a person closes with a source.
+4. **uk.wikipedia, posthumously rehabilitated:** the members of `Категорія:Посмертно реабілітовані`, each with the years its text gives beside a word of rehabilitation (a pattern over the article's text). This is a **hint**, never a source of the year: it opens a review reason that a person closes with a source, when it comes after the death and in Y − 71, or in any year for one who died in Y − 71 (changed while building, 2026-12-31).
 5. **A person's decisions:** a row the file adds.
 
-For each candidate `prepare` then reads its Wikidata item (labels and descriptions in uk and en, P569 and P570 with their precision, P106, P27, P19, P20, P800 with the works' labels and uk.wikipedia titles, P373 Commons category, P1472 Commons Creator page, the ids of ЕСУ and ВУЕ, the count of sitelinks, the uk.wikipedia and uk.wikisource titles) and the views of its uk.wikipedia article over the year Y − 1 from the page-views API (`dumps/pageviews`' `PageviewsApi`).
+For each candidate `prepare` then reads its Wikidata item (labels and descriptions in uk and en, P569 and P570 with their precision, P106, P27, P19, P20, P800 with the works' labels and uk.wikipedia titles, P373 Commons category, P1472 Commons Creator page, the ids of ЕСУ and ВУЕ, the count of sitelinks, the uk.wikipedia and uk.wikisource titles) and the views of its uk.wikipedia article over the year Y − 1 from the page-views API (`dumps/pageviews`' `PageviewsApi`). Then it reads the uk.wikisource author page of every candidate who has one and takes the `реабілітація` field, whatever year it gives, so that one who died in Y − 71 and was rehabilitated after death later is not listed by the death (changed while building, 2026-12-31).
 
 ### Rules (list)
 
@@ -108,16 +108,16 @@ A TSV the reviewers keep (in a wiki page or a shared folder; the bot reads a fil
 
 By the views of the uk.wikipedia article in Y − 1, then by the count of sitelinks, then by name. The two numbers are columns, and the order is said above the table: no hidden weight.
 
-### Outputs (in the run folder)
+### Outputs (in the folder of `--out`, `public-domain-{Y}` by default)
 
-1. **`list.wiki`:** the table for the ukwiki page, between the markers `<!-- public-domain-bot:start -->` and `<!-- public-domain-bot:end -->`, made with `tables.WikiTable`: №; author (link, or a red link with the item); years of life; occupations (up to three, uk labels); basis (`смерть {Y−71}` or `посмертна реабілітація {Y−71}`, with a note citing the part of Article 31); notable works (P800 only, else empty); uk.wikisource; Commons; sitelinks; views; notes.
+1. **`list.wiki`:** the table for the ukwiki page, between the markers `<!-- public-domain-bot:start -->` and `<!-- public-domain-bot:end -->`, made with `tables.WikiTable`: №; author (link to the article; without one, the label in plain text with a link to the item, never a red link, which could point to a namesake (changed while building, 2026-12-31)); years of life; occupations (up to three, uk labels); basis (`смерть {Y−71}` or `посмертна реабілітація {Y−71}`, with a note citing the part of Article 31); notable works (P800 only, else empty); uk.wikisource; Commons; sitelinks; views; notes.
 2. **`review.tsv`** and **`review.wiki`:** every candidate, also those left out, with its status, its reasons, its sources and the links a reviewer checks it by (ЕСУ, ВУЕ, Open List's search, the item, the article).
 3. **`press.md`:** the first N rows of the list (default 40) as a data sheet in Ukrainian: name, dates, occupations, the basis with the law's words, sourced works, links; the rows of the review table that a person should look at before writing; the paragraph on the law (parts 2 and 6, quoted).
 4. **`commons.tsv`:**
    - every deletion request in `Category:Undelete in {Y}` (527 for 2027), with the candidates its text names;
    - the deletion requests in `Category:Ukrainian FOP cases/deleted` (6,630) whose text names a candidate who is a sculptor or an architect: undeletion leads, each to be checked, since a monument has other authors too;
    - each candidate who is a photographer, painter, graphic artist, sculptor or architect, with the Commons category and Creator page: what may now be uploaded, with the US note.
-5. **`wikisource.tsv`:** each candidate whose occupation is writing or translating, with the uk.wikisource author page or its red link, for volunteers choosing what to put on Wikisource.
+5. **`wikisource.tsv`:** each listed author whose occupation is writing or translating, with the uk.wikisource author page or a suggested title for it (changed while building, 2026-12-31), for volunteers choosing what to put on Wikisource.
 
 Texts are Ukrainian, with English beside them, in `i18n/{uk,en,qqq}.json` through `Messages`.
 
