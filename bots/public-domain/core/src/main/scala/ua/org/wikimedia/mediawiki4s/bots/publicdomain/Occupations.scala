@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.publicdomain
 
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 
-/** The occupations (P106) that a row has a note for, by their Wikidata items. */
+/** The occupations (P106) that the bot tells apart, by their Wikidata items. */
 object Occupations:
 
   private val FilmDirector = "Q2526255"
@@ -13,6 +13,8 @@ object Occupations:
   private val Singer = "Q177220"
   private val Actor = "Q33999"
   private val Dancer = "Q5716684"
+  private val Sculptor = "Q1281618"
+  private val Architect = "Q42973"
 
   /** The authors of a film of Article 16(1) but the composer, who also writes music by itself. */
   val Film: Set[EntityId] =
@@ -22,5 +24,8 @@ object Occupations:
 
   /** A performer's rights are not an author's. */
   val Performing: Set[EntityId] = items(Singer, Actor, Dancer)
+
+  /** The authors of works that freedom of panorama is about. */
+  val Panorama: Set[EntityId] = items(Sculptor, Architect)
 
   private def items(ids: String*): Set[EntityId] = ids.flatMap(EntityId.parse).toSet
