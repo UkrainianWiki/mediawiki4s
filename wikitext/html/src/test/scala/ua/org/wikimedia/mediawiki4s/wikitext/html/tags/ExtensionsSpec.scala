@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
 
@@ -28,9 +29,17 @@ class ExtensionsSpec extends AnyFlatSpec with Matchers:
     val site = wiki.site.copy(syntax = WikiSyntax.of(wiki.site.syntax.titles, withTag))
     val rules =
       PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
-    val source = PageCase("", Page, text, templates).source(site.syntax)
+    val known = PageCase("", Page, text, templates).source(site.syntax)
+    val source = new PageSource:
+      export known.{exist, pages}
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+        askedFor += names
+        names.map(_ -> FileAnswer.Missing).toMap
     HtmlRenderer(site, rules, source, limits, Scripting.None, Vector(extension))
       .render(PageTitle(Page), text, wiki.at)
+
+  /** The files of each question. */
+  private val askedFor = mutable.ArrayBuffer.empty[Vector[FileName]]
 
   "A tag of an extension" should "be read, written and counted" in {
     val page = render("<counted>a</counted> <counted>''b''</counted>")
@@ -42,6 +51,12 @@ class ExtensionsSpec extends AnyFlatSpec with Matchers:
     val extension = Counted()
     render("<counted>a</counted><ref><counted>b</counted></ref>", extension): Unit
     extension.askedAt.toVector shouldBe Vector(2)
+  }
+
+  it should "have its files asked about with those of the page" in {
+    askedFor.clear()
+    render("[[Файл:A.jpg]]<counted file=\"B.jpg\">a</counted>"): Unit
+    askedFor.map(_.map(_.value).toSet).toVector shouldBe Vector(Set("A.jpg", "B.jpg"))
   }
 
   it should "be read in lower case" in {
@@ -111,6 +126,20 @@ class ExtensionsSpec extends AnyFlatSpec with Matchers:
     Extensions.checked(Vector(Counted(), Named(Set("other")))) should have size 2
   }
 
+  it should "be looked at when a renderer is made" in {
+    val rules =
+      PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
+    val twice = Vector(Counted(), Counted())
+    an[IllegalArgumentException] should be thrownBy HtmlRenderer(
+      wiki.site,
+      rules,
+      PageSource.of(Map.empty),
+      Limits.Default,
+      Scripting.None,
+      twice
+    )
+  }
+
 private object ExtensionsSpec:
 
   private val Page = "Приклад"
@@ -133,7 +162,8 @@ private object ExtensionsSpec:
         page.holdBeside(text.length.toLong)
         val inside = page.text(tag, text)
         val made = new OwnMade:
-          def files(writing: PageWriting): Vector[FileName] = Vector.empty
+          def files(writing: PageWriting): Vector[FileName] =
+            Attributes.of(tag).filter(_.name == "file").map(one => FileName(one.value))
           def html(writing: PageWriting): MadeHtml =
             val words = writing.html(Vector(Part.Of(inside)))
             MadeHtml(s"<b>$number of ${count.value}: $words</b>", Vector.empty)
