@@ -36,6 +36,6 @@ sbt "wikitextTools/run answers parser-features"            # the answers of medi
 
 ## The protocol
 
-That of the [adapters](../parsers/README.md), with lines of JSON: the first line is empty of news, and the program answers `{"ready": version}`. Each line after it is a page, and the answer has its `id` and the key of its row. `{"cannot": row}` is a parser that has nothing to call for it: then its documentation or source tells the state. `failed` is an error of the parser, with `"by": "program"` one of ours, which counts for nothing.
+That of the [adapters](../parsers/README.md), with lines of JSON: the first line has nothing for a program, which answers `{"ready": version}`. Each line after it is a page, and the answer has its `id` and the key of its row. `{"cannot": row}` is a parser that has nothing to call for it: then its documentation or source tells the state. `failed` is an error of the parser, with `"by": "program"` one of ours, which counts for nothing.
 
 A folder has the program and a `Dockerfile`, whose context is this folder and whose `PARSER` is the image of the adapter. `protocol.py` and `Protocol.java` are what the programs of a language share.

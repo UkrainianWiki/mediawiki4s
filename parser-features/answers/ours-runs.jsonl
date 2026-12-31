@@ -1,0 +1,84 @@
+{"id":"run/tree-1","tree":[{"kind":"template","name":"Картка","children":[]}]}
+{"id":"run/tree-2","tree":[{"kind":"template","name":"Картка","children":[{"kind":"template","name":"Прапор","children":[]},{"kind":"link","name":"Україна","children":[]}]}]}
+{"id":"run/tree-3","tree":[{"kind":"template","name":"Прапор","children":[]},{"kind":"link","name":"Львів","children":[]}]}
+{"id":"run/tree-4","tree":[{"kind":"template","name":"Прапор","children":[]},{"kind":"link","name":"Львів","children":[]},{"kind":"link","name":"Одеса","children":[]}]}
+{"id":"run/tree-5","tree":[{"kind":"comment","name":null,"children":[]},{"kind":"tag","name":"nowiki","children":[]},{"kind":"template","name":"Нове","children":[]}]}
+{"id":"run/tree-6","tree":[{"kind":"tag","name":"ref","children":[{"kind":"template","name":"Книга","children":[]},{"kind":"link","name":"Київ","children":[]}]}]}
+{"id":"run/tree-7","tree":[{"kind":"parameter","name":"назва","children":[{"kind":"template","name":"Прапор","children":[]}]}]}
+{"id":"run/tree-8","tree":[{"kind":"heading","name":"2","children":[]},{"kind":"link","name":"Київ","children":[]},{"kind":"heading","name":"3","children":[{"kind":"template","name":"Прапор","children":[]}]},{"kind":"template","name":"Картка","children":[]}]}
+{"id":"run/tree-9","tree":[{"kind":"template","name":"Прапор","children":[]},{"kind":"link","name":"Львів","children":[]}]}
+{"id":"run/tree-10","tree":[{"kind":"link","name":"Київ","children":[]},{"kind":"template","name":"Прапор","children":[]},{"kind":"link","name":"Львів","children":[]}]}
+{"id":"run/tree-11","tree":[{"kind":"template","name":"Прапор","children":[]},{"kind":"link","name":"Ґанок","children":[]},{"kind":"template","name":" їжа 🍏\n","children":[]}]}
+{"id":"run/tree-12","tree":[{"kind":"template","name":"Картка\n<!-- поля -->\n","children":[{"kind":"comment","name":null,"children":[]},{"kind":"comment","name":null,"children":[]},{"kind":"parameter","name":"сайт","children":[]}]}]}
+{"id":"run/tree-13","tree":[{"kind":"heading","name":"2","children":[]},{"kind":"link","name":"Київ","children":[]},{"kind":"link","name":"Львів","children":[]},{"kind":"heading","name":"3","children":[]},{"kind":"link","name":"Одеса","children":[]}]}
+{"id":"run/tree-14","tree":[{"kind":"link","name":"Київ","children":[]},{"kind":"link","name":"Львів","children":[]},{"kind":"link","name":"Одеса","children":[]}]}
+{"id":"run/tree-15","tree":[{"kind":"tag","name":"ref","children":[{"kind":"link","name":"Київ","children":[]}]},{"kind":"link","name":"Львів","children":[]},{"kind":"tag","name":"ref","children":[{"kind":"link","name":"Одеса","children":[]}]}]}
+{"id":"run/read-1","value":"5"}
+{"id":"run/read-2","value":"5"}
+{"id":"run/read-3","value":"20"}
+{"id":"run/read-4","value":"Приклад"}
+{"id":"run/read-5","value":"{{Місто|назва=Київ}}"}
+{"id":"run/read-6","value":"[[Київ|столиця]]"}
+{"id":"run/read-7","value":"https://example.org/?а=б&в=г"}
+{"id":"run/read-8","value":"5"}
+{"id":"run/read-9","value":"5"}
+{"id":"run/read-10","value":null}
+{"id":"run/read-11","value":""}
+{"id":"run/read-12","value":"6"}
+{"id":"run/read-13","value":"5"}
+{"id":"run/read-14","value":"5"}
+{"id":"run/read-15","value":"а ґ"}
+{"id":"run/change-1","text":"Перед {{Картка|назва=Приклад|років=6}} після."}
+{"id":"run/change-2","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 6\n| місто = Київ\n}}\nПісля."}
+{"id":"run/change-3","text":"{{Прапор|Київ|30}}"}
+{"id":"run/change-4","text":"{{Картка|місто={{Місто|назва=Київ}}|назва=Інша 😀}}"}
+{"id":"run/change-5","text":"{{Картка|назва=Приклад|місто=[[Київ|столиця]] {{Прапор|Київ}}}}"}
+{"id":"run/change-6","text":"{{Картка|років=5|назва=Приклад|років=7}}"}
+{"id":"run/change-7","text":"{{Картка|років=5|назва=Приклад}}"}
+{"id":"run/change-8","text":"{{Картка\n| назва = Приклад\n| років = 6 <!-- перевірити -->\n}}"}
+{"id":"run/change-9","text":"Перед {{Картка|назва=Приклад|років=5|місто=Київ}} після."}
+{"id":"run/change-10","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 5\n| місто = Київ\n}}\nПісля."}
+{"id":"run/change-11","text":"Перед {{Картка|років=5}} після."}
+{"id":"run/change-12","text":"Перед {{Картка|років=5}} після."}
+{"id":"run/change-13","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 5\n}}\nПісля."}
+{"id":"run/change-14","text":"{{Картка|років=5}}"}
+{"id":"run/change-15","text":"{{Картка|назва=Приклад\n\nТекст.\n\n{{Прапор|Київ}}"}
+{"id":"run/stays-1","text":"  ''а'' <!-- {{Картка|років=1}} -->\n\n\n{|class=x\n|-\n|а||{{інша|років=2}}\n|}\n{{ картка |років=6|  назва=[[Б|в]]<!-- так --> }}<ref name = а>{{ г|д }}</ref>\t\n<b>не закрито &nbsp;\n\n"}
+{"id":"run/stays-2","text":"{{Картка\n| назва      = Приклад\n|років=6\n |  місто   =Київ\n\n| сайт =\n}}"}
+{"id":"run/stays-3","text":"{{Картка\n | назва   = Приклад\n | років   =   6\n | місто   = Київ  \n}}\n"}
+{"id":"run/stays-4","text":"{| class=\"wikitable\"  style='color:red'\n!а!! б\n|-  \n|1 ||{{Картка|років=6}}|| 2\n|-\n\n| colspan=2|в\n|}  \nдалі"}
+{"id":"run/stays-5","text":"==А==\n===  Б ===  \n{{Картка|років=6}}\n====В===\n= Г =\n----далі"}
+{"id":"run/stays-6","text":"<BR/>а<br>{{Картка|років=6}}<b>б <I>в</i>\n<ref name = \"а\" /><references/>\n<div CLASS=x>г</DIV >"}
+{"id":"run/stays-7","text":"[[ Київ | столиця ]] [[київ]]ський &nbsp;&#8212;&mdash; {{Картка|років=6}} [https://example.org  сайт ]  https://example.org/а_б\n[[категорія:а_б| ]]"}
+{"id":"run/stays-8","text":"\n\n*а\n*  б {{Картка|років=6}}\n:*в\n;г:д\n#  \n\n\n\t е  \n ж\n"}
+{"id":"run/stays-9","text":"<nowiki>{{Картка|років=5}}</nowiki><nowiki />'''''а'' б'''\n<!-- в --> <!-- г\n--> {{Картка|років=6}} <pre> {{Картка|років=5}}</pre>"}
+{"id":"run/stays-10","text":"{{Прапор|назва=Приклад\n\n[[Київ\n\n{{Картка|років=6| назва= б}} }} ]] {{{в"}
+{"id":"run/stays-11","text":"{{Таблиця |а = {{ Картка | років = 6 |б}}\n|в={{Прапор|років= 5 }}|г}}"}
+{"id":"run/stays-12","text":"Е́то 👩‍👩‍👧 {{Картка| років=6 |🍏= ґ}} é  ​ї ї «»"}
+{"id":"run/stays-13","text":"{{#if: а | б |в }} {{formatnum: 1234}} __NOTOC__ {{PAGENAME}} {{{а|}}}\n{{Картка|років=6}}\n{{DEFAULTSORT:а б}}<includeonly>г</includeonly>"}
+{"id":"run/tables-1","tables":[[["а","б"],["в","г"]]]}
+{"id":"run/tables-2","tables":[[["Місто","Років"],["Київ","5"],["Львів","6"]]]}
+{"id":"run/tables-3","tables":[[["а","б"],["в","г"],["ґ"]]]}
+{"id":"run/tables-4","tables":[[["столиця","5"],["Львів","6 😀"]]]}
+{"id":"run/tables-5","tables":[[["прапор","б"],["в","г"]]]}
+{"id":"run/tables-6","tables":[[["а","б || в"],["г","д"]]]}
+{"id":"run/tables-7","tables":[[["а",""],["г","ґ"]],[["б","в"]]]}
+{"id":"run/tables-8","tables":[[["а","б"],["в","г"]]]}
+{"id":"run/tables-9","tables":[[["а","","б"],["","в"]]]}
+{"id":"run/tables-10","tables":[[["Перший рядок другий рядок","б"],["в","г"]]]}
+{"id":"run/tables-11","tables":[[["а"]],[["б"]]]}
+{"id":"run/tables-12","tables":[]}
+{"id":"run/tables-13","tables":[[["Київ","1,5","−2"],["Львів","а","3"]]]}
+{"id":"run/lists-1","cannot":"lists"}
+{"id":"run/lists-2","cannot":"lists"}
+{"id":"run/lists-3","cannot":"lists"}
+{"id":"run/lists-4","cannot":"lists"}
+{"id":"run/lists-5","cannot":"lists"}
+{"id":"run/lists-6","cannot":"lists"}
+{"id":"run/lists-7","cannot":"lists"}
+{"id":"run/lists-8","cannot":"lists"}
+{"id":"run/lists-9","cannot":"lists"}
+{"id":"run/lists-10","cannot":"lists"}
+{"id":"run/lists-11","cannot":"lists"}
+{"id":"run/lists-12","cannot":"lists"}
+{"id":"run/lists-13","cannot":"lists"}
