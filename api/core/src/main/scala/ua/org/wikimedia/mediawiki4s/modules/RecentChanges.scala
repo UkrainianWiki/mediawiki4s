@@ -2,9 +2,11 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
+import scala.util.control.NonFatal
+
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RecentChangeId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, keyed, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{
   FieldReader,
   Fields,
@@ -168,6 +170,68 @@ object RecentChanges:
       optional[String]("logtype", Gate.anyOf("loginfo")) ++
       optional[String]("logaction", Gate.anyOf("loginfo")) ++
       optional[ujson.Obj]("logparams", Gate.anyOf("loginfo"))
+
+  /** A change read as its kind, with the ids that kind has ([[change]]). */
+  enum Change:
+
+    /** An edit: its revision and the one before it. */
+    case Edit(revision: RevisionId, previous: RevisionId)
+
+    /** A page creation: its first revision. */
+    case New(revision: RevisionId)
+
+    /** A log entry: its id, `None` when its action is hidden from this reader. */
+    case Log(id: Option[LogId])
+
+    /** A page added to or removed from a category, under the category's title: the page's revision
+      * that did it (`CategoryMembershipChange`, `$revision->getId()`) and that edit's previous
+      * revision, `None` for a page creation (`rc_last_oldid` 0).
+      */
+    case Categorize(revision: RevisionId, previous: Option[RevisionId])
+
+    /** A change of another source: Wikibase's client writes the page's latest revision in both
+      * (`Wikibase\Client\RecentChanges\RecentChangeFactory`), another extension what it likes;
+      * `None` where the server sends 0.
+      */
+    case External(revision: Option[RevisionId], previous: Option[RevisionId])
+
+  /** `rcprop=ids|loginfo` together: the change read as its kind ([[Change]]), from its type, its
+    * revision ids and its log id. A log entry whose action is hidden from this reader has neither
+    * its revision ids nor its log id (`ApiQueryRecentChanges::extractRowInfo`). An edit or a page
+    * creation without its revision fails, naming the key.
+    */
+  val change: Fields["change" *: EmptyTuple, Change *: EmptyTuple] =
+    keyed("change", Gate.allOf("ids", "loginfo"), Vector("type", "revid", "old_revid", "logid"))(
+      changeOf
+    )
+
+  private def changeOf(obj: ujson.Obj): Change =
+    val kind = obj.value.get("type") match
+      case Some(value) => reading("type")(summon[FieldReader[ChangeType]].read(value))
+      case None        => throw IllegalArgumentException("field change: key type is absent")
+    def id(key: String): Option[Long] =
+      obj.value.get(key) match
+        case None | Some(ujson.Null) => None
+        case Some(value)             => Some(reading(key)(value.num.toLong)).filter(_ != 0L)
+    def revision(key: String): Option[RevisionId] = id(key).map(RevisionId(_))
+    def needed(key: String): RevisionId =
+      revision(key).getOrElse(
+        throw IllegalArgumentException(
+          s"field change: key $key is absent or 0 for a change of type ${kind.wire}"
+        )
+      )
+    kind match
+      case ChangeType.Edit       => Change.Edit(needed("revid"), needed("old_revid"))
+      case ChangeType.New        => Change.New(needed("revid"))
+      case ChangeType.Log        => Change.Log(id("logid").map(LogId(_)))
+      case ChangeType.Categorize => Change.Categorize(needed("revid"), revision("old_revid"))
+      case ChangeType.External   => Change.External(revision("revid"), revision("old_revid"))
+
+  private def reading[A](key: String)(read: => A): A =
+    try read
+    catch
+      case NonFatal(cause) =>
+        throw IllegalArgumentException(s"field change: key $key: $cause", cause)
 
   /** `rcprop=tags`: the change tags, empty when there are none. */
   val tags: Fields["tags" *: EmptyTuple, Vector[String] *: EmptyTuple] =

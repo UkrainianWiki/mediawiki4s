@@ -427,6 +427,7 @@ private[apidocs] object TypedBindings:
       Some(EntryForm.FieldsParams),
       Vector(
         Selection.of("changetype", RecentChanges.changetype),
+        Selection.of("change", RecentChanges.change),
         Selection.of("title", RecentChanges.title),
         Selection.of("ids", RecentChanges.ids),
         Selection.of("user", RecentChanges.user),
