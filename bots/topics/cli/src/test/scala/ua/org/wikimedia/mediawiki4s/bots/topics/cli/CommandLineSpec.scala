@@ -36,9 +36,11 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     read("status" +: (Wiki ++ whole ++ statements)*) shouldBe Right(Invocation.Status(full, file))
     val list = "list" +: (Wiki ++ Vector("--topic", "Фізика", "--out", "f.tsv"))
     read(list*) shouldBe
-      Right(Invocation.ListOf(bare, None, "Фізика", Path.of("f.tsv"), None))
-    read((list ++ whole ++ statements ++ Vector("--undecided", "u.tsv"))*) shouldBe
-      Right(Invocation.ListOf(full, file, "Фізика", Path.of("f.tsv"), Some(Path.of("u.tsv"))))
+      Right(Invocation.ListOf(bare, None, "Фізика", Path.of("f.tsv"), None, None))
+    val more = Vector("--undecided", "u.tsv", "--beside", "b.tsv")
+    val (undecided, beside) = (Some(Path.of("u.tsv")), Some(Path.of("b.tsv")))
+    read((list ++ whole ++ statements ++ more)*) shouldBe
+      Right(Invocation.ListOf(full, file, "Фізика", Path.of("f.tsv"), undecided, beside))
     val explain = "explain" +: (Wiki ++ Vector("--topic", "Фізика", "--article", "Атом"))
     read(explain*) shouldBe Right(Invocation.Explain(bare, None, "Фізика", "Атом", 10))
     read((explain ++ Vector("--most", "3"))*) shouldBe
@@ -67,6 +69,11 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       )
     outputs("f.tsv", "./f.tsv") should include("--undecided is a file of its own")
     outputs("f.tsv", "f.tsv.about.txt") should include("--undecided is a file of its own")
+    Vector("./f.tsv", "f.tsv.about.txt", "u.tsv").foreach { beside =>
+      val files = Vector("--out", "f.tsv", "--undecided", "u.tsv", "--beside", beside)
+      refusal("list" +: (Wiki ++ Vector("--topic", "T") ++ files)*) should
+        include("--beside is a file of its own")
+    }
   }
 
   it should "give the help when asked, also of one command" in {

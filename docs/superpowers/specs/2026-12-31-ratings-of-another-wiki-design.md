@@ -80,6 +80,7 @@ Not goals: writing ratings to a wiki; one scale for two wikis; saying how good a
 - A small project made by hand: each part, an article without an item, a rating without importance, `NA` and `Unknown`, two pages of an answer.
 - Both sources give the same rows for the same made-up project. No figure of the replicas' speed is claimed before a person has measured it.
 - On chess the counts are those of the table, but for what the wikis changed since.
+  Tried on 2026-12-31 with the built tool (the run of 2026-12-01): 8,105 articles, 86 of them without an item; 1,798 certain, 412 undecided, 58 elsewhere, 5,751 missing. Of the 291 of top or high importance 179 are certain, 81 undecided, 2 elsewhere and 29 missing.
 
 ## Pull requests
 

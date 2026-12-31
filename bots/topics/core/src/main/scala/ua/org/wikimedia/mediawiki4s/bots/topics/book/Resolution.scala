@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
+import ua.org.wikimedia.mediawiki4s.bots.topics.ProjectName
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
@@ -27,7 +28,8 @@ final case class ResolvedTopic(
     links: Map[LinkId, Mark.Link],
     inside: Vector[Statement],
     outside: Vector[Statement],
-    project: Option[OwnProject]
+    project: Option[OwnProject],
+    beside: Option[ProjectName]
 )
 
 /** A [[Rulebook]] with the nodes and links of one graph in the place of titles.
@@ -128,7 +130,8 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
           links.values.toMap,
           file.inside,
           file.outside,
-          file.project
+          file.project,
+          file.beside
         )
         Found(Vector(resolved), locks.notes ++ links.notes)
 

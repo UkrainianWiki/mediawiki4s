@@ -8,10 +8,10 @@ import java.time.{LocalDate, ZoneOffset}
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
   PrepareError,
+  ProjectSource,
   Runs,
   StatementSource,
   StatementsError
@@ -19,6 +19,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 
 /** What `prepare` asks of the network. */
 private[cli] trait Network extends AutoCloseable:
@@ -28,6 +29,9 @@ private[cli] trait Network extends AutoCloseable:
 
   /** Wikidata's statements. */
   def statements: StatementSource
+
+  /** The projects of other wikis. */
+  def projects: ProjectSource
 
 /** The standard output did not take all that was written: whoever read it has gone, or its disk is
   * full.
@@ -82,6 +86,11 @@ object Main:
     private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
     val runs: Runs = Runs.of(http, source)
     val statements: StatementSource = StatementSource.wikidata(userAgent)
+    // What the wiki warns of, a project that it does not know, is told as a project without articles.
+    val projects: ProjectSource = ProjectSource.api { wiki =>
+      val config = WikiConfig.forHost(s"$wiki.org")
+      Wiki(config.copy(userAgent = userAgent, onWarning = _ => ()), backend)
+    }
     def close(): Unit = backend.close()
 
   /** What the tool runs on, so that a spec can run it without the network or the process.

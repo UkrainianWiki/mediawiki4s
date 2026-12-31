@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import java.nio.file.Path
 import java.time.LocalDate
 
-import cats.data.Validated
+import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Kept, StatementSource}
@@ -35,13 +35,16 @@ enum Invocation:
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
 
-  /** Write a topic's articles to `out`, the undecided ones to `undecided` when it is given. */
+  /** Write a topic's articles to `out`; when they are given, the undecided ones to `undecided` and
+    * the project of another wiki that the topic's file names to `beside`.
+    */
   case ListOf(
       common: Common,
       statements: Option[Path],
       topic: String,
       out: Path,
-      undecided: Option[Path]
+      undecided: Option[Path],
+      beside: Option[Path]
   )
 
   /** Give at most `most` ways from the topic to the article. */
@@ -125,12 +128,13 @@ object CommandLine:
         statements,
         topic,
         written("out", "write the certain articles to this file, and about them beside"),
-        written("undecided", "write the undecided articles, which may be many, here").orNone
-      ).mapN(Invocation.ListOf(_, _, _, _, _)).mapValidated {
-        case Invocation.ListOf(_, _, _, out, Some(undecided)) if same(out, undecided) =>
-          "--undecided is a file of its own".invalidNel
-        case asked => asked.validNel
-      }
+        written("undecided", "write the undecided articles, which may be many, here").orNone,
+        written(
+          "beside",
+          "write where the articles of the project of another wiki, which the topic's file names, " +
+            "stand in the topic"
+        ).orNone
+      ).mapN(new Invocation.ListOf(_, _, _, _, _, _)).mapValidated(ofTheirOwn)
     )
 
   /** The option `name` of a file to write; a root such as `/` has no name that a file could have.
@@ -140,9 +144,15 @@ object CommandLine:
       .option[Path](name, help)
       .validate(s"--$name is a file")(path => Option(path.getFileName).isDefined)
 
-  private def same(out: Path, undecided: Path): Boolean =
-    val written = Vector(out, Outputs.about(out)).map(_.toAbsolutePath.normalize)
-    written.contains(undecided.toAbsolutePath.normalize)
+  /** Refuses one file for two of the outputs. */
+  private def ofTheirOwn(asked: Invocation.ListOf): ValidatedNel[String, Invocation] =
+    def same(file: Path, others: Iterable[Path]): Boolean =
+      others.map(_.toAbsolutePath.normalize).toVector.contains(file.toAbsolutePath.normalize)
+    val first = Vector(asked.out, Outputs.about(asked.out))
+    if asked.undecided.exists(same(_, first)) then "--undecided is a file of its own".invalidNel
+    else if asked.beside.exists(same(_, first ++ asked.undecided)) then
+      "--beside is a file of its own".invalidNel
+    else asked.validNel
 
   private val explain: Opts[Invocation] =
     val article = Opts.option[String]("article", "the article's title", metavar = "title")

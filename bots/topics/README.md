@@ -57,6 +57,7 @@ A User-Agent set without a contact is refused.
 | `--topic CATEGORY` | `list`, `explain` | any category of the wiki, with or without `Категорія:`, with spaces or underscores |
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
+| `--beside FILE` | `list` | write where the articles of a project of another wiki stand in the topic ([Beside another wiki](#beside-another-wiki)) |
 | `--article TITLE` | `explain` | the article |
 | `--most N` | `explain` | at most so many ways (10) |
 
@@ -103,6 +104,14 @@ projects say of the articles, which takes about as long as the graph. They are k
 graph, and made again when `ratings.tsv` changes. Categories whose names almost fit that file are
 told: the wiki may have a new grade. A graph that was kept before has no ratings until `prepare` runs
 again; when the site has its run no more, `prepare` says so and goes on without them.
+
+When a topic's file names a [project of another wiki](#beside-another-wiki), `prepare` reads that project
+from the wiki's API, once a day. One that cannot be read, or that has no articles, is told, and
+`prepare` goes on:
+
+```text
+project Chess of en.wikipedia, read from the wiki's API: 8,105 articles, 86 of them without an item, kept in {file}
+```
 
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, and the statements with every other property that a topic's file names. The service sometimes
@@ -184,6 +193,50 @@ A file that is there already is replaced whole or not at all. The undecided part
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
 output may not be a file that the tool reads, nor stand in the rulebook's folder or in that of the
 kept files.
+
+### Beside another wiki
+
+A project of another wiki, such as WikiProject Chess of the English Wikipedia, has its own view of
+what belongs to a subject, how good each article is and how much it matters. `--beside FILE` writes its
+articles to a file of their own, each with its place in the topic here. The project is named by a line
+of the [topic's file](#a-rulebook), and `prepare` reads it:
+
+```bash
+java -jar "$JAR" list --wiki uk.wikipedia --topic Шахи --out shakhy.tsv --beside chess.tsv
+```
+
+The articles are matched by their Wikidata items. The columns are `part`, `page_id`, `title`, `item`,
+`their_title`, `their_quality`, `their_importance`, `quality` and `importance`. The words of the other
+wiki are in the columns `their_…` alone; `quality` and `importance` are this wiki's, as in the list. The
+rows are in the order of their importance, then of their quality: what matters most there comes first.
+
+| `part` | Meaning |
+|---|---|
+| `certain`, `undecided`, `contradictory` | the article is in that part of the topic's list |
+| `elsewhere` | the article is here, but the topic does not bring it, or an `outside` line leaves it out |
+| `missing` | no article here has that item |
+
+The summary counts them:
+
+```text
+beside      Chess of en.wikipedia, 20261231: 8,105 articles, 86 of them without an item
+  1,798 certain, 412 undecided, 0 contradictory, 58 elsewhere, 5,751 missing
+```
+
+What to know when reading it:
+
+- Their importance is for readers of that wiki, and for that project. The English one says little of
+  subjects of Ukraine.
+- A good article there is a source to translate or to compare with. It says nothing of ours.
+- An article here without an item, or with a wrong one, has its subject counted as `missing`. An
+  article there without an item is only counted, in no row.
+- "Here" is this wiki on the day of the run, while the project is as `prepare` read it. An article
+  written since the run is still `missing`: look before you write one.
+- Many projects give no importance. The summary then says so.
+- The order knows the words of the English Wikipedia (`Top`, `High`, `FA`, `GA`…). For a wiki that uses
+  others, the rows are in the order of the titles there.
+- Only wikis with the extension PageAssessments have such projects. The project's name is written as
+  that wiki writes it, capitals too.
 
 ### explain
 
@@ -277,6 +330,13 @@ project	Залізниця
 
 `project	-` says that the topic has no project, not even one with its name.
 
+A `project` line of three cells names a project of another wiki, to [compare the topic
+with](#beside-another-wiki). It may stand beside the line of the wiki's own:
+
+```text
+project	en.wikipedia	Chess
+```
+
 ### Writing a rule
 
 A rule is a pattern in SPARQL, the language of Wikidata's query service. It selects links: a `?child`
@@ -333,6 +393,7 @@ selects and decides.
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 32 MB |
+| the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
 
