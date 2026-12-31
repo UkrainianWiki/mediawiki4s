@@ -91,7 +91,7 @@ final class ItemNumbers: def contains(item: Int): Boolean; def size: Int
 
 ### Task 5: The same lists from both
 
-- [ ] The statements of `uk.wikipedia` from the folder against the kept file of 2026-12-24: for each set the share that both have; 50 differences drawn by a seed and looked up in the items' histories, each explained by an edit after the dump or written down as a fault. The query service gives a node of its own for an unknown value (`somevalue`), where the folder has only a count: such rows of the service are no difference
-- [ ] The lists of "Фізика" and two other topics from both: articles in one and not in the other, with the links that caused it
-- [ ] P361 in a rulebook of a test
+- [x] The statements of `uk.wikipedia` from the folder against the kept file of 2026-12-24: for each set the share that both have; 50 differences drawn by a seed and looked up in the items' histories, each explained by an edit after the dump or written down as a fault. The query service gives a node of its own for an unknown value (`somevalue`), where the folder has only a count: such rows of the service are no difference
+- [x] The lists of "Фізика" and two other topics from both: articles in one and not in the other, with the links that caused it
+- [x] P361 in a rulebook of a test
 - [ ] README ("Statements can only be fetched as they are today" and "P361 is not fetched" change), `DECISIONS.md`; all checks; independent review; pull request

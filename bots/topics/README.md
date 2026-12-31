@@ -520,6 +520,8 @@ the dumps' site instead, it makes that graph again from checked files.
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
 - The query service gives only the statements of today. For an older run there must be a dump of
   Wikidata of its time.
+- The query service leaves out the items that are scholarly articles, a dump has them: 39 with a page on
+  ukwiki.
 - Whether a dump of Wikidata was cut short is told by `prepare` alone, not by the commands that use its
   statements.
 - P361 (part of) is taken only when a rule names it, and only of the items with a page on the wiki, so
