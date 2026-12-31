@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Titles
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A file of `topics/`, its errors, and where its entries stand. */
 private[book] final case class TopicRead(
@@ -38,11 +38,11 @@ private[book] object TopicLines:
       path: String,
       lines: Vector[Line],
       rules: Set[String],
-      locks: Set[String],
+      locks: Set[CategoryName],
       avoided: Map[String, String]
   ): TopicRead =
     val first = lines.headOption.filter(_.word == TopicWord)
-    val topic: Either[ReadError, (Line, String)] = first match
+    val topic: Either[ReadError, (Line, CategoryName)] = first match
       case Some(line) =>
         line.cells match
           case Vector(_, category) => line.category(wiki, category).map(line -> _)
@@ -58,8 +58,8 @@ private[book] object TopicLines:
     }
     val entries = read.collect { case Right(found) => found }
     val links = entries.collect { case (line, Own.Linking(link)) =>
-      val what = s"link from ${Titles.spaced(link.parent)} to ${Titles.spaced(link.child)}"
-      line -> Same(Vector(link.parent, link.child), what)
+      val what = s"link from ${link.parent.value} to ${link.child.value}"
+      line -> Same(Vector(link.parent.value, link.child.value), what)
     }
     val repeated = Repeated(links) { (line, what, at) =>
       line.error(s"a second $what, the first at line ${at.toString}")
@@ -85,7 +85,7 @@ private[book] object TopicLines:
       wiki: WikiFile,
       line: Line,
       rules: Set[String],
-      locks: Set[String],
+      locks: Set[CategoryName],
       avoided: Map[String, String]
   ): Either[ReadError, Own] =
     line.word match
@@ -106,7 +106,7 @@ private[book] object TopicLines:
       wiki: WikiFile,
       line: Line,
       rules: Set[String],
-      locks: Set[String]
+      locks: Set[CategoryName]
   ): Either[ReadError, Except] =
     line.cells match
       case Vector(_, name, why) =>

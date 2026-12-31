@@ -20,6 +20,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{
   Specificity
 }
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryNode, LinkId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
 
@@ -35,7 +36,7 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     "Structure",
     "Thing",
     "Chemistry"
-  ).map(SmallCategory(_, None, 0))
+  ).map(title => SmallCategory(CategoryName(title), None, 0))
 
   private val wikiLinks = Vector(
     "Root" -> "Science_by_field",
@@ -54,7 +55,7 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     Vector.empty
   )
 
-  private def index(title: String): Int = categories.indexWhere(_.title == title)
+  private def index(title: String): Int = categories.indexWhere(_.name == CategoryName(title))
 
   private val facts = wiki.facts
 
@@ -77,11 +78,11 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
   private val split = rule("split-follow", "follow", Link, ParentName, Split)
   private val old = rule("old-stop", "stop", Link, ChildName, Old)
 
-  private val Lock = Mark.Lock("Vague", "made up")
+  private val Lock = Mark.Lock(CategoryName("Vague"), "made up")
 
   private def book(rules: Vector[Rule], marks: Vector[Mark], topics: Vector[TopicFile]): Rulebook =
     Rulebook(
-      WikiFile("en.example", "Category", "Root", Vector.empty),
+      WikiFile("en.example", "Category", CategoryName("Root"), Vector.empty),
       rules,
       marks,
       topics,
@@ -97,10 +98,16 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
       except: Vector[Excepted],
       marks: Vector[Mark]
   ): TopicFile =
-    TopicFile(topic, except.map(Except(_, "made up")), Vector.empty, Vector.empty, marks)
+    TopicFile(
+      CategoryName(topic),
+      except.map(Except(_, "made up")),
+      Vector.empty,
+      Vector.empty,
+      marks
+    )
 
   private def linkMark(direction: Direction, parent: String, child: String): Mark =
-    Mark.Link(direction, parent, child, "made up")
+    Mark.Link(direction, CategoryName(parent), CategoryName(child), "made up")
 
   private def decider(
       rules: Vector[Rule],
@@ -359,8 +366,12 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
     val marks = Vector(Lock)
     val follow = rule("thing-follow", "follow", Link, ChildName, """FILTER(?c = "Thing")""")
     val except =
-      Vector(Excepted.OfRule("old-stop"), Excepted.OfLock("Vague"), Excepted.OfRule("split-follow"))
-    val some = Vector(Excepted.OfRule("old-stop"), Excepted.OfLock("Vague"))
+      Vector(
+        Excepted.OfRule("old-stop"),
+        Excepted.OfLock(CategoryName("Vague")),
+        Excepted.OfRule("split-follow")
+      )
+    val some = Vector(Excepted.OfRule("old-stop"), Excepted.OfLock(CategoryName("Vague")))
     val excepting = decider(
       Vector(split, old, follow),
       marks,
@@ -415,7 +426,7 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
   }
 
   "A decider" should "note what the graph lacks" in {
-    val gone = Mark.Lock("Gone", "made up")
+    val gone = Mark.Lock(CategoryName("Gone"), "made up")
     val notes = decider(Vector.empty, Vector(gone), Vector.empty).notes
     notes.map(_.message) should contain("no category Gone")
   }
@@ -454,7 +465,8 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
 
   it should "decide with an entry more or less as one made of that rulebook" in {
     val mark = linkMark(Direction.Follow, "Vague", "Structure")
-    val topics = Vector(topicFile("Physics", Vector(Excepted.OfLock("Vague")), Vector.empty))
+    val topics =
+      Vector(topicFile("Physics", Vector(Excepted.OfLock(CategoryName("Vague"))), Vector.empty))
     val rules = Vector(split, narrowStop)
     val made = decider(rules, Vector(Lock), topics)
     made.wiki: Unit
