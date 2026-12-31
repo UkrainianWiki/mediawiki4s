@@ -6,7 +6,7 @@ import functools
 import json
 import re
 
-from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, ONLY_NOTHING, OWN, PARTLY, SAYS_SO,
+from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, TELLS_NOTHING, OWN, PARTLY, SAYS_SO,
                     VARIANT, YES, Refused, cell, code, compared, makes_pages, table)
 from run import (ADAPTER, CANNOT, FAILED, OTHER, SAME, SLOW, asked_of, digest, is_probe,
                  our_answers, state_of)
@@ -35,7 +35,7 @@ def how_to_read(cases):
         "The wiki of most cases is small and new. It has no articles by its own count and most "
         "pages are asked as not saved yet, so for some numbers of the wiki and facts of a revision "
         "the right answer is 0 or nothing. A parser that always says so is right there without "
-        "having the name: such a cell is marked **only 0 or nothing**.",
+        "having the name: such a cell is marked **tells nothing**.",
         "The cases that ask for the numbers of a wiki (`NUMBEROFARTICLES`) have a wiki with "
         "made-up ones, but for one in each language. They were told to all that have a place for "
         "them: mediawiki4s, wikiapi and XOWA. The others have none, which is their lack: "
@@ -52,9 +52,11 @@ def how_to_read(cases):
             "- **partly** *n/m*: n of m cases are right. A case in which MediaWiki leaves the call "
             "(a control) counts only when the parser does something else, so m may be other for "
             "another parser;",
-            "- **only 0 or nothing**: every right answer of the cell is empty, 0 or such a word as "
-            "`nil`, `true` or `false`. When others are wrong, the cell is a \"no\", and says how "
-            "many were right so;",
+            "- **tells nothing**: a parser without the name may give every right answer of the "
+            "cell too. It is empty, 0 or such a word as `nil`, `true` or `false`, or has a broken "
+            "call that stays as it is written, or MediaWiki gives the same with the call taken out "
+            "or left as it is written: `{{Eq|1{{=}}2}}` is `q` whatever `{{=}}` gives. When others "
+            "are wrong, the cell is a \"no\", and says how many were right so;",
             "- **no**: none is right; **no, says so**: none is, and the parser itself tells that "
             "it lacks the name. wikitextprocessor, wikiparser-node and wikitexthtml tell it by an "
             "error, Bliki, Sweble and mwlib by their lists of names (mwlib by its log too), "
@@ -188,28 +190,41 @@ PLAIN = r"(?:0|nil|true|false|\{\}|\(\))"
 SAYS_NOTHING = rf"(?:{PLAIN})?(?:[\s|;,]+{PLAIN})*[\s|;,]*"
 
 
+# What stands in the place of a call, with its number.
+STANDS = re.compile("\0(\\d+)\0")
+
+
+def with_marked(text, calls):
+    return STANDS.sub(lambda mark: calls[int(mark[1])], text)
+
+
+def without_calls(text, of):
+    """The text with a mark in the place of each call, and what `of` makes of each, the inner ones
+    first."""
+    before, calls = None, []
+
+    def kept(call):
+        calls.append(of(with_marked(call[0], calls)))
+        return f"\0{len(calls) - 1}\0"
+    while before != text:
+        before, text = text, CALL.sub(kept, text)
+    return text, calls
+
+
+def with_calls(text, of):
+    """The text with each call as `of` makes it, the inner ones first."""
+    return with_marked(*without_calls(text, of))
+
+
 # Each case is asked about for every parser.
 @functools.cache
 def is_answered_by(text, expected, answer_of):
     """Whether the expected text is that of a case with an answer for each call that stands in no
     other: `answer_of` gives its pattern from the call as it is written."""
-    before, calls = None, []
-
-    def written(text):
-        return re.sub("\0(\\d+)\0", lambda mark: calls[int(mark[1])], text)
-
-    def kept(call):
-        calls.append(written(call[0]))
-        return f"\0{len(calls) - 1}\0"
-    while before != text:
-        before, text = text, CALL.sub(kept, text)
-    parts = re.split("\0(\\d+)\0", text)
+    text, calls = without_calls(text, lambda call: call)
+    parts = STANDS.split(text)
     return re.fullmatch("".join(answer_of(calls[int(part)]) if place % 2 else re.escape(part)
                                 for place, part in enumerate(parts)), expected) is not None
-
-
-def of_nothing(_):
-    return SAYS_NOTHING
 
 
 def of_nothing_or_itself(call):
@@ -218,33 +233,25 @@ def of_nothing_or_itself(call):
 
 def is_telling(case):
     """Whether a right answer shows that a parser has the name: not where MediaWiki leaves the call,
-    nor where the calls give nothing, 0 or one such word, which a parser may always say."""
-    return not case["control"] and not is_answered_by(case["text"], case["expected"],
-                                                   of_nothing)
-
-
-def is_empty_or_left(case):
-    """Whether each call gives nothing, or stays as it is written: a parser without the name may
-    give the same, though `is_telling` lets it count."""
-    return is_answered_by(case["text"], case["expected"], of_nothing_or_itself)
+    nor where each call gives nothing, 0 or one such word, or stays as it is written, nor where
+    the answer is the same without the name (`without.py`), since a parser that lacks it may give
+    the same."""
+    return not (case["control"] or "without" in case or is_answered_by(
+        case["text"], case["expected"], of_nothing_or_itself))
 
 
 def state(name, cases, parser):
     """What a parser makes of a row. A control, in which MediaWiki leaves the call as it is written,
     counts only when the parser does something else; a right answer of a parser that says it lacks
     the name is no right one. A case at which the adapter failed tells nothing, and where all right
-    answers are 0 or nothing while others are wrong, the parser does not have the name."""
+    answers tell nothing (`is_telling`) while others are wrong, the parser does not have the name."""
     if parser["cells"] is None:
-        return {"state": NOT_MEASURED, "same": 0, "cases": 0, "telling": 0, "firm": 0,
-                "failed": 0, "slow": 0}
-    tells = [case for case in cases
-             if parser["cells"][case["id"]] == (SAME, "") and is_telling(case)]
-    telling = len(tells)
+        return {"state": NOT_MEASURED, "same": 0, "cases": 0, "telling": 0, "failed": 0, "slow": 0}
+    telling = sum(parser["cells"][case["id"]] == (SAME, "") and is_telling(case) for case in cases)
     judged = [found for case in cases for found in [parser["cells"][case["id"]]]
               if found[0] != ADAPTER and not (case["control"] and found[0] == SAME)]
     same = sum(found == (SAME, "") for found in judged)
     told = {"same": same, "cases": len(judged), "telling": telling,
-            "firm": sum(not is_empty_or_left(case) for case in tells),
             "failed": sum(how == FAILED for how, _ in judged),
             "slow": sum(how == SLOW for how, _ in judged)}
     if len(judged) < FEWEST_CASES:
@@ -258,7 +265,7 @@ def without_controls(name, cases, parser):
     """The state by the cases in which MediaWiki runs the name: that a parser does something else
     with a call that is written wrongly does not take the name from it."""
     found = state(name, [case for case in cases if not case["control"]], parser)
-    return ONLY_NOTHING if found["state"] == YES and not found["telling"] else found["state"]
+    return TELLS_NOTHING if found["state"] == YES and not found["telling"] else found["state"]
 
 
 def counted(name, cases, parser):
@@ -274,8 +281,8 @@ def short(found):
     if found["state"] in (PARTLY, NO):
         text += "".join(f", {found[how]} {how}" for how in ("failed", "slow") if found[how])
     if found["same"] and not found["telling"]:
-        text += ", only 0 or nothing" if found["state"] == YES else \
-            f" ({found['same']}/{found['cases']} right, only 0 or nothing)"
+        text += ", tells nothing" if found["state"] == YES else \
+            f" ({found['same']}/{found['cases']} right, tells nothing)"
     return text
 
 
