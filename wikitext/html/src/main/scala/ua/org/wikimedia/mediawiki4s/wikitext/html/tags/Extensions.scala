@@ -10,7 +10,8 @@ private[html] object Extensions:
   /** Those of the wiki `site`, whose pages `source` knows. A new one is a line here. */
   def of(site: ExpansionSite, rules: PageRules, source: PageSource): Vector[TagExtension] =
     val protocols = site.syntax.words.protocols
-    Vector(Poems(protocols), TimelineTags(source, rules.files, protocols), ImageMaps(site))
+    Vector(Poems(protocols), TimelineTags(source, rules.files, protocols), ImageMaps(site)) ++
+      rules.maps.map(Maps(site, _))
 
   /** `all`, when each name is in lower case and of one of them alone, and of no tag that the
     * renderer reads itself.

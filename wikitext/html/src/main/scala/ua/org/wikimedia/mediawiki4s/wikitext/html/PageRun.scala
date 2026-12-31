@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Repaired, Tidy}
@@ -8,8 +7,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.math.Formulas
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.TemplateStyles
 
 /** Makes the HTML of one expanded page, which had `length` characters, step by step in MediaWiki's
-  * order (`Parser::parse`). `tags` has the texts that its footnotes have made; `revision` is that
-  * of a text that is saved.
+  * order (`Parser::parse`). `tags` has the texts that its footnotes have made.
   */
 final private[html] class PageRun(
     site: ExpansionSite,
@@ -17,7 +15,6 @@ final private[html] class PageRun(
     source: PageSource,
     limits: Limits,
     title: PageTitle,
-    revision: Option[RevisionId],
     expansion: Expansion,
     tags: PageTags,
     length: Int
@@ -26,7 +23,7 @@ final private[html] class PageRun(
   import PageRun.*
 
   private val steps =
-    FirstSteps(site, rules, source, limits, title, revision, expansion, tags, length)
+    FirstSteps(site, rules, source, limits, title, expansion, tags, length)
   steps.askForFiles(expansion.marked, tags.before ++ tags.after)
   private val before = steps.passages(tags.before, 0)
   private val body = steps.page(expansion, before)
@@ -49,14 +46,14 @@ final private[html] class PageRun(
   private lazy val (linked: String, unknown: Vector[Met], beside: Vector[(String, Repaired)]) =
     // The titles and the indicators come first, so that what their links lack is told with that of
     // the page's.
-    val withMapIds = steps.mapIds: title =>
-      // The ids are made of the titles, so nothing may be in them that stands for a formula.
+    val filled = steps.filled: title =>
+      // The ids of maps are made of their titles, so nothing may be in them that stands for a formula.
       tags.formulas.shown(Php.trimmed(withoutParagraph(repairedApart(title).html)))
     val beside = ofNames.map: (name, text) =>
       val whole = repairedApart(steps.htmlOf(Vector(PageTags.Part.Of(text))))
-      name -> whole.copy(html = withMapIds(withoutParagraph(whole.html)))
+      name -> whole.copy(html = filled(withoutParagraph(whole.html)))
     val (whole, unknown) = afterFirst(body.anchored.text + steps.htmlOf(tags.atEnd))
-    (withMapIds(whole), unknown, beside)
+    (filled(whole), unknown, beside)
 
   /** The indicators of the page: the last of a name in the place of the first. */
   private def ofNames: Vector[(String, PageTags.Passage)] =

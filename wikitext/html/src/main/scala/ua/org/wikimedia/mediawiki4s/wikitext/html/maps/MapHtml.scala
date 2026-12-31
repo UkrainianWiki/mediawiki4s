@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.title.{PageTitle, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PhpNumber, Urls}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.MapRules
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.WhenWhole
 
 /** Writes the maps of the page `title` (`MapFrameAttributeGenerator`, `MapLinkAttributeGenerator`).
   *
@@ -129,7 +130,7 @@ final private[html] class MapHtml(
     val page = Vector("domain" -> rules.domain, "title" -> title.value.replace(' ', '_')) ++
       revision.map(revision => "revid" -> revision.value.toString)
     // What stands for an id is not written otherwise.
-    val names = groups.map(one => if MapIds.isPlace(one) then one else MapQuery.encoded(one))
+    val names = groups.map(one => if WhenWhole.isPlace(one) then one else MapQuery.encoded(one))
     s"&${MapQuery.of(page)}&groups=${names.mkString("%2C")}&parser=legacy"
 
 private[html] object MapHtml:

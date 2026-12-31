@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPage}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, Tag, TagPage, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
 
@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
   * @param take
   *   keeps what a tag has made, in the order in which it was made
   */
-final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
+final private[html] class PageOfTags(page: TagPage, val facts: PageFacts, take: Made => Unit):
   import PageOfTags.*
 
   // One thread expands one page.
@@ -47,6 +47,15 @@ final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
     // A passage would expand it only when it is written.
     val expanded = expandedAlone(tag, text)
     keep(Passage(expanded, isShown = true, isOfPage = false))
+
+  /** `text` of `tag`, which may ask for the arguments of the template in which the tag stands. */
+  def inPlace(tag: Tag, place: TagPlace, text: String): Passage =
+    val expanded = place.expanded(text, _ => Some(tag))
+    holdBeside(expanded.text.length.toLong)
+    keep(expanded)
+
+  /** As [[TagPage.tell]]. */
+  def tell(kind: Problem.Kind): Unit = open.tell(kind)
 
   /** A text of the page that a tag has expanded itself, by its place. */
   def keep(expanded: TagPage.Expanded): Passage =

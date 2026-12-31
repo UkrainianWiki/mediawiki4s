@@ -2,15 +2,13 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import java.util.IdentityHashMap
 
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.Quotes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.TagFilter
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.*
-import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapHtml, MapIds, PageMap}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{OwnMade, PageWriting}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{OwnMade, PageWriting, WhenWhole}
 
 /** The steps that each text of a page goes through by itself, the page's own and those that its
   * tags have made (`Parser::internalParse`). What they find is the page's: the links of all texts
@@ -22,7 +20,6 @@ final private[html] class FirstSteps(
     source: PageSource,
     limits: Limits,
     title: PageTitle,
-    revision: Option[RevisionId],
     expansion: Expansion,
     tags: PageTags,
     length: Int
@@ -72,11 +69,18 @@ final private[html] class FirstSteps(
     )
   private val free = FreeLinks(protocols, web, titles, site, rules.links.magicLinks)
 
-  private val maps = rules.maps.map(MapHtml(_, site.general, title, revision))
-  private val idsOfMaps = MapIds()
-
+  private val whenWhole = WhenWhole()
   private val writing =
-    PageWriting(htmlOf(_: Vector[Part]), pictures, titles, links, holders, web, aside.all)
+    PageWriting(
+      htmlOf(_: Vector[Part]),
+      pictures,
+      titles,
+      links,
+      holders,
+      web,
+      aside.all,
+      whenWhole
+    )
 
   private val htmlOfMade = IdentityHashMap[Made, String]
   private val problemsOfMade = IdentityHashMap[Made, Vector[Problem.Kind]]
@@ -89,7 +93,6 @@ final private[html] class FirstSteps(
       case passage: Passage => internal.filesIn(passage.expanded.text)
       case gallery: Gallery => gallery.files
       case own: OwnMade     => own.files(writing)
-      case _: PageMap       => Vector.empty
     files.ask(internal.filesIn(text) ++ ofTags)
     tags.ask()
 
@@ -155,17 +158,12 @@ final private[html] class FirstSteps(
           htmlOfMade.put(own, written.html): Unit
           problemsOfMade.put(own, written.problems ++ holders.takeNotListed()): Unit
           before
-        case map: PageMap =>
-          val words = htmlOf(Vector(map.words))
-          val id = Option.when(map.isPrivate)(idsOfMaps.placeOf(map))
-          maps.foreach(html => htmlOfMade.put(map, html.html(map, words, id)): Unit)
-          before
 
-  /** What puts the ids of the maps into the page, once every text of it is read: they are those of
-    * the data with their titles, of which `finish` makes the whole HTML.
+  /** What puts into the page what its tags could not tell before every text of it was read.
+    * `finish` makes the whole HTML of one.
     */
-  def mapIds(finish: String => String): String => String =
-    idsOfMaps.known(title => finish(htmlOf(title)))
+  def filled(finish: String => String): String => String =
+    whenWhole.filled(text => finish(htmlOf(Vector(Part.Of(text)))))
 
   /** `ofHeadings` gives the switches by which the contents box goes, by those of the text. */
   private def readText(

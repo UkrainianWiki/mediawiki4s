@@ -19,7 +19,8 @@ final private[html] class PageWriting(
     val links: LinkHtml,
     val holders: LinkHolders,
     val web: WebLinks,
-    val unmarked: String => String
+    val unmarked: String => String,
+    val whenWhole: WhenWhole
 ):
 
   def html(parts: Vector[Part]): String = htmlOf(parts)
