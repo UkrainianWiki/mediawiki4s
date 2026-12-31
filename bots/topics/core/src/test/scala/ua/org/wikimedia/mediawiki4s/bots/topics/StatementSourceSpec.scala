@@ -127,6 +127,13 @@ class StatementSourceSpec extends AnyFlatSpec with Matchers:
     others.map(_.text) shouldBe Vector("P17", "P276")
   }
 
+  it should "ask for P361 of what the wiki's categories are about too" in {
+    StatementSource.forTopics(Wiki, Set(Property.PartOf)) shouldBe Vector(
+      Wanted(Property.PartOf, Scope.PagesOf(Wiki)),
+      Wanted(Property.PartOf, Scope.TopicsOf(Wiki))
+    )
+  }
+
   "StatementSource" should "be at the service's new engine" in {
     StatementSource.Wikidata.toString shouldBe "https://query-next.wikidata.org/sparql"
   }
