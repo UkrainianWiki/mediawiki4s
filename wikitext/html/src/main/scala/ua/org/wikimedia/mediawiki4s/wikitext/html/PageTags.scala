@@ -19,8 +19,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
   * extension Cite does, its galleries, its formulas, its indicators and the styles of its
-  * templates. What it makes is wikitext again, which [[PageRun]] turns into HTML. The page is in
-  * `language`.
+  * templates. What it makes is wikitext again, which [[PageRun]] turns into HTML.
   */
 final private[html] class PageTags(
     page: TagPage,
@@ -334,9 +333,7 @@ final private[html] class PageTags(
     case Marks.Held.OfItem(html, _) => kept(html)(TextPrint.of(html))
     case Marks.Held.OfHeading(_)    => TextPrint.Empty
     case Marks.Held.OfTag(tag) if byName.contains(Attributes.lowered(tag.name)) =>
-      printsBy.get(tag) match
-        case Some(Print.Never) => TextPrint.of(mark)
-        case known             => kept(tag)(printBy(tag, known))
+      kept(tag)(printBy(tag, printsBy.get(tag)))
     case Marks.Held.OfTag(tag) if BySource(Attributes.lowered(tag.name)) =>
       kept(tag)(TextPrint.of(page.source(tag)))
     case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)

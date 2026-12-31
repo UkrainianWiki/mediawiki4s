@@ -47,7 +47,7 @@ final private[html] class PageRun(
     // The titles and the indicators come first, so that what their links lack is told with that of
     // the page's.
     val filled = steps.filled: title =>
-      // The ids of maps are made of their titles, so nothing may be in them that stands for a formula.
+      // The ids of maps are made of their titles, so nothing in them may stand for a formula.
       tags.formulas.shown(Php.trimmed(withoutParagraph(repairedApart(title).html)))
     val beside = ofNames.map: (name, text) =>
       val whole = repairedApart(steps.htmlOf(Vector(PageTags.Part.Of(text))))

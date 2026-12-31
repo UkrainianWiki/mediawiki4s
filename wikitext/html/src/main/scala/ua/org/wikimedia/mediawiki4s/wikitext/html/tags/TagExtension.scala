@@ -49,9 +49,6 @@ private[html] enum Print:
   /** They show the same, however they are written: `html` and, in it, `inside`. */
   case Shown(html: String, inside: Passage)
 
-  /** Never. */
-  case Never
-
 /** What a tag has made, whose HTML is written when the page is expanded. All that it needs of the
   * page's expansion was read before.
   */

@@ -104,7 +104,6 @@ class ExtensionsSpec extends AnyFlatSpec with Matchers:
     differ(a, "<counted d=\"e\">a</counted>", shown) shouldBe false
     differ(a, b, shown) shouldBe true
     differ(a, a, (number, inside) => Print.Shown(number.toString, inside)) shouldBe true
-    differ(a, a, (_, _) => Print.Never) shouldBe true
   }
 
   "What an extension may ask of a page" should "be refused once the page is expanded" in {
