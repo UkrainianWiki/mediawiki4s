@@ -2,9 +2,11 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import java.util.regex.{Matcher, Pattern}
 
+import ua.org.wikimedia.mediawiki4s.title.FileName
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Php
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{Attribute, HtmlAttributes}
-import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.Passage
+import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{MadeHtml, OwnMade, PageWriting}
 
 /** A `<poem>`, whose lines stay lines, as MediaWiki's extension Poem has it.
   *
@@ -18,14 +20,20 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.Passage
   *   what stands for the end of a line
   */
 final private[html] class Poem(
-    val inside: Passage,
+    inside: Passage,
     attributes: Vector[Attribute],
     isCompact: Boolean,
     lineBreak: String
-):
+) extends OwnMade:
 
-  /** The poem around the HTML of [[inside]]. */
-  def html(text: String): String =
+  /** Those of its text, a passage of its own, are asked about with that. */
+  def files(writing: PageWriting): Vector[FileName] = Vector.empty
+
+  def html(writing: PageWriting): MadeHtml =
+    MadeHtml(around(writing.html(Vector(Part.Of(inside)))), Vector.empty)
+
+  /** The poem around `text`, the HTML of its lines. */
+  def around(text: String): String =
     // The breaks after rules of more than four dashes, which `lines` leaves there.
     val lines = Php.trimmed(text.replace(Poem.Rule + lineBreak, Poem.Rule))
     val newline = if isCompact then "" else "\n"
