@@ -13,9 +13,10 @@
 ## Global Constraints
 
 - The table of the spec says where each main file goes; this plan says where each spec goes. Move nothing else.
-- Only these change in a Scala file: its place, `package` and `import` lines, a top-level `private` widened to `private[metrics]`, `private[published]`, `private[budget]` or `private[ui]`, and the one path in `WholeReportsSpec`. No body, no name, no comment.
+- Only these change in a Scala file: its place, `package` and `import` lines, a top-level `private` widened to `private[metrics]`, `private[published]`, `private[budget]` or `private[ui]`, and the one path in `WholeReportsSpec`. No body, no name, and no comment but a full name in a scaladoc link (`[[ua.org…Fingerprint Fingerprint]]`), which follows its class.
 - `CachedReads.Versions` and `KeptEdits.Format` do not change. No golden file and no sample of the page's API changes in content.
-- One `package` clause a file, with the full name, as now. Main code imports names (`import ….input.{Activity, Register}`), never a package by `*`; a spec may use `*`.
+- One `package` clause a file, with the full name, as now. Imports are as scalafix's `OrganizeImports` writes them (`sbt scalafixAll`), which folds five names or more of a package into `*`; a spec may use `*` too.
+- A `*` import wins over a name that another file of the same package defines, and no compiler tells: `Finding` (`count`, `published.findings`), `Told` and `Part` (`budget`, `published`), `Reading` (`input`, `published`), `Refusal` (`published`, `ui`), `Source` (`budget`, `input`), `Counting` (`cli`, `count`). So the compiled classes are compared too.
 - `-Werror` with `-Wunused:all` stays; no warning is silenced.
 - `P` below is `ua/org/wikimedia/mediawiki4s/bots/metrics`.
 - The scripts and logs live in `${XDG_CACHE_HOME:-~/.cache}/mediawiki4s/perf/2026-12-31-metrics-packages/`, with a README, and are not committed.
@@ -127,7 +128,7 @@ These stay: in `published` `DocumentTitleSpec`, `KeptCellSpec`, `KeptReadingSpec
 - [ ] **Step 1: Begin.** After pull request 1 is merged, branch `metrics-packages-2` from `origin/main`. Its last commit there is the base.
 - [ ] **Step 2: Move and compile.** Run `move.py` with `map-2.tsv`, then Task 2's compile commands for main code and tests. The one candidate for a wider visibility is `Merge`'s class, which stays in `budget`. Expected: success, no warning.
 - [ ] **Step 3: Test.** Run `sbt scalafmtAll botsMetrics/test botsMetricsUi/test botsMetricsCli/test`. Expected: the same numbers as in Task 1, step 5, or as on the base commit if `main` has changed the bot since.
-- [ ] **Step 4: Nothing else changed.** Run `same.py` with `map-2.tsv` and the base. Expected: no output.
+- [ ] **Step 4: Nothing else changed.** Run `same.py` with `map-2.tsv` and the base. Expected: no output. Then compare `javap -p -c` of all classes of the three projects with those of the base, the package names made equal: only the order of methods, line numbers and names of packages may differ.
 - [ ] **Step 5: The package map.** In `bots/metrics/CLAUDE.md`, the sections "The published report" and "The budget" each get one line that names their packages: `workbook` (an .xlsx file's cells), `sheet` (a programme's sheet), `fund` (the tables of a wiki page), `findings` (the pairs and the checks); `form` (a workbook that is a budget), `statement` (tables of payments), `spending` (payments put on lines, and what is left). Run `sbt "examples/testOnly *DocumentsSpec"`. Expected: pass.
 - [ ] **Step 6: The build's checks.** As Task 2, step 9.
 - [ ] **Step 7: Commit and open the pull request.** "The published report and the budget in packages by job (2 of 3)", described and reported as in Task 2, step 10.
@@ -147,7 +148,7 @@ These stay: in `published` `DocumentTitleSpec`, `KeptCellSpec`, `KeptReadingSpec
 - [ ] **Step 1: Begin.** After pull request 2 is merged, branch `metrics-packages-3` from `origin/main`; its last commit there is the base.
 - [ ] **Step 2: Move and compile.** Run `move.py` with `map-3.tsv`, then `sbt botsMetricsUi/Test/compile botsMetricsCli/Test/compile`. The candidate for a wider visibility is the object `ExpenseReads`; `Cents` stays private. Expected: success, no warning.
 - [ ] **Step 3: Test.** Run `sbt scalafmtAll botsMetricsUi/test botsMetricsCli/test`. Expected: the numbers of the base commit; `git status` shows no change under `bots/metrics/web`, whose samples `ApiSamplesSpec` compares.
-- [ ] **Step 4: Nothing else changed.** Run `same.py` with `map-3.tsv` and the base. Expected: no output.
+- [ ] **Step 4: Nothing else changed.** Run `same.py` with `map-3.tsv` and the base. Expected: no output. Then compare `javap -p -c` of all classes of the three projects with those of the base, the package names made equal: only the order of methods, line numbers and names of packages may differ.
 - [ ] **Step 5: The package map.** `bots/metrics/ui/CLAUDE.md` gets one line for each of `ui` (the server, its answers, the project's folder and the published report's files), `ui.budget` (the budget's requests, files and answers) and `ui.run` (the count in progress). Run `sbt "examples/testOnly *DocumentsSpec"`. Expected: pass.
 - [ ] **Step 6: The build's checks.** As Task 2, step 9.
 - [ ] **Step 7: Commit and open the pull request.** "The metrics page's server in packages by job (3 of 3)", described and reported as in Task 2, step 10.
