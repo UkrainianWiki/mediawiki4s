@@ -68,14 +68,14 @@ class Ours(unittest.TestCase):
         found = columns.own_names(rows, [expanded("lc", NO, PARTLY)], 1, {"lc"})
         self.assertEqual(found, {("call", "lc"): PARTLY, ("tag", "ref"): YES})
 
-    def test_a_tree_and_an_edit_are_right_when_they_are_as_expected(self):
-        asked = [{"id": "probe/tree-1", "as": "tree", "expect": [{"name": "А"}]},
+    def test_an_edit_is_right_when_it_is_as_expected(self):
+        asked = [{"id": "probe/edit-2", "as": "edit", "expect": "а"},
                  {"id": "probe/edit-1", "as": "edit", "expect": "б"},
                  {"id": "probe/a-1", "as": "text"}]
-        answers = [{"id": "probe/tree-1", "tree": [{"name": "А"}]},
+        answers = [{"id": "probe/edit-2", "text": "а"},
                    {"id": "probe/edit-1", "text": "в"}, {"id": "probe/a-1", "text": "г"}]
         self.assertEqual(columns.of_library(asked, answers),
-                         {"probe/tree-1": "same", "probe/edit-1": "other"})
+                         {"probe/edit-2": "same", "probe/edit-1": "other"})
 
 
 class Others(unittest.TestCase):
@@ -103,18 +103,25 @@ class Others(unittest.TestCase):
         parsers = [{"name": name_, "cells": cells, **NOTHING} for name_, cells in (
             ("X", {"probe/a-1": ("same", "")}), ("mediawiki4s", {"probe/a-1": ("other", "")}),
             ("A", {"probe/a-1": ("slow", "")}))]
-        tree = [{"id": "probe/tree-1", "as": "tree", "expect": []}]
+        edit = [{"id": "probe/edit-1", "as": "edit", "expect": "а"}]
         found = columns.made([name("call", "lc", cases=3), name("tag", "ref", state=YES)],
                              [expanded("lc", YES, PARTLY, NO)],
-                             parsers, [], tree, [{"id": "probe/tree-1", "tree": []}], set(),
+                             parsers, [], edit, [{"id": "probe/edit-1", "text": "а"}], set(),
                              columns.HERE.parent / "docs")
         key = ("call", "lc")
         self.assertEqual([(one["name"], one["names"].get(key), one["probes"]) for one in found[2:]],
                          [("X", YES, {"probe/a-1": "same"}),
-                          ("mediawiki4s", PARTLY, {"probe/a-1": "other", "probe/tree-1": "same"}),
+                          ("mediawiki4s", PARTLY, {"probe/a-1": "other", "probe/edit-1": "same"}),
                           ("A", NO, {"probe/a-1": "slow"})])
         # Only its own answers to the tags were asked.
         self.assertEqual([one["names"].get(("tag", "ref")) for one in found[2:]], [None, YES, None])
+
+    def test_the_trees_of_who_was_asked_and_of_the_judge(self):
+        parsers = [{"name": name_, "cells": None, **NOTHING} for name_ in ("mediawiki4s", "A")]
+        key = ("element", "calls")
+        found = columns.made([], [], parsers, [], [], [], set(), columns.HERE.parent / "docs",
+                             {"mediawiki4s": {key: PARTLY}, "of trees only": {key: NO}})
+        self.assertEqual([one["names"].get(key) for one in found], [YES, None, PARTLY, None])
 
     def test_what_mediawiki_was_asked(self):
         rows = [name("tag", "a", {"state": SAME}), name("call", "b", cases=1), name("tag", "c")]

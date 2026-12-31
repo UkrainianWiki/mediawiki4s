@@ -55,6 +55,8 @@ MediaWiki 1.47 decides how a text reads. This list has the places where that lef
 
 - The headings are the preprocessor's, which are the page's sections. One between `<noinclude>` marks on its own line (`<noinclude>== a ==</noinclude>`)
   is none, though the page shows one.
+- A heading behind a comment on its line (`<!-- a -->== b ==`) is not in the tree either, as in the preprocessor's, though the page shows it: MediaWiki
+  takes comments out before it looks for headings again.
 
 ### Tables (`Document.tables`)
 
@@ -92,6 +94,39 @@ Known gaps:
   and the second keeps its rows. The inner one is in the `loose` of the table whose row it is; the tables around that one, which MediaWiki cuts otherwise too, tell nothing.
 - A call in a value without quotes may give a blank and another attribute: `style={{a}}` with `red colspan=2` covers two columns, and nothing tells of it. In quotes it cannot.
 - `words` keeps behaviour switches and the links to other languages, and has nothing of the lists that `{{#tag:references}}` makes.
+
+### Parameters and rows as values (`Fields`)
+
+[The design](../../docs/superpowers/specs/2026-12-30-wikitext-named-fields-design.md).
+
+- **Absent, empty and only blanks are one:** `None` for an `Option`, else an error. Never a default in silence, so the default values of a class are not looked at; `over` has a value to
+  begin with. Blanks are those that MediaWiki cuts, so a no-break space in a parameter is a text; in a cell it is none, as for `words`.
+- **`over` reads the fields that `FieldNames` has, and no others.** Otherwise a list's `page` parameter would take the place of the field `page`, which the program knows. An empty parameter keeps
+  the value that was there, also one that is not empty; an error is only for a text that cannot be read.
+- **`others` leaves out empty parameters**, as they are absent everywhere else here. It knows the names in `FieldNames` only, not the fields that are read by their own names.
+- **A number** is digits with a sign and a point between digits. `1 200`, `12,5`, `about 5`, `.5`, `1e9` and digits of other scripts are errors, and so are more than 1,000 characters. Of the
+  9,206 rows of the Ukrainian lists of natural monuments 61 % write the area with a comma: a reader of the caller's own reads those. Blanks around a number do not count, since
+  a parameter without a name keeps them (`{{t| 5 }}`); a `String` has them, as `value` does.
+- **A number in a cell** must stand in one piece in the source, with markup around the whole of it only. `words` joins what is on both sides of a tag, so `10<sup>6</sup>`, `<s>12</s>15`,
+  `[[A|5]]6` and a hidden sort key before a number would give a number that the page does not say. A number struck out as a whole (`<s>12</s>`) is one.
+- **A cell over several columns** is an error for each field that it reaches, also when it reaches only one: about 1 % of the rows of real tables are a heading over the whole row. `others` has its
+  words under each of its columns. One over several rows is the value of each.
+- **An absent name** has a reason of its own, `no such parameter` or `no such column`, unless the reader gives one. A row that ends early has the column. An `Option` and `over` tell nothing, for most
+  parameters are left out rightly somewhere: `FieldNames.unseen` tells what no row has.
+- **`over` without any name** is refused: it would read nothing, while the same names mean every field for `as` and `to`.
+- **The mark of a number** is the caller's to tell (`FieldReader.decimal`), and it never parts thousands. There is no reader for `Double`: it would round, and take `NaN`.
+- **A cell without words that is not empty** (only a picture, a footnote, a table inside, a `<br>`) is an error, also for an `Option`, since `None` would hide it. Its error and `others` have its source.
+- **`FieldNames` that do not fit the type** are refused when they are used and not when they are made, so the settings of one wiki do not stop a program that reads another. Two fields may read one
+  parameter.
+- **`Table.records` gives `TableRecord`s**, maps with the methods of `Fields`. Extension methods on `Map[String, TableCell]` could not have been called `to`: `Map` has a `to` of its own, and the
+  compiler does not look further.
+
+Known gaps:
+
+- A name in `FieldNames` that no page has makes no error for an `Option` or with `over`: only `unseen` tells it, when it is asked, and it knows nothing of fields read by their own names.
+- A cell behind the last heading is in neither the fields nor `others`, and a picture or a nested table beside words is not told.
+- Classes in classes are not read, and nothing is written back: an edit for each field that differs may come later.
+- A named tuple or a class is read from Scala only. Java's records are for the Java module (`call.to(Site.class)`), by the same `FieldReader`s.
 
 ### What a text uses (`Document.markupUsed`)
 
