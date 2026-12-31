@@ -95,6 +95,12 @@
       "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/html/HTML2WikiConverter.java#L9-L31"
+    },
+    {
+      "row": "read a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/axkr/info.bliki.wikipedia_parser/blob/05f830e4b157980b04141e83686ad27d1b3c4f55/bliki-core/src/main/java/info/bliki/html/HTML2WikiConverter.java#L9-L31",
+      "note": "the calls are expanded before it makes its tree"
     }
   ],
   "remarks": [

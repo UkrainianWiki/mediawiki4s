@@ -36,6 +36,10 @@ KEYS = {"tree": "tree", "tables": "tables", "lists": "lists", "read": "value", "
 TOLD = ("id", "row", "title", "text", "pages", "kinds", "call", "name", "set", "remove")
 # The kinds of elements of which a probe asks no name.
 NAMELESS = {"comment", "bold", "table"}
+# What a row asks for, in the words of the page.
+WANTED = {"tree": "a tree", "read": "a value", "change": "a change of a call",
+          "stays": "all but the change as it was", "tables": "the cells of tables",
+          "lists": "the items of lists"}
 # The program failed and not the parser, of which nothing is known then.
 PROGRAM = "program"
 
@@ -104,12 +108,12 @@ def is_same_cell(given, wanted, sources):
     return given == words(wanted) or given in map(words, sources.get(wanted, []))
 
 
-MARKS = re.compile(r"\s*(\{\{|\}\}|\||=)\s*")
+BESIDE = re.compile(r"(?<=\{\{)\s+|(?<=[|=])\s+|\s+(?=\}\}|[|=])")
 
 
 def squeezed(text):
-    """A text without the blanks beside the marks of a call."""
-    return MARKS.sub(r"\1", text)
+    """A text without the blanks beside the marks of a call, inside of it."""
+    return BESIDE.sub("", text)
 
 
 def is_right(case, given):
@@ -176,6 +180,25 @@ def read(path, first, some):
     if [row[:2] for row in found] != [[case["id"], digest(case)] for case in some]:
         raise Refused(f"{path.name} is of other probes: run run.py --runs all again")
     return {id_: state for id_, _, state in found}
+
+
+def programs():
+    """The parsers that have a program, by the names of its folder."""
+    return sorted(folder.name for folder in PROGRAMS.iterdir() if folder.is_dir()
+                  and (folder / "Dockerfile").is_file())
+
+
+def by_probe(states):
+    """The states of a parser by the ids that the first tables ask for."""
+    return {f"probe/run-{id_.removeprefix('run/')}": state for id_, state in states.items()}
+
+
+def own_states(some, answers):
+    """What became of the probes in mediawiki4s, whose answers are saved and judged here."""
+    by_id = once(answers)
+    if list(by_id) != [case["id"] for case in some]:
+        raise Refused(f"{OURS.name} does not answer the probes: write our answers again")
+    return {case["id"]: state_of(case, by_id[case["id"]]) for case in some}
 
 
 # MediaWiki's answers.

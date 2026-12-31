@@ -1,0 +1,138 @@
+'use strict';
+// The probes of runs.py with wikiparser-node: see ../README.md.
+const readline = require('readline');
+const Parser = require('wikiparser-node');
+const {version} = require('wikiparser-node/package.json');
+
+const say = value => process.stdout.write(`${JSON.stringify(value)}\n`);
+
+/** The parser has no such call in the page, which is its answer and no fault of the program. */
+class NotFound extends Error {}
+
+const callOf = (page, {call}) => {
+	const found = page.querySelector(`template#Template:${call.replaceAll(' ', '_')}`);
+	if (!found) {
+		throw new NotFound('the parser found no such call');
+	}
+	return found;
+};
+
+const change = asked => {
+	const page = Parser.parse(asked.text), call = callOf(page, asked);
+	for (const [name, value] of Object.entries(asked.set ?? {})) {
+		call.setValue(name, value);
+	}
+	for (const name of asked.remove ?? []) {
+		call.removeArg(name);
+	}
+	return String(page);
+};
+
+// The tree: an element, the place of its beginning and that of its end.
+const NAMED = {
+	template: token => ['template', token.name.replace(/^Template:/u, '')],
+	arg: token => ['parameter', token.name],
+	ext: token => ['tag', token.name],
+	comment: () => ['comment', null],
+	heading: token => ['heading', String(token.level)],
+	link: token => ['link', String(token.firstChild)],
+	table: () => ['table', null],
+};
+
+/** The parser has bold text as a pair of marks, and tells the range between them. */
+const elementsOf = page => {
+	const found = [];
+	const walk = token => {
+		for (const child of token.childNodes) {
+			if (child.type === 'text') {
+				continue;
+			}
+			if (Object.hasOwn(NAMED, child.type)) {
+				const [kind, name] = NAMED[child.type](child), start = child.getAbsoluteIndex();
+				found.push({kind, name, children: [], start, end: start + String(child).length});
+			} else if (child.type === 'quote' && child.bold && !child.closing.bold) {
+				const range = child.getRange('bold');
+				if (range) {
+					found.push({
+						kind: 'bold', name: null, children: [],
+						start: range.getStartIndex(), end: range.getEndIndex(),
+					});
+				}
+			}
+			walk(child);
+		}
+	};
+	walk(page);
+	return found.sort((one, other) => one.start - other.start || other.end - one.end);
+};
+
+const tree = ({text}) => {
+	const top = [], open = [];
+	for (const {start, end, ...element} of elementsOf(Parser.parse(text))) {
+		while (open.length > 0 && open.at(-1).end <= start) {
+			open.pop();
+		}
+		(open.at(-1)?.children ?? top).push(element);
+		open.push({end, children: element.children});
+	}
+	return top;
+};
+
+const tables = ({text}) => Parser.parse(text).querySelectorAll('table').map(
+	table => table.getAllRows().map(row => row.childNodes
+		.filter(cell => cell.type === 'td' && cell.subtype !== 'caption')
+		.map(cell => cell.innerText)),
+);
+
+const KINDS = {'*': 'ul', '#': 'ol', ';': 'dt', ':': 'dd'};
+
+/** An item is the marks before it and the range that they lead; `:` in a line with `;` stands on
+ * the level of that one. */
+const lists = ({text}) => {
+	let level = 0;
+	return Parser.parse(text).querySelectorAll('list, dd').map(marks => {
+		const written = String(marks).trim(), after = marks.type === 'dd' && marks.previousSibling
+			&& !String(marks.previousSibling).endsWith('\n');
+		level = after ? level : written.length;
+		return [KINDS[written.at(-1)], level, marks.getRange().text()];
+	});
+};
+
+const ROWS = {
+	tree: ['tree', tree],
+	tables: ['tables', tables],
+	lists: ['lists', lists],
+	read: ['value', asked => callOf(Parser.parse(asked.text), asked).getValue(asked.name) ?? null],
+	change: ['text', change],
+	stays: ['text', change],
+};
+
+// Whether this program threw, and not the parser.
+const isOurs = error => {
+	const [first] = String(error.stack).split('\n').filter(line => /^\s+at .*\//u.test(line));
+	return !(error instanceof NotFound) && Boolean(first?.includes(`${__filename}:`));
+};
+
+const main = async () => {
+	Parser.config = 'enwiki';
+	Parser.warning = false;
+	let ready = false;
+	for await (const line of readline.createInterface({input: process.stdin, crlfDelay: Infinity})) {
+		if (!ready) {
+			ready = true;
+			say({ready: version});
+			continue;
+		}
+		const asked = JSON.parse(line);
+		try {
+			const [key, answered] = ROWS[asked.row];
+			say({id: asked.id, [key]: answered(asked)});
+		} catch (error) {
+			console.error(error);
+			say({id: asked.id, failed: `${error.name}: ${String(error.message).slice(0, 200)}`,
+				...isOurs(error) && {by: 'program'}});
+		}
+	}
+};
+
+main();

@@ -1,0 +1,126 @@
+"""Tests of runs.py: how the answers of the programs are judged. No network, no Docker."""
+
+import pathlib
+import sys
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import overview  # noqa: E402
+import runs  # noqa: E402
+import trees  # noqa: E402
+from common import Refused  # noqa: E402
+
+
+def case(row, expect, **more):
+    return {"id": f"run/{row}-1", "row": row, "title": "Зразок", "text": "a", "pages": {},
+            "expect": expect, **more}
+
+
+def element(kind, name=None, *children):
+    return {"kind": kind, "name": name, "children": list(children)}
+
+
+class Judging(unittest.TestCase):
+    def test_a_tree_by_its_kinds_names_and_places(self):
+        one = case("tree", [["template", "Картка", None], ["link", "Київ", 0], ["bold", None, 1]],
+                   kinds=["template", "link", "bold"])
+        right = [element("template", " картка ", element("tag", "ref",
+                 element("link", "Київ", element("bold", "'''"))))]
+        self.assertTrue(runs.is_right(one, right))
+        for wrong in ([element("template", "Картка"), element("link", "Київ", element("bold"))],
+                      [element("template", "Інша", element("link", "Київ", element("bold")))],
+                      [element("template", "Картка", element("link", "Київ"))], []):
+            self.assertFalse(runs.is_right(one, wrong))
+
+    def test_a_kind_that_is_not_asked_leaves_its_children(self):
+        one = case("tree", [["link", "Київ", None]], kinds=["link"])
+        self.assertTrue(runs.is_right(one, [element("bold", None, element("link", "Київ"))]))
+
+    def test_cells_by_their_words_or_as_the_page_writes_them(self):
+        one = case("tables", [[["а", "Київ"], ["|"]]], sources={"Київ": ["[[Київ]]"]})
+        self.assertTrue(runs.is_right(one, [[["а ", "[[Київ]]"], [], ["&#124;"]]]))
+        for wrong in ([[["а", "Київ", ""], ["|"]]], [[["а"], ["Київ", "|"]]], [], [[["а", "Київ"]]]):
+            self.assertFalse(runs.is_right(one, wrong))
+
+    def test_items_by_their_kind_level_and_words(self):
+        one = case("lists", [["ul", 1, "а"], ["dd", 2, "б"]])
+        self.assertTrue(runs.is_right(one, [["ul", 1, " а\n"], ["ul", 1, ""], ["dd", 2, "б"]]))
+        for wrong in ([["ul", 1, "а"], ["dd", 1, "б"]], [["ul", 1, "а"], ["ul", 2, "б"]],
+                      [["ul", 1, "а б"]]):
+            self.assertFalse(runs.is_right(one, wrong))
+
+    def test_a_value_may_have_blanks_around_it_and_be_absent(self):
+        self.assertTrue(runs.is_right(case("read", ["5"]), " 5\n"))
+        self.assertFalse(runs.is_right(case("read", ["5"]), None))
+        self.assertTrue(runs.is_right(case("read", [None]), None))
+        self.assertFalse(runs.is_right(case("read", [None]), ""))
+
+    def test_a_change_may_put_blanks_beside_the_marks_and_the_rest_may_not_change(self):
+        given, wanted = "{{А | б = 1\n}}  в", "{{А|б=1}}  в"
+        self.assertTrue(runs.is_right(case("change", [wanted]), given))
+        self.assertFalse(runs.is_right(case("change", [wanted]), "{{А|б=1}} в"))
+        self.assertFalse(runs.is_right(case("stays", [wanted]), given))
+        self.assertTrue(runs.is_right(case("stays", [wanted]), wanted))
+
+    def test_the_state_of_an_answer(self):
+        one = case("read", ["5"])
+        for answer, state in (
+                ({"value": "5"}, trees.SAME), ({"value": "6"}, trees.OTHER),
+                ({"failed": "x"}, trees.FAILED), ({"cannot": "read"}, trees.CANNOT),
+                ({"failed": "x", "by": "program"}, trees.ADAPTER), ({"slow": True}, trees.SLOW)):
+            self.assertEqual(runs.state_of(one, answer), state)
+
+    def test_an_answer_of_another_form_is_none(self):
+        for one, given in ((case("read", ["5"]), 5), (case("tables", []), "a"),
+                           (case("lists", [["ul", 1, "а"]]), [["ul"]]), (case("change", ["a"]), None)):
+            self.assertFalse(runs.is_answer(one, {runs.KEYS[one["row"]]: given}))
+        self.assertTrue(runs.is_answer(case("read", ["5"]), {"value": None}))
+
+
+class OfTheTables(unittest.TestCase):
+    CASES = [{"id": f"run/{row}-{n}", "row": row} for row in ("tree", "read") for n in (1, 2)]
+
+    def test_the_counts_leave_out_what_did_not_run(self):
+        states = {"tree-1": "same", "tree-2": "adapter", "read-1": "cannot", "read-2": "cannot"}
+        one = {"name": "A", "probes": runs.by_probe(
+            {f"run/{id_}": state for id_, state in states.items()})}
+        other = {"name": "B", "probes": {"probe/html-1": "same"}}
+        text = "\n".join(overview.runs_section(self.CASES, runs.WANTED, [one, other]))
+        for line in ("| a tree | 1 of 1 |", "| a value | – |", "| `run-tree-2` | our program failed |"):
+            self.assertIn(line, text)
+        self.assertNotIn("B |", text)
+
+    def test_the_answers_of_mediawiki4s_are_judged_by_the_same_code(self):
+        some = [case("read", ["5"])]
+        self.assertEqual(runs.own_states(some, [{"id": "run/read-1", "value": "5"}]),
+                         {"run/read-1": trees.SAME})
+        with self.assertRaisesRegex(Refused, "write our answers again"):
+            runs.own_states(some, [])
+
+
+class Probes(unittest.TestCase):
+    def setUp(self):
+        self.cases, self.answers = runs.cases(), runs.lines(runs.ANSWERED)
+
+    def test_the_right_answers_are_those_of_mediawiki(self):
+        runs.check(self.cases, self.answers)
+
+    def test_another_right_answer_is_refused_in_every_row(self):
+        for row, other in (("tree", [["template", "Інша", None]]), ("tables", [[["інша"]]]),
+                           ("lists", [["ul", 1, "інший"]]), ("read", ["інше"])):
+            place = next(at for at, one in enumerate(self.cases) if one["row"] == row)
+            changed = {**self.cases[place], "expect": other}
+            answers = [{**one, "case": runs.digest(changed)} if at == place else one
+                       for at, one in enumerate(self.answers)]
+            some = [changed if at == place else one for at, one in enumerate(self.cases)]
+            with self.assertRaisesRegex(Refused, "MediaWiki has another answer"):
+                runs.check(some, answers)
+
+    def test_an_answer_to_another_probe_is_refused(self):
+        some = [{**self.cases[0], "text": "інша"}, *self.cases[1:]]
+        with self.assertRaisesRegex(Refused, "ask MediaWiki again"):
+            runs.check(some, self.answers)
+
+
+if __name__ == "__main__":
+    unittest.main()

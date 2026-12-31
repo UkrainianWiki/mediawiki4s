@@ -19,6 +19,7 @@ import columns  # noqa: E402
 import expansion  # noqa: E402
 import official  # noqa: E402
 import overview  # noqa: E402
+import runs  # noqa: E402
 import summary  # noqa: E402
 import trees  # noqa: E402
 import use  # noqa: E402
@@ -28,7 +29,8 @@ from common import (  # noqa: E402
     OWN, Refused, cell, code, compared, expands, is_lacked, is_left, lines, makes_pages, once,
     table)
 from run import (  # noqa: E402
-    PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe, official_head, trees_head)
+    PARSERS as OTHER_PARSERS, RESULTS, about_of, case_sets, head, is_probe, official_head,
+    runs_head, trees_head)
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -104,10 +106,9 @@ def check_probes(cases, answers):
     would pass that does nothing."""
     keys = ("classic", "parsoid", "expanded")
     by_id, asked = once(cases), once(answers)
-    judged = {id_: case for id_, case in by_id.items() if "expect" not in case}
-    for id_ in [*judged, *asked]:
+    for id_ in [*by_id, *asked]:
         answer = {key: value for key, value in asked.get(id_, {}).items() if key not in keys}
-        if judged.get(id_) != answer:
+        if by_id.get(id_) != answer:
             raise Refused(f"{PROBES} does not answer the probe {id_} as it is now: ask MediaWiki")
     for id_, case in by_id.items():
         text, answer = case["text"], asked.get(id_, {})
@@ -117,9 +118,21 @@ def check_probes(cases, answers):
                 raise Refused(f"{id_}: MediaWiki's page does not have its elements")
             passes = any(overview.shows(page, left, elements) for left in (text, escape(text)))
         else:
-            passes = text == answer.get("expanded", case.get("expect"))
+            passes = text == answer.get("expanded")
         if passes:
             raise Refused(f"{id_}: a parser that leaves the text as it is would pass")
+
+
+def with_programs():
+    """What became of the probes of the programs in each parser by its name."""
+    some = runs.cases()
+    runs.check(some, lines(runs.ANSWERED))
+    found = {columns.OWN: runs.own_states(some, lines(runs.OURS))}
+    for name in runs.programs():
+        about = about_of(name)
+        path = RESULTS / f"runs-{name}-{about['version']}.tsv"
+        found[about["name"]] = runs.read(path, runs_head(name), some)
+    return {name: runs.by_probe(states) for name, states in found.items()}
 
 
 def notes_of(rows, names, others=()):
@@ -726,7 +739,7 @@ def documents():
                            lambda folder, key: head(folder, sets, key), official_head)
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
-        asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS,
+        with_programs(), of_cases, DOCS,
         {one.name: trees.states_of(one, of_trees) for one in with_trees},
         [*pages_only,
          *(one.about for one in with_trees if one.about and not makes_pages(one.about))])
@@ -779,7 +792,9 @@ def documents():
                                         official.not_run()),
                                     *variants.section(varied, parsers, overview.SUITES)],
                                    overview.probes_section(asked_probes, [
-                                       one for one in compared_parsers if one["probes"]])),
+                                       one for one in compared_parsers if one["probes"]])
+                                   + overview.runs_section(
+                                       runs.cases(), runs.WANTED, compared_parsers)),
         "parser-features.json": one_a_line(told),
         **overview.pictures(),
     }

@@ -68,15 +68,6 @@ class Ours(unittest.TestCase):
         found = columns.own_names(rows, [expanded("lc", NO, PARTLY)], 1, {"lc"})
         self.assertEqual(found, {("call", "lc"): PARTLY, ("tag", "ref"): YES})
 
-    def test_an_edit_is_right_when_it_is_as_expected(self):
-        asked = [{"id": "probe/edit-2", "as": "edit", "expect": "а"},
-                 {"id": "probe/edit-1", "as": "edit", "expect": "б"},
-                 {"id": "probe/a-1", "as": "text"}]
-        answers = [{"id": "probe/edit-2", "text": "а"},
-                   {"id": "probe/edit-1", "text": "в"}, {"id": "probe/a-1", "text": "г"}]
-        self.assertEqual(columns.of_library(asked, answers),
-                         {"probe/edit-2": "same", "probe/edit-1": "other"})
-
 
 class Others(unittest.TestCase):
     def test_mediawiki_s_parsers_are_first_and_the_others_as_they_are_given(self):
@@ -84,7 +75,7 @@ class Others(unittest.TestCase):
             return {"name": name_, "cells": cells, **NOTHING}
         parsers = [one("mediawiki4s", {}), one("b", None), one("C", None),
                    one("A", {"probe/a-1": ("same", ""), "names/call-lc-1": ("other", "")})]
-        found = columns.made([], [], parsers, [], [], [], set(), columns.HERE.parent / "docs")
+        found = columns.made([], [], parsers, [], {}, set(), columns.HERE.parent / "docs")
         self.assertEqual([one["name"] for one in found],
                          ["Classic", "Parsoid", "mediawiki4s", "b", "C", "A"])
         self.assertEqual(found[5]["probes"], {"probe/a-1": "same"})
@@ -103,23 +94,25 @@ class Others(unittest.TestCase):
         parsers = [{"name": name_, "cells": cells, **NOTHING} for name_, cells in (
             ("X", {"probe/a-1": ("same", "")}), ("mediawiki4s", {"probe/a-1": ("other", "")}),
             ("A", {"probe/a-1": ("slow", "")}))]
-        edit = [{"id": "probe/edit-1", "as": "edit", "expect": "а"}]
+        programs = {"mediawiki4s": {"probe/run-read-1": "same"},
+                    "Parsoid": {"probe/run-read-1": "other"}}
         found = columns.made([name("call", "lc", cases=3), name("tag", "ref", state=YES)],
                              [expanded("lc", YES, PARTLY, NO)],
-                             parsers, [], edit, [{"id": "probe/edit-1", "text": "а"}], set(),
+                             parsers, [], programs, set(),
                              columns.HERE.parent / "docs")
         key = ("call", "lc")
         self.assertEqual([(one["name"], one["names"].get(key), one["probes"]) for one in found[2:]],
                          [("X", YES, {"probe/a-1": "same"}),
-                          ("mediawiki4s", PARTLY, {"probe/a-1": "other", "probe/edit-1": "same"}),
+                          ("mediawiki4s", PARTLY, {"probe/a-1": "other", "probe/run-read-1": "same"}),
                           ("A", NO, {"probe/a-1": "slow"})])
+        self.assertEqual([one["probes"] for one in found[:2]], [{}, {"probe/run-read-1": "other"}])
         # Only its own answers to the tags were asked.
         self.assertEqual([one["names"].get(("tag", "ref")) for one in found[2:]], [None, YES, None])
 
     def test_the_trees_of_who_was_asked_and_of_the_judge(self):
         parsers = [{"name": name_, "cells": None, **NOTHING} for name_ in ("mediawiki4s", "A")]
         key = ("element", "calls")
-        found = columns.made([], [], parsers, [], [], [], set(), columns.HERE.parent / "docs",
+        found = columns.made([], [], parsers, [], {}, set(), columns.HERE.parent / "docs",
                              {"mediawiki4s": {key: PARTLY}, "of trees only": {key: NO}})
         self.assertEqual([one["names"].get(key) for one in found], [YES, None, PARTLY, None])
 
@@ -127,7 +120,7 @@ class Others(unittest.TestCase):
         key = ("element", "calls")
         reader = {"name": "R", "version": "1", "url": "https://a.org", "purpose": "a reader",
                   "says": []}
-        found = columns.made([], [], [{"name": "A", "cells": None, **NOTHING}], [], [], [], set(),
+        found = columns.made([], [], [{"name": "A", "cells": None, **NOTHING}], [], {}, set(),
                              columns.HERE.parent / "docs", {"R": {key: PARTLY}}, [reader])
         self.assertEqual([one["name"] for one in found], ["Classic", "Parsoid", "A", "R"])
         self.assertEqual((found[3]["names"], found[3]["probes"], found[3]["purpose"]),

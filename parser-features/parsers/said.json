@@ -75,6 +75,18 @@
         "answer": "no",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
         "note": "the rows of Editing are of a template call, so that it can put a new text in the place of a whole section and leave the others (`replaceSection`) is not in them"
+      },
+      {
+        "row": "read a value of a template call",
+        "answer": "yes",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
+        "note": "a program can ask the nodes of a call for its parts"
+      },
+      {
+        "row": "items of lists",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189",
+        "note": "the class that makes lists is internal and writes HTML as one text"
       }
     ]
   },
@@ -163,6 +175,12 @@
         "row": "an API like MediaWiki's",
         "answer": "yes",
         "url": "../wikitext/api/README.md#answering-as-the-api"
+      },
+      {
+        "row": "items of lists",
+        "answer": "no",
+        "url": "../wikitext/core/README.md#reading-wikitext",
+        "note": "lists are still text in its tree"
       }
     ],
     "remarks": [

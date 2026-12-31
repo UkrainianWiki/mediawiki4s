@@ -120,6 +120,12 @@
       "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "read a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71",
+      "note": "the calls are expanded before it makes its tree"
     }
   ],
   "remarks": [

@@ -335,6 +335,8 @@ def anchor(heading):
     return "#" + re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
 
 
+# How the ids of the probes of the programs begin (runs.py).
+RUNS = "run-"
 PROBES_HEADING, TESTS_HEADING = "The probes", "The official tests"
 
 
@@ -417,7 +419,7 @@ def probes_section(cases, parsers):
     """The probes, each with what became of it in each parser."""
     words = {"same": YES, "other": NO, "failed": "no, failed", "slow": "no, too slow",
              "cannot": "cannot be asked", "adapter": "our adapter failed"}
-    asked = {"text": "expanded text", "html": "HTML", "edit": "a change of a call"}
+    asked = {"text": "expanded text", "html": "HTML"}
     return [
         "Small pages made for the first tables, for what no name stands for. Expanded text has to "
         "be MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as "
@@ -426,8 +428,7 @@ def probes_section(cases, parsers):
         "as `b` and `i`; other elements, attributes and spaces do not count. The pages of "
         "`html-1` and "
         "`html-2` need templates. The texts are in "
-        "[probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were not asked "
-        "for a change yet.",
+        "[probes.jsonl](../parser-features/cases/probes.jsonl).",
         table(["Probe", "Wiki", "Asked for", *(parser["name"] for parser in parsers)], [
             [f"`{case['id'].removeprefix('probe/')}`", case["language"],
              asked[case["as"]] + (f" with {', '.join(f'`{one}`' for one in case['elements'])}"
@@ -436,6 +437,40 @@ def probes_section(cases, parsers):
                + (", by its page" if case["as"] == "text" and parser.get("by_page") else "")
                for parser in parsers)]
             for case in cases])]
+
+
+def runs_section(cases, wanted, parsers):
+    """The probes of the programs: how many of each row a parser has right, and each by itself."""
+    asked = [parser for parser in parsers
+             if any(id_.startswith(f"probe/{RUNS}") for id_ in parser["probes"])]
+    states = {"same": YES, "other": NO, "failed": "no, failed", "slow": "no, too slow",
+              "cannot": "–", "adapter": "our program failed"}
+    by_row = {}
+    for case in cases:
+        by_row.setdefault(case["row"], []).append(f"probe/{RUNS}{case['id'].split('/')[1]}")
+
+    def share(parser, ids):
+        known = [state for id_ in ids for state in [parser["probes"][id_]] if state in OF_PROBE]
+        return f"{known.count('same')} of {len(known)}" if known else "–"
+    return [
+        "**What a program does with a parser.** For each parser that has something to call we "
+        "wrote a small [program](../parser-features/programs/README.md) as its documentation "
+        "shows it, and asked all the same small pages: to change, add or remove a value of a "
+        "call, to read one, to give the tree, the cells of tables and the items of lists. "
+        "mediawiki4s's authors made the pages before any parser was run, mediawiki4s too; they "
+        "stand with their right answers in "
+        "[runs.jsonl](../parser-features/cases/runs.jsonl). MediaWiki was asked whether these are "
+        "right: a changed call has to give the new value there, and the cells, items and elements "
+        "are those of its page. Blanks beside the marks inside of a call do not count in a "
+        "change; in \"all but the change as it was\" every character does. \"–\": the parser has "
+        "nothing to call for it.",
+        table(["Asked for", *(parser["name"] for parser in asked)], [
+            [wanted[row], *(share(parser, ids) for parser in asked)]
+            for row, ids in by_row.items()]),
+        folded("Each of these pages", table(["Page", *(parser["name"] for parser in asked)], [
+            [f"`{id_.removeprefix('probe/')}`",
+             *(states[parser["probes"][id_]] for parser in asked)]
+            for ids in by_row.values() for id_ in ids]))]
 
 
 SUITES = {"lua": "Lua 5.1", "scribunto": "Scribunto", "wikibase": "Wikibase",
@@ -799,9 +834,9 @@ INTRODUCTIONS = {
     TEXT: "They change wikitext, at least in part, by the rows of Editing. No official tests are "
           "of that, so "
           "behind Parsoid they stand by the mean of their shares in this table, without the group "
-          "of where the data comes from, which says nothing of reading. Much of these is by their "
-          "documentation, and what was run is by cases of mediawiki4s's authors. For Editing only "
-          "mediawiki4s was run, so \"most\" is the highest that the others can have there."}
+          "of where the data comes from, which says nothing of reading. What was run is by "
+          "[small pages](#the-probes) that mediawiki4s's authors made before they ran any parser, "
+          "with right answers that MediaWiki confirms."}
 
 
 def introduction(one, parsers):
@@ -848,12 +883,18 @@ def tests_of(suite):
     return f"of the official tests of {SUITES[name]} {', '.join(some)}"
 
 
+# More probes than these are told by the first and the last.
+MANY = 6
+
+
 def holds(one):
     """The names and probes behind a row, and what is to be known of it."""
     names = [f"`<{name}>`" if kind == "tag" else escaped(name) if kind == "cases"
              else trees.ROWS[name].name if kind == trees.ELEMENT else code(name)
              for kind, name in one["names"]]
     probes = [f"`{id_}`" for id_ in one["probes"]]
+    if len(probes) > MANY:
+        probes = [f"{probes[0]} to {probes[-1]}"]
     # The names of groups of cases have commas themselves.
     between = "; " if any(kind in ("cases", trees.ELEMENT) for kind, _ in one["names"]) else ", "
     parts = [between.join(names), f"probes {', '.join(probes)}" if probes else ""]
