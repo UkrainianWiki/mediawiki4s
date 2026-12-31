@@ -218,7 +218,8 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **How a word is read** (`<rt>`) stands in brackets after it where the page has none of its own (`<rp>`).
 - **A caption is asked for as a reader sees it** (`withCaptions`): that of a picture with a frame or a thumbnail, `mw:File/Thumb` and `mw:File/Frame`. MediaWiki's styles show no other (`content.media-common.less`).
 - **`keeping` refuses what is not left out**, with an error; `leftOut` shows the list.
-- **Gaps:** a list of letters or Roman numerals has numbers, a soft hyphen and a character of no width stay as they are.
+- **Gaps:** a list of letters or Roman numerals has numbers, a soft hyphen and a character of no width stay as they are. What is made visible again inside an element with `visibility:hidden` is left out with it: wikis have
+  that style on signs that only keep a place.
 - **Formulas wait** for the module to have them (`<math>` is not supported yet): in the text for reading they are to stand as `$…$`, so far they are left out.
 - **What a selector may be**: a tag, a class, an id, or a tag with a class. Another one is refused with an error that names it. `keeping` takes one selector away: with `keeping("div")` a `<div class="noprint">` is still left out, by its class.
 - **Real pages** were compared too: [the note](../../docs/research/2026-12-30-plain-text.md).

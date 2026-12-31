@@ -76,7 +76,7 @@ private[text] object TableGrid:
 
   private object Span:
 
-    private val Number = "[ \\t\\n\\f\\r]*+\\+?([0-9]{1,9})(?![0-9]).*+".r
+    private val Number = "[ \\t\\n\\f\\r]*+\\+?0*([0-9]{1,9})(?![0-9]).*+".r
 
     def of(cell: Element, attribute: String): Option[Int] =
       PlainTree.attribute(cell, attribute).collect { case Number(digits) => digits.toInt }

@@ -13,6 +13,11 @@ final class TextRules private (
 
   private[text] val selection: Selectors = Selectors(selectors)
 
+  /** What the caller named beside what [[TextRules.Extract]] or [[TextRules.Reading]] leave out. */
+  private[text] def named: Selectors =
+    val usual = if isForReading then TextRules.ByReading else TextRules.ByExtension
+    Selectors(selectors.diff(usual))
+
   /** The selectors of what is left out, each in the form that [[without]] and [[keeping]] take.
     * What the renderer does not support and, in [[TextRules.Reading]], what the page's own style
     * hides are left out beside them.
@@ -111,6 +116,9 @@ object TextRules:
     "#coordinates"
   ).map(TextSelector.read)
 
+  private val ByReading = ByExtension.filterNot(OnlyInArticle) ++
+    (NotText.selectors :+ ".mw-broken-media").map(TextSelector.read)
+
   /** The text that MediaWiki's extension TextExtracts gives for a page (`prop=extracts` with
     * `explaintext`) on Wikimedia's wikis, to the character: without tables, any `<div>`, pictures
     * and footnotes. The line breaks are those of the HTML, so what stands beside each other there
@@ -129,10 +137,5 @@ object TextRules:
     * ([[TextRules.without]]). Tables, footnotes and pictures are left out as in [[Extract]], and
     * what the page's own style hides. A heading with nothing under it is left out.
     */
-  val Reading: TextRules = TextRules(
-    ByExtension.filterNot(OnlyInArticle) ++
-      (NotText.selectors :+ ".mw-broken-media").map(TextSelector.read),
-    HeadingForm.Wiki,
-    hasCaptions = false,
-    isForReading = true
-  )
+  val Reading: TextRules =
+    TextRules(ByReading, HeadingForm.Wiki, hasCaptions = false, isForReading = true)

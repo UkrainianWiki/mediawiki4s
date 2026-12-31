@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.text
 
+import java.util.Locale
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -25,6 +27,13 @@ class TextSelectorSpec extends AnyFlatSpec with Matchers:
     found("p.b") shouldBe "1"
     found("b.b") shouldBe ""
     found("i") shouldBe ""
+  }
+
+  it should "know tags in capitals on a computer set to Turkish" in {
+    val before = Locale.getDefault
+    Locale.setDefault(Locale.of("tr", "TR"))
+    try TextSelector.read("DIV") shouldBe TextSelector.OfTag("div")
+    finally Locale.setDefault(before)
   }
 
   it should "read a character behind a stroke as itself" in {

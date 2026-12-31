@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.text
 
+import java.util.Locale
 import java.util.regex.Pattern
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.{Element, PlainTree}
@@ -39,7 +40,7 @@ private[text] object TextSelector:
         s"\"$selector\" is no selector of the forms tag, .class, #id and tag.class"
       )
 
-  private def tagOf(name: String): String = plain(name).toLowerCase
+  private def tagOf(name: String): String = plain(name).toLowerCase(Locale.ROOT)
 
   private def escaped(name: String): String =
     name.replaceAll("""[^\p{L}\p{N}_-]""", """\\$0""")

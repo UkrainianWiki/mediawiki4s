@@ -65,6 +65,8 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     of("<ol><li>a</li><li value=\"7\">b</li><li>c</li></ol>") shouldBe "1. a\n7. b\n8. c"
     of("<ol start=\"x\"><li>a</li></ol>") shouldBe "1. a"
     of("<ol start=\"99999999999999\"><li>a</li></ol>") shouldBe "1. a"
+    of("<ol start=\"0000000002\"><li>a</li></ol>") shouldBe "2. a"
+    of("<ol start=\"-0000000002\"><li>a</li></ol>") shouldBe "-2. a"
     of("<ol><li></li><li>b</li></ol>") shouldBe "2. b"
   }
 
@@ -134,6 +136,19 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     ) shouldBe "a b\tc\nd\te"
     for one <- Vector("x", "-1", "0", "1") do
       table(s"<td colspan=\"$one\">a</td><td>b</td>") shouldBe "a\tb"
+    table("<td colspan=\"0000000002\">a</td><td>b</td>") shouldBe "a\t\tb"
+  }
+
+  it should "stand under its headings after a row that is left out" in {
+    def table(row: String) = of(
+      s"<table><tr><td rowspan=\"2\">a</td><td>b</td></tr>$row<tr><td>d</td><td>e</td></tr></table>",
+      TextRules.Reading.withTables
+    )
+    table("<tr class=\"noprint\"><td>c</td></tr>") shouldBe "a\tb\nd\te"
+    // its cells cover places under it too
+    table("<tr class=\"noprint\"><td rowspan=\"2\">c</td></tr>") shouldBe "a\tb\nd\t\te"
+    table("<tr class=\"noprint\"><td style=\"display:none\" rowspan=\"2\">c</td></tr>") shouldBe
+      "a\tb\nd\te"
   }
 
   "Captions" should "be there when they are asked for" in {
@@ -162,6 +177,18 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
       s"<div class=\"thumb\"><figure typeof=\"mw:File\"><figcaption>a</figcaption></figure></div>",
       captions
     ) shouldBe ""
+  }
+
+  it should "be left out when they are named, or hidden" in {
+    def caption(rules: TextRules, style: String = "") = of(
+      s"<div class=\"thumb\"><div class=\"mine\"><div class=\"thumbcaption\"$style>a</div></div></div>",
+      rules
+    )
+    for rules <- Vector(TextRules.Reading.withCaptions, TextRules.Extract.withCaptions) do
+      caption(rules) shouldBe "a"
+      caption(rules.without(".thumbcaption")) shouldBe ""
+      caption(rules.without(".mine")) shouldBe ""
+    caption(TextRules.Reading.withCaptions, " style=\"display:none\"") shouldBe ""
   }
 
   "A picture that is not there" should "say nothing" in {
@@ -201,6 +228,12 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     of("<p>a<span style=\"color:red; DISPLAY : none;\">b</span> c</p>") shouldBe "a c"
     of("<p>a <span style=\"visibility:hidden;color:red\">0</span>5</p>") shouldBe "a 5"
     of("<p>a<span style=\"display:inline\">b</span></p>") shouldBe "ab"
+    // of two values the last holds, unless a browser does not know it or the other is important
+    of("<p>a<span style=\"display:none;display:inline\">b</span></p>") shouldBe "ab"
+    of("<p>a<span style=\"display:inline;display:none\">b</span></p>") shouldBe "a"
+    of("<p>a<span style=\"display:none;display:no\">b</span></p>") shouldBe "a"
+    of("<p>a<span style=\"display:none ! important;display:inline\">b</span></p>") shouldBe "a"
+    of("<p>a<span style=\"visibility:hidden;visibility:visible\">b</span></p>") shouldBe "ab"
     // hidden by the style sheets of the wikis' own templates
     of("<p>a<span class=\"cs1-maint citation-comment\">b</span></p>") shouldBe "a"
     of("<p>1°N<span class=\"geo-multi-punct\"> / </span></p>") shouldBe "1°N"
@@ -246,6 +279,7 @@ class ReadingTextSpec extends AnyFlatSpec with Matchers:
     of("<blockquote>a<cite style=\"display:block\">b</cite></blockquote>c") shouldBe "a\nb\n\nc"
     of("a<span style=\"color:red; Display: block\">b</span>c") shouldBe "a\nb\nc"
     of("a<span style=\"display:inline-block\">b</span>c") shouldBe "abc"
+    of("a<span style=\"display:block;display:inline\">b</span>c") shouldBe "abc"
   }
 
   "The list of what is left out" should "be seen, and refuse to give what it has not" in {

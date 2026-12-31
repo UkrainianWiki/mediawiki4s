@@ -103,10 +103,21 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
       around(element)
     case _ => around(element)
 
-  /** A cell that is left out has its place, or those after it would stand under a wrong heading. */
+  /** A cell that is left out has its place, or those after it would stand under a wrong heading,
+    * and so have those of a row that is left out.
+    */
   override def leftOut(element: Element, isShown: Boolean): Unit =
-    if !isCell(element) then around(element)
+    if !isCell(element) then
+      around(element)
+      if isShown && !isOnOneLine && element.tag.name == "tr" then
+        grids.headOption.foreach(skip(element, _))
     else if isShown then beginCell(element)
+
+  private def skip(row: Element, grid: TableGrid): Unit =
+    grid.beginRow()
+    row.children.foreach:
+      case cell: Element if isCell(cell) && !Selection.isGone(cell) => grid.place(cell): Unit
+      case _                                                        => ()
 
   def read(text: String): Unit =
     if preformatted > 0 && !isOnOneLine then
@@ -123,7 +134,7 @@ final private[text] class ReadingForm(headings: HeadingForm) extends TextForm:
   private def around(element: Element): Unit =
     val name = element.tag.name
     if StandsApart(name) then break(ApartBreaks)
-    else if Block(name) || Styles.has(element, AsBlock) then break(1)
+    else if Block(name) || Styles.Display.of(element).exists(AsBlock) then break(1)
 
   /** Asks for `count` line breaks; in a list one is enough. */
   private def break(count: Int): Unit =
@@ -264,7 +275,7 @@ private object ReadingForm:
     Set("p", "ul", "ol", "dl", "blockquote", "pre", "table", "hr", "figure", "figcaption") ++
       Set("h1", "h2", "h3", "h4", "h5", "h6")
   private val Block = Set("div", "center", "li", "dt", "dd", "tr", "caption", "td", "th")
-  private val AsBlock = Styles.pattern("display", "block|flex|grid|table|flow-root|list-item")
+  private val AsBlock = Set("block", "flex", "grid", "table", "flow-root", "list-item")
 
   /** Unicode's raised characters. */
   private val Raised: Map[Char, Char] =
@@ -303,7 +314,7 @@ private object ReadingForm:
       case element: Element => element.tag.name == "li"
       case _                => false
 
-  private val Number = "[ \\t\\n\\f\\r]*+([+-]?[0-9]{1,9})(?![0-9]).*+".r
+  private val Number = "[ \\t\\n\\f\\r]*+([+-]?0*[0-9]{1,9})(?![0-9]).*+".r
 
   private def numberOf(element: Element, attribute: String): Option[Int] =
     PlainTree.attribute(element, attribute).collect { case Number(digits) => digits.toInt }
