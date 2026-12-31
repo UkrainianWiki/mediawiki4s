@@ -11,15 +11,15 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.math.Formulas
 /** What an extension may ask of a page while it is expanded. Afterwards all but the cells and the
   * facts refuses: limits and problems would no longer be counted at the right call.
   *
-  * @param formulas
-  *   hold the HTML of each formula until the page is whole
+  * @param held
+  *   the HTML of each formula until the page is whole
   * @param take
   *   keeps what a tag has made, in the order in which it was made
   */
 final private[html] class PageOfTags(
     page: TagPage,
     val facts: PageFacts,
-    val formulas: Formulas,
+    held: Formulas,
     take: Made => Unit
 ):
   import PageOfTags.*
@@ -95,6 +95,11 @@ final private[html] class PageOfTags(
 
   /** As [[TagPage.source]]: `tag` as a page writes it. */
   def source(tag: Tag): String = open.source(tag)
+
+  /** They hold the HTML of each formula until the page is whole. */
+  def formulas: Formulas =
+    open: Unit
+    held
 
   /** As [[TagPage.aside]]. */
   def aside(html: String): String = open.aside(html)

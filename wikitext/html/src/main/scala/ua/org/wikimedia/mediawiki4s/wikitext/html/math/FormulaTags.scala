@@ -21,6 +21,7 @@ final private[html] class FormulaTags(
 ):
   import FormulaTags.*
 
+  // In no cell: those of a call that is given up were made, so they count too.
   private val steps = StepsOfPage()
 
   /** What stands for `tag` in the page until it is whole. */

@@ -95,6 +95,15 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     page.html shouldBe s"<p>${CoreTags.unsupported("{{G}}")} ${formula("x")}\n</p>"
   }
 
+  "The steps of formulas in calls that are given up" should "count for the page" in {
+    // They were made, so a page could ask for any number of them.
+    val long = "<math chem>\\pu{a//b//c//d//e//f}</math>"
+    val templates = Map("Шаблон:G" -> (long * 40 + "{{NUMBEROFARTICLES}}"))
+    val page = renderer(templates).render(PageTitle("Приклад"), ("{{G}}" * 2 + long) * 4, wiki.at)
+    page.problems.map(_.kind) should contain(Kind.OverLimit("formula-steps"))
+    render(long * 4).problems shouldBe empty
+  }
+
   "Chemistry" should "be the same by each of its tags" in {
     val water = Formula
       .mathMl("\\ce{H2O}", Formula.Options(isChemistry = true))
