@@ -1,0 +1,70 @@
+# revision 8788303 of 2026-12-15
+section	name	address	ours
+Parsers providing an AST, Free software	Parsoid		Parsoid
+Parsers providing an AST, Free software	DizzyLogic Wiki Parser	https://github.com/dizzylogicc/WikiParser	DizzyLogic Wiki Parser
+Parsers providing an AST, Free software	mwparserfromhell	https://github.com/earwig/mwparserfromhell/	mwparserfromhell
+Parsers providing an AST, Free software	wikiapi	https://github.com/kanasimi/wikiapi	wikiapi
+Parsers providing an AST, Free software	Sweble Wikitext Parser	https://github.com/sweble/sweble-wikitext	Sweble
+Parsers providing an AST, Free software	wikitextparser	https://github.com/5j9/wikitextparser	wikitextparser
+Parsers providing an AST, Free software	mwlib	https://github.com/pediapress/mwlib	mwlib
+Parsers providing an AST, Free software	wb2pdf		mediawiki2latex
+Parsers providing an AST, Free software	XWiki Rendering Framework	https://www.xwiki.org/	XWiki Rendering
+Parsers providing an AST, Free software	mediawiki-parser	https://github.com/peter17/mediawiki-parser	mediawiki-parser (Python)
+Parsers providing an AST, Free software	smc.mw	https://github.com/lambdafu/smc.mw/	smc.mw
+Parsers providing an AST, Free software	Pandoc	https://pandoc.org/	Pandoc
+Parsers providing an AST, Free software	MwParserFromScratch	https://github.com/CXuesong/MwParserFromScratch	MwParserFromScratch
+Parsers providing an AST, Free software	mediawiki-parser	https://github.com/bgamari/mediawiki-parser	mediawiki-parser (Haskell)
+Parsers providing an AST, Free software	parse_wiki_text	https://docs.rs/parse_wiki_text/latest/parse_wiki_text/	parse_wiki_text
+Parsers providing an AST, Free software	wikrs	https://github.com/SFARL/wikrs	wikrs
+Parsers providing an AST, Free software	wikitextprocessor	https://github.com/tatuylonen/wikitextprocessor	wikitextprocessor
+Parsers providing an AST, Free software	wikiparser-node	https://github.com/bhsd-harry/wikiparser-node	wikiparser-node
+Parsers providing an AST, Free software	wikitext2html	https://github.com/LesBoys43/wikitext2html	wikitext2html
+Parsers providing an AST, Proprietary	WikiTaxi	https://www.yunqa.de/delphi/products/wikitaxi/index	WikiTaxi
+Parsers providing an AST, Abandoned	DKPro JWPL parser	https://dkpro.github.io/dkpro-jwpl/	DKPro JWPL
+Parsers providing an AST, Abandoned	FlexBisonParse	https://github.com/crosslink/FlexBisonParse	FlexBisonParse
+Parsers providing an AST, Abandoned	sanskrit-coders/wiki-tools	https://github.com/sanskrit-coders/wiki-tools/blob/master/src/main/scala/sanskritnlp/wiki/Section.scala	wiki-tools
+Parsers providing an AST, Abandoned	Perl Wikipedia Toolkit	http://mj41.cz/wiki/Perl_Wikipedia_Toolkit	Perl Wikipedia Toolkit
+Parsers providing an AST, Abandoned	WikiOnCD	http://developer.berlios.de/projects/wikioncd/	WikiOnCD
+Parsers providing an AST, Abandoned	WikiPress Publisher	http://wiki.wikipress.de/WikiPress:Wiki_Press_Publisher	WikiPress Publisher
+Parsers providing an AST, Abandoned	Saya.Parser.Wiki	https://github.com/saki7/saya/blob/master/include/saya/parser/wiki/detail/grammar.hpp	Saya.Parser.Wiki
+Parsers extracting some information	PHP-Wikipedia-Syntax-Parser	https://github.com/donwilson/PHP-Wikipedia-Syntax-Parser	PHP-Wikipedia-Syntax-Parser
+Parsers extracting some information	Wiki-infobox-parser	https://github.com/zp-j/wiki-infobox-parser	Wiki-infobox-parser
+Parsers extracting some information	wiktextract	https://github.com/tatuylonen/wiktextract	wiktextract
+Parsers extracting some information	wiktei	https://github.com/hcholm/wiktei	wiktei
+Parsers extracting some information	ParseWiki	https://github.com/GergesShamon/ParseWiki	ParseWiki
+Parsers extracting some information	wtf_wikipedia	https://github.com/spencermountain/wtf_wikipedia	wtf_wikipedia
+Parsers extracting some information	gensim.segment_wiki	https://radimrehurek.com/gensim/scripts/segment_wiki.html	gensim.segment_wiki
+Other parsers	Mylyn WikiText	https://wiki.eclipse.org/Mylyn/FAQ#WikiText	Mylyn WikiText
+Other parsers	wikipedia-js	https://github.com/kenshiro-o/wikipedia-js	wikipedia-js
+Other parsers	WikiExtractor	https://github.com/attardi/wikiextractor	WikiExtractor
+Other parsers	Mediawiki2HTML Machine	https://github.com/JohannesBuchner/mediawiki2html_machine	Mediawiki2HTML Machine
+Other parsers	Java API (Bliki engine)	https://github.com/axkr/info.bliki.wikipedia_parser	Bliki
+Other parsers	WikiCloth	https://github.com/nricciar/wikicloth/	WikiCloth
+Other parsers	YaCy	https://yacy.net	YaCy
+Other parsers	WiktionaryParser	https://github.com/Suyash458/WiktionaryParser	WiktionaryParser
+Other parsers	LuaWiki	https://github.com/AlexanderMisel/LuaWiki	LuaWiki
+Other parsers	wiktionary-dumps	https://github.com/excarnateSojourner/wiktionary-dumps	wiktionary-dumps
+Other parsers	wikiparser-java	https://github.com/javalc6/wikiparser-java	wikiparser-java
+Other parsers	other wiktionary parsers		other wiktionary parsers
+Other parsers, Abandoned	libmwparser	https://gitorious.org/wikiparser/wikiparser	libmwparser
+Other parsers, Abandoned	Wiky.php	https://github.com/lahdekorpi/Wiky.php	Wiky.php
+Other parsers, Abandoned	Wiky	https://github.com/tanin47/wiky	Wiky
+Other parsers, Abandoned	Wiky.js	https://github.com/tanin47/wiky.js	Wiky.js
+Other parsers, Abandoned	txtwiki.js	https://github.com/kakiray/txtwiki.js	txtwiki.js
+Other parsers, Abandoned	mw2html	https://barnesc.blogspot.com/2005/10/mw2html-export-mediawiki-to-static.html	mw2html
+Other parsers, Abandoned	PHP5 WP	https://github.com/d2g/WikiParser	PHP5 WP
+Other parsers, Abandoned	JAMWiki	https://sourceforge.net/projects/jamwiki/	JAMWiki
+Other parsers, Abandoned	InstaView		InstaView
+Other parsers, Abandoned	InstaView	https://github.com/cscott/instaview	InstaView for Node.js
+Other parsers, Abandoned	Tero-dump	http://www.hut.fi/~tkarvine/tero-dump/	Tero-dump
+Other parsers, Abandoned	Text_Wiki_Mediawiki	https://pear.php.net/package/Text_Wiki_Mediawiki/	Text_Wiki_Mediawiki
+Other parsers, Abandoned	TomeRaider export	http://infodisiac.com/Wikipedia/	TomeRaider export
+Other parsers, Abandoned	Waikiki	https://phabricator.wikimedia.org/diffusion/SVN/browse/trunk/parsers/graveyard/Waikiki/	Waikiki
+Other parsers, Abandoned	Wikiwyg	http://www.wikiwyg.net/	Wikiwyg
+Other parsers, Abandoned	wik2dict		wik2dict
+Other parsers, Abandoned	wiki2pdf	http://wiki.auf-trag.de/	wiki2pdf
+Other parsers, Abandoned	WikiPDF	https://sourceforge.net/projects/wikipdf/	WikiPDF
+Other parsers, Abandoned	Wikifilter	http://wikifilter.sourceforge.net/	Wikifilter
+Other parsers, Abandoned	Wikipedia Dump Reader	https://launchpad.net/wikipediadumpreader/	Wikipedia Dump Reader
+Other parsers, Abandoned	Marker	https://github.com/rdblue/marker	Marker
+Other parsers, Abandoned	Kiwi	https://github.com/aboutus/kiwi	Kiwi

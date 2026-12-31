@@ -8,6 +8,7 @@
   "url": "https://github.com/Newmcpe/WikiOxide",
   "purpose": "a Rust library that puts templates in and lists a page's calls, links, categories and sections",
   "language": "Rust",
+  "changed": "2026-11-22",
   "told": [
     "the wiki by its own `SiteConfig`: namespaces, words, tags, addresses, letters after a link and months. It has no place for the wiki's messages, but for the months",
     "the pages of the case, by its own `TemplateSource` and `ExistenceProvider`, the title and the time"
@@ -57,19 +58,19 @@
       "row": "conditions and calculation",
       "answer": "partly",
       "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
-      "note": "all seven functions by its source. Asked for the pages of the row's 18 official tests, it showed the words of 14 right"
+      "note": "all seven functions by its source. Asked for the pages of the feature's 18 official tests, it showed the words of 14 right"
     },
     {
       "row": "text functions",
       "answer": "no",
       "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
-      "note": "the official tests of the row are of `#titleparts` and functions such as `#len`, which it leaves as they are written, all 8. Its README has \"string functions\" among those it supports. The case of letters and padding work, but these tests, by which the row goes, do not ask for them"
+      "note": "the official tests of the feature are of `#titleparts` and functions such as `#len`, which it leaves as they are written, all 8. Its README has \"string functions\" among those it supports. The case of letters and padding work, but these tests, by which the feature goes, do not ask for them"
     },
     {
       "row": "dates",
       "answer": "no",
       "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
-      "note": "`#time` works with its general settings only. With a wiki's own words, all 17 official tests of the row are wrong"
+      "note": "`#time` works with its general settings only. With a wiki's own words, all 17 official tests of the feature are wrong"
     },
     {
       "row": "variables of page and wiki",

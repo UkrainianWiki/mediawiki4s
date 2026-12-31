@@ -6,7 +6,8 @@ import json
 import pathlib
 import re
 
-from common import OWN, Refused, hashed, lines, makes_pages, once, percent, table
+from common import (OWN, Refused, by_parser, hashed, lines, makes_pages, marked, once, percent,
+                    table)
 
 HERE = pathlib.Path(__file__).resolve().parent
 ASKED = HERE / "cases" / "trees.jsonl"
@@ -465,7 +466,8 @@ HOW = "\n".join([
     "- **Where the page has something else than the preprocessor**, the page decides. We looked at "
     "MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no "
     "heading, and the page has one (`<!-- a -->== A ==`): it is expected here, and mediawiki4s "
-    "does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the "
+    "does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text "
+    "on the "
     "page. `{{{}}}` stays, as a parameter without a name.",
     "- **The text comes back unchanged** is certain in advance for mediawiki4s and wikitextparser, "
     "which keep the text itself. The others write it anew from their trees.",
@@ -494,8 +496,8 @@ def section(found, some):
             *([one["row"], str(one["cases"]), *cells(one["shares"])] for one in figures["rows"]),
             ["the text comes back unchanged", str(len(some)), *cells(figures["back"])]]),
         "The same by the sort of the text, all rows together:",
-        table(["Texts", "How many", *heads], [
-            [SORTS[one["sort"]], str(one["cases"]), *cells(one["shares"])]
+        by_parser(["Texts"], list(map(marked, heads)), [
+            (SORTS[one["sort"]], [str(one["cases"])], cells(one["shares"]))
             for one in figures["sorts"]]),
         *(["Only asked for trees:\n\n" + "\n".join(
             f"- **[{one.name} {one.about['version']}]({one.about['url']})**, {one.about['about']}."
