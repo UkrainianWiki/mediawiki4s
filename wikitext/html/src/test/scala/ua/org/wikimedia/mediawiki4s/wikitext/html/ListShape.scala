@@ -159,8 +159,10 @@ private final class ComparedLists(
   private def textsOf(list: ListShape): Vector[String] =
     list.items.flatMap(item => item.words +: item.lists.flatMap(textsOf))
 
-  /** Pages, lists, those of the same form and with the same words, items, texts alike, the lists of
-    * MediaWiki at any depth, and those written as HTML.
+  private def sizeOf(list: ListShape): Int = 1 + list.items.flatMap(_.lists).map(sizeOf).sum
+
+  /** Pages, lists, those of the same form and with the same words, items, texts alike, the lists at
+    * any depth, ours and MediaWiki's, and those written as HTML.
     */
   def counts: Vector[Int] =
     val alike = same.flatMap((one, other) => textsOf(ours(one)).zip(textsOf(theirs(other))))
@@ -171,6 +173,7 @@ private final class ComparedLists(
       same.count((one, other) => ours(one) == theirs(other)),
       ours.flatMap(textsOf).size,
       alike.count(_ == _),
+      ours.map(sizeOf).sum,
       theirs.size,
       written
     )
@@ -184,6 +187,7 @@ private object ComparedLists:
     "with the same words",
     "items",
     "texts alike",
+    "at any depth",
     "lists of MediaWiki",
     "written as HTML"
   )
