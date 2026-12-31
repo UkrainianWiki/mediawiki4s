@@ -88,7 +88,7 @@ final private[html] class Formulas(most: Long, notices: Notices):
             .substring(place + opening.length, end)
             .toIntOption
             .flatMap(made.lift)
-            .foreach(formula => out ++= of(formula, now.place(text, place)))
+            .foreach(formula => out ++= of(formula, now.place))
           next(end + 1, now)
       next(0, State.Text)
       out.toString
@@ -104,9 +104,11 @@ private[html] object Formulas:
   private enum Place:
     case Text, Words, Nowhere
 
-  /** Where in HTML a character stands. */
+  /** Where in HTML a character stands; `isRead` tells whether a reader sees or hears the attribute.
+    */
   private enum State:
-    case Text, Tag, Single, Double, Comment
+    case Text, Tag, Comment
+    case Quoted(quote: Char, isRead: Boolean)
 
     /** The state at `end` when it is this at `start`. */
     def after(html: String, start: Int, end: Int): State =
@@ -116,24 +118,23 @@ private[html] object Formulas:
             if html.startsWith("<!--", at) then Comment else Tag
           case (Comment, '>') if html.startsWith(Dashes, at - Dashes.length) => Text
           case (Tag, '>')                                                    => Text
-          case (Tag, '\'')                                                   => Single
-          case (Tag, '"')                                                    => Double
-          case (Single, '\'') | (Double, '"')                                => Tag
-          case _                                                             => state
+          case (Tag, quote @ ('\'' | '"'))               => Quoted(quote, isReadAt(html, at))
+          case (Quoted(quote, _), char) if char == quote => Tag
+          case _                                         => state
 
-    /** What a formula shows at `at` of `html`, where it is this. */
-    def place(html: String, at: Int): Place =
-      def isRead(quote: Char): Boolean =
-        val start = html.lastIndexOf(quote.toInt, at - 1)
-        ReadAttributes.exists(name => html.startsWith(name, start - name.length))
+    /** What a formula shows here. */
+    def place: Place =
       this match
-        case Text                   => Place.Text
-        case Double if isRead('"')  => Place.Words
-        case Single if isRead('\'') => Place.Words
-        case _                      => Place.Nowhere
+        case Text            => Place.Text
+        case Quoted(_, true) => Place.Words
+        case _               => Place.Nowhere
 
   /** The attributes that a reader sees or hears. */
   private val ReadAttributes = Vector(" title=", " alt=")
+
+  /** Whether the value that begins at `quote` is that of one of them. */
+  private def isReadAt(html: String, quote: Int): Boolean =
+    ReadAttributes.exists(name => html.startsWith(name, quote - name.length))
 
   /** The words of one formula in a name or an attribute, no more than an anchor may have. */
   private def shortened(text: String): String =
