@@ -280,16 +280,19 @@ final private[html] class PageTags(
     val mark = TagText.of(tag, texts.mark(one))
     page.expanded(mark.text, mark.tagAt)
 
-  private def numbered(): Unit = if state.groups.nonEmpty then
+  /** Makes the numbers that wait, all of them among what was made from the place `first` on. */
+  private def numbered(first: Int): Unit = if state.groups.nonEmpty then
     page.ask(state.groups.distinct.map(CiteMessages.ofGroup))
-    val waiting = state.made
-    state = state.copy(made = Vector.empty)
+    val waiting = state.made.drop(first)
+    // A `<ref>` in a number means nothing, as in the number of a footnote without a group.
+    state = state.copy(made = state.made.take(first), groups = Vector.empty, isInRef = true)
     waiting.foreach: one =>
       one match
         case passage: Passage => passage.expanded: Unit
         case _                => ()
       // What it has made itself is read before it.
       state = state.copy(made = state.made :+ one)
+    state = state.copy(isInRef = false)
 
   /** Takes in a `<ref>` of a list. What is wrong with it is told after the list. */
   private def defined(used: RefArguments, text: Option[TagText]): Unit =
@@ -433,13 +436,15 @@ final private[html] class PageTags(
 
   /** Writes the numbers that wait, and makes the lists of the groups that have none. */
   def ended(): Unit =
-    numbered()
+    numbered(0)
     ofPage = state.made.size
     val parts = state.references.names.flatMap: group =>
       if group.isEmpty then listOf(group, None)
       else
         val error = CiteError.fatal("group_refs_without_references", texts.encoded(group))
         Part.Html("<br />") +: errorOf(Vector(error), None)
+    // The texts of these lists were read only now, and may have footnotes of their own.
+    numbered(ofPage)
     last = if parts.isEmpty then parts else Part.Html("\n") +: parts
 
 private[html] object PageTags:
