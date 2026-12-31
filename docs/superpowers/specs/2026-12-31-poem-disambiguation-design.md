@@ -38,7 +38,7 @@ Not goals: `mw.language:formatDuration`; the fields `pageImage` and `pageAssessm
 
 - A wiki has Disambiguator when `siteinfo` lists the switch `disambiguation`. Without it nothing is asked, links have no class and the field is `nil`, as in MediaWiki.
 - When a source does not know, a module's call stays as it is written with `PageNotKnown`, and of the links **one** problem a page is told, not one a link.
-- Unknown fields of a title stay `nil`; `pageImage` and `pageAssessments`, the other two that Wikimedia's extensions add among those looked at, are `NoLuaFunction`.
+- Unknown fields of a title stay `nil`; `pageImage` and `pageAssessments` ([a design of their own](2026-12-31-title-fields-design.md)), the other two that Wikimedia's extensions add among those looked at, are `NoLuaFunction`.
 - Two pull requests, `<poem>` first. Work starts when the pull request of the shorter wikitext documents is merged, since both change the same files.
 
 ## Left to the builder
