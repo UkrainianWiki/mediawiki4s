@@ -243,15 +243,16 @@ class StatementsSpec extends AnyFlatSpec with Matchers:
     read.size(Property.InstanceOf) shouldBe 1
   }
 
-  it should "tell that they are from a dump" in {
-    val dump = Header.replace("service", "dump")
-    val made = Statements.builder(Wiki, Date, Vector.empty, StatementOrigin.Dump).result()
-    val file = Files.createTempFile("statements", ".tsv.gz")
-    try
-      Statements.write(made, file)
-      lines(file) shouldBe Vector(dump, "end\t0")
-      Statements.read(file).map(_.origin) shouldBe Right(StatementOrigin.Dump)
-    finally Files.delete(file)
+  it should "tell that they are from a dump, and whether it was whole" in {
+    for (word, whole) <- Vector("dump" -> true, "cut-dump" -> false) do
+      val origin = StatementOrigin.Dump(whole)
+      val made = Statements.builder(Wiki, Date, Vector.empty, origin).result()
+      val file = Files.createTempFile("statements", ".tsv.gz")
+      try
+        Statements.write(made, file)
+        lines(file) shouldBe Vector(Header.replace("service", word), "end\t0")
+        Statements.read(file).map(_.origin) shouldBe Right(origin)
+      finally Files.delete(file)
   }
 
   "What was fetched" should "be of the statements' wiki, and known without a row" in {

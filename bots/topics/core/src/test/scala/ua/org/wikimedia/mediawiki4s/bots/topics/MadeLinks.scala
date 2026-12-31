@@ -30,16 +30,19 @@ object MadeLinks:
       Mine
     ),
     withClaims(11, Vector(301 -> Vector(link(7))), Vector("yywiki")),
-    withClaims(6, Vector(31 -> Vector(link(5), statement(without("somevalue"))))),
+    withClaims(
+      6,
+      Vector(31 -> Vector(link(5), statement(without("somevalue"))), 361 -> Vector(link(8)))
+    ),
     withClaims(7, Vector(31 -> Vector(link(5))))
   )
 
-  /** The folder, made in `root`; of a dump without its end when it is `cut`. */
+  /** The folder, made anew in `root`; of a dump without its last items when it is `cut`. */
   def in(root: Path, cut: Boolean = false): Path =
-    val text = MadeItems.dump(Items)
-    val bytes = if cut then text.dropRight("]\n".length) else text
+    val bytes =
+      if cut then MadeItems.dump(Items.take(4)).dropRight("]\n".length) else MadeItems.dump(Items)
     val file = Files.write(root.resolve("wikidata-20261221-all.json"), bytes)
-    val folder = root.resolve("links")
+    val folder = root.resolve(if cut then "links-cut" else "links")
     ItemLinks.make(ItemDump(file), folder, 1, _ => ()): Unit
     Files.delete(file)
     folder

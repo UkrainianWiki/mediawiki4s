@@ -29,8 +29,9 @@ private[cli] object Words:
   /** The day of `statements` and where they are from. */
   def dayOf(statements: Statements): String =
     val from = statements.origin match
-      case StatementOrigin.Service => "Wikidata's query service"
-      case StatementOrigin.Dump    => "a dump of Wikidata"
+      case StatementOrigin.Service     => "Wikidata's query service"
+      case StatementOrigin.Dump(whole) =>
+        if whole then "a dump of Wikidata" else "a dump of Wikidata that was cut short"
     s"${Kept.stamp(statements.date)}, from $from"
 
   /** A category's name, fit for a terminal. */
@@ -141,10 +142,12 @@ private[cli] object PrepareText:
     case Preparing.StatementsKept(file, origin, day) =>
       val of = origin match
         case StatementOrigin.Service => "today"
-        case StatementOrigin.Dump    => s"the dump of ${Kept.stamp(day)}"
+        case StatementOrigin.Dump(_) => s"the dump of ${Kept.stamp(day)}"
       s"statements of $of kept already: ${file.toString}"
     case Preparing.StatementsLack(_, lacking) =>
       s"the kept statements lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
+    case Preparing.StatementsCut(_) =>
+      "the kept statements are of a dump that was cut short: taking all of them again"
     case Preparing.Fetching(Progress(wanted, attempt, rows)) =>
       val asked = set(wanted)
       rows match
@@ -153,7 +156,7 @@ private[cli] object PrepareText:
         case None                 => s"$asked: fetching again (attempt ${attempt.toString})"
     case Preparing.StatementsMade(file)  => s"statements kept in ${file.toString}"
     case Preparing.StatementsAside(file) =>
-      s"the statements of the same day from the other source are now in ${file.toString}"
+      s"the statements of the same day from the other source are kept in ${file.toString}"
     case Preparing.StatementsNewer(file, newest) =>
       s"the other commands take the newer statements of ${Kept.stamp(newest)}; to have them take " +
         s"these, give each: --statements ${Shell.quoted(file.toString)}"

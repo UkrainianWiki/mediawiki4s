@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.id.EntityId
 final class DumpStatements(links: ItemLinks) extends StatementAnswers:
   import DumpStatements.*
 
-  val origin: StatementOrigin = StatementOrigin.Dump
+  val origin: StatementOrigin = StatementOrigin.Dump(links.about.isWhole)
 
   /** The day of the dump, whatever `today` is. */
   def day(today: LocalDate): LocalDate = links.about.dump

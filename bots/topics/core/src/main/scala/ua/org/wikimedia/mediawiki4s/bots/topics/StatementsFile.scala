@@ -21,12 +21,12 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   * end	{rows}
   * }}}
   *
-  * with `service` or `dump` for the origin ([[StatementOrigin]]; version 2 had none, and was always
-  * the service's), and a cell in the first line for each set that was fetched, its scope `whole`,
-  * `pages` or `topics` ([[Scope]]), then a line per statement, `P31`, `Q42` and `Q5` as Wikidata
-  * writes them, sorted by property, item and value, so that the same statements give the same bytes
-  * (the gzip header holds no time). The last line counts the lines between the first and itself, so
-  * a file cut short is noticed.
+  * with `service`, `dump` or `cut-dump` for the origin ([[StatementOrigin]]; version 2 had none,
+  * and was always the service's), and a cell in the first line for each set that was fetched, its
+  * scope `whole`, `pages` or `topics` ([[Scope]]), then a line per statement, `P31`, `Q42` and `Q5`
+  * as Wikidata writes them, sorted by property, item and value, so that the same statements give
+  * the same bytes (the gzip header holds no time). The last line counts the lines between the first
+  * and itself, so a file cut short is noticed.
   */
 private[topics] object StatementsFile:
 
@@ -46,7 +46,11 @@ private[topics] object StatementsFile:
   private val OfTopics = "topics"
 
   private val Origins =
-    Map("service" -> StatementOrigin.Service, "dump" -> StatementOrigin.Dump)
+    Map(
+      "service" -> StatementOrigin.Service,
+      "dump" -> StatementOrigin.Dump(true),
+      "cut-dump" -> StatementOrigin.Dump(false)
+    )
 
   private val End = "end"
   private val Tab = "\t"

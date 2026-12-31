@@ -2,13 +2,14 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, Path}
+import java.nio.file.{FileSystemException, Files, Path}
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
 import java.util.HexFormat
 import java.util.regex.Pattern
 
+import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.{Try, Using}
 
@@ -20,11 +21,11 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
   * run's files were checked, or `graph-{wiki}-{yyyyMMdd}.mounted` when they lay in a mounted copy
   * of the site with their run's status, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on
   * that day, or `statements-{wiki}-{yyyyMMdd}.service.tsv.gz` and `….dump.tsv.gz` when those of the
-  * other origin took their place. Beside a graph are the ratings of its articles,
-  * `ratings-{wiki}-{yyyyMMdd}.tsv.gz`, when the rulebook names their categories. The projects of
-  * other wikis that topics are compared with are `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their
-  * names percent-encoded. Nothing is ever removed but what belongs to a graph that is kept anew:
-  * its mark and its ratings.
+  * other origin took their place (a second one of a day is `.service-2.tsv.gz`). Beside a graph are
+  * the ratings of its articles, `ratings-{wiki}-{yyyyMMdd}.tsv.gz`, when the rulebook names their
+  * categories. The projects of other wikis that topics are compared with are
+  * `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their names percent-encoded. Nothing is ever removed
+  * but what belongs to a graph that is kept anew: its mark and its ratings.
   */
 final class Kept(val folder: Path):
   import Kept.*
@@ -35,14 +36,35 @@ final class Kept(val folder: Path):
   def statementsFile(wiki: String, day: LocalDate): Path =
     folder.resolve(s"$OfStatements-$wiki-${stamp(day)}$StatementsEnding")
 
-  /** Where the statements of `origin` go when those of the other one for the same day take their
-    * place: no command takes them by itself, but `--statements` does.
+  /** Keeps the statements of `day`, which are of `origin`, under a name of their own too, before
+    * those of the other origin take their place, and gives that file. No command takes it by
+    * itself, but `--statements` does. What was put aside before stays: another file gets a number,
+    * the same one is not kept twice.
     */
-  def asideFile(wiki: String, day: LocalDate, origin: StatementOrigin): Path =
+  def putAside(wiki: String, day: LocalDate, origin: StatementOrigin): Path =
+    val file = statementsFile(wiki, day)
     val word = origin match
       case StatementOrigin.Service => "service"
-      case StatementOrigin.Dump    => "dump"
-    folder.resolve(s"$OfStatements-$wiki-${stamp(day)}.$word$StatementsEnding")
+      case StatementOrigin.Dump(_) => "dump"
+    def place(number: Int): Path =
+      val numbered = if number == 1 then word else s"$word-${number.toString}"
+      folder.resolve(s"$OfStatements-$wiki-${stamp(day)}.$numbered$StatementsEnding")
+    @tailrec
+    def put(number: Int): Path =
+      val found = place(number)
+      if !Files.exists(found) then
+        linked(file, found)
+        found
+      else if Files.mismatch(found, file) < 0 then found
+      else put(number + 1)
+    put(1)
+
+  /** Gives `file` the second name `other`, or makes a copy where the file system has no links. */
+  private def linked(file: Path, other: Path): Unit =
+    try Files.createLink(other, file): Unit
+    catch
+      case _: (UnsupportedOperationException | FileSystemException) =>
+        Replacement.whole(other)(part => Files.copy(file, part): Unit)
 
   /** The ratings of the articles of the graph of `run`. */
   def ratingsFile(wiki: String, run: LocalDate): Path =

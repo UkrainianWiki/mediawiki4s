@@ -8,8 +8,10 @@ enum StatementOrigin:
   /** Wikidata's query service, on the day they were asked for. */
   case Service
 
-  /** A dump of Wikidata, on the dump's day. */
-  case Dump
+  /** A dump of Wikidata, on the dump's day. One that was cut short lacks the statements after the
+    * cut.
+    */
+  case Dump(isWhole: Boolean)
 
 /** What gives Wikidata's statements: the query service ([[StatementSource]]) or a dump
   * ([[DumpStatements]]). Both give the best statements of an item, those of `wdt:`.

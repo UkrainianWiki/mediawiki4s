@@ -46,6 +46,11 @@ class DumpStatementsSpec extends AnyFlatSpec with Matchers:
       Vector(("P31", 1, 5), ("P31", 6, 5))
   }
 
+  they should "be those of P361 for these items too" in {
+    rows(StatementSource.forTopics(Wiki, Set(PartOf))*) shouldBe
+      Vector(("P361", 1, 2), ("P361", 6, 8))
+  }
+
   they should "be of the dump's day, and tell where they are from" in temporary { root =>
     val source = DumpStatements(ItemLinks.open(MadeLinks.in(root)))
     val told = ArrayBuffer.empty[Progress]
@@ -53,8 +58,10 @@ class DumpStatementsSpec extends AnyFlatSpec with Matchers:
     val made = source.fetch(Wiki, Vector(wanted), Today, told += _)
     source.day(Today) shouldBe MadeLinks.Day
     source.isWhole shouldBe true
+    DumpStatements(ItemLinks.open(MadeLinks.in(root, cut = true))).origin shouldBe
+      StatementOrigin.Dump(isWhole = false)
     made.date shouldBe MadeLinks.Day
-    made.origin shouldBe StatementOrigin.Dump
+    made.origin shouldBe StatementOrigin.Dump(isWhole = true)
     made.fetched shouldBe Vector(wanted)
     told.toVector shouldBe Vector(Progress(wanted, 1, None), Progress(wanted, 1, Some(2)))
   }

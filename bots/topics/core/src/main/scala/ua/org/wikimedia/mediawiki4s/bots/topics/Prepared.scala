@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.io.{IOException, UncheckedIOException}
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
@@ -118,7 +117,14 @@ enum Preparing:
   case Fetching(progress: Progress)
   case StatementsMade(file: Path)
 
-  /** The kept statements of the same day, of the other origin, are in this file from now on. */
+  /** The statements of this day that are kept are of a dump that was cut short, so all are taken
+    * again.
+    */
+  case StatementsCut(file: Path)
+
+  /** The kept statements of the same day, of the other origin, are in this file too, before others
+    * take their place.
+    */
   case StatementsAside(file: Path)
 
   /** The statements of the file are kept, but the commands take those of `newest`, which are newer.
@@ -239,8 +245,9 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
   /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
     * topics' files name and the rules beside, unless a file of the same day and origin that has
     * them all is kept: of `today`, or of the dump's day. One that lacks some is fetched again
-    * whole, with what it has beside, which another rulebook may need. One of the other origin is
-    * put aside ([[Kept.asideFile]]), since the service's of a past day cannot be fetched again.
+    * whole, with what it has beside, which another rulebook may need, and so is one of a dump that
+    * was cut short. One of the other origin is put aside first ([[Kept.putAside]]), since the
+    * service's of a past day cannot be fetched again; the day has a file all the time.
     */
   def statements(
       wiki: String,
@@ -251,42 +258,51 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     val day = source.day(today)
     val file = kept.statementsFile(wiki, day)
     val wanted = StatementSource.forRules(wiki) ++ StatementSource.forTopics(wiki, properties)
-    def fetch(sets: Vector[Wanted]): Unit =
+    def fetch(sets: Vector[Wanted], aside: Option[StatementOrigin]): Unit =
       val fetched =
         source.fetch(wiki, sets, today, progress => tell(Preparing.Fetching(progress)))
-      aside(fetched, file)
+      aside.foreach(origin => tell(Preparing.StatementsAside(kept.putAside(wiki, day, origin))))
       Statements.write(fetched, file)
       tell(Preparing.StatementsMade(file))
-    held(file, wiki).filter(_.origin == source.origin) match
-      case None      => fetch(wanted)
+    held(file, wiki) match
+      case None                                                      => fetch(wanted, None)
+      case Some(own) if Preparation.other(own.origin, source.origin) =>
+        fetch(wanted, Some(own.origin))
       case Some(own) =>
-        val lacking = wanted.diff(own.fetched)
-        if lacking.isEmpty then tell(Preparing.StatementsKept(file, own.origin, own.date))
+        val lacking = wanted.diff(own.sets)
+        // What there is less of than there could be is not kept
+        val cut = own.origin == StatementOrigin.Dump(isWhole = false)
+        if lacking.isEmpty && !cut then tell(Preparing.StatementsKept(file, own.origin, day))
         else
-          tell(Preparing.StatementsLack(file, lacking))
-          fetch(wanted ++ own.fetched.diff(wanted))
+          if cut then tell(Preparing.StatementsCut(file))
+          else tell(Preparing.StatementsLack(file, lacking))
+          // The whole ones stay when the source has only those of a cut dump
+          val aside = Option.when(!cut && own.origin != source.origin)(own.origin)
+          fetch(wanted ++ own.sets.diff(wanted), aside)
     kept
       .statements(wiki)
       .headOption
       .filter(_.isAfter(day))
       .foreach(newest => tell(Preparing.StatementsNewer(file, newest)))
 
-  /** The statements for `wiki` that the file has, if it is there and can be read. */
-  private def held(file: Path, wiki: String): Option[Statements] =
+  /** What the file of statements for `wiki` has, if it is there and can be read; not the
+    * statements, which would take their room while others are fetched.
+    */
+  private def held(file: Path, wiki: String): Option[Preparation.Held] =
     Option
       .when(Files.isRegularFile(file))(Statements.read(file))
       .flatMap(_.toOption)
       .filter(_.wiki == wiki)
-
-  /** Puts what `file` has aside when it is of another origin than `made`, which comes there. */
-  private def aside(made: Statements, file: Path): Unit =
-    held(file, made.wiki).filter(_.origin != made.origin).foreach { other =>
-      val place = kept.asideFile(other.wiki, other.date, other.origin)
-      Files.move(file, place, REPLACE_EXISTING): Unit
-      tell(Preparing.StatementsAside(place))
-    }
+      .map(read => Preparation.Held(read.origin, read.fetched))
 
 private object Preparation:
+
+  /** The origin and the sets of kept statements. */
+  private final case class Held(origin: StatementOrigin, sets: Vector[Wanted])
+
+  /** Whether one of the two is the service and the other a dump. */
+  private def other(a: StatementOrigin, b: StatementOrigin): Boolean =
+    (a == StatementOrigin.Service) != (b == StatementOrigin.Service)
 
   /** The articles of the project, or why there are none. */
   private def articlesOf(

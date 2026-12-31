@@ -416,6 +416,10 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "warning: the links are of a dump that was cut short: statements after the cut are missing"
     )
     fx.told.last should include("the statements are 81 days from the run")
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.stdout.toString should include(
+      "statements  20261221, from a dump of Wikidata that was cut short\n"
+    )
   }
 
   it should "say when the commands take newer statements than the dump's" in fresh { fx =>
@@ -450,7 +454,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     val online = withoutService(Online("20261201"))
     fx.run(online, "prepare", "--wiki", Wiki, "--wikidata", links) shouldBe ExitStatus.Ok
     val made = Statements.read(fx.kept.statementsFile(Wiki, MadeLinks.Day)).toOption.get
-    made.size(Property.PartOf) shouldBe 1
+    made.size(Property.PartOf) shouldBe 2
     fx.offline("status") shouldBe ExitStatus.Ok
     fx.stdout.toString should not include "P361"
   }

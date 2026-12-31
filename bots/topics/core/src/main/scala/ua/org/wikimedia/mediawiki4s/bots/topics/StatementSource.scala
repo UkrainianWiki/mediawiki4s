@@ -207,11 +207,15 @@ object StatementSource:
     )
 
   /** The statements of `wiki`'s pages with those of `properties` that [[forRules]] does not give; a
-    * `wiki` as [[forRules]] takes it.
+    * `wiki` as [[forRules]] takes it. Those of P361 are taken of the topics of its categories too:
+    * a rule asks what a category's main topic is a part of, and that has no page here in one of
+    * four cases.
     */
   def forTopics(wiki: String, properties: Set[Property]): Vector[Wanted] =
     requireWiki(wiki)
-    (properties -- Property.Rules).toVector.sorted.map(Wanted(_, Scope.PagesOf(wiki)))
+    val others = (properties -- Property.Rules).toVector.sorted
+    others.map(Wanted(_, Scope.PagesOf(wiki))) ++
+      others.filter(_ == Property.PartOf).map(Wanted(_, Scope.TopicsOf(wiki)))
 
   /** A language code and a project; the name goes into the queries as it is. */
   private val WikiShape = """[A-Za-z0-9-]+\.[A-Za-z]+"""

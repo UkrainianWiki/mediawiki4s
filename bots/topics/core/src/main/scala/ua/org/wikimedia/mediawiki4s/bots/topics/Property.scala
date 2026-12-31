@@ -36,7 +36,7 @@ object Property:
     Set(InstanceOf, SubclassOf, MainTopic, FieldOfOccupation, CombinesTopics, Contains)
 
   /** What a rule may use: beside [[Rules]] what is only had when a rule names it, and then of the
-    * wiki's pages alone.
+    * wiki's pages and of the topics of its categories.
     */
   val InRules: Set[Property] = Rules + PartOf
 
