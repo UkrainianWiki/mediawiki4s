@@ -5,6 +5,7 @@
   "url": "https://github.com/gnosygnu/xowa",
   "purpose": "an application that shows a copy of Wikipedia without a network",
   "language": "Java",
+  "changed": "2021-03-03",
   "host": "{language}.wikipedia.org",
   "told": [
     "the wiki's name, its names of namespaces, the prefixes of other wikis, the letters behind a link that belong to it, and the wiki's own names of the functions and variables that it has",

@@ -1196,3 +1196,41 @@
 {"id":"random-998","html":"<small id=\"a\"></small><dl title=\"&quot; <\"></dl></dl>a&nbsp;1 <li id=a ID=b></li>&lt;<li></small><dl hidden><ins><dl title=x&y></li>&eacute; &#x41;<small title=x&y></small><li><dl class='b c'><wbr><dl typeof=\"mw:File\"></small><small>&amp;</small></ins></dl>","tidied":"<p><small id=\"a\"></small></p><dl title=\"&quot;&#160;<\"></dl><p>a&#160;1 </p><li id=\"a\"></li><p>&lt;</p><li><dl hidden=\"\"><ins><dl title=\"x&amp;y\"></dl></ins></dl></li><p>&#233; &#x41;<small title=\"x&amp;y\"></small></p><li><dl class=\"b c\"><wbr /><dl typeof=\"mw:File\"><small>&amp;</small></dl></dl></li>"}
 {"id":"random-999","html":"</a></h3></a><li class='b c'><h3><h3 hidden><a>x y</a></a>\t</a><a id=\"a\"><br><li id=\"a\"><a><a>&amp; <h3/>b<meta property=\"a\"></h3>&amp;</li>\n</li><li id=\"a\">&#x41;</h3>c\n</li></li></li></h3></h3><h3 title=\"&quot; <\">&lt;","tidied":"<li class=\"b c\"><h3></h3><h3 hidden=\"\"><a>x y</a>\t<a id=\"a\"><br /></a><li id=\"a\"><a id=\"a\"></a><a></a><a>&amp;&#160;<h3>b<meta property=\"a\" /></h3>&amp;</a></li><a>\n</a></h3></li><li id=\"a\"><a>&#x41;c\n</a></li><h3 title=\"&quot;&#160;<\"><a>&lt;</a></h3>"}
 {"id":"random-1000","html":"<del title=\"&quot; <\">c\n<font>\n","tidied":"<p><del title=\"&quot;&#160;<\">c\n<font>\n</font></del></p>"}
+{"id":"comments-1","html":"a<!--b--!>c-->d","tidied":"<p>a<!--b-->c--&gt;d</p>"}
+{"id":"comments-2","html":"a<!--b-->c--!>d","tidied":"<p>a<!--b-->c--!&gt;d</p>"}
+{"id":"comments-3","html":"<!--a--!>b<!--c-->d","tidied":"<!--a--><p>b<!--c-->d</p>"}
+{"id":"comments-4","html":"<!--a--!>b<!--c--!>d","tidied":"<!--a--><p>b<!--c-->d</p>"}
+{"id":"comments-5","html":"<!--a--!b-->c","tidied":"<!--a--!b--><p>c</p>"}
+{"id":"comments-6","html":"<!--a--!-->b","tidied":"<!--a--!--><p>b</p>"}
+{"id":"comments-7","html":"<!--a--!","tidied":"<!--a-->"}
+{"id":"comments-8","html":"<!--a--","tidied":"<!--a-->"}
+{"id":"comments-9","html":"<!--a-","tidied":"<!--a-->"}
+{"id":"comments-10","html":"<!--","tidied":"<!---->"}
+{"id":"comments-11","html":"<!---","tidied":"<!---->"}
+{"id":"comments-12","html":"<!----","tidied":"<!---->"}
+{"id":"comments-13","html":"<!-----","tidied":"<!----->"}
+{"id":"comments-14","html":"<!---->b","tidied":"<!----><p>b</p>"}
+{"id":"comments-15","html":"<!----->b","tidied":"<!-----><p>b</p>"}
+{"id":"comments-16","html":"<!--->b-->c","tidied":"<!----><p>b--&gt;c</p>"}
+{"id":"comments-17","html":"<!-->b-->c","tidied":"<!----><p>b--&gt;c</p>"}
+{"id":"comments-18","html":"<!--!>b-->c","tidied":"<!--!>b--><p>c</p>"}
+{"id":"comments-19","html":"<!---!>b-->c","tidied":"<!---!>b--><p>c</p>"}
+{"id":"comments-20","html":"<!----!>b","tidied":"<!----><p>b</p>"}
+{"id":"comments-21","html":"<!----!>b-->c","tidied":"<!----><p>b--&gt;c</p>"}
+{"id":"comments-22","html":"<!--a--->b","tidied":"<!--a---><p>b</p>"}
+{"id":"comments-23","html":"<!--a---!>b","tidied":"<!--a---><p>b</p>"}
+{"id":"comments-24","html":"<!--a--!-!>b","tidied":"<!--a--!-!>b-->"}
+{"id":"comments-25","html":"<!--a--!--!>b","tidied":"<!--a--!--><p>b</p>"}
+{"id":"comments-26","html":"<!--a-- >b-->c","tidied":"<!--a-- >b--><p>c</p>"}
+{"id":"comments-27","html":"<!--a--!>","tidied":"<!--a-->"}
+{"id":"comments-28","html":"<!--a-->","tidied":"<!--a-->"}
+{"id":"comments-29","html":"<!--a<!--b-->c-->d","tidied":"<!--a<!--b--><p>c--&gt;d</p>"}
+{"id":"comments-30","html":"<!--a<!--b--!>c","tidied":"<!--a<!--b--><p>c</p>"}
+{"id":"comments-31","html":"<!--a--\n>b-->c","tidied":"<!--a--\n>b--><p>c</p>"}
+{"id":"comments-32","html":"<!--a>b","tidied":"<!--a>b-->"}
+{"id":"comments-33","html":"<!--a--!>b<!--c","tidied":"<!--a--><p>b<!--c--></p>"}
+{"id":"comments-34","html":"<!---->","tidied":"<!---->"}
+{"id":"comments-35","html":"<!----!>","tidied":"<!---->"}
+{"id":"comments-36","html":"<!--a--!!>b-->c","tidied":"<!--a--!!>b--><p>c</p>"}
+{"id":"comments-37","html":"<!--ж--!>ж<!--ж-->ж","tidied":"<!--ж--><p>ж<!--ж-->ж</p>"}
+{"id":"comments-38","html":"<div><!--a--!></div><!--b--!>c","tidied":"<div><!--a--></div><!--b--><p>c</p>"}
