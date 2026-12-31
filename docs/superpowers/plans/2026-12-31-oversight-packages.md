@@ -14,7 +14,7 @@
 
 - The spec's table says where each main file and each spec goes. Move nothing else.
 - In a Scala file only its place and its `package` and `import` lines change. No body, no name, no comment, no visibility.
-- One `package` clause a file, with the full name, as now. Main code imports names (`import ….oversight.site.{Rev, SiteReader}`), never a package by `*`; a spec may use `*`.
+- One `package` clause a file, with the full name, as now. Imports name what they take (`import ….oversight.site.{Rev, SiteReader}`); the build's `OrganizeImports` turns more than five names of one package into `*`.
 - `-Werror` with `-Wunused:all` stays; no warning is silenced.
 - `P` below is `ua/org/wikimedia/mediawiki4s/bots/oversight`.
 - The script and its logs live in `${XDG_CACHE_HOME:-~/.cache}/mediawiki4s/perf/2026-12-31-oversight-packages/`, with a README, and are not committed.
