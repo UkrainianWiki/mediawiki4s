@@ -7,6 +7,15 @@ import java.time.{Instant, YearMonth}
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.{
+  CategoryRead,
+  HistoryChoice,
+  PageRef,
+  ToolRead,
+  WorksRead
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{AffiliateFiles, Options}
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 

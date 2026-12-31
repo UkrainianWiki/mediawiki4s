@@ -6,7 +6,8 @@ import java.nio.file.{Files, Path}
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFiles}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Checked
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
 
 class PublishedTableSpec extends AnyFlatSpec with Matchers with EitherValues with InputFiles:
 

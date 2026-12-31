@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{Reason, Sheet, Workbook, WorkbookError}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.Reason
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.{Sheet, Workbook, WorkbookError}
 
 /** The workbooks of a project's folder, as they are read. */
 private[ui] object WorkbookFile:

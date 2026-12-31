@@ -5,9 +5,11 @@ import java.nio.file.{Files, Path}
 import java.time.{Instant, LocalDate}
 import java.util.concurrent.atomic.AtomicReference
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Outcome
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Outcome
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response}
 
 /** A project in `dir` with a made-up budget to be read, and nothing asked of the network. */

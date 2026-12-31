@@ -30,10 +30,14 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   "The command line" should "read each command with its options" in {
     val statements = Vector("--statements", "s.tsv.gz")
     val file = Some(Path.of("s.tsv.gz"))
-    read("prepare" +: Wiki*) shouldBe Right(Invocation.Prepare(bare, replicas = true))
+    read("prepare" +: Wiki*) shouldBe Right(Invocation.Prepare(bare, replicas = true, None))
     read("prepare" +: (Wiki :+ "--no-replicas")*) shouldBe
-      Right(Invocation.Prepare(bare, replicas = false))
-    read("prepare" +: (Wiki ++ whole)*) shouldBe Right(Invocation.Prepare(full, replicas = true))
+      Right(Invocation.Prepare(bare, replicas = false, None))
+    read("prepare" +: (Wiki ++ Vector("--wikidata", "links"))*) shouldBe
+      Right(Invocation.Prepare(bare, replicas = true, Some(Path.of("links"))))
+    read("prepare" +: (Wiki ++ whole)*) shouldBe Right(
+      Invocation.Prepare(full, replicas = true, None)
+    )
     read("status" +: Wiki*) shouldBe Right(Invocation.Status(bare, None))
     read("status" +: (Wiki ++ whole ++ statements)*) shouldBe Right(Invocation.Status(full, file))
     val list = "list" +: (Wiki ++ Vector("--topic", "Фізика", "--out", "f.tsv"))

@@ -1,5 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.count.ActivityCount
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{
+  Activity,
+  Affiliate,
+  Direction,
+  Programme,
+  Target
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{Counted, Labels, ReportData}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Failure
+
 /** A made-up year of which activities are still to be counted. */
 trait YearSoFar extends MadeUpYear:
 
