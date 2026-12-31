@@ -1,6 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.lua
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExtensionCall, ScriptPage}
+import scala.annotation.unused
+
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExtensionCall, ScriptPage, SignLink}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.vm.Chunk
 
@@ -19,6 +22,9 @@ trait LuaExtension:
 
   /** Its variables, by MediaWiki's ids. */
   private[mediawiki4s] def variables: Set[String] = Set.empty
+
+  /** Whether it knows the items of Wikidata, for [[LuaExtension.OnPage.signs]]. */
+  private[mediawiki4s] def hasItems: Boolean = false
 
   /** What the extension is for one page, whose libraries and parser functions share it. */
   private[mediawiki4s] def begin(page: ScriptPage): OnPage
@@ -49,6 +55,12 @@ private[mediawiki4s] object LuaExtension:
 
     /** The text of one of [[LuaExtension.variables]]. */
     def variable(id: String): String = sys.error(id)
+
+    /** Where signs of a formula lead by the item `item`, of an extension that has items: see
+      * [[ua.org.wikimedia.mediawiki4s.wikitext.expand.Scripts.signs]].
+      */
+    def signs(item: EntityId, asked: Set[String], @unused calls: Calls): Map[String, SignLink] =
+      sys.error(s"$item $asked")
 
   /** The functions of `mw_interface`, and what `setupInterface` gets. */
   final case class Functions(all: Vector[(String, Vector[Php] => Vector[Php])], options: Php)

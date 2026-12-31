@@ -77,8 +77,8 @@ object Problem:
       */
     case NoTag(name: String)
 
-    /** A formula has `qid`, by which the wiki makes links of its signs to what they stand for. The
-      * formula stands there without them.
+    /** A formula has `qid`, by which the wiki makes links of its signs to what they stand for, and
+      * there are no items here to tell that. The formula stands there without the links.
       */
     case NoFormulaLinks
 

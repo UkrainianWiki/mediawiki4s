@@ -2,8 +2,14 @@ package ua.org.wikimedia.mediawiki4s.wikitext.wikidata
 
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.item.EntitySource
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExtensionCall, ItemMessages, ScriptPage}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
+  ExtensionCall,
+  ItemMessages,
+  ScriptPage,
+  SignLink
+}
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaExtension.*
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.value.LuaString
@@ -26,6 +32,8 @@ final class Wikidata(source: EntitySource, settings: WikidataSettings) extends L
   override private[mediawiki4s] def parserFunctions: Set[String] = Wikidata.Forms.keySet
   override private[mediawiki4s] def variables: Set[String] = Set("wbreponame")
 
+  override private[mediawiki4s] def hasItems: Boolean = true
+
   private[mediawiki4s] def begin(page: ScriptPage): OnPage =
     val kept = KeptEntities(
       source,
@@ -33,8 +41,14 @@ final class Wikidata(source: EntitySource, settings: WikidataSettings) extends L
       TermLanguages.chain(page.site.general.lang),
       settings.site
     )
+    val signsOfItems = SignsOfItems(page, kept, settings.site)
     def reads(calls: Calls) = EntityReads(page, settings.site, kept, calls)
     new OnPage:
+      override def signs(
+          item: EntityId,
+          asked: Set[String],
+          calls: Calls
+      ): Map[String, SignLink] = signsOfItems.links(item, asked, calls)
       def functions(library: Library, calls: Calls): Functions =
         val made = EntityFunctions(page, reads(calls), settings, calls)
         if library == Wikidata.Main then made.main else made.ofEntity
