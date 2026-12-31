@@ -80,8 +80,19 @@ One of them beside `core`, for streams in the type of the library that your prog
 
 ### In a build
 
+**No version is published yet.** Until the first release, publish the artifacts on your own computer with `sbt 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal`, and take `0.0.0-SMOKE` for `{version}`.
+
+With sbt:
+
 ```
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"
+```
+
+With [Scala CLI](https://scala-cli.virtuslab.org/), at the top of a file ([an example](smoke/scala-cli/values.scala)):
+
+```
+//> using scala 3.9.0
+//> using dep ua.org.wikimedia::mediawiki4s-core:{version}
 ```
 
 Every mediawiki4s artifact of a build must have the same version; mixing versions is not supported. Keep it in one value:

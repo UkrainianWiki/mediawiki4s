@@ -265,6 +265,21 @@ jobs:
       - name: Run the smoke project
         working-directory: smoke
         run: sbt -Dsbt.color=false -Dsmoke.scala="$SMOKE_SCALA" -Dsmoke.version=0.0.0-SMOKE run
+      # smoke/scala-cli: a script on the artifacts that were published locally
+      - name: Run the script with Scala CLI
+        if: matrix.scala == 'build'
+        working-directory: smoke/scala-cli
+        env:
+          VERSION: v1.20.0
+          SHA256: 851f337e64168fcb884d747ec44d45ced66b4426ce2b0a1b95c920118e197d29
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/scala-cli.gz" \
+            "https://github.com/VirtusLab/scala-cli/releases/download/$VERSION/scala-cli-x86_64-pc-linux.gz"
+          echo "$SHA256  $RUNNER_TEMP/scala-cli.gz" | sha256sum -c
+          gunzip "$RUNNER_TEMP/scala-cli.gz"
+          chmod +x "$RUNNER_TEMP/scala-cli"
+          "$RUNNER_TEMP/scala-cli" run --server=false values.scala | tee "$RUNNER_TEMP/values.txt"
+          grep -qx 'Example: 1650' "$RUNNER_TEMP/values.txt"
       # smoke/java: a program in Java and one in Kotlin, by Gradle, on the artifact for them
       - name: Publish for Gradle
         if: matrix.scala == 'build'
