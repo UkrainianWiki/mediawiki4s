@@ -48,6 +48,8 @@ class TidySpec extends AnyFlatSpec with Matchers:
       "text before a table" -> ("<table>" + "a<tr>" * (Many / 4)),
       "texts that begin with a line's end" -> ("<pre>\n\n" * (Many / 4)),
       "formatted text begun again and again" ->
-        ((1 to Many / 8).map(n => s"<b id=$n>").mkString + "<p>x" * (Many / 8))
+        ((1 to Many / 8).map(n => s"<b id=$n>").mkString + "<p>x" * (Many / 8)),
+      "comments" -> "<!--a-->" * (4 * Many),
+      "comments that end otherwise" -> "<!--a--!>" * (4 * Many)
     )
   do it should s"take $what" in { Soon.within(20.seconds)(tidied(html).length) should be > 0 }
