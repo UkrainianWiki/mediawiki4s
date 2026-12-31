@@ -12,7 +12,7 @@ import re
 from fractions import Fraction
 
 import official
-from common import (MEASURE, NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES,
+from common import (MEASURE, NO, NOT_MEASURED, TELLS_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES,
                     Refused, broken, by_parser, cell as escaped, code, marked, percent, table)
 from shown import HIDDEN, VOID, Shown
 
@@ -122,7 +122,7 @@ def rows():
 def of_names(states):
     """Whether a row is there, by the states of its names. One that was not measured, or that has
     nothing but empty answers right, tells nothing."""
-    told = {YES: YES, PARTLY: PARTLY, NO: NO, SAYS_SO: NO, NOT_MEASURED: None, ONLY_NOTHING: None}
+    told = {YES: YES, PARTLY: PARTLY, NO: NO, SAYS_SO: NO, NOT_MEASURED: None, TELLS_NOTHING: None}
     states = list(states)
     unknown = [state for state in states if state not in told]
     if unknown:
@@ -251,7 +251,7 @@ def by_words(row, parser, judged, asked, answer):
     if told and not row.suite:
         names = {key: told["names"][key] for key in sorted(calls) if key in told["names"]}
         states = [of_names([state]) for state in names.values()
-                  if state not in (NOT_MEASURED, ONLY_NOTHING)]
+                  if state not in (NOT_MEASURED, TELLS_NOTHING)]
         if 2 * len(states) >= len(calls):
             return {"by": WORDS, "right": states.count(YES), "in_part": states.count(PARTLY),
                     "of": len(states), **counts_in(names, told)}
@@ -271,7 +271,7 @@ def by_run(row, parser, judged):
     names = {key: parser["names"][key] for key in sorted(row.names) if key in parser["names"]}
     behind = {**({"probes": probes} if probes else {}),
               **({"names": [[*key, state] for key, state in names.items()]} if names else {})}
-    asked = [state for state in names.values() if state not in (NOT_MEASURED, ONLY_NOTHING)]
+    asked = [state for state in names.values() if state not in (NOT_MEASURED, TELLS_NOTHING)]
     if not probes and 2 * len(asked) < len(row.names & judged):
         return None, behind
     states = [OF_PROBE[state] for state in probes.values()] + [of_names([one]) for one in asked]
@@ -413,7 +413,7 @@ def link_of(cell, parser, places):
     if cell.get("from") != RUN:
         return cell.get("url")
     names = [((kind, name), state) for kind, name, state in cell.get("names", [])
-             if state not in (NOT_MEASURED, ONLY_NOTHING)]
+             if state not in (NOT_MEASURED, TELLS_NOTHING)]
     lesser = [key for key, state in names if state != YES]
     if lesser or not cell.get("probes"):
         return anchor(places(parser, lesser[0] if lesser else names[0][0]))
@@ -464,8 +464,8 @@ ROWS = [
         "many, for an English wiki too. \"Yes\" is all m, \"no\" is none, not even in part.",
         "- **not measured**: so many names and probes of the feature are not in m. MediaWiki or "
         "the "
-        "parser was not asked for them, or for too few cases, or all that was right was 0 or "
-        "nothing, which a parser may always say. A \"yes\" does not speak for them.",
+        "parser was not asked for them, or for too few cases, or all that was right what a "
+        "parser without the name may give too, as 0 or nothing. A \"yes\" does not speak for them.",
         "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
         "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its "
         "authors do not say it, we read it in its code, at the link. Where we tried something, a "

@@ -123,8 +123,8 @@ class OfNames(unittest.TestCase):
         self.assertEqual(overview.of_names([]), "unknown")
 
     def test_nothing_never_makes_a_yes(self):
-        self.assertEqual(overview.of_names([overview.ONLY_NOTHING]), "unknown")
-        self.assertEqual(overview.of_names([overview.ONLY_NOTHING, "no"]), "no")
+        self.assertEqual(overview.of_names([overview.TELLS_NOTHING]), "unknown")
+        self.assertEqual(overview.of_names([overview.TELLS_NOTHING, "no"]), "no")
 
     def test_a_state_that_nobody_knows(self):
         with self.assertRaises(Refused):
@@ -247,7 +247,7 @@ class Cells(unittest.TestCase):
     def test_a_row_of_any_run_goes_by_the_documentation_without_a_right_answer(self):
         mine = row(probes=overview.ANY)
         says = [{"row": "a dump", "answer": "yes", "url": URL}]
-        wrong = {"probes": {"probe/a-1": "other"}, "names": {A: "only 0 or nothing", B: "no"}}
+        wrong = {"probes": {"probe/a-1": "other"}, "names": {A: "tells nothing", B: "no"}}
         self.assertEqual(self.cell(mine, parser(**wrong, says=says))["from"], "says")
         self.assertEqual(self.cell(mine, parser(**wrong))["state"], "unknown")
 
@@ -288,7 +288,7 @@ class Cells(unittest.TestCase):
         self.assertEqual(counts({A: "yes", B: "partly", C: "no"}, ["same", "other"]),
                          ["partly", 2, 1, 5, 0])
         self.assertEqual(counts({A: "yes"}, ["same"]), ["yes", 2, 0, 2, 2])
-        self.assertEqual(counts({A: "no, says so", B: "only 0 or nothing", C: "not measured"},
+        self.assertEqual(counts({A: "no, says so", B: "tells nothing", C: "not measured"},
                                 ["cannot", "adapter", "slow"]), ["no", 0, 0, 2, 4])
         # None right as a whole, but not nothing either.
         self.assertEqual(counts({A: "partly", B: "partly", C: "no"}, []), ["partly", 0, 2, 3, 0])
@@ -317,14 +317,14 @@ class Cells(unittest.TestCase):
                 names={A: name}, probes={"probe/tree-1": probe}))["state"]
         self.assertEqual(state("yes", "same"), "yes")
         self.assertEqual(state("no", "same"), "partly")
-        self.assertEqual(state("only 0 or nothing", "same"), "yes")
-        self.assertEqual(state("only 0 or nothing", "other"), "no")
+        self.assertEqual(state("tells nothing", "same"), "yes")
+        self.assertEqual(state("tells nothing", "other"), "no")
 
     def test_a_few_of_the_names_do_not_speak_for_the_row(self):
         mine = row(names=[A, B, C])
         self.assertEqual(self.cell(mine, parser(names={A: "yes"}))["state"], "unknown")
         self.assertEqual(self.cell(mine, parser(names={A: "yes", B: "yes"}))["state"], "yes")
-        nothing = {A: "yes", B: "only 0 or nothing", C: "not measured"}
+        nothing = {A: "yes", B: "tells nothing", C: "not measured"}
         self.assertEqual(self.cell(mine, parser(names=nothing))["state"], "unknown")
         # What MediaWiki was not asked either does not count.
         self.assertEqual(self.cell(mine, parser(names={A: "yes"}), {A, B})["state"], "yes")

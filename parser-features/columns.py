@@ -7,7 +7,7 @@ import re
 
 import overview
 from common import (
-    NO, NOT_MEASURED, ONLY_NOTHING, OWN, PARTLY, SAYS_SO, YES, Refused, gives_words, makes_pages)
+    NO, NOT_MEASURED, TELLS_NOTHING, OWN, PARTLY, SAYS_SO, YES, Refused, gives_words, makes_pages)
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -64,7 +64,7 @@ def counts_of(expanded, place, calls):
     found = {}
     for row in expanded:
         name, state = row["name"].replace("`", ""), row["states"][place]
-        if "counted" not in state or state["without_controls"] in (NOT_MEASURED, ONLY_NOTHING):
+        if "counted" not in state or state["without_controls"] in (NOT_MEASURED, TELLS_NOTHING):
             continue
         key = ("call" if row["name"] in calls else "cases", name)
         same, cases = found.get(key, (0, 0))

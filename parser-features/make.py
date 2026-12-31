@@ -27,6 +27,7 @@ import trees  # noqa: E402
 import use  # noqa: E402
 import variants  # noqa: E402
 import wiki_list  # noqa: E402
+import without  # noqa: E402
 import words  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
@@ -725,6 +726,8 @@ def documents():
     check_probes(lines(HERE / "cases" / "probes.jsonl"), lines(ANSWERS / PROBES))
     sets = case_sets()
     asked_of_all = [case for some in sets.values() for case in some.cases]
+    asked_of_all = without.marked(
+        asked_of_all, without.told_nothing(sets, lines(without.ANSWERED)))
     of_a_name = [case for case in asked_of_all if not is_probe(case)]
     asked = expansion.parsers(OTHER_PARSERS, RESULTS, asked_of_all,
                               lambda folder: head(folder, sets))

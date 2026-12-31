@@ -42,6 +42,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/ours-probes.jsonl` | those of mediawiki4s | `wikitextTools` |
 | `cases/runs.jsonl` | small pages for what a program does with a parser: changing and reading a call, trees, tables, lists | hand |
 | `answers/words-1.47.jsonl` | MediaWiki's page of each case of functions and variables, by whose words `words.py` judges | `words.py judge` |
+| `answers/without-1.47.jsonl` | MediaWiki's answer to each case of functions and variables with the calls of the name taken out, and with them left as text (`without.py`) | `without.py judge` |
 | `answers/runs-1.47.jsonl` | what MediaWiki 1.47 tells of them, by which their right answers are checked | `runs.py judge` |
 | `answers/ours-runs.jsonl` | the answers of mediawiki4s | `wikitextTools` |
 | `programs/{parser}/` | the program that asks another parser; [the rules](programs/README.md) | hand |
@@ -82,6 +83,7 @@ scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its li
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed; with "--ask new" only what its last run was not asked
 python3 -I parser-features/words.py judge      # MediaWiki's pages of the cases of functions and variables
+python3 -I parser-features/without.py judge    # the same cases without the name that each is of
 python3 -I parser-features/run.py {parser} --words all     # those that have a result about words
 python3 -I parser-features/run.py {parser} --trees all     # those that have a result about trees, when one of its texts changed
 python3 -I parser-features/make.py
@@ -91,7 +93,7 @@ python3 -I parser-features/make.py
 
 A case with `"control": true` is one in which MediaWiki does not run the name and leaves its call in the text (`{{CURRENTDAY|x}}`). It does not count when mediawiki4s does the same, since a name that it lacks would do so too; it counts when it differs. `make.py` refuses a case that is wrongly one or none.
 
-The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls, and the cases in which a call at most gives nothing, 0 or a word like `nil`, or stays as it is written (`is_telling` in `expansion.py`). A right answer of that kind counts for a name only where another shows that the parser has it.
+The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls, and the cases in which a call at most gives nothing, 0 or a word like `nil`, or stays as it is written, or whose answer MediaWiki gives without the name too (`is_telling` in `expansion.py`, `without.py`). A right answer of that kind counts for a name only where another shows that the parser has it.
 
 **The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. It has two tables (`tables`): of the parsers that make a page, and of those that read or change wikitext. A parser is judged by what it does, not by what its authors say of their aims, and that decides the table too (`kinds_of`): it makes a page when it has "expanded text" or "HTML" at least in part, and changes wikitext when it has a row of Editing at least in part, whether by a run, its documentation or its source. It may stand in both. One that stands in neither is told below the tables. Each row of `overview.tsv` is of one of them or of both.
 

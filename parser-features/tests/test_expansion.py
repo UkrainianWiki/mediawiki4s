@@ -90,7 +90,7 @@ class Cells(unittest.TestCase):
         self.assertEqual(found(few, [OTHER] * 4)["without_controls"], "not measured")
         # A parser that always gives nothing is right in all, which tells nothing.
         empty = cases(expected="")
-        self.assertEqual(found(empty, [SAME] * 3)["without_controls"], "only 0 or nothing")
+        self.assertEqual(found(empty, [SAME] * 3)["without_controls"], "tells nothing")
         self.assertEqual(found(empty, [SAME, SAME, OTHER])["without_controls"], "no")
 
     def test_the_right_cases_are_counted_without_controls(self):
@@ -149,16 +149,16 @@ class Telling(unittest.TestCase):
     def test_such_an_answer_counts_where_another_shows_that_the_parser_has_the_name(self):
         broken = {**case("names/call-lc-0", expected="|{{X:[[}}"), "text": "{{X:}}|{{X:[[}}"}
         some = [broken, *(case(f"names/call-lc-{n}") for n in (1, 2))]
-        self.assertEqual(shown(some, [SAME, OTHER, OTHER]), "no (1/3 right, only 0 or nothing)")
+        self.assertEqual(shown(some, [SAME, OTHER, OTHER]), "no (1/3 right, tells nothing)")
         self.assertEqual(shown(some, [SAME, SAME, OTHER]), "partly 2/3")
 
     def test_a_cell_whose_right_answers_all_tell_nothing_is_marked(self):
         some = [*cases(number=1), *(case(f"names/call-lc-{n}", expected="0") for n in (2, 3))]
-        self.assertEqual(shown(some, [OTHER, SAME, SAME]), "no (2/3 right, only 0 or nothing)")
+        self.assertEqual(shown(some, [OTHER, SAME, SAME]), "no (2/3 right, tells nothing)")
         self.assertEqual(shown(some, [FAILED, SAME, SAME]),
-                         "no, 1 failed (2/3 right, only 0 or nothing)")
+                         "no, 1 failed (2/3 right, tells nothing)")
         self.assertEqual(shown(some, [SAME, SAME, SAME]), "yes")
-        self.assertEqual(shown(some[1:] * 2, [SAME] * 4), "yes, only 0 or nothing")
+        self.assertEqual(shown(some[1:] * 2, [SAME] * 4), "yes, tells nothing")
         self.assertEqual(shown(some, [OTHER] * 3), "no")
 
 
