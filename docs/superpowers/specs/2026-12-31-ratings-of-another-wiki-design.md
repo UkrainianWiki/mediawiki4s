@@ -39,9 +39,17 @@ Not goals: writing ratings to a wiki; one scale for two wikis; saying how good a
 
 **Where the ratings come from.**
 
-1. *The API, one project at a time* (recommended): `list=projectpages`, which gives up to 500 articles with their ratings a request and is a generator, so their items come the same way. It works anywhere, without an account.
-2. *The replicas.* Better for a whole wiki, but only from Toolforge. The dumps do not have these tables. It can come later behind the same port.
-3. *Starting from our articles* (`prop=pageassessments`): gives every project's rating, also where no project fits, as for Козацтво. But it cannot show what is missing here, which is worth the most.
+1. *The API and the replicas, behind one port* (recommended). The replicas are read when they can be reached, on Toolforge or through a tunnel, as the metrics bot does it; else the API. Both give the same rows.
+   - *The API* works anywhere and without an account: `list=projectpages` gives up to 500 articles with their ratings a request and is a generator, so their items come the same way.
+   - *The replicas* publish both tables of the extension (`page_assessments`, `page_assessments_projects`), and an index by project and page fits the question. One query with `page` and `page_props` gives a project with its items.
+2. *The API alone.* Less to build, and enough for one project at a time. But all of the English Wikipedia, or every project's rating of our articles, would take thousands of requests.
+3. *The replicas alone.* Nobody without a Toolforge account could use it.
+4. *The dumps.* They do not have these tables.
+
+**From which side the question is asked.**
+
+1. *From the other wiki's project* (recommended): the only way that shows what is missing here.
+2. *From our articles:* gives every project's rating, also where no project fits, as for Козацтво, and could propose the project by itself. It is a further step, and with the replicas a cheap one.
 
 **Where it is shown.**
 
@@ -51,12 +59,13 @@ Not goals: writing ratings to a wiki; one scale for two wikis; saying how good a
 **How the English project is found.**
 
 1. *A line of the topic's file* (recommended): `project	en.wikipedia	Chess`.
-2. *By itself.* Names do not help here. The score of shared articles would, but its first step is approach 3 above. It can come later as a proposal, as in the topic's own wiki.
+2. *By itself.* Names do not help here. The score of shared articles would, but it has to ask from the side of our articles. It can come later as a proposal, as in the topic's own wiki.
 
 ## Parts
 
 - **Bindings:** `list=projectpages` and `prop=pageassessments`, in a generated set of their own recorded from the English Wikipedia, since Commons does not have the extension. The plan of the [title fields](2026-12-31-title-fields-design.md) needs the same set for `pageAssessments` of `mw.title`. By the rule for generated code this is a pull request of its own.
-- **`prepare`** fetches the projects that the topics' files name and keeps them with their day, as the statements: only `prepare` uses the network. When it cannot, it says so and goes on.
+- **A lookup of `WikiReplica`:** the articles of a project with their ratings and items. It comes with what every new lookup needs: the views and rows in the container, and its comparison with the API, which a person runs.
+- **`prepare`** fetches the projects that the topics' files name and keeps them with their day, as the statements. It says which of the two sources it read: only `prepare` uses the network. When it cannot, it says so and goes on.
 - **`list --beside FILE`** writes the comparison: `part` (`both`, `elsewhere`, `missing`), `page_id`, `title`, `item`, `their_title`, `their_quality`, `their_importance`, and our own `quality` and `importance`. It is ordered by their importance, then their quality. `elsewhere` tells apart the undecided from those that nothing brings.
 - **The summary** has the counts of the three parts and the day of the ratings, and says when the project gives no importance.
 
@@ -69,9 +78,11 @@ Not goals: writing ratings to a wiki; one scale for two wikis; saying how good a
 ## Checks
 
 - A small project made by hand: each part, an article without an item, a rating without importance, `NA` and `Unknown`, two pages of an answer.
+- Both sources give the same rows for the same made-up project. No figure of the replicas' speed is claimed before a person has measured it.
 - On chess the counts are those of the table, but for what the wikis changed since.
 
 ## Pull requests
 
 1. The generated set and its bindings.
-2. The line, `prepare` and `--beside`, with the documents.
+2. The line, `prepare` over the API and `--beside`, with the documents.
+3. The replicas as the second source.
