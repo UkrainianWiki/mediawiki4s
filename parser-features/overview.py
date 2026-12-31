@@ -12,7 +12,7 @@ import re
 from fractions import Fraction
 
 import official
-from common import (MEASURE, NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES,
+from common import (MEASURE, NO, NOT_MEASURED, TELLS_NOTHING, PARTLY, SAYS_SO, UNKNOWN, YES,
                     Refused, broken, by_parser, cell as escaped, code, marked, percent, table)
 from shown import HIDDEN, VOID, Shown
 
@@ -122,7 +122,7 @@ def rows():
 def of_names(states):
     """Whether a row is there, by the states of its names. One that was not measured, or that has
     nothing but empty answers right, tells nothing."""
-    told = {YES: YES, PARTLY: PARTLY, NO: NO, SAYS_SO: NO, NOT_MEASURED: None, ONLY_NOTHING: None}
+    told = {YES: YES, PARTLY: PARTLY, NO: NO, SAYS_SO: NO, NOT_MEASURED: None, TELLS_NOTHING: None}
     states = list(states)
     unknown = [state for state in states if state not in told]
     if unknown:
@@ -251,7 +251,7 @@ def by_words(row, parser, judged, asked, answer):
     if told and not row.suite:
         names = {key: told["names"][key] for key in sorted(calls) if key in told["names"]}
         states = [of_names([state]) for state in names.values()
-                  if state not in (NOT_MEASURED, ONLY_NOTHING)]
+                  if state not in (NOT_MEASURED, TELLS_NOTHING)]
         if 2 * len(states) >= len(calls):
             return {"by": WORDS, "right": states.count(YES), "in_part": states.count(PARTLY),
                     "of": len(states), **counts_in(names, told)}
@@ -271,7 +271,7 @@ def by_run(row, parser, judged):
     names = {key: parser["names"][key] for key in sorted(row.names) if key in parser["names"]}
     behind = {**({"probes": probes} if probes else {}),
               **({"names": [[*key, state] for key, state in names.items()]} if names else {})}
-    asked = [state for state in names.values() if state not in (NOT_MEASURED, ONLY_NOTHING)]
+    asked = [state for state in names.values() if state not in (NOT_MEASURED, TELLS_NOTHING)]
     if not probes and 2 * len(asked) < len(row.names & judged):
         return None, behind
     states = [OF_PROBE[state] for state in probes.values()] + [of_names([one]) for one in asked]
@@ -413,7 +413,7 @@ def link_of(cell, parser, places):
     if cell.get("from") != RUN:
         return cell.get("url")
     names = [((kind, name), state) for kind, name, state in cell.get("names", [])
-             if state not in (NOT_MEASURED, ONLY_NOTHING)]
+             if state not in (NOT_MEASURED, TELLS_NOTHING)]
     lesser = [key for key, state in names if state != YES]
     if lesser or not cell.get("probes"):
         return anchor(places(parser, lesser[0] if lesser else names[0][0]))
@@ -464,8 +464,8 @@ ROWS = [
         "many, for an English wiki too. \"Yes\" is all m, \"no\" is none, not even in part.",
         "- **not measured**: so many names and probes of the feature are not in m. MediaWiki or "
         "the "
-        "parser was not asked for them, or for too few cases, or all that was right was 0 or "
-        "nothing, which a parser may always say. A \"yes\" does not speak for them.",
+        "parser was not asked for them, or for too few cases, or all that was right is what a "
+        "parser without the name may give too, as 0 or nothing. A \"yes\" does not speak for them.",
         "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
         "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its "
         "authors do not say it, we read it in its code, at the link. Where we tried something, a "
@@ -1063,53 +1063,6 @@ def halves(found, parsers, kinds):
         *(["A half is left only where nobody counted: "
            + "; ".join(f"{name} ({', '.join(rows)})" for name, rows in left.items()) + "."]
           if left else [])]
-
-
-def without_not_firm(parser):
-    """The parser as if it had none of its names that are right only by answers that are empty or
-    leave a call as it is written."""
-    names = {key: NO if key in parser.get("not_firm", ()) else state
-             for key, state in parser["names"].items()}
-    more = {"words": without_not_firm(parser["words"])} if "words" in parser else {}
-    return {**parser, "names": names, **more}
-
-
-def had(row, name):
-    """How many names and probes of a row a parser has, whole or in part."""
-    cell = row["cells"][name]
-    some = cell.get("count", cell)
-    return some.get("right", 0) + some.get("in_part", 0)
-
-
-def doubtful(found, less, parsers, kinds):
-    """Who has names only by answers that a parser without them may give too, and the most that
-    this adds to a share of Templates: `less` are the rows without these names."""
-    numbers = {name: sum(had(one, name) - had(other, name)
-                         for one, other in zip(found, less) if one["group"] == TEMPLATES)
-               for parser in parsers for name in [parser["name"]] if PAGE in kinds[name]}
-    some = [one for one in parsers if numbers.get(one["name"])]
-    if not some:
-        return []
-
-    def cells(rows):
-        return {group["group"]: group["cells"] for group in glance(rows, some)}
-    now, then = cells(found), cells(less)
-
-    def told(name, number):
-        was, is_ = (round(100 * one[TEMPLATES][name]["share"]) for one in (now, then))
-        change = f"{was} to {is_} %" if was != is_ else f"{was} % with and without"
-        return f"{name} ({number} name{'s' if number > 1 else ''}, {change})"
-
-    def tier(groups, name):
-        return tier_of({group: line[name] for group, line in groups.items()}, PAGE)
-    moves = [one["name"] for one in some if tier(now, one["name"]) != tier(then, one["name"])]
-    return [
-        "**Some names are right in part only by empty answers.** In these cases MediaWiki's answer "
-        "is nothing, or a broken call that stays as it is written, and a parser that does not know "
-        "the name may give the same. Templates with these names and, if they counted nothing, "
-        "without: " + "; ".join(told(one["name"], numbers[one["name"]]) for one in some) + ". "
-        + (f"Without them the first table would not have {', '.join(moves)}." if moves else
-           "No parser would leave the first table by it.")]
 
 
 def groups_table(one, parsers):
