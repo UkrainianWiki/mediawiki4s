@@ -95,8 +95,8 @@ lazy val wikitextJava = project
     libraryDependencies ++= Seq(
       "org.jspecify" % "jspecify" % JSpecifyVersion % CompileOnly,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
-      "com.github.sbt.junit" % "jupiter-interface" % JupiterKeys.jupiterVersion.value % Test,
-      "org.junit.jupiter" % "junit-jupiter" % JupiterKeys.junitJupiterVersion.value % Test
+      "com.github.sbt.junit" % "jupiter-interface" % JupiterKeys.jupiterVersion.value % TestOnly,
+      "org.junit.jupiter" % "junit-jupiter" % JupiterKeys.junitJupiterVersion.value % TestOnly
     )
   )
 
@@ -353,16 +353,21 @@ lazy val compatSettings = Seq(
 // Libraries that a project is compiled with and that its POM does not name.
 lazy val CompileOnly = config("compile-only").hide
 
+// Libraries of a project's tests that its POM does not name either, as it does those in `Test`.
+lazy val TestOnly = config("test-only").hide
+
 // An artifact written in Java, after `compatSettings`: its name has no Scala version, MiMa asks for it
 // so, and it has no TASTy. javac and javadoc take no warning.
 lazy val javaArtifact = Seq(
   crossPaths := false,
-  ivyConfigurations += CompileOnly,
+  ivyConfigurations ++= Seq(CompileOnly, TestOnly),
   Compile / unmanagedClasspath ++=
     update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
   // A spec that reads the annotations sees none without their classes.
   Test / unmanagedClasspath ++=
-    update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
+    update.value
+      .select(configurationFilter(CompileOnly.name | TestOnly.name))
+      .map(Attributed.blank),
   Compile / javacOptions := Seq("--release", "21", "-Xlint:all", "-Werror"),
   Compile / doc / javacOptions := Seq("--release", "21", "-Xdoclint:all", "-Werror", "-quiet"),
   mimaPreviousArtifacts := {

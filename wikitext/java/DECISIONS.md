@@ -15,6 +15,7 @@ How a text reads, and which changes are refused, is in [the parser's own list](.
 - **`Wiki.builder()` begins with MediaWiki's own namespaces** under their English names, which every wiki reads beside its own, so that a wiki with only its template namespace named still finds files and categories. `Wiki.english()` is that builder unchanged: the wiki's own namespace is `Project`, not `Wikipedia`, and there is no `Module`.
 - **`Wiki.builder().caseSensitive()`** leaves the capital letter to the namespaces of special pages, accounts and messages, [as MediaWiki does](https://www.mediawiki.org/wiki/Manual:$wgCapitalLinks).
 - **A kind of node that this module does not know** can only come from another version of `mediawiki4s-wikitext`, since `FacesSpec` compares the kinds. It is an `IllegalStateException` that names the two artifacts, and never passed off as text.
+- **The tests of the public face are in Java, with JUnit** (decided on 2026-12-31): a test in Scala calls what a program in Java could not, and does not show where the face is awkward from Java. What compares with the Scala classes stays in ScalaTest. JUnit comes by [sbt-jupiter-interface](https://github.com/sbt/sbt-jupiter-interface), which sets its version (`JupiterKeys` in `build.sbt`), so the two are raised together; both are for tests only, and the configuration `test-only` keeps them out of the POM.
 
 ## Java 21, not 17
 

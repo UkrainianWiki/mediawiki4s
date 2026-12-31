@@ -23,7 +23,7 @@ class EditingTest {
   void takesSeveralEditsOneAfterAnotherOrInAListInAnyOrder() {
     Page page = wiki.parse("{{Card|name=Castle|year=1650}} {{card|year=1651|note=x}}");
     List<Template> cards = page.templates("Card");
-    Edit first = cards.get(0).set("year", "1652");
+    Edit first = cards.getFirst().set("year", "1652");
     Edit second = cards.get(1).set("year", "1652");
     Edit third = cards.get(1).remove("note");
     String changed = "{{Card|name=Castle|year=1652}} {{card|year=1652}}";
@@ -37,7 +37,7 @@ class EditingTest {
   @Test
   void addsParametersInTheOrderOfTheEdits() {
     Page page = wiki.parse("{{t|a=1}}");
-    Template call = page.templates().get(0);
+    Template call = page.templates().getFirst();
     Edit x = call.set("x", "1");
     Edit y = call.set("y", "2");
     assertEquals("{{t|a=1|x=1|y=2}}", page.edited(x, y));
@@ -47,9 +47,9 @@ class EditingTest {
   @Test
   void tellsWhyAChangeIsRefusedWithoutWordsOfTheLibrarysInside() {
     Page page = wiki.parse("{{t|a|b|c=1}}");
-    Template call = page.templates().get(0);
-    Template ofAnother = wiki.parse("{{t|a=1}}").templates().get(0);
-    Template transcluded = wiki.parseTranscluded("{{t|a=1}}").templates().get(0);
+    Template call = page.templates().getFirst();
+    Template ofAnother = wiki.parse("{{t|a=1}}").templates().getFirst();
+    Template transcluded = wiki.parseTranscluded("{{t|a=1}}").templates().getFirst();
     List<String> messages =
         List.of(
             refusal(() -> page.edited(call.remove("1"), call.remove("2"))),
@@ -66,7 +66,7 @@ class EditingTest {
 
   @Test
   void printsNothingOfThePageOrOfTheNewValue() {
-    Template call = wiki.parse("{{t|a=1}}").templates().get(0);
+    Template call = wiki.parse("{{t|a=1}}").templates().getFirst();
     assertEquals("Edit(1 change)", call.set("a", "2").toString());
     assertEquals("Edit(0 changes)", call.remove("b").toString());
   }
@@ -74,7 +74,7 @@ class EditingTest {
   @Test
   void refusesNullByTheNameOfTheArgument() {
     Page page = wiki.parse("{{t|a=1}}");
-    Template call = page.templates().get(0);
+    Template call = page.templates().getFirst();
     assertRefusesNull("name", () -> call.set(null, "a"));
     assertRefusesNull("value", () -> call.set("a", null));
     assertRefusesNull("name", () -> call.remove(null));

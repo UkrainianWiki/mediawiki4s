@@ -48,7 +48,7 @@ class PageTest {
   @Test
   void givesItsSourceAndTheTextOfANode() {
     assertEquals(SOURCE, page.source());
-    assertEquals("[[a|b]]", page.text(page.links().get(0).span()));
+    assertEquals("[[a|b]]", page.text(page.links().getFirst().span()));
     assertEquals("card", page.text(new Span(2, 6)));
     assertThrows(
         IndexOutOfBoundsException.class, () -> page.text(new Span(0, SOURCE.length() + 1)));
@@ -65,7 +65,7 @@ class PageTest {
 
   @Test
   void givesTheValuesOfACall() {
-    Template card = page.templates("Card").get(0);
+    Template card = page.templates("Card").getFirst();
     assertEquals(Optional.of("Template:Card"), card.title());
     assertEquals(Optional.of("1650"), card.value("year"));
     assertEquals(Optional.of("Tower"), card.value("name"));
@@ -89,13 +89,13 @@ class PageTest {
 
   @Test
   void givesItsCategoriesWithTheirSortKeys() {
-    Category category = page.categories().get(0);
+    Category category = page.categories().getFirst();
     assertEquals("Example files", category.name());
     assertEquals(Optional.of("key"), category.sortKey());
     assertEquals(page.links().get(1), category.link());
     assertEquals("Category:Example files", page.target(category.link()));
     assertEquals(List.of(category), page.categories());
-    assertNotEquals(again.categories().get(0), category);
+    assertNotEquals(again.categories().getFirst(), category);
     assertEquals(category.link().hashCode(), category.hashCode());
     assertEquals("Category[start=54, end=84]", category.toString());
   }
@@ -112,7 +112,7 @@ class PageTest {
 
   @Test
   void refusesALinkOfAnotherPage() {
-    Node.Link other = again.links().get(0);
+    Node.Link other = again.links().getFirst();
     assertTrue(refusal(() -> page.target(other)).contains("another page"));
   }
 
@@ -125,32 +125,32 @@ class PageTest {
     assertEquals(page.all().count(), page.all().distinct().count());
     assertNotEquals(again.nodes(), page.nodes());
 
-    Template card = page.templates().get(0);
-    assertEquals(card.node(), page.nodes().get(0));
-    assertEquals(card, page.templates("Card").get(0));
-    assertEquals(card.hashCode(), page.templates("Card").get(0).hashCode());
-    assertNotEquals(again.templates().get(0), card);
+    Template card = page.templates().getFirst();
+    assertEquals(card.node(), page.nodes().getFirst());
+    assertEquals(card, page.templates("Card").getFirst());
+    assertEquals(card.hashCode(), page.templates("Card").getFirst().hashCode());
+    assertNotEquals(again.templates().getFirst(), card);
 
     Node.Part name = card.node().name();
-    assertEquals(assertInstanceOf(Node.Call.class, page.nodes().get(0)).name(), name);
-    assertNotEquals(name, name.nodes().get(0));
-    assertNotEquals(name.nodes().get(0), name);
+    assertEquals(assertInstanceOf(Node.Call.class, page.nodes().getFirst()).name(), name);
+    assertNotEquals(name, name.nodes().getFirst());
+    assertNotEquals(name.nodes().getFirst(), name);
   }
 
   @Test
   void printsTheKindAndPlaceOfNodesAndNothingOfThePage() {
-    assertEquals("Link[start=46, end=53]", page.links().get(0).toString());
-    assertEquals("Template[start=0, end=45]", page.templates().get(0).toString());
+    assertEquals("Link[start=46, end=53]", page.links().getFirst().toString());
+    assertEquals("Template[start=0, end=45]", page.templates().getFirst().toString());
     assertEquals(
         "Argument[start=7, end=18]",
-        page.templates().get(0).node().arguments().get(0).toString());
+        page.templates().getFirst().node().arguments().getFirst().toString());
     assertFalse(page.toString().contains("Castle"));
   }
 
   @Test
   void refusesToHaveItsListsAndMapsChanged() {
-    Template card = page.templates().get(0);
-    Node.Link link = page.links().get(0);
+    Template card = page.templates().getFirst();
+    Node.Link link = page.links().getFirst();
     List<List<?>> lists =
         List.of(
             page.nodes(),
@@ -175,7 +175,7 @@ class PageTest {
     assertSame(page.nodes(), page.nodes());
     assertSame(page.templates(), page.templates());
     assertSame(page.links(), page.links());
-    assertSame(page.links().get(0).target().nodes(), page.links().get(0).target().nodes());
+    assertSame(page.links().getFirst().target().nodes(), page.links().getFirst().target().nodes());
   }
 
   @Test
@@ -249,7 +249,7 @@ class PageTest {
     assertRefusesNull("wikitext", () -> Wiki.english().parse(null));
     assertRefusesNull("wikitext", () -> Wiki.english().parseTranscluded(null));
     assertRefusesNull("name", () -> page.templates(null));
-    assertRefusesNull("name", () -> page.templates().get(0).value(null));
+    assertRefusesNull("name", () -> page.templates().getFirst().value(null));
     assertRefusesNull("span", () -> page.text(null));
     assertRefusesNull("link", () -> page.target(null));
   }
