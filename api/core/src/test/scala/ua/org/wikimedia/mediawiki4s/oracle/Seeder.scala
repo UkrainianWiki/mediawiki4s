@@ -124,7 +124,11 @@ final class Seeder(
         created(EmptyCategory, emptyCategory, s"A category without members. $inFull")
       ),
       ofState(FullCategory)(
-        created(FullCategory, fullCategory, "A category with a page, a subcategory and a file.")
+        created(
+          FullCategory,
+          fullCategory,
+          s"A category with a page, a subcategory and a file. $PropertyWord"
+        )
       ),
       ofState(Linking)(
         created(
@@ -723,6 +727,9 @@ object Seeder:
 
   /** The language prefixes `setup.sh` adds to the interwiki table. */
   val LanguagePrefixes: Vector[String] = Vector("de", "fr")
+
+  /** A word of a page's text that the wiki keeps as a property of the page, `newsectionlink`. */
+  val PropertyWord: String = "__NEWSECTIONLINK__"
 
   /** A stock interwiki prefix that is not a language. */
   val InterwikiPrefix = "mediawikiwiki"

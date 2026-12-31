@@ -16,6 +16,14 @@ final case class UserEdit(
     parentHidden: Boolean
 )
 
+/** A page of a project with what the project says of it. */
+final case class AssessedRecord(
+    page: PageRecord,
+    quality: Option[String],
+    importance: Option[String],
+    item: Option[String]
+)
+
 /** The fields by which the lookups' answers are compared with the API's. What is not here one of
   * the two does not tell, and each list says what that is.
   */
@@ -43,6 +51,26 @@ object ComparedFields:
   /** The pages with a template: `list=embeddedin` also tells a redirect. */
   val Embedding: Vector[Field[PageRecord]] =
     Pages.filter(field => Set("page", "title", "redirect")(field.name))
+
+  /** The pages of a project. Left out beside what [[Members]] leaves out: a rating of which one of
+    * the two words is not noted, since `list=projectpages` then tells neither
+    * (`ApiQueryProjectPages::generateResultVals`).
+    */
+  val Assessed: Vector[Field[AssessedRecord]] =
+    Members.map(field =>
+      Field[AssessedRecord](field.name, (replica, api) => field.same(replica.page, api.page))
+    ) ++ Vector(
+      Field("quality", (replica, api) => replica.quality == api.quality || halfNoted(replica, api)),
+      Field(
+        "importance",
+        (replica, api) => replica.importance == api.importance || halfNoted(replica, api)
+      ),
+      equal("item")(_.item)
+    )
+
+  private def halfNoted(replica: AssessedRecord, api: AssessedRecord): Boolean =
+    api.quality.isEmpty && api.importance.isEmpty &&
+      (replica.quality.isEmpty || replica.importance.isEmpty)
 
   /** Left out: the global id, which neither tells. */
   val Accounts: Vector[Field[Account]] = Vector(

@@ -1,4 +1,4 @@
-# tests 6cd7da8f, adapter 61b68a25
+# tests 6cd7da8f, adapter 527abfad
 id	case	state	answer
 official/lua/calls	bc464796	passed	
 official/lua/closure	2213ad9a	passed	

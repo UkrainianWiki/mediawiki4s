@@ -295,6 +295,13 @@ private[apidocs] object TypedBindings:
       Set(EntryForm.Empty, EntryForm.Params),
       None
     ).copy(refused = PropRefused),
+    fixed(
+      "query+pageprops",
+      PageProps,
+      Shape.Prop,
+      Set(EntryForm.Empty, EntryForm.Params),
+      None
+    ).copy(refused = PropRefused),
     fixed("query+links", Links, Shape.Prop, Set(EntryForm.Empty, EntryForm.Params), Some(Generator))
       .copy(refused = PropRefused),
     fixed(

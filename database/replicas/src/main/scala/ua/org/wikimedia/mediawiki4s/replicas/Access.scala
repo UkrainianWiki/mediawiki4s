@@ -7,6 +7,8 @@ import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.matching.Regex
 
+import ua.org.wikimedia.mediawiki4s.dumps.DumpSource
+
 /** Which of the two clusters of wiki replicas answers, on Toolforge and through a tunnel. */
 enum Cluster:
 
@@ -66,6 +68,11 @@ object Access:
   private val AccountFile = "replica.my.cnf"
   private val AccountSection = "client"
 
+  /** What Toolforge sets for a job ([[https://wikitech.wikimedia.org/wiki/Help:Toolforge/Envvars
+    * its variables]]). A login host sets none, but has the dumps mounted.
+    */
+  private val OfToolforge = Vector(DataVariable, "TOOL_TOOLFORGE_API_URL")
+
   private val Section = """\[([^\]]*)\].*""".r
   private val Setting = """([^=]+)=(.*)""".r
   private val Quoted = """'(.*)'|"(.*)"""".r
@@ -87,6 +94,31 @@ object Access:
     val ports = tunnel(env)
     val found = account(env, home, UserVariable, PasswordVariable)
     ports.fold(Toolforge(found))(Tunnel(_, found))
+
+  /** How the replicas can be reached from here, for a program that can do without them: through the
+    * tunnel that `env` describes, else directly on Toolforge with an account; `None` when neither.
+    * An account alone is no sign of Toolforge, since people set its variables for a tunnel too.
+    *
+    * A tunnel that does not read or lacks an account is an error, whose text it gives: who
+    * described one wants the replicas. The account is looked for as [[fromEnv]] does.
+    */
+  def found(env: Map[String, String], home: Path): Either[String, Option[Access]] =
+    found(env, home, DumpSource.Mounted)
+
+  /** The same with Toolforge's dumps looked for at `mounted`. */
+  private[mediawiki4s] def found(
+      env: Map[String, String],
+      home: Path,
+      mounted: Path
+  ): Either[String, Option[Access]] =
+    def access = Some(fromEnv(env, home))
+    if set(env, TunnelVariable).nonEmpty then
+      try Right(access)
+      catch case e: (ReplicaError.NoAccount | IllegalArgumentException) => Left(e.getMessage)
+    else if OfToolforge.exists(set(env, _).nonEmpty) || Files.isDirectory(mounted) then
+      try Right(access)
+      catch case _: ReplicaError.NoAccount => Right(None)
+    else Right(None)
 
   /** The local ports of the tunnel that `env` describes, `None` when it describes none. */
   private[replicas] def tunnel(env: Map[String, String]): Option[Map[String, Int]] =

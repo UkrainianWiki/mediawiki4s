@@ -287,6 +287,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
     "ImageInfo" -> Right("iiextmetadatalanguage" -> "en"),
     "Info" -> Right("intestactions" -> "edit"),
     "CategoryInfo" -> Left("its only parameter is cicontinue, which the prop form refuses"),
+    "PageProps" -> Right("ppprop" -> "displaytitle"),
     "Links" -> Right("plnamespace" -> "0"),
     "Templates" -> Right("tlnamespace" -> "10"),
     "Images" -> Right("imimages" -> "File:Example.png"),

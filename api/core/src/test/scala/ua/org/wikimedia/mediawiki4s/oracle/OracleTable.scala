@@ -202,7 +202,6 @@ object OracleTable:
     unread("query+info", NoField)(
       Vector(
         "associatedpage",
-        "linkclasses",
         "notificationtimestamp",
         "pagelanguagedir",
         "pagelanguagehtmlcode",

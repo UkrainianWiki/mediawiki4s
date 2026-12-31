@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.record.*
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
 import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+import ua.org.wikimedia.mediawiki4s.wikimedia.assessments.ProjectPages
 
 /** A page's latest revision: when it was made and by whom. */
 final case class LatestEdit(revision: RevisionId, at: Instant, user: Option[UserTarget.Actor])
@@ -216,6 +217,31 @@ final class WikiAnswers(wiki: Wiki[Identity]):
         .map(page => record(page.pageid, page.ns, page.title).copy(redirect = Some(page.redirect)))
     )
 
+  /** The pages that `project` has rated, with their items, which only a second pass tells. */
+  def ofProject(project: String): Map[Long, AssessedRecord] =
+    val items = wiki.query
+      .generator(ProjectPages(project))
+      .prop(PageProps(PagePropsParams().prop(WikiAnswers.ItemProperty)))
+      .pages
+      .all
+      .collect { case PageResult.Found(id, _, _, props, _) =>
+        props.pageprops.get(WikiAnswers.ItemProperty).map(id -> _)
+      }
+      .flatten
+      .toMap
+    wiki
+      .pager(ProjectPages(project))
+      .all
+      .map { page =>
+        page.id.value -> AssessedRecord(
+          record(page.id, page.ns, page.title),
+          page.assessment.map(_.quality),
+          page.assessment.map(_.importance),
+          items.get(page.id)
+        )
+      }
+      .toMap
+
   /** What all the versions of each of `files` tell of it, by the file's page. */
   def uploads(files: Vector[PageRecord]): Map[Long, FileSummary] =
     files.flatMap { file =>
@@ -253,5 +279,7 @@ object WikiAnswers:
 
   /** How the names of the tags start that the replicas do not show. */
   private val Private = "mw-private-"
+
+  private val ItemProperty = "wikibase_item"
 
   private val Rest = 300.millis
