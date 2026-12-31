@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.ProjectName
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, LinkId}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName

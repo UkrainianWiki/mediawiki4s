@@ -4,8 +4,20 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 
 | Project | Package | What it is |
 |---|---|---|
-| `botsTopics` (`core/`) | `bots.topics` | the engine, with no `Main`, argument reading or console; on `botsCommon`, `dumpsCategories`, `dumpsWikidata`, `extWikimedia`, `tablesCore` and `jena-arq`, which only this unpublished tool has |
+| `botsTopics` (`core/`) | packages under `bots.topics` | the engine, with no `Main`, argument reading or console; on `botsCommon`, `dumpsCategories`, `dumpsWikidata`, `extWikimedia`, `tablesCore` and `jena-arq`, which only this unpublished tool has |
 | `botsTopicsCli` (`cli/`) | `bots.topics.cli` | the commands, over a `Main.Wiring` that a spec fills |
+
+## The packages
+
+- `facts`: what the rules are asked about, and where Wikidata's part comes from.
+- `rule`: one rule, read and run.
+- `project`: the projects of other wikis.
+- `book`: the rulebook's files.
+- `decide`: from the rulebook to the links.
+- `list`: from the links to a topic's articles.
+- `prepare`: what a run needs, made and kept.
+
+A new file goes in the package of its job, never in `topics` itself, where only the fixtures of specs are. No two packages refer to each other: each uses only those above it in this list, and `prepare` only `facts` and `project`.
 
 ## Deciding the links
 
