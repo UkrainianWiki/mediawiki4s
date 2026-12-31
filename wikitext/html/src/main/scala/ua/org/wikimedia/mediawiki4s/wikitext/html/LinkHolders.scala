@@ -171,14 +171,14 @@ final private[html] class LinkHolders(
       linked: Map[PageTitle, LinkedPage],
       files: Map[FileName, Boolean],
       messages: Map[String, MessageAnswer],
+      mayBeDisambiguations: Set[PageTitle],
       disambiguations: Map[PageTitle, Boolean]
   ):
 
     /** That nobody knows it is told once: it may be so of all links of a page. */
     def isDisambiguation(link: Held): Boolean =
       val name = titles.pageTitle(link.title)
-      site.hasDisambiguation && isHere(link.title) && linked.get(name).exists(isThere) &&
-      disambiguations.getOrElse(
+      mayBeDisambiguations(name) && disambiguations.getOrElse(
         name, {
           if !problems.exists(_.kind == Kind.DisambiguationNotKnown) then
             problems += Met(Kind.DisambiguationNotKnown, link.number)
@@ -254,13 +254,25 @@ final private[html] class LinkHolders(
         .filterNot(site.messages.contains)
         .toVector
         .distinct
-      val there =
-        if site.hasDisambiguation then linked.filter(shown.get(_).exists(isThere)) else Vector.empty
+      val filesThere = if files.isEmpty then Map.empty else source.filesExist(files)
+      // MediaWiki asks nothing about a file or a message that it has (`Title::isAlwaysKnown`).
+      val hasClasses = held.iterator
+        .map(_.title)
+        .filter(title => site.hasDisambiguation && isHere(title))
+        .filterNot: title =>
+          title.ns == Namespace.File && filesThere.getOrElse(FileName(title.text.value), false) ||
+            title.ns == Namespace.MediaWiki &&
+            site.messages.contains(Messages.keyOf(title.text.value))
+        .map(titles.pageTitle)
+        .filter(shown.get(_).exists(isThere))
+        .toVector
+        .distinct
       Known(
         shown,
-        if files.isEmpty then Map.empty else source.filesExist(files),
+        filesThere,
         if keys.isEmpty then Map.empty else source.messages(keys),
-        if there.isEmpty then Map.empty else source.disambiguations(there)
+        hasClasses.toSet,
+        if hasClasses.isEmpty then Map.empty else source.disambiguations(hasClasses)
       )
 
 private[html] object LinkHolders:

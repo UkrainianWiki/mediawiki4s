@@ -1097,6 +1097,9 @@ class Truth extends Maintenance {
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
+        // It keeps which links lead to a file or a message that is there, also for the next case.
+        $known = MediaWikiServices::getInstance()->getLinkAlwaysKnownLookup();
+        (new ReflectionProperty($known, 'cache'))->getValue($known)->clear();
         $pages = [];
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
@@ -1176,7 +1179,7 @@ class Truth extends Maintenance {
                 $insert('redirect', ['rd_from' => $id, 'rd_namespace' => $target->getNamespace(),
                     'rd_title' => $target->getDBkey(), 'rd_interwiki' => $target->getInterwiki()]);
             }
-            if (in_array($name, $ofName, true)) {
+            if (in_array((string)$name, $ofName, true)) {
                 $insert('page_props', ['pp_page' => $id, 'pp_propname' => 'disambiguation',
                     'pp_value' => '']);
             }

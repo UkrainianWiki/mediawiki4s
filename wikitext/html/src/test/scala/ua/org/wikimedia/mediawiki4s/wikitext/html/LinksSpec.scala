@@ -90,6 +90,12 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     kinds(rendered("[[A]]", having("A"))) shouldBe empty
   }
 
+  it should "not be asked about for a file and a message that the wiki has" in {
+    val pages = Vector("Файл:A.jpg", "MediaWiki:Edit").map(_ -> LinkedPage.Page).toMap
+    val source = Knowing(pages, Map("A.jpg" -> true))
+    kinds(rendered("[[:Файл:A.jpg]] [[MediaWiki:Edit]]", source, withSwitch)) shouldBe empty
+  }
+
   it should "be asked about together, but for those that are not there" in {
     val questions = mutable.ArrayBuffer.empty[Vector[String]]
     val source = new Knowing(
