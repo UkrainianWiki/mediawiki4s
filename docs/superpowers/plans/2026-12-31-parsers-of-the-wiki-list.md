@@ -1,10 +1,10 @@
-# Every parser of the wiki's list: implementation plan
+# The useful parsers compared, the others archived: implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** each of the 68 entries of [Alternative parsers](https://www.mediawiki.org/wiki/Alternative_parsers) has one line of the same form on [our page](../../parser-features.md): with its results when it was run, with a reason that can be checked when it was not.
+**Goal:** the [comparison](../../parser-features.md) shows the parsers that somebody may want to use, in tiers by what they can do, and an archive names every other entry of [Alternative parsers](https://www.mediawiki.org/wiki/Alternative_parsers) with an objective reason. It is not the goal to assess all 68.
 
-**Architecture:** a saved copy of the wiki's list says who must be on the page, and `make.py` refuses a page that leaves one out. The page gets one table with a row for each parser; the two tables "At a glance" keep only the first ones. The parsers that can be run are then run in batches, by the adapters and programs that are there.
+**Architecture:** the tier of a parser that was run follows from its results by one rule in `overview.py`. A parser that was not run is either a candidate to run or in the archive, by facts that anybody can check. A saved copy of the wiki's list shows that no entry was forgotten.
 
 **Tech Stack:** Python (`parser-features/`), containers for the parsers.
 
@@ -28,7 +28,7 @@
 | in our list of those not run | 4: wtf_wikipedia, Pandoc, smc.mw, parse_wiki_text |
 | nowhere on our page | 53 |
 
-The 57 that were not run, sorted by the wiki's description and by whether their address still answers. **None of them was opened or started yet, so a parser may change its group in Task 3.**
+The 57 that were not run, sorted by the wiki's description and by whether their address still answers. **None of them was opened or started for this plan yet; Task 3 does it.**
 
 | Group | Entries |
 | --- | --- |
@@ -40,87 +40,93 @@ The 57 that were not run, sorted by the wiki's description and by whether their 
 
 ## Decisions
 
-1. **Six reasons, and no others.** Each needs what is in the right column, or `make.py` refuses the line.
+1. **Three tiers and an archive.**
 
-   | Reason (`why`) | When | What must be told |
+   | | Who | How it is shown |
    | --- | --- | --- |
-   | `uses` | it reads wikitext by another parser that we ask | which one, and where its source says so |
-   | `other-input` | it does not read wikitext | what it reads |
-   | `no-question` | it reads wikitext, and nothing that it gives is asked in our rows | what it gives |
-   | `not-found` | neither its source nor a program is to be had | the addresses tried, a web archive among them, and the date |
-   | `does-not-start` | it was tried and did not build or start | what was tried, and the error in our words |
-   | `not-yet` | it could be run | the group (A–E) |
+   | **Main** | who can do the work of the table on real pages (Decision 2) | a column in "At a glance", as now |
+   | **Narrower** | who was run and does something of use, but not that | one table, a row for each: what it is for, written in, last change, its shares of Output, Templates and Editing |
+   | **Candidates** | who may reach one of the two and was not run yet | a line with "not run yet"; the tier is empty when this plan is done |
+   | **Archive** | all others, for a reason of Decision 3 | a page of its own, `docs/parser-archive.md`, linked from the comparison: what it gives, last change, reason |
 
-   **Never a reason:** age, no releases, "abandoned", few users, a licence, that nobody asked, or that it does little. XOWA's last release is of 2021 and it was run. A parser that does one thing is run and gets "none" elsewhere.
-2. **The nine lines of `not-run.tsv` are written anew by these reasons**, also the five that are not on the wiki's list (scatter-wikitext, react-wikitext, tree-sitter-wikitext, wikitext-parser, `parsoid` of npm).
-3. **One table for all parsers, a row for each**, in place of the list "Parsers that were not run": name, written in, newest release, last change, the share of each group in the colours of the page, and the reason where it was not run. Sorted by support; those not run follow by name. Two dozen more columns "At a glance" could not be read.
-4. **"At a glance" shows the first ten of each table**, by the order that it has now; the others are in the table for all. The rule holds for mediawiki4s too. *Changes the page:* today 14 parsers stand in the first table and 12 in the second.
-5. **Two entries of one name** (the two mediawiki-parsers, the two InstaViews) are two rows, with the language or the port in the name.
-6. **A try has an end:** in group C two hours of an agent's work for a parser, in A and B a day. After it, `does-not-start` with what was tried.
-7. **A parser of group D is opened first.** It is run when it has wikitext code of its own that gives something we ask; else it gets its reason with the place in its source.
-8. **The wiki's words are not taken over.** Its column "Complete implementation" is neither copied nor contradicted on the page.
+2. **The bar of the main tables is a level, not a number of places.** The words are those of the page ("most" is two thirds and more, "some" one third and more).
+   - *Parsers that make a page:* "some" of Templates or more, **and** "most" of Output or of Basic markup in HTML. Hardly a page of a wiki is without templates.
+   - *Parsers that read or change wikitext:* "most" of Editing or more.
+
+   By today's results the first table has 11 of its 14 (wikitexthtml, WikiOxide and wikitext2html become narrower) and the second 9 of its 12 (XOWA, wikitextprocessor and rWikiText leave it, and stay in the first). MediaWiki's two always stand there, as the measure. **The bar was chosen with these results in view**, which the page says. It holds for mediawiki4s too.
+3. **Reasons to archive.** Each needs the facts on the right, or `make.py` refuses the line.
+
+   | Reason | Facts |
+   | --- | --- |
+   | `unmaintained` | no change of its source and no release for three years, with the date; **and** what its documentation or source shows to be missing for the bar (no templates, or nothing written back) |
+   | `gone` | neither source nor program is to be had: the addresses tried, a web archive among them, and the date |
+   | `uses` | it reads wikitext by a parser that is compared: which, and where its source says so |
+   | `other-input` | it does not read wikitext: what it reads |
+   | `one-purpose` | it takes a few fields of one kind of page or one wiki: which |
+   | `does-not-start` | it was tried and did not build or start: what was tried, the error in our words |
+
+   **No reason:** a licence, few users, that nobody asked, or what the authors say of their aims.
+4. **Age alone archives nobody.** An old parser whose source shows templates with functions, or writing back, is a candidate. One that was run stays in the tier of its results, with the date of its last change beside it: XOWA is such a one.
+5. **The archive is open:** each line has the date it was looked at, and a parser comes back when its reason no longer holds.
+6. **A try of a candidate has an end:** a day of an agent's work, then `does-not-start`.
+7. **The nine parsers that are "not run" now** are sorted by the same rules, also the five that the wiki's list does not have.
+8. **The wiki's words are not taken over.** Its "almost" and "Abandoned" may say where to look, never decide.
 
 ## Review Focus
 
-- A reason that is our lack, told as the parser's: `no-question` where a row would fit, `does-not-start` after one try.
+- An archive line whose reason is our lack of a try, not a fact about the parser.
+- An old parser that would pass the bar, archived without a look at its templates (Kiwi and libmwparser are "almost" complete by the wiki).
+- The bar bent by who passes it: it is applied by code, to mediawiki4s too, and no name stands in it.
 - An address that does not answer to a program but does in a browser: XWiki's and Wikiwyg's answered 403.
-- A name that is on the list twice, or renamed since: ParseWiki, WiktionaryParser and Wiki-infobox-parser have moved to other accounts.
-- Old programs that load code while they build: a build has the network, a run never.
-- The order and the cells of the parsers that are there now must not change by the new table.
+- Repositories that moved: ParseWiki, WiktionaryParser and Wiki-infobox-parser have other addresses now.
 
 ---
 
-## Pull request 1: every entry has its row
+## Pull request 1: tiers and archive
 
 ### Task 1: The wiki's list, saved
 
 **Files:** Create `parser-features/wiki_list.py`, `parser-features/wiki-list.tsv`; Test `tests/test_wiki_list.py`
 
-**Interfaces:** `entries(wikitext: str) -> list[Entry]` with `Entry(section, name, address)`; the file has a line for each with the column `ours`, the name on our page, written by hand.
+**Interfaces:** `entries(wikitext: str) -> list[Entry]` with `Entry(section, name, address)`; the file has a line for each with the column `ours`, the name on our pages, written by hand.
 
-- [ ] Tests first, on a made-up list: a table with `|-----` between rows, a row that begins with `|` instead of `!`, translators' marks, two entries of one name, an address with a web archive's template behind it
-- [ ] `python3 wiki_list.py --save` reads the page once from the API with `UserAgent`'s project page and writes the revision and the 68 entries, without the column of authors; expected: 68 lines
-- [ ] `--compare` tells which entries are new, gone or renamed since; it changes nothing
+- [ ] Tests first, on a made-up list: a table with `|-----` between rows, a row that begins with `|` instead of `!`, translators' marks, two entries of one name
+- [ ] `--save` reads the page once from the API and writes the revision and the 68 entries, without the column of authors; `--compare` tells what is new, gone or renamed since
 - [ ] Commit
 
-### Task 2: Reasons that are checked, and the table for all
+### Task 2: The tiers
 
-**Files:** Modify `overview.py`, `make.py`, `not-run.tsv`, `README.md`; Test `tests/test_overview.py`, `tests/test_make.py`
+**Files:** Modify `overview.py`, `make.py`, `README.md`; Test `tests/test_overview.py`
 
-**Interfaces:** `not-run.tsv` gets the columns `name url language newest changed gives why detail looked`; `overview.not_run` refuses another `why` than the six, an empty `detail`, and an entry of `wiki-list.tsv` whose `ours` is neither a parser that was run nor a line here.
+**Interfaces:** `overview.tier_of(cells: dict[str, Cell], kind: str) -> Tier` with `Tier.MAIN` or `Tier.NARROWER`, by Decision 2; it takes the place of `is_low` and `WIDEST`.
 
-- [ ] Tests that fail: each refusal above; the table has every parser once; the order of those that were run is the one of now; "At a glance" has ten
-- [ ] The table for all, with the cells and colours of the tables that are there
-- [ ] Compare by a script: no cell and no word of the parsers of now has changed
+- [ ] Tests that fail: "some" of Templates with "most" of Output is main; "few" of Templates is not, whatever its Output; a share just below two thirds; a parser that is main in one table only is not repeated among the narrower ones; the rule sees no names
+- [ ] The table of the narrower ones; a script shows that no cell has changed, only its place
 - [ ] Commit
 
-### Task 3: A look at the 57
+### Task 3: The archive
 
-- [ ] Each is opened: its source, its newest release, its last change, what it gives by its public interface. Notes, with addresses, go to the folder of the work
-- [ ] Group E: the web archive, the archives of its host, a search by name; then `not-found`, or the group that it belongs to
-- [ ] Group D: Decision 7
-- [ ] All lines of `not-run.tsv`; `not-yet` for A, B and C; the groups of this plan corrected where the look showed otherwise
-- [ ] `make.py`, `make.py --check`, the Python tests, `DocumentsSpec`, private strings; an independent review of the reasons; pull request
+**Files:** Create `parser-features/archive.tsv` (in place of `not-run.tsv`), `docs/parser-archive.md` (written by `make.py`); Test `tests/test_overview.py`, `tests/test_make.py`
 
-## Pull requests 2 to 4: the runs
+**Interfaces:** columns `name url language changed gives reason facts looked`, where `reason` is one of Decision 3 or `candidate`.
 
-### Task 4: Group A, those that make a page or its text
+- [ ] Tests that fail: another reason, no facts, `unmaintained` with a date of less than three years before `looked`, an entry of `wiki-list.tsv` that is nowhere
+- [ ] A look at each of the 57, short and by its source: does it have templates with functions, does it write back, what does it read; for group E also the web archives and a search by name
+- [ ] All lines. **The list of candidates goes to the owner before any is run**
+- [ ] `make.py --check`, the Python tests, `DocumentsSpec`, private strings; an independent review of the reasons; pull request
 
-- [ ] For each: an adapter for what it gives (`expanded`, `html`, or `plain`), the official tests of ParserFunctions where it puts templates in, and a program for reading, changing, tables and lists as far as it offers these
+## Pull request 2: the candidates run
+
+### Task 4: Candidates
+
+By the wiki's words and the dates these may be candidates; Task 3 decides: wtf_wikipedia, Pandoc, WikiExtractor, WikiCloth, wikiparser-java, XWiki Rendering, MwParserFromScratch, ParseWiki, and of the old ones Kiwi.
+
+- [ ] For each: an adapter for what it gives, the official tests of ParserFunctions where it puts templates in, and a program for reading, changing, tables and lists as far as it offers these
 - [ ] Ten wrong answers of each read by hand, to tell its faults from ours
-- [ ] Its row; its line leaves `not-run.tsv`; checks; an independent review; pull request
-
-### Task 5: Group B, those that read a page
-
-- [ ] The same, with the 223 texts of the trees for those with a tree; pull request
-
-### Task 6: Group C, small and old
-
-- [ ] In the order of the languages, so that one image serves several: JavaScript, PHP, Ruby, C and C++, Java, Lua
-- [ ] The same steps, within the time of Decision 6; pull request
+- [ ] Its tier follows from the results; its line leaves the archive's file; checks; an independent review; pull request (two, when there are more than six)
 
 ## Not in this plan
 
-- Parsers that are on no list: they are added when somebody finds them, by the same rules.
+- Running a parser only to fill the archive. Parsers that are on no list are added when somebody finds them, by the same rules.
 - Real pages for the new ones: the trial over nine wikis asks only the parsers of the first table, and is decided there.
 - Changing the wiki's page. Our table could be offered there by the owner once it has a place of its own.
