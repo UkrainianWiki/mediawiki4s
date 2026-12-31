@@ -84,6 +84,30 @@ public final class Wiki {
   }
 
   /**
+   * Reads the text of a page as the page is viewed. Every text can be read: what MediaWiki would
+   * show as text is text here.
+   *
+   * @param wikitext the text of a page
+   * @return the page
+   */
+  public Page parse(String wikitext) {
+    return new Page(Wikitext.parse(requireNonNull(wikitext, "wikitext"), syntax));
+  }
+
+  /**
+   * Reads the text of a page as the pages get it that call it as a template, before its parameters
+   * are filled in: without what stands in {@code <noinclude>}, with what stands in {@code
+   * <includeonly>}, and, when it has {@code <onlyinclude>} and {@code </onlyinclude>}, only with what
+   * stands between those. It is for reading: a change is made on the page of {@link #parse(String)}.
+   *
+   * @param wikitext the text of a template's page
+   * @return the page
+   */
+  public Page parseTranscluded(String wikitext) {
+    return new Page(Wikitext.parseTranscluded(requireNonNull(wikitext, "wikitext"), syntax));
+  }
+
+  /**
    * The page that {@code wikitext} redirects to, one of another wiki with its prefix. MediaWiki
    * takes the text of a page for that of the page it redirects to when it is called as a template.
    *

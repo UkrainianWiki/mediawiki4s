@@ -1,0 +1,177 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.java;
+
+import static java.util.Objects.requireNonNull;
+
+import java.util.List;
+import java.util.Spliterator;
+import java.util.Spliterators;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import org.jspecify.annotations.Nullable;
+import scala.jdk.javaapi.CollectionConverters;
+import scala.jdk.javaapi.OptionConverters;
+import ua.org.wikimedia.mediawiki4s.wikitext.Document;
+
+/**
+ * The text of a page, read as MediaWiki reads it; {@link Wiki#parse(String)} and {@link
+ * Wiki#parseTranscluded(String)} make one. Two are equal only when they are the same one: a text
+ * that is parsed again is another page.
+ *
+ * <p>The text is read when it is first asked for, and lists are made when they are first asked for;
+ * both are kept as long as the page, and take several times the memory of its text. A program that
+ * reads many pages keeps the values and not the pages.
+ *
+ * <p>Templates are found and not expanded. Tables ({@code {| … |}}), lists, tags of HTML, links to
+ * the web, bold and italic are text here.
+ */
+public final class Page {
+
+  private static final int TRAITS =
+      Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.IMMUTABLE;
+
+  private final Document document;
+  private @Nullable List<Node> nodes;
+  private @Nullable List<Template> templates;
+  private @Nullable List<Node.Link> links;
+  private @Nullable List<Category> categories;
+
+  Page(Document document) {
+    this.document = document;
+  }
+
+  /**
+   * The text that was parsed.
+   *
+   * @return the whole text
+   */
+  public String source() {
+    return document.source();
+  }
+
+  /**
+   * The source at one place.
+   *
+   * @param span a place in this page, such as that of a node
+   * @return the text there
+   * @throws IndexOutOfBoundsException when the page has no such place
+   */
+  public String text(Span span) {
+    requireNonNull(span, "span");
+    return document.text(
+        new ua.org.wikimedia.mediawiki4s.wikitext.Span(span.start(), span.end()));
+  }
+
+  /**
+   * What the page is made of, one after another without a gap.
+   *
+   * @return the nodes that are in no other
+   */
+  public List<Node> nodes() {
+    List<Node> made = nodes;
+    if (made == null) {
+      made = Pieces.nodes(document, document.nodes());
+      nodes = made;
+    }
+    return made;
+  }
+
+  /**
+   * Every node at any depth, in the order of the text, a node before those that it holds. They are
+   * found as the stream goes on, and no depth takes stack.
+   *
+   * @return a new stream
+   */
+  public Stream<Node> all() {
+    return StreamSupport.stream(
+            Spliterators.spliteratorUnknownSize(CollectionConverters.asJava(document.all()), TRAITS),
+            false)
+        .map(node -> Pieces.node(document, node));
+  }
+
+  /**
+   * Every call of <code>{{…}}</code> at any depth, in the order of the text: of templates, of parser
+   * functions and variables, and those whose name no page can have.
+   *
+   * @return the calls
+   */
+  public List<Template> templates() {
+    List<Template> made = templates;
+    if (made == null) {
+      made = Scala.list(document.templates(), call -> new Template(document, call));
+      templates = made;
+    }
+    return made;
+  }
+
+  /**
+   * The calls of one template at any depth, in the order of the text. Names are compared as the wiki
+   * compares them: with the namespace's name or without it, {@code _} as a blank, the first letter
+   * by the namespace's rule. Calls through a redirect to the template are not among them: ask once
+   * more for each redirect's name.
+   *
+   * @param name the template, such as {@code Example} or {@code Template:Example}
+   * @return its calls; none for a name that is no page of this wiki
+   */
+  public List<Template> templates(String name) {
+    return Scala.list(
+        document.templates(requireNonNull(name, "name")), call -> new Template(document, call));
+  }
+
+  /**
+   * Every link at any depth, in the order of the text, a file before the links in its caption.
+   *
+   * @return the links
+   */
+  public List<Node.Link> links() {
+    List<Node.Link> made = links;
+    if (made == null) {
+      made = Scala.list(document.links(), link -> new Node.Link(document, link));
+      links = made;
+    }
+    return made;
+  }
+
+  /**
+   * What a link leads to, as MediaWiki reads it: without comments, and with its characters that are
+   * written as codes decoded. Blanks, a {@code :} at its beginning and a part after {@code #} stay,
+   * and so does a call in it, as it is written.
+   *
+   * @param link a link of this page
+   * @return its target; {@link Wiki#title(String)} gives the title that it names
+   * @throws IllegalArgumentException for a link of another page, also of one with the same text
+   */
+  public String target(Node.Link link) {
+    if (requireNonNull(link, "link").document != document) {
+      throw new IllegalArgumentException(
+          "a link is of another page: a text that is parsed again is another one");
+    }
+    return document.target(link.node);
+  }
+
+  /**
+   * The links that put the page in a category, at any depth and in the order of the text; a category
+   * that is named twice is given twice. A link to a category's page, {@code [[:Category:Example]]},
+   * is none of them.
+   *
+   * <p>These are the ones that the page's own text has: a template that it calls may add others, and
+   * one in a parameter counts only if the template shows it. Left out is a link with a call or a
+   * parameter in its name.
+   *
+   * @return the categories
+   */
+  public List<Category> categories() {
+    List<Category> made = categories;
+    if (made == null) {
+      made =
+          Scala.list(
+              document.categories(),
+              it ->
+                  new Category(
+                      it.name(),
+                      OptionConverters.toJava(it.sortKey()),
+                      new Node.Link(document, it.node())));
+      categories = made;
+    }
+    return made;
+  }
+}
