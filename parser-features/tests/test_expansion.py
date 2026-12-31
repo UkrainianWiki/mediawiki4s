@@ -93,6 +93,12 @@ class Cells(unittest.TestCase):
         self.assertEqual(found(empty, [SAME] * 3)["without_controls"], "only 0 or nothing")
         self.assertEqual(found(empty, [SAME, SAME, OTHER])["without_controls"], "no")
 
+    def test_the_right_cases_are_counted_without_controls(self):
+        parser = {"cells": {"a/1": SAME, "a/2": ("other", ""), "a/3": SAME, "a/4": ("other", "")}}
+        some = [{"id": f"a/{n}", "text": "{{lc:A}}", "expected": "a", "control": n == 4}
+                for n in range(1, 5)]
+        self.assertEqual(expansion.counted("lc", some, parser), [2, 3])
+
     def test_controls_alone_say_nothing(self):
         self.assertEqual(shown(cases(control=True), [SAME] * 3), "not measured")
 
@@ -131,6 +137,19 @@ class Telling(unittest.TestCase):
 
     def test_a_control_tells_nothing(self):
         self.assertFalse(expansion.is_telling(case("a/a-1", control=True)))
+
+    def test_a_broken_call_that_stays_beside_an_empty_answer_is_not_firm(self):
+        broken = {**case("names/call-lc-0", expected="|{{X:[[}}"), "text": "{{X:}}|{{X:[[}}"}
+        self.assertTrue(expansion.is_telling(broken))
+        self.assertTrue(expansion.is_empty_or_left(broken))
+        self.assertTrue(expansion.is_empty_or_left(
+            {**broken, "text": "а{{X:{{y}}}}", "expected": "а{{X:{{y}}}}"}))
+        self.assertFalse(expansion.is_empty_or_left({**broken, "expected": "а|{{X:[[}}"}))
+        self.assertFalse(expansion.is_empty_or_left({**broken, "expected": "|{{Y:[[}}"}))
+        some = [broken, *(case(f"names/call-lc-{n}") for n in (1, 2))]
+        for states, wanted in (([SAME, OTHER, OTHER], (1, 0)), ([SAME, SAME, OTHER], (2, 1))):
+            cell = found(some, states)
+            self.assertEqual((cell["telling"], cell["firm"]), wanted)
 
     def test_a_cell_whose_right_answers_all_tell_nothing_is_marked(self):
         some = [*cases(number=1), *(case(f"names/call-lc-{n}", expected="0") for n in (2, 3))]

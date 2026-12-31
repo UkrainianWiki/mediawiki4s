@@ -27,11 +27,20 @@ impl WikiData for Pages {
         Ok(Some(self.texts.contains_key(title)))
     }
 
+    /// The file of the probes, or one of the case, which is told as its page `Media:…`.
     fn file_info(&self, title: &str) -> Result<Option<FileInfo>, LookupError> {
-        Ok((title == EXAMPLE).then(|| FileInfo {
-            url: "https://upload.example.org/local/7/70/Example.png".into(),
-            width: Some(400),
-            height: Some(300),
+        if title == EXAMPLE {
+            return Ok(Some(FileInfo {
+                url: "https://upload.example.org/local/7/70/Example.png".into(),
+                width: Some(400),
+                height: Some(300),
+            }));
+        }
+        let name = title.strip_prefix("File:").unwrap_or(title).replace(' ', "_");
+        Ok(self.texts.contains_key(&format!("Media:{name}")).then(|| FileInfo {
+            url: format!("https://upload.example.org/local/{name}"),
+            width: None,
+            height: None,
         }))
     }
 }
