@@ -109,14 +109,13 @@ def is_same_cell(given, wanted, sources):
 
 
 BRACES = re.compile(r"\{\{|\}\}")
-# The blanks beside a mark of a call: its braces, `|` and `=`.
-BESIDE = re.compile(r"\s*(\{\{|\}\}|[|=])\s*")
+# In what a `|` and a `=` are no marks of the call that it stands in.
+WHOLE = re.compile(r"<!--.*?-->|<nowiki>.*?</nowiki>|\[\[[^\[\]]*\]\]", re.DOTALL)
 BLANKS = re.compile(r"\s+")
 
 
-def squeezed(text):
-    """A text without the blanks beside the marks of its calls. Outside of a call, one that is
-    closed, some blanks are as good as others: "stays" is what measures them."""
+def outermost(text):
+    """Where the calls stand that are closed and are in no other."""
     calls, open_ = [], []
     for mark in BRACES.finditer(text):
         if mark[0] == "{{":
@@ -124,11 +123,40 @@ def squeezed(text):
         elif open_:
             start = open_.pop()
             calls = [one for one in calls if one[0] < start] + [(start, mark.end())]
+    return calls
+
+
+def with_calls(text, beside):
+    """A text with its calls trimmed, and what stands outside of them as `beside` makes it."""
     found, at = [], 0
-    for start, end in calls:
-        found += [BLANKS.sub(" ", text[at:start]).strip(), BESIDE.sub(r"\1", text[start:end])]
+    for start, end in outermost(text):
+        found += [beside(text[at:start]), trimmed(text[start:end])]
         at = end
-    return "".join([*found, BLANKS.sub(" ", text[at:]).strip()])
+    return "".join([*found, beside(text[at:])])
+
+
+def trimmed(call):
+    """A call without the blanks around its name and around the names and values of its arguments.
+    Those within a value are the value's."""
+    inside = call[2:-2]
+    hidden = inside
+    for start, end in [*outermost(inside), *(one.span() for one in WHOLE.finditer(inside))]:
+        hidden = hidden[:start] + "x" * (end - start) + hidden[end:]
+    parts, at = [], 0
+    for part in hidden.split("|"):
+        written = inside[at:at + len(part)]
+        # What the call is called has no name of its own.
+        value = part.find("=") + 1 if parts else 0
+        name, equals = (written[:value - 1].strip(), "=") if value else ("", "")
+        parts.append(name + equals + with_calls(written[value:].strip(), str))
+        at += len(part) + 1
+    return "{{" + "|".join(parts) + "}}"
+
+
+def squeezed(text):
+    """A text as a change is judged: with its calls trimmed. Outside of a call some blanks are as
+    good as others: "stays" is what measures them."""
+    return with_calls(text, lambda other: BLANKS.sub(" ", other).strip())
 
 
 def is_right(case, given):
@@ -284,6 +312,8 @@ class Page(html.parser.HTMLParser):
         return [[kind, level, words(text)] for kind, level, text in self.items if words(text)]
 
 
+# What MediaWiki in Ukrainian tells behind the title of a page that is not there.
+MISSING = " (такої сторінки не існує)"
 SHOWS, ENDS, ABSENT = "⟦", "⟧", "НЕМА"
 
 
@@ -335,9 +365,9 @@ def check(some, answers):
         if row == "tree":
             page, kinds = Page(answer["html"]), set(case["kinds"])
             count = collections.Counter(kind for kind, _, _ in expect)
-            targets = [name for kind, name, _ in expect if kind == "link"]
+            targets = {name for kind, name, _ in expect if kind == "link"}
             is_so = flat(of_trees(answer), kinds & OF_TREE) == of_kinds(expect, kinds & OF_TREE) \
-                and all(any(title.startswith(name) for title in page.targets) for name in targets) \
+                and targets <= {title.removesuffix(MISSING) for title in page.targets} \
                 and ("bold" not in kinds or page.bold == count["bold"]) \
                 and ("table" not in kinds or len(page.tables) == count["table"])
         elif row in ("tables", "lists"):

@@ -21,6 +21,7 @@ final class OurRuns(wiki: Answers):
       line("row").str match
         case "tree"             => answer("tree") = elements(page, page.nodes)
         case "tables"           => answer("tables") = tables(expanded(line))
+        case "lists"            => answer("lists") = lists(expanded(line))
         case "read"             => answer("value") = read(callOf(page, line), line("name").str)
         case "change" | "stays" => answer("text") = edited(page, line)
         case row                => answer("cannot") = row
@@ -56,6 +57,19 @@ final class OurRuns(wiki: Answers):
     def of(table: Table): ujson.Value =
       ujson.Arr.from(table.rows.map(row => ujson.Arr.from(row.cells.map(_.words))))
     ujson.Arr.from(page.tables.map(of))
+
+  /** The items in the order of the page, each before those of the lists under it. */
+  private def lists(page: Document): ujson.Value =
+    def of(list: WikiList, level: Int): Vector[ujson.Value] =
+      list.items.flatMap: item =>
+        ujson.Arr(tagOf(list.kind, item), level, item.words) +:
+          item.lists.flatMap(of(_, level + 1))
+    ujson.Arr.from(page.lists.flatMap(of(_, 1)))
+
+  private def tagOf(kind: ListKind, item: ListItem): String = kind match
+    case ListKind.Bullets     => "ul"
+    case ListKind.Numbers     => "ol"
+    case ListKind.Definitions => if item.isTerm then "dt" else "dd"
 
   private def elements(page: Document, nodes: Vector[Node]): ujson.Arr =
     ujson.Arr.from(nodes.flatMap(element(page, _)))

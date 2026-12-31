@@ -78,12 +78,6 @@
         "Scribunto's libraries"
       ],
       "note": "272 of the 588 tests that it does not pass are of `mw.uri`, one library that has 30 % of Scribunto's tests: its `mw.uri.new` gives nothing back, and does not end for an address with a `?` (107 tests ran past our 10 seconds, alone too). 30 others ask for the text of an error, and all that it has otherwise there is how it writes the place of the error"
-    },
-    {
-      "rows": [
-        "read a value of a template call"
-      ],
-      "note": "it gives the values of each call to a function of the program, with the calls in them expanded"
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 from wikitextprocessor import NodeKind, WikiNode, Wtp
 
-from protocol import NotFound, first, serve
+from protocol import NotFound, serve
 
 KINDS = {"*": "ul", "#": "ol", ";": "dt", ":": "dd"}
 LEVELS = {NodeKind.LEVEL1: 1, NodeKind.LEVEL2: 2, NodeKind.LEVEL3: 3, NodeKind.LEVEL4: 4,
@@ -35,17 +35,34 @@ def call_of(root, name):
     raise NotFound("the parser found no such call")
 
 
-def read(case):
-    """Whoever expands a page is given the name and the values of each call."""
-    found = []
+def split(argument):
+    """The name of an argument as it is written, None for one without, and its value. The `=` is one
+    of its texts: that of a call in it is in a node."""
+    for place, part in enumerate(argument):
+        if isinstance(part, str) and "=" in part:
+            before, _, behind = part.partition("=")
+            return wtp.node_to_wikitext([*argument[:place], before]), \
+                wtp.node_to_wikitext([behind, *argument[place + 1:]])
+    return None, wtp.node_to_wikitext(argument)
 
-    def given(name, values):
-        if name[:1].upper() + name[1:] == case["call"]:
-            found.append(dict(values))
-    wtp.start_page(case["title"])
-    wtp.expand(case["text"], template_fn=given)
-    name = int(case["name"]) if case["name"].isdigit() else case["name"]
-    return first(found).get(name)
+
+def place_of(call, name):
+    """Where the last argument of a name stands, None for nowhere."""
+    count, found = 0, None
+    for place, argument in enumerate(call.largs[1:], 1):
+        own, _ = split(argument)
+        count += own is None
+        if (str(count) if own is None else own.strip()) == name:
+            found = place
+    return found
+
+
+def read(case):
+    """By the arguments of a call in the tree: `template_parameters` leaves out an empty value and
+    has the first of two with one name, and `template_fn` gets values with their calls expanded."""
+    call = call_of(parsed(case), case["call"])
+    place = place_of(call, case["name"])
+    return None if place is None else split(call.largs[place])[1]
 
 
 def changed(case):
@@ -55,28 +72,17 @@ def changed(case):
              for name, value in case.get("set", {}).items()}
     root = parsed(case)
     call = call_of(root, case["call"])
-
-    def place_of(name):
-        count, found = 0, None
-        for place, argument in enumerate(call.largs[1:], 1):
-            text = wtp.node_to_wikitext(argument)
-            own, equals, _ = text.partition("=")
-            count += not equals
-            if (own.strip() if equals else str(count)) == name:
-                found = place
-        return found
     for name, value in case.get("set", {}).items():
-        place = place_of(name)
+        place = place_of(call, name)
         if place is None:
             call.largs.append([f"{name}=", *nodes[name]])
         else:
-            old = wtp.node_to_wikitext(call.largs[place])
-            own, equals, was = old.partition("=") if "=" in old else ("", "", old)
+            own, was = split(call.largs[place])
             before = was[:len(was) - len(was.lstrip())]
             behind = was[len(was.rstrip()):] if was.strip() else ""
-            call.largs[place] = [own + equals + before, *nodes[name], behind]
+            call.largs[place] = ["" if own is None else f"{own}=", before, *nodes[name], behind]
     for name in case.get("remove", []):
-        place = place_of(name)
+        place = place_of(call, name)
         if place is not None:
             del call.largs[place]
     return wtp.node_to_wikitext(root)

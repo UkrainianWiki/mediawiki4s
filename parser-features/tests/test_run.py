@@ -26,6 +26,12 @@ site = json.loads(sys.stdin.readline())["site"]
 """
 
 
+def repository(name):
+    """A new folder as one of git, which is asked for the files of an adapter."""
+    subprocess.run(["git", "init", "--quiet", name], check=True)
+    return pathlib.Path(name)
+
+
 def case(number, text="{{uc:b}}", expected="B", **more):
     return {"id": f"a-{number}", "kind": "call", "name": "uc", "title": "Zz", "text": text,
             "pages": {}, "expected": expected, "control": False, **more}
@@ -421,7 +427,7 @@ class Results(unittest.TestCase):
     def test_the_head_tells_of_the_wiki_and_of_the_adapter(self):
         sets = {"a": run.Cases({"query": {}, "time": "1"}, [], [])}
         with tempfile.TemporaryDirectory() as name:
-            folder = pathlib.Path(name)
+            folder = repository(name)
             about = {"version": "1", "told": ["a"], "notes": [], "about": "x"}
 
             def head(sets=sets, adapter="a", **more):
@@ -438,7 +444,7 @@ class Results(unittest.TestCase):
 
     def test_two_adapters_of_one_version_have_two_images(self):
         with tempfile.TemporaryDirectory() as made:
-            folder = pathlib.Path(made) / "parser-a"
+            folder = repository(made) / "parser-a"
             folder.mkdir()
 
             def image(adapter):
@@ -647,7 +653,7 @@ class Variants(unittest.TestCase):
 
     def test_a_variant_has_a_head_and_files_of_its_own(self):
         with tempfile.TemporaryDirectory() as name:
-            folder = pathlib.Path(name)
+            folder = repository(name)
 
             def heads(about):
                 (folder / "parser.json").write_text(json.dumps(about))
@@ -685,7 +691,8 @@ class TreesOnly(unittest.TestCase):
 class Programs(unittest.TestCase):
     def test_a_program_goes_by_what_installs_the_parser_and_not_by_the_adapter(self):
         with tempfile.TemporaryDirectory() as folder:
-            parsers, programs = (pathlib.Path(folder) / name for name in ("parsers", "programs"))
+            parsers, programs = (repository(folder) / name for name in ("parsers", "programs"))
+            (pathlib.Path(folder) / ".gitignore").write_text("target/\n", encoding="utf-8")
             for file, text in ((parsers / "a/parser.json", '{"version": "1"}'),
                                (parsers / "a/Dockerfile", "b"), (parsers / "a/a.lock", "b"),
                                (parsers / "a/adapter.py", "b"),
@@ -704,6 +711,11 @@ class Programs(unittest.TestCase):
                     before = run.program_of("a")
                     file.write_text("c", encoding="utf-8")
                     self.assertEqual(run.program_of("a") != before, moves, file)
+                before = run.program_of("a")
+                for folder_ in (programs / "a", parsers / "a"):
+                    (folder_ / "target").mkdir()
+                    (folder_ / "target/built").write_bytes(b"\xff\xfe")
+                self.assertEqual(run.program_of("a"), before)
 
 
 if __name__ == "__main__":

@@ -72,6 +72,17 @@ class Judging(unittest.TestCase):
                            ("{{ А | б\n\n{{ В | г }}", "{{ А | б{{В|г}}")):
             self.assertEqual(runs.squeezed(text), less)
 
+    def test_the_blanks_within_a_value_are_the_values(self):
+        for text, less in (
+                ("{{А | б = [[В | г]] {{ Ґ |д }} є }}", "{{А|б=[[В | г]] {{Ґ|д}} є}}"),
+                ("{{А| б = в = г  ґ |{{Д| е = є}}= ж}}", "{{А|б=в = г  ґ|{{Д| е = є}}=ж}}"),
+                ("{{А|<nowiki>б | в</nowiki> | <!-- г = ґ --> д}}",
+                 "{{А|<nowiki>б | в</nowiki>|<!-- г = ґ --> д}}")):
+            self.assertEqual(runs.squeezed(text), less)
+        one = case("change", ["{{А|б=[[В|г]] {{Ґ|д}}}}"])
+        self.assertTrue(runs.is_right(one, "{{А| б = [[В|г]] {{Ґ|д}} }}"))
+        self.assertFalse(runs.is_right(one, "{{А|б=[[В|г]]{{Ґ|д}}}}"))
+
     def test_the_state_of_an_answer(self):
         one = case("read", ["5"])
         for answer, state in (
@@ -140,6 +151,15 @@ class Probes(unittest.TestCase):
             some = [changed if at == place else one for at, one in enumerate(self.cases)]
             with self.assertRaisesRegex(Refused, "MediaWiki has another answer"):
                 runs.check(some, answers)
+
+    def test_a_link_to_a_page_whose_name_only_begins_so_is_refused(self):
+        place = next(at for at, one in enumerate(self.cases) if one["id"] == "run/tree-13")
+        changed = {**self.cases[place], "expect": [
+            [kind, name[:1] if kind == "link" else name, parent]
+            for kind, name, parent in self.cases[place]["expect"]]}
+        answers = [{**self.answers[place], "case": runs.digest(changed)}]
+        with self.assertRaisesRegex(Refused, "MediaWiki has another answer"):
+            runs.check([changed], answers)
 
     def test_an_answer_to_another_probe_is_refused(self):
         some = [{**self.cases[0], "text": "інша"}, *self.cases[1:]]

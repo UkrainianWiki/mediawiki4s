@@ -69,16 +69,16 @@
 {"id":"run/tables-11","tables":[[["а"]],[["б"]]]}
 {"id":"run/tables-12","tables":[]}
 {"id":"run/tables-13","tables":[[["Київ","1,5","−2"],["Львів","а","3"]]]}
-{"id":"run/lists-1","cannot":"lists"}
-{"id":"run/lists-2","cannot":"lists"}
-{"id":"run/lists-3","cannot":"lists"}
-{"id":"run/lists-4","cannot":"lists"}
-{"id":"run/lists-5","cannot":"lists"}
-{"id":"run/lists-6","cannot":"lists"}
-{"id":"run/lists-7","cannot":"lists"}
-{"id":"run/lists-8","cannot":"lists"}
-{"id":"run/lists-9","cannot":"lists"}
-{"id":"run/lists-10","cannot":"lists"}
-{"id":"run/lists-11","cannot":"lists"}
-{"id":"run/lists-12","cannot":"lists"}
-{"id":"run/lists-13","cannot":"lists"}
+{"id":"run/lists-1","lists":[["ul",1,"а"],["ul",1,"б"],["ul",1,"в"]]}
+{"id":"run/lists-2","lists":[["ul",1,"а"],["ul",2,"б"],["ul",2,"в"],["ul",1,"г"]]}
+{"id":"run/lists-3","lists":[["ol",1,"а"],["ul",2,"б"],["ul",2,"в"],["ol",1,"г"],["ol",2,"ґ"]]}
+{"id":"run/lists-4","lists":[["dt",1,"Термін"],["dd",1,"пояснення"],["dt",1,"Другий"],["dd",1,"його пояснення"],["dd",1,"ще одне"]]}
+{"id":"run/lists-5","lists":[["dd",1,"Так."],["dd",2,"Ні."],["dd",3,""],["ul",4,"Може."]]}
+{"id":"run/lists-6","lists":[["ul",1,"столиця"],["ul",1,"Львів і 😀"],["ul",1,"прапор місто"]]}
+{"id":"run/lists-7","lists":[["ul",1,"а"],["ul",1,"б"],["ul",1,"в"]]}
+{"id":"run/lists-8","lists":[["ul",1,"так"]]}
+{"id":"run/lists-9","lists":[["ul",1,"а"],["ul",1,"б"],["ul",1,"в"],["ol",1,"г"]]}
+{"id":"run/lists-10","lists":[["ul",1,"а"],["ul",1,"б"]]}
+{"id":"run/lists-11","lists":[]}
+{"id":"run/lists-12","lists":[["ul",1,"а"],["ul",2,""],["ul",3,"б"],["ul",1,"в"]]}
+{"id":"run/lists-13","lists":[["ul",1,"а"],["dd",1,"б"],["ul",1,"в"]]}

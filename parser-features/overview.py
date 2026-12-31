@@ -485,8 +485,8 @@ def runs_section(cases, wanted, parsers):
         "character does. Tables and lists are those of the page with its templates put in, for "
         "whoever can expand them. \"–\": the parser has nothing to call for it.",
         "**Who keeps the blanks around a value** that is changed: mwparserfromhell, "
-        "wikitextparser, Parsoid and mediawiki4s do by themselves. In the trees of Classic, "
-        "wikiparser-node, Sweble, wikitextprocessor and XOWA they are part of the value, and our "
+        "wikitextparser (and wikitexthtml by it), Parsoid and mediawiki4s do by themselves. In "
+        "the trees of Classic, wikiparser-node, Sweble, wikitextprocessor and XOWA they are part of the value, and our "
         "program puts them around the new one, as who uses these parsers would have to.",
         table(["Asked for", *(parser["name"] for parser in asked)], [
             [wanted[row], *(share(parser, ids) for parser in asked)]

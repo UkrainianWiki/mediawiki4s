@@ -478,13 +478,21 @@ def version_of(about, variant):
     return about["version"] + (f"{VARIANT}{variant['key']}" if variant else "")
 
 
+def sources(folder):
+    """The files of a folder and below that git has or would take: not what a build leaves there."""
+    listed = subprocess.run(
+        ["git", "-C", folder, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        check=True, capture_output=True, text=True).stdout
+    paths = {folder / name for name in listed.split("\0") if name}
+    return sorted(path for path in paths if path.is_file())
+
+
 def adapter_of(folder, key=None):
     """The hash of an adapter, without what parser.json only tells the reader, and with what is set
     for the variant `key`."""
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
     files = [(str(path.relative_to(folder)), path.read_text(encoding="utf-8"))
-             for path in sorted(folder.rglob("*"))
-             if path.is_file() and path.name != "parser.json" and "__pycache__" not in path.parts]
+             for path in sources(folder) if path.name != "parser.json"]
     variant = variant_of(about, key)
     return hashed([about["version"], about.get("host"), files,
                    *([variant["environment"]] if variant else [])])
@@ -766,12 +774,11 @@ def program_of(name):
     folder = runs.PROGRAMS / name
     built_by = (folder / "Dockerfile").read_text(encoding="utf-8")
     files = [(str(path.relative_to(runs.PROGRAMS)), path.read_text(encoding="utf-8"))
-             for path in sorted([*folder.rglob("*"), *runs.PROGRAMS.glob("*")])
-             if path.is_file() and "__pycache__" not in path.parts
-             and (folder in path.parents or path.name in built_by)]
+             for path in sources(runs.PROGRAMS)
+             if folder in path.parents or path.parent == runs.PROGRAMS and path.name in built_by]
     installed = [(path.name, path.read_text(encoding="utf-8"))
-                 for path in sorted((PARSERS / name).glob("*"))
-                 if path.is_file() and path.name != "parser.json"
+                 for path in (sources(PARSERS / name) if (PARSERS / name).is_dir() else [])
+                 if path.parent == PARSERS / name and path.name != "parser.json"
                  and not path.name.lower().startswith("adapter")]
     return hashed([about_of(name)["version"], installed, files])
 

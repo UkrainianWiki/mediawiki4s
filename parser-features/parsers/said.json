@@ -172,12 +172,6 @@
         "row": "an API like MediaWiki's",
         "answer": "yes",
         "url": "../wikitext/api/README.md#answering-as-the-api"
-      },
-      {
-        "row": "items of lists",
-        "answer": "no",
-        "url": "../wikitext/core/README.md#reading-wikitext",
-        "note": "lists are still text in its tree"
       }
     ],
     "remarks": [
@@ -197,7 +191,14 @@
         "rows": [
           "tree"
         ],
-        "note": "bold text and tables are no elements of its tree; tables have a function of their own"
+        "note": "bold text and tables are no elements of its tree; tables and lists have functions of their own"
+      },
+      {
+        "rows": [
+          "rows and cells of tables",
+          "items of lists"
+        ],
+        "note": "those written in HTML (`<table>`, `<ul>`) are not found"
       }
     ]
   }

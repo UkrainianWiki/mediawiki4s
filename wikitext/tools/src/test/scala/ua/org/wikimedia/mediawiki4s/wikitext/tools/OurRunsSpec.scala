@@ -41,6 +41,22 @@ class OurRunsSpec extends AnyFlatSpec with Matchers:
       ujson.Arr(ujson.Arr(ujson.Arr("b")), ujson.Arr(ujson.Arr("c")))
   }
 
+  "That of lists" should "have the items of all levels, those that a template makes too" in {
+    asked(
+      "lists",
+      "* [[B|b]]\n*# c\n; d : e\n{{Li|f}}",
+      "pages" -> ujson.Obj("Шаблон:Li" -> "* {{{1}}}")
+    )(
+      "lists"
+    ) shouldBe ujson.Arr(
+      ujson.Arr("ul", 1, "b"),
+      ujson.Arr("ol", 2, "c"),
+      ujson.Arr("dt", 1, "d"),
+      ujson.Arr("dd", 1, "e"),
+      ujson.Arr("ul", 1, "f")
+    )
+  }
+
   "A value" should "be read, or null where the call lacks it" in {
     def read(name: String) = asked("read", "{{A|b= 1 }}", "call" -> "A", "name" -> name)("value")
     read("b") shouldBe ujson.Str("1")
@@ -56,6 +72,6 @@ class OurRunsSpec extends AnyFlatSpec with Matchers:
   }
 
   "A row without a call of ours" should "be told, and so should a call that is not there" in {
-    asked("lists", "* a")("cannot") shouldBe ujson.Str("lists")
+    asked("pictures", "a")("cannot") shouldBe ujson.Str("pictures")
     asked("stays", "a", "call" -> "A")("failed").str should include("no call of A")
   }
