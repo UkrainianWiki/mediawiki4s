@@ -102,8 +102,8 @@ final class SiteInfoAnswer {
         Scala.vector(texts("functionhooks")),
         Scala.vector(texts("variables")),
         Scala.vector(texts("protocols")),
-        Scala.vector(
-            query.containsKey("doubleunderscores") ? texts("doubleunderscores") : List.of()),
+        // The switches, such as __NOTOC__, are text here.
+        Scala.vector(List.of()),
         Scala.map(magicWords));
   }
 

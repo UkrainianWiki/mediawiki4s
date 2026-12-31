@@ -336,6 +336,9 @@ lazy val javaArtifact = Seq(
   ivyConfigurations += CompileOnly,
   Compile / unmanagedClasspath ++=
     update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
+  // A spec that reads the annotations sees none without their classes.
+  Test / unmanagedClasspath ++=
+    update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
   Compile / javacOptions := Seq("--release", "21", "-Xlint:all", "-Werror"),
   Compile / doc / javacOptions := Seq("--release", "21", "-Xdoclint:all", "-Werror", "-quiet"),
   mimaPreviousArtifacts := {

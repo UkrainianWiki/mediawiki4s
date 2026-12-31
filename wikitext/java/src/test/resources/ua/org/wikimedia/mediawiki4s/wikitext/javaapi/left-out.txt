@@ -1,13 +1,13 @@
-Public members of the Scala classes that the face for Java lacks: {class}.{member}/{number of parameters}, a tab, the reason. FacesSpec reads it.
-Document.tables/0	tables come to Java later, with lists and named fields
-Document.markupUsed/1	it is for our own counts of what wikis use
-Document.syntax/0	the caller has the Wiki that gave the page
-TemplateCall.as/0	named fields come to Java later, with tables
-TemplateCall.as/1	named fields come to Java later, with tables
-TemplateCall.to/1	named fields come to Java later, with tables
-TemplateCall.to/2	named fields come to Java later, with tables
-TemplateCall.over/3	named fields come to Java later, with tables
-TemplateCall.others/1	named fields come to Java later, with tables
-Edit.changes/0	an edit is opaque here: Page.edited is what it is for
-CategoryLink.node/0	it is Category.link
-Span.in/1	Page.text gives the text of a span, and only of its own page
+Public members of the Scala classes that the face for Java lacks: {class}.{member}({types of its parameters}), a tab, the reason. FacesSpec reads it.
+Document.tables()	tables come to Java later, with lists and named fields
+Document.markupUsed(Set)	it is for our own counts of what wikis use
+Document.syntax()	the caller has the Wiki that gave the page
+TemplateCall.as()	named fields come to Java later, with tables
+TemplateCall.as(FieldNames)	named fields come to Java later, with tables
+TemplateCall.to(ProductOf)	named fields come to Java later, with tables
+TemplateCall.to(FieldNames,ProductOf)	named fields come to Java later, with tables
+TemplateCall.over(A,FieldNames,ProductOf)	named fields come to Java later, with tables
+TemplateCall.others(FieldNames)	named fields come to Java later, with tables
+Edit.changes()	an edit is opaque here: Page.edited is what it is for
+CategoryLink.node()	it is Category.link
+Span.in(String)	Page.text gives the text of a span, and only of its own page

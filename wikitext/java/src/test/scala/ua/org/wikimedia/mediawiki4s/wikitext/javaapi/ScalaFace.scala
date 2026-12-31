@@ -7,8 +7,11 @@ import scala.quoted.*
   */
 object ScalaFace:
 
-  /** A method or a field with its number of parameters, as `set/2`. */
-  final case class Member(name: String, isPublic: Boolean)
+  /** A method or a field with the types of its parameters, as `set(String,String)`. A type is told
+    * without its package and its own parameters.
+    */
+  final case class Member(name: String, parameters: List[String], isPublic: Boolean):
+    def signature: String = parameters.mkString(s"$name(", ",", ")")
 
   /** What is written in the class or object `A` and in the classes and traits of ours that it
     * extends, but not what the compiler adds to them.
@@ -27,9 +30,12 @@ object ScalaFace:
         Vector(Flags.Synthetic, Flags.Artifact, Flags.Private).exists(member.flags.is) ||
           member.isClassConstructor || member.name.contains("$") || member.flags.is(Flags.Module)
     Expr.ofList(written.distinct.map: member =>
-      val parameters = member.paramSymss.filterNot(_.exists(_.isType)).map(_.size).sum
+      val parameters = member.paramSymss
+        .filterNot(_.exists(_.isType))
+        .flatten
+        .map(parameter => Expr(parameter.termRef.widen.typeSymbol.name))
       val isPublic = member.privateWithin.isEmpty && !member.flags.is(Flags.Protected)
-      '{ Member(${ Expr(s"${member.name}/$parameters") }, ${ Expr(isPublic) }) })
+      '{ Member(${ Expr(member.name) }, ${ Expr.ofList(parameters) }, ${ Expr(isPublic) }) })
 
   private def casesOf[A: Type](using Quotes): Expr[List[String]] =
     import quotes.reflect.*

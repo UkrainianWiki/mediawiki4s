@@ -4,10 +4,13 @@ import org.jspecify.annotations.Nullable;
 import ua.org.wikimedia.mediawiki4s.wikitext.Document;
 
 /**
- * Something that stands at one place of one page. Two are equal when they are of the same kind and
- * at the same place of the same page: what they hold follows from that, so no depth takes stack.
+ * A part of a page with its place: a {@link Node}, or a {@link Node.Part} or {@link Node.Argument} of
+ * one. {@link Page#text(Span)} gives its text. Only this library makes new kinds.
+ *
+ * <p>Two are equal when they are of the same kind and at the same place of the same page: what they
+ * hold follows from that, so comparing them takes no stack, however deep a page nests.
  */
-abstract class Piece {
+public abstract class Piece {
 
   final Document document;
   private final Span span;

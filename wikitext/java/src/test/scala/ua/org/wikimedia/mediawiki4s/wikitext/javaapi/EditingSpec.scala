@@ -201,7 +201,7 @@ class EditingSpec extends AnyFlatSpec with Matchers:
       (Wikitext.parse(source, wiki.syntax), Wikitext.parse(source, wiki.syntax))
     val message = refusal(page.edited(again.templates.get(0).set("a", "2")))
     message shouldBe refusal(document.edited(Vector(other.templates.head.set("a", "2"))))
-    message should include("another document")
+    message shouldBe "an edit is of another page: a text that is parsed again is another one"
   }
 
   it should "refuse two edits of one parameter as Scala does" in {
@@ -218,6 +218,31 @@ class EditingSpec extends AnyFlatSpec with Matchers:
     val theirs = Wikitext.parseTranscluded("{{t|a=1}}", wiki.syntax).templates.head
     refusal(call.set("a", "2")) shouldBe refusal(theirs.set("a", "2"))
     refusal(call.remove("a")) shouldBe refusal(theirs.remove("a"))
+  }
+
+  it should "tell why without words of the library's inside" in {
+    val page = wiki.parse("{{t|a|b|c=1}}")
+    val call = page.templates.get(0)
+    val transcluded = wiki.parseTranscluded("{{t|a=1}}").templates.get(0)
+    val messages = Vector(
+      refusal(page.edited(call.remove("1"), call.remove("2"))),
+      refusal(page.edited(call.set("n", "1"), call.set("n", "2"))),
+      refusal(page.edited(wiki.parse("{{t|a=1}}").templates.get(0).remove("a"))),
+      refusal(call.set("c", "a|b")),
+      refusal(transcluded.set("a", "2"))
+    )
+    messages.foreach: message =>
+      message should not include "requirement"
+      message.toLowerCase should not include "document"
+      message should not include "Wikitext"
+  }
+
+  it should "add parameters in the order of the edits" in {
+    val page = wiki.parse("{{t|a=1}}")
+    val call = page.templates.get(0)
+    val (x, y) = (call.set("x", "1"), call.set("y", "2"))
+    page.edited(x, y) shouldBe "{{t|a=1|x=1|y=2}}"
+    page.edited(y, x) shouldBe "{{t|a=1|y=2|x=1}}"
   }
 
   "an empty name" should "be taken as Scala takes it" in

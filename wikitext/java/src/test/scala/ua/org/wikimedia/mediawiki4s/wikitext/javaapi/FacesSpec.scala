@@ -1,12 +1,21 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.javaapi
 
-import java.lang.reflect.{Executable, Member as JavaMember, Modifier}
+import java.lang.reflect.{
+  AnnotatedArrayType,
+  AnnotatedParameterizedType,
+  AnnotatedType,
+  AnnotatedWildcardType,
+  Executable,
+  Member as JavaMember,
+  Modifier
+}
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
 import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
+import org.jspecify.annotations.Nullable
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -43,10 +52,10 @@ class FacesSpec extends AnyFlatSpec with Matchers:
   )
 
   private def withoutLast(member: ScalaFace.Member): ScalaFace.Member =
-    val (name, parameters) = member.name.splitAt(member.name.indexOf('/') + 1)
-    member.copy(name = s"$name${parameters.toInt - 1}")
+    member.parameters.lastOption shouldBe Some("WikiSyntax")
+    member.copy(parameters = member.parameters.dropRight(1))
 
-  /** What Java lacks on purpose, `Document.tables/0`, with the reason. */
+  /** What Java lacks on purpose, `Document.tables()`, with the reason. */
   private lazy val leftOut: Map[String, String] =
     Using
       .resource(getClass.getResourceAsStream("left-out.txt"))(in =>
@@ -57,8 +66,13 @@ class FacesSpec extends AnyFlatSpec with Matchers:
       .collect { case Array(member, reason) => member -> reason }
       .toMap
 
+  /** The types of Java that stand for one of Scala of another name. */
+  private val Same = Map("Collection" -> "Iterable", "int" -> "Int")
+
   private def signature(method: Executable): String =
-    s"${method.getName}/${method.getParameterCount}"
+    method.getParameterTypes
+      .map(it => Same.getOrElse(it.getSimpleName, it.getSimpleName))
+      .mkString(s"${method.getName}(", ",", ")")
 
   private def methods(face: Class[?]): Set[String] = face.getMethods.map(signature).toSet
 
@@ -67,8 +81,8 @@ class FacesSpec extends AnyFlatSpec with Matchers:
       for
         pair <- pairs
         member <- pair.members
-        if member.isPublic && !methods(pair.java)(member.name)
-      yield s"${pair.name}.${member.name}"
+        if member.isPublic && !methods(pair.java)(member.signature)
+      yield s"${pair.name}.${member.signature}"
     withClue("neither in Java nor in left-out.txt: "):
       missing.filterNot(leftOut.contains) shouldBe empty
     withClue("in left-out.txt without need: "):
@@ -118,7 +132,57 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     foreign.distinct shouldBe empty
   }
 
-  it should "be marked as never null, for Kotlin" in {
+  /** Where a program sees the class `it`, itself or as a part of another. */
+  private def isPublic(it: Class[?]): Boolean =
+    Modifier.isPublic(it.getModifiers) && Option(it.getEnclosingClass).forall(isPublic)
+
+  "a class that a program may name" should "extend only such ones" in {
+    val hidden =
+      for
+        face <- shown
+        above <- Option(face.getSuperclass).toVector ++ face.getInterfaces
+        if !isPublic(above)
+      yield s"${face.getName} extends ${above.getName}"
+    hidden shouldBe empty
+  }
+
+  /** Whether `null` may stand somewhere in `it`, as its annotations tell. */
+  private def mayBeNull(it: AnnotatedType): Boolean =
+    val within = it match
+      case it: AnnotatedParameterizedType => it.getAnnotatedActualTypeArguments.toVector
+      case it: AnnotatedArrayType         => Vector(it.getAnnotatedGenericComponentType)
+      case it: AnnotatedWildcardType      =>
+        it.getAnnotatedLowerBounds.toVector ++ it.getAnnotatedUpperBounds
+      case _ => Vector.empty
+    it.isAnnotationPresent(classOf[Nullable]) || within.exists(mayBeNull)
+
+  "a program" should "never be given null" in {
+    // The annotation is seen: only `equals` takes null.
+    val equals = classOf[Template].getMethod("equals", classOf[Object])
+    mayBeNull(equals.getAnnotatedParameterTypes.head) shouldBe true
+    val answers =
+      for
+        face <- shown
+        method <- face.getMethods.toVector ++ face.getDeclaredMethods
+        if isShown(method) && mayBeNull(method.getAnnotatedReturnType)
+      yield s"$method"
+    val taken =
+      for
+        face <- shown
+        method <- face.getMethods.toVector ++ face.getDeclaredConstructors
+        if isShown(method) && method.getAnnotatedParameterTypes.exists(mayBeNull)
+      yield method.getName
+    answers.distinct shouldBe empty
+    taken.distinct shouldBe Vector("equals")
+    shown
+      .flatMap(_.getDeclaredFields)
+      .filter(isShown)
+      .map(_.getAnnotatedType)
+      .filter(mayBeNull) shouldBe
+      empty
+  }
+
+  "every public signature" should "be marked as never null, for Kotlin" in {
     val name = "/ua/org/wikimedia/mediawiki4s/wikitext/javaapi/package-info.class"
     val bytes = Using.resource(classOf[Wiki].getResourceAsStream(name))(_.readAllBytes())
     String(bytes, ISO_8859_1) should include("Lorg/jspecify/annotations/NullMarked;")

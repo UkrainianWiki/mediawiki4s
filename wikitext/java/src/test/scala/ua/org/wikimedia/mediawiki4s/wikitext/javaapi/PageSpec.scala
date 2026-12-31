@@ -55,6 +55,17 @@ class PageSpec extends AnyFlatSpec with Matchers:
     category.sortKey.toScala shouldBe Some("key")
     category.link shouldBe page.links.get(1)
     page.target(category.link) shouldBe "Category:Example files"
+    page.categories shouldBe Wiki.english.parse(source).categories.asScala.map(_ => category).asJava
+    category should not be Wiki.english.parse(source).categories.get(0)
+    category.hashCode shouldBe category.link.hashCode
+    category.toString shouldBe "Category[start=54, end=84]"
+  }
+
+  it should "give the target of a redirect as a category, and none of a gallery's captions" in {
+    val redirect = Wiki.english.parse("#REDIRECT [[Category:Example files]]")
+    redirect.categories.asScala.map(_.name) shouldBe Seq("Example files")
+    val gallery = "<gallery>\nExample.jpg|[[Category:Example files]]\n</gallery>"
+    Wiki.english.parse(gallery).categories.size shouldBe 0
   }
 
   it should "refuse a link of another page" in {

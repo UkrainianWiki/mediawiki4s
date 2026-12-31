@@ -1,5 +1,8 @@
 package smoke;
 
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Node;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Page;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
@@ -22,7 +25,28 @@ public final class Smoke {
         page.edited(
             page.templates("Card").stream().map(card -> card.set("year", "1651")).toList());
     require(changed.equals("{{Card|year=1651}} [[a|b]] {{ш:card|year=1651}}"), "a change");
+    require(spans(page).equals("[0, 18][19, 26]"), "places");
     System.out.println("Java: " + changed);
+  }
+
+  /** Pieces of different kinds in one list, whose type the compiler finds by itself. */
+  private static String spans(Page page) {
+    Node.Link link = page.links().get(0);
+    Node.Call call = page.templates().get(0).node();
+    var both = List.of(call, link);
+    var one = both.isEmpty() ? call.name() : call.arguments().get(0);
+    var more = Stream.concat(call.arguments().stream(), Stream.of(call.name(), one)).toList();
+    require(more.size() == 3, "pieces");
+    Object found;
+    try {
+      found = Node.Link.class.getMethod("span").invoke(link);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(e);
+    }
+    require(link.span().equals(found), "a place by reflection");
+    return both.stream()
+        .map(piece -> "[" + piece.span().start() + ", " + piece.span().end() + "]")
+        .collect(Collectors.joining());
   }
 
   private static void require(boolean holds, String what) {

@@ -464,8 +464,8 @@ class EditSpec extends AnyFlatSpec with Matchers:
     refused(page, other.remove("b"))
     refused(page, own.set("b", "2"), other.set("a", "2"))
     val message = the[IllegalArgumentException].thrownBy(page.edited(Vector(other.set("a", "2"))))
-    message.getMessage should include("another document")
-    message.getMessage should not include "text"
+    message.getMessage shouldBe
+      "an edit is of another page: a text that is parsed again is another one"
   }
 
   it should "refuse an edit of the same text read once more" in {

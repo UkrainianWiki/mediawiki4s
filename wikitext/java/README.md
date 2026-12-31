@@ -44,6 +44,17 @@ System.out.println(page.edited(edits));
 
 A page never changes: `edited` gives a new text. To change that one too, parse it and find the calls anew, since an `Edit` of another page is refused, also when the text is the same. A change after which the text would read otherwise than asked, such as a value with a `|` outside links and calls, is refused with an `IllegalArgumentException`. So is one that would take away other calls of the same template, which a tag that is not closed can make a part of the value, unless you ask for it with `Swallowed.DROP`. The rules are those of [the parser](../core/README.md).
 
+`edited` takes many changes at once, but none that overlap. Removing two parameters without a name is met most: without the first, the others are written with their numbers, so the two changes meet. Make such changes one after another, each on the text that the last one gave:
+
+```java
+String text = "{{Card|Castle|1650|stone}}";
+for (String name : List.of("1", "2")) {
+  Page page = wiki.parse(text);
+  text = page.edited(page.templates("Card").get(0).remove(name));
+}
+return text; // {{Card|3=stone}}
+```
+
 ## What a wiki decides
 
 Wikis differ in the names of their namespaces and in the words of their functions. `Wiki.english()` knows MediaWiki's own. For any other wiki save, once, what it says of itself, and give that to `Wiki.ofSiteInfo`, which asks no wiki:

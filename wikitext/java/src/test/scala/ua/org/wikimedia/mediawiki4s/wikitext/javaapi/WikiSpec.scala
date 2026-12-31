@@ -28,6 +28,7 @@ class WikiSpec extends AnyFlatSpec with Matchers:
     "תבנית:example",
     "Bild:a.jpg",
     "image:a.jpg",
+    "image talk:a.jpg",
     "Ex_ample:a",
     ":Category:a b",
     "special:Search",
@@ -59,7 +60,9 @@ class WikiSpec extends AnyFlatSpec with Matchers:
       val codec = TitleCodec(modules.SiteInfo.read(queryOf(site)))
       Vector(site.modern, site.old).foreach: answer =>
         withClue(s"$site: "):
-          sameTitles(Wiki.ofSiteInfo(ujson.write(answer)), codec)
+          val wiki = Wiki.ofSiteInfo(ujson.write(answer))
+          sameTitles(wiki, codec)
+          wiki.syntax.titles.namespaces shouldBe codec.namespaces
   }
 
   it should "have the wiki's own words" in {
@@ -190,12 +193,22 @@ class WikiSpec extends AnyFlatSpec with Matchers:
 
   "the English wiki" should "name pages by MediaWiki's own namespaces" in {
     val codec = TitleCodec(
-      NamespaceInfo(Namespace.Main, "", None, NamespaceInfo.Case.FirstLetter) +:
+      NamespaceInfo(
+        Namespace.Main,
+        "",
+        None,
+        NamespaceInfo.Case.FirstLetter,
+        content = true
+      ) +:
         Namespace.CanonicalNames.toVector.map((id, name) =>
-          NamespaceInfo(id, name, Some(name), NamespaceInfo.Case.FirstLetter)
+          NamespaceInfo(id, name, Some(name), NamespaceInfo.Case.FirstLetter, subpages = true)
         ),
-      Vector(SiteInfo.NamespaceAlias(Namespace.File, "Image"))
+      Vector(
+        SiteInfo.NamespaceAlias(Namespace.File, "Image"),
+        SiteInfo.NamespaceAlias(Namespace.FileTalk, "Image talk")
+      )
     )
+    Wiki.english.syntax.titles.namespaces shouldBe codec.namespaces
     sameTitles(Wiki.english, codec)
     Wiki.english.syntax.words shouldBe WikiSyntax.wikimedia(codec).words
   }
@@ -221,9 +234,8 @@ class WikiSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki.builder.caseSensitive.build
     val kept = Vector("example", "Template:example", "File:a.jpg", "Category:a")
     kept.map(wiki.title(_).toScala) shouldBe kept.map(Some(_))
-    wiki.title("user:example").toScala shouldBe Some("User:Example")
-    wiki.title("mediawiki talk:example").toScala shouldBe Some("MediaWiki talk:Example")
-    wiki.title("special:example").toScala shouldBe Some("Special:Example")
+    Vector("Special", "User", "User talk", "MediaWiki", "MediaWiki talk").foreach: namespace =>
+      wiki.title(s"$namespace:example").toScala shouldBe Some(s"$namespace:Example")
   }
 
   it should "refuse a namespace that no page can name" in {

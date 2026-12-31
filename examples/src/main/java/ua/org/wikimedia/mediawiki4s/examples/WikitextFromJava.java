@@ -37,6 +37,16 @@ final class WikitextFromJava {
     // {{Card|name=Castle|year=1650}} {{card|name=Tower|year=1700}} [[Category:Forts]]
   }
 
+  static String removeSeveral() {
+    Wiki wiki = Wiki.english();
+    String text = "{{Card|Castle|1650|stone}}";
+    for (String name : List.of("1", "2")) {
+      Page page = wiki.parse(text);
+      text = page.edited(page.templates("Card").get(0).remove(name));
+    }
+    return text; // {{Card|3=stone}}
+  }
+
   static void describe() throws IOException {
     Wiki saved = Wiki.ofSiteInfo(Files.readString(Path.of("uk.wikipedia.org.json")));
     Wiki byHand =

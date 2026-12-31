@@ -12,7 +12,6 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jspecify.annotations.Nullable;
 import scala.jdk.javaapi.CollectionConverters;
-import scala.jdk.javaapi.OptionConverters;
 import ua.org.wikimedia.mediawiki4s.wikitext.Document;
 
 /**
@@ -158,21 +157,17 @@ public final class Page {
    *
    * <p>These are the ones that the page's own text has: a template that it calls may add others, and
    * one in a parameter counts only if the template shows it. Left out is a link with a call or a
-   * parameter in its name.
+   * parameter in its name. Not found is one in a tag whose content is no wikitext here, such as a
+   * caption of {@code <gallery>}. The target of a redirect, {@code #REDIRECT [[Category:Example]]},
+   * is given though MediaWiki does not put the page there: {@link Wiki#redirect(String)} tells
+   * whether a text is one.
    *
    * @return the categories
    */
   public List<Category> categories() {
     List<Category> made = categories;
     if (made == null) {
-      made =
-          Scala.list(
-              document.categories(),
-              it ->
-                  new Category(
-                      it.name(),
-                      OptionConverters.toJava(it.sortKey()),
-                      new Node.Link(document, it.node())));
+      made = Scala.list(document.categories(), category -> new Category(document, category));
       categories = made;
     }
     return made;
@@ -182,11 +177,28 @@ public final class Page {
    * The source with changes made and nothing else changed. The page itself stays as it is: parse the
    * new text to read it, and find the calls in it anew for more changes.
    *
-   * @param edits changes of this page's own calls, in any order
+   * <p>Several parameters may be added to one call: they come in the order of the changes.
+   *
+   * <p>Changes that overlap are refused:
+   *
+   * <ul>
+   *   <li>two of one parameter, also when both say the same;
+   *   <li>one of a call that stands in the name or the value of a parameter which another sets or
+   *       removes;
+   *   <li>two of parameters without a name when one of them has to write the number of the other.
+   *       This is met most: of <code>{{t|a|b|c}}</code> neither {@code 1} and {@code 2} nor {@code 1}
+   *       and {@code 3} can be removed at once, since without {@code 1} the others are written with
+   *       their numbers;
+   *   <li>two that add a parameter of one name.
+   * </ul>
+   *
+   * <p>Make such changes one after another: put one in, parse the new text, find the call in it and
+   * make the next.
+   *
+   * @param edits changes of this page's own calls
    * @return the new text
    * @throws IllegalArgumentException for a change of another page, also of one with the same text,
-   *     and for changes that overlap: two of one parameter, or one of a call that stands in a
-   *     parameter which another sets or removes
+   *     and for changes that overlap
    */
   public String edited(Collection<Edit> edits) {
     List<ua.org.wikimedia.mediawiki4s.wikitext.Edit> all = new ArrayList<>();
@@ -199,7 +211,7 @@ public final class Page {
   /**
    * The same for changes that are given one after another.
    *
-   * @param edits changes of this page's own calls, in any order
+   * @param edits changes of this page's own calls
    * @return the new text
    * @throws IllegalArgumentException as {@link #edited(Collection)} does
    */
