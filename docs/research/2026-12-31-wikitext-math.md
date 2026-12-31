@@ -48,10 +48,11 @@ The five have seven or eight fractions in one another, whose TeX is longer than 
 
 30 articles of the Ukrainian Wikipedia drawn at random of its 12,147 with formulas, and the one with the most (560). The judge had all templates and modules of the wiki, no items of Wikidata and made-up sizes of files; we had the same. The judge was told to leave `<syntaxhighlight>` empty.
 
-- **All 1,102 formulas** on them, those of templates included, are the judge's.
-- **27 of the 31 pages are the same to the byte.** The other four have a tag that we lack: `<syntaxhighlight>` (3) and `<chem>` (1). We tell so on each.
+- **All 1,108 formulas** on them, those of templates included, are the judge's.
+- **28 of the 31 pages are the same to the byte.** The other three have a tag that we lack, `<syntaxhighlight>`. We tell so on each.
+- **40 more, drawn of the 506 with chemistry**, and the one of these with the most formulas (146): all 437 formulas and 40 of the 41 pages are the same. The other one has a `<timeline>`, which the judge was told to leave empty too.
 
-What else a page can do with a formula (in a heading, a footnote, a link, a caption, a module, an indicator, with an error) is in 240 made-up pages (`html/math.jsonl`). 221 are the same; the other 19 are otherwise on purpose, 18 of them where MediaWiki leaves marks of its own in the page, and each is named in `SavedHtmlSpec`
+What else a page can do with a formula (in a heading, a footnote, a link, a caption, a module, an indicator, with an error) is in 281 made-up pages (`html/math.jsonl`). 262 are the same; the other 19 are otherwise on purpose, 18 of them where MediaWiki leaves marks of its own in the page, and each is named in `SavedHtmlSpec`
 with its reason.
 
 ## Time and memory
