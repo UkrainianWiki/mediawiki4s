@@ -102,7 +102,9 @@ object TestModules:
         "samplelanguage\tpageid\tPageId",
         "samplenotify\tpageid\tPageId",
         "sampleold\toldid\tPageId",
-        "samplepage\tpageid\tPageId"
+        "samplepage\tpageid\tPageId",
+        "samplequery\tpageids\tPageId",
+        "samplequery\trevids\tRevisionId"
       ).mkString("", "\n", "\n")
     )
 
@@ -114,7 +116,8 @@ object TestModules:
         "samplelanguage\ttitle\tpage",
         "samplenotify\ttitle\tpage",
         "sampleold\toldtitle\tpage",
-        "samplepage\ttitle\tpage"
+        "samplepage\ttitle\tpage",
+        "samplequery\ttitles\tpage"
       ).mkString("", "\n", "\n")
     )
 
@@ -178,6 +181,24 @@ object TestModules:
         param(1, "oldid", "integer").copy(deprecated = true)
       )
 
+    /** The subtypes of a list's `user` and `excludeuser`: a name, an actor's other forms, an id. */
+    val UserSubtypes: Vector[String] = Vector("name", "ip", "temp", "interwiki", "id")
+
+    /** A page set: titles, page ids and revision ids, a `PageSelection`. */
+    val query: SnapshotModule = action(
+      "samplequery",
+      param(0, "titles").copy(multi = true),
+      param(1, "pageids", "integer").copy(multi = true),
+      param(2, "revids", "integer").copy(multi = true)
+    )
+
+    /** The users a list keeps or leaves out, a `UserFilter`. */
+    val users: SnapshotModule = action(
+      "sampleusers",
+      param(0, "user", "user").copy(subtypes = UserSubtypes),
+      param(1, "excludeuser", "user").copy(subtypes = UserSubtypes)
+    )
+
     /** A `diffto`: one string member of a shared sum of a fixed value or an id. */
     val revisions: SnapshotModule = action("samplerevisions", param(0, "diffto"))
 
@@ -199,7 +220,11 @@ object TestModules:
         RecordedGroup(GroupCheck.Max, Vector("entirewatchlist", "pageid", "title"), None)
       ),
       "sampleold" -> Vector(RecordedGroup(GroupCheck.Only, Vector("oldid", "oldtitle"), None)),
-      "samplepage" -> Vector(RecordedGroup(GroupCheck.Only, Vector("pageid", "title"), None))
+      "samplepage" -> Vector(RecordedGroup(GroupCheck.Only, Vector("pageid", "title"), None)),
+      "samplequery" -> Vector(
+        RecordedGroup(GroupCheck.Max, Vector("pageids", "revids", "titles"), None)
+      ),
+      "sampleusers" -> Vector(RecordedGroup(GroupCheck.Max, Vector("excludeuser", "user"), None))
     )
 
     /** The table's lines of the sample, as `sum-params.tsv` holds them. */
@@ -223,11 +248,13 @@ object TestModules:
       "samplenotify\tpages\tgroup\town entirewatchlist,title,pageid\t-",
       "sampleold\tpage\tgroup\tPageRef oldtitle,oldid\t-",
       "samplepage\tpage\tgroup\tPageRef title,pageid\t-",
-      "samplerevisions\tdiffto\tgroup\tDiffTo diffto max\tone parameter"
+      "samplequery\tpages\tgroup\tPageSelection titles,pageids,revids\t-",
+      "samplerevisions\tdiffto\tgroup\tDiffTo diffto max\tone parameter",
+      "sampleusers\tusers\tgroup\tUserFilter user,excludeuser\t-"
     ).mkString("", "\n", "\n")
 
     val modules: Vector[SnapshotModule] =
-      Vector(block, compare, delete, language, notification, old, page, revisions)
+      Vector(block, compare, delete, language, notification, old, page, query, revisions, users)
 
     /** The model of `snapshot` with its recorded groups. */
     def model(snapshot: SnapshotModule): ApiModule =

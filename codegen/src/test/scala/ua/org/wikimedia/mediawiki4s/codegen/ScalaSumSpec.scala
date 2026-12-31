@@ -111,6 +111,46 @@ class ScalaSumSpec extends AnyFlatSpec with Matchers:
   private val pair = action("errors", param(0, "title"), param(1, "pageid", "integer"))
   private val onlyPair = Vector(RecordedGroup(GroupCheck.Only, Vector("pageid", "title"), None))
 
+  it should "make a UserFilter of equal unions" in {
+    val sum = only(TestModules.Sums.users)
+    (sum.setter, sum.check, sum.sum) shouldBe
+      ("users", GroupCheck.Max, SumType.Shared(SharedSum.UserFilter))
+    sum.cases.map(c => c.name -> c.sends.flatMap(_.sent).map(_.name)) shouldBe
+      Vector("Only" -> Vector("user"), "Except" -> Vector("excludeuser"))
+  }
+
+  it should "refuse a UserFilter whose members' unions differ" in {
+    val names = TestModules.Sums.users.copy(parameters =
+      TestModules.Sums.users.parameters.map(p =>
+        if p.name == "excludeuser" then p.copy(subtypes = Vector("name")) else p
+      )
+    )
+    refused(
+      names,
+      Vector(RecordedGroup(GroupCheck.Max, Vector("excludeuser", "user"), None)),
+      "sampleusers\tusers\tgroup\tUserFilter user,excludeuser\t-"
+    ) should (include("sampleusers") and include("line 1") and include("excludeuser"))
+  }
+
+  it should "make a PageSelection of titles, page ids and revision ids" in {
+    val sum = only(TestModules.Sums.query)
+    (sum.setter, sum.check, sum.sum) shouldBe
+      ("pages", GroupCheck.Max, SumType.Shared(SharedSum.PageSelection))
+    sum.cases.map(c => c.name -> c.sends.flatMap(_.sent).map(_.name)) shouldBe Vector(
+      "Titles" -> Vector("titles"),
+      "Ids" -> Vector("pageids"),
+      "Revisions" -> Vector("revids")
+    )
+  }
+
+  it should "refuse a PageSelection that lacks one of its members" in {
+    refused(
+      TestModules.Sums.query,
+      Vector(RecordedGroup(GroupCheck.Max, Vector("pageids", "titles"), None)),
+      "samplequery\tpages\tgroup\tPageSelection titles,pageids\t-"
+    ) should (include("samplequery") and include("line 1") and include("revision id"))
+  }
+
   it should "refuse an unknown parameter, naming the module and the line" in {
     refused(pair, onlyPair, "errors\tpage\tgroup\town title,nosuch\t-", "#", "#") should
       (include("errors") and include("line 1") and include("nosuch"))

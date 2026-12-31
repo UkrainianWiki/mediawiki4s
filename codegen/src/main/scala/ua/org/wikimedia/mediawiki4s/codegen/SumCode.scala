@@ -198,7 +198,8 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
     val pattern =
       if binders.isEmpty then s"case ${SumCode.written(shared)}.${c.name}"
       else s"case ${SumCode.written(shared)}.${c.name}(${binders.mkString(", ")})"
-    s"$pattern => ${SumCode.join(c.sends.map(piece(_, identity, seq = false)))}"
+    val seq = SumCode.holdsSeqs(shared)
+    s"$pattern => ${SumCode.join(c.sends.map(piece(_, identity, seq)))}"
 
   /** What one send of a case contributes: a pair, an optional pair or several. `seq` is whether a
     * field of a multi-value member holds a `Seq` (an own case's) or one value (a shared case's).
@@ -286,7 +287,8 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
         Some(SumCode.RelativeSample) -> Vector(p.wireName -> sent(p, SumCode.RelativeWire))
       case ScalaSend.Field(p, _, _, kind) =>
         val one = fieldSample(p, kind)
-        Some(one.code) -> Vector(p.wireName -> sent(p, one.wire))
+        val code = if p.multi && SumCode.holdsSeqs(shared) then s"Seq(${one.code})" else one.code
+        Some(code) -> Vector(p.wireName -> sent(p, one.wire))
       case ScalaSend.Fixed(p, fixed) => None -> Vector(p.wireName -> SumCode.literal(p, fixed))
       case ScalaSend.Flag(p)         => None -> Vector(p.wireName -> "ParamValue.Flag")
       case ScalaSend.Nested(_, _)    => throw fail("a shared sum nested in a shared sum")
@@ -363,20 +365,37 @@ private[codegen] object SumCode:
 
   /** The field a shared sum nested in an own case is held in. */
   def nestedField(shared: SharedSum): String = shared match
-    case SharedSum.PageRef     => "page"
-    case SharedSum.DiffTo      => "diff"
-    case SharedSum.CompareSide => "side"
+    case SharedSum.PageRef       => "page"
+    case SharedSum.DiffTo        => "diff"
+    case SharedSum.CompareSide   => "side"
+    case SharedSum.UserFilter    => "users"
+    case SharedSum.PageSelection => "pages"
 
-  /** A shared sum's type over `members`: a `PageRef` of the form of its title member. */
+  /** Whether a case of `shared` holds a `Seq` for a multi-value member, as `PageSelection`'s do,
+    * rather than one value.
+    */
+  def holdsSeqs(shared: SharedSum): Boolean = shared == SharedSum.PageSelection
+
+  /** A shared sum's type over `members`: a `PageRef` of the form of its title member, a
+    * `UserFilter` of its members' union.
+    */
   def sharedType(shared: SharedSum, members: Vector[ApiParam]): String = shared match
-    case SharedSum.PageRef => s"PageRef[${titleOf(members)}]"
-    case other             => written(other)
+    case SharedSum.PageRef    => s"PageRef[${titleOf(members)}]"
+    case SharedSum.UserFilter => s"UserFilter[${ScalaParam.userUnion(usersOf(members))}]"
+    case other                => written(other)
 
   def sharedImports(shared: SharedSum, members: Vector[ApiParam]): Vector[String] =
     shared match
       case SharedSum.PageRef =>
         Vector(importOf(shared), ScalaParam.titleType(titleOf(members)))
+      case SharedSum.UserFilter =>
+        Vector(importOf(shared), ScalaParam.UserTargetType) ++
+          Option.when(usersOf(members).contains(UserForm.Name))(ScalaParam.UserNameType)
       case other => Vector(importOf(other))
+
+  /** The users the members of a `UserFilter` take, which [[Sums.sharedCases]] found equal. */
+  private def usersOf(members: Vector[ApiParam]): Vector[UserForm] =
+    members.headOption.fold(Vector.empty)(_.userForms)
 
   private def titleOf(members: Vector[ApiParam]): String =
     members.flatMap(_.titleForm).headOption.fold("PageTitle")(ScalaParam.titleFieldType)

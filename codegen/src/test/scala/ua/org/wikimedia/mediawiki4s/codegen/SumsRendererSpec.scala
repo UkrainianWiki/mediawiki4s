@@ -211,6 +211,34 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
       "from the sum type"
   }
 
+  "A UserFilter" should "take the members' union and send each case as its member" in {
+    val users = source(TestModules.Sums.users)
+    users should include(
+      "def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): SampleusersParams"
+    )
+    users should include(
+      "case UserFilter.Except(user) => Vector(\"excludeuser\" -> " +
+        "ParamValue.Single(UserTarget.wire(user)))"
+    )
+    render(TestModules.Sums.users).example shouldBe
+      "SampleusersParams().users(UserFilter.Only(UserName(\"x\")))"
+  }
+
+  "A PageSelection" should "send the values of its case as one multi-value member" in {
+    val query = source(TestModules.Sums.query)
+    query should include("def pages(value: PageSelection): SamplequeryParams")
+    query should include(
+      "case PageSelection.Titles(titles) => Vector(\"titles\" -> " +
+        "ParamValue.Multi(titles.map(v => v.value)))"
+    )
+    query should include(
+      "case PageSelection.Revisions(ids) => Vector(\"revids\" -> " +
+        "ParamValue.Multi(ids.map(v => v.value.toString)))"
+    )
+    render(TestModules.Sums.query).example shouldBe
+      "SamplequeryParams().pages(PageSelection.Titles(Seq(PageTitle(\"x\"))))"
+  }
+
   "A compare side" should "take the union of its cases when it has no relative member" in {
     val compare = source(TestModules.Sums.compare)
     val from = "Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev"

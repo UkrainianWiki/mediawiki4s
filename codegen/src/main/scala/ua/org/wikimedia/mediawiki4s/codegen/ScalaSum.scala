@@ -72,6 +72,10 @@ object Sums:
   /** The words of `DiffTo` other than an id, with their cases. */
   private val DiffWords = Vector("Prev" -> "prev", "Next" -> "next", "Cur" -> "cur")
 
+  /** The members of a `UserFilter`: the users kept, and those left out. */
+  private val UserMember = "user"
+  private val ExceptMember = "excludeuser"
+
   /** The plain `string` type a member with a kind of its own must have. */
   private val PlainString = ParamKind.Text("string")
 
@@ -296,6 +300,46 @@ object Sums:
           id.map(p => ScalaCase("Id", field("id", p), None)) ++
           rev.map(p => ScalaCase("Rev", field("id", p), None)) ++
           relative.map(p => ScalaCase("Relative", field("to", p), None))
+      case SharedSum.UserFilter =>
+        (params.find(_.name == UserMember), params.find(_.name == ExceptMember)) match
+          case (Some(user), Some(except))
+              if params.forall(p => p == user || p == except) && user.userForms.nonEmpty =>
+            if user.userForms.toSet != except.userForms.toSet then
+              throw error(
+                s"the member ${Naming.stringLiteral(except.name)} takes the users " +
+                  s"${except.userForms.mkString(", ")}, and ${Naming.stringLiteral(user.name)} " +
+                  s"${user.userForms.mkString(", ")}: a UserFilter takes one union for both"
+              )
+            Vector(
+              ScalaCase("Only", field(UserMember, user), None),
+              ScalaCase("Except", field(UserMember, except), None)
+            )
+          case _ =>
+            throw error(
+              s"$shared is over the user members $UserMember and $ExceptMember, not " +
+                params.map(_.name).mkString(", ")
+            )
+      case SharedSum.PageSelection =>
+        val id = one(withId(IdKind.Page), "page id")
+        val rev = one(withId(IdKind.Revision), "revision id")
+        fit(title.toVector ++ id ++ rev)
+        (title, id, rev) match
+          case (Some(t), Some(i), Some(r)) =>
+            Vector(t, i, r).find(!_.multi).foreach { p =>
+              throw error(
+                s"the member ${Naming.stringLiteral(p.name)} takes one value, not several"
+              )
+            }
+            Vector(
+              ScalaCase("Titles", field("titles", t), None),
+              ScalaCase("Ids", field("ids", i), None),
+              ScalaCase("Revisions", field("ids", r), None)
+            )
+          case _ =>
+            throw error(
+              s"$shared is over a title, a page id and a revision id member, not " +
+                params.map(_.name).mkString(", ")
+            )
       case SharedSum.DiffTo =>
         params match
           case Vector(p) if p.kind == PlainString && p.idKind.isEmpty && p.titleForm.isEmpty =>
