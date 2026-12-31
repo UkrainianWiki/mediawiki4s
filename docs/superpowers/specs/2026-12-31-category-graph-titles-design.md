@@ -34,4 +34,4 @@ Not goals: reading `cl_to` typed (a gap of its own); the other ports that [model
 
 ## What changes for a person
 
-Nothing in the lists. In two messages of a rulebook's reader that name a pair of categories, the pair is sorted by the names with spaces, so its two names may stand the other way round.
+Nothing in the lists. One message of a rulebook's reader, that of a second `share` of a pair, names the pair sorted, now by the names with spaces, so its two names may stand the other way round.

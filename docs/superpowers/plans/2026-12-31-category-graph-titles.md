@@ -44,8 +44,8 @@
   - `CategoryGraph.articleTitle(node: ArticleNode): PageTitle`
   - `CategoryGraph.Builder.category(id: PageId, name: CategoryName)`, `article(id: PageId, title: PageTitle)`, `member(page: PageId, category: CategoryName)`
 
-- [ ] **Step 1: keep a file of today.** Before any change, let a throwaway test save the graph of the spec's rows, with a category `Example_𝄞_музика_ы` more, and write its bytes in hex into `CategoryGraphSpec` as `KeptByVersion1`.
-- [ ] **Step 2: write the tests.** The spec's helpers take the types, its expected titles have spaces, and:
+- [x] **Step 1: keep a file of today.** Before any change, let a throwaway test save the graph of the spec's rows, with a category `Example_𝄞_музика_ы` more, and write its bytes in hex into `CategoryGraphSpec` as `KeptByVersion1`.
+- [x] **Step 2: write the tests.** The spec's helpers take the types, its expected titles have spaces, and:
 
 ```scala
 "A kept graph" should "keep the bytes that it had with underscores" in temporary { folder =>
@@ -64,10 +64,10 @@
   typeCheckErrors("""graph.name(node("Physics")) == PageTitle("Physics")""") should not be empty
 ```
 
-- [ ] **Step 3: see them fail.** Run: `sbt "dumpsCategories/testOnly *CategoryGraphSpec"`. Expected: the types do not fit.
-- [ ] **Step 4: write it.** `Pages.titles` stays an `Array[String]`, now with spaces; `byTitle` and `namedCategories` keep `String` keys, asked by `.value`. In `CategoryGraphFile` a private `replaced(bytes, from, to)` changes `_` to a space in the block of titles before the strings are made, and back in each title's bytes when saved. `CategoryGraphRun.stored` goes: `CategoryName(page.title.value)`, `page.title.inMain`, `CategoryName` around `cl_to`.
-- [ ] **Step 5: see them pass**, with all of `sbt dumpsCategories/test`. Expected: all pass; `botsTopics` does not compile until task 2.
-- [ ] **Step 6: commit** `feat: the category graph's titles are CategoryName and PageTitle`.
+- [x] **Step 3: see them fail.** Run: `sbt "dumpsCategories/testOnly *CategoryGraphSpec"`. Expected: the types do not fit.
+- [x] **Step 4: write it.** `Pages.titles` stays an `Array[String]`, now with spaces; `byTitle` and `namedCategories` keep `String` keys, asked by `.value`. In `CategoryGraphFile` a private `replaced(bytes, from, to)` changes `_` to a space in the block of titles before the strings are made, and back in each title's bytes when saved. `CategoryGraphRun.stored` goes: `CategoryName(page.title.value)`, `page.title.inMain`, `CategoryName` around `cl_to`.
+- [x] **Step 5: see them pass**, with all of `sbt dumpsCategories/test`. Expected: all pass; `botsTopics` does not compile until task 2.
+- [x] **Step 6: commit** `feat: the category graph's titles are CategoryName and PageTitle`.
 
 ### Task 2: The topics tool
 
@@ -83,8 +83,8 @@
   - `TopicList.Row.title: PageTitle`; `way` and `entries` stay text
   - `Words.name(name: CategoryName): String`, `Words.title(title: PageTitle): String` in the command line
 
-- [ ] **Step 1: keep what `main` writes.** In `~/.cache/mediawiki4s/perf/{date}-graph-titles/`, with a README and a script: build the jar of `origin/main`, then on the kept graph of the Ukrainian Wikipedia `list` for Фізика, Музика and Шахи and `explain` for three articles of each, two of them with a space in the title; also the errors for an unknown category and an unknown article. At most three programs at a time.
-- [ ] **Step 2: write the tests.** The specs' expected values take the types, and in the spec of the rules' names:
+- [x] **Step 1: keep what `main` writes.** In `~/.cache/mediawiki4s/perf/{date}-graph-titles/`, with a README and a script: build the jar of `origin/main`, then on the kept graph of the Ukrainian Wikipedia `list` for Фізика, Музика and Шахи and `explain` for three articles of each, two of them with a space in the title; also the errors for an unknown category and an unknown article. At most three programs at a time.
+- [x] **Step 2: write the tests.** The specs' expected values take the types, and in the spec of the rules' names:
 
 ```scala
 it should "find no category by a label with an underscore" in:
@@ -93,17 +93,17 @@ it should "find no category by a label with an underscore" in:
 ```
 
   For `WikiFile` the texts that it reads today stay as cases, with the results in the types: `Категорія : __фізика`, `category:Фізика`, `Фізика\u00a0тіла`, `Інше: фізика`, one of a Wiktionary, an empty one.
-- [ ] **Step 3: see them fail.** Run: `sbt "botsTopics/Test/compile"`. Expected: the types do not fit.
-- [ ] **Step 4: write it.** `WikiFile.joined` joins by a space, and the prefix is cut accordingly. Where a mark's parts are a key of texts (`Rulebook.subject`, `Same`), `.value`. Every `Titles.spaced(x)` becomes `x.value`.
-- [ ] **Step 5: see them pass:** `sbt botsTopics/test botsTopicsCli/test`. Expected: all pass, `JenaAgreesSpec` and `RandomRulesSpec` among them.
-- [ ] **Step 6: commit** `refactor: the topics tool holds categories and articles by their types`.
+- [x] **Step 3: see them fail.** Run: `sbt "botsTopics/Test/compile"`. Expected: the types do not fit.
+- [x] **Step 4: write it.** `WikiFile.joined` joins by a space, and the prefix is cut accordingly. Where a mark's parts are a key of texts (`Rulebook.subject`, `Same`), `.value`. Every `Titles.spaced(x)` becomes `x.value`.
+- [x] **Step 5: see them pass:** `sbt botsTopics/test botsTopicsCli/test`. Expected: all pass, `JenaAgreesSpec` and `RandomRulesSpec` among them.
+- [x] **Step 6: commit** `refactor: the topics tool holds categories and articles by their types`.
 
 ### Task 3: The same output, the documents
 
 **Files:**
 - Modify: `dumps/categories/{CLAUDE,DECISIONS}.md`, `bots/topics/{CLAUDE,DECISIONS}.md`, `model/CLAUDE.md`, `docs/superpowers/specs/2026-12-24-titles-design.md` (one line that the follow-up is done)
 
-- [ ] **Step 1: compare.** The script of task 2, step 1, with the jar of this branch, and `cmp` for each file. Expected: no difference, and `status` finds the kept graph without making it again.
-- [ ] **Step 2: time.** Loading the kept graph (147 MB), five times each by turns with both jars. Expected: no slower than by the spread of the runs; a slower one is looked into before going on. The figures go in the pull request.
-- [ ] **Step 3: documents.** The gap of the graph's titles and that of the tool go; the gap of `cl_to` stays. "Titles are `String`s as the graph keeps them" in the tool's guide becomes one line on `CategoryName` and `PageTitle`; `model/CLAUDE.md` names only the ports of the two bots as not typed.
-- [ ] **Step 4: check and commit.** `sbt scalafmtCheckAll scalafmtSbtCheck`, `sbt "scalafixAll --check"`, `sbt compatCheck`, `sbt dumpsCategories/test botsTopics/test botsTopicsCli/test examples/test`, and `smoke` as the root's guide tells. Expected: all pass. Then the review of the whole branch and the pull request "Typed titles in the category graph".
+- [x] **Step 1: compare.** The script of task 2, step 1, with the jar of this branch, and `cmp` for each file. Expected: no difference, and `status` finds the kept graph without making it again.
+- [x] **Step 2: time.** Loading the kept graph (147 MB), five times each by turns with both jars. Expected: no slower than by the spread of the runs; a slower one is looked into before going on. The figures go in the pull request.
+- [x] **Step 3: documents.** The gap of the graph's titles and that of the tool go; the gap of `cl_to` stays. "Titles are `String`s as the graph keeps them" in the tool's guide becomes one line on `CategoryName` and `PageTitle`; `model/CLAUDE.md` names only the ports of the two bots as not typed.
+- [x] **Step 4: check and commit.** `sbt scalafmtCheckAll scalafmtSbtCheck`, `sbt "scalafixAll --check"`, `sbt compatCheck`, `sbt dumpsCategories/test botsTopics/test botsTopicsCli/test examples/test`, and `smoke` as the root's guide tells. Expected: all pass. Then the review of the whole branch and the pull request "Typed titles in the category graph".

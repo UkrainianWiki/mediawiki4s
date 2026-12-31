@@ -10,7 +10,7 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 ## Deciding the links
 
 - **The rulebook** (`rules/{wiki}/`, package `book`) decides every link of the category graph. `Rulebook.read` gives every error of every file; `resolve` puts the graph's nodes in the place of titles and notes what is gone.
-- **Titles are `String`s as the graph keeps them:** NFC, with underscores, without the prefix. `WikiFile.category` and `article` make them of what a person wrote; `Titles.spaced` writes one for a person.
+- **A category is a `CategoryName`, an article a `PageTitle`:** `WikiFile.category` and `article` make them of what a person wrote, in NFC and without the prefix. A label in a rule that has an underscore names no category (`Facts.labelled`), though `CategoryName` would read it as a space.
 - **A rule** (package `rule`) is a closed part of SPARQL 1.1. `RuleParser` refuses the rest with its line. `RuleEngine` runs it link by link, 30 s at most; `Repetitions` refuses a pattern that would escape that limit. Our engine must answer as Jena does: `JenaAgreesSpec` and `RandomRulesSpec` compare the two, so a new form of a rule goes there too.
 - **`Decider`:** a `link` wins over a `lock`, a lock over the rules, a rule over one of the other direction whose conditions it has and more (`Specificity`). Else stop wins, and the link is `contested`. The order of files and lines never matters.
 - **`TopicList`** gives a topic's certain and undecided articles, never mixed. `Explain` gives the ways to one article, `EntryCount` what each entry decides.
