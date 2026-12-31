@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext
 
+import scala.collection.immutable.VectorMap
+
 /** A table of a page, `{| … |}`, as the page writes it; [[Document.tables]] gives them. Each part
   * is known by its place in the source. Two tables are equal only when they are the same one.
   *
@@ -54,20 +56,23 @@ final class Table private[wikitext] (
         Some(grid.rows.drop(1).flatMap(_.lift(at)).map(_.cell).filterNot(_ eq header))
       case _ => None
 
-  /** The rows after the first, each as its cells by the words of the headers above them. A row that
-    * ends early lacks the names of the others, and a cell under no header has no name: it is in
-    * [[grid]] alone.
+  /** The rows after the first, each as its cells by the words of the headers above them, in their
+    * order; [[Fields]] reads one into a named tuple or a class. A row that ends early lacks the
+    * names of the others, and a cell under no header has no name: it is in [[grid]] alone.
     *
     * `None` when the headers do not tell the columns apart: when the first row has another cell
     * than headers, two of the same words or a merged one, when the second row has headers only and
     * so belongs to them, and when the [[grid]] is not whole. Where [[loose]] is not empty rows may
     * be missing.
     */
-  def records: Option[Vector[Map[String, TableCell]]] =
+  def records: Option[Vector[TableRecord]] =
     val names = headers.map(_.cell.words)
     val isTold = headers.nonEmpty && names.distinct.size == names.size &&
       headers.forall(one => one.cell.isHeader && !one.cell.isMerged)
-    Option.when(isTold)(grid.rows.drop(1).map(row => names.zip(row.map(_.cell)).toMap))
+    val headings = names.toSet
+    Option.when(isTold)(
+      grid.rows.drop(1).map(row => TableRecord(names.zip(row.map(_.cell)).to(VectorMap), headings))
+    )
 
   /** The first row, none where the grid or a second row of headers does not tell the columns. */
   private def headers: Vector[GridPlace] =
@@ -124,6 +129,10 @@ final class TableCell private[wikitext] (
     * space and a `<br>` too.
     */
   lazy val words: String = source.words(content, tables.map(_.withIndent))
+
+  /** Whether the [[words]] are written as one piece, so that no two texts were joined. */
+  private[wikitext] def isTogether: Boolean =
+    source.isTogether(content, tables.map(_.withIndent))
 
   /** Whether `node`, one of the page's, stands in it. */
   def contains(node: Node): Boolean = node.span.start >= span.start && node.span.end <= span.end
