@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
 import java.io.{IOException, OutputStream}
 import java.nio.channels.FileChannel
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.{CREATE_NEW, WRITE}
 import java.nio.file.{FileAlreadyExistsException, Files, Path}
@@ -135,7 +136,7 @@ private[wikidata] object IndexedDumpWriter:
     val target = file.toAbsolutePath
     val targetIndex = DumpIndex.folderOf(target)
     def refuseIfThere(): Unit =
-      for path <- Vector(target, targetIndex) if Files.exists(path) do
+      for path <- Vector(target, targetIndex) if Files.exists(path, NOFOLLOW_LINKS) do
         throw FileAlreadyExistsException(path.toString)
     refuseIfThere()
     inPartial(target): partial =>
@@ -144,8 +145,14 @@ private[wikidata] object IndexedDumpWriter:
         // On the disk before it gets its name, as the index is
         FolderFiles.naming(packed)(Using.resource(FileChannel.open(packed, WRITE))(_.force(true)))
         refuseIfThere()
-        Files.move(packed, target, ATOMIC_MOVE): Unit
-        orBack(target, packed)(Files.move(index, targetIndex, ATOMIC_MOVE))
+        // Two that are made at once: the first name that is given stays, and a folder never takes
+        // the place of one that has files
+        PartialFolder.place(packed, target)
+        try Files.move(index, targetIndex, ATOMIC_MOVE): Unit
+        catch
+          case failure: IOException =>
+            Files.delete(target)
+            throw failure
       val opened = Files.newOutputStream(packed, WRITE, CREATE_NEW)
       try IndexedDumpWriter(partial, packed, guarded(opened), place)
       catch case NonFatal(e) => throw closing(opened, e)
@@ -157,18 +164,27 @@ private[wikidata] object IndexedDumpWriter:
   def ofOld(file: Path): IndexedDumpWriter =
     val target = file.toAbsolutePath
     val targetIndex = DumpIndex.folderOf(target)
-    if Files.exists(targetIndex) && !DumpIndex.isOne(targetIndex) then
-      throw FileAlreadyExistsException(
-        targetIndex.toString,
-        Option.empty[String].orNull,
-        "it is no index that this library made"
-      )
+    def isThere: Boolean = Files.exists(targetIndex, NOFOLLOW_LINKS)
+    def refuseOther(): Unit =
+      if isThere && !DumpIndex.isOne(targetIndex) then
+        throw FileAlreadyExistsException(
+          targetIndex.toString,
+          Option.empty[String].orNull,
+          "it is no index that this library made"
+        )
+    refuseOther()
     inPartial(target): partial =>
       def place(index: Path): Unit =
         val old = partial.path.resolve(OldIndex)
-        if Files.exists(targetIndex) then
+        refuseOther()
+        if isThere then
           Files.move(targetIndex, old, ATOMIC_MOVE): Unit
-          orBack(targetIndex, old)(Files.move(index, targetIndex, ATOMIC_MOVE))
+          try Files.move(index, targetIndex, ATOMIC_MOVE): Unit
+          catch
+            case failure: IOException =>
+              try Files.move(old, targetIndex, ATOMIC_MOVE): Unit
+              catch case e: IOException => failure.addSuppressed(e)
+              throw failure
         else Files.move(index, targetIndex, ATOMIC_MOVE): Unit
       IndexedDumpWriter(partial, target, OutputStream.nullOutputStream, place)
 
@@ -184,14 +200,6 @@ private[wikidata] object IndexedDumpWriter:
     try open.close()
     catch case NonFatal(e) => failure.addSuppressed(e)
     failure
-
-  /** Does `next`; when that fails, what was moved to `target` goes back to where it was, `from`. */
-  private def orBack(target: Path, from: Path)(next: => Any): Unit =
-    try next: Unit
-    catch
-      case failure: IOException =>
-        Files.move(target, from, ATOMIC_MOVE): Unit
-        throw failure
 
   /** What the dump and the tables told, known only at the end; see `ItemStoreWriter.Told`. */
   final case class Told(

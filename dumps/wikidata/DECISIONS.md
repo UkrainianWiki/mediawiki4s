@@ -72,6 +72,7 @@ Why it is made so is in [its design](../../docs/superpowers/specs/2026-12-31-wik
 - **The index stays on the disk** and is read through the system's cache of files, where one of the whole dump would take 2 to 3 GB of memory. Only its head is in memory:
   names of wikis and their places, and what is unsettled.
 - **All wikis' titles are in one file**, one wiki after another, sorted by their hashes, as the labels of properties are. A hash that is found is compared with the item itself.
+- **Opening takes the head and the other files of one index**, also when a new one takes the place of the old meanwhile: the head is compared again when all are open.
 - **Opening reads the head alone**, which has a checksum, the lengths of the other files, and the length and the last bytes of the dump that it is of. A byte that changed in
   the other files is found by `check()`; until then it may hide an entity, or lead to a block that does not have it, which is `Damaged`.
 - **What was read is kept item by item**, not block by block: what a page asks for is spread over the whole file. Names are kept apart from whole items, in the languages and
@@ -79,9 +80,16 @@ Why it is made so is in [its design](../../docs/superpowers/specs/2026-12-31-wik
 - **What several threads ask for at once is read by one**, and the others wait. If it fails or is interrupted, they read by themselves.
 - **The dump gets its place before the index**, and is packed to its end when it is there. `make` writes over neither. A process that is killed leaves a folder `.mediawiki4s-*`,
   which may be deleted, and between the two a dump without an index, which `IndexedDump.index` makes.
+- **Of two that make one target at once the first keeps it**, and the other fails: the finished dump gets its name as a second name of the file (a hard link), which the system
+  refuses when the name is taken, and a folder never takes the place of one that has files. There is no claim beforehand, which a killed process would leave behind, so the
+  second learns of it only at its end. On a disk without hard links the name is looked for just before the file is moved, and a dump that comes in that moment is lost.
+- **A dump is whole when its closing bracket was read**, for `make` and `index` alike: `About.isWhole` tells of the text that the packed file has, and not of how the published
+  one was packed. A published file that is cut or damaged behind the bracket so gives a whole dump, whose last bytes were then compared with no checksum of that file.
+  `ItemDump` and the store, which read the published file itself, are stricter: for them it is a cut one.
 - **An index is made again from the packed file alone**, by the code that makes the first one, and is the same to the byte. Only a file of frames that tell their length and
   end with a line is taken: others are the published dump or somebody's copy, whose frames cannot be read apart. The old index is set aside only when the new one is whole; a
-  process that is killed between the two leaves none. A file or folder of that name which is no index is not touched.
+  process that is killed between the two leaves none. What has that name and is no index is not touched, looked at again just before it would
+  be set aside; an index is a folder with regular files of our names alone, so links and folders in it are never followed or deleted.
 - **The size of the blocks is found by their lengths** then, since the packed file does not say it: the power of two that fits, else some bytes more than it was. Only `about` tells
   it, nothing is read by it.
 - **Too little memory is refused at the start** where the tables of merged entities tell the numbers, by the pages of numbers and a quarter more. Too large blocks for the memory

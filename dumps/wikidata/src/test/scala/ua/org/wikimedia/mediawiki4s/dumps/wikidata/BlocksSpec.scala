@@ -178,7 +178,20 @@ class BlocksSpec extends AnyFlatSpec with Matchers:
           (the[DumpError.Damaged] thrownBy some.next()).getMessage should include("cut short")
   }
 
-  they should "fail when one is damaged, and not read on to the end for it" in {
+  "The size of the blocks" should "be none that their lengths speak against" in {
+    def found(blocks: (Int, Int)*): Int =
+      val size = BlockSize()
+      for (length, lastLine) <- blocks do size.add(length, lastLine)
+      size.found
+    // The last block has the closing bracket alone, the one before it a line that is alone
+    found((70002, 1000), (70000, 70000), (2, 2)) shouldBe 70000
+    found((70002, 1000), (2, 2)) shouldBe 70002
+    // A short block before a line that is alone
+    found((200, 100), (300000, 300000), (140000, 1000), (90, 50)) shouldBe 140000
+    found((132000, 1000), (90, 50)) shouldBe 128 * KiB
+  }
+
+  "The frames of a file, one of them damaged," should "fail, and not be read on to the end" in {
     val frame = BlockFrame.packed(noise(5, 300000).getBytes)
     val file = ByteArrayInputStream(frame.patch(9, Vector.fill[Byte](100)(-1), 100) ++ text ++ text)
     a[DumpError.Damaged] should be thrownBy DumpFrames(file, "dump.zst").next()

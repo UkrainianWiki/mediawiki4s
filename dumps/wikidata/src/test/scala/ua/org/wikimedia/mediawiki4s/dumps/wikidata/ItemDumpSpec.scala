@@ -212,6 +212,14 @@ class ItemDumpSpec extends AnyFlatSpec with Matchers:
         withFile(bytes, ZstdName)(textsOf(_, threads) == whole(lines) shouldBe true)
   }
 
+  it should "be read after any of the sixteen frames that are passed over" in {
+    for start <- 0x50 to 0x5f do
+      withClue(s"$start: "):
+        withFile(Skipped.updated(0, start.toByte) ++ zstd(text), ZstdName)(
+          textsOf(_, 2) == whole(lines) shouldBe true
+        )
+  }
+
   it should "give what is whole of a file that is cut, and say so" in {
     val files = Vector(
       zstd(text),

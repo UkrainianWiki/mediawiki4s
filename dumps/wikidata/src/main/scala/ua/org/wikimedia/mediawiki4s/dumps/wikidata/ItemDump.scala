@@ -89,7 +89,8 @@ final class ItemDump(val file: Path, val date: LocalDate):
   /** The text of the dump in blocks of `blockSize` bytes, each packed on `threads` threads and
     * given to `add` in the file's order, with what is in it, on the caller's thread, which also
     * gives `told` now and then, and at the end, how many bytes of the file were read. Names are
-    * hashed by `hash`. It gives whether the dump was read to its end, and fails as [[fold]].
+    * hashed by `hash`. It gives whether the closing bracket of the dump was read, which the packed
+    * file tells too: a file that is cut behind it lacks nothing. It fails as [[fold]].
     */
   private[wikidata] def pack(threads: Int, blockSize: Int, hash: String => Long)(
       add: BlockEntities => Unit,
@@ -100,7 +101,7 @@ final class ItemDump(val file: Path, val date: LocalDate):
       Using.resource(LineBlocks(parts, blockSize, name)): blocks =>
         val work = blocks.zipWithIndex.map: (text, number) =>
           () => found(text, number == 0, hash)(BlockFrame.packed(text))
-        inOrder(work, workers)(add) && !blocks.endsEarly
+        inOrder(work, workers)(add)
 
   /** The same of a file that has such blocks already, which stay as they are: each must be a frame
     * that tells its length, with whole lines. A file of others is [[DumpError.Damaged]], and so is
@@ -168,7 +169,7 @@ final class ItemDump(val file: Path, val date: LocalDate):
     val until = (text.lastIndexOf(LinePieces.LineEnd) + 1).max(from)
     val lines = linesOf(text, from, until)(found): (all, line) =>
       try all.add(line)
-      catch case NonFatal(_) => throw damaged(s"${line.id.value} is no entity in JSON")
+      catch case NonFatal(_) => throw damaged(NoJson)
       all
     val closes = text.drop(until).sameElements(LinePieces.Closing)
     if closes && lines.isAtEnd then throw damaged(AfterEnd)
@@ -225,6 +226,7 @@ object ItemDump:
   /** How many pieces, or what came of them, are held for each thread. */
   private val HeldPerThread = 2
 
+  private[wikidata] val NoJson = "an entity that is not in JSON"
   private val NoEntity = "a line that is no entity"
   private val AfterEnd = "something after the end of the dump"
 

@@ -73,10 +73,13 @@ final class IndexedDump private (
       Option.when(wikis.nonEmpty)(wikis.toSet)
     )
     val codes = ids.iterator.map(EntityCode.of).toVector
-    // Properties first: pages read them whole
-    val (properties, others) =
-      index.reading(codes ++ codes.flatMap(index.absent.mergedInto)).distinct.partition(_ < 0)
-    for codes <- Vector(properties, others) do together(codes)(items.warm(_, wanted))
+    val all = index.reading(codes ++ codes.flatMap(index.absent.mergedInto)).distinct
+    // Those with properties first, which pages read whole: there may not be room for all
+    val (first, others) = inBlocks(all).partition(_.exists(_ < 0))
+    for
+      blocks <- Vector(first, others)
+      some <- blocks.grouped(BlocksTogether)
+    do items.warm(some.flatten, wanted)
 
   /** The items with a page on the wiki `site`, in no order that means something; none for a wiki
     * that the dump does not name. A damaged index may be told at any step.
@@ -99,14 +102,11 @@ final class IndexedDump private (
   private def requireOpen(): Unit =
     if closed.get then throw IllegalStateException("the dump is closed")
 
-  /** Gives `use` those of `codes` that the dump has, in the order of the file and some blocks at a
-    * time, so that whoever waits for one of them does not wait for all.
-    */
-  private def together(codes: Vector[Int])(use: Vector[Int] => Unit): Unit =
+  /** Those of `codes` that the dump has, together by their blocks, in the order of the file. */
+  private def inBlocks(codes: Vector[Int]): Vector[Vector[Int]] =
     requireOpen()
     val byBlock = SortedMap.from(codes.groupBy(index.blockOf))
-    val there = byBlock.iterator.collect { case (Some(_), inOne) => inOne }
-    there.grouped(BlocksTogether).foreach(all => use(all.toVector.flatten))
+    byBlock.iterator.collect { case (Some(_), inOne) => inOne }.toVector
 
   /** Reads entities that the dump has: each block once, the blocks in the order of the file, beside
     * one another on threads of their own when they are more than one.
@@ -224,8 +224,8 @@ object IndexedDump:
     *   how many numbers it lacks though the table of merged entities, which is older, has them as
     *   entities of their own: they were merged or deleted in between, and are left out
     * @param isWhole
-    *   whether the dump was read to its end. If not, no entity, page or property is known to be
-    *   missing.
+    *   whether the dump was read to its closing bracket. If not, no entity, page or property is
+    *   known to be missing.
     * @param knowsMerged
     *   whether it was told which entities were merged. If not, one that the dump lacks may be
     *   merged or missing, and is left out.

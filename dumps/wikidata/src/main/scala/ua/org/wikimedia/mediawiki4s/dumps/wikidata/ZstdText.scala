@@ -16,11 +16,14 @@ import ua.org.wikimedia.mediawiki4s.dumps.*
   */
 private[wikidata] object ZstdText:
 
+  /** How many first bytes the frames may have that are passed over. */
+  private val SkippedKinds = 16
+
   /** By a frame of text, or by one that holds something else and is passed over, as `pzstd` writes
     * before each other.
     */
   val packings: Vector[Packing] =
-    Vector("28b52ffd", "502a4d18")
+    ("28b52ffd" +: (0 until SkippedKinds).map(kind => s"5${kind.toHexString}2a4d18").toVector)
       .map(start => Packing(HexFormat.of.parseHex(start), OfFile(_, _, _)))
 
   /** How many frames, or parts of one, are held for each thread. */

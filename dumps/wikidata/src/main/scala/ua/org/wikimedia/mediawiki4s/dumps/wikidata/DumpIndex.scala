@@ -3,13 +3,15 @@ package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 import java.io.RandomAccessFile
 import java.lang.Long as JLong
 import java.nio.channels.FileChannel
-import java.nio.file.Path
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardOpenOption.{CREATE_NEW, READ, WRITE}
+import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoField
 import java.util.Arrays
 
-import scala.util.Using
+import scala.annotation.tailrec
+import scala.util.{Try, Using}
 
 import ua.org.wikimedia.mediawiki4s.dumps.*
 import ua.org.wikimedia.mediawiki4s.dumps.BulkInput.{NotWhole, require}
@@ -105,25 +107,39 @@ private[wikidata] object DumpIndex:
   private val Names =
     Set(HeadName, StartsName, EntitiesName, TitlesName, LabelsName, MergedName)
 
-  /** Whether `path` is an index, whole or damaged: a folder with nothing else in it. */
+  /** Whether `path` is an index, whole or damaged: a folder with nothing else in it. Links are
+    * none, also to an index or a file of one, and folders are no files of one.
+    */
   def isOne(path: Path): Boolean =
-    FolderFiles.listed(path).exists(_.forall(file => Names(file.getFileName.toString)))
+    Files.isDirectory(path, NOFOLLOW_LINKS) && FolderFiles
+      .listed(path)
+      .exists(_.forall: file =>
+        Names(file.getFileName.toString) && Files.isRegularFile(file, NOFOLLOW_LINKS))
 
   /** Where the index of the packed dump `file` is. */
   def folderOf(file: Path): Path = file.resolveSibling(s"${file.getFileName}.index")
 
   /** The index of `file`, refused when it is of another one: that it is of this is known by the
-    * length and the last bytes, among which the last block has its checksum.
+    * length and the last bytes, among which the last block has its checksum. When another index
+    * takes its place meanwhile, that one is opened: never the head of one with the parts of the
+    * other.
+    *
+    * @param between
+    *   is called when the head is read and the parts are not, so that a spec can change them then
     */
-  def open(file: Path): DumpIndex =
+  @tailrec
+  def open(file: Path, between: () => Unit = () => ()): DumpIndex =
     val folder = folderOf(file)
-    val head = IndexHead.read(folder.resolve(HeadName))
+    val headFile = folder.resolve(HeadName)
+    val (head, checksum) = IndexHead.withChecksum(headFile)
     val size = FolderFiles.sizeOf(file).getOrElse(throw DumpError.NoFile(file.toString))
     if size != head.length || !Arrays.equals(endOf(file), head.end) then
       throw DumpError.Damaged(
         s"$folder is not the index of $file as it is now: make the index again"
       )
-    DumpIndex(folder, head)
+    between()
+    val opened = Try(DumpIndex(folder, head))
+    if IndexHead.checksumOf(headFile).contains(checksum) then opened.get else open(file, between)
 
   private def damaged(file: Path): DumpError =
     DumpError.Damaged(s"$file: the index is damaged: make it again")
@@ -205,7 +221,13 @@ private[wikidata] object IndexHead:
       channel.force(true)
       written
 
-  def read(file: Path): IndexHead =
+  /** The checksum of the head `file` as it is now, `None` when there is none. */
+  def checksumOf(file: Path): Option[Long] =
+    for length <- FolderFiles.sizeOf(file) if length > JLong.BYTES
+    yield ItemIndex.checksum(file, length - JLong.BYTES)
+
+  /** The head `file` with its checksum. */
+  def withChecksum(file: Path): (IndexHead, Long) =
     if !FolderFiles.isFile(file) then throw DumpError.NoFile(file.toString)
     try
       Using.resource(FileChannel.open(file, READ)): channel =>
@@ -218,7 +240,7 @@ private[wikidata] object IndexHead:
         val sum = ItemIndex.checksum(file, channel.size - JLong.BYTES)
         val head = rest(in)
         require(in.long() == sum && in.atEnd)
-        head
+        head -> sum
     catch case _: NotWhole => throw DumpError.Damaged(s"$file: the index is damaged: make it again")
 
   private def rest(in: BulkInput): IndexHead =

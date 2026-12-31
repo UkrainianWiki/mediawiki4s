@@ -79,7 +79,7 @@ private[wikidata] final class ItemStoreWriter(
     val code = EntityCode.of(id)
     if taken.add(code) then
       val names = Try(EntityNames.read(json))
-        .getOrElse(throw DumpError.Damaged(s"${id.value} is no entity in JSON"))
+        .getOrElse(throw DumpError.Damaged(ItemDump.NoJson))
       val summary = Summary(
         names.labels.filter((language, _) => languages.contains(language)),
         names.descriptions.filter((language, _) => languages.contains(language)),

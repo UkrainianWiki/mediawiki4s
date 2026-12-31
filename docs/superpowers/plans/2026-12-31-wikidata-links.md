@@ -41,7 +41,7 @@
 - Produces: `LineLinks.of(line: ItemLine)(use: (property: Int, value: Int, isBest: Boolean) => Unit): Unit`, `LineLinks.sites(line)(use: String => Unit): Unit`; it walks the bytes and builds no tree
 
 - [ ] Specs: each case of the Review Focus; the links of 1,000 made-up items are those of a reader that parses the JSON whole
-- [ ] A line that is no JSON where it is walked is `Damaged` with its item's id
+- [ ] A line that is no JSON where it is walked is `Damaged`, which names the file and no value of the dump, not even the item's id
 - [ ] Time it on one frame of the real dump by a script in the cache folder: at least as fast as it unpacks on the threads used; the figure goes into the ledger; commit
 
 ### Task 2: The folder
@@ -86,7 +86,8 @@ final class ItemNumbers: def contains(item: Int): Boolean; def size: Int
 - [ ] `DumpStatements` answers the three scopes: every item; items with a page on the wiki (`uk.wikipedia` to `ukwiki` as `DatabaseDumps` does it); items that the wiki's categories name by P301, P971 or P4224. Its day is the dump's
 - [ ] The first line of a statements' file tells the source and its version is 3; one of version 2 is read as the service's; one of the other source is not taken as kept
 - [ ] `prepare --wikidata {folder}`, which asks nothing of the service (checked by a wiring whose service throws); a folder of a cut dump, or one more than 45 days from the run, is warned of as today
-- [ ] `status` tells the source; write; commit
+- [ ] One rule for which statements a command takes: the file that `--statements` names, else the one of the newest day, whatever its source; `prepare` keeps one file a day and does not take one of the other source for its own. When `prepare --wikidata` keeps a file that is older than another, it says that commands will take the newer one, and gives the `--statements` option that takes its own. Spec: a file of the service of a newer day is kept, an older dump is prepared, a command without `--statements` takes the service's, and one with it the dump's
+- [ ] `status` tells the source and the day of the one that commands take; write; commit
 
 ### Task 5: The same lists from both
 

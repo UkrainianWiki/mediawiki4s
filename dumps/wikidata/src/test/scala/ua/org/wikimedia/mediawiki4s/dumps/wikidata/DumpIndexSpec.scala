@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
 import java.io.{FilterOutputStream, IOException, OutputStream}
 import java.nio.file.{FileAlreadyExistsException, FileSystemException, Files, Path}
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
 
 import scala.jdk.CollectionConverters.*
 import scala.util.{Random, Using}
@@ -180,14 +182,18 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
             (0 until about.blocks).map(blocks.read).reduce(_ ++ _).sameElements(bytes) shouldBe true
   }
 
-  it should "not be whole when the file is cut after the closing bracket" in {
+  it should "be whole when the file is cut after the closing bracket, also when made again" in {
     temporary: root =>
       val bytes = zstd(text) ++ zstd(Array.emptyByteArray).dropRight(2)
       val from = write(root, bytes, s"$Name.old.zst")
       ItemDump(from).fold(2)(0)((count, _) => count + 1, _ + _).isWhole shouldBe false
-      val (_, about) = make(from)
-      about.isWhole shouldBe false
+      val (file, about) = make(from)
+      about.isWhole shouldBe true
       about.entities shouldBe 600
+      val index = indexOf(file)
+      again(file) shouldBe about
+      indexOf(file) shouldBe index
+      ItemDump(file).fold(2)(0)((count, _) => count + 1, _ + _).isWhole shouldBe true
   }
 
   it should "be whole when the closing bracket has no line end" in {
@@ -577,7 +583,90 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
       listed(root) shouldBe Set(Name, Packed, s"$Packed.index", "away")
   }
 
-  it should "leave the old one when it is interrupted" in {
+  it should "not take the place of folders and links with the names of its files" in {
+    temporary: root =>
+      val (file, _) = make(write(root, text))
+      val folder = DumpIndex.folderOf(file)
+      val mine = Files.createDirectory(root.resolve("mine"))
+      Files.writeString(mine.resolve("mine.txt"), "mine"): Unit
+      val part = folder.resolve("labels.bin")
+      val others = Vector[(String, () => Any)](
+        "a folder" -> (() =>
+          Files.createDirectory(part)
+          Files.writeString(part.resolve("mine.txt"), "mine")
+        ),
+        "a link to a folder" -> (() => Files.createSymbolicLink(part, mine)),
+        "a link to a file" -> (() => Files.createSymbolicLink(part, mine.resolve("mine.txt"))),
+        "a link to nothing" -> (() => Files.createSymbolicLink(part, root.resolve("none")))
+      )
+      for (what, put) <- others do
+        withClue(s"$what: "):
+          Files.delete(part)
+          put(): Unit
+          a[FileAlreadyExistsException] should be thrownBy again(file)
+          Files.exists(part, NOFOLLOW_LINKS) shouldBe true
+          Files.readString(mine.resolve("mine.txt")) shouldBe "mine"
+          if Files.isDirectory(part, NOFOLLOW_LINKS) then Files.delete(part.resolve("mine.txt"))
+      Files.move(folder, root.resolve("away")): Unit
+      Files.createSymbolicLink(folder, root.resolve("away")): Unit
+      a[FileAlreadyExistsException] should be thrownBy again(file)
+      Files.isSymbolicLink(folder) shouldBe true
+      listed(root.resolve("away")) should have size 6
+  }
+
+  it should "not take the place of what came there while the dump was read" in {
+    temporary: root =>
+      val (file, _) = make(write(root, text))
+      val folder = DumpIndex.folderOf(file)
+      a[FileAlreadyExistsException] should be thrownBy again(
+        file,
+        told = told =>
+          if told == Progress.Indexing then
+            Files.writeString(folder.resolve("mine.txt"), "mine"): Unit
+      )
+      Files.readString(folder.resolve("mine.txt")) shouldBe "mine"
+      listed(folder) should have size 7
+      listed(root) shouldBe Set(Name, Packed, s"$Packed.index")
+  }
+
+  it should "be opened whole when it comes while the old one is opened" in {
+    temporary: root =>
+      val merged = madeRun(root.resolve("tables"), "www.wikidata", "wikidatawiki", wikidata)
+      val (file, _) = make(write(root, text), Some(merged))
+      val times = AtomicInteger()
+      val index = DumpIndex.open(
+        file,
+        () => if times.incrementAndGet() == 1 then again(file): Unit
+      )
+      times.get shouldBe 2
+      index.about.knowsMerged shouldBe false
+      index.check()
+  }
+
+  "What a folder is made in" should "be removed without what its links lead to" in {
+    temporary: root =>
+      val mine = Files.createDirectory(root.resolve("mine"))
+      Files.writeString(mine.resolve("mine.txt"), "mine"): Unit
+      val partial = PartialFolder(root.resolve("target"))
+      Files.createDirectory(partial.path.resolve("index")): Unit
+      Files.createSymbolicLink(partial.path.resolve("index").resolve("link"), mine): Unit
+      partial.close()
+      listed(root) shouldBe Set("mine")
+      Files.readString(mine.resolve("mine.txt")) shouldBe "mine"
+  }
+
+  "A packed dump" should "not get the name of one that another has made meanwhile" in {
+    temporary: root =>
+      val mine = Files.writeString(root.resolve("mine"), "mine")
+      val target = Files.writeString(root.resolve("target"), "theirs")
+      a[FileAlreadyExistsException] should be thrownBy PartialFolder.place(mine, target)
+      Files.readString(target) shouldBe "theirs"
+      Files.delete(target)
+      PartialFolder.place(mine, target)
+      Files.readString(target) shouldBe "mine"
+  }
+
+  "An index made again" should "leave the old one when it is interrupted" in {
     val stages = Vector[Progress => Boolean](_ == Progress.Indexing, _ != Progress.Indexing)
     for stage <- stages do
       temporary: root =>

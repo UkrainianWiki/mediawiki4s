@@ -378,6 +378,15 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
       reads("uk", "dewiki") shouldBe 1
   }
 
+  it should "read an item and a property of one block at once" in {
+    val places = ConcurrentLinkedQueue[Long]()
+    withDump(opened = Watched(_, places)): (dump, _) =>
+      dump.warm(ids("Q2", "P31", "P5"), Languages, Wikis)
+      places should have size 1
+      dump.of("ukwiki").entities(ids("Q2", "P31", "P5")) should have size 3
+      places should have size 1
+  }
+
   it should "read what a merged item leads to" in {
     val places = ConcurrentLinkedQueue[Long]()
     withDump(opened = Watched(_, places)): (dump, _) =>
@@ -506,5 +515,9 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
                 asked.map(at => all(at) -> s"Зразок ${at + 1}").toMap
           catch case e: Throwable => failures.add(e): Unit
       threads.foreach(_.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds * 4)))
+      val left = threads.filter(_.isAlive)
+      left.foreach(_.interrupt())
+      left.foreach(_.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds)))
+      left shouldBe empty
       failures.asScala.toVector shouldBe Vector.empty
   }

@@ -25,7 +25,8 @@ do
   val extract = ItemExtract(dump, Vector(wiki), Vector("ukwiki"), Some(wikidata))
   println(extract.write(folder, Vector("uk", "mul", "en"), 8, println(_)))
 
-val items = ItemStore.open(folder).of("ukwiki") // an EntitySource
+val store = ItemStore.open(folder) // close it after the last page
+val items = store.of("ukwiki") // an EntitySource
 val wikidata = Wikidata(items, WikidataSettings.wikimedia("ukwiki")) // for the Lua modules
 ```
 
@@ -71,14 +72,18 @@ A store has what some wikis use. `IndexedDump` keeps **the whole dump** on your 
 
 ```scala
 import java.nio.file.Path
+import scala.util.Using
+import ua.org.wikimedia.mediawiki4s.dumps.tables.*
 import ua.org.wikimedia.mediawiki4s.dumps.wikidata.IndexedDump
 
+// dump and dumps as above; these tables tell which items were merged
+val tables = dumps.latest("www.wikidata", Set(PageTable, RedirectTable))
 val packed = Path.of("wikidata-20261221-all.blocks.json.zst")
-// dump and wikidata as above; the index is made beside the packed file
-println(IndexedDump.make(dump.file, packed, Some(wikidata), threads = 8, println(_)))
+// the index is made beside the packed file
+println(IndexedDump.make(dump.file, packed, tables, threads = 8, println(_)))
 
-val all = IndexedDump.open(packed)
-val items = all.of("trwiki") // any wiki, an EntitySource as that of a store
+Using.resource(IndexedDump.open(packed)): all =>
+  render(all.of("trwiki")) // any wiki, an EntitySource as that of a store
 ```
 
 `make` packs the text of the dump anew with zstd, in blocks of whole lines, and to the byte: any program for zstd unpacks the file, `ItemDump` reads it, and the
@@ -94,9 +99,8 @@ published dump need not be kept. It reads the dump as it is published, one packe
 **Both together** are best for pages: the store answers what it has, and only the rest is asked of the dump:
 
 ```scala
-val store = ItemStore.open(folder)
-val all = IndexedDump.open(packed)
-val items = store.of("ukwiki").orElse(all.of("ukwiki"))
+Using.resources(ItemStore.open(folder), IndexedDump.open(packed)): (store, all) =>
+  render(store.of("ukwiki").orElse(all.of("ukwiki")))
 ```
 
 - **Many pages at once:** tell the dump beforehand which items they will ask for, as the table `wbc_entity_usage` names them. Each block is then unpacked once for all of
@@ -114,7 +118,7 @@ val items = store.of("ukwiki").orElse(all.of("ukwiki"))
 An index that is damaged, lost, or of an older version of this library, as `open` or `check` tells, is made again from the packed file alone, which stays as it is:
 
 ```scala
-println(IndexedDump.index(packed, Some(wikidata), threads = 8, println(_)))
+println(IndexedDump.index(packed, tables, threads = 8, println(_)))
 ```
 
 That is some 20 to 25 minutes for the whole dump on 3 threads, by a part of it, where packing takes some 2 hours; the disk must read 109 GB for it. The old index stays until the new one is whole. A file that `make` did not pack, such as the published one or one that the program `zstd` packed, is
