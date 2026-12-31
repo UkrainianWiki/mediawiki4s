@@ -25,8 +25,8 @@ REASONS = {
                     "Of one kind of page or of one wiki, or a few parts of a page and no more."),
     BELOW: ("They cannot reach the bar of either table",
             "Their source shows it, whatever their age: they put no templates of a MediaWiki wiki "
-            "into a page, and they do not write a changed page back as wikitext. A run could show "
-            "only what else they do, which may be much."),
+            "into a page, and they do not change a call of a template and write it back. A run "
+            "could show only what else they do, which may be much."),
     UNMAINTAINED: ("No change for three years, and short of the bar",
                    "Neither the source was changed nor a release made for three years, and by the "
                    "documentation or the source something is missing that a table of the "
@@ -134,8 +134,8 @@ def page(entries, revision):
             "look."])]
     if waiting:
         parts += ["## Candidates, not run yet",
-                  "No reason below holds for them. Their tier follows from a run. Where a run needs more "
-                  "than a small program of ours, the table says what.",
+                  "No reason below holds for them. Their tier follows from a run. Where a run needs "
+                  "more than a small program of ours, the table says what.",
                   shown(waiting, "What its source or documentation shows")]
     for reason, (heading, meaning) in REASONS.items():
         some = having(entries, reason)

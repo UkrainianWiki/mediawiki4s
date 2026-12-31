@@ -1006,16 +1006,27 @@ def narrower_table(names, by_name, found):
     return table(["Parser", "What it is", *map(wide, SHOWN)], map(told, names))
 
 
+# The groups that decide of a table (`tier_of`).
+DECIDING = {PAGE: (TEMPLATES, OUTPUT, BASIC_HTML), TEXT: (EDITING,)}
+
+
 def below_the_bar(one, made):
-    """Who is asked of a table and has no row there, and where it stands."""
+    """Who is asked of a table and has no row there, with its share of each group that decides, and
+    where it stands."""
     others = [other for other in made if other is not one]
 
     def told(name):
+        shares = ", ".join(
+            f"{group['group']} {percent(cell['share']) if 'share' in cell else cell['word']}"
+            for wanted in DECIDING[one.kind] for group in one.groups if group["group"] == wanted
+            for cell in [group["cells"][name]])
         other = next((other for other in others if name in other.parsers), None)
-        return f"{name} (in [the other table]({anchor(HEADINGS[other.kind])}))" if other else \
-            f"{name} ([narrower]({anchor(NARROWER)}))"
+        place = f"in [the other table]({anchor(HEADINGS[other.kind])})" if other else \
+            f"[narrower]({anchor(NARROWER)})"
+        return f"{name} ({'; '.join(filter(None, [shares, place]))})"
     low = [name for name in one.every if name not in one.parsers]
-    return [f"Below the bar here: {', '.join(map(told, low))}."] if low else []
+    return [f"Below the bar here, with the shares that decide: {', '.join(map(told, low))}."] \
+        if low else []
 
 
 def first_tables(made, parsers, found):

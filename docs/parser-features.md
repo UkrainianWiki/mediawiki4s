@@ -32,7 +32,7 @@ They put templates in or write HTML. The bar: "some" of Templates or more, and "
 
 *Tags*: tags of extensions; *Data*: where the data comes from.
 
-Below the bar here: wikitexthtml (in [the other table](#parsers-that-read-or-change-wikitext)), WikiOxide ([narrower](#narrower-parsers)), wikitext2html ([narrower](#narrower-parsers)), scatter-wikitext-expand ([narrower](#narrower-parsers)).
+Below the bar here, with the shares that decide: wikitexthtml (Templates 21 %, Output 96 %, Basic markup in HTML 58 %; in [the other table](#parsers-that-read-or-change-wikitext)), WikiOxide (Templates 40 %, Output 45 %, Basic markup in HTML 0 %; [narrower](#narrower-parsers)), wikitext2html (Templates 0 %, Output 5 %, Basic markup in HTML 46 %; [narrower](#narrower-parsers)), scatter-wikitext-expand (Templates 12 %, Output 15 %, Basic markup in HTML 0 %; [narrower](#narrower-parsers)).
 
 ### Parsers that read or change wikitext
 
@@ -52,7 +52,7 @@ They change wikitext. The bar: "most" of Editing or more. No official tests are 
 
 *Data*: where the data comes from.
 
-Below the bar here: XOWA (in [the other table](#parsers-that-make-a-page)), wikitextprocessor (in [the other table](#parsers-that-make-a-page)), rWikiText (in [the other table](#parsers-that-make-a-page)).
+Below the bar here, with the shares that decide: XOWA (Editing 65 %; in [the other table](#parsers-that-make-a-page)), wikitextprocessor (Editing 58 %; in [the other table](#parsers-that-make-a-page)), rWikiText (Editing 47 %; in [the other table](#parsers-that-make-a-page)).
 
 ### Narrower parsers
 
@@ -69,7 +69,7 @@ No feature that decides of a table is "yes" or "partly" for these, so they have 
 
 - **wikrs** has: plain text, a dump; in part: rows and cells of tables (5 of 13), items of lists (2 of 13), tree (2 of 15).
 
-**Candidates**, not run yet: JAMWiki, libmwparser, mediawiki2latex, MwParserFromScratch, Mylyn WikiText, ParseWiki, react-wikitext, smc.mw, WikiCloth, WikiExtractor, wikiparser-java, wtf_wikipedia. [The archive](parser-archive.md) says why these, and why 50 others are not compared.
+**Candidates**, not run yet: JAMWiki, libmwparser, mediawiki2latex, MwParserFromScratch, Mylyn WikiText, ParseWiki, react-wikitext, smc.mw, TomeRaider export, WikiCloth, WikiExtractor, wikiparser-java, WikiTaxi, wtf_wikipedia. [The archive](parser-archive.md) says why these, and why 49 others are not compared.
 
 ### The features and their counts
 

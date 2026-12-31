@@ -667,7 +667,7 @@ class Tables(unittest.TestCase):
         self.assertIn(f"| [low]({URL})<br>low-tongue, 2026&#8209;07 | what low is for | ", text)
         self.assertIn(f"| [Out]({URL})<br>", text)
         self.assertNotIn(f"| [P]({URL})", text.split("### Narrower parsers")[1])
-        self.assertIn("Below the bar here: low ([narrower](#narrower-parsers)).", text)
+        self.assertIn("low (Templates 0 %, Output 50 %; [narrower](#narrower-parsers)).", text)
 
     def test_who_was_not_asked_the_tests_is_told_above_the_table(self):
         def above(*names):
@@ -698,9 +698,11 @@ class Tables(unittest.TestCase):
                 parser("Q", {A: "yes", B: "no", C: "yes"}, kinds=["page", "text"])]
         text = "\n".join(overview.first_tables(self.tables(*both), both, []))
         page, reads = text.split("### Parsers that read or change wikitext")
-        self.assertIn("Below the bar here: Q (in [the other table]"
+        self.assertIn("Below the bar here, with the shares that decide: Q (Templates 0 %, "
+                      "Output 100 %; in [the other table]"
                       "(#parsers-that-read-or-change-wikitext)).", page)
-        self.assertIn("Below the bar here: P (in [the other table]"
+        self.assertIn("Below the bar here, with the shares that decide: P (Editing 0 %; "
+                      "in [the other table]"
                       "(#parsers-that-make-a-page)).", reads)
         self.assertNotIn("### Narrower", text)
 
