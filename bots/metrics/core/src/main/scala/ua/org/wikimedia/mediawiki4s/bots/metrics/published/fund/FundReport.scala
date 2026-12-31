@@ -1,0 +1,251 @@
+package ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund
+
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Metric
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+
+/** The page of a yearly report of a Community Fund grant on Meta: a table of people, one of the
+  * projects' pages, one of metrics that the affiliate named, and one of the money spent, whose
+  * notes are its own. It has the year's totals alone.
+  *
+  * The year is that of the page's title. A year in a heading or a caption decides nothing, since a
+  * page is often copied from that of the year before: it is told once.
+  */
+object FundReport extends PublishedForm:
+
+  val name: String = "yearly report of a Community Fund grant"
+
+  /** A page without exactly one table of people is not of this form. */
+  def read(document: Document, year: Int): Option[Reading] = document match
+    case Document.Page(title, text) if isOf(title, year) =>
+      val tables = PageTables.read(text)
+      val found = FundTable.values.toVector.map(kind => kind -> tables.flatMap(Headed.of(kind, _)))
+      Option.when(found.exists((kind, own) => kind == FundTable.People && own.size == 1)) {
+        val headed = found.flatMap((_, own) => own)
+        val parts = found.map(readKind)
+        val named = yearsNamed(text, headed.flatMap(headingsOf), headed.flatMap(_.rows), year)
+        Reading(
+          name,
+          parts.flatMap(_.found),
+          headed.flatMap(sheets).distinct,
+          named.toVector ++ parts.flatMap(_.notRead),
+          None,
+          moneyOf(tables, headed, text, year, named)
+        )
+      }
+    case _ => None
+
+  /** Whether `title` names `year` and no other, or none. The last part of a title is the report's
+    * own, and one before it tells the report's year only when it is nothing but years: the grant's
+    * name may say when it began. Of several years none is chosen.
+    */
+  private[published] def isOf(title: PageTitle, year: Int): Boolean =
+    val parts = CutYears.replaceAllIn(title.value, "$1-$2").split('/').toVector.reverse
+    val own = parts.take(1).flatMap(years)
+    val before = parts.drop(1).filter(OnlyYears.matches).map(years).find(_.nonEmpty)
+    val named = if own.nonEmpty then own else before.getOrElse(Vector.empty)
+    named.forall(_ == year)
+
+  /** The years of a text; `2024-25` names two. */
+  private def years(text: String): Vector[Int] =
+    PublishedText.years(ShortSpan.replaceAllIn(text, "$1 20$2"))
+
+  private val ShortSpan = """(?<![0-9])(20[0-9]{2}) ?[-–—] ?([0-9]{2})(?![0-9])""".r
+
+  /** Two years that the `/` between them makes two parts of a title. */
+  private val CutYears = """(?<![0-9])(20[0-9]{2})/([0-9]{2})(?![0-9])""".r
+  private val OnlyYears = """[\s0-9–—-]+""".r
+
+  /** A table of a kind, cut at the row of its columns' names, and the column of its rows' names. */
+  private final case class Headed(
+      kind: FundTable,
+      table: PageTable,
+      header: Vector[PageCell],
+      names: Int,
+      rows: Vector[PageTableRow]
+  ):
+    val headings: Vector[String] = header.map(cell => PublishedText.heading(cell.text))
+
+  private object Headed:
+
+    /** `None` unless exactly one row names the columns, one of them of figures. */
+    def of(kind: FundTable, table: PageTable): Option[Headed] =
+      val heads = for
+        (row, at) <- table.rows.zipWithIndex
+        (cell, names) <- row.cells.zipWithIndex
+        if !cell.isRepeated && PublishedText.heading(cell.text) == kind.names
+      yield Head(at, names)
+      heads match
+        case Vector(Head(at, names)) =>
+          Some(Headed(kind, table, table.rows(at).cells, names, table.rows.drop(at + 1)))
+            .filter(_.headings.exists(of => kind.columns.exists(_.mayBe(of))))
+        case _ => None
+
+    /** Where the row of the columns' names is, and in it the column of the rows' names. */
+    private final case class Head(row: Int, names: Int)
+
+  private def readKind(kind: FundTable, tables: Vector[Headed]): Partly[PublishedFigure] =
+    tables match
+      case Vector(one) =>
+        one.table.notLaidOut.fold(readTable(one))(Partly.told(kind.place, _))
+      case Vector() => Partly.told(kind.place, Reason.NoTable)
+      case _        => Partly.told(kind.place, Reason.SeveralTables)
+
+  /** A column of figures, and where it stands. */
+  private final case class Placed(column: FundColumn, at: Int)
+
+  private def readTable(table: Headed): Partly[PublishedFigure] =
+    val (lacking, columns) = table.kind.columns.partitionMap(placed(table, _))
+    val rowsOf = table.rows.flatMap(rowName(table, _)).groupBy(identity)
+    val rows = table.rows.map { row =>
+      val isOnly = rowName(table, row).forall(rowsOf(_).size == 1)
+      readRow(table, columns, row, isOnly)
+    }
+    val loose = Option.when(table.table.hasLooseText)(
+      NotRead(table.kind.place, Reason.LooseText)
+    )
+    Partly.all(Partly(Vector.empty, lacking ++ loose) +: rows)
+
+  /** The one column that could be this one, when it has its very name. */
+  private def placed(table: Headed, column: FundColumn): Either[NotRead, Placed] =
+    val like = table.headings.zipWithIndex.filter((heading, _) => column.mayBe(heading))
+    like match
+      case Vector((heading, at)) if column.isExactly(heading) => Right(Placed(column, at))
+      case _                                                  =>
+        Left(
+          NotRead(
+            s"${table.kind.place}, ${column.title}",
+            Reason.NoColumn
+          )
+        )
+
+  /** A row's name as rows are told apart by it, `None` for a row without one. */
+  private def rowName(table: Headed, row: PageTableRow): Option[String] =
+    row.cells.lift(table.names).filterNot(_.isBlank).map(_.key)
+
+  private def readRow(
+      table: Headed,
+      columns: Vector[Placed],
+      row: PageTableRow,
+      isOnly: Boolean
+  ): Partly[PublishedFigure] =
+    val name = row.cells.lift(table.names)
+    val title = name.filterNot(_.isBlank).map(_.name)
+    val place = title.fold(table.kind.place)(of => s"${table.kind.place}: $of")
+    // A name that goes on over the other columns heads the rows below it.
+    def saysMore(cell: PageCell): Boolean = !cell.isBlank &&
+      !name.exists(of => of.isMerged && cell.isRepeated && cell.text == of.text)
+    val isWhole = row.cells.size == table.header.size
+    val figures = columns.flatMap(of => row.cells.lift(of.at).filter(saysMore).map(of -> _))
+    if !isWhole && !row.cells.filterNot(_.isRepeated).forall(_.isBlank) then
+      Partly.told(place, Reason.ShortRow)
+    else if figures.isEmpty then Partly.Nothing
+    else if title.isEmpty then Partly.told(place, Reason.Nameless)
+    else if !isOnly then Partly.told(place, Reason.SeveralRows)
+    else
+      val counted = figures.flatMap((of, cell) =>
+        rowName(table, row).flatMap(table.kind.metric(_, of.column)).map(Counted(of, cell, _))
+      )
+      if rowName(table, row).exists(table.kind.isNotCounted) then
+        Partly.told(place, Reason.RowNotCounted)
+      else if counted.isEmpty then Partly.told(place, Reason.RowUnknown)
+      else Partly.all(counted.map(figure(table, place, comment(table, row), _)))
+
+  /** A cell under one of the columns, with the metric that it is of. */
+  private final case class Counted(under: Placed, cell: PageCell, metric: Metric)
+
+  private def figure(
+      table: Headed,
+      place: String,
+      comment: Option[String],
+      of: Counted
+  ): Partly[PublishedFigure] =
+    val cellPlace = s"$place, ${table.header(of.under.at).name}"
+    PublishedText.figure(of.cell.text) match
+      case _ if of.cell.isMerged    => Partly.told(cellPlace, Reason.Merged)
+      case CellFigure.Nothing       => Partly.Nothing
+      case CellFigure.Unclear       => Partly.told(cellPlace, Reason.NotWhole)
+      case CellFigure.Whole(number) =>
+        val read = PublishedFigure(
+          of.under.column.part,
+          Level.Year,
+          "",
+          None,
+          of.metric.id,
+          number,
+          place,
+          comment,
+          None
+        )
+        Partly(Vector(read), Vector.empty)
+
+  private def comment(table: Headed, row: PageTableRow): Option[String] =
+    table.headings.zipWithIndex.collect {
+      case (heading, at) if Comments.matches(heading) => at
+    } match
+      case Vector(at) => row.cells.lift(at).filterNot(_.isBlank).map(of => KeptCell.line(of.text))
+      case _          => None
+
+  private val Comments = """comments?\b.*""".r
+
+  private val YearOfGrant = """(?i)\byear\s*([0-9]{1,2})\b""".r
+  private val SwitchedBy = """(?i)#switch:\s*(year\s*[0-9]{1,2})\s*\|""".r
+
+  /** How the template at the top of the page is given the year that it shows. */
+  private val YearOfPage = """(?i)\|\s*year\s*=\s*(year\s*[0-9]{1,2})\s*[|}]""".r
+
+  private def headingsOf(of: Headed): Vector[String] =
+    of.table.section.toVector ++ of.table.caption ++ of.header.map(_.text)
+
+  /** The table of money, whose heading of another year is told only where the other tables, whose
+    * note is `named`, do not say the same.
+    */
+  private def moneyOf(
+      tables: Vector[PageTable],
+      headed: Vector[Headed],
+      text: String,
+      year: Int,
+      named: Option[NotRead]
+  ): Option[PublishedMoney] =
+    val own = FundMoney.tables(tables)
+    Option.when(own.nonEmpty) {
+      val headings = headed.flatMap(headingsOf) ++ own.flatMap(FundMoney.headings)
+      val withOwn = yearsNamed(text, headings, headed.flatMap(_.rows), year)
+      FundMoney.read(own, year, withOwn.filterNot(named.contains).toVector)
+    }
+
+  /** The note that headings name another year, or not all the same `Year 2` of the grant, as the
+    * `rows` below them may too.
+    */
+  private def yearsNamed(
+      text: String,
+      all: Vector[String],
+      rows: Vector[PageTableRow],
+      year: Int
+  ): Option[NotRead] =
+    val headings = all.distinct
+    val others = headings.map(PublishedText.years).filterNot(_.contains(year)).flatten
+    val switches = for
+      row <- rows
+      cell <- row.cells.filterNot(_.isRepeated)
+      switch <- SwitchedBy.findAllMatchIn(cell.source)
+    yield switch.group(1)
+    val ofPage = YearOfPage.findFirstMatchIn(text).map(_.group(1)).toVector
+    val ofGrant = (headings ++ switches ++ ofPage)
+      .flatMap(YearOfGrant.findAllMatchIn(_))
+      .map(_.group(1).toInt)
+      .distinct
+      .sorted
+    val named = others.distinct.sorted.map(_.toString) ++
+      (if ofGrant.size > 1 then ofGrant.map(of => s"Year ${of.toString}") else Vector.empty)
+    Option.when(named.nonEmpty)(
+      NotRead("Headings", Reason.OtherYears, Vector(named.mkString(", "), year.toString))
+    )
+
+  /** The sheets that the texts of a table's cells link to. */
+  private def sheets(table: Headed): Vector[SheetAddress] =
+    for
+      row <- table.rows
+      cell <- row.cells.filterNot(_.isRepeated)
+      address <- SheetAddress.in(cell.text)
+    yield address

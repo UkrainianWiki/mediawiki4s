@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 import java.nio.file.Path
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, InputFile, Metric, TargetMetric}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.FundTable
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.CellRef
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** A cell of a sheet, by the name of its tab. */

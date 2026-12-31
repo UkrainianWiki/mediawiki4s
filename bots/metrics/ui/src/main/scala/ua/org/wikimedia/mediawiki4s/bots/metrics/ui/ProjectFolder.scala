@@ -14,7 +14,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 import scala.util.{Try, Using}
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.ExpenseTable
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.ExpenseTable
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.HistoryChoice
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{Labels, Report, ReportData}

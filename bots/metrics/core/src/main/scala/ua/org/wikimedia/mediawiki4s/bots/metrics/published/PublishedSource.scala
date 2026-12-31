@@ -7,6 +7,7 @@ import java.util.Locale
 import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.Sheet
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 

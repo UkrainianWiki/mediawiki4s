@@ -10,7 +10,8 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.FakeReads
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{Pairs, PublishedTable}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.findings.Pairs
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedTable
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.Role

@@ -3,7 +3,10 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 import java.time.{LocalDate, Month}
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{FormProblem, PublishedText, Sheet}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.form.{BudgetForms, BudgetRead, ReadFund}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.SpendingFiles
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.Sheet
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{FormProblem, PublishedText}
 
 /** A workbook that was read and is not kept yet, against the budget of the `version`: `read` is the
   * fund of its `sheet` that was chosen, and `into` the project's fund that it is for, `None` for a

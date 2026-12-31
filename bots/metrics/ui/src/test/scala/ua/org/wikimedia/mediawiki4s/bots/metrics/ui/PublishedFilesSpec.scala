@@ -14,6 +14,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.findings.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Outcome
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response}
 

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.count
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PageCell, PageTableRow, PageTables}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.{PageCell, PageTableRow, PageTables}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
