@@ -30,6 +30,25 @@ class RehabilitationHintSpec extends AnyFlatSpec with Matchers:
       Vector(1956)
   }
 
+  it should "not end a sentence at an abbreviation" in {
+    RehabilitationHint.years("У 1956 р. Прикладний посмертно реабілітований.") shouldBe
+      Vector(1956)
+    RehabilitationHint.years("Реабілітований у м. Києві 1956 року.") shouldBe Vector(1956)
+    RehabilitationHint.years("Реабілітований в с. Прикладне ім. Прикладу 1956 року.") shouldBe
+      Vector(1956)
+  }
+
+  it should "end a sentence before a digit, a quote or a bracket" in {
+    val next = "Реабілітований посмертно. 1956 року вийшла збірка."
+    RehabilitationHint.years(next) shouldBe Vector.empty
+    RehabilitationHint.years("Реабілітований посмертно. (Видано 1956.)") shouldBe Vector.empty
+    RehabilitationHint.years("Реабілітований посмертно. ''Вибране'' 1956.") shouldBe Vector.empty
+  }
+
+  it should "read a word with a stress mark" in {
+    RehabilitationHint.years("Реабіліто\u0301ваний 1956 року.") shouldBe Vector(1956)
+  }
+
   it should "pass over references and comments" in {
     val text = "Реабілітований посмертно.<ref name=a>Газета, 1990.</ref> <!-- 1991 --> Потім."
     RehabilitationHint.years(text) shouldBe Vector.empty

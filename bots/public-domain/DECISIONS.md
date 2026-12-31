@@ -13,4 +13,5 @@ A new decision or gap goes here.
 ## Known gaps
 
 - **Wikidata's own candidates are not read:** those who died in the year and have no article in the uk.wikipedia category, or no article at all but a tie to Ukraine. It is the design's first later step.
-- **A search hit of uk.wikisource that its text does not confirm is named nowhere.** The year is read from the calls of `{{автор}}` by that name, so a page that calls the template through a redirect, or writes the field in a way that has no four-digit year first, is left out without a trace.
+- **An author template called through a redirect is not read.** The year is read from the calls of `{{автор}}` by that name; a search hit without such a call that gives a year is `unconfirmed`, for a person to read.
+- **The hint of uk.wikipedia reads only words that start with «реабілітов».** «Посмертна реабілітація — 1956» or «реабілітували 1956 року» give no hint; the person is listed as posthumously rehabilitated all the same.

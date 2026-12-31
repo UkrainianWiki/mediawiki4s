@@ -41,10 +41,13 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
       "ppprop" -> "wikibase_item"
     )(json(s""""query":{"pages":[${pages.mkString(",")}]}"""))
 
-  private def textsOf(titles: String*)(rows: (Int, Int, String, String)*) =
+  private def textsOf(titles: String*)(rows: (Int, Int, String, String)*)(using
+      missing: Set[String] = Set.empty
+  ) =
     val pages = rows.map { (id, ns, title, text) =>
       val content = ujson.write(ujson.Str(text))
-      s"""{"pageid":$id,"ns":$ns,"title":"$title","revisions":[{"revid":${id + 100},
+      if missing(title) then s"""{"ns":$ns,"title":"$title","missing":true}"""
+      else s"""{"pageid":$id,"ns":$ns,"title":"$title","revisions":[{"revid":${id + 100},
          |"parentid":0,"timestamp":"2026-01-02T03:04:05Z",
          |"slots":{"main":{"contentmodel":"wikitext","content":$content}}}]}""".stripMargin
     }
@@ -151,7 +154,33 @@ class WikiCandidatesSpec extends AnyFlatSpec with Matchers:
           Some(PageTitle(first))
         )
       ),
-      Vector.empty
+      Vector.empty,
+      Vector(PageTitle(third))
+    )
+  }
+
+  it should "keep a hit the template does not confirm as unconfirmed" in {
+    val plain = "Автор:Приклад Перший"
+    val gone = "Автор:Приклад Другий"
+    val other = "Автор:Приклад Третій"
+    val undated = "Автор:Приклад Четвертий"
+    val titles = Vector(plain, gone, other, undated)
+    val found = run(
+      searched(total = 4)(1 -> plain, 2 -> gone, 3 -> other, 4 -> undated),
+      textsOf(titles*)(
+        (1, 102, plain, "Реабілітація 1956."),
+        (2, 102, gone, ""),
+        (3, 102, other, "{{автор|реабілітація=1958}}\nРеабілітація 1956."),
+        (4, 102, undated, "{{автор|реабілітація=так}}")
+      )(using Set(gone)),
+      codec,
+      markupWords
+    )(WikiCandidates.rehabilitated(_, Year))
+
+    found shouldBe Candidates(
+      Vector.empty,
+      Vector.empty,
+      Vector(PageTitle(plain), PageTitle(gone), PageTitle(undated))
     )
   }
 

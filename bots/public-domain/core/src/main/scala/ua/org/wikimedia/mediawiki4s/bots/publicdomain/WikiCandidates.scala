@@ -20,8 +20,14 @@ final case class Found(
   *
   * @param withoutItem
   *   the named pages without an item, for the review table
+  * @param unconfirmed
+  *   the pages that a search named and their text does not confirm, for the review table
   */
-final case class Candidates(found: Vector[Found], withoutItem: Vector[PageTitle])
+final case class Candidates(
+    found: Vector[Found],
+    withoutItem: Vector[PageTitle],
+    unconfirmed: Vector[PageTitle] = Vector.empty
+)
 
 /** A search answer that did not hold every page found: nothing is made of it. */
 final class IncompleteSearch(message: String) extends RuntimeException(message)
@@ -48,33 +54,33 @@ object WikiCandidates:
 
   /** The author pages whose template `автор` has `year` as the first year of its field
     * `реабілітація`. The pages are found by a search and confirmed by their text, so a year in
-    * other text is not taken. Fails with [[IncompleteSearch]] on an answer that was cut, and never
-    * gives a shorter list.
+    * other text is not taken. A hit whose page is missing, or has no such call with a year in that
+    * field, is `unconfirmed`; one whose field has another year is left out. Fails with
+    * [[IncompleteSearch]] on an answer that was cut, and never gives a shorter list, and with
+    * [[ua.org.wikimedia.mediawiki4s.DecodeError]] on a page whose text is hidden.
     */
   def rehabilitated(wikisource: Wiki[Identity], year: Int): Candidates =
     val hits = search(wikisource, s"""insource:"$RehabilitationField $year"""")
     val texts = textsOf(wikisource, hits)
     lazy val syntax =
       WikiSyntax.of(wikisource.site.titleCodec, wikisource.site.markupWords)
-    val confirmed = hits.filter { title =>
-      texts.get(title).exists { text =>
-        Wikitext.parse(text, syntax).templates(AuthorTemplate).exists { call =>
-          call
-            .value(RehabilitationField)
-            .flatMap(value =>
-              RehabilitationHint.yearsIn(RehabilitationHint.written(value)).headOption
-            )
-            .contains(year)
-        }
-      }
-    }
+    def stated(text: String): Vector[Int] =
+      Wikitext
+        .parse(text, syntax)
+        .templates(AuthorTemplate)
+        .flatMap(_.value(RehabilitationField))
+        .flatMap(value => RehabilitationHint.yearsIn(RehabilitationHint.written(value)).headOption)
+    val read = hits.map(title => title -> texts.get(title).toVector.flatMap(stated))
+    val confirmed = read.collect { case (title, years) if years.contains(year) => title }
+    val unconfirmed = read.collect { case (title, years) if years.isEmpty => title }
     candidates(wikisource, confirmed) { (item, title) =>
       Found(item, Vector(Source.WikisourceAuthor(title, year)), None, Some(title))
-    }
+    }.copy(unconfirmed = unconfirmed)
 
   /** The articles of `Категорія:Посмертно реабілітовані`, each with that source, and with a hint
-    * where [[RehabilitationHint]] reads `year` in its text. An article that has no text to read is
-    * named all the same, without a hint.
+    * where [[RehabilitationHint]] reads `year` in its text. An article that is gone when the texts
+    * are read is named all the same, without a hint; one whose text is hidden fails the whole
+    * reading with [[ua.org.wikimedia.mediawiki4s.DecodeError]].
     */
   def hinted(wikipedia: Wiki[Identity], year: Int): Candidates =
     val titles = articles(wikipedia, PosthumousCategory)
@@ -123,13 +129,13 @@ object WikiCandidates:
 
   private def itemsOf(wiki: Wiki[Identity], titles: Vector[PageTitle]): Map[PageTitle, EntityId] =
     val props = PageProps(PagePropsParams().prop(ItemProperty))
-    titles
-      .grouped(wiki.multiValueLimit)
-      .flatMap { batch =>
-        wiki.query.titles(batch).prop(props).pages.all.collect {
-          case PageResult.Found(_, _, title, found, _) =>
-            title -> found.pageprops.get(ItemProperty).flatMap(EntityId.parse)
-        }
+    wiki.query
+      .titles(titles)
+      .prop(props)
+      .pages
+      .all
+      .collect { case PageResult.Found(_, _, title, found, _) =>
+        title -> found.pageprops.get(ItemProperty).flatMap(EntityId.parse)
       }
       .collect { case (title, Some(item)) => title -> item }
       .toMap
