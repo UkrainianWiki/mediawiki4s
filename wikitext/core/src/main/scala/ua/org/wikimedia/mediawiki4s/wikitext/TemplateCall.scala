@@ -149,10 +149,11 @@ final class TemplateCall private[wikitext] (
     requireViewed()
     ArgumentRemoval(document, this, name, swallowed).edit
 
-  private def requireViewed(): Unit = require(
-    document.reading == Reading.Viewed,
-    "a page read as it is transcluded is not changed: read it with Wikitext.parse"
-  )
+  private def requireViewed(): Unit =
+    if document.reading != Reading.Viewed then
+      throw IllegalArgumentException(
+        "a page that is read as it is transcluded cannot be changed: parse its text as it is viewed"
+      )
 
   /** The arguments with their names, a number for one without a name. */
   private[wikitext] lazy val parameters: Vector[CallParameter] =

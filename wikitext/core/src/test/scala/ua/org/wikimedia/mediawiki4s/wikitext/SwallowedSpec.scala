@@ -19,7 +19,8 @@ class SwallowedSpec extends AnyFlatSpec with Matchers:
 
   private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector(template)))
 
-  private def parse(source: String): Document = Wikitext.parse(source, syntax)
+  /** The spec of the Java module notes each `source`. */
+  protected def parse(source: String): Document = Wikitext.parse(source, syntax)
 
   private def after(source: String, edit: TemplateCall => Edit): String =
     val page = parse(source)
