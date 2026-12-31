@@ -226,6 +226,7 @@ reason in `api/differs.tsv`, and a line that is not needed fails:
 
 ```bash
 A=wikitext/api/src/test/resources/api/answers.jsonl; scripts/wikitext-truth.sh api $A $A
+A=wikitext/api/src/test/resources/api/formulas.jsonl; scripts/wikitext-truth.sh api $A $A   # of a wiki with formulas, each case with "math":true and an id that begins with formula-
 ```
 
 What a page takes from Wikidata (`{{#property:}}`, `{{#statements:}}` and `mw.wikibase` of modules) is asked of the same

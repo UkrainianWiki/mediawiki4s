@@ -165,6 +165,7 @@
 
 ### Task 10: What the API tells, and the documents
 
-- [ ] `action=parse`: categories, modules and styles (`ext.math.styles`, `ext.math.polyfills`, `ext.math.mathjax`, `ext.math.popup`), saved from the judge
-- [ ] The table of parsers: the group of formulas for all parsers, from the same cases
-- [ ] `docs/coverage`-like lists, `DECISIONS.md`, the design's status; checks; review; pull request
+- [x] `action=parse`: modules and styles (`ext.math.styles`, `ext.math.polyfills`, `ext.math.mathjax`, `ext.math.popup`), saved from the judge. The categories of formulas with errors are tracking categories, of which the API tells none ([its decisions](../../../wikitext/api/DECISIONS.md))
+- [x] (with task 8) The table of parsers: the group of formulas for all parsers, from the same cases
+- [x] `docs/coverage`-like lists, `DECISIONS.md`, the design's status; checks
+- [ ] Review; pull request
