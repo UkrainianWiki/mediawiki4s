@@ -89,6 +89,27 @@
       "answer": "no",
       "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L95-L141",
       "note": "it uses the values on the way to HTML only"
+    },
+    {
+      "row": "tree",
+      "answer": "no",
+      "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L95-L141",
+      "note": "it uses the tree of wikitextparser inside, and gives HTML only"
+    },
+    {
+      "row": "plain text",
+      "answer": "no",
+      "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L95-L141"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L95-L141"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L95-L141"
     }
   ],
   "remarks": [
