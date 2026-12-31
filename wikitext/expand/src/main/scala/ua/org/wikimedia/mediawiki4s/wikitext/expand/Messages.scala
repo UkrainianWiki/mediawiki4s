@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.FirstLetter
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Node, Siblings, WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Wikitext}
 
 import Problem.Kind
 
@@ -106,16 +106,7 @@ private[wikitext] object Messages:
 
   /** The keys of the messages that the text of a page names itself, not by a call. */
   def namedIn(document: Document): Vector[String] =
-    document.readNodes
-      .collect { case Node.Template(_, name, _) => name.nodes }
-      .collect { case Vector(Node.Text(span)) => span.in(document.source) }
-      .flatMap(name => named(name, document.syntax))
-      .toVector
-
-  private def named(name: String, syntax: WikiSyntax): Option[String] =
-    Option(name.indexOf(':'))
-      .filter(colon => colon > 0 && syntax.functionId(name.substring(0, colon)).contains(Int))
-      .map(colon => keyOf(Php.trimmed(name.substring(colon + 1))))
+    PageCalls.firstOf(Int, document).map(keyOf)
 
   /** Whether `key`, the name of a page, may be that of a message in one language, as `Sunday/de`,
     * which MediaWiki then has though there is no message by the whole key.

@@ -159,7 +159,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **An error message that the wiki has changed** may hold more than links to pages. What it then has of web addresses, categories, footnotes, galleries or switches counts for the page, which it does not in
   MediaWiki. A `<nowiki>` in the words of its links is not put back when the error itself stands in the words of a link.
 - **An address with a tab or the end of a line in it** (`.\9 ./x.png`) is not let through. MediaWiki lets it, and a browser then reads `../x.png`.
-- **The library `mw.ext.TemplateStyles`** of modules is not here: a module that asks for it stands as it is written, with the problem `NoLuaLibrary`.
+- **The library `mw.ext.TemplateStyles`** of modules gives the tag that `{{#tag:templatestyles||src=…}}` gives, on a wiki that has the tag. `link(nil)` or `link({})`, at which MediaWiki fails to show the page at all, leaves the module's call as it is written, with the problem `NoLuaFunction`.
 
 ## Maps (`<mapframe>`, `<maplink>`)
 

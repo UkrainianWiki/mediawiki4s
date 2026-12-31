@@ -11,7 +11,7 @@ ELSEWHERE = 0.001
 HIGH_THERE, HIGH_ELSEWHERE = 50, 100
 
 # The libraries of Lua that mediawiki4s has. Of any other one it tells that it lacks it.
-OUR_LIBRARIES = {"mw.ext.ParserFunctions", "mw.ext.data"}
+OUR_LIBRARIES = {"mw.ext.ParserFunctions", "mw.ext.TemplateStyles", "mw.ext.data"}
 
 
 class Refused(Exception):

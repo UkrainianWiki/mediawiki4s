@@ -9,7 +9,7 @@ import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRepository, FileRules, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, FileRules, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   Answers,
   Limits,
@@ -149,22 +149,8 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
 
 object HtmlCases:
 
-  /** The settings of the wiki of `scripts/wikitext-truth.sh`. Its page for uploads has a name in
-    * the wiki's language.
-    */
-  val Files: FileRules = FileRules(
-    Vector("local", "shared")
-      .map: name =>
-        val url = s"https://upload.example.org/$name"
-        name -> FileRepository(url, s"$url/thumb")
-      .toMap,
-    defaultWidth = 250,
-    FileRules.LargestDrawing,
-    Some(
-      "/w/index.php?title=%D0%A1%D0%BF%D0%B5%D1%86%D1%96%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0:" +
-        "%D0%97%D0%B0%D0%B2%D0%B0%D0%BD%D1%82%D0%B0%D0%B6%D0%B5%D0%BD%D0%BD%D1%8F"
-    )
-  )
+  /** The settings of the wiki of `scripts/wikitext-truth.sh`. */
+  val Files: FileRules = Answers.Files
 
   /** The wiki of `scripts/wikitext-truth.sh` with maps, `Map` as it calls that page. */
   val Maps: MapRules = MapRules(
@@ -200,6 +186,12 @@ object HtmlCases:
 
   /** Pages with styles of templates. */
   lazy val styles: HtmlCases = savedIn("html/styles.jsonl")
+
+  /** Pages with the addresses of files. */
+  lazy val fileAddresses: HtmlCases = savedIn("html/file-paths.jsonl")
+
+  /** Pages whose modules ask for styles. */
+  lazy val moduleStyles: HtmlCases = savedIn("html/module-styles.jsonl")
 
   /** Pages with modules that place pictures by their sizes. */
   lazy val moduleFiles: HtmlCases = savedIn("html/module-files.jsonl")

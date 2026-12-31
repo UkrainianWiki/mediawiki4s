@@ -1,17 +1,23 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.ZoneOffset.UTC
+import java.time.format.DateTimeFormatter
+import java.time.{Instant, LocalDateTime}
+
 import scala.collection.immutable.VectorMap
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
+import ua.org.wikimedia.mediawiki4s.user.UserTarget
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** A page to expand, the texts of the other pages of its wiki in their order, and the wiki's files:
   * a line of what `scripts/wikitext-truth.sh` reads. Any other file is missing. `messages` has
   * texts of the interface, `None` for one that the wiki lacks. It lacks the labels of a group of
   * footnotes that are not among them; of any other nothing is known. `models` has the content
-  * models of pages whose titles do not tell them; without one a page holds wikitext.
+  * models of pages whose titles do not tell them; without one a page holds wikitext. `isSaved`
+  * tells whether the page is the one of its title in `pages`.
   */
 final case class PageCase(
     id: String,
@@ -20,8 +26,23 @@ final case class PageCase(
     pages: Map[String, String],
     files: Map[FileName, FileFacts] = Map.empty,
     messages: Map[String, Option[String]] = Map.empty,
-    models: Map[String, String] = Map.empty
+    models: Map[String, String] = Map.empty,
+    protections: Map[PageTitle, Vector[OwnProtection]] = Map.empty,
+    revisions: Map[PageTitle, LastRevision] = Map.empty,
+    numbers: Option[SiteInfo.Numbers] = None,
+    isSaved: Boolean = false
 ):
+
+  /** The page as the revision that its wiki has of it, or as one that nobody has saved. */
+  def state: PageState =
+    if !isSaved then PageState.Unsaved
+    else
+      val number = RevisionId(pages.keys.toVector.indexOf(title) + 1L)
+      PageState.Saved(
+        number,
+        own = OwnRevision.Newest,
+        made = revisions.get(PageTitle(title))
+      )
 
   /** Its pages, which have their numbers and those of their revisions in their order, as
     * `Truth.php` gives them.
@@ -35,7 +56,7 @@ final case class PageCase(
     // The tables of Commons are not pages of this wiki
     val texts = pages.collect:
       case (name, text) if !name.startsWith("Data:") => PageTitle(name) -> text
-    val numbers = texts.keys.zipWithIndex.map((title, n) => title -> PageId(n + 1L)).toMap
+    val idsOf = texts.keys.zipWithIndex.map((title, n) => title -> PageId(n + 1L)).toMap
     val source = make(texts)
     new PageSource:
       export source.exist
@@ -44,16 +65,25 @@ final case class PageCase(
           .pages(titles)
           .map:
             case (title, PageAnswer.Found(text, _)) =>
-              title -> PageAnswer.Found(text, numbers.get(title).map(id => RevisionId(id.value)))
+              title -> PageAnswer.Found(text, idsOf.get(title).map(id => RevisionId(id.value)))
             case other => other
       override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
         source.linked(titles)
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
-        numbers.view.filterKeys(titles.contains).toMap
+        idsOf.view.filterKeys(titles.contains).toMap
       override def models(titles: Vector[PageTitle]): Map[PageTitle, String] =
         titles
           .map(title => title -> PageCase.this.models.getOrElse(title.value, "wikitext"))
           .toMap
+      override def protections(
+          titles: Vector[PageTitle]
+      ): Map[PageTitle, Vector[OwnProtection]] =
+        titles
+          .map(title => title -> PageCase.this.protections.getOrElse(title, Vector.empty))
+          .toMap
+      override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
+        PageCase.this.revisions.view.filterKeys(titles.contains).toMap
+      override def numbers: Option[SiteInfo.Numbers] = PageCase.this.numbers
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         names.map(name => name -> PageCase.this.files.contains(name)).toMap
       override def data(titles: Vector[TitleText]): Map[TitleText, PageAnswer] =
@@ -116,8 +146,46 @@ object PageCase:
         files.obj.map((name, one) => FileName(name) -> facts(name, one)).toMap,
     // MediaWiki writes `[]` when there are none.
     json.obj.get("messages").flatMap(_.objOpt).fold(Map.empty)(_.view.mapValues(_.strOpt).toMap),
-    json.obj.get("models").flatMap(_.objOpt).fold(Map.empty)(_.view.mapValues(_.str).toMap)
+    json.obj.get("models").flatMap(_.objOpt).fold(Map.empty)(_.view.mapValues(_.str).toMap),
+    json.obj
+      .get("protections")
+      .fold(Map.empty): all =>
+        all.obj.map((name, some) => PageTitle(name) -> some.arr.map(protection).toVector).toMap,
+    json.obj
+      .get("revisions")
+      .fold(Map.empty): all =>
+        all.obj.map((name, one) => PageTitle(name) -> revision(one)).toMap,
+    json.obj.get("numbers").map(numbers),
+    json.obj.get("saved").exists(_.bool)
   )
+
+  private def protection(json: ujson.Value): OwnProtection =
+    OwnProtection(
+      json("action").str,
+      json("level").str,
+      json.obj.get("expiry").map(time => at(time.str))
+    )
+
+  private def revision(json: ujson.Value): LastRevision =
+    LastRevision(at(json("time").str), json("user").strOpt.flatMap(UserTarget.Actor.parse))
+
+  private def at(stamp: String): Instant = LocalDateTime.parse(stamp, Stamp).toInstant(UTC)
+
+  private val Stamp = DateTimeFormatter.ofPattern("uuuuMMddHHmmss")
+
+  private def numbers(json: ujson.Value): SiteInfo.Numbers =
+    def of(name: String) = json(name).num.toLong
+    val inGroups = json("inGroups").obj.view.mapValues(_.num.toLong).toMap
+    SiteInfo.Numbers(
+      of("pages"),
+      of("articles"),
+      of("edits"),
+      of("files"),
+      of("users"),
+      of("activeUsers"),
+      inGroups("sysop"),
+      inGroups
+    )
 
   private def facts(asked: String, json: ujson.Value): FileFacts = FileFacts(
     FileName(json.obj.get("name").fold(asked)(_.str)),

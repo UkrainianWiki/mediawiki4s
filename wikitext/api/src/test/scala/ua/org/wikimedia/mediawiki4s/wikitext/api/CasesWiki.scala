@@ -18,7 +18,14 @@ final class CasesWiki(cases: ApiCases, hasItems: Boolean = false) extends Served
     val name = titles.parse(one.title).fold(_ => one.title, titles.format)
     val model =
       titles.parse(one.title).fold(_ => ContentModels.Wikitext, ContentModels.of(_, "$1/doc"))
-    SavedPage(PageId(one.page), RevisionId(one.revision), PageTitle(name), model, one.text)
+    SavedPage(
+      PageId(one.page),
+      RevisionId(one.revision),
+      PageTitle(name),
+      model,
+      one.text,
+      made = one.made
+    )
   private val latest = revisions.map(one => one.title -> one).toMap
 
   val site: ExpansionSite =
@@ -34,6 +41,8 @@ final class CasesWiki(cases: ApiCases, hasItems: Boolean = false) extends Served
       export texts.exist
       override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
         texts.linked(titles)
+      override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
+        titles.flatMap(title => latest.get(title).flatMap(_.made).map(title -> _)).toMap
       override def ids(titles: Vector[PageTitle]): Map[PageTitle, PageId] =
         titles.flatMap(title => latest.get(title).map(title -> _.id)).toMap
 
