@@ -1,0 +1,13 @@
+Public members of the Scala classes that the face for Java lacks: {class}.{member}({types of its parameters}), a tab, the reason. FacesSpec reads it.
+Document.tables()	tables come to Java later, with lists and named fields
+Document.markupUsed(Set)	it is for our own counts of what wikis use
+Document.syntax()	the caller has the Wiki that gave the page
+TemplateCall.as()	named fields come to Java later, with tables
+TemplateCall.as(FieldNames)	named fields come to Java later, with tables
+TemplateCall.to(ProductOf)	named fields come to Java later, with tables
+TemplateCall.to(FieldNames,ProductOf)	named fields come to Java later, with tables
+TemplateCall.over(A,FieldNames,ProductOf)	named fields come to Java later, with tables
+TemplateCall.others(FieldNames)	named fields come to Java later, with tables
+Edit.changes()	an edit is opaque here: Page.edited is what it is for
+CategoryLink.node()	it is Category.link
+Span.in(String)	Page.text gives the text of a span, and only of its own page

@@ -36,7 +36,8 @@ Six jobs run on every pull request and on every push to `main`:
   added or deleted file; see [Generated code](codegen/CONTRIBUTING.md#generated-code). It needs no container and no secret.
 - `smoke` publishes the artifacts locally and builds and runs `smoke/`, a consumer, on the build's
   Scala version and on the newest Scala 3, so a release that breaks a consumer is seen before it is
-  tagged.
+  tagged. On the build's Scala it also publishes `mediawiki4s-wikitext-java` and the two artifacts under it
+  to `smoke/java/target/repository` and runs `gradle run runKotlin` in `smoke/java`: a program in Java and one in Kotlin. `mvn verify` there does the same by `pom.xml`, the example for Maven, which CI does not build: run it before a release.
 - `compat` runs `sbt compatCheck` against the last release; see [Compatibility](#compatibility).
 
 The workflow `Native` builds the popular bot's native executable for five targets and checks each
@@ -181,6 +182,9 @@ A published module is a project in the folder of its group, and these name it to
 - [docs/releasing.md](docs/releasing.md): the number of artifacts, twice, and how many the
   group has.
 - `smoke/`: the artifact in `smoke/build.sbt`, and a use of it in `Smoke.scala`.
+
+One written in Java adds `javaArtifact` after `compatSettings`, as `wikitextJava` does: its name has no Scala
+version, MiMa looks for it so, and `javac` and `javadoc` take no warning.
 
 A module that reads a new kind of dump file takes its place on the site from `SiteLayout`
 (`dumps/core`), so that a mirror and a mounted copy work too.
