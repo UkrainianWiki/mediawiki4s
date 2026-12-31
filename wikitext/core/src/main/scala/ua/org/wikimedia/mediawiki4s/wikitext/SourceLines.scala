@@ -23,6 +23,15 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
 
   val text: String = hidden.text
 
+  /** The tag of HTML that begins at `at`, if one does. */
+  def tagAt(at: Int): Option[Tag] = SourceLines.tagAt(siblings.text, at)
+
+  /** The extension's tag that the character at `at` stands for. */
+  def extensionAt(at: Int): Option[Node.Extension] =
+    Option
+      .when(siblings.text.charAt(at) == Siblings.Marker)(siblings.nodeAt(at))
+      .collect { case tag: Node.Extension => tag }
+
   /** The tags of HTML that a table is made of, in their order. */
   def tableTags: Vector[Tag] = hidden.tableTags
 
@@ -31,6 +40,16 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
 
   /** Where what stands behind the character at `at` begins. */
   def after(at: Int): Int = siblings.after(at)
+
+  /** The first character that stands at `place` of the source or behind it. */
+  def at(place: Int): Int =
+    @tailrec def between(from: Int, until: Int): Int =
+      if from >= until then from
+      else
+        val middle = (from + until) >>> 1
+        if siblings.place(middle) < place then between(middle + 1, until)
+        else between(from, middle)
+    between(0, text.length)
 
   /** The source from behind the character before `from` until the one at `until`, so with the
     * comments at both ends.
@@ -124,20 +143,17 @@ private[wikitext] object SourceLines:
         val chars = text.toCharArray
         @tailrec def from(at: Int): Unit =
           if at >= 0 then
-            if HtmlTags.beginsAt(text, at) then
-              val end = text.indexOf('>', at)
-              tags ++= tableTag(text, at, end)
-              (at + 1 until end).foreach(n => chars(n) = Siblings.Marker)
-              from(text.indexOf('<', end))
-            else from(text.indexOf('<', at + 1))
+            tagAt(text, at) match
+              case Some(tag) =>
+                if TableNames(tag.name) then tags += tag
+                (at + 1 until tag.end).foreach(n => chars(n) = Siblings.Marker)
+                from(text.indexOf('<', tag.end))
+              case None => from(text.indexOf('<', at + 1))
         from(text.indexOf('<'))
         new Hidden(String(chars), tags.result())
 
-  private def tableTag(text: String, start: Int, end: Int): Option[Tag] =
-    val isEnd = text.charAt(start + 1) == '/'
-    val from = start + (if isEnd then "</" else "<").length
-    val longest = TableNames.map(_.length).max
-    val name = Stretch.lowerCase(
-      text.substring(from, end.min(from + longest + 1)).takeWhile(_.isLetterOrDigit)
-    )
-    Option.when(TableNames(name))(Tag(name, start, end, isEnd))
+  private def tagAt(text: String, at: Int): Option[Tag] =
+    Option
+      .when(text.charAt(at) == '<')(HtmlTags.nameAt(text, at))
+      .flatten
+      .map(Tag(_, at, text.indexOf('>', at), text.charAt(at + 1) == '/'))

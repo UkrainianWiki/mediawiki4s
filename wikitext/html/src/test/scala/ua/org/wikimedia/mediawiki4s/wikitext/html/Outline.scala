@@ -8,9 +8,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
 /** The tables and lists of a page's HTML, to be held against those that the parser reads. */
 object Outline:
 
-  /** A table, a list or a part of one, by the name of its element. `words` is the text in it that
-    * is in none of its `children`: without files and the marks of footnotes, each run of blanks as
-    * one. Text that a table has outside of its cells is in the words of the table.
+  /** A table, a list or a part of one, by the name of its element; `references` and `gallery` are
+    * the lists that these tags make. `words` is the text in it that is in none of its `children`:
+    * without files and the marks of footnotes, each run of blanks as one. Text that a table has
+    * outside of its cells is in the words of the table.
     */
   final case class Block(kind: String, words: String, children: Vector[Block]):
 
@@ -38,20 +39,32 @@ object Outline:
   private val HiddenBy =
     """class="[^"]*\b(?:reference|mw-editsection|mw-empty-elt)\b(?!-)|typeof="mw:File""".r.unanchored
 
+  private val NoList = """class="[^"]*\b(references|gallery)\b(?!-)""".r.unanchored
+
+  /** The name of an element, or what a list is that the wiki makes for footnotes or pictures. */
+  private def kindOf(name: String, attributes: String): String = attributes match
+    case NoList(kind) if name == "ol" || name == "ul" => kind
+    case _                                            => name
+
   private val Tag = """(?s)<(/?)([A-Za-z][A-Za-z0-9]*)([^>]*)>|<!--.*?-->""".r
 
   private val Blanks = """[\s\u00a0]++""".r
 
   /** An element that is not closed yet: a block with what is in it so far, or any other. */
-  final private class Open(val name: String, val isHidden: Boolean, val isBlock: Boolean):
+  final private class Open(
+      val name: String,
+      val isHidden: Boolean,
+      val isBlock: Boolean,
+      kind: String
+  ):
     val words: StringBuilder = StringBuilder()
     val children: mutable.ArrayBuffer[Block] = mutable.ArrayBuffer.empty
 
     def block: Block =
-      Block(name, Blanks.replaceAllIn(words.toString, " ").trim, children.toVector)
+      Block(kind, Blanks.replaceAllIn(words.toString, " ").trim, children.toVector)
 
   final private class Reading(html: String):
-    private val page = Open("", isHidden = false, isBlock = true)
+    private val page = Open("", isHidden = false, isBlock = true, "")
     private val open = mutable.Stack(page)
 
     /** Those of [[open]] that are blocks. */
@@ -78,7 +91,7 @@ object Outline:
       if !Empty(name) then
         val isHidden =
           open.top.isHidden || Hidden(name) || HiddenBy.findFirstIn(attributes).isDefined
-        val element = Open(name, isHidden, Blocks(name) && !isHidden)
+        val element = Open(name, isHidden, Blocks(name) && !isHidden, kindOf(name, attributes))
         open.push(element)
         if element.isBlock then blocks.push(element): Unit
 
