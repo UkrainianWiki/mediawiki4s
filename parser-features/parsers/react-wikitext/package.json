@@ -1,0 +1,11 @@
+{
+  "name": "parser-features-react-wikitext",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-wikitext": "0.12.0"
+  }
+}

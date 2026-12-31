@@ -6,7 +6,8 @@ import pathlib
 import re
 
 import overview
-from common import NO, OWN, PARTLY, YES, Refused, gives_words, makes_pages
+from common import (
+    NO, NOT_MEASURED, ONLY_NOTHING, OWN, PARTLY, SAYS_SO, YES, Refused, gives_words, makes_pages)
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -38,7 +39,9 @@ def parsoid(rows, probes, told):
             return YES
         return PARTLY if len(found["differs"]) < found["cases"] else NO
     names = {(row["kind"], row["name"]): state(row["parsoid"]) for row in rows if row["parsoid"]}
-    return {"name": PARSOID, **told, "by_page": True, "names": names, "probes": {
+    cases = {(row["kind"], row["name"]): (found["cases"] - len(found["differs"]), found["cases"])
+             for row in rows for found in [row["parsoid"]] if found and found["state"] == DIFFERS}
+    return {"name": PARSOID, **told, "by_page": True, "names": names, "cases": cases, "probes": {
         one["id"]: "same" if overview.shows(one["classic"], one["parsoid"], one.get("elements", []))
         else "other" for one in probes}}
 
@@ -52,6 +55,42 @@ def of_expansion(expanded, place, calls):
         key = ("call" if row["name"] in calls else "cases", name)
         found.setdefault(key, []).append(row["states"][place]["without_controls"])
     return {key: overview.of_languages(states) for key, states in found.items()}
+
+
+def counts_of(expanded, place, calls):
+    """How many cases of each name are right and how many there are, of all languages
+    together. As in its state, a language in which nothing tells does not count, and right answers that are all
+    empty beside wrong ones are none."""
+    found = {}
+    for row in expanded:
+        name, state = row["name"].replace("`", ""), row["states"][place]
+        if "counted" not in state or state["without_controls"] in (NOT_MEASURED, ONLY_NOTHING):
+            continue
+        key = ("call" if row["name"] in calls else "cases", name)
+        same, cases = found.get(key, (0, 0))
+        right = 0 if state["without_controls"] in (NO, SAYS_SO) else state["counted"][0]
+        found[key] = same + right, cases + state["counted"][1]
+    return found
+
+
+def not_firm(expanded, place, calls):
+    """The names that a parser has, whole or in part, only by answers that are empty or leave a call
+    as it is written, in every language."""
+    found = {}
+    for row in expanded:
+        state = row["states"][place]
+        key = ("call" if row["name"] in calls else "cases", row["name"].replace("`", ""))
+        telling, firm = found.get(key, (0, 0))
+        found[key] = telling + state.get("telling", 0), firm + state.get("firm", 0)
+    return {key for key, (telling, firm) in found.items() if telling and not firm}
+
+
+def own_counts(rows, expanded, place, calls):
+    """Those of mediawiki4s: a name without a row beside the others' has the count of its own
+    table."""
+    cases = {(row["kind"], row["name"]): (row["same"], row["cases"]) for row in rows
+             if row["cases"] and "same" in row}
+    return {**cases, **counts_of(expanded, place, calls)}
 
 
 def own_names(rows, expanded, place, calls):
@@ -106,13 +145,17 @@ def made(rows, expanded, parsers, probes, programs, cases, docs, readers=()):
     others = []
     for place, one in enumerate(parsers):
         names, given = of_expansion(expanded, place, calls), of_probes(one["cells"] or {})
+        counts = counts_of(expanded, place, calls)
         if one["name"] == OWN:
             check_own(one["says"], docs)
             names = own_names(rows, expanded, place, calls)
-        others.append({**about(one), "names": names, "probes": given,
+            counts = own_counts(rows, expanded, place, calls)
+        others.append({**about(one), "names": names, "cases": counts, "probes": given,
+                       "not_firm": not_firm(expanded, place, calls),
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
     others += [{**about(one), "names": {},
                 "probes": of_probes(one.get("cells") or {}),
+                **({"words": one["words"]} if "words" in one else {}),
                 **({"by_page": True} if makes_pages(one) else {}),
                 **({"by_words": True} if gives_words(one) else {})} for one in readers]
     others = [classic(rows, cases, probes, told["classic"]),

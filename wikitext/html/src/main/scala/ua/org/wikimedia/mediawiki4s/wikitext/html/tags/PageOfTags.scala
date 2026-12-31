@@ -2,17 +2,26 @@ package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, Tag, TagPage, TagPlace}
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Problem, SignLink, Tag, TagPage, TagPlace}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
+import ua.org.wikimedia.mediawiki4s.wikitext.html.math.Formulas
 
 /** What an extension may ask of a page while it is expanded. Afterwards all but the cells and the
   * facts refuses: limits and problems would no longer be counted at the right call.
   *
+  * @param held
+  *   the HTML of each formula until the page is whole
   * @param take
   *   keeps what a tag has made, in the order in which it was made
   */
-final private[html] class PageOfTags(page: TagPage, val facts: PageFacts, take: Made => Unit):
+final private[html] class PageOfTags(
+    page: TagPage,
+    val facts: PageFacts,
+    held: Formulas,
+    take: Made => Unit
+):
   import PageOfTags.*
 
   // One thread expands one page.
@@ -86,6 +95,24 @@ final private[html] class PageOfTags(page: TagPage, val facts: PageFacts, take: 
 
   /** As [[TagPage.source]]: `tag` as a page writes it. */
   def source(tag: Tag): String = open.source(tag)
+
+  /** They hold the HTML of each formula until the page is whole. */
+  def formulas: Formulas =
+    open: Unit
+    held
+
+  /** As [[TagPage.aside]]. */
+  def aside(html: String): String = open.aside(html)
+
+  /** As [[TagPage.unmarked]]. */
+  def unmarked(text: String)(put: Tag => Option[String]): String = open.unmarked(text)(put)
+
+  /** As [[TagPage.mostBeside]]. */
+  def mostBeside: Long = open.mostBeside
+
+  /** As [[TagPage.signs]]. */
+  def signs(item: EntityId, asked: Set[String]): Option[Map[String, SignLink]] =
+    open.signs(item, asked)
 
   /** Gives what sets the cells back to what they have now. */
   def undo(): () => Unit =
