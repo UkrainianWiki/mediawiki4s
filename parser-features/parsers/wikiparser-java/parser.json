@@ -1,0 +1,149 @@
+{
+  "name": "wikiparser-java",
+  "version": "1.0.9-feddeab",
+  "about": "of 2026-12, the newest commit after the release 1.0.9",
+  "url": "https://github.com/javalc6/wikiparser-java",
+  "purpose": "a Java library that turns wikitext of Wiktionary into HTML",
+  "language": "Java",
+  "changed": "2026-12-09",
+  "told": [
+    "the pages of the case, as the lists of templates and of modules that it takes",
+    "the wiki's language, and the names of namespaces, for those of its namespaces that take another name",
+    "the wiki's names of functions and variables, for those that it knows by any name",
+    "the wiki's messages and its words for a redirect, a template and a module, as the files from which it reads such words",
+    "the address of the wiki's pages, for the links of its HTML",
+    "to make its Lua anew for each module (`strict_Lua_invocation`), as its README says to do for right results"
+  ],
+  "notes": [
+    "It has lists of the functions and variables that it knows. One that both lack counts as said to be lacking.",
+    "Variables of the site (`SITENAME`, `SERVER`, `CURRENTVERSION`) are in its list, but it gives their names and not their values, and has no place to be told these.",
+    "It has one clock, in UTC, for the current time and for the local one.",
+    "It has the addresses of Wiktionary's wikis built in (`fullurl`); they are read as our wiki's.",
+    "It names a namespace in English in what it writes, whatever other names it was told. In HTML it knows categories and pictures by their English names only, and leaves out both, and the address of a link to another site.",
+    "It runs Lua with a part of Scribunto's functions, by classes that are partly copies of Bliki's. An error of a module is written into the page as `Module error:`, which counts as failed, also where MediaWiki writes an error of its own there."
+  ],
+  "says": [
+    {
+      "row": "tree",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58",
+      "note": "it writes text while it reads, keeps no tree and tells a program nothing of what it read"
+    },
+    {
+      "row": "read a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58",
+      "note": "it writes text while it reads, keeps no tree and tells a program nothing of what it read"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58",
+      "note": "it writes text while it reads, keeps no tree and tells a program nothing of what it read"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58",
+      "note": "it writes text while it reads, keeps no tree and tells a program nothing of what it read"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58",
+      "note": "it gives the expanded text only"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/TemplateParser.java#L51-L58",
+      "note": "it gives the expanded text only"
+    },
+    {
+      "row": "plain text",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42",
+      "note": "it writes HTML"
+    },
+    {
+      "row": "footnotes",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "others",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L42-L417",
+      "note": "the tag stays as it is written"
+    },
+    {
+      "row": "formulas",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/src/wiki/tools/WikiFormatter.java#L59-L74",
+      "note": "the TeX stays in its tag as it is written"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/README.md?plain=1#L26-L29",
+      "note": "a program gives it the pages"
+    },
+    {
+      "row": "a dump",
+      "answer": "partly",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/README.md?plain=1#L14-L20",
+      "note": "its own program, made for Wiktionary, takes articles, templates and modules out of a dump, but no article whose title has a digit or a comma, for example, or is longer than 127 characters"
+    },
+    {
+      "row": "without a network",
+      "answer": "yes",
+      "url": "https://github.com/javalc6/wikiparser-java/blob/feddeabc7fe53f4a23c040525c1cd3ad0fd4db2c/README.md?plain=1#L14-L20"
+    }
+  ],
+  "host": "{language}.wiktionary.org",
+  "remarks": [
+    {
+      "rows": [
+        "items in modules"
+      ],
+      "note": "its `mw.wikibase` is a stand-in without data, with no place to take items from, so it was given none"
+    }
+  ]
+}
