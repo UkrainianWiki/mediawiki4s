@@ -10,17 +10,18 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
   HtmlAttributes
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.html.CoreTags
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.PageOfTags
 import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError, StepsOfPage}
 
 /** Reads `<math>`, `<chem>` and `<ce>` as the extension Math does, in its mode `mode`. */
 final private[html] class FormulaTags(
-    page: TagPage,
+    page: PageOfTags,
     mode: Formula.Mode,
-    filter: AttributeFilter,
-    formulas: Formulas
+    filter: AttributeFilter
 ):
   import FormulaTags.*
 
+  // In no cell: those of a call that is given up were made, so they count too.
   private val steps = StepsOfPage()
 
   /** What stands for `tag` in the page until it is whole. */
@@ -41,7 +42,7 @@ final private[html] class FormulaTags(
       isChemistry = isChemistry || value("type").contains(Chemistry),
       mode = value("forcemathmode").fold(mode)(modeOf(_, mode))
     )
-    formulas.tell(options.mode, value("qid").isDefined)
+    page.formulas.tell(options.mode, value("qid").isDefined)
     if value("forcemathmode").contains("source") && !isChemistry then
       // The TeX stands in the style that it has itself, and `type` tells nothing here.
       val written = options.copy(
@@ -85,7 +86,7 @@ final private[html] class FormulaTags(
   /** What stands for `html`, which is held beside the page: it is far longer than its TeX. */
   private def placed(html: String): String =
     page.holdBeside(html.length.toLong)
-    formulas.placeOf(html, wordsOf(html))
+    page.formulas.placeOf(html, wordsOf(html))
 
   /** MediaWiki would show marks of its own here. */
   private def withoutMarks(text: String): String = page.unmarked(text)(_ => Some(""))

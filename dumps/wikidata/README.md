@@ -2,7 +2,7 @@
 
 `mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a **store** of the items and properties that chosen wikis use, once, from Wikidata's dump. Pages of
 these wikis are then rendered with what they take from Wikidata and without any request. It also packs the dump so that [any item](#any-item-the-dump-with-an-index) is
-found in it, for any wiki. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
+found in it, for any wiki, and takes [the links between all items](#which-item-has-which-item-as-a-value) out of it, for analysis. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
 
 ## Wikidata's items
 
@@ -93,7 +93,7 @@ published dump need not be kept. It reads the dump as it is published, one packe
 |---|---|---|
 | has | what the wikis that you named use | everything |
 | for | pages of these wikis | a wiki that you did not think of, items that no page uses yet, analysis |
-| room | 10 GB for two wikis | some 110 GB, and 2 to 3 GB of index |
+| room | 10 GB for two wikis | 105 GB, and 1.9 GB of index |
 | an item | some 0.1 ms | a block has to be unpacked, [below](#the-size-of-a-block) |
 
 **Both together** are best for pages: the store answers what it has, and only the rest is asked of the dump:
@@ -121,14 +121,14 @@ An index that is damaged, lost, or of an older version of this library, as `open
 println(IndexedDump.index(packed, tables, threads = 8, println(_)))
 ```
 
-That is some 20 to 25 minutes for the whole dump on 3 threads, by a part of it, where packing takes some 2 hours; the disk must read 109 GB for it. The old index stays until the new one is whole. A file that `make` did not pack, such as the published one or one that the program `zstd` packed, is
+That took 10 minutes for the whole dump on 3 threads, where packing took nearly 2 hours; the disk must read 105 GB for it. The old index stays until the new one is whole. A file that `make` did not pack, such as the published one or one that the program `zstd` packed, is
 refused: `make` a packed dump of it. Without the tables of merged entities (`None`) the index says less of what the dump lacks, as with `make`.
 
 ### What it needs
 
 - **Memory:** 4 bytes for each number up to the highest of an item, some 600 MB for the whole dump, and besides some blocks for each thread; blocks of 256 MiB on many threads
-  take gigabytes. `-Xmx2g` should do for 3 threads and blocks of 1 MiB, by a part of the dump. With the tables of merged entities, memory that is too small for the numbers is told before the dump is read.
-- **Disk:** beside the packed file its index, and until that is done the titles once more, some 1.6 GB. The published dump is read meanwhile, so both files need room.
+  take gigabytes. `-Xmx2g` was enough to make the index of the whole dump again on 3 threads with blocks of 1 MiB; packing it was run with `-Xmx4g`, and had 1 GB in use. With the tables of merged entities, memory that is too small for the numbers is told before the dump is read.
+- **Disk:** beside the packed file its index, and until that is done the titles once more, some 1.2 GB. The published dump is read meanwhile, so both files need room.
 
 ### The size of a block
 
@@ -137,10 +137,39 @@ named:
 
 | `blockSize` | the whole dump takes, about | one item | the 125 items of a typical page, together |
 |---|---:|---:|---:|
-| 256 KiB | 125 GB | 0.6 ms | 60 ms |
-| 1 MiB | 109 GB | 1.5 ms | 150 ms |
-| 4 MiB | 101 GB | 4.3 ms | 500 ms |
+| 256 KiB | 121 GB | 0.6 ms | 60 ms |
+| 1 MiB | 105 GB | 1.2 ms | 130 ms |
+| 4 MiB | 98 GB | 4.3 ms | 500 ms |
 
 The times are those of one processor core for items that were not read before; the disk comes to that, and `Settings.threads` divides what is asked for together. An item
-that is still in memory takes 0.02 ms. The sizes were worked out from the first 20 GB of the text, which has 1.9 TB ([the
-measurement](../../docs/research/2026-12-29-wikitext-wikidata.md)). To take another size later, `make` the packed file anew from itself.
+that is still in memory takes 0.02 ms. The line for 1 MiB was measured with the whole dump of 21 December 2026, whose text has 1.9 TB; the
+others were worked out from the first 20 GB of it ([the measurement](../../docs/research/2026-12-29-wikitext-wikidata.md)). To take another size later, `make` the packed file anew from itself.
+
+## Which item has which item as a value
+
+`ItemLinks` answers questions about all items at once: what is an instance of what (P31), a subclass of what (P279), or in which country (P17). One pass over the dump writes
+the links of **every property** whose values are items into a folder, and any of them is then read by itself:
+
+```scala
+import java.nio.file.Path
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+
+val folder = Path.of("wikidata-20261221-links")
+println(ItemLinks.make(dump, folder, threads = 6, println(_)))
+
+val links = ItemLinks.open(folder)
+val here = links.itemsOn("ukwiki")
+// what each item with a page on the wiki is, of any namespace: Q42 has the value Q5
+for instanceOf <- EntityId.parse("P31") do
+  links.of(instanceOf): (item, value) =>
+    if here.contains(item) then println(s"Q$item Q$value")
+```
+
+- **The dump** may be the published one or a packed one. With zstd it is far faster to read.
+- **Which values:** the best ones, as the query service gives them for `wdt:P31`: the preferred ones, or the normal ones where none is preferred. `others = true` gives the
+  normal ones beside a preferred one instead, of which there are few. Deprecated ones, "unknown value" and "no value" are left out, and `links.about.leftOut` counts them: the query service gives a node of its own for an unknown value.
+- **In which order:** by the item, then by the value, each link once.
+- **What it takes:** the whole dump of 21 December 2026, packed in blocks, took 31 minutes on 3 threads with `-Xmx4g` (the process had 2.4 GB at most). Its folder has 2.1 GB for 888 million links of
+  1,718 properties and the items of 960 wikis; until the end the links wait beside it in runs, which take about twice as much as the folder, by a small part of the dump, so there must be room for some three times the folder. All 126 million values of P31 are then read in 2.5 seconds, the 5 million of P279 in 0.1.
+- `links.properties`, `links.count(property)` and `links.sites` tell what there is, and `links.check()` compares every file with its checksum.
