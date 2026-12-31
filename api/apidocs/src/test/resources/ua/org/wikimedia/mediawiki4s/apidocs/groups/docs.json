@@ -37,7 +37,7 @@
       "reblock"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 2,
      "trigger": null
     },
     {
@@ -47,7 +47,7 @@
       "reblock"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 2,
      "trigger": "id"
     },
     {
@@ -55,10 +55,30 @@
      "members": [
       "type",
       "ids",
-      "target"
+      "target",
+      "targetid"
      ],
      "recorded": false,
      "sum": 1,
+     "trigger": null
+    },
+    {
+     "check": "max",
+     "members": [
+      "diffto"
+     ],
+     "recorded": false,
+     "sum": 3,
+     "trigger": null
+    },
+    {
+     "check": "max",
+     "members": [
+      "torelative",
+      "torev"
+     ],
+     "recorded": false,
+     "sum": 4,
      "trigger": null
     }
    ],
@@ -98,6 +118,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "titleForm": "page",
      "wireName": "title"
     },
     {
@@ -197,6 +218,7 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "titleForm": "page",
      "wireName": "fromtitle"
     },
     {
@@ -258,9 +280,9 @@
      "multi": false,
      "name": "newblock",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "newblock",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -292,9 +314,9 @@
      "multi": false,
      "name": "reblock",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "reblock",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -397,7 +419,164 @@
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
+     "titleForm": "page",
      "wireName": "target"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": null,
+     "enum": null,
+     "groups": [
+      4
+     ],
+     "highLimit": null,
+     "highMax": null,
+     "idType": "PageId",
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "targetid",
+     "required": false,
+     "role": "member",
+     "sensitive": false,
+     "setter": null,
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "targetid"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": null,
+     "enum": null,
+     "groups": [
+      5
+     ],
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "diffto",
+     "required": false,
+     "role": "member",
+     "sensitive": false,
+     "setter": null,
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "diffto"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": null,
+     "enum": {
+      "internalValues": [],
+      "open": false,
+      "type": "Torelative",
+      "values": [
+       {
+        "case": "Cur",
+        "deprecated": false,
+        "description": null,
+        "wire": "cur"
+       },
+       {
+        "case": "Next",
+        "deprecated": false,
+        "description": null,
+        "wire": "next"
+       },
+       {
+        "case": "Prev",
+        "deprecated": false,
+        "description": null,
+        "wire": "prev"
+       }
+      ]
+     },
+     "groups": [
+      6
+     ],
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "torelative",
+     "required": false,
+     "role": "member",
+     "sensitive": false,
+     "setter": null,
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "torelative"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": null,
+     "enum": null,
+     "groups": [
+      6
+     ],
+     "highLimit": null,
+     "highMax": null,
+     "idType": "RevisionId",
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "torev",
+     "required": false,
+     "role": "member",
+     "sensitive": false,
+     "setter": null,
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "torev"
     }
    ],
    "path": "examplegroups",
@@ -477,15 +656,133 @@
         {
          "encoding": null,
          "field": "target",
-         "kind": "PageTitle",
+         "kind": null,
          "optional": true,
          "wire": "target"
+        }
+       ]
+      },
+      {
+       "name": "Page",
+       "sends": [
+        {
+         "value": "page",
+         "wire": "type"
+        },
+        {
+         "members": [
+          "target",
+          "targetid"
+         ],
+         "type": "PageRef"
         }
        ]
       }
      ],
      "setter": "items",
      "type": "ExampleGroupsParams.Items"
+    },
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "New",
+       "sends": [
+        {
+         "flag": true,
+         "wire": "newblock"
+        }
+       ]
+      },
+      {
+       "name": "Again",
+       "sends": [
+        {
+         "flag": true,
+         "wire": "reblock"
+        }
+       ]
+      }
+     ],
+     "setter": "block",
+     "type": "ExampleGroupsParams.Block"
+    },
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Revision",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": "RevisionId",
+         "optional": false,
+         "wire": "diffto"
+        }
+       ]
+      },
+      {
+       "name": "Prev",
+       "sends": [
+        {
+         "value": "prev",
+         "wire": "diffto"
+        }
+       ]
+      },
+      {
+       "name": "Next",
+       "sends": [
+        {
+         "value": "next",
+         "wire": "diffto"
+        }
+       ]
+      },
+      {
+       "name": "Cur",
+       "sends": [
+        {
+         "value": "cur",
+         "wire": "diffto"
+        }
+       ]
+      }
+     ],
+     "setter": "diffto",
+     "type": "DiffTo"
+    },
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Rev",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "torev"
+        }
+       ]
+      },
+      {
+       "name": "Relative",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "to",
+         "kind": null,
+         "optional": false,
+         "wire": "torelative"
+        }
+       ]
+      }
+     ],
+     "setter": "to",
+     "type": "Compare.Side"
     }
    ]
   }

@@ -331,7 +331,7 @@ object Snippet:
   /** One expression of an argument or of a setter's argument, and the imports it needs (`Instant`,
     * `Namespace`).
     */
-  private final case class Value(text: String, imports: Set[String])
+  private[apidocs] final case class Value(text: String, imports: Set[String])
 
   private enum Call:
     case Setter(name: String, args: Vector[Value], help: Option[DocText])
@@ -389,21 +389,59 @@ object Snippet:
     else if actionPairs.isEmpty then Plan.Combined(actionOwner, shown)
     else Plan.Combined(actionOwner, actionSegment +: shown)
 
-  /** A module's parameters as its class builds them, or as they are when the class cannot. */
+  /** A module's parameters as its class builds them, or as they are when the class cannot.
+    *
+    * The members of a sum that the request sends are written as the one case that sends exactly
+    * them (`SumSnippet`): as an argument of `apply` for a sum that is one, else as the sum's setter
+    * where its first member stands. Members that no case sends so stay `.param(…)` calls, and the
+    * class cannot build its parameters when the sum is an argument.
+    */
   private def segment(owner: Owner, pairs: Vector[(String, ParamValue)]): Segment =
-    val cls = identifier(owner.module.className)
+    val module = owner.module
+    val cls = identifier(module.className)
     val byLocal = pairs.map((name, value) => owner.local(name) -> value).toMap
-    val arguments = owner.module.parameters
-      .filter(_.role == ParamRole.Argument)
-      .sortBy(_.argumentPosition)
-    val args = arguments.map(p => byLocal.get(p.wireName).flatMap(argument(cls, p, _)))
+    val sums = module.sums
+    // The members of each sum the request sends, with their wire values; `None` when one has none.
+    val sent = sums.map { sum =>
+      val members = SumSnippet.members(sum).filter(byLocal.contains)
+      val wires = members.flatMap(m => byLocal.get(m).flatMap(Wire.of).map(m -> _))
+      Option.when(wires.size == members.size)(wires.toMap)
+    }
+    val cases = sums.indices.map { i =>
+      sent(i).filter(_.nonEmpty).flatMap(SumSnippet.value(cls, module, sums(i), _))
+    }
+    val parameters = module.parameters.filter(_.role == ParamRole.Argument)
+    val slots =
+      parameters.map(p =>
+        p.argumentPosition -> byLocal.get(p.wireName).flatMap(argument(cls, p, _))
+      ) ++ sums.indices.collect {
+        case i if sums(i).argumentPosition.isDefined => sums(i).argumentPosition -> cases(i)
+      }
+    val args = slots.sortBy((position, _) => position).map((_, value) => value)
     if args.exists(_.isEmpty) then Segment.Raw(pairs)
     else
-      val argumentNames = arguments.map(_.wireName).toSet
-      val calls = pairs.collect {
-        case (name, value) if !argumentNames(owner.local(name)) => call(cls, owner, name, value)
+      val argumentNames = parameters.map(_.wireName).toSet
+      val written = sums.indices.filter(cases(_).isDefined)
+      def sumOf(local: String) = written.find(i => sent(i).exists(_.contains(local)))
+      val locals = pairs.map((name, _) => owner.local(name))
+      val calls = pairs.indices.flatMap { at =>
+        val (name, value) = pairs(at)
+        val local = locals(at)
+        sumOf(local) match
+          case _ if argumentNames(local)                     => None
+          case Some(i) if sums(i).argumentPosition.isDefined => None
+          case Some(i)                                       =>
+            // The setter stands where the sum's first member does.
+            Option.when(locals.indexWhere(l => sumOf(l).contains(i)) == at) {
+              Call.Setter(
+                sums(i).setter,
+                cases(i).toVector,
+                module.parameter(local).flatMap(_.description)
+              )
+            }
+          case None => Some(call(cls, owner, name, value))
       }
-      Segment.Typed(owner, args.flatten, calls)
+      Segment.Typed(owner, args.flatten, calls.toVector)
 
   private def argument(cls: String, doc: ParamDoc, value: ParamValue): Option[Value] =
     for
@@ -456,7 +494,7 @@ object Snippet:
     * multi-value could not send, or a wire value MediaWiki reads as the same values but that is
     * written otherwise, such as a lone U+001F), so the value is kept as it is.
     */
-  private def manyOf(cls: String, doc: ParamDoc, wire: String): Option[Vector[Value]] =
+  private[apidocs] def manyOf(cls: String, doc: ParamDoc, wire: String): Option[Vector[Value]] =
     val values = Wire.split(wire)
     if !Wire.of(ParamValue.Multi(values)).contains(wire) then None
     else
@@ -466,7 +504,7 @@ object Snippet:
   /** One value of its kind, as the setter takes it; `None` when it is not of its kind or would not
     * be sent as it is.
     */
-  private def one(cls: String, doc: ParamDoc, wire: String): Option[Value] =
+  private[apidocs] def one(cls: String, doc: ParamDoc, wire: String): Option[Value] =
     def plain(text: String) = Value(text, Set.empty)
     doc.kind match
       case ParamKind.Text(_) if doc.userTypes.nonEmpty  => userValue(doc.userTypes, wire)
