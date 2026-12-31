@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class RulebookSpec extends AnyFlatSpec with Matchers:
 
@@ -104,7 +105,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
   "The root" should "keep its first letter on a Wiktionary, as every category does" in {
     def root(wiki: String): String =
       val lines = Vector(s"root\tКатегорія:час", "prefix\tКатегорія", "references\tde.wikipedia")
-      book(Map("wiki.tsv" -> (lines :+ s"wiki\t$wiki"))).wiki.root
+      book(Map("wiki.tsv" -> (lines :+ s"wiki\t$wiki"))).wiki.root.value
     root("uk.wiktionary") shouldBe "час"
     root("uk.wikipedia") shouldBe "Час"
   }
@@ -112,10 +113,10 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
   "A book with another entry" should "hold one mark of a pair of categories, in any order" in {
     val percent = Percent.parse("30%").get
     val pairs = Vector(
-      Mark.Share("Фізика", "Хімія", percent, "made up"),
-      Mark.Share("Хімія", "Фізика", percent, "made up"),
-      Mark.Nested("Фізика", "Хімія", "made up"),
-      Mark.Nested("Хімія", "Фізика", "made up")
+      Mark.Share(CategoryName("Фізика"), CategoryName("Хімія"), percent, "made up"),
+      Mark.Share(CategoryName("Хімія"), CategoryName("Фізика"), percent, "made up"),
+      Mark.Nested(CategoryName("Фізика"), CategoryName("Хімія"), "made up"),
+      Mark.Nested(CategoryName("Хімія"), CategoryName("Фізика"), "made up")
     )
     val made = book(Full - "topics/kozatstvo.tsv" - "subjects.tsv" - "foreign.tsv")
     for
@@ -142,32 +143,49 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     read.wiki shouldBe WikiFile(
       "uk.wikipedia",
       "Категорія",
-      "Статті",
+      CategoryName("Статті"),
       Vector("de.wikipedia", "ru.wikipedia")
     )
     read.rules.map(_.name) shouldBe Vector("place-stop", "split-follow")
     read.marks shouldBe Vector(
-      Mark.Lock("Абстрактні_поняття", "holds structures of anything"),
-      Mark.Link(Direction.Stop, "Час", "Майбутнє", "planning hangs under it"),
-      Mark.Share("Фізика", "Хімія", Percent.parse("15%").get, "physical chemistry"),
-      Mark.Nested("Птахи", "Біологія", "birds are a part of biology"),
+      Mark.Lock(CategoryName("Абстрактні поняття"), "holds structures of anything"),
+      Mark.Link(
+        Direction.Stop,
+        CategoryName("Час"),
+        CategoryName("Майбутнє"),
+        "planning hangs under it"
+      ),
+      Mark.Share(
+        CategoryName("Фізика"),
+        CategoryName("Хімія"),
+        Percent.parse("15%").get,
+        "physical chemistry"
+      ),
+      Mark.Nested(CategoryName("Птахи"), CategoryName("Біологія"), "birds are a part of biology"),
       Mark.Avoid("P47", "neighbours share all")
     )
     read.topics shouldBe Vector(
       TopicFile(
-        "Козацтво",
+        CategoryName("Козацтво"),
         Vector(
           Except(Excepted.OfRule("place-stop"), "the places are the topic"),
-          Except(Excepted.OfLock("Абстрактні_поняття"), "its own")
+          Except(Excepted.OfLock(CategoryName("Абстрактні_поняття")), "its own")
         ),
         Vector(Statement(Property.parse("P641").get, ItemId(718), false, "played by them")),
         Vector(Statement(Property.InstanceOf, ItemId(16521), true, "no living things")),
-        Vector(Mark.Link(Direction.Follow, "Козацтво", "Фізика", "a made-up link"))
+        Vector(
+          Mark.Link(
+            Direction.Follow,
+            CategoryName("Козацтво"),
+            CategoryName("Фізика"),
+            "a made-up link"
+          )
+        )
       )
     )
-    read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво")
-    read.local shouldBe Set("Козацтво")
-    read.foreign shouldBe Vector(ForeignPair("Фізика", "Майбутнє"))
+    read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво").map(CategoryName(_))
+    read.local shouldBe Set(CategoryName("Козацтво"))
+    read.foreign shouldBe Vector(ForeignPair(CategoryName("Фізика"), CategoryName("Майбутнє")))
   }
 
   it should "take the forms of a category as one" in {
@@ -177,24 +195,24 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "Category:Час_життя",
       "Час життя",
       " категорія: Час  життя "
-    ).map(wiki.category).distinct shouldBe Vector(Some("Час_життя"))
-    wiki.category("час") shouldBe Some("Час")
-    wiki.category("Категорія:час") shouldBe Some("Час")
-    wiki.category("ßa") shouldBe Some("ßa")
-    wiki.category("2001: odyssey") shouldBe Some("2001:_odyssey")
+    ).map(wiki.category).distinct shouldBe Vector(Some(CategoryName("Час життя")))
+    wiki.category("час") shouldBe Some(CategoryName("Час"))
+    wiki.category("Категорія:час") shouldBe Some(CategoryName("Час"))
+    wiki.category("ßa") shouldBe Some(CategoryName("ßa"))
+    wiki.category("2001: odyssey") shouldBe Some(CategoryName("2001: odyssey"))
     wiki.category("") shouldBe None
     wiki.category("Категорія:") shouldBe None
   }
 
   it should "keep the first letter's case on a Wiktionary" in {
     val wiki = book(Map("wiki.tsv" -> Wiki.updated(0, "wiki\tuk.wiktionary"))).wiki
-    wiki.category("Категорія:час") shouldBe Some("час")
+    wiki.category("Категорія:час") shouldBe Some(CategoryName("час"))
   }
 
   it should "read an article's title with every word before a colon a part of it" in {
     val wiki = book(Map("wiki.tsv" -> Wiki)).wiki
-    wiki.article(" час  життя") shouldBe Some("Час_життя")
-    wiki.article("Категорія:Час") shouldBe Some("Категорія:Час")
+    wiki.article(" час  життя") shouldBe Some(PageTitle("Час життя"))
+    wiki.article("Категорія:Час") shouldBe Some(PageTitle("Категорія:Час"))
     wiki.article(" ") shouldBe None
   }
 
@@ -205,8 +223,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "\u200eЧас життя\u200f",
       "Категорія : Час __ життя",
       "Category\u00a0: Час_ життя"
-    ).map(wiki.category).distinct shouldBe Vector(Some("Час_життя"))
-    wiki.category("Краи\u0306") shouldBe Some("Край")
+    ).map(wiki.category).distinct shouldBe Vector(Some(CategoryName("Час життя")))
+    wiki.category("Краи\u0306") shouldBe Some(CategoryName("Край"))
     wiki.category("\u200e") shouldBe None
   }
 
@@ -458,7 +476,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "Козацтво",
       "Біологія",
       "Птахи"
-    ).map(SmallCategory(_, None, 0)),
+    ).map(title => SmallCategory(CategoryName(title), None, 0)),
     Vector(SmallLink(2, 3), SmallLink(6, 4), SmallLink(0, 2)),
     Vector.empty
   )

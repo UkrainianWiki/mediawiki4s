@@ -8,6 +8,7 @@ import cats.data.NonEmptyList
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 /** The wiki a rulebook is for, `wiki.tsv`.
   *
@@ -20,21 +21,27 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
   * @param references
   *   the wikis whose trees vote
   */
-final case class WikiFile(wiki: String, prefix: String, root: String, references: Vector[String]):
+final case class WikiFile(
+    wiki: String,
+    prefix: String,
+    root: CategoryName,
+    references: Vector[String]
+):
 
-  /** The category `text` names, as the graph keeps it: in NFC, a no-break space as a space, without
-    * the marks of the direction of writing (U+200E, U+200F), with underscores for spaces and runs
-    * of either as one; without the wiki's own prefix or `Category:` (in any case, a space before
-    * its colon allowed); the first letter in upper case, as the wiki keeps a title, unless the wiki
-    * is a Wiktionary. `None` when nothing is left. Another word before a colon is a part of the
-    * title.
+  /** The category `text` names: in NFC, a no-break space as a space, without the marks of the
+    * direction of writing (U+200E, U+200F), with spaces for underscores and runs of either as one;
+    * without the wiki's own prefix or `Category:` (in any case, a space before its colon allowed);
+    * the first letter in upper case, as the wiki keeps a title, unless the wiki is a Wiktionary.
+    * `None` when nothing is left. Another word before a colon is a part of the title.
     */
-  def category(text: String): Option[String] = titled(unprefixed(WikiFile.joined(text)))
+  def category(text: String): Option[CategoryName] =
+    titled(unprefixed(WikiFile.joined(text))).map(CategoryName(_))
 
-  /** The article `text` names, as the graph keeps it: as [[category]] does, with every word before
-    * a colon a part of the title.
+  /** The article `text` names: read as [[category]] does, with every word before a colon a part of
+    * the title.
     */
-  def article(text: String): Option[String] = titled(WikiFile.joined(text))
+  def article(text: String): Option[PageTitle] =
+    titled(WikiFile.joined(text)).map(PageTitle(_))
 
   private def titled(title: String): Option[String] =
     Option.when(title.nonEmpty)(if wiki.endsWith(WikiFile.Wiktionary) then title else upper(title))
@@ -43,8 +50,8 @@ final case class WikiFile(wiki: String, prefix: String, root: String, references
     Vector(WikiFile.joined(prefix), WikiFile.CanonicalPrefix)
       .filter(_.nonEmpty)
       .filter(start => joined.regionMatches(true, 0, start, 0, start.length))
-      .map(start => joined.drop(start.length).stripPrefix("_"))
-      .collectFirst { case rest if rest.startsWith(":") => rest.drop(1).stripPrefix("_") }
+      .map(start => joined.drop(start.length).stripPrefix(" "))
+      .collectFirst { case rest if rest.startsWith(":") => rest.drop(1).stripPrefix(" ") }
       .getOrElse(joined)
 
   // As MediaWiki does: a letter whose upper case is more than one, such as `ß`, stays.
@@ -71,19 +78,19 @@ object WikiFile:
       .replace(NoBreakSpace, ' ')
       .split("[ _]+")
       .filter(_.nonEmpty)
-      .mkString("_")
+      .mkString(" ")
 
 /** A line of `foreign.tsv`: `category` is plainly not of `subject`. */
-final case class ForeignPair(subject: String, category: String)
+final case class ForeignPair(subject: CategoryName, category: CategoryName)
 
 /** What a rulebook holds that [[Rulebook.resolve]] may note as gone. */
 enum Entered:
   case OfRoot
   case OfMark(mark: Mark)
-  case OfTopic(topic: String)
-  case OfTopicMark(topic: String, mark: Mark)
-  case OfExcept(topic: String, except: Except)
-  case OfSubject(category: String)
+  case OfTopic(topic: CategoryName)
+  case OfTopicMark(topic: CategoryName, mark: Mark)
+  case OfExcept(topic: CategoryName, except: Except)
+  case OfSubject(category: CategoryName)
   case OfForeign(pair: ForeignPair)
 
 /** Where an entry stands: its file, as a path inside the folder, and its line. */
@@ -114,9 +121,9 @@ final case class Rulebook(
     rules: Vector[Rule],
     marks: Vector[Mark],
     topics: Vector[TopicFile],
-    subjects: Vector[String],
+    subjects: Vector[CategoryName],
     foreign: Vector[ForeignPair],
-    local: Set[String],
+    local: Set[CategoryName],
     version: String,
     places: Map[Entered, Place]
 ):
@@ -155,12 +162,13 @@ object Rulebook:
     * categories whatever is said of it, else what the mark's name says.
     */
   private def subject(mark: Mark): Vector[String] = mark match
-    case Mark.Link(_, parent, child, _) => Vector(Word.Link, parent, child)
+    case Mark.Link(_, parent, child, _) => Vector(Word.Link, parent.value, child.value)
     case Mark.Share(a, b, _, _)         => pair(a, b)
     case Mark.Nested(inner, outer, _)   => pair(inner, outer)
     case other                          => Vector(other.name)
 
-  private def pair(a: String, b: String): Vector[String] = Word.Share +: Vector(a, b).sorted
+  private def pair(a: CategoryName, b: CategoryName): Vector[String] =
+    Word.Share +: Vector(a, b).sorted.map(_.value)
 
   /** The rulebook in `folder`, or every error of every file of it, each naming its file as a path
     * inside the folder. Only `wiki.tsv` must be there; `log.tsv`, files whose names start with a

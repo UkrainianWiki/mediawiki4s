@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.Property
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** A line of a file of a rulebook, and the readings of its cells. */
 private[book] final case class Line(file: String, number: Long, cells: Vector[String]):
@@ -20,7 +21,7 @@ private[book] final case class Line(file: String, number: Long, cells: Vector[St
   def reason(cell: String): Either[ReadError, String] =
     Either.cond(cell.nonEmpty, cell, error("no reason"))
 
-  def category(wiki: WikiFile, cell: String): Either[ReadError, String] =
+  def category(wiki: WikiFile, cell: String): Either[ReadError, CategoryName] =
     wiki.category(cell).toRight(error("no category"))
 
   def direction(cell: String): Either[ReadError, Direction] =
