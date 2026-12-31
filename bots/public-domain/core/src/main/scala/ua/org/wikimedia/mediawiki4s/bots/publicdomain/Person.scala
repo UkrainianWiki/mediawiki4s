@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.publicdomain
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
-/** An item a person's statement names, with its Ukrainian label and uk.wikipedia article. */
+/** An item a person's statement names, with its Ukrainian label, else its English one, and its
+  * uk.wikipedia article.
+  */
 final case class Named(item: EntityId, label: Option[String], article: Option[PageTitle])
 
 /** A year of death as Wikidata states it, with its precision
