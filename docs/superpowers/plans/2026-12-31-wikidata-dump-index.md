@@ -130,8 +130,8 @@ final class IndexedDump extends AutoCloseable:
 
 ### Task 7: The whole dump
 
-- [ ] **Ask the owner** to delete `wikidata-20261221-all.json.bz2`; until then nothing here is done
-- [ ] Name the packed file `wikidata-20261221-all.blocks.json.zst`, whose index is the folder `wikidata-20261221-all.blocks.json.zst.index`: beside the published file lies its copy `wikidata-20261221-all.json.zst`, with a file `….json.zst.index` of its own that has nothing to do with ours
-- [ ] Pack in blocks of 1 MiB, by a script that can be run again, since the power may fail; the text's checksum is the dump's
-- [ ] `check()`; 1,000 random items by a script without our code; every item and title of the store against the dump; 200 pages of the Turkish Wikipedia, for which no store was made
+- [x] **Ask the owner** to delete `wikidata-20261221-all.json.bz2`; until then nothing here is done
+- [x] Name the packed file `wikidata-20261221-all.blocks.json.zst`, whose index is the folder `wikidata-20261221-all.blocks.json.zst.index`: beside the published file lies its copy `wikidata-20261221-all.json.zst`, with a file `….json.zst.index` of its own that has nothing to do with ours
+- [x] Pack in blocks of 1 MiB, by a script that can be run again, since the power may fail; the text's checksum is the dump's (the text was compared byte by byte with that of the older copy)
+- [x] `check()`; 1,000 random items by a script without our code; every item and title of the store against the dump; 200 pages of the Turkish Wikipedia, for which no store was made
 - [ ] The figures go into the note and the README; then ask the owner about the older copy (98 GB)

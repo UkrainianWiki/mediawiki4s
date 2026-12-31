@@ -12,7 +12,7 @@ import java.util.UUID
 import scala.collection.mutable.ArrayBuilder
 import scala.util.{Try, Using}
 
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, FolderFiles}
+import ua.org.wikimedia.mediawiki4s.dumps.FolderFiles
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.item.Summary
 
@@ -79,7 +79,7 @@ private[wikidata] final class ItemStoreWriter(
     val code = EntityCode.of(id)
     if taken.add(code) then
       val names = Try(EntityNames.read(json))
-        .getOrElse(throw DumpError.Damaged(ItemDump.NoJson))
+        .getOrElse(throw DamagedLine(ItemDump.NoJson))
       val summary = Summary(
         names.labels.filter((language, _) => languages.contains(language)),
         names.descriptions.filter((language, _) => languages.contains(language)),

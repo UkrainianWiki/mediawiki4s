@@ -1,0 +1,47 @@
+# Java, sbt and the stored libraries, for every job that runs sbt. The repository has to be checked out
+# first. Only the job "compile" of build.yml saves the libraries, since a stored copy cannot be changed:
+# saved by whichever job ends first, it would lack what the others need, and each run would ask Maven
+# Central for that again, which it refuses at times (HTTP 429). A changed build starts from the newest copy
+# there is and downloads only what is new. What old versions leave there stays: to start afresh, raise the
+# number in the key.
+name: Scala
+description: Sets up Java and sbt and unpacks the stored libraries
+
+outputs:
+  paths:
+    description: The folders of the libraries
+    value: ${{ steps.names.outputs.paths }}
+  key:
+    description: The name of the copy for this state of the build
+    value: ${{ steps.names.outputs.key }}
+  complete:
+    description: Whether the copy for this state of the build was there ("true")
+    value: ${{ steps.stored.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 21
+    - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+    - name: Names
+      id: names
+      shell: bash
+      env:
+        BUILD: ${{ hashFiles('**/*.sbt', 'project/build.properties', 'project/**/*.scala', '.scalafmt.conf', '.scalafix*.conf') }}
+      run: |
+        {
+          echo "key=sbt-libraries-1-$BUILD"
+          echo "paths<<END"
+          printf '%s\n' "$HOME/.cache/coursier/v1" "$HOME/.ivy2/cache" "$HOME/.sbt"
+          echo "END"
+        } >> "$GITHUB_OUTPUT"
+    - name: Stored libraries
+      id: stored
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.names.outputs.paths }}
+        key: ${{ steps.names.outputs.key }}
+        restore-keys: sbt-libraries-1-

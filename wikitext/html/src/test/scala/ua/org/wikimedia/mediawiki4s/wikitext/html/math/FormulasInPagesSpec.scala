@@ -77,6 +77,33 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
       Vector(Indicator("a", formula("x")))
   }
 
+  "A formula in a poem" should "be shown" in {
+    val page = render("<poem>\na <math>x</math>\nb\n</poem>")
+    page.html should (include("<div class=\"poem\">") and include(s"a ${formula("x")}<br />"))
+    page.problems shouldBe empty
+  }
+
+  "Two footnotes of one name" should "be the same only when their formulas are" in {
+    def named(tex: String) = s"{{#tag:ref|<math>$tex</math>|name=a}}"
+    render(named("x") * 2 + "<references/>").html should not include "cite-error"
+    render(named("x") + named("y") + "<references/>").html should include("cite-error")
+  }
+
+  "A formula of a call that is given up" should "not hinder the same one in the page" in {
+    val templates = Map("Шаблон:G" -> "<math>x</math>{{NUMBEROFARTICLES}}")
+    val page = renderer(templates).render(PageTitle("Приклад"), "{{G}} <math>x</math>", wiki.at)
+    page.html shouldBe s"<p>${CoreTags.unsupported("{{G}}")} ${formula("x")}\n</p>"
+  }
+
+  "The steps of formulas in calls that are given up" should "count for the page" in {
+    // They were made, so a page could ask for any number of them.
+    val long = "<math chem>\\pu{a//b//c//d//e//f}</math>"
+    val templates = Map("Шаблон:G" -> (long * 40 + "{{NUMBEROFARTICLES}}"))
+    val page = renderer(templates).render(PageTitle("Приклад"), ("{{G}}" * 2 + long) * 4, wiki.at)
+    page.problems.map(_.kind) should contain(Kind.OverLimit("formula-steps"))
+    render(long * 4).problems shouldBe empty
+  }
+
   "Chemistry" should "be the same by each of its tags" in {
     val water = Formula
       .mathMl("\\ce{H2O}", Formula.Options(isChemistry = true))
@@ -121,7 +148,7 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("formula-depth"))
   }
 
-  "A formula with qid" should "tell that it has no links" in {
+  "A formula with qid" should "tell that it has no links where nothing is known of items" in {
     val page = render("<math qid=\"Q1\">x</math>")
     page.html shouldBe s"<p>${formula("x")}\n</p>"
     page.problems.map(_.kind) shouldBe Vector(Kind.NoFormulaLinks)
