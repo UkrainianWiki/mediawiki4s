@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, Year}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.count.Year
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Metric
 
 /** People against their parts, on each line of a published part. `beside` are the documents of the
   * same part, which may tell how a year's directions were rounded where `of` does not, and

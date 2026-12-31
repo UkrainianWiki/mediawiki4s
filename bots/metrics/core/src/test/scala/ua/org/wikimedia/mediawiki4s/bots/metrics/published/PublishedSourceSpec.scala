@@ -8,7 +8,7 @@ import scala.concurrent.duration.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 

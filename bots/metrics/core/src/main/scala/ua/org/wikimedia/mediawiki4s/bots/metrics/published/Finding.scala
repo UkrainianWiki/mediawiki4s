@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Mark
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Mark
 
 /** What was found; `id` is its name in the data. */
 enum FindingKind(val id: String):

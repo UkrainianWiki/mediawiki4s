@@ -3,8 +3,12 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 import java.nio.file.Path
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile.{cell, filled, problem as problemOf}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile.{
+  cell,
+  filled,
+  problem as problemOf
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** Money moved `from` a line `to` another of the same fund and year, in the fund's currency. The

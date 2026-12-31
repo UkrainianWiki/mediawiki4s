@@ -5,9 +5,13 @@ import java.time.LocalDate
 
 import scala.util.matching.Regex
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile.{cell, filled, problem as problemOf}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile.{
+  cell,
+  filled,
+  problem as problemOf
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** By what a payment is known again, in whichever table it stands: its day, its amount, a refund

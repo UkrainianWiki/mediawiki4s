@@ -3,9 +3,10 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 import java.nio.file.Path
 
 import ua.org.wikimedia.mediawiki4s.bots.Messages
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile.{filled, problem}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile.{filled, problem}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile, Label}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Label
 import ua.org.wikimedia.mediawiki4s.tables.{Columns, ReadError, Record, Tsv}
 
 /** By what a payment names its category, whatever that is called. */

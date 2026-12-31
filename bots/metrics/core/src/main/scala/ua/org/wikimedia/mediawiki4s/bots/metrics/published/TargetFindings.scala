@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Metric, Target, TargetMetric}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Metric, Target, TargetMetric}
 
 /** The published targets against those of the project's file. A target that only the file has is
   * not told: the page and the sheet need not have the same ones.
