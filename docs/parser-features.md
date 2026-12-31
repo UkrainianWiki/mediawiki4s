@@ -52,7 +52,6 @@ They change wikitext. The bar: "most" of Editing or more. No official tests are 
 | [wikitext&#8203;parser](https://github.com/5j9/wikitextparser)<br>Python, 2026&#8209;12 | ![most](parser-features/most.svg)&nbsp;\* | ![all](parser-features/all.svg) | ![few](parser-features/few.svg)&nbsp;\*? |
 | [mwparserfromhell](https://github.com/earwig/mwparserfromhell)<br>Python, 2026&#8209;12 | ![some](parser-features/some.svg)&nbsp;\* | ![all](parser-features/all.svg) | ![few](parser-features/few.svg)&nbsp;\*? |
 | [MwParserFromScratch](https://github.com/CXuesong/MwParserFromScratch)<br>C#, 2025&#8209;01 | ![some](parser-features/some.svg)&nbsp;\* | ![all](parser-features/all.svg) | ![few](parser-features/few.svg)&nbsp;\*? |
-| [ParseWiki](https://github.com/wiki-connect/ParseWiki)<br>PHP, 2025&#8209;07 | ![few](parser-features/few.svg)&nbsp;\* | ![most](parser-features/most.svg) | ![few](parser-features/few.svg)&nbsp;\*? |
 
 *Data*: where the data comes from.
 
@@ -64,6 +63,7 @@ They were run too, and do something of use, but not the work of a table above on
 
 | Parser | What it is | Output | Templates | Editing |
 | --- | --- | --- | --- | --- |
+| [ParseWiki](https://github.com/wiki-connect/ParseWiki)<br>PHP, 2025&#8209;07 | a PHP library that finds the templates, links, footnotes and categories of a page, and changes the values of a call | ![few](parser-features/few.svg)&nbsp;\*<br>14 % | ![none](parser-features/none.svg)&nbsp;\* | ![none](parser-features/none.svg)&nbsp;\* |
 | [scatter-wikitext-expand](https://github.com/scatterbase/triplespace/tree/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand)<br>Rust, 2026&#8209;12 | a Rust library, a part of Triplespace, that puts templates into a page | ![few](parser-features/few.svg)&nbsp;\*<br>15 % | ![few](parser-features/few.svg)<br>12 % | ![none](parser-features/none.svg)&nbsp;\* |
 | [WikiExtractor](https://github.com/WikiExtractor/wikiextractor)<br>Python, 2026&#8209;12 | a Python program that writes the pages of a dump as plain text or as simple HTML, with the templates of the dump put in | ![some](parser-features/some.svg)&nbsp;\*<br>55 % | ![few](parser-features/few.svg)<br>30 % | ![none](parser-features/none.svg)&nbsp;\* |
 | [WikiOxide](https://github.com/Newmcpe/WikiOxide)<br>Rust, 2026&#8209;11 | a Rust library that puts templates in and lists a page's calls, links, categories and sections | ![some](parser-features/some.svg)&nbsp;\*<br>45 % | ![some](parser-features/some.svg)&nbsp;\*<br>40 % | ![none](parser-features/none.svg)&nbsp;\* |
@@ -74,6 +74,7 @@ They were run too, and do something of use, but not the work of a table above on
 
 No feature that decides of a table is "yes" or "partly" for these, so they have no row in the tables of the features either:
 
+- **ParseWiki** has: in part: read a value of a template call (13 of 15), tree (2 of 15).
 - **wikrs** has: plain text, a dump; in part: items of lists (2 of 13), rows and cells of tables (5 of 13), tree (2 of 15).
 
 **Candidates**, not run yet: JAMWiki, libmwparser, mediawiki2latex, Mylyn WikiText, smc.mw, TomeRaider export, WikiTaxi. [The archive](parser-archive.md) says why these, and why 49 others are not compared.
@@ -120,14 +121,12 @@ Open a group to see its features, the most widely supported first, with a row fo
 | wikitext&#8203;parser | [yes](#the-probes) | [no, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33) | [yes, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L665-L681) | [yes](#the-probes) | [no, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33) | [partly, 12 of 13](#the-probes) | [yes](#the-probes) |
 | mwparserfromhell | [yes](#the-probes) | [no, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/nodes/template.py#L71-L75) | [yes, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/wikicode.py#L1018-L1040) | [partly, 1 of 13](#the-probes) | [no, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/nodes/_base.py#L48-L65) | [partly, 10 of 13](#the-probes) | [yes](#the-probes) |
 | MwParserFromScratch | [partly, 14 of 15](#the-probes) | [says no](https://github.com/CXuesong/MwParserFromScratch/blob/43d4b979c0e3bbac2024dfd7fdd2767eac449164/README.md?plain=1#L3-L5) | [says yes](https://github.com/CXuesong/MwParserFromScratch/blob/43d4b979c0e3bbac2024dfd7fdd2767eac449164/MwParserFromScratch/Nodes/Node.cs#L377) | [partly, 11 of 13](#the-probes) | [says no](https://github.com/CXuesong/MwParserFromScratch/blob/43d4b979c0e3bbac2024dfd7fdd2767eac449164/README.md?plain=1#L3-L5) | [no](#the-probes) | [partly, 10 of 15](#the-probes) |
-| ParseWiki | [partly, 13 of 15](#the-probes) | [says no](https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74) | [says no](https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74) | [says no](https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74) | [says no](https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74) | [says no](https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74) | [partly, 2 of 15](#the-probes) |
 
 - **wikiparser-java**, read a value of a template call: it writes text while it reads, keeps no tree and tells a program nothing of what it read.
 - **scatter-wikitext-expand**, read a value of a template call: it tells where the calls stand and what they are called.
 - **wikitextparser**, expanded text: it finds the calls and puts nothing in their place.
 - **mwparserfromhell**, expanded text: it finds the calls and puts nothing in their place.
 - **MwParserFromScratch**, expanded text: it reads a page into a tree and writes it back, and puts no templates in.
-- **ParseWiki**, expanded text: it finds the calls and puts nothing in their place.
 - **Classic**, plain text: extracts of pages, by the extension TextExtracts.
 - **wikitextprocessor**, plain text: it takes out tags and links, but on a page that we tried the marks of bold text, headings and tables stayed.
 - **wikiparser-java**, plain text: it writes HTML.
@@ -153,13 +152,11 @@ Open a group to see its features, the most widely supported first, with a row fo
 - **wikitextparser**, HTML: none of what it offers writes HTML.
 - **mwparserfromhell**, HTML: a node writes itself as wikitext, as plain text or as a drawing of the tree.
 - **MwParserFromScratch**, HTML: it reads a page into a tree and writes it back, and puts no templates in.
-- **ParseWiki**, HTML: none of its classes writes HTML.
 - **Classic**, rows and cells of tables: the function that cuts tables is private and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given.
 - **wikiparser-java**, rows and cells of tables: it writes text while it reads, keeps no tree and tells a program nothing of what it read.
 - **WikiExtractor**, rows and cells of tables: it changes the text step by step, by patterns, and keeps no tree.
 - **WikiCloth**, rows and cells of tables: it writes HTML while it reads, and keeps no tree.
 - **WikiOxide**, rows and cells of tables: it only counts tables, rows, cells and items (`stats`).
-- **ParseWiki**, rows and cells of tables: it can write a table that a program makes, and reads none.
 - **wikiparser-java**, tree: it writes text while it reads, keeps no tree and tells a program nothing of what it read.
 - **WikiExtractor**, tree: it changes the text step by step, by patterns, and keeps no tree.
 - **WikiCloth**, tree: it writes HTML while it reads, and keeps no tree.
@@ -214,11 +211,9 @@ What each feature holds:
 | XOWA | [yes](#the-probes) | [partly, 4 of 13](#the-probes) |
 | wikitext&#8203;processor | [yes](#the-probes) | [partly, 2 of 13](#the-probes) |
 | rWikiText | [partly, 14 of 15](#the-probes) | [no](#the-probes) |
-| ParseWiki | [yes](#the-probes) | [partly, 6 of 13](#the-probes) |
 
 - **Classic**, change, add, remove a value of a template call: the nodes of a page cannot be changed; our program gives a frame (`PPFrame`) the parts of the call with the new one among them, and the frame writes it.
 - **wikitexthtml**, change, add, remove a value of a template call: `prepare` leaves a call in its tree when the wiki has no such template, so our program tells it of no templates.
-- **ParseWiki**, change, add, remove a value of a template call, the rest stays as it was when a call is changed: it writes the changed call and not the page: our program put it in the place of the text that the parser tells for the call.
 - **wikitexthtml**, the rest stays as it was when a call is changed: `prepare` takes comments out, puts in functions and variables, and writes `<nowiki>` and lines that begin with a blank otherwise.
 - **XOWA**, the rest stays as it was when a call is changed: it writes the tree of its first step, without comments and blanks around values, and some tags. Its tokens know their places in the page, so a program could put a value in there by itself, which we count for nobody.
 
@@ -660,7 +655,6 @@ What each feature holds:
 | wikitext&#8203;parser | [yes](#the-probes) | [no, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L221-L242) | [no, by its source](https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L221-L242) | unknown |
 | mwparserfromhell | [yes](#the-probes) | [no, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/utils.py#L36-L79) | [no, by its source](https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/utils.py#L36-L79) | unknown |
 | MwParserFromScratch | [yes](#the-probes) | [says no](https://github.com/CXuesong/MwParserFromScratch/blob/43d4b979c0e3bbac2024dfd7fdd2767eac449164/README.md?plain=1#L137-L139) | [says no](https://github.com/CXuesong/MwParserFromScratch/blob/43d4b979c0e3bbac2024dfd7fdd2767eac449164/README.md?plain=1#L137-L139) | unknown |
-| ParseWiki | [yes](#the-probes) | [no, by its source](https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/ParserTemplates.php) | [no, by its source](https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/ParserTemplates.php) | unknown |
 
 - **Classic**, a dump: imported into MediaWiki's database first.
 - **mediawiki4s**, a dump: a module beside the renderer reads the texts; nothing in the repository joins the two yet.
@@ -679,7 +673,6 @@ What each feature holds:
 - **wikitextparser**, a dump: it reads the text that a program gives it.
 - **mwparserfromhell**, a dump: it reads the text or the file that a program gives it, as wikitext.
 - **MwParserFromScratch**, a dump: a program gives it the text; another library of its author reads wikis.
-- **ParseWiki**, a dump: it reads the text that a program gives it.
 - **Classic**, a live wiki: templates of another wiki, switched off unless a wiki wants it.
 - **wikiparser-java**, a live wiki: a program gives it the pages.
 - **wikiparser-node**, a live wiki: templates come from the program or from a folder; it can fetch the settings of a wiki, not its pages.
@@ -694,7 +687,6 @@ What each feature holds:
 - **wikitextparser**, a live wiki: it reads the text that a program gives it.
 - **mwparserfromhell**, a live wiki: it reads the text or the file that a program gives it.
 - **MwParserFromScratch**, a live wiki: a program gives it the text; another library of its author reads wikis.
-- **ParseWiki**, a live wiki: it reads the text that a program gives it.
 
 What each feature holds:
 
@@ -1652,7 +1644,7 @@ Only asked for trees:
 
 - **[mwparserfromhell 0.7.3](https://github.com/earwig/mwparserfromhell)**, of December 2026. It gives an element without its place in the text: the places are counted from the texts of the nodes before it.
 - **[MwParserFromScratch 0.3.0-int.9-43d4b97](https://github.com/CXuesong/MwParserFromScratch)**, of January 2025: the newest commit, newer than the last version on NuGet, 0.3.0-int.8. It gives what stands in a tag of an extension, and in `<includeonly>` and the like, as it is written. For `<ref>`, `<poem>` and a few others whose text is wikitext, it was asked to read that text too. It has a node for the marks of bold text, one where it begins and one where it ends, and no element with what stands between them. It has classes for tables, but its parser never makes one: a table in wikitext is plain text with links and calls in it. The blanks around a value of a template call are part of the value, so our program puts them around a new one.
-- **[ParseWiki 2.0-1c67b21](https://github.com/wiki-connect/ParseWiki)**, of July 2025: the newest commit, a few days after the release 2.0. It has a list of each kind of elements, by patterns, and does not tell what stands in what. It tells no places, but the text of each call and of each footnote; the places were counted from these.
+- **[ParseWiki 2.0-1c67b21](https://github.com/wiki-connect/ParseWiki)**, of July 2025: the newest commit, a few days after the release 2.0. It has a list of each kind of elements, by patterns, and does not tell what stands in what. It tells no places, but the text of each call and of each footnote; the places were counted from these. It sets, adds and removes the values of a single call and writes this call anew: it did so rightly for the calls of all 15 small pages of that. It writes no page, so putting the call in its place there is left to the program that uses it.
 - **[wikitextparser 4.0.7](https://github.com/5j9/wikitextparser)**, of December 2026.
 
 ## The probes
@@ -1720,7 +1712,7 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | wtf_wikipedia | 2 of 15 | 12 of 15 | – | – | 5 of 13 | 2 of 13 |
 | mwparserfromhell | 15 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 10 of 13 | 1 of 13 |
 | MwParserFromScratch | 10 of 15 | 14 of 15 | 15 of 15 | 13 of 13 | 0 of 13 | 11 of 13 |
-| ParseWiki | 2 of 15 | 13 of 15 | 15 of 15 | 6 of 13 | – | – |
+| ParseWiki | 2 of 15 | 13 of 15 | – | – | – | – |
 | wikitext&#8203;parser | 15 of 15 | 15 of 15 | 15 of 15 | 13 of 13 | 12 of 13 | 13 of 13 |
 
 <details>
@@ -1758,34 +1750,34 @@ Small pages made for the first tables, for what no name stands for. Expanded tex
 | `run-read-13` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | no, failed | yes | – | yes | yes | yes | – | yes | yes | no, failed | no, failed | yes |
 | `run-read-14` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | no, failed | yes | – | yes | yes | yes | – | no, failed | yes | yes | yes | yes |
 | `run-read-15` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | yes | yes | – | yes | yes | yes | no | yes |
-| `run-change-1` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-2` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-3` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-4` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-5` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-6` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-7` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-8` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-9` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-10` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-11` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-12` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-13` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-14` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | yes | yes |
-| `run-change-15` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | yes | yes |
-| `run-stays-1` | yes | no | yes | no | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | no | yes |
-| `run-stays-2` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | no | yes |
-| `run-stays-3` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | no | yes |
-| `run-stays-4` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | yes | – | no, failed | – | – | – | – | yes | yes | yes | yes |
-| `run-stays-5` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | yes | yes |
-| `run-stays-6` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | yes | yes |
-| `run-stays-7` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | yes | yes |
-| `run-stays-8` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | yes | yes |
-| `run-stays-9` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | no | yes |
-| `run-stays-10` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | no | yes |
-| `run-stays-11` | yes | no, failed | yes | no | yes | – | yes | yes | yes | – | – | – | yes | – | no, failed | – | – | – | – | yes | yes | no | yes |
-| `run-stays-12` | yes | yes | yes | no | yes | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | no | yes |
-| `run-stays-13` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | yes | yes |
+| `run-change-1` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-2` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-3` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-4` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-5` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-6` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-7` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-8` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-9` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-10` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-11` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-12` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-13` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-14` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | yes | – | – | – | – | yes | yes | – | yes |
+| `run-change-15` | yes | yes | yes | yes | yes | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-1` | yes | no | yes | no | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-2` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-3` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-4` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | yes | – | no, failed | – | – | – | – | yes | yes | – | yes |
+| `run-stays-5` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-6` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-7` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-8` | yes | yes | yes | yes | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-9` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-10` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-11` | yes | no, failed | yes | no | yes | – | yes | yes | yes | – | – | – | yes | – | no, failed | – | – | – | – | yes | yes | – | yes |
+| `run-stays-12` | yes | yes | yes | no | yes | – | yes | yes | yes | – | – | – | yes | – | no | – | – | – | – | yes | yes | – | yes |
+| `run-stays-13` | yes | yes | yes | no | no | – | yes | yes | yes | – | – | – | no | – | no | – | – | – | – | yes | yes | – | yes |
 | `run-tables-1` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | yes | yes | yes | no | – | yes |
 | `run-tables-2` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | yes | yes | yes | no | – | yes |
 | `run-tables-3` | – | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes | – | yes | – | – | – | – | no | no | no | no | – | yes |

@@ -14,7 +14,8 @@
   ],
   "notes": [
     "It has a list of each kind of elements, by patterns, and does not tell what stands in what.",
-    "It tells no places, but the text of each call and of each footnote; the places were counted from these."
+    "It tells no places, but the text of each call and of each footnote; the places were counted from these.",
+    "It sets, adds and removes the values of a single call and writes this call anew: it did so rightly for the calls of all 15 small pages of that. It writes no page, so putting the call in its place there is left to the program that uses it."
   ],
   "says": [
     {
@@ -56,15 +57,48 @@
       "answer": "no",
       "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/ParserTemplates.php",
       "note": "it reads the text that a program gives it"
-    }
-  ],
-  "remarks": [
+    },
     {
-      "rows": [
-        "change, add, remove a value of a template call",
-        "the rest stays as it was when a call is changed"
-      ],
-      "note": "it writes the changed call and not the page: our program put it in the place of the text that the parser tells for the call"
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/DataModel/Template.php",
+      "note": "it changes and writes a single call, and leaves the page to the program that uses it"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/src/DataModel/Template.php",
+      "note": "it changes and writes a single call, and leaves the page to the program that uses it"
+    },
+    {
+      "row": "parameters",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "text functions",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "dates",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "no",
+      "url": "https://github.com/wiki-connect/ParseWiki/blob/1c67b21483909a4fa254b761f4121e9335540734/README.md?plain=1#L60-L74",
+      "note": "it finds the calls and puts nothing in their place"
     }
   ]
 }
