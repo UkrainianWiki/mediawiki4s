@@ -111,13 +111,13 @@
       "note": "it knows `<mapframe>` and fetches its picture, but nothing calls the function that draws it"
     },
     {
-      "row": "change, add, remove a template's value",
+      "row": "change, add, remove a value of a template call",
       "answer": "no",
       "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71",
       "note": "it writes PDF and OpenDocument, and no wikitext"
     },
     {
-      "row": "the rest stays as it was",
+      "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
     }

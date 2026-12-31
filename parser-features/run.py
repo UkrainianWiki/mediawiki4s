@@ -14,6 +14,8 @@ run.py {parser} --trees {row}    asks the cases of one row alone, and writes no 
 run.py {parser} --judge saved    asks nobody: judges the saved answers of its last run anew, after
                                  a change of what a probe's page has to have, of an expected answer
                                  or of the rules, and writes the result
+run.py {parser} --ask new        asks only the cases that are new since its last run, or changed,
+                                 takes the saved answers of the others and writes the result
 run.py {parser} … --variant {key}     any of these but the trees with a setting of the parser
                                  changed, as `variants` of its parser.json has it; the results are
                                  {parser}-{version}+{key}.tsv
@@ -503,6 +505,17 @@ def result(cases, answers, first):
 ASKED = ("title", "text", "pages", "as")
 
 
+def is_asked(case, saved):
+    """Whether the line `saved` of a run, or None, is an answer to the case as it is now."""
+    return saved is not None and all(saved.get(key) == case.get(key) for key in ASKED)
+
+
+def new_ones(cases, saved):
+    """The cases that the run with the lines `saved` was not asked as they are now."""
+    by_id = once(saved)
+    return [case for case in cases if not is_asked(case, by_id.get(case["id"]))]
+
+
 def saved_answers(cases, saved, old, first):
     """The answers of a run by the ids of the `cases`, from its `saved` lines, to be judged anew.
     `old` are the lines of its result. They have to be of the wikis and the adapter as they are now
@@ -513,7 +526,7 @@ def saved_answers(cases, saved, old, first):
     by_id = once(saved)
     for case in cases:
         one = by_id.get(case["id"])
-        if one is None or any(one.get(key) != case.get(key) for key in ASKED):
+        if not is_asked(case, one):
             raise Refused(f"the parser was not asked {case['id']} as it is now: ask it again")
         if one["state"] != states.get(case["id"]):
             raise Refused(f"the saved answers are of another run than the result ({case['id']})")
@@ -763,10 +776,12 @@ def report(sets, answers):
 def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
     if len(arguments) % 2 == 0 or not asked.keys() <= {
-            "--cases", "--only", "--official", "--trees", "--variant", "--judge"} or \
+            "--cases", "--only", "--official", "--trees", "--variant", "--judge", "--ask"} or \
             {"--trees", "--variant"} <= asked.keys() or \
             "--judge" in asked and (asked["--judge"] != "saved"
-                                    or not asked.keys() <= {"--judge", "--variant"}):
+                                    or not asked.keys() <= {"--judge", "--variant"}) or \
+            "--ask" in asked and (asked["--ask"] != "new"
+                                  or not asked.keys() <= {"--ask", "--variant"}):
         print(__doc__, file=sys.stderr)
         return 2
     folder = PARSERS / arguments[0]
@@ -810,17 +825,22 @@ def main(arguments):
     cases = [case for some in sets.values() for case in some.cases]
     answers = {}
     try:
-        if "--judge" in asked:
+        if "--judge" in asked or "--ask" in asked:
+            saved = lines(cache() / "answers" / f"{folder.name}-{called}.jsonl")
+            new = {case["id"] for case in new_ones(cases, saved)} if "--ask" in asked else set()
             answers = saved_answers(
-                cases, lines(cache() / "answers" / f"{folder.name}-{called}.jsonl"),
+                [case for case in cases if case["id"] not in new], saved,
                 (RESULTS / f"{folder.name}-{called}.tsv").read_text(encoding="utf-8").splitlines(),
                 first)
         else:
+            new = {case["id"] for case in cases}
+        if new:
             with open(cache() / "logs" / f"{folder.name}-{called}.log", "wb") as log:
                 start = container(built(folder, version, log), log, variant)
                 for some in sets.values():
                     site = {"site": some.site, "entities": some.entities}
-                    found = answers_of(start, site, some.cases, LIMITS, version)
+                    found = answers_of(start, site, [case for case in some.cases
+                                                     if case["id"] in new], LIMITS, version)
                     answers.update({id_: at_our_address(answer, some.site, about.get("host"))
                                     for id_, answer in found.items()})
     except Refused as refused:

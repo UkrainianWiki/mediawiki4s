@@ -2,6 +2,7 @@
 {"id":"probe/expanded-text-2","text":"'''Example''' is 5 years old.","problems":[]}
 {"id":"probe/html-1","html":"<p><b>Приклад</b> має 5 років.\n</p>","problems":[]}
 {"id":"probe/html-2","html":"<p><b>Example</b> is 5 years old.\n</p>","problems":[]}
+{"id":"probe/html-3","html":"<p>The first paragraph has only words.\n</p><p>The second has a <b>bold</b> word in it.\n</p><p>The third is the last.\n</p>","problems":[]}
 {"id":"probe/edit-1","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 6\n}}\nПісля."}
 {"id":"probe/edit-2","text":"Перед.\n{{Картка\n| назва = Приклад\n| років = 5\n| місто = Київ\n}}\nПісля."}
 {"id":"probe/edit-3","text":"Перед.\n{{Картка\n| назва = Приклад\n}}\nПісля."}

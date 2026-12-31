@@ -69,7 +69,7 @@ for line in open(sys.argv[1]):
     if case["language"] == sys.argv[2] and "expect" not in case: print(line, end="")' parser-features/cases/probes.jsonl {language} > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
-python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed
+python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed; with "--ask new" only what its last run was not asked
 python3 -I parser-features/run.py {parser} --trees all     # those that have a result about trees, when one of its texts changed
 python3 -I parser-features/make.py
 ```

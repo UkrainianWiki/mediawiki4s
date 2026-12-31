@@ -103,12 +103,12 @@
       "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
     },
     {
-      "row": "change, add, remove a template's value",
+      "row": "change, add, remove a value of a template call",
       "answer": "no",
       "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
     },
     {
-      "row": "the rest stays as it was",
+      "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
     },

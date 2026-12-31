@@ -65,16 +65,16 @@
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440"
       },
       {
-        "row": "change, add, remove a template's value",
+        "row": "change, add, remove a value of a template call",
         "answer": "no",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
         "note": "a program can ask the nodes of a call and not change them"
       },
       {
-        "row": "the rest stays as it was",
+        "row": "the rest stays as it was when a call is changed",
         "answer": "no",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
-        "note": "the row is of a change to a call. It can put a new text in the place of a whole section and leave the others (`replaceSection`)"
+        "note": "the rows of Editing are of a template call, so that it can put a new text in the place of a whole section and leave the others (`replaceSection`) is not in them"
       }
     ]
   },
@@ -94,13 +94,13 @@
         "note": "elements of its DOM (`<tr>`, `<td>`); merged cells are left to the caller"
       },
       {
-        "row": "change, add, remove a template's value",
+        "row": "change, add, remove a value of a template call",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8699559",
         "note": "the values stand in its HTML (`data-mw`), which it turns back into wikitext"
       },
       {
-        "row": "the rest stays as it was",
+        "row": "the rest stays as it was when a call is changed",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8680118"
       },

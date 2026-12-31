@@ -21,7 +21,7 @@
       "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L20-L25"
     },
     {
-      "row": "change, add, remove a template's value",
+      "row": "change, add, remove a value of a template call",
       "answer": "yes",
       "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208"
     },
@@ -36,7 +36,7 @@
       "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/src/table/index.ts#L428"
     },
     {
-      "row": "the rest stays as it was",
+      "row": "the rest stays as it was when a call is changed",
       "answer": "yes",
       "url": "https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/README.md?plain=1#L196-L208"
     },

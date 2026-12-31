@@ -33,7 +33,7 @@
       "note": "nodes of the tree; merged cells are left to the caller"
     },
     {
-      "row": "the rest stays as it was",
+      "row": "the rest stays as it was when a call is changed",
       "answer": "yes",
       "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/utils/WtRtDataPrettyPrinter.java#L44-L68",
       "note": "but for what the parser itself had to repair, by the same lines"
@@ -87,7 +87,7 @@
       "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L114-L125"
     },
     {
-      "row": "change, add, remove a template's value",
+      "row": "change, add, remove a value of a template call",
       "answer": "yes",
       "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/nodes/WtTemplateArgument.java#L64-L77",
       "note": "a program sets the values in the tree, whose nodes are lists that it can add to and take from; we did not try it"

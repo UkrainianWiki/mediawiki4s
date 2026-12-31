@@ -27,12 +27,12 @@
       "note": "tags of the tree (`tr`, `td`); merged cells are left to the caller"
     },
     {
-      "row": "change, add, remove a template's value",
+      "row": "change, add, remove a value of a template call",
       "answer": "yes",
       "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/README.rst?plain=1#L100-L120"
     },
     {
-      "row": "the rest stays as it was",
+      "row": "the rest stays as it was when a call is changed",
       "answer": "yes",
       "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/README.rst?plain=1#L122-L131"
     },

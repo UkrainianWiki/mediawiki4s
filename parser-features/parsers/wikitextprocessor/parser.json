@@ -40,7 +40,7 @@
       "note": "nodes of the tree; merged cells are left to the caller"
     },
     {
-      "row": "change, add, remove a template's value",
+      "row": "change, add, remove a value of a template call",
       "answer": "partly",
       "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246",
       "note": "`node_to_wikitext` writes a tree back as wikitext; to change the tree is left to the program"
@@ -56,7 +56,7 @@
       "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L11"
     },
     {
-      "row": "the rest stays as it was",
+      "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/src/wikitextprocessor/node_expand.py#L87-L92",
       "note": "headings and tables are written in its own form"

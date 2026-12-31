@@ -480,6 +480,16 @@ class Results(unittest.TestCase):
             with self.assertRaisesRegex(run.Refused, text):
                 run.saved_answers(cases, lines, old, first)
 
+    def test_a_case_without_a_saved_answer_is_new(self):
+        asked = {"id": "probe/a-1", "title": "Zz", "text": "a", "pages": {}, "as": "html",
+                 "elements": ["b"], "expected": "<p><b>a</b></p>", "control": False}
+        saved = [{"state": "same", **asked, "answer": {"id": "probe/a-1", "html": "<b>a</b>"}}]
+        other, changed = {**asked, "id": "probe/a-2"}, {**asked, "text": "b"}
+        self.assertEqual(run.new_ones([asked, other], saved), [other])
+        self.assertEqual(run.new_ones([changed], saved), [changed])
+        # Another expected answer is judged anew, and asks for nothing.
+        self.assertEqual(run.new_ones([{**asked, "expected": "<p>a</p>"}], saved), [])
+
     def test_a_line_a_case(self):
         cases = [case(1), case(2, name="tag")]
         answers = {"a-1": {"id": "a-1", "text": "B"},

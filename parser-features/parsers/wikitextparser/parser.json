@@ -25,12 +25,12 @@
       "note": "merged cells too"
     },
     {
-      "row": "change, add, remove a template's value",
+      "row": "change, add, remove a value of a template call",
       "answer": "yes",
       "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/README.rst?plain=1#L36-L48"
     },
     {
-      "row": "the rest stays as it was",
+      "row": "the rest stays as it was when a call is changed",
       "answer": "yes",
       "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L363-L375",
       "note": "a change puts a new part into the text itself"

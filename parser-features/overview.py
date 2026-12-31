@@ -833,7 +833,7 @@ def first_tables(made, parsers):
            + "\n".join(map(told, one.below))]
           if one.below else []))),
         *(["In neither table, since no row that decides it is \"yes\" or \"partly\" for these. "
-           "[What the rows ask](#group-output) may be more than the plain thing. What became of their probes stands [below](#the-probes), all "
+           "What became of their probes stands [below](#the-probes), all "
            "else in [parser-features.json](parser-features.json):\n\n"
            + "\n".join(map(told, sorted(nowhere, key=str.lower)))]
           if nowhere else [])]
