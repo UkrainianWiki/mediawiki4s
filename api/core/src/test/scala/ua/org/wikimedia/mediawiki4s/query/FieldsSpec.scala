@@ -112,6 +112,17 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
     (hidden ++ uid).values shouldBe Set("userid")
   }
 
+  "a field gated by all of two props" should "ask for every one of them" in {
+    val both = Fields.computed("both", Gate.allOf("ids", "loginfo"))(_ => 0)
+    both.values shouldBe Set("ids", "loginfo")
+    (both ++ Fields.optional[Long]("x", Gate.anyOf("ids"))).values shouldBe Set("ids", "loginfo")
+  }
+
+  it should "be refused with no prop value" in {
+    an[IllegalArgumentException] should be thrownBy
+      Fields.computed("none", Gate.AllOf(Seq.empty))(_ => 0)
+  }
+
   "an always-present field" should "add no prop value" in {
     Fields.optional[String]("contentmodel", Gate.Always).values shouldBe empty
   }
