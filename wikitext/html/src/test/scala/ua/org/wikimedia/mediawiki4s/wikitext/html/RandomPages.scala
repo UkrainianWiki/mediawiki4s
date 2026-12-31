@@ -222,6 +222,63 @@ object RandomPages:
     pages(seed, count, WithFootnotes + PoemTemplate, Pieces ++ ofPoems ++ OfFootnotes ++ OfPictures)
       .map(_.copy(files = Files))
 
+  /** Pages of which about half the pieces are timelines and what stands around them. */
+  def timelines(seed: Long, count: Int): Vector[PageCase] =
+    val ofTimelines = Vector.fill(6)(OfTimelines).flatten ++ OfPoems ++ OfFootnotes ++ OfPictures
+    pages(seed, count, WithFootnotes + TimelineTemplate, Pieces ++ ofTimelines)
+      .map(_.copy(files = Files))
+
+  /** Pages of which about half the pieces are formulas and what stands around them. */
+  def formulas(seed: Long, count: Int): Vector[PageCase] =
+    val ofFormulas = Vector.fill(5)(OfFormulas).flatten ++ OfPoems ++ OfFootnotes ++ OfPictures
+    pages(seed, count, WithFootnotes + FormulaTemplate, Pieces ++ ofFormulas)
+      .map(_.copy(files = Files))
+
+  private val TimelineTemplate = "Шаблон:Timeline" -> "<timeline>{{{1}}}</timeline>{{{1}}}"
+
+  private val OfTimelines = Vector(
+    "<timeline>",
+    "</timeline>",
+    "<timeline/>",
+    "<timeline>a</timeline>",
+    "<timeline>[[Є]]</timeline>",
+    "<timeline a=\"b\">\nc\n</timeline>\n",
+    "{{Timeline|a}}",
+    "{{#tag:timeline|a}}",
+    "{{#tag:timeline|{{{1}}}}}",
+    "{{#tag:timeline|<nowiki>a</nowiki>}}",
+    "<ref name=\"a\"><timeline>a</timeline></ref>",
+    "{{Ref|<timeline>a</timeline>|a}}",
+    "{{Ref|<timeline>b</timeline>|a}}",
+    "<poem>a\n<timeline>b</timeline></poem>",
+    "== <timeline>a</timeline> =="
+  )
+
+  private val FormulaTemplate = "Шаблон:Formula" -> "<math display=\"{{{2|}}}\">{{{1}}}</math>"
+
+  private val OfFormulas = Vector(
+    "<math>",
+    "</math>",
+    "<math/>",
+    "<math>x</math>",
+    "<math>\\frac{a}{b} < c</math>",
+    "<math display=\"block\">x^2</math>",
+    "<math>\\foo</math>",
+    "<math>{</math>",
+    "<chem>H2O</chem>",
+    "<ce>A -> B</ce>",
+    "{{Formula|x}}",
+    "{{#tag:math|x_1}}",
+    "{{#tag:math|<nowiki>x</nowiki>}}",
+    "<ref name=\"a\"><math>x</math></ref>",
+    "{{Ref|<math>x</math>|a}}",
+    "{{Ref|<math>y</math>|a}}",
+    "<poem>:a\n<math>b</math></poem>",
+    "== <math>a</math> ==",
+    "<span title=\"<math>a</math>\">b</span>",
+    "[[Є|<math>a</math>]]"
+  )
+
   private val PoemTemplate =
     "Шаблон:Poem" -> "<poem class=\"{{{2|}}}\">\n{{{1}}}\n:{{{2|b}}}\n</poem>"
 

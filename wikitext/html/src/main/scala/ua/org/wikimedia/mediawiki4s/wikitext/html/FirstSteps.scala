@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.TagFilter
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapHtml, MapIds, PageMap}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{OwnMade, PageWriting}
 
 /** The steps that each text of a page goes through by itself, the page's own and those that its
   * tags have made (`Parser::internalParse`). What they find is the page's: the links of all texts
@@ -74,26 +75,26 @@ final private[html] class FirstSteps(
   private val imageMaps =
     ImageMapHtml(pictures, titles, site.general, links, holders, web, aside.all)
 
-  private val timelines = Timelines(source, rules.files, site.syntax.words.protocols)
-
   private val maps = rules.maps.map(MapHtml(_, site.general, title, revision))
   private val idsOfMaps = MapIds()
+
+  private val writing = PageWriting(htmlOf(_: Vector[Part]))
 
   private val htmlOfMade = IdentityHashMap[Made, String]
   private val problemsOfMade = IdentityHashMap[Made, Vector[Problem.Kind]]
 
-  /** Asks at once about the files that `text` and what the tags have made seem to show, and at once
-    * about their timelines.
+  /** Asks at once about the files that `text` and what the tags have made seem to show, and what
+    * else the tags have to ask, each kind at once.
     */
   def askForFiles(text: String, made: Vector[Made]): Unit =
     val ofTags = made.flatMap:
       case passage: Passage => internal.filesIn(passage.expanded.text)
       case gallery: Gallery => gallery.files
       case map: ImageMap    => imageMaps.filesOf(map)
-      // The text of a poem is a passage of its own.
-      case _: Timeline | _: PageMap | _: Poem => Vector.empty
+      case own: OwnMade     => own.files(writing)
+      case _: PageMap       => Vector.empty
     files.ask(internal.filesIn(text) ++ ofTags)
-    timelines.ask(made.collect { case timeline: Timeline => timeline })
+    tags.ask()
 
   /** `used` and what the links and the files of the texts read so far were asked for. */
   def withUsed(used: Used): Used = files.withUsed(holders.withUsed(used))
@@ -158,13 +159,10 @@ final private[html] class FirstSteps(
           val unknown = Option.when(html.isEmpty)(Problem.Kind.NoFile(map.file))
           problemsOfMade.put(map, unknown.toVector ++ holders.takeNotListed()): Unit
           before
-        case timeline: Timeline =>
-          val (html, problem) = timelines.html(timeline)
-          htmlOfMade.put(timeline, html): Unit
-          problemsOfMade.put(timeline, problem.toVector): Unit
-          before
-        case poem: Poem =>
-          htmlOfMade.put(poem, poem.html(htmlOf(poem.inside))): Unit
+        case own: OwnMade =>
+          val written = own.html(writing)
+          htmlOfMade.put(own, written.html): Unit
+          problemsOfMade.put(own, written.problems ++ holders.takeNotListed()): Unit
           before
         case map: PageMap =>
           val words = htmlOf(Vector(map.words))
