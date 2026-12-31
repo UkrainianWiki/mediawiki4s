@@ -156,6 +156,13 @@ class Compared(unittest.TestCase):
         self.assertEqual(state("links", expected, given), "other")
         self.assertEqual(state("files", [], given, lacks=lacks), "cannot")
 
+    def test_a_link_may_have_no_place_since_its_target_alone_is_compared(self):
+        link = {"kind": "link", "target": "A"}
+        self.assertEqual(state("links", [link], [link]), "same")
+        self.assertEqual(state("links", [link], [{**link, "at": None}]), "adapter")
+        comment = {"kind": "comment"}
+        self.assertEqual(state("comments", [{**comment, "at": [0, 9]}], [comment]), "adapter")
+
     def test_an_element_in_no_form_is_the_adapters_fault(self):
         good = {"kind": "tag", "at": [0, 9], "name": "ref", "content": None}
         self.assertEqual(state("tags", [good], [{**good}]), "same")

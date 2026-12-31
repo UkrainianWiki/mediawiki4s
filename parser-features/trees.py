@@ -315,7 +315,11 @@ def is_element(one, text):
     writers of JSON leave out what is null."""
     if not isinstance(one, dict) or not is_text(one.get("kind")) or one["kind"] not in FIELDS:
         return False
-    at = one.get("at")
+    if one["kind"] in LINKS.values() and "at" not in one:
+        # Of links only the targets are compared, so a parser that tells no places loses nothing.
+        at = [0, 0]
+    else:
+        at = one.get("at")
     return (isinstance(at, list) and [type(place) for place in at] == [int, int]
             and 0 <= at[0] <= at[1] <= len(text)
             and all(is_right(one.get(key)) for key, is_right in FIELDS[one["kind"]].items()))

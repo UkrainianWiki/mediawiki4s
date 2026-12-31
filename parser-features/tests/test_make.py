@@ -465,7 +465,8 @@ class Documents(unittest.TestCase):
             "Bliki", "mediawiki4s", "mwlib", "scatter-wikitext-expand", "Sweble",
             "wikiparser-node", "wikitexthtml", "wikitextprocessor", "XOWA"])
         self.assertEqual({one["name"]: one["makes"] for one in told["parsers"] if "makes" in one},
-                         {"rWikiText": ["html"], "wikitext2html": ["html"]})
+                         {"rWikiText": ["html"], "wikitext2html": ["html"],
+                          "WikiOxide": ["plain"], "wikrs": ["plain"]})
 
         def mean(name):
             return sum(0 if isinstance(one, str) else one["passed"] / one["of"]
