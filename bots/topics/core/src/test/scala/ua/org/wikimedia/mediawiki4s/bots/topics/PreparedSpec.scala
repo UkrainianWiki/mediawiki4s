@@ -12,7 +12,8 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.BackendStub
 
-import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{sha1, temporary}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleRatings,
@@ -22,7 +23,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.title.CategoryName
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class PreparedSpec extends AnyFlatSpec with Matchers:
 
@@ -335,6 +336,61 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
         Fixture(root).preparation.graph(Wiki, asked, mountedIn(gone))) shouldBe
         DumpError.NoFile(gone.toString)
     }
+  }
+
+  private val Physics = ProjectName("yy.wikipedia", "Physics")
+  private val Rated = Vector(TheirArticle(PageTitle("Atom"), None, Some("B"), None))
+
+  /** A source of projects that counts what it is asked. */
+  private final class Theirs(answer: ProjectName => Vector[TheirArticle]) extends ProjectSource:
+    val asked: ArrayBuffer[ProjectName] = ArrayBuffer.empty
+    val line = "a made-up source"
+    def articles(name: ProjectName) =
+      asked += name
+      answer(name)
+
+  "The projects of other wikis" should "be read once a day each" in prepared { fx =>
+    val source = Theirs(_ => Rated)
+    val file = fx.kept.projectFile(Physics, Today)
+    val made = TheirProject(Physics, Today, source.line, Rated)
+    fx.preparation.projects(Vector(Physics, Physics), source, Today)
+    fx.preparation.projects(Vector(Physics), fail("the source was opened"), Today)
+    source.asked.toVector shouldBe Vector(Physics)
+    TheirProject.load(file) shouldBe Some(made)
+    fx.told.toVector shouldBe Vector(
+      Preparing.ProjectReading(Physics, source.line),
+      Preparing.ProjectMade(file, made),
+      Preparing.ProjectKept(Physics, file)
+    )
+    fx.preparation.projects(Vector(Physics), source, Today.plusDays(1))
+    source.asked should have size 2
+  }
+
+  they should "be told as not read, stop nothing and leave the older file" in prepared { fx =>
+    val yesterday = Today.minusDays(1)
+    val chess = ProjectName("yy.wikipedia", "Chess")
+    fx.preparation.projects(Vector(Physics), Theirs(_ => Rated), yesterday)
+    def why(answer: => Vector[TheirArticle]): String =
+      fx.told.clear()
+      fx.preparation.projects(
+        Vector(Physics, chess),
+        Theirs {
+          case Physics => answer
+          case _       => Rated
+        },
+        Today
+      )
+      fx.kept.projects(Physics) shouldBe Vector(yesterday)
+      fx.kept.projects(chess) shouldBe Vector(Today)
+      fx.told.collect { case Preparing.ProjectNotMade(Physics, told) => told }.head
+    why(Vector.empty) should startWith("it has no articles there")
+    why(throw HttpError(503, None, "a detail")) shouldBe "HttpError(503)"
+    why(throw ModuleUnavailable("query+projectpages")) shouldBe
+      "that wiki has no ratings of its projects"
+    val request = basicRequest.get(uri"https://example.org")
+    why(
+      throw SttpClientException.ConnectException(request, ConnectException("a detail"))
+    ) shouldBe "ConnectException"
   }
 
   private val Names = Ukrainian.Names

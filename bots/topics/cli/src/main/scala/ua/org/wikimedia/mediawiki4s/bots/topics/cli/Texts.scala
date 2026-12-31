@@ -105,7 +105,16 @@ private[cli] object PrepareText:
         s"kept in ${file.toString}"
     case Preparing.RatingsNotMade(run, why) =>
       s"no ratings of the run ${Kept.stamp(run)} are made: $why"
-    case Preparing.StatementsKept(file) =>
+    case Preparing.ProjectKept(name, file) =>
+      s"project ${project(name)} of today kept already: ${file.toString}"
+    case Preparing.ProjectReading(name, source) =>
+      s"project ${project(name)}: reading it from $source"
+    case Preparing.ProjectMade(file, made) =>
+      val articles = Words.counted(made.articles.size, "article")
+      s"project ${project(made.name)}, read from ${made.source}: $articles, " +
+        s"${Words.number(made.withoutItem)} of them without an item, kept in ${file.toString}"
+    case Preparing.ProjectNotMade(name, why) => s"project ${project(name)} is not read: $why"
+    case Preparing.StatementsKept(file)      =>
       s"statements of today kept already: ${file.toString}"
     case Preparing.StatementsLack(_, lacking) =>
       s"the statements of today lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
@@ -116,6 +125,8 @@ private[cli] object PrepareText:
         case None if attempt == 1 => s"$asked: fetching"
         case None                 => s"$asked: fetching again (attempt ${attempt.toString})"
     case Preparing.StatementsMade(file) => s"statements kept in ${file.toString}"
+
+  private def project(name: ProjectName): String = Shown.line(name.text)
 
   private def set(wanted: Wanted): String = s"${wanted.property.text}, ${scope(wanted.scope)}"
 

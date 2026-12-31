@@ -94,6 +94,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     }
     wiring.tell(s"statements left as they are, since --folder asks nothing of the network: $those")
     held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
+    if besides(book).nonEmpty then wiring.tell("projects of other wikis left as they are too")
 
   /** Makes the graph of the run in `source` and fetches the statements. */
   private def prepareFrom(
@@ -111,6 +112,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       wiring.tell(s"looking for the run; source: ${source.line}${downloads(source)}")
       val run = preparation.graph(common.wiki, common.run, network.runs)
       book.ratings.foreach(preparation.ratings(common.wiki, run, network.runs, _))
+      preparation.projects(besides(book), network.projects, today)
       preparation.statements(common.wiki, named(book), network.statements, today)
       Warnings.apart(run, today).foreach(wiring.tell)
     }
@@ -118,6 +120,9 @@ private[cli] final class Commands(wiring: Main.Wiring):
   private def downloads(source: DumpSource): String = source match
     case _: DumpSource.Site   => "; a table that is not kept yet is downloaded"
     case _: DumpSource.Folder => ""
+
+  /** The projects of other wikis that the topics' files name. */
+  private def besides(book: Rulebook): Vector[ProjectName] = book.topics.flatMap(_.beside)
 
   /** The properties that the topics' files name. */
   private def named(book: Rulebook): Set[Property] =
