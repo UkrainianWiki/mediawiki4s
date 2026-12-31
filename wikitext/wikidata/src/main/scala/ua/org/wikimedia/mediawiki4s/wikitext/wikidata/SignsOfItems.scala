@@ -15,34 +15,51 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.scribunto.Php
 private[wikidata] final class SignsOfItems(page: ScriptPage, kept: KeptEntities, site: String):
   import SignsOfItems.*
 
+  /** The entities that the formulas have asked for, or were about to. */
+  private val counted = mutable.Set.empty[EntityId]
   private val named = mutable.Map.empty[EntityId, Either[Kind, Map[String, Option[EntityId]]]]
   private val found = mutable.Map.empty[EntityId, Either[Kind, Option[SignLink]]]
 
-  /** Where those of `asked` lead by `item`. */
+  /** Where those of `asked` lead by `item`. A thing that nobody knows about is a problem of the
+    * page and leaves the others their links.
+    */
   def links(item: EntityId, asked: Set[String], calls: Calls): Map[String, SignLink] =
-    val things = once(named, item)(thingsOf(item, calls))
+    val all =
+      once(named, item)(thingsOf(item, calls)).fold(kind => throw Unsupported(kind), identity)
+    // An item may have far more parts than the formula has signs
+    val things = asked.flatMap(sign => all.get(sign).flatten.map(sign -> _)).toMap
+    kept.expectNames(
+      things.values.toVector.distinct.filter(id => !found.contains(id) && mayAsk(id))
+    )
     for
-      (sign, thing) <- things if asked(sign)
-      id <- thing
-      link <- once(found, id)(linkTo(id, calls))
+      (sign, id) <- things
+      link <- once(found, id)(linkTo(id, calls)).fold(untold, identity)
     yield sign -> link
 
-  /** What `read` tells of `id`, asked for once, also when nobody knows about it. The wiki has no
-    * limit for the entities.
-    */
-  private def once[A](kept: mutable.Map[EntityId, Either[Kind, A]], id: EntityId)(read: => A): A =
+  private def untold(kind: Kind): Option[SignLink] =
+    page.note(kind)
+    None
+
+  /** What `read` tells of `id`, asked for once, also when nobody knows about it. */
+  private def once[A](known: mutable.Map[EntityId, Either[Kind, A]], id: EntityId)(
+      read: => A
+  ): Either[Kind, A] =
     def told =
-      if named.size + found.size >= MostAsked then Left(Kind.OverLimit("formula-items"))
+      if !mayAsk(id) || kept.held >= MostHeld then Left(Kind.OverLimit("formula-items"))
       else
         try Right(read)
         catch case unknown: Unsupported => Left(unknown.kind)
-    kept.getOrElseUpdate(id, told).fold(kind => throw Unsupported(kind), identity)
+    known.getOrElseUpdate(id, told)
+
+  /** Counts `id` before it is asked for, unless it is one too many. The wiki has no such limit. */
+  private def mayAsk(id: EntityId): Boolean =
+    counted(id) || (counted.size < MostAsked && counted.add(id))
 
   /** What each sign of the formula of `item` stands for, `None` for what is no item. A sign that is
     * there twice has the last one, whatever their ranks.
     */
   private def thingsOf(item: EntityId, calls: Calls): Map[String, Option[EntityId]] =
-    if item.isProperty || kept.mergedInto(item).isDefined then Map.empty
+    if item.isProperty || kept.isMerged(item) then Map.empty
     else
       val claims =
         kept.whole(item, calls.json).flatMap(EntityTables.field(_, "claims")).getOrElse(Nothing)
@@ -95,3 +112,8 @@ private object SignsOfItems:
 
   /** How many entities the formulas of one page may ask for. */
   private val MostAsked = 5_000
+
+  /** With so many characters of JSON held for the page its formulas ask for nothing more: a source
+    * without names apart gives each thing whole.
+    */
+  private val MostHeld = 100_000_000L

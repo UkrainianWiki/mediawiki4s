@@ -1,11 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import scala.concurrent.duration.*
+import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{PageCase, Soon}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.math.FormulaLinksSpec
+
+import FormulaLinksSpec.{item, render, thing, Items}
 
 /** Pages that want to get into a reader's browser what no page may have, or to take for ever. */
 class HostileHtmlSpec extends AnyFlatSpec with Matchers:
@@ -14,6 +18,28 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
     HtmlCases.saved
       .ours(PageCase("", "Приклад", text, HostilePages.Sheets), hasMagicLinks = true)
       .html
+
+  /** Names, pages and signs that would like to be more than text. */
+  private val Hostile = Vector(
+    "\" onclick=\"alert(1)",
+    "' onclick='alert(1)",
+    "<script>alert(1)</script>",
+    "</mrow></math><b>",
+    "javascript:alert(1)",
+    "&quot; onclick=&quot;a",
+    "&#34;&#60;",
+    "//a.example/",
+    "?>",
+    "<?xml version=\"1.0\"?>",
+    "]]>",
+    "\u007f'\"`UNIQ-a-1-QINU`\"'\u007f",
+    "\u0000",
+    "\ud83d",
+    "\n\t\r",
+    "%22%3E",
+    "[[a]]{{b}}",
+    "Ж"
+  )
 
   "The check" should "find what must not be there" in {
     for bad <- Vector(
@@ -37,10 +63,15 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
         "<b title=\"a\"b\">c</b>",
         "<b>a",
         "<b><i>a</b></i>",
-        "\u007fa"
+        "\u007fa",
+        "<?xml version=\"1.0\"?>",
+        "<?xml version=\"1.0\"?><b>a</b>",
+        "<?xml version=\"1.0\" encoding=\"a\"?>\n<math>a</math>",
+        "<?php a ?>\n<math>a</math>"
       )
     do withClue(bad)(HtmlCheck.faults(bad) should not be empty)
     HtmlCheck.faults("<p class=\"a\">b<br /><a href=\"//a.b/c?d\">&lt;</a></p>") shouldBe empty
+    HtmlCheck.faults("<?xml version=\"1.0\"?>\n<math xmlns=\"a\">a</math>") shouldBe empty
   }
 
   "No page" should "have a tag, an attribute or an address that the filter does not allow" in {
@@ -97,6 +128,23 @@ class HostileHtmlSpec extends AnyFlatSpec with Matchers:
       withClue(s"${page.text}\n"):
         val made = HtmlCases.indicators.ours(page, hasMagicLinks = true)
         (made.html +: made.indicators.map(_.html)).flatMap(HtmlCheck.faults) shouldBe empty
+  }
+
+  "No item of a formula" should "bring one in" in {
+    val random = Random(29L)
+    def hostile() =
+      Vector.fill(1 + random.nextInt(3))(Hostile(random.nextInt(Hostile.size))).mkString
+    val signs = Vector("a", "+", "<", "&", "\"", "x y")
+    for _ <- 1 to 2_000 do
+      val things = signs.zipWithIndex.map((sign, at) => sign -> s"Q${at + 2}")
+      val known = item("Q1", (things :+ (hostile() -> "Q2") :+ ("b" -> hostile()))*)
+      val pages = things.map((_, id) => thing(id, hostile()))
+      val broken = known.copy(_2 = known(1).take(random.nextInt(known(1).length)))
+      val source = Items((if random.nextInt(9) == 0 then broken else known) +: pages*)
+      val qid = if random.nextInt(9) == 0 then hostile().replace("\"", "&quot;") else "Q1"
+      val text = s"<math qid=\"$qid\">a+b\\text{<}\\text{&}\\text{\"}\\text{x y}</math>"
+      val made = render(s"$text <span title=\"$text\">a</span>", source)
+      withClue(s"$known $pages $qid\n")(HtmlCheck.faults(made.html) shouldBe empty)
   }
 
   "The name of an attribute of #tag" should "be a name, whatever stands in it" in {

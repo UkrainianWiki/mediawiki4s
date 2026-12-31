@@ -103,7 +103,10 @@ private[lua] final class ScriptRun(
   def variable(id: String): String = having(id)(_.variables(id)).variable(id)
 
   def signs(item: EntityId, asked: Set[String]): Map[String, SignLink] =
-    try having("items")(_.hasItems).signs(item, asked, ParserCalls(meterOfFunctions))
+    try
+      // Once stopped, a page asks for no more items
+      meterOfFunctions.check()
+      having("items")(_.hasItems).signs(item, asked, ParserCalls(meterOfFunctions))
     catch case stopped: Meter.Stopped => tooMuch(stopped)
 
   private def tooMuch(stopped: Meter.Stopped): Nothing =
