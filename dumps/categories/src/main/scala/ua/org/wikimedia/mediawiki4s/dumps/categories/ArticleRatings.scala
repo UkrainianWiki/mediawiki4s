@@ -35,7 +35,13 @@ final class ArticleRatings private[categories] (
   def rated: Int = byArticle.size
 
   /** The projects that have rated an article. */
-  lazy val projects: Set[String] = byArticle.valuesIterator.flatten.map(_.project).toSet
+  def projects: Set[String] = counts.keySet
+
+  /** How many articles `project` has rated. */
+  def ratedBy(project: String): Int = counts.getOrElse(project, 0)
+
+  private lazy val counts: Map[String, Int] =
+    byArticle.valuesIterator.flatten.toVector.groupMapReduce(_.project)(_ => 1)(_ + _)
 
 object ArticleRatings:
 
