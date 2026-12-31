@@ -164,12 +164,15 @@ object Sums:
           if caseLines.isEmpty then throw error(s"the own sum ${line.setter} has no case line")
           val own = caseLines.map(c => caseOf(c))
           refuseShadows(own, caseLines)
+          own.zip(caseLines).foreach((c, l) => refuseBreaches(c, covers, caseError(l.number, _)))
           own
         case SumType.Shared(shared) =>
           caseLines.headOption.foreach { c =>
             throw caseError(c.number, s"the cases of the shared sum $shared come from its members")
           }
-          sharedCases(shared, members, error)
+          val made = sharedCases(shared, members, error)
+          made.foreach(refuseBreaches(_, covers, error))
+          made
       val sent = cases.flatMap(_.sends).flatMap(_.sent).map(_.name).toSet
       ScalaSum(
         module = model.path,
@@ -183,6 +186,37 @@ object Sums:
         covers = covers,
         deprecated = members.forall(_.deprecated)
       )
+
+    /** Refuses `c` when one of the sets of members it may send breaks a group the sum covers: more
+      * than one member of a `max` or `only` group, none of an `only` group, or a `conflict`'s
+      * trigger with one of its members. MediaWiki would refuse such a request.
+      */
+    private def refuseBreaches(
+        c: ScalaCase,
+        covers: Vector[RecordedGroup],
+        fail: String => GenerationError
+    ): Unit =
+      for
+        sent <- sentSets(c, error)
+        group <- covers
+      do
+        val inGroup = group.members.filter(sent)
+        val shown = group.members.mkString(",")
+        val trigger = group.trigger.filter(sent)
+        group.check match
+          case GroupCheck.Only if inGroup.isEmpty =>
+            throw fail(s"the case ${c.name} may send none of the only group $shown")
+          case GroupCheck.Only | GroupCheck.Max if inGroup.size > 1 =>
+            throw fail(
+              s"the case ${c.name} may send ${inGroup.mkString(",")} together, which the " +
+                s"${group.check.wire} group $shown refuses"
+            )
+          case GroupCheck.Conflict if trigger.nonEmpty && inGroup.nonEmpty =>
+            throw fail(
+              s"the case ${c.name} may send ${trigger.mkString} with ${inGroup.mkString(",")}, " +
+                s"which the conflict group $shown refuses"
+            )
+          case _ => ()
 
     private def member(number: Int, wire: String): ApiParam =
       if !names(wire) then
@@ -238,6 +272,25 @@ object Sums:
       }
 
   /** The cases of a shared sum over `params`, by their kinds. */
+  /** Every set of parameter names `c` may send: each choice of its optional fields, and of the
+    * cases of a shared sum it holds.
+    */
+  private[codegen] def sentSets(
+      c: ScalaCase,
+      error: String => GenerationError
+  ): Vector[Set[String]] =
+    c.sends.foldLeft(Vector(Set.empty[String])) { (sets, send) =>
+      val choices = send match
+        case ScalaSend.Field(p, _, true, _)   => Vector(Set.empty[String], Set(p.name))
+        case ScalaSend.Nested(shared, nested) =>
+          sharedCases(shared, nested, error).flatMap(sentSets(_, error))
+        case other => Vector(other.sent.map(_.name).toSet)
+      for
+        set <- sets
+        choice <- choices
+      yield set ++ choice
+    }
+
   private[codegen] def sharedCases(
       shared: SharedSum,
       params: Vector[ApiParam],

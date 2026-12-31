@@ -224,6 +224,38 @@ class ScalaSumSpec extends AnyFlatSpec with Matchers:
     ) should (include("samplepage") and include("line 1") and include("Page"))
   }
 
+  private val blockGroups = TestModules.Sums.groups("sampleblock")
+  private val blockGroup = "sampleblock\ttarget\tgroup\town id,user,userid,reblock,newblock\t-"
+
+  it should "refuse a case that sends two members of an only group it covers" in {
+    refused(
+      TestModules.Sums.block,
+      blockGroups,
+      "sampleblock\ttarget\tcase\tBoth user userid\t-",
+      blockGroup
+    ) should (include("sampleblock") and include("line 1") and include("Both") and
+      include("only") and include("user,userid"))
+  }
+
+  it should "refuse a case that may send two members of a max group, by its optional field" in {
+    refused(
+      TestModules.Sums.block,
+      blockGroups,
+      "sampleblock\ttarget\tcase\tAgain user reblock! newblock?\t-",
+      blockGroup
+    ) should (include("line 1") and include("Again") and include("max") and
+      include("newblock,reblock"))
+  }
+
+  it should "refuse a case that sends a conflict's trigger with one of its members" in {
+    refused(
+      TestModules.Sums.block,
+      blockGroups,
+      "sampleblock\ttarget\tcase\tById id reblock!\t-",
+      blockGroup
+    ) should (include("line 1") and include("ById") and include("conflict") and include("id"))
+  }
+
   it should "refuse a fixed value outside its member's enumeration" in {
     refused(
       TestModules.Sums.delete,
