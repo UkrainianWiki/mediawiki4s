@@ -9,13 +9,9 @@ import cats.data.Validated
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Help, Opts}
 import ua.org.wikimedia.mediawiki4s.bots.Messages
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  AffiliateFiles,
-  HistoryChoice,
-  Labels,
-  Options,
-  TargetsFile
-}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.HistoryChoice
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{AffiliateFiles, Options, TargetsFile}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryVersion
 
 /** What a line asks for. */

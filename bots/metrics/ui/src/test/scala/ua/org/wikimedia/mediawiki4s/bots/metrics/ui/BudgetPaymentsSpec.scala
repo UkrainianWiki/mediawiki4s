@@ -7,7 +7,7 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Outcome
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Outcome
 import ua.org.wikimedia.mediawiki4s.bots.ui.Method
 
 /** The requests by which a person puts payments of a bank's statement on lines of the budget. */

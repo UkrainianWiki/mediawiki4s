@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Year
+import ua.org.wikimedia.mediawiki4s.bots.metrics.count.Year
 
 /** A total of a published part against its rows. Nothing is found where a row or the column was not
   * read whole. `counted` tells what the count knows of a row that a total takes away.

@@ -10,6 +10,16 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.concurrent.Eventually
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.{HistorySource, Wikis}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{
+  CountSoFar,
+  Engine,
+  Failure,
+  Options,
+  Outcome,
+  RunControl,
+  RunEvent
+}
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
 
 /** A run with `options` over `reads` and the history files of `site`, on a thread of its own, with

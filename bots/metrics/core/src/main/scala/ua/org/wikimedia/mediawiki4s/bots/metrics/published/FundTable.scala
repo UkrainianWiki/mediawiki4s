@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Metric
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Metric
 
 /** The tables of a [[FundReport]]: `place` as a person is told of one, `names` the column that
   * names its rows, by which it is found, and the `columns` of its figures.

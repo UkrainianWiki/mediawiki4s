@@ -5,7 +5,8 @@ import java.nio.file.Files
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{InputFiles, Register}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Register
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
 
 class TableFileSpec extends AnyFlatSpec with Matchers with InputFiles:
 

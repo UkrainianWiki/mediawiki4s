@@ -21,10 +21,10 @@ import sttp.client4.{Backend, DefaultSyncBackend, GenericRequest, Response}
 import sttp.model.{Header, HeaderNames, StatusCode, Uri}
 import sttp.monad.MonadError
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.BotConfig
-import ua.org.wikimedia.mediawiki4s.bots.metrics.PageText
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step}
 import ua.org.wikimedia.mediawiki4s.title.PageTitle

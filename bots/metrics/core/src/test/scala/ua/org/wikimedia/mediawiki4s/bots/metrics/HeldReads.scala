@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.util.concurrent.{Semaphore, TimeUnit}
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.{CategoryRead, WikiReads, Wikis}
+
 /** The wikis of `under`, where the read of each category of `titles` waits until it is let go. How
   * a read that an interrupt ends goes on is for `ended` to say.
   */

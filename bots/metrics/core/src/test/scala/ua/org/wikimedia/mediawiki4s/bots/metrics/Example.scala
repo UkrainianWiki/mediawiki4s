@@ -2,6 +2,24 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics
 
 import java.time.{Instant, LocalDate, ZoneId}
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{
+  Activity,
+  Decision,
+  Period,
+  Reading,
+  RuleName,
+  Source,
+  Verdict
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.{
+  AccountFacts,
+  Actor,
+  ArticleFacts,
+  Edit,
+  FileFacts,
+  PageFacts,
+  PageText
+}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 

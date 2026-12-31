@@ -5,6 +5,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.*
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Period
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.WikiTables
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.record.{
   Contributor,

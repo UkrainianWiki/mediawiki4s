@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Metric
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Metric
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** The page of a yearly report of a Community Fund grant on Meta: a table of people, one of the

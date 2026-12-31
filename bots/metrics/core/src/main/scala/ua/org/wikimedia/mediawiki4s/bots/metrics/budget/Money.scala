@@ -6,8 +6,8 @@ import java.time.{LocalDate, YearMonth}
 
 import scala.util.Try
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile.problem
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Checked, InputFile}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile.problem
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** An `amount` of a `currency`, which is a code such as `USD`. */

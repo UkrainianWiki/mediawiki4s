@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Finding as _, *}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.count.{People, Year}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Direction, Metric, TargetMetric}
 
 /** The totals of directions whose formula has another coefficient or rounding than the affiliate's
   * direction, where that makes another figure.

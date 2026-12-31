@@ -8,7 +8,7 @@ import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 
 /** A cell of a table: its `text` on one line, and the `date` or the `number` that a workbook has it

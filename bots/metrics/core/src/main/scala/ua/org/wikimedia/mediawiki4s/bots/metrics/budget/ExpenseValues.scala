@@ -5,7 +5,7 @@ import java.time.LocalDate
 import scala.math.BigDecimal.RoundingMode
 import scala.util.Try
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
 
 /** What a cell can be read as, `F` being the forms that a value may be written in. */
