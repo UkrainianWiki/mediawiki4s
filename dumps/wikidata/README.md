@@ -2,7 +2,7 @@
 
 `mediawiki4s-dumps-wikidata` (package `dumps.wikidata`) makes a **store** of the items and properties that chosen wikis use, once, from Wikidata's dump. Pages of
 these wikis are then rendered with what they take from Wikidata and without any request. It also packs the dump so that [any item](#any-item-the-dump-with-an-index) is
-found in it, for any wiki. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
+found in it, for any wiki, and takes [the links between all items](#which-item-has-which-item-as-a-value) out of it, for analysis. [Its decisions and known gaps](DECISIONS.md) are a list of their own.
 
 ## Wikidata's items
 
@@ -144,3 +144,30 @@ named:
 The times are those of one processor core for items that were not read before; the disk comes to that, and `Settings.threads` divides what is asked for together. An item
 that is still in memory takes 0.02 ms. The sizes were worked out from the first 20 GB of the text, which has 1.9 TB ([the
 measurement](../../docs/research/2026-12-29-wikitext-wikidata.md)). To take another size later, `make` the packed file anew from itself.
+
+## Which item has which item as a value
+
+`ItemLinks` answers questions about all items at once: what is an instance of what (P31), a subclass of what (P279), or in which country (P17). One pass over the dump writes
+the links of **every property** whose values are items into a folder, and any of them is then read by itself:
+
+```scala
+import java.nio.file.Path
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+
+val folder = Path.of("wikidata-20261221-links")
+println(ItemLinks.make(dump, folder, threads = 6, println(_)))
+
+val links = ItemLinks.open(folder)
+val articles = links.itemsOn("ukwiki")
+// what each article of the wiki is: Q42 has the value Q5
+for instanceOf <- EntityId.parse("P31") do
+  links.of(instanceOf): (item, value) =>
+    if articles.contains(item) then println(s"Q$item Q$value")
+```
+
+- **The dump** may be the published one or a packed one. With zstd it is far faster to read.
+- **Which values:** the best ones, as the query service gives them for `wdt:P31`: the preferred ones, or the normal ones where none is preferred. `others = true` gives the
+  normal ones beside a preferred one instead. Deprecated ones, "unknown value" and "no value" are left out, and `links.about.leftOut` counts them.
+- **In which order:** by the item, then by the value, each link once.
+- `links.properties`, `links.count(property)` and `links.sites` tell what there is, and `links.check()` compares every file with its checksum.

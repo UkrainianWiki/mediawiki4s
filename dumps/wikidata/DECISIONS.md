@@ -97,6 +97,25 @@ Why it is made so is in [its design](../../docs/superpowers/specs/2026-12-31-wik
 - An entity that the dump has twice is found at its first line, also when one block has both; the titles and labels of the second are passed over.
 - Packing reads the published file and writes the new one at the same time, so both need room.
 
+## The links between items
+
+Why there is such a folder is in [its design](../../docs/superpowers/specs/2026-12-31-wikidata-facts-design.md).
+
+- **The best links are those of `wdt:`**, so that an answer is that of the query service. A preferred value that is unknown, none or no item still makes the normal ones others, and
+  leaves no best link at all.
+- **A line is walked, not parsed**, since a pass goes over the whole text: what is not looked at is only skipped by its brackets and texts. Where it is looked at and is not as
+  Wikidata writes it, a link that nobody misses would be lost, so the dump is `Damaged` and nothing is made.
+- **Only the links that items have.** Those on the page of a property would mix the numbers of properties with those of items.
+- **What is left out is counted** where the property takes items as values. Values that are properties, lexemes and the like are counted by themselves (`otherEntities`).
+- **Links are sorted in runs on the disk** and then joined, so memory does not grow with the dump: some 32 million wait in it at a time. Until the end the runs take about as much
+  room as the folder does.
+- **A file for each property**, the best links first and after them the others, in blocks of 65,536 that are packed with zstd and have its checksum; a file with the items of each
+  wiki; and `links.bin` with the counts and the checksum of each. A property has a kind of its values there, so that others than items could follow. Opening looks at the length of
+  each file; `check()` reads all.
+- **A wiki's name goes into the name of a file**, so one with anything but small letters, digits, `_` and `-` is refused.
+- An item that the dump has twice counts by its first line; its statements that are left out may be counted twice.
+- The folder is whole or not there, as a store is.
+
 ## Known gaps
 
 - `IndexedDump` lets go of the index's files only when Java's memory is cleaned, not at `close`: Java 21 has no other way for a file that is mapped.

@@ -245,6 +245,7 @@ private[wikidata] final case class LinksHead(
     out.int(properties.size)
     for one <- properties do
       out.int(one.property)
+      out.int(LinksHead.ValuesAreItems)
       out.long(one.best)
       out.long(one.others)
       out.long(one.othersFrom)
@@ -286,6 +287,9 @@ private[wikidata] object LinksHead:
   /** Raised when the layout of the files changes. */
   private val Version = 1
 
+  /** What the values of a property are. Others, such as dates, would get numbers of their own. */
+  private val ValuesAreItems = 1
+
   def damaged(file: Path): DumpError =
     DumpError.Damaged(s"$file is not as it was written: make the links again")
 
@@ -311,6 +315,7 @@ private[wikidata] object LinksHead:
     val isWhole = in.int() == 1
     val properties = Vector.fill(in.int()):
       val property = in.int()
+      require(in.int() == ValuesAreItems)
       Links(
         property,
         in.long(),
