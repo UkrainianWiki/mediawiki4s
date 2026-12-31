@@ -76,16 +76,9 @@ private[wikidata] final class LineBlocks(parts: TextParts, blockSize: Int, name:
           throw TextParts.damaged(name, LinePieces.NoLineEnd)
         None
       else
-        val lineStart = startOfLine(filled)
+        val lineStart = Lines.startOf(held, filled, start)
         val after = (lineEnd + 1).min(end)
         Some(if lineStart > start && after - lineStart >= blockSize then lineStart else after)
-
-  /** Where the line begins in which `at` is, not before `start`. */
-  private def startOfLine(at: Int): Int =
-    @tailrec
-    def go(from: Int): Int =
-      if from == start || held(from - 1) == LinePieces.LineEnd then from else go(from - 1)
-    go(at)
 
   private def hold(part: Array[Byte]): Unit =
     if end + part.length > held.length then

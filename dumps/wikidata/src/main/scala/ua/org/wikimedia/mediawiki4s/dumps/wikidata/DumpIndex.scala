@@ -58,6 +58,11 @@ private[wikidata] final class DumpIndex private (folder: Path, head: IndexHead):
   def titlesOf(site: String): Option[HashedCodes] =
     placesOfTitles.get(site).map((from, size) => HashedCodes(titles, from, size))
 
+  /** The items with a page on the wiki `site`, each step of which reads the disk. */
+  def itemsOn(site: String): Iterator[Int] =
+    titlesOf(site).fold(Iterator.empty[Int]): titles =>
+      Iterator.range(0, titles.size).map(at => reading(titles.code(at)))
+
   private val placesOfTitles: Map[String, (Long, Int)] =
     val from = head.sites.scanLeft(0L)((before, site) => before + site.titles * NameLength)
     head.sites.zip(from).map((site, from) => site.name -> (from, site.titles)).toMap
@@ -97,6 +102,13 @@ private[wikidata] object DumpIndex:
   /** What a title takes: its hash and its item. */
   private val NameLength = (JLong.BYTES + Integer.BYTES).toLong
 
+  private val Names =
+    Set(HeadName, StartsName, EntitiesName, TitlesName, LabelsName, MergedName)
+
+  /** Whether `path` is an index, whole or damaged: a folder with nothing else in it. */
+  def isOne(path: Path): Boolean =
+    FolderFiles.listed(path).exists(_.forall(file => Names(file.getFileName.toString)))
+
   /** Where the index of the packed dump `file` is. */
   def folderOf(file: Path): Path = file.resolveSibling(s"${file.getFileName}.index")
 
@@ -108,11 +120,13 @@ private[wikidata] object DumpIndex:
     val head = IndexHead.read(folder.resolve(HeadName))
     val size = FolderFiles.sizeOf(file).getOrElse(throw DumpError.NoFile(file.toString))
     if size != head.length || !Arrays.equals(endOf(file), head.end) then
-      throw DumpError.Damaged(s"$folder is not the index of $file as it is now: make both again")
+      throw DumpError.Damaged(
+        s"$folder is not the index of $file as it is now: make the index again"
+      )
     DumpIndex(folder, head)
 
   private def damaged(file: Path): DumpError =
-    DumpError.Damaged(s"$file: the index is damaged: make the dump again")
+    DumpError.Damaged(s"$file: the index is damaged: make it again")
 
   /** How many of the last bytes of a dump are compared. */
   private val EndLength = 64
@@ -198,14 +212,14 @@ private[wikidata] object IndexHead:
         val in = BulkInput(channel)
         if in.int() != Version then
           throw DumpError.Damaged(
-            s"$file is of a dump that another version packed: make the dump again"
+            s"$file was written by another version: make the index again"
           )
         require(channel.size > JLong.BYTES)
         val sum = ItemIndex.checksum(file, channel.size - JLong.BYTES)
         val head = rest(in)
         require(in.long() == sum && in.atEnd)
         head
-    catch case _: NotWhole => throw DumpError.Damaged(s"$file: make the dump again")
+    catch case _: NotWhole => throw DumpError.Damaged(s"$file: the index is damaged: make it again")
 
   private def rest(in: BulkInput): IndexHead =
     val day = in.long()

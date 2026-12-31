@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 import java.lang.Long as JLong
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.Path
 import java.nio.file.StandardOpenOption.{CREATE_NEW, READ, WRITE}
+import java.nio.file.{Files, Path}
 
 import scala.collection.mutable
 
@@ -37,7 +37,10 @@ private[wikidata] final class TitlesOfWikis(raw: Path) extends AutoCloseable:
       sorted.writeValues(out)
       site -> sorted.size
 
-  def close(): Unit = file.close()
+  /** Lets go of the file `raw`, which is as large as the titles that [[write]] writes. */
+  def close(): Unit =
+    file.close()
+    Files.deleteIfExists(raw): Unit
 
   /** The pages of one wiki. */
   private final class Waiting:

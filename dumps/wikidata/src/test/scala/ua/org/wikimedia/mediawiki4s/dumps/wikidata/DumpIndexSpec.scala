@@ -16,7 +16,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, TableReader}
 import IndexedDump.{About, Progress, SmallestBlock}
 import MadeItems.*
 import MadeTables.{madeRun, wikidata}
-import ZstdTesting.zstd
+import ZstdTesting.{zstd, zstdStream}
 
 class DumpIndexSpec extends AnyFlatSpec with Matchers:
 
@@ -52,7 +52,17 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
       guarded: OutputStream => OutputStream = identity
   ): (Path, About) =
     val to = from.resolveSibling(Packed)
-    to -> IndexedDump.make(from, to, merged, 2, told, blockSize, NameHash.of, guarded)
+    to -> IndexedDump.make(
+      from,
+      to,
+      merged,
+      2,
+      told,
+      blockSize,
+      NameHash.of,
+      guarded,
+      Long.MaxValue
+    )
 
   private def listed(folder: Path): Set[String] =
     Using.resource(Files.list(folder))(_.iterator.asScala.map(_.getFileName.toString).toSet)
@@ -127,7 +137,22 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
       val index = DumpIndex.open(file)
       Using.resource(DumpBlocks(file, index.startOf)): blocks =>
         String(blocks.read(index.blockOf(2).get)) should include(first)
-      index.titlesOf("ukwiki").get.all.toVector shouldBe Vector(2)
+      index.titlesOf("ukwiki").get.size shouldBe 1
+  }
+
+  it should "do so for one that a block has twice" in {
+    val first = item("Q2", pages = Map("ukwiki" -> "Перша"))
+    val second = item("Q2", pages = Map("ukwiki" -> "Друга", "enwiki" -> "Second"))
+    val labels = Vector("one", "two").map(label => property("P3", "string", Map("en" -> label)))
+    temporary: root =>
+      val (file, about) = make(write(root, dump(Vector(first, second) ++ labels)))
+      about.blocks shouldBe 1
+      about.entities shouldBe 2
+      about.wikis shouldBe Vector("ukwiki")
+      val index = DumpIndex.open(file)
+      index.titlesOf("ukwiki").get.get(NameHash.of("Перша")).toVector shouldBe Vector(2)
+      index.titlesOf("ukwiki").get.size shouldBe 1
+      index.labels.size shouldBe 1
   }
 
   it should "be of what is whole of a dump that is cut, and say so" in {
@@ -261,6 +286,41 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
           .foreach(_.join(30000))
   }
 
+  it should "have nothing left when the file cannot be opened" in {
+    temporary: root =>
+      val from = write(root, text)
+      an[IOException] should be thrownBy make(from, guarded = _ => throw IOException("no file"))
+      listed(root) shouldBe Set(Name)
+  }
+
+  it should "have nothing left after an interrupt at any block" in {
+    // More pages of a wiki than wait in memory
+    val many = dump((1 to 5000).toVector.map(n => item(s"Q$n", pages = Map("ukwiki" -> s"С $n"))))
+
+    /** Interrupts its thread when it has written, or is about to write, the block `at`. */
+    final class Interrupting(file: OutputStream, at: Int, before: Boolean)
+        extends FilterOutputStream(file):
+      private var written = 0 // scalafix:ok DisableSyntax.var
+      override def write(bytes: Array[Byte]): Unit =
+        written += 1
+        if before && written == at then Thread.currentThread.interrupt()
+        file.write(bytes)
+        if !before && written == at then Thread.currentThread.interrupt()
+    val blocks = temporary(root => DumpIndex.open(make(write(root, many)).head).about.blocks)
+    blocks should be > 5
+    for
+      at <- 1 to blocks
+      before <- Vector(true, false)
+    do
+      withClue(s"block $at, $before: "):
+        temporary: root =>
+          val from = write(root, many)
+          an[InterruptedException] should be thrownBy
+            make(from, guarded = Interrupting(_, at, before))
+          Thread.interrupted() shouldBe false
+          listed(root) shouldBe Set(Name)
+  }
+
   "An index" should "be refused when it is damaged or of another dump" in {
     temporary: root =>
       val merged = madeRun(root.resolve("tables"), "www.wikidata", "wikidatawiki", wikidata)
@@ -306,6 +366,228 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
         failure should include("is not the index of")
       Files.delete(file)
       a[DumpError.NoFile] should be thrownBy DumpIndex.open(file)
+  }
+
+  /** What the index of `file` has, by the names of its files. */
+  private def indexOf(file: Path): Map[String, Vector[Byte]] =
+    val folder = DumpIndex.folderOf(file)
+    listed(folder).map(name => name -> Files.readAllBytes(folder.resolve(name)).toVector).toMap
+
+  private def again(
+      file: Path,
+      merged: Option[TableReader] = None,
+      told: Progress => Unit = _ => ()
+  ): About = IndexedDump.index(file, merged, 2, told)
+
+  "An index made again" should "be the one that was made with the dump" in {
+    val long = item("Q700", Map("uk" -> noise(7, 200000)))
+    val texts = Vector(
+      "whole" -> text,
+      "without the last line end" -> text.dropRight(1),
+      "with long lines" -> dump(lines.take(50) ++ Vector(long) ++ lines.drop(50) :+ long),
+      "cut in a line" -> text.dropRight(3000),
+      "cut before its end" -> text.dropRight(2),
+      "without entities" -> "[\n]\n".getBytes
+    )
+    for
+      (what, bytes) <- texts
+      blockSize <- Vector(SmallestBlock, 1 << 18, 1 << 20)
+      knowsMerged <- Vector(true, false)
+      if what != "without entities" || blockSize == SmallestBlock
+    do
+      withClue(s"$what, $blockSize, $knowsMerged: "):
+        temporary: root =>
+          val merged = Option.when(knowsMerged):
+            madeRun(root.resolve("tables"), "www.wikidata", "wikidatawiki", wikidata)
+          val (file, about) = make(write(root, bytes), merged, blockSize)
+          val index = indexOf(file)
+          val dumps = Files.readAllBytes(file).toVector
+          // One block that is not full tells less of the size that was asked for
+          val isTold = about.blocks > 2
+          for lost <- Vector(true, false) do
+            if lost then
+              listed(DumpIndex.folderOf(file)).foreach: name =>
+                Files.delete(DumpIndex.folderOf(file).resolve(name))
+              Files.delete(DumpIndex.folderOf(file))
+            val other = again(file, merged)
+            other.copy(blockSize = blockSize) shouldBe about
+            if isTold then indexOf(file) shouldBe index
+            else indexOf(file) - "head.bin" shouldBe index - "head.bin"
+            Files.readAllBytes(file).toVector shouldBe dumps
+            listed(root) - "tables" shouldBe Set(Name, Packed, s"$Packed.index")
+            DumpIndex.open(file).check()
+  }
+
+  it should "tell how large its blocks are, about, when that is no power of two" in {
+    temporary: root =>
+      val (file, _) = make(write(root, text), blockSize = 100000)
+      again(file).blockSize should (be >= 100000 and be < 100000 + lines.map(_.length).max)
+  }
+
+  it should "take the place of one that is damaged or of another version, which says so" in {
+    temporary: root =>
+      val (file, about) = make(write(root, text))
+      val folder = DumpIndex.folderOf(file)
+      val index = indexOf(file)
+      val damages = Vector[(String, () => Any)](
+        "another version" -> (() =>
+          Files.write(folder.resolve("head.bin"), flipped(index("head.bin").toArray, 3))
+        ),
+        "a cut head" -> (() =>
+          Files.write(folder.resolve("head.bin"), index("head.bin").toArray.dropRight(1))
+        ),
+        "a cut part" -> (() => Files.write(folder.resolve("titles.bin"), Array[Byte](1))),
+        "one of another dump" -> (() =>
+          val other = Files.createDirectory(root.resolve("other"))
+          val (theirs, _) = make(write(other, dump(lines.take(3))))
+          indexOf(theirs).foreach: (name, bytes) =>
+            Files.write(folder.resolve(name), bytes.toArray): Unit
+        )
+      )
+      for (what, damage) <- damages do
+        withClue(s"$what: "):
+          damage(): Unit
+          (the[DumpError.Damaged] thrownBy IndexedDump.open(file)).getMessage should
+            (include("make the index again") or include("make it again"))
+          again(file) shouldBe about
+          indexOf(file) shouldBe index
+      Files.delete(folder.resolve("head.bin"))
+      Files.delete(folder.resolve("merged.bin"))
+      a[DumpError.NoFile] should be thrownBy IndexedDump.open(file)
+      again(file) shouldBe about
+      indexOf(file) shouldBe index
+  }
+
+  it should "learn of the merged entities" in {
+    temporary: root =>
+      val merged = madeRun(root.resolve("tables"), "www.wikidata", "wikidatawiki", wikidata)
+      val (file, about) = make(write(root, text))
+      about.knowsMerged shouldBe false
+      again(file, Some(merged)).knowsMerged shouldBe true
+      a[DumpError] should be thrownBy
+        DumpIndex.open(file.resolveSibling(Name)).check()
+  }
+
+  it should "tell how far it is" in {
+    temporary: root =>
+      val (file, _) = make(write(root, text))
+      val told = Vector.newBuilder[Progress]
+      again(file, told = told += _): Unit
+      val size = Files.size(file)
+      told.result() shouldBe Vector(Progress.Reading(size, size, 600), Progress.Indexing)
+  }
+
+  it should "leave what is open as it was" in {
+    temporary: root =>
+      val (file, _) = make(write(root, text))
+      Using.resource(IndexedDump.open(file)): dump =>
+        again(file): Unit
+        dump.of("ukwiki").itemsWith("ukwiki", Vector("Сторінка 7")) shouldBe
+          Map("Сторінка 7" -> Some(id("Q7")))
+        dump.itemsOn("crhwiki").size shouldBe 84
+        dump.check()
+  }
+
+  it should "not be made of a file that has no such blocks, and the old one stay" in {
+    val halves = text.splitAt(text.length / 2)
+    temporary: root =>
+      val (file, _) = make(write(root, text))
+      val index = indexOf(file)
+      val packed = Files.readAllBytes(file)
+      val lineBlocks = "[\n".getBytes.length + lines.head.length + 2
+      val others = Vector(
+        "frames that end in a line" -> (zstd(halves(0)) ++ zstd(halves(1))) -> "not blocks",
+        "a frame that does not tell its length" -> zstdStream(text) -> "not blocks",
+        "a frame to be passed over" ->
+          (Array[Byte](0x50, 0x2a, 0x4d, 0x18, 1, 0, 0, 0, 7) ++ packed) -> "not blocks",
+        "bzip2" -> bzip2(text) -> "not blocks",
+        "no packing" -> text -> "not blocks",
+        "nothing" -> Array.emptyByteArray -> "not a dump",
+        "something after it" -> (packed ++ "more".getBytes) -> "",
+        "another block after it" -> (packed ++ zstd(
+          dump(lines.take(1)).drop(2)
+        )) -> "after the end",
+        "a cut block" -> packed.dropRight(5) -> "",
+        "a changed byte" -> flipped(packed, 1000) -> "",
+        "something else" -> zstd("one\ntwo\n".getBytes) -> "not a dump",
+        "no first block" -> (zstd(text.drop(lineBlocks))) -> "not a dump"
+      )
+      for ((what, bytes), told) <- others do
+        withClue(s"$what: "):
+          Files.write(file, bytes): Unit
+          val message = (the[DumpError.Damaged] thrownBy again(file)).getMessage
+          message should include(Packed)
+          message should include(told)
+          indexOf(file) shouldBe index
+          listed(root) shouldBe Set(Name, Packed, s"$Packed.index")
+      Files.delete(file)
+      a[DumpError.NoFile] should be thrownBy again(file)
+      listed(root) shouldBe Set(Name, s"$Packed.index")
+  }
+
+  "Too little memory" should "be told before the dump is read" in {
+    temporary: root =>
+      val merged = madeRun(root.resolve("tables"), "www.wikidata", "wikidatawiki", wikidata)
+      val from = write(root, text)
+      val to = root.resolve(Packed)
+      val told = Vector.newBuilder[Progress]
+      // The tables have items and properties, all of low numbers: a page of numbers for each
+      val least = 2 * (65536L * 4) * 5 / 4
+      def made(heap: Long): About = IndexedDump.make(
+        from,
+        to,
+        Some(merged),
+        2,
+        told += _,
+        SmallestBlock,
+        NameHash.of,
+        identity,
+        heap
+      )
+      val refused = the[IllegalStateException] thrownBy made(least - 1)
+      refused.getMessage should include("-Xmx")
+      told.result().collect { case step: Progress.Packing => step } shouldBe empty
+      listed(root) shouldBe Set(Name, "tables")
+      made(least).isWhole shouldBe true
+      an[IllegalStateException] should be thrownBy
+        IndexedDump.index(to, Some(merged), 2, _ => (), NameHash.of, least - 1)
+      IndexedDump.index(to, Some(merged), 2, _ => (), NameHash.of, least).isWhole shouldBe true
+  }
+
+  "The titles that wait in a file" should "leave none when they are closed" in {
+    temporary: root =>
+      val titles = TitlesOfWikis(root.resolve("titles.raw"))
+      listed(root) shouldBe Set("titles.raw")
+      titles.close()
+      titles.close()
+      listed(root) shouldBe empty
+  }
+
+  "An index made again" should "not take the place of what is no index" in {
+    temporary: root =>
+      val (file, _) = make(write(root, text))
+      val folder = DumpIndex.folderOf(file)
+      Files.writeString(folder.resolve("mine.txt"), "mine"): Unit
+      a[FileAlreadyExistsException] should be thrownBy again(file, told = _ => fail("it reads"))
+      Files.readString(folder.resolve("mine.txt")) shouldBe "mine"
+      Files.move(folder, root.resolve("away")): Unit
+      Files.writeString(folder, "1\n2\n"): Unit
+      a[FileAlreadyExistsException] should be thrownBy again(file, told = _ => fail("it reads"))
+      Files.readString(folder) shouldBe "1\n2\n"
+      listed(root) shouldBe Set(Name, Packed, s"$Packed.index", "away")
+  }
+
+  it should "leave the old one when it is interrupted" in {
+    val stages = Vector[Progress => Boolean](_ == Progress.Indexing, _ != Progress.Indexing)
+    for stage <- stages do
+      temporary: root =>
+        val (file, _) = make(write(root, text))
+        val index = indexOf(file)
+        an[InterruptedException] should be thrownBy
+          again(file, told = told => if stage(told) then Thread.currentThread.interrupt())
+        Thread.interrupted() shouldBe false
+        indexOf(file) shouldBe index
+        listed(root) shouldBe Set(Name, Packed, s"$Packed.index")
   }
 
   private def flipped(bytes: Array[Byte], at: Int): Array[Byte] =

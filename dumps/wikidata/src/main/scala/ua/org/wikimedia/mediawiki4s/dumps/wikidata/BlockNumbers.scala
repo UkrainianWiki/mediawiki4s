@@ -33,6 +33,7 @@ private[wikidata] final class BlockNumbers:
 
 private[wikidata] object BlockNumbers:
 
+  // As those of `EntityNumbers`, by which the memory is told
   private val PageBits = 16
   private val PageLength = 1 << PageBits
   private val PageCount = 1 << (Integer.SIZE - 1 - PageBits)
@@ -40,6 +41,15 @@ private[wikidata] object BlockNumbers:
   private val PagesFrom = 2L * PageCount * Integer.BYTES
 
   private def isThere(page: Array[Int]): Boolean = Option(page).isDefined
+
+  /** The memory without which the blocks of so many entities as `numbers` has cannot be noted: the
+    * pages, and a quarter more for all else.
+    */
+  def leastHeap(numbers: EntityNumbers): Long =
+    val pages = numbers.pages.toLong * EntityNumbers.PageLength * Integer.BYTES
+    pages + pages / Quarter
+
+  private val Quarter = 4
 
   /** The block of the entity `code` by the file that [[write]] made. */
   def find(file: MappedFile, code: Int): Option[Int] =

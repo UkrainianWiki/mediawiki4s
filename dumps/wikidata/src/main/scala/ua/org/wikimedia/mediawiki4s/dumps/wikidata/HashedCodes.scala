@@ -17,12 +17,10 @@ private[wikidata] final class HashedCodes(file: MappedFile, from: Long, val size
   def get(hash: Long): Iterator[Int] =
     Iterator.from(first(hash)).takeWhile(at => at < size && key(at) == hash).map(code)
 
-  /** Every entity, in no order that means something. */
-  def all: Iterator[Int] = Iterator.range(0, size).map(code)
-
   private def key(at: Int): Long = file.long(from + at.toLong * JLong.BYTES)
 
-  private def code(at: Int): Int =
+  /** The entity at the place `at`, from 0 on. */
+  def code(at: Int): Int =
     val code = file.int(codesFrom + at.toLong * Integer.BYTES)
     require(EntityCode.isOne(code))
     code

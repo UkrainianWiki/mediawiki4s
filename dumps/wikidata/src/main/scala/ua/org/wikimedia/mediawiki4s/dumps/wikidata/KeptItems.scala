@@ -12,33 +12,49 @@ import ua.org.wikimedia.mediawiki4s.item.Summary
 private[wikidata] final class ReadEntity(val line: ItemLine):
   lazy val names: EntityNames = line.names
 
-/** Which names and pages of an entity are wanted: those in some languages and on some wikis, or
-  * all.
+/** Which names and pages of an entity are wanted: those in some languages, and on some wikis;
+  * `None` for all of them.
   */
-private[wikidata] enum Wanted:
-  case All
-  case Of(languages: Set[String], sites: Set[String])
+private[wikidata] final case class Wanted(
+    languages: Option[Set[String]],
+    sites: Option[Set[String]]
+):
 
-  def covers(other: Wanted): Boolean = (this, other) match
-    case (All, _)                       => true
-    case (_, All)                       => false
-    case (Of(mine, on), Of(theirs, at)) => theirs.subsetOf(mine) && at.subsetOf(on)
+  import Wanted.*
 
-  def and(other: Wanted): Wanted = (this, other) match
-    case (Of(mine, on), Of(theirs, at)) => Of(mine ++ theirs, on ++ at)
-    case _                              => All
+  def covers(other: Wanted): Boolean =
+    has(languages, other.languages) && has(sites, other.sites)
+
+  def and(other: Wanted): Wanted =
+    Wanted(both(languages, other.languages), both(sites, other.sites))
 
   /** What is wanted of `names`. */
-  def of(names: EntityNames): Summary = this match
-    case All                  => Summary(names.labels, names.descriptions, names.pages, None, true)
-    case Of(languages, sites) =>
-      Summary(
-        names.labels.view.filterKeys(languages).toMap,
-        names.descriptions.view.filterKeys(languages).toMap,
-        names.pages.view.filterKeys(sites).toMap,
-        None,
-        true
-      )
+  def of(names: EntityNames): Summary = Summary(
+    only(names.labels, languages),
+    only(names.descriptions, languages),
+    only(names.pages, sites),
+    None,
+    isThere = true
+  )
+
+private[wikidata] object Wanted:
+
+  def of(languages: Set[String], sites: Set[String]): Wanted = Wanted(Some(languages), Some(sites))
+
+  private def has(mine: Option[Set[String]], others: Option[Set[String]]): Boolean =
+    mine.forall(all => others.exists(_.subsetOf(all)))
+
+  private def both(
+      one: Option[Set[String]],
+      other: Option[Set[String]]
+  ): Option[Set[String]] =
+    for
+      some <- one
+      more <- other
+    yield some ++ more
+
+  private def only(texts: Map[String, String], keys: Option[Set[String]]): Map[String, String] =
+    keys.fold(texts)(some => texts.view.filterKeys(some).toMap)
 
 /** Entities of a dump that stay in memory after they were read: names apart from whole ones, the
   * least lately asked for making room. What several threads ask for at once is read by the first of

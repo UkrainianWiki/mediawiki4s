@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
-import java.io.ByteArrayOutputStream
+import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 
@@ -163,6 +163,26 @@ class BlocksSpec extends AnyFlatSpec with Matchers:
       failure(packed, block => bounds(block) + 1) should include("dump.zst")
       failure(packed, block => -bounds(block)) should include("dump.zst")
       failure(packed, block => bounds(block) << 32) should include("dump.zst")
+  }
+
+  "The frames of a file" should "be those that were written, however long they are" in {
+    for size <- Vector(64 * KiB, MiB, 16 * MiB) do
+      val frames = blocks(text, size).map(BlockFrame.packed(_))
+      val file = frames.reduce(_ ++ _)
+      withClue(s"blocks of $size: "):
+        val read = DumpFrames(ByteArrayInputStream(file), "dump.zst").toVector
+        read.map(_.toVector) shouldBe frames.map(_.toVector)
+        for cut <- Vector(1, 5, 20) do
+          val some = DumpFrames(ByteArrayInputStream(file.dropRight(cut)), "dump.zst")
+          for _ <- 1 until frames.size do some.next(): Unit
+          (the[DumpError.Damaged] thrownBy some.next()).getMessage should include("cut short")
+  }
+
+  they should "fail when one is damaged, and not read on to the end for it" in {
+    val frame = BlockFrame.packed(noise(5, 300000).getBytes)
+    val file = ByteArrayInputStream(frame.patch(9, Vector.fill[Byte](100)(-1), 100) ++ text ++ text)
+    a[DumpError.Damaged] should be thrownBy DumpFrames(file, "dump.zst").next()
+    file.available should be > MiB
   }
 
   "A line's end" should "be the first one, wherever it stands" in {

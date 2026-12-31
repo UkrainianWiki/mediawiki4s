@@ -57,28 +57,33 @@ final class IndexedDump private (
     * than the memory may hold is read again when it is asked for. Ids that the dump lacks are
     * passed over.
     *
+    * What a merged entity leads to is read for it.
+    *
     * @param languages
     *   those in which the pages want names, and `wikis` those whose pages: with these alone far
-    *   more names have room. None of a kind says nothing about it, and all are kept.
+    *   more names have room. When none is named, all of that kind are kept.
     */
   def warm(
       ids: Iterable[EntityId],
       languages: Vector[String] = Vector.empty,
       wikis: Vector[String] = Vector.empty
   ): Unit =
-    val wanted =
-      if languages.isEmpty || wikis.isEmpty then Wanted.All
-      else Wanted.Of(languages.toSet, wikis.toSet)
+    val wanted = Wanted(
+      Option.when(languages.nonEmpty)(languages.toSet),
+      Option.when(wikis.nonEmpty)(wikis.toSet)
+    )
+    val codes = ids.iterator.map(EntityCode.of).toVector
     // Properties first: pages read them whole
-    val (properties, others) = ids.iterator.map(EntityCode.of).toVector.distinct.partition(_ < 0)
+    val (properties, others) =
+      index.reading(codes ++ codes.flatMap(index.absent.mergedInto)).distinct.partition(_ < 0)
     for codes <- Vector(properties, others) do together(codes)(items.warm(_, wanted))
 
   /** The items with a page on the wiki `site`, in no order that means something; none for a wiki
-    * that the dump does not name.
+    * that the dump does not name. A damaged index may be told at any step.
     */
   def itemsOn(site: String): Iterator[EntityId] =
     requireOpen()
-    index.titlesOf(site).iterator.flatMap(_.all).map(code => EntityCode.id(code))
+    index.itemsOn(site).map(EntityCode.id(_))
 
   /** Reads the whole index, and fails when a byte of it is another than when it was made. A block
     * of the dump has a checksum of its own, which is compared whenever it is read.
@@ -120,6 +125,8 @@ final class IndexedDump private (
 
   /** The entities `wanted` of a block, which must all be there. */
   private def entitiesOf(block: Int, wanted: Set[Int]): Vector[ItemLine] =
+    // Reading a file does not notice it
+    if Thread.interrupted() then throw InterruptedException()
     val text = blocks.read(block)
 
     @tailrec
@@ -134,7 +141,9 @@ final class IndexedDump private (
     go(0, wanted, Vector.empty)
 
   private def notThere(): DumpError =
-    DumpError.Damaged("an entity is not in the block that the index of the dump names")
+    DumpError.Damaged(
+      "an entity is not in the block that the index of the dump names: make the index again"
+    )
 
   /** Those of `codes` that the dump has. */
   private def there(codes: Vector[Int]): Vector[Int] =
@@ -174,7 +183,7 @@ final class IndexedDump private (
         sites: Vector[String]
     ): Map[EntityId, Summary] =
       val codes = ids.map(EntityCode.of)
-      val wanted = Wanted.Of(languages.toSet, sites.toSet)
+      val wanted = Wanted.of(languages.toSet, sites.toSet)
       val all = there(codes ++ codes.flatMap(index.absent.mergedInto))
       val found = items.summaries(all, wanted, keepsWhole = false)
       AbsentEntities.told(ids)(id => index.absent.summary(EntityCode.of(id), found.get))
@@ -184,7 +193,7 @@ final class IndexedDump private (
       index
         .titlesOf(site)
         .fold(Map.empty): hashed =>
-          val wanted = Wanted.Of(Set.empty, Set(site))
+          val wanted = Wanted.of(Set.empty, Set(site))
           withName(titles, title => hashed.get(hash(title)).toVector, wanted)(
             _.pages.get(site).contains(_)
           )
@@ -195,7 +204,7 @@ final class IndexedDump private (
     ): Map[String, Option[EntityId]] =
       requireOpen()
       def named(label: String) = index.labels.get(hash(NameHash.labelled(language, label))).toVector
-      withName(labels, named, Wanted.Of(Set(language), Set.empty))(
+      withName(labels, named, Wanted.of(Set(language), Set.empty))(
         _.labels.get(language).contains(_)
       )
 
@@ -267,7 +276,12 @@ object IndexedDump:
       */
     case Packing(bytes: Long, size: Long, entities: Long, written: Long)
 
-    /** All is packed, and the index is being sorted and written. */
+    /** So much of the packed file, which has `size` bytes, was read by [[IndexedDump.index]], and
+      * so many entities were in it. It is told as [[Packing]] is.
+      */
+    case Reading(bytes: Long, size: Long, entities: Long)
+
+    /** All is packed, or read, and the index is being sorted and written. */
     case Indexing
 
   /** Packs the dump `from` anew as the file `to` and makes its index, the folder `to` with `.index`
@@ -275,9 +289,18 @@ object IndexedDump:
     * byte, and every program for zstd unpacks it.
     *
     * When it fails or is interrupted, nothing is left; a process that is killed leaves a folder
-    * `.mediawiki4s-*` beside `to`, which is safe to delete.
+    * `.mediawiki4s-*` beside `to`, which is safe to delete. The dump gets its place just before its
+    * index: one without an index was packed to its end, and [[index]] makes that.
     *
     * A dump that is cut short gives one of what is there of it, which says so.
+    *
+    * It takes 4 bytes of memory for each number up to the highest of an item, for the whole dump
+    * some 600 MB, and besides some blocks for each thread, which with large ones is more than all
+    * else: 1.5 GB (`-Xmx1536m`) do for 8 threads and blocks of 1 MiB. With `merged` the numbers are
+    * known before the dump is read, and memory that is too small for them is an
+    * `IllegalStateException` then; without, it fails when it runs out. Beside `to` there must be
+    * room for the packed dump, its index, and the titles once more, some 1.6 GB, until they are
+    * sorted.
     *
     * @param from
     *   the dump as it is published, packed with bzip2 or zstd or not at all, with its day in the
@@ -300,7 +323,7 @@ object IndexedDump:
       threads: Int,
       told: Progress => Unit,
       blockSize: Int = UsualBlock
-  ): About = make(from, to, merged, threads, told, blockSize, NameHash.of, identity)
+  ): About = make(from, to, merged, threads, told, blockSize, NameHash.of, identity, heap)
 
   private[wikidata] def make(
       from: Path,
@@ -310,7 +333,8 @@ object IndexedDump:
       told: Progress => Unit,
       blockSize: Int,
       hash: String => Long,
-      guarded: OutputStream => OutputStream
+      guarded: OutputStream => OutputStream,
+      heap: Long
   ): About =
     if blockSize < SmallestBlock || blockSize > LargestBlock then
       throw IllegalArgumentException(
@@ -319,30 +343,111 @@ object IndexedDump:
     merged.foreach(ItemExtract.requireWikidata)
     val dump = ItemDump(from)
     dump.requireFile()
-    Using.resource(IndexedDumpWriter(to, dump.date, blockSize, guarded)): writer =>
-      val tables = merged.map(MergedEntities.ofWikidata(_, threads))
-      tables.foreach(found => told(Progress.Merged(found.pairs.size)))
-      val size = Files.size(from)
-      val isWhole = dump.pack(threads, blockSize, hash)(
-        writer.add,
-        read => told(Progress.Packing(read, size, writer.entities, writer.length))
-      )
-      told(Progress.Indexing)
-      writer.finish(
-        IndexedDumpWriter.Told(
-          isWhole,
-          merged.isDefined,
-          tables.fold(EntityPairs.Empty)(_.pairs),
-          tables.fold(LastNumbers.None)(_.last),
-          // Of a part nothing that it lacks says anything
-          if isWhole then tables.fold(Array.empty[Int])(_.others.without(writer.numbers))
-          else Array.empty[Int]
+    val size = Files.size(from)
+    Using.resource(IndexedDumpWriter.ofNew(to, guarded)): writer =>
+      written(writer, dump.date, merged, threads, told, heap): () =>
+        val isWhole = dump.pack(threads, blockSize, hash)(
+          writer.add,
+          read => told(Progress.Packing(read, size, writer.entities, writer.length))
         )
+        isWhole -> blockSize
+
+  /** Makes the index of `file` again, a dump that [[make]] has packed, by one pass over it: when
+    * the index is damaged, lost, of an older version of this library, or made without the tables of
+    * the merged entities. The dump's file is only read.
+    *
+    * An index that is there is replaced when the new one is whole, and stays when it fails. Whoever
+    * has it open goes on with the old one. What else has its name is not touched: it is a
+    * `FileAlreadyExistsException`. A process that is killed leaves a folder `.mediawiki4s-*` beside
+    * `file`, which is safe to delete, and at worst no index.
+    *
+    * A file that is packed otherwise, such as the published one or one that `zstd` packed, or that
+    * is cut in a block, is [[DumpError.Damaged]]; one whose name has no day, an
+    * `IllegalArgumentException`. One that ends after a block, before the end of the dump, gives an
+    * index that says so ([[About.isWhole]]).
+    *
+    * It takes the memory that [[make]] does, and beside the file room for a new index and the
+    * titles once more.
+    *
+    * [[About.blockSize]] is found by the lengths of the blocks: the power of two that fits them, or
+    * when none does, some bytes more than it was.
+    *
+    * @param merged
+    *   as for [[make]], and so are `threads` and `told`
+    */
+  def index(
+      file: Path,
+      merged: Option[TableReader],
+      threads: Int,
+      told: Progress => Unit
+  ): About = index(file, merged, threads, told, NameHash.of, heap)
+
+  private[wikidata] def index(
+      file: Path,
+      merged: Option[TableReader],
+      threads: Int,
+      told: Progress => Unit,
+      hash: String => Long,
+      heap: Long
+  ): About =
+    merged.foreach(ItemExtract.requireWikidata)
+    val dump = ItemDump(file)
+    dump.requireFile()
+    val size = Files.size(file)
+    Using.resource(IndexedDumpWriter.ofOld(file)): writer =>
+      written(writer, dump.date, merged, threads, told, heap): () =>
+        val blockSize = BlockSize()
+        val isWhole = dump.blocks(threads, hash)(
+          block =>
+            writer.add(block)
+            blockSize.add(block.length, block.lastLine)
+          ,
+          read => told(Progress.Reading(read, size, writer.entities))
+        )
+        isWhole -> blockSize.found
+
+  /** The most memory that this program may take. */
+  private def heap: Long = Runtime.getRuntime.maxMemory
+
+  /** Gives `writer` what the tables tell, after `read` has given it the blocks, and tells whether
+    * the dump is whole and the size of its blocks.
+    */
+  private def written(
+      writer: IndexedDumpWriter,
+      date: LocalDate,
+      merged: Option[TableReader],
+      threads: Int,
+      told: Progress => Unit,
+      heap: Long
+  )(read: () => (Boolean, Int)): About =
+    val tables = merged.map(MergedEntities.ofWikidata(_, threads))
+    tables.foreach: found =>
+      told(Progress.Merged(found.pairs.size))
+      val least = BlockNumbers.leastHeap(found.others)
+      if heap < least then
+        throw IllegalStateException(
+          s"${heap >> MebiBits} MiB of memory are too few for the numbers of Wikidata's entities: " +
+            s"give at least ${(least >> MebiBits) + 1} (-Xmx)"
+        )
+    val (isWhole, blockSize) = read()
+    told(Progress.Indexing)
+    writer.finish(
+      IndexedDumpWriter.Told(
+        date,
+        blockSize,
+        isWhole,
+        merged.isDefined,
+        tables.fold(EntityPairs.Empty)(_.pairs),
+        tables.fold(LastNumbers.None)(_.last),
+        // Of a part nothing that it lacks says anything
+        if isWhole then tables.fold(Array.empty[Int])(_.others.without(writer.numbers))
+        else Array.empty[Int]
       )
+    )
 
   /** The dump `file` that [[make]] packed, with its index beside it. A file of either that is not
     * there is [[DumpError.NoFile]]; an index that is damaged, of another file or of another version
-    * of this library that writes it otherwise, [[DumpError.Damaged]].
+    * of this library that writes it otherwise, [[DumpError.Damaged]]. [[index]] makes a new one.
     */
   def open(file: Path, settings: Settings = Settings()): IndexedDump =
     open(file, settings, NameHash.of)
@@ -366,6 +471,8 @@ object IndexedDump:
     IndexedDump(index, DumpBlocks(file, index.startOf, opened), settings, hash)
 
   private val ThreadName = "dump-blocks-"
+
+  private val MebiBits = 20
 
   /** How many unpacked blocks wait for each thread. */
   private val HeldPerThread = 2L

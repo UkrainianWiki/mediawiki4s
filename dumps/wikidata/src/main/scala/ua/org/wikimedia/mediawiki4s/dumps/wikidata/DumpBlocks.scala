@@ -32,7 +32,7 @@ private[wikidata] object BlockFrame:
       catch case _: ZstdException => None
 
   /** The largest block with the longest line. */
-  private val MostText = 1L << 29
+  val MostText: Long = 1L << 29
 
   /** Text of one letter packs about 1 to 32,000; 128 KiB of it take 3 bytes and more. */
   private val MostPacked = 1L << 16
@@ -91,4 +91,6 @@ private[wikidata] final class DumpBlocks(
   def close(): Unit = files.close()
 
   private def damaged(): DumpError =
-    DumpError.Damaged(s"$file: a block of it does not unpack, or its index is of another file")
+    DumpError.Damaged(
+      s"$file: a block of it does not unpack, or its index is damaged: make that again"
+    )

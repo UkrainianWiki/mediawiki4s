@@ -7,11 +7,13 @@ import scala.collection.mutable
   * @param frame
   *   the block, packed
   * @param codes
-  *   its entities, in their order
+  *   its different entities, in their order
   * @param titles
   *   the pages of its items by their wikis
   * @param labels
   *   those of its properties
+  * @param length
+  *   that of its text, and `lastLine` that of the last line in it, with its end
   * @param isLast
   *   whether the end of the dump is in it
   */
@@ -20,26 +22,39 @@ private[wikidata] final case class BlockEntities(
     codes: Array[Int],
     titles: Map[String, FoundNames],
     labels: FoundNames,
+    length: Int,
+    lastLine: Int,
     isLast: Boolean
 )
 
 private[wikidata] object BlockEntities:
 
-  /** What `add` is given of a block. */
+  /** What `add` is given of a block. An entity that it has twice counts by its first line. */
   final class Found(hash: String => Long):
 
-    private val codes = mutable.ArrayBuilder.ofInt()
+    private val codes = mutable.LinkedHashSet.empty[Int]
     private val titles = mutable.Map.empty[String, FoundNames]
     private val labels = FoundNames()
 
     def add(line: ItemLine): Unit =
       val code = EntityCode.of(line.id)
-      codes += code
-      if line.id.isProperty then
-        for (language, label) <- line.names.labels do
-          labels.add(hash(NameHash.labelled(language, label)), code)
-      for (site, title) <- line.pagesOn do
-        titles.getOrElseUpdate(site, FoundNames()).add(hash(title), code)
+      if codes.add(code) then
+        if line.id.isProperty then
+          for (language, label) <- line.names.labels do
+            labels.add(hash(NameHash.labelled(language, label)), code)
+        for (site, title) <- line.pagesOn do
+          titles.getOrElseUpdate(site, FoundNames()).add(hash(title), code)
 
-    def ended(frame: Array[Byte], isLast: Boolean): BlockEntities =
-      BlockEntities(frame, codes.result(), titles.toMap, labels, isLast)
+    /** @param text
+      *   the block, which `frame` has packed
+      */
+    def ended(text: Array[Byte], frame: Array[Byte], isLast: Boolean): BlockEntities =
+      BlockEntities(
+        frame,
+        codes.toArray,
+        titles.toMap,
+        labels,
+        text.length,
+        text.length - Lines.startOf(text, text.length - 1, 0),
+        isLast
+      )

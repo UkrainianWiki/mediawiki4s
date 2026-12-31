@@ -58,7 +58,17 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
       val from = Files.write(root.resolve(Name), bytes)
       val to = root.resolve(s"$Name.zst")
       val merged = Option.when(knowsMerged)(madeRun(root, "www.wikidata", "wikidatawiki", wikidata))
-      IndexedDump.make(from, to, merged, 2, _ => (), SmallestBlock, hash, identity): Unit
+      IndexedDump.make(
+        from,
+        to,
+        merged,
+        2,
+        _ => (),
+        SmallestBlock,
+        hash,
+        identity,
+        Long.MaxValue
+      ): Unit
       Using.resource(IndexedDump.open(to, settings, hash, () => opened(to)))(test(_, root))
 
   /** A store of all that the dump has. */
@@ -234,6 +244,19 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
       places shouldBe places.sorted
   }
 
+  they should "end at the next block when the thread is interrupted" in {
+    val reads = AtomicInteger()
+    final class Interrupting(file: Path) extends RandomAccessFile(file.toFile, "r"):
+      override def seek(place: Long): Unit =
+        if reads.incrementAndGet() == 3 then Thread.currentThread.interrupt()
+        super.seek(place)
+    withDump(dump(many), settings = Settings(threads = 1), opened = Interrupting(_)): (dump, _) =>
+      an[InterruptedException] should be thrownBy dump.of("ukwiki").entities(all)
+      reads.get shouldBe 3
+      Thread.interrupted() shouldBe false
+      dump.of("ukwiki").entities(all) should have size 400
+  }
+
   they should "be the same on several threads" in {
     watched(Settings(threads = 3)): (dump, read) =>
       dump.of("ukwiki").entities(Random(1).shuffle(all)) shouldBe
@@ -332,6 +355,40 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
       read() shouldBe Vector.empty
   }
 
+  it should "keep all wikis when languages alone are told, and all languages when wikis are" in {
+    watched(Settings(itemsKept = 0)): (dump, read) =>
+      val source = dump.of("ukwiki")
+      def reads(language: String, site: String): Int =
+        source.summaries(ids("Q7"), Vector(language), Vector(site)): Unit
+        read().size
+      dump.warm(ids("Q7"), languages = Vector("uk"))
+      read() should have size 1
+      reads("uk", "ukwiki") shouldBe 0
+      reads("uk", "dewiki") shouldBe 0
+      reads("xx", "ukwiki") shouldBe 1
+    watched(Settings(itemsKept = 0)): (dump, read) =>
+      val source = dump.of("ukwiki")
+      def reads(language: String, site: String): Int =
+        source.summaries(ids("Q7"), Vector(language), Vector(site)): Unit
+        read().size
+      dump.warm(ids("Q7"), wikis = Vector("ukwiki"))
+      read() should have size 1
+      reads("uk", "ukwiki") shouldBe 0
+      reads("xx", "ukwiki") shouldBe 0
+      reads("uk", "dewiki") shouldBe 1
+  }
+
+  it should "read what a merged item leads to" in {
+    val places = ConcurrentLinkedQueue[Long]()
+    withDump(opened = Watched(_, places)): (dump, _) =>
+      dump.warm(ids("Q50"), Languages, Wikis)
+      places should have size 1
+      val source = dump.of("ukwiki")
+      source.summaries(ids("Q50"), Languages, Wikis)(id("Q50")).mergedInto shouldBe Some(id("Q2"))
+      source.entities(ids("Q50", "Q2")) should have size 2
+      places should have size 1
+  }
+
   it should "come to its end with more than there is room for, and the answers be right" in {
     watched(Settings(namesKept = 5000, itemsKept = 5000)): (dump, _) =>
       dump.warm(all)
@@ -352,6 +409,23 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
       outcomes.last.get shouldBe Map(all.last -> EntityAnswer.Found(many.last))
       a[DumpError.Damaged] should be thrownBy source.entities(all)
       source.entities(all.takeRight(3)) should have size 3
+  }
+
+  "Damage in the index" should "be told by whatever is asked, at each step" in {
+    withDump(dump(many), knowsMerged = false): (_, root) =>
+      val file = root.resolve(s"$Name.zst")
+      val titles = DumpIndex.folderOf(file).resolve("titles.bin")
+      val bytes = Files.readAllBytes(titles)
+      def broken(last: Int): Unit =
+        Files.write(titles, bytes.dropRight(last) ++ Array.fill(last)(0.toByte)): Unit
+      broken(4)
+      Using.resource(IndexedDump.open(file)): dump =>
+        val items = dump.itemsOn("ukwiki")
+        for _ <- 2 to 400 do items.next(): Unit
+        a[DumpError.Damaged] should be thrownBy items.next()
+      broken(bytes.length)
+      Using.resource(IndexedDump.open(file)): dump =>
+        a[DumpError.Damaged] should be thrownBy dump.itemsOn("ukwiki").toVector
   }
 
   private def entity(number: Int): ReadEntity =

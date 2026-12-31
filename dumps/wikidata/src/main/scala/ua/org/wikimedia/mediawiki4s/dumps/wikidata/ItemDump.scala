@@ -95,31 +95,73 @@ final class ItemDump(val file: Path, val date: LocalDate):
       add: BlockEntities => Unit,
       told: Long => Unit
   ): Boolean =
-    val progress = BytesRead(told)
-    Using.resource(ReadThreads(threads, ThreadName)): workers =>
-      val parts =
-        TextParts.ofFile(Seen(open(), progress.seen), name, workers, ZstdText.packings)
+    reading(threads, told): (in, workers) =>
+      val parts = TextParts.ofFile(in, name, workers, ZstdText.packings)
       Using.resource(LineBlocks(parts, blockSize, name)): blocks =>
-        val packed = WorkInOrder(
-          blocks.zipWithIndex.map((text, number) => () => packedBlock(text, number == 0, hash)),
-          workers,
-          HeldPerThread.toLong * threads
-        )
+        val work = blocks.zipWithIndex.map: (text, number) =>
+          () => found(text, number == 0, hash)(BlockFrame.packed(text))
+        inOrder(work, workers)(add) && !blocks.endsEarly
 
-        @tailrec
-        def go(isAtEnd: Boolean): Boolean =
-          packed.next() match
-            case None               => isAtEnd
-            case Some(_) if isAtEnd => throw damaged(AfterEnd)
-            case Some(block)        =>
-              add(block)
-              go(block.isLast)
-        val isWhole = go(isAtEnd = false) && !blocks.endsEarly
-        progress.tell()
-        isWhole
+  /** The same of a file that has such blocks already, which stay as they are: each must be a frame
+    * that tells its length, with whole lines. A file of others is [[DumpError.Damaged]], and so is
+    * one that is cut short.
+    */
+  private[wikidata] def blocks(threads: Int, hash: String => Long)(
+      add: BlockEntities => Unit,
+      told: Long => Unit
+  ): Boolean =
+    reading(threads, told): (in, workers) =>
+      Using.resource(DumpFrames(in, name)): frames =>
+        if !frames.hasNext then throw damaged(LinePieces.NoDump)
+        val work = frames.zipWithIndex.map: (frame, number) =>
+          val isLast = !frames.hasNext
+          () =>
+            val text = BlockFrame
+              .unpacked(frame)
+              .getOrElse(throw damaged(s"the block $number does not unpack"))
+            if !isLast && !text.lastOption.contains(LinePieces.LineEnd) then
+              throw damaged(DumpFrames.NotBlocks)
+            // One that was cut may end in its opening
+            val begins = text.startsWith(LinePieces.Opening) ||
+              (isLast && LinePieces.Opening.startsWith(text))
+            if number == 0 && !begins then throw damaged(LinePieces.NoDump)
+            found(text, number == 0, hash)(frame)
+        inOrder(work, workers)(add)
 
-  /** A block of the dump, packed, with what is in it. */
-  private def packedBlock(text: Array[Byte], isFirst: Boolean, hash: String => Long) =
+  /** What `read` gives of the file and of `threads` threads for it, while `told` is given now and
+    * then, and at the end, how many bytes of the file were read.
+    */
+  private def reading[A](threads: Int, told: Long => Unit)(
+      read: (InputStream, ReadThreads) => A
+  ): A =
+    val progress = BytesRead(told)
+    val result = Using.resource(ReadThreads(threads, ThreadName)): workers =>
+      read(Seen(open(), progress.seen), workers)
+    progress.tell()
+    result
+
+  /** Gives `add` the blocks that the threads make, in their order, and tells whether the end of the
+    * dump was in the last one.
+    */
+  private def inOrder(work: Iterator[() => BlockEntities], workers: ReadThreads)(
+      add: BlockEntities => Unit
+  ): Boolean =
+    val made = WorkInOrder(work, workers, HeldPerThread.toLong * workers.count)
+
+    @tailrec
+    def go(isAtEnd: Boolean): Boolean =
+      made.next() match
+        case None               => isAtEnd
+        case Some(_) if isAtEnd => throw damaged(AfterEnd)
+        case Some(block)        =>
+          add(block)
+          go(block.isLast)
+    go(isAtEnd = false)
+
+  /** What is in the block `text`, whose frame is `packed`. */
+  private def found(text: Array[Byte], isFirst: Boolean, hash: String => Long)(
+      packed: => Array[Byte]
+  ): BlockEntities =
     val found = BlockEntities.Found(hash)
     val from = if isFirst then LinePieces.Opening.length.min(text.length) else 0
     // Only the last block may have a line without its end, which is the closing bracket or was cut
@@ -130,7 +172,7 @@ final class ItemDump(val file: Path, val date: LocalDate):
       all
     val closes = text.drop(until).sameElements(LinePieces.Closing)
     if closes && lines.isAtEnd then throw damaged(AfterEnd)
-    found.ended(BlockFrame.packed(text), closes || lines.isAtEnd)
+    found.ended(text, packed, closes || lines.isAtEnd)
 
   /** Fails as a read of the file would when it is not there or may not be read. */
   private[wikidata] def requireFile(): Unit = open().close()

@@ -28,6 +28,13 @@ private[wikidata] object Lines:
       if found == 0 then endOf(text, from + JLong.BYTES, until)
       else from + JLong.numberOfTrailingZeros(found) / JLong.BYTES
 
+  /** Where the line begins in which `at` is, its end counted to it, not before `from`. */
+  @tailrec
+  def startOf(text: Array[Byte], at: Int, from: Int): Int =
+    if at <= from then from
+    else if text(at - 1) == LinePieces.LineEnd then at
+    else startOf(text, at - 1, from)
+
   @tailrec
   private def endByByte(text: Array[Byte], from: Int, until: Int): Int =
     if from >= until then until
