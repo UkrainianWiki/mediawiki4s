@@ -27,8 +27,8 @@ So quality is nearly a property of the article, and importance is one of the art
 
 ## Goals
 
-- `Rating(project, quality, importance)`: every rating of an article, with "unknown" told apart from "not rated".
-- Two columns at the end of a topic's list, `quality` and `importance`, empty when nobody has rated the article.
+- `Rating(project, quality, importance)`: **every rating of an article, one for each project**, with "unknown" told apart from "not rated". The reader and the kept file never merge them or choose among them: a program that uses them groups them and decides.
+- Three columns at the end of a topic's list: `quality` and `importance`, which the topics tool chooses, and `ratings`, all of them, so that who reads the list can decide otherwise. All are empty when nobody has rated the article.
 - No request to a wiki for the Ukrainian Wikipedia: the ratings are of the same run as the graph.
 
 Not goals: writing ratings; the field `pageAssessments` of `mw.title` (it has a design and a plan of its own, which come with the pull request of poems); one scale for all wikis; ratings by a model in the first part.
@@ -41,19 +41,26 @@ Not goals: writing ratings; the field `pageAssessments` of `mw.title` (it has a 
 2. *Always the API.* One way for all, but the Ukrainian Wikipedia has no such module: its talk pages' categories would be asked for in batches, slowly, and be of another day than the graph.
 3. *Lift Wing's model of quality.* It covers every article, also the 84% of the rated ones whose quality is "unknown". But it takes one request a revision, gives a number and not a class of the wiki, and knows nothing of importance. It may become a column of its own later, never mixed with what people said.
 
+**Who chooses among the ratings of several projects.**
+
+1. *The program that uses them* (the owner's choice): a topic wants its own project's, the metrics may want each project by itself, a list of popular articles the best one.
+2. *The reader.* Simpler to use, but what it drops nobody gets back.
+
+What follows is only how the topics tool fills its own two columns.
+
 **Which importance a list shows.**
 
 1. *That of the topic's own project, which its file names* (recommended): a line `project "Фізика"`. Without the line the column is empty, and the summary says why.
 2. *The highest of all projects.* No line is needed, but it is wrong for four in ten of the articles that several projects rate: an article of the highest importance to a city's project would stand so in the list of physics.
 
-**Which quality.** The topic's project first, else the highest known one of any project. The projects agree on 93%.
+**Which quality a list shows.** The topic's project first, else the highest known one of any project. The projects agree on 93%.
 
 ## Parts
 
-- **`Rating`, `Quality` and `Importance`** in `model`: the wiki's own word and its place in the wiki's order, so a list can be sorted and nothing is translated from one scale to another.
+- **`Rating`, `Quality` and `Importance`** in `model`, with small helpers that a program may use or leave (the rating of one project, the best known quality): the wiki's own word and its place in the wiki's order, so a list can be sorted and nothing is translated from one scale to another.
 - **The names of a wiki's categories** in a file beside its rulebook, `rules/{wiki}/ratings.txt`: the forms, the words of each scale from the best to the worst, the words for "unknown". It is a file and not code, since the names are the community's.
 - **The reader** in `dumpsCategories`: from `linktarget` the categories that have such a form, from `categorylinks` their pages, from `page` the talk pages and their articles by title. The result is kept beside the graph in a file of its own, since `CategoryGraph` leaves talk pages out and its file stays as it is.
-- **The topics tool:** `prepare` makes the file, `list` has the columns, `status` tells how many articles have ratings. A graph that was prepared before has none until `prepare` runs again; `list` then says so and leaves the columns empty.
+- **The topics tool:** `prepare` makes the file, `list` has the columns (`ratings` as `Фізика: III, висока | Київ: II, низька`), `status` tells how many articles have ratings. A graph that was prepared before has none until `prepare` runs again; `list` then says so and leaves the columns empty.
 
 Wikis with the extension are a second part. It needs a binding of `prop=pageassessments`, which Commons, the source of the `wikimedia` set, lacks.
 
@@ -65,8 +72,8 @@ Wikis with the extension are a second part. It needs a binding of `prop=pageasse
 
 ## Checks
 
-- Small tables made by hand: each form, a project with and without «», "unknown", a talk page without an article, an article with two projects that disagree, a category whose name only looks like a form.
-- On the run of 2026-12-01 the counts are those of the table above, and what the list writes without the two columns is the same to the byte as before.
+- Small tables made by hand: each form, a project with and without «», "unknown", a talk page without an article, an article with two projects that disagree, both of whose ratings are kept, a category whose name only looks like a form.
+- On the run of 2026-12-01 the counts are those of the table above, and what the list writes without the three columns is the same to the byte as before.
 - Categories that begin as a form does and fit none are counted and told by `prepare`, so a new name of the community is seen.
 
 ## Left to the builder
