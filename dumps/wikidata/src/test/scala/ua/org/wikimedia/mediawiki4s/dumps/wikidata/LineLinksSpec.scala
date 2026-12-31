@@ -194,6 +194,17 @@ class LineLinksSpec extends AnyFlatSpec with Matchers:
         the[DamagedLine].thrownBy(read(made)).what shouldBe ItemDump.NoJson
   }
 
+  "A value without its data or its type" should "be damage, and no link that is missed unnoticed" in {
+    val whole = withClaims(1, Vector(31 -> Seq(link(5))))
+    val data =
+      """"datavalue":{"value":{"entity-type":"item","numeric-id":5,"id":"Q5"},"type":"wikibase-entityid"},"""
+    for lacking <- Vector(data -> "", ""","type":"wikibase-entityid"""" -> "") do
+      val made = whole.replace(lacking(0), lacking(1))
+      made should not be whole
+      withClue(s"$made: "):
+        the[DamagedLine].thrownBy(read(made)).what shouldBe ItemDump.NoJson
+  }
+
   private def sitesOf(text: String): Vector[String] =
     val found = Vector.newBuilder[String]
     LineLinks.sites(line(text))(found += _)

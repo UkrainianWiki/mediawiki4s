@@ -96,7 +96,7 @@ private[wikidata] object LineLinks:
             else if isEntity then left = left.copy(otherEntities = left.otherEntities + 1)
 
     private def readSnak(): Unit =
-      var hasKind = false // scalafix:ok DisableSyntax.var
+      var hasKind, hasData = false // scalafix:ok DisableSyntax.var
       walk.fields: () =>
         if walk.isWord(SnakType) then
           kind = oneOf(Kinds)
@@ -104,12 +104,15 @@ private[wikidata] object LineLinks:
         else if walk.isWord(DataType) then
           walk.readWord()
           isForItems = walk.isWord(ItemType)
-        else if walk.isWord(DataValue) then readValue()
+        else if walk.isWord(DataValue) then
+          readValue()
+          hasData = true
         else walk.skip()
-      if !hasKind then throw JsonWalk.noJson()
+      if !hasKind || (kind == Kind.Value && !hasData) then throw JsonWalk.noJson()
 
     private def readValue(): Unit =
       isItem = false
+      var hasType = false // scalafix:ok DisableSyntax.var
       // The type, which mostly comes after the value, tells how to read it
       var value = Option.empty[JsonWalk] // scalafix:ok DisableSyntax.var
       walk.fields: () =>
@@ -117,7 +120,9 @@ private[wikidata] object LineLinks:
         else if walk.isWord(Type) then
           walk.readWord()
           isEntity = walk.isWord(EntityType)
+          hasType = true
         else walk.skip()
+      if !hasType then throw JsonWalk.noJson()
       if isEntity then readEntity(value.getOrElse(throw JsonWalk.noJson()))
 
     /** The id goes before the number, which not every kind of entities has. */
