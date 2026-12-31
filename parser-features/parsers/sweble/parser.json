@@ -3,6 +3,11 @@
   "version": "4.1.0",
   "about": "of 2026-09, from Maven Central",
   "url": "https://github.com/rzo1/sweble-wikitext",
+  "for": {
+    "page": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L23-L28",
+    "text": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/README.md?plain=1#L23-L28"
+  },
+  "purpose": "a Java parser that gives a tree, and an engine beside it that expands templates and writes HTML",
   "told": [
     "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), read by its own `LanguageConfigGenerator`",
     "the pages of the case, and the addresses of its file, through its `ExpansionCallback`"

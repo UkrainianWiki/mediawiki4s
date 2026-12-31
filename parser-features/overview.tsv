@@ -1,42 +1,42 @@
-group	row	names	probes	suite	note
-Output	tree	element:calls, element:names, element:arguments, element:parameters, element:tags, element:nowiki, element:comments, element:headings, element:includeonly, element:noinclude, element:onlyinclude, element:links, element:categories, element:files, element:languages			Short texts by mediawiki4s's authors, compared with MediaWiki's own tree ([the shares](#trees))
-Output	expanded text		expanded-text		
-Output	HTML		html		
-Output	plain text				
-Output	rows and cells of tables				
-Editing	change, add, remove a template's value		edit		Only mediawiki4s was asked, with pages and right answers that its authors wrote
-Editing	the rest stays as it was		edit-same		Only mediawiki4s was asked, with a page and a right answer that its authors wrote
-Basic markup in HTML	text and headings	tag:nowiki, tag:pre, switch:toc, switch:notoc, switch:forcetoc, switch:noeditsection	headings		
-Basic markup in HTML	links		links		
-Basic markup in HTML	lists and tables		lists-tables		
-Basic markup in HTML	pictures and galleries	tag:gallery	pictures		
-Templates	parameters	call:!, call:=	parameters		
-Templates	conditions and calculation	area:Conditions and calculation		parserfunctions/funcsParserTests/20-37	
-Templates	text functions	call:anchorencode, call:lc, call:lcfirst, call:padleft, call:padright, call:titleparts, call:uc, call:ucfirst, call:urlencode, call:rel2abs, call:tag, call:formal, call:isbn		parserfunctions/funcsParserTests/18-19, parserfunctions/stringFunctionTests/1-6	The official tests are of `#titleparts` and of the string functions, such as `#len` and `#pos`, that Wikimedia's wikis have switched off, and of none of the other names; how those did is [below](#expansion-text)
-Templates	dates	area:Dates and times		parserfunctions/funcsParserTests/1-17	The official tests are of `#time`, `#timel`, `#timef` and `#timefl` alone; how the other names did is [below](#expansion-dates-and-times)
-Templates	variables of page and wiki	area:Titles and namespaces, area:The page and its revision, area:The wiki, area:Addresses and links, call:special, call:speciale, call:numberofwikis			
-Lua	the language	call:invoke, cases:#invoke: calls, arguments and frames, cases:#invoke: environment, errors, limits, cases:data of modules (mw.loadData, mw.loadJsonData, mw.clone)	lua-language	lua	
-Lua	Scribunto's libraries	cases:mw.ustring and bytes, cases:mw.title, cases:mw.language, cases:mw.message, cases:mw.site, cases:mw.svg, cases:mw.ext.data, cases:mw.ext.ParserFunctions	lua-libraries	scribunto	
-Wikidata	values in the text	call:property, call:statements, call:wbreponame			We found no official tests that a page can ask, so these are our own cases
-Wikidata	items in modules	cases:mw.wikibase: items and their methods, cases:mw.wikibase: statements, cases:mw.wikibase: labels and descriptions, cases:mw.wikibase: pages and addresses of items, cases:mw.wikibase: ids, properties, references, cases:mw.wikibase: values as plain text, cases:mw.wikibase: values as wikitext, cases:mw.wikibase: errors, limits, the rest		wikibase	
-Tags of extensions	footnotes	tag:ref, tag:references			
-Tags of extensions	styles of templates	tag:templatestyles			
-Tags of extensions	maps	tag:mapframe, tag:maplink			
-Tags of extensions	image maps	tag:imagemap			
-Tags of extensions	timelines	tag:timeline			
-Tags of extensions	formulas	tag:math, tag:chem, tag:ce			
-Tags of extensions	music	tag:score			
-Tags of extensions	highlighted code	tag:syntaxhighlight, tag:source			
-Tags of extensions	others	call:babel, call:categorytree, call:chart, call:coordinates, call:lqtpagelimit, call:lst, call:lsth, call:lstx, call:mentor, call:related, call:target, call:uic, call:useliquidthreads, switch:archivedtalk, switch:disambiguation, switch:expectedUnconnectedPage, switch:expectshortpage, switch:expectunusedcategory, switch:expectunusedtemplate, switch:hiddencat, switch:index, switch:newsectionlink, switch:nocontentconvert, switch:nogallery, switch:noglobal, switch:noindex, switch:nomediaviewercarousel, switch:nonewsectionlink, switch:notalk, switch:notitleconvert, switch:staticredirect, tag:abschnitt, tag:article-guidance, tag:categorytree, tag:charinsert, tag:dynamicpagelist, tag:graph, tag:hiero, tag:indicator, tag:inputbox, tag:page-collection, tag:phonos, tag:poem, tag:quiz, tag:rss, tag:section, tag:templatedata, tag:קטע			
-Languages and settings	numbers, dates, plurals and cases of a language	call:formatnum, call:plural, call:grammar, call:gender, call:commaSeparatedList, call:language, call:bcp47, call:contentlanguage, call:pagelanguage, call:userlanguage	language-rules		We found no official tests that a page can ask, so these are our own cases
-Languages and settings	writing from right to left	call:dir, call:directionmark, call:bidi	right-to-left		
-Languages and settings	variants of a script	tag:langconvert	variants		
-Languages and settings	a wiki's own names and messages	call:int	own-names		
-Families of wikis	Wikisource	only:Wikisources			
-Families of wikis	Commons	tag:languages, call:translation, call:translatablepage			Its pages in several languages (the extension Translate). Its pictures, galleries and messages are in rows of their own
-Families of wikis	Wikivoyage	only:Wikivoyage, call:PAGEBANNER, call:assessment			
-Families of wikis	Wiktionary				
-Where the data comes from	a live wiki				
-Where the data comes from	a dump				
-Where the data comes from	without a network		expanded-text		
-Where the data comes from	an API like MediaWiki's				
+group	row	table	names	probes	suite	note
+Output	tree	both	element:calls, element:names, element:arguments, element:parameters, element:tags, element:nowiki, element:comments, element:headings, element:includeonly, element:noinclude, element:onlyinclude, element:links, element:categories, element:files, element:languages			Short texts by mediawiki4s's authors, compared with MediaWiki's own tree ([the shares](#trees))
+Output	expanded text	both		expanded-text		
+Output	HTML	both		html		
+Output	plain text	both				
+Output	rows and cells of tables	both				
+Editing	change, add, remove a template's value	text		edit		Only mediawiki4s was asked, with pages and right answers that its authors wrote
+Editing	the rest stays as it was	text		edit-same		Only mediawiki4s was asked, with a page and a right answer that its authors wrote
+Basic markup in HTML	text and headings	page	tag:nowiki, tag:pre, switch:toc, switch:notoc, switch:forcetoc, switch:noeditsection	headings		
+Basic markup in HTML	links	page		links		
+Basic markup in HTML	lists and tables	page		lists-tables		
+Basic markup in HTML	pictures and galleries	page	tag:gallery	pictures		
+Templates	parameters	page	call:!, call:=	parameters		
+Templates	conditions and calculation	page	area:Conditions and calculation		parserfunctions/funcsParserTests/20-37	
+Templates	text functions	page	call:anchorencode, call:lc, call:lcfirst, call:padleft, call:padright, call:titleparts, call:uc, call:ucfirst, call:urlencode, call:rel2abs, call:tag, call:formal, call:isbn		parserfunctions/funcsParserTests/18-19, parserfunctions/stringFunctionTests/1-6	The official tests are of `#titleparts` and of the string functions, such as `#len` and `#pos`, that Wikimedia's wikis have switched off, and of none of the other names; how those did is [below](#expansion-text)
+Templates	dates	page	area:Dates and times		parserfunctions/funcsParserTests/1-17	The official tests are of `#time`, `#timel`, `#timef` and `#timefl` alone; how the other names did is [below](#expansion-dates-and-times)
+Templates	variables of page and wiki	page	area:Titles and namespaces, area:The page and its revision, area:The wiki, area:Addresses and links, call:special, call:speciale, call:numberofwikis			
+Lua	the language	page	call:invoke, cases:#invoke: calls, arguments and frames, cases:#invoke: environment, errors, limits, cases:data of modules (mw.loadData, mw.loadJsonData, mw.clone)	lua-language	lua	
+Lua	Scribunto's libraries	page	cases:mw.ustring and bytes, cases:mw.title, cases:mw.language, cases:mw.message, cases:mw.site, cases:mw.svg, cases:mw.ext.data, cases:mw.ext.ParserFunctions	lua-libraries	scribunto	
+Wikidata	values in the text	page	call:property, call:statements, call:wbreponame			We found no official tests that a page can ask, so these are our own cases
+Wikidata	items in modules	page	cases:mw.wikibase: items and their methods, cases:mw.wikibase: statements, cases:mw.wikibase: labels and descriptions, cases:mw.wikibase: pages and addresses of items, cases:mw.wikibase: ids, properties, references, cases:mw.wikibase: values as plain text, cases:mw.wikibase: values as wikitext, cases:mw.wikibase: errors, limits, the rest		wikibase	
+Tags of extensions	footnotes	page	tag:ref, tag:references			
+Tags of extensions	styles of templates	page	tag:templatestyles			
+Tags of extensions	maps	page	tag:mapframe, tag:maplink			
+Tags of extensions	image maps	page	tag:imagemap			
+Tags of extensions	timelines	page	tag:timeline			
+Tags of extensions	formulas	page	tag:math, tag:chem, tag:ce			
+Tags of extensions	music	page	tag:score			
+Tags of extensions	highlighted code	page	tag:syntaxhighlight, tag:source			
+Tags of extensions	others	page	call:babel, call:categorytree, call:chart, call:coordinates, call:lqtpagelimit, call:lst, call:lsth, call:lstx, call:mentor, call:related, call:target, call:uic, call:useliquidthreads, switch:archivedtalk, switch:disambiguation, switch:expectedUnconnectedPage, switch:expectshortpage, switch:expectunusedcategory, switch:expectunusedtemplate, switch:hiddencat, switch:index, switch:newsectionlink, switch:nocontentconvert, switch:nogallery, switch:noglobal, switch:noindex, switch:nomediaviewercarousel, switch:nonewsectionlink, switch:notalk, switch:notitleconvert, switch:staticredirect, tag:abschnitt, tag:article-guidance, tag:categorytree, tag:charinsert, tag:dynamicpagelist, tag:graph, tag:hiero, tag:indicator, tag:inputbox, tag:page-collection, tag:phonos, tag:poem, tag:quiz, tag:rss, tag:section, tag:templatedata, tag:קטע			
+Languages and settings	numbers, dates, plurals and cases of a language	page	call:formatnum, call:plural, call:grammar, call:gender, call:commaSeparatedList, call:language, call:bcp47, call:contentlanguage, call:pagelanguage, call:userlanguage	language-rules		We found no official tests that a page can ask, so these are our own cases
+Languages and settings	writing from right to left	page	call:dir, call:directionmark, call:bidi	right-to-left		
+Languages and settings	variants of a script	page	tag:langconvert	variants		
+Languages and settings	a wiki's own names and messages	page	call:int	own-names		
+Families of wikis	Wikisource	page	only:Wikisources			
+Families of wikis	Commons	page	tag:languages, call:translation, call:translatablepage			Its pages in several languages (the extension Translate). Its pictures, galleries and messages are in rows of their own
+Families of wikis	Wikivoyage	page	only:Wikivoyage, call:PAGEBANNER, call:assessment			
+Families of wikis	Wiktionary	page				
+Where the data comes from	a live wiki	both				
+Where the data comes from	a dump	both				
+Where the data comes from	without a network	both		expanded-text		
+Where the data comes from	an API like MediaWiki's	both				

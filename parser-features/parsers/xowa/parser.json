@@ -3,6 +3,10 @@
   "version": "4.6.15.2101",
   "about": "of January 2021, its last release",
   "url": "https://github.com/gnosygnu/xowa",
+  "for": {
+    "page": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/README.md?plain=1#L1-L8"
+  },
+  "purpose": "an application that shows a copy of Wikipedia without a network",
   "host": "{language}.wikipedia.org",
   "told": [
     "the wiki's name, its names of namespaces, the prefixes of other wikis, the letters behind a link that belong to it, and the wiki's own names of the functions and variables that it has",

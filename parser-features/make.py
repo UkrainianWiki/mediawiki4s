@@ -725,14 +725,18 @@ def documents():
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
         asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS,
-        {one.name: trees.states_of(one, of_trees) for one in with_trees})
+        {one.name: trees.states_of(one, of_trees) for one in with_trees},
+        [one.about for one in with_trees if one.about and not makes_pages(one.about)])
+    judges = {columns.CLASSIC, columns.PARSOID}
+    for one in compared_parsers:
+        overview.check_for(one)
     in_rows = overview.by_support(
         overview.made(overview.rows(), compared_parsers,
                       columns.judged(rows, of_cases) | {
                           (one["kind"], one["name"]) for one in trees.names()},
                       {row["name"].replace("`", "") for row in expanded}),
-        {columns.CLASSIC, columns.PARSOID})
-    glance = overview.glance(in_rows, compared_parsers)
+        compared_parsers, judges)
+    first = overview.tables(in_rows, compared_parsers, judges)
     group_of = {("call" if row["name"] in of_names else "cases", row["name"].replace("`", "")):
                 f"Expansion: {row['group']}" for row in expanded}
     own_group = {(row["kind"], row["name"]): row["group"] for row in rows}
@@ -743,7 +747,9 @@ def documents():
             return trees.HEADING
         own = parser in (columns.CLASSIC, columns.PARSOID) or key not in group_of
         return own_group.get(key, group_of.get(key)) if own else group_of[key]
-    told = {**about, "glance": glance, "overview": in_rows, "names": rows, "libraries": of_lua,
+    told = {**about, "glance": [group for one in first for group in one.groups],
+            "tables": {one.kind: {"parsers": one.parsers, "below": one.below} for one in first},
+            "overview": in_rows, "names": rows, "libraries": of_lua,
             "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [
                 {"kind": kind, "name": name, **used}
@@ -762,15 +768,16 @@ def documents():
                                     *expansion.how_to_read(of_a_name),
                                     *expansion.section(expanded, parsers),
                                     *trees.section(with_trees, of_trees)],
-                                   [overview.groups_table(glance), *overview.ROWS,
-                                    *overview.section(in_rows, compared_parsers, places),
+                                   [*overview.first_tables(first, compared_parsers), *overview.ROWS,
+                                    *overview.section(in_rows, first, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(
                                         official.pinned().values(), overview.rows(),
                                         compared_parsers, official.table_of_reasons(),
                                         official.not_run()),
                                     *variants.section(varied, parsers, overview.SUITES)],
-                                   overview.probes_section(asked_probes, compared_parsers)),
+                                   overview.probes_section(asked_probes, [
+                                       one for one in compared_parsers if one["probes"]])),
         "parser-features.json": one_a_line(told),
         **overview.pictures(),
     }

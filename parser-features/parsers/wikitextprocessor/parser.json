@@ -3,6 +3,10 @@
   "version": "76598f8",
   "about": "of 2026-12, the newest commit",
   "url": "https://github.com/tatuylonen/wikitextprocessor",
+  "for": {
+    "page": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L31"
+  },
+  "purpose": "a Python package that expands the templates and modules of a dump's pages to take data out of them",
   "host": "{language}.wikipedia.org",
   "told": [
     "the language of the wiki",

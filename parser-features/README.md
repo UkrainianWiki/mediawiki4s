@@ -27,7 +27,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
 | `results/trees-{name}-{version}.tsv` | what became of each text with that parser's tree | `run.py --trees all` |
 | `results/{name}-{version}+{key}.tsv`, `results/official-{name}-{version}+{key}.tsv` | the same as of the parser, with a setting of its own changed (`variants` in its `parser.json`) | `run.py --variant {key}` |
-| `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, the beginning of the ids of its probes, and the official tests that count in the place of both (`suite`) | hand |
+| `overview.tsv` | the rows of the first tables ("At a glance"): the kind of parsers that each is asked of (`table`: `page`, `text` or `both`), the names that each stands for, the beginning of the ids of its probes, and the official tests that count in the place of both (`suite`) | hand |
 | `official/suites.json` | the official tests: the commit and the SHA-256 of what is downloaded, the files that are run, how many tests each has | hand |
 | `official/site.json`, `official/wikibase-items.json` | the wikis that they are run on, with their pages, files, settings and items, as MediaWiki's own set-up of them has them | hand |
 | `official/driver.lua` | the module that runs one test of a file | hand |
@@ -80,13 +80,18 @@ A case with `"control": true` is one in which MediaWiki does not run the name an
 
 The section "Other parsers" opens with sums in percent, which `summary.py` makes of the same cells as the tables by name. They leave out the controls and the cases whose answer is nothing, 0 or a word like `nil` (`is_telling` in `expansion.py`).
 
-**The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. A cell comes from a run where there is one, then from what the parser says is not its aim, then from what its documentation says, else it is "unknown":
+**The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. It has two tables (`tables`): of the parsers that make a page, and of those that read or change wikitext. A parser stands where its own description puts it (`for` in its `parser.json`), in both when it says both, and each row of `overview.tsv` is of one of them or of both.
+
+- The first table has the order of the official tests, below. No such tests are of reading and changing, so the second goes by the mean of the shares of its own groups, behind Parsoid.
+- When a table would have more than nine parsers, those whose every group is "few" or less stand below it in a list, with their `purpose`. This goes by the shares alone, for mediawiki4s too. The JSON has the cells of all.
+
+A cell comes from a run where there is one, then from what the parser says is not its aim, then from what its documentation says, else it is "unknown":
 
 - A run is of the row's names and probes together: "yes" when all are right, "no" when none is, not even in part, else "partly" with how many are right in every case, and how many in some. A name that was not measured, or has nothing right but empty answers, does not count and is told as "not measured". Without a probe a parser has to have results for half of the row's names, or one name would speak for forty.
 - The controls are left out here (`without_controls` in `expansion.py`): that a parser does something else with a call that is written wrongly does not take the name from it. The tables by name count them.
 - The cases of `#invoke` are divided into rows by `groups.tsv`, so the name itself is left out.
 - What is said (`says` in a `parser.json` and in `parsers/said.json`: `yes`, `partly` or `no`) needs the address where it stands: a file at a commit, or a page's revision. An address in the source of a program makes it "by its source", since nobody but us says it then. A `note` tells where a "yes" is less than it looks; `remarks` are of rows that were run too, for one lack that stands behind many cells. Both stand below the table. A row without an entry stays "unknown".
-- Above the rows stands a table of the ten groups, one word a cell (`in_short`), by the mean of its rows' shares (`share_of`). What is right in part counts a half, or a parser with most of a group in part would read like one that does nothing. What is unknown counts nothing, or a parser would gain by it. The words are pictures, `docs/parser-features/{word}.svg`, which `make.py` writes (`pictures`), since GitHub takes no colours in a table.
+- Above the rows stand the groups, one word a cell (`in_short`), by the mean of its rows' shares (`share_of`). What is right in part counts a half, or a parser with most of a group in part would read like one that does nothing. What is unknown counts nothing, or a parser would gain by it. The words are pictures, `docs/parser-features/{word}.svg`, which `make.py` writes (`pictures`), since GitHub takes no colours in a table.
 - The rows of a group stand by how widely the parsers but MediaWiki's support them (`by_support`). The parsers stand by their official tests, below.
 - A row or group of which one parser alone was run says so by itself (`alone`). The last cell of a line of `overview.tsv` is for what else is to be known of the row; it stands beside the names and probes that the row holds.
 - Every name of `names.json` has to be in a row, so a new one stops `make.py` until it is put into `overview.tsv`.

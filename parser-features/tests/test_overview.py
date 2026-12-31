@@ -24,11 +24,11 @@ NAMES = [
     name("cases", "calls, arguments and frames", "Lua modules", []),
 ]
 ALL = [
-    ("Templates", "conditions", "call:#if", ""),
-    ("Templates", "dates", "area:Dates and times", ""),
-    ("Lua", "the language", "cases:calls, arguments and frames, tag:ref", "lua"),
-    ("Families of wikis", "Wikisource", "only:Wikisources", ""),
-    ("Families of wikis", "Wikivoyage", "only:Wikivoyage", ""),
+    ("Templates", "conditions", "page", "call:#if", ""),
+    ("Templates", "dates", "page", "area:Dates and times", ""),
+    ("Lua", "the language", "page", "cases:calls, arguments and frames, tag:ref", "lua"),
+    ("Families of wikis", "Wikisource", "page", "only:Wikisources", ""),
+    ("Families of wikis", "Wikivoyage", "page", "only:Wikivoyage", ""),
 ]
 
 
@@ -36,8 +36,8 @@ class Rows(unittest.TestCase):
     def rows(self, lines, names=NAMES):
         with tempfile.TemporaryDirectory() as folder:
             path = pathlib.Path(folder) / "overview.tsv"
-            path.write_text("\n".join(["group\trow\tnames\tprobes\tsuite\tnote",
-                                       *("\t".join([*line, "", ""] if len(line) == 4 else line)
+            path.write_text("\n".join(["group\trow\ttable\tnames\tprobes\tsuite\tnote",
+                                       *("\t".join([*line, "", ""] if len(line) == 5 else line)
                                          for line in lines)]) + "\n",
                             encoding="utf-8")
             return {row.name: row for row in overview.rows_of(path, names)}
@@ -73,29 +73,39 @@ class Rows(unittest.TestCase):
         self.assertNotIn(("call", "invoke"), {key for row in lua for key in row.names})
 
     def test_a_name_of_a_family_may_stand_in_another_group_too(self):
-        rows = self.rows([*ALL, ("Tags", "scans", "tag:pages", "")])
+        rows = self.rows([*ALL, ("Tags", "scans", "page", "tag:pages", "")])
         self.assertIn(("tag", "pages"), rows["scans"].names)
 
     def test_a_name_that_no_wiki_has(self):
-        self.refused("nosuch", [*ALL, ("Tags", "a", "tag:nosuch", "")])
+        self.refused("nosuch", [*ALL, ("Tags", "a", "page", "tag:nosuch", "")])
 
     def test_a_name_that_two_rows_take(self):
-        self.refused("ref.*the language.*a", [*ALL, ("Tags", "a", "tag:ref", "")])
+        self.refused("ref.*the language.*a", [*ALL, ("Tags", "a", "page", "tag:ref", "")])
 
     def test_a_name_that_no_row_takes(self):
         self.refused("poem", ALL, [*NAMES, name("tag", "poem")])
 
     def test_an_unknown_kind_or_area(self):
-        self.refused("word:a", [*ALL, ("Tags", "a", "word:a", "")])
-        self.refused("Nowhere", [*ALL, ("Tags", "a", "area:Nowhere", "")])
-        self.refused("Wikinews", [*ALL, ("Tags", "a", "only:Wikinews", "")])
-        self.refused("ref", [*ALL, ("Tags", "a", "ref", "")])
+        self.refused("word:a", [*ALL, ("Tags", "a", "page", "word:a", "")])
+        self.refused("Nowhere", [*ALL, ("Tags", "a", "page", "area:Nowhere", "")])
+        self.refused("Wikinews", [*ALL, ("Tags", "a", "page", "only:Wikinews", "")])
+        self.refused("ref", [*ALL, ("Tags", "a", "page", "ref", "")])
 
     def test_a_row_that_is_there_twice(self):
-        self.refused("dates", [*ALL, ("Templates", "dates", "", "x")])
+        self.refused("dates", [*ALL, ("Templates", "dates", "page", "", "x")])
 
     def test_a_line_with_another_number_of_cells(self):
-        self.refused("a line", [*ALL, ("Tags", "a line")])
+        self.refused("a line", [*ALL, ("Tags", "a line", "page")])
+
+
+    def test_the_tables_of_a_row(self):
+        rows = self.rows([*ALL, ("Output", "tree", "text", "", "x"), ("Output", "a", "both", "", "y")])
+        self.assertEqual([rows[name].tables for name in ("dates", "tree", "a")],
+                         [("page",), ("text",), ("page", "text")])
+
+    def test_a_row_in_neither_table(self):
+        self.refused("tree is in no table: nothing", [*ALL, ("Output", "tree", "", "", "x")])
+        self.refused("tree is in no table: html", [*ALL, ("Output", "tree", "html", "", "x")])
 
 
 class OfNames(unittest.TestCase):
@@ -190,12 +200,14 @@ class Shows(unittest.TestCase):
         self.assertFalse(overview.shows("<p>a</p>", "<p>a</p>", ["b"]))
 
 
-def row(name="a dump", names=(), probes="", group="Lua", note=""):
-    return overview.Row(group, name, frozenset(names), probes, "", note)
+def row(name="a dump", names=(), probes="", group="Lua", note="", tables=("page",)):
+    return overview.Row(group, name, tables, frozenset(names), probes, "", note)
 
 
-def parser(name="Other", names=None, probes=None, says=(), not_aim=(), remarks=()):
-    return {"name": name, "names": names or {}, "probes": probes or {}, "says": list(says),
+def parser(name="Other", names=None, probes=None, says=(), not_aim=(), remarks=(),
+           kinds=("page",)):
+    return {"name": name, "for": {kind: "https://example.org/a" for kind in kinds},
+            "url": "https://example.org/a", "purpose": f"what {name} is for", "names": names or {}, "probes": probes or {}, "says": list(says),
             "not_aim": list(not_aim), "remarks": list(remarks)}
 
 
@@ -329,7 +341,8 @@ class Said(unittest.TestCase):
 
 class Section(unittest.TestCase):
     def section(self, rows, parsers):
-        return overview.section(overview.made(rows, parsers, {A, B}), parsers,
+        found = overview.made(rows, parsers, {A, B})
+        return overview.section(found, overview.tables(found, parsers),
                                 lambda name, key: f"Expansion: {key[1]}, by {name}")
 
     def test_a_note_of_what_is_said_stands_below_its_table(self):
@@ -340,7 +353,7 @@ class Section(unittest.TestCase):
         text = "\n".join(overview.section(
             [{"group": "G", "row": "a dump", "names": [], "probes": [], "note": "",
               "cells": {"A": say, "B": ran}}],
-            [{"name": "A"}, {"name": "B"}], lambda *_: "G"))
+            [overview.Table("page", [{"group": "G"}], ["A", "B"], [])], lambda *_: "G"))
         self.assertIn("- **A**, a dump: an example beside it.", text)
         self.assertNotIn("overruled", text)
         self.assertLess(text.index("| a dump ("), text.index("- **A**"))
@@ -390,19 +403,18 @@ class Section(unittest.TestCase):
 
     def test_a_row_tells_what_it_holds(self):
         names = [("tag", "ref"), ("call", "lc"), ("cases", "mw.title, all"), ("switch", "toc")]
-        found, = overview.section(overview.made(
+        found, = self.section(
             [row("the language", names, "lua", note="of made-up pages"), row("a dump")],
             [parser("P", {}, {"probe/lua-2": "same", "probe/lua-10": "other",
-                              "probe/other-1": "same"})], set()), [parser("P")], lambda *_: "G")
+                              "probe/other-1": "same"})])
         self.assertIn("- **the language**: `lc`; mw.title, all; `<ref>`; `toc`; probes `lua-2`, "
                       "`lua-10`. Of made-up pages.", found)
         self.assertNotIn("**a dump**", found)
         self.assertLess(found.index("What each row holds"), found.index("- **the language**"))
 
     def test_a_row_of_the_trees_names_its_elements(self):
-        found, = overview.section(overview.made([row("tree", [("element", "calls")])],
-                                                [parser("P", {("element", "calls"): "yes"})],
-                                                set()), [parser("P")], lambda *_: "G")
+        found, = self.section([row("tree", [("element", "calls")])],
+                              [parser("P", {("element", "calls"): "yes"})])
         self.assertIn("- **tree**: calls of templates, and where they stand.", found)
 
     def test_names_of_two_kinds_always_stand_in_one_order(self):
@@ -539,8 +551,8 @@ class Glance(unittest.TestCase):
             return f"![{word}](parser-features/{word}.svg)"
         heads = " | ".join("&nbsp;" * (9 - len(name)) + name + "&nbsp;" * (9 - len(name))
                            for name in ("P", "Other", "Third"))
-        glance = overview.glance(overview.made(rows, parsers, {A, B}), parsers)
-        self.assertEqual(overview.groups_table(glance), "\n".join([
+        first, _ = overview.tables(overview.made(rows, parsers, {A, B}), parsers)
+        self.assertEqual(overview.groups_table(first), "\n".join([
             f"|  | {heads} |", "| --- | --- | --- | --- |",
             f"| [Lua](#group-lua) | {picture('most')} | {picture('some')}&nbsp;? | "
             f"{picture('few')}&nbsp;\\*? |",
@@ -558,8 +570,74 @@ class Glance(unittest.TestCase):
         parsers = [parser("Classic", {C: "yes"}),
                    parser("P", {A: "no", B: "yes", ("tag", "d"): "no"}),
                    parser("Q", {A: "no", B: "partly", C: "partly", ("tag", "d"): "no"})]
-        found = overview.by_support(overview.made(rows, parsers, set()), {"Classic"})
+        found = overview.by_support(overview.made(rows, parsers, set()), parsers, {"Classic"})
         self.assertEqual([one["row"] for one in found], ["b", "c", "a", "d", "z"])
+        # Who is not for the table of a row says nothing of it.
+        reader = parser("R", {A: "yes"}, kinds=["text"])
+        found = overview.by_support(overview.made(rows, [*parsers, reader], set()),
+                                    [*parsers, reader], {"Classic"})
+        self.assertEqual([one["row"] for one in found], ["b", "c", "a", "d", "z"])
+
+
+class Tables(unittest.TestCase):
+    """The first tables: one for each kind of parsers."""
+    ROWS = [row("HTML", [A], group="Output", tables=("page", "text")),
+            row("a call", [B], group="Templates"),
+            row("a change", [C], group="Editing", tables=("text",))]
+
+    def tables(self, *parsers, judges=()):
+        return overview.tables(overview.made(self.ROWS, parsers, {A, B, C}), parsers, judges)
+
+    def test_a_group_and_a_parser_stand_where_they_belong(self):
+        page, text = self.tables(parser("P", {A: "yes"}), parser("R", {A: "yes"}, kinds=["text"]),
+                                 parser("Both", {A: "yes"}, kinds=["page", "text"]))
+        self.assertEqual([page.kind, text.kind], ["page", "text"])
+        self.assertEqual([[one["group"] for one in some.groups] for some in (page, text)],
+                         [["Output", "Templates"], ["Output", "Editing"]])
+        self.assertEqual({one["kind"] for one in text.groups}, {"text"})
+        self.assertEqual((page.parsers, text.parsers), (["P", "Both"], ["Both", "R"]))
+        self.assertEqual(list(page.groups[0]["cells"]), ["P", "Both"])
+
+    def test_the_order_is_by_support(self):
+        kinds = ["page", "text"]
+        parsers = [parser("Judge", kinds=kinds), parser("few", {A: "no", C: "yes"}, kinds=kinds),
+                   parser("all", {A: "yes", C: "yes"}, kinds=kinds), parser("none", kinds=kinds)]
+        page, text = self.tables(*parsers, judges={"Judge"})
+        # Those that make a page are given in the order of their official tests.
+        self.assertEqual(page.parsers, ["Judge", "few", "all", "none"])
+        self.assertEqual(text.parsers, ["Judge", "all", "few", "none"])
+
+    def test_the_tenth_parser_with_next_to_nothing_goes_below(self):
+        nine = [parser(f"P{at}", {A: "yes"}) for at in range(8)] + [parser("low", {A: "no", B: "no"})]
+        page, _ = self.tables(*nine)
+        self.assertEqual((len(page.parsers), page.below), (9, []))
+        for own in ("Other", "mediawiki4s"):
+            page, _ = self.tables(parser(own, {A: "no"}), *nine)
+            self.assertEqual(page.parsers, [f"P{at}" for at in range(8)])
+            self.assertEqual(page.below, sorted(["low", own], key=str.lower))
+            self.assertIn(own, page.groups[0]["cells"])
+
+    def test_who_has_some_of_a_group_keeps_its_column(self):
+        many = [parser(f"P{at}", {A: "yes"}) for at in range(9)]
+        page, _ = self.tables(*many, parser("Q", {A: "no", B: "partly"}))
+        self.assertEqual((len(page.parsers), page.below), (10, []))
+
+    def test_who_stands_below_is_told_with_what_it_is_for(self):
+        many = [parser(f"P{at}", {A: "yes"}) for at in range(9)]
+        made = self.tables(*many, parser("Q"))
+        text = "\n".join(overview.first_tables(made, [*many, parser("Q")]))
+        self.assertIn(f"- **[Q]({URL})**: what Q is for.", text)
+        self.assertLess(text.index("### Parsers that make a page"), text.index("**[Q]"))
+        self.assertLess(text.index("**[Q]"), text.index("### Parsers that read or change wikitext"))
+
+    def test_what_a_parser_is_for_needs_an_address(self):
+        overview.check_for(parser("P", kinds=["page", "text"]))
+        for text, more in (("`for` needs", {"for": {}}), ("`for` needs", {"for": None}),
+                           ("`for` needs", {"for": {"html": URL}}),
+                           ("address", {"for": {"page": ""}}),
+                           ("address", {"for": {"page": "README"}}), ("purpose", {"purpose": ""})):
+            with self.assertRaisesRegex(Refused, text):
+                overview.check_for({**parser("P"), **more})
 
 
 def share(passed, of, not_loaded=()):
@@ -644,8 +722,8 @@ class OfficialTests(unittest.TestCase):
 
     def test_a_long_name_may_stand_in_two_lines(self):
         parsers = [parser("wikitextprocessor", {A: "yes"}), parser("P", {A: "yes"})]
-        found, = overview.section(overview.made([row("a", [A])], parsers, {A}), parsers,
-                                  lambda *_: "G")
+        rows = overview.made([row("a", [A])], parsers, {A})
+        found, = overview.section(rows, overview.tables(rows, parsers), lambda *_: "G")
         self.assertIn("|  | wikitext&#8203;processor | P |", found)
 
     def test_the_libraries_stand_by_their_numbers_of_tests(self):

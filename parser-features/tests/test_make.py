@@ -407,26 +407,44 @@ class Documents(unittest.TestCase):
         page = made["parser-features.md"]
         self.assertLess(page.index("## At a glance"), page.index("## How it was measured"))
         self.assertLess(page.index("## All names"), page.index("| State | Names | Meaning |"))
-        order = list(json.loads(made["parser-features.json"])["official"])
-        heads = f"|  | Classic | Parsoid | {' | '.join(order)} |"
+        whole = json.loads(made["parser-features.json"])
+        order = {name: 0 for name in ("Classic", "Parsoid", *whole["official"])}
+        columns = {kind: one["parsers"] for kind, one in whole["tables"].items()}
+        self.assertEqual(columns["page"], [name for name in order if name in columns["page"]])
         glance = page.split("## At a glance")[1].split("## How it was measured")[0]
         told = json.loads(made["parser-features.json"])["overview"]
         groups = list(dict.fromkeys(one["group"] for one in told))
         first, *opened = glance.split("<details>")
         opened = [re.sub("&#8203;", "", one) for one in opened if one.count("<b>")]
-        self.assertEqual([one.count(heads) for one in opened], [1] * len(groups))
+        kinds = {group: [one["kind"] for one in whole["glance"] if one["group"] == group]
+                 for group in groups}
+        self.assertEqual({tuple(some) for some in kinds.values()},
+                         {("page",), ("text",), ("page", "text")})
+
+        def heads(names):
+            return f"|  | {' | '.join(names)} |"
+        self.assertEqual([one.count(heads(dict.fromkeys(
+            name for kind in kinds[group] for name in columns[kind])))
+            for group, one in zip(groups, opened)], [1] * len(groups))
         plain = re.sub("&nbsp;|&#8203;", "", first)
-        self.assertEqual(plain.count(heads), 1)
-        self.assertEqual(re.findall(r"^\| \[([^\]]+)\]\(#group-", first, re.MULTILINE), groups)
+        self.assertEqual([plain.count(heads(names)) for names in columns.values()], [1, 1])
+        self.assertEqual(re.findall(r"^\| \[([^\]]+)\]\(#group-", first, re.MULTILINE),
+                         [one["group"] for one in whole["glance"]])
+        # Who has no column is told by name below the table.
+        for kind, one in whole["tables"].items():
+            asked = {name for some in whole["glance"] if some["kind"] == kind
+                     for name in some["cells"]}
+            self.assertEqual({*one["parsers"], *one["below"]}, asked)
+            for name in one["below"]:
+                self.assertIn(f"- **[{name}](", first)
         self.assertEqual(groups, list(dict.fromkeys(row.group for row in make.overview.rows())))
         self.assertEqual(sorted(one["row"] for one in told),
                          sorted(row.name for row in make.overview.rows()))
         # The guide is short, and each cell is one word, as a picture that is there.
-        self.assertEqual(first.count("&#8203;"), 1)
-        guide = first[:first.index("|  |")].strip().splitlines()
+        guide = first[:first.index("###")].strip().splitlines()
         self.assertLessEqual(len(guide), 5)
         cells = re.findall(r"^\| \[.*", first, re.MULTILINE)
-        self.assertEqual(len(cells), len(groups))
+        self.assertEqual(len(cells), len(whole["glance"]))
         for line in cells:
             for cell in line.split(" | ")[1:]:
                 found = re.fullmatch(r"!\[([a-z ]+)\]\((parser-features/[a-z-]+\.svg)\)"
@@ -455,7 +473,8 @@ class Documents(unittest.TestCase):
                                   "says"}, set(one), one["name"])
             self.assertIn(f"- **[{one['name']} {one['version']}]({one['url']})**", page)
         self.assertEqual({tuple(one["cells"]) for one in told["overview"]}, {(
-            "Classic", "Parsoid", *(one["name"] for one in told["parsers"]))})
+            "Classic", "Parsoid", *(one["name"] for one in told["parsers"]),
+            "mwparserfromhell", "wikitextparser")})
         for line in page.splitlines():
             if line.startswith(("| Name | Wiki |", "| Area |", "| Pages of |", "| Probe |")):
                 places = [line.index(name) for name in order]
