@@ -991,7 +991,7 @@ What is not compared: the sort key that `DEFAULTSORT` sets and the title that `D
 | `mw.ext.ParserFunctions` | uk | 4 | yes | partly 2/4 | partly 2/4 | no, 4 failed | no, says so | no, says so |
 | `#invoke`: environment, errors, limits | uk | 36 | yes | partly 15/36, 1 slow | partly 9/36, 1 failed | partly 9/36, 9 failed, 2 slow | no, says so | no, says so |
 | data of modules (`mw.loadData`, `mw.loadJsonData`, `mw.clone`) | uk | 51 | yes | partly 16/51 | partly 9/51 | partly 14/51, 32 failed | no, says so | no, says so |
-| `mw.ustring` and bytes | uk | 23 | yes | partly 6/23, 4 slow | partly 1/23 | partly 3/23, 15 slow | no, says so | no, says so |
+| `mw.ustring` and bytes | uk | 23 | yes | partly 6/23, 2 slow | partly 1/23 | partly 3/23, 15 slow | no, says so | no, says so |
 | `mw.svg` | uk | 25 | yes | no | no | no, 25 failed | no, says so | no, says so |
 | `mw.site` | uk | 38 | yes | partly 11/38 | partly 13/38 | partly 9/38, 4 failed | no, says so | no, says so |
 | `mw.language` | uk | 190 | partly 186/190 | partly 117/190 | partly 73/190 | partly 36/190 | no, says so | no, says so |
