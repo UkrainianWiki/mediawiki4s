@@ -37,6 +37,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Li
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
+import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** A consumer's view of the published artifacts: public API only. */
 @main def smoke(): Unit =
@@ -234,6 +235,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
   val named = Expander(site, modules, Limits.Default, LuaModules().naming(AllLanguageNames))
     .expand(PageTitle("Example page"), "{{#language:de|fr}}", Instant.EPOCH)
   require(named.text == "allemand", s"wikitext-language-names: ${named.text}, ${named.problems}")
+
+  // mediawiki4s-wikitext-math: a formula written
+  val formula = Formula.mathMl("x^2")
+  require(formula.exists(_.contains("<msup>")), s"wikitext-math: $formula")
 
   // mediawiki4s-wikitext-html: a page made
   val files = FileRules(Map.empty, 250, FileRules.LargestDrawing, None)
