@@ -466,8 +466,8 @@ class Documents(unittest.TestCase):
         page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
         order = [one["name"] for one in told["parsers"] if "makes" not in one]
         self.assertEqual(sorted(order, key=str.lower), [
-            "Bliki", "mediawiki4s", "mwlib", "Sweble", "wikiparser-node", "wikitexthtml",
-            "wikitextprocessor", "XOWA"])
+            "Bliki", "mediawiki4s", "mwlib", "scatter-wikitext-expand", "Sweble",
+            "wikiparser-node", "wikitexthtml", "wikitextprocessor", "XOWA"])
         self.assertEqual({one["name"]: one["makes"] for one in told["parsers"] if "makes" in one},
                          {"rWikiText": ["html"], "wikitext2html": ["html"]})
 

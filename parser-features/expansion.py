@@ -49,9 +49,10 @@ def how_to_read(cases):
             "`nil`, `true` or `false`. When others are wrong, the cell is a \"no\", and says how "
             "many were right so;",
             "- **no**: none is right; **no, says so**: none is, and the parser itself tells that "
-            "it lacks the name. wikitextprocessor and wikiparser-node tell it by an error, "
-            "Bliki and Sweble by their lists of names, mediawiki4s by a `Problem`: one that is in "
-            "a list and does nothing is a \"no\". So a \"no\" of "
+            "it lacks the name. wikitextprocessor, wikiparser-node and wikitexthtml tell it by an "
+            "error, Bliki, Sweble and mwlib by their lists of names (mwlib by its log too), "
+            "scatter-wikitext-expand by its count of the calls that it left, mediawiki4s by a "
+            "`Problem`: one that is in a list and does nothing is a \"no\". So a \"no\" of "
             "[all names](#all-names) may be a \"no, says so\" here;",
             "- **failed**: the parser gave an error or ended; **slow**: no answer in 10 seconds, "
             "twice;",
@@ -73,9 +74,8 @@ def how_to_read(cases):
         "`DISPLAYTITLE` shows, since neither is in the text. What may look worse than it "
         "is: in a case that is no control, a template that is not there has to be written as "
         "MediaWiki's link. The wiki's system messages were given to each parser that has a place "
-        "for them: mediawiki4s, wikiparser-node and wikitextprocessor. Nobody was told the gender "
-        "of an "
-        "account.",
+        "for them: mediawiki4s, wikiparser-node, wikitextprocessor and scatter-wikitext-expand. "
+        "Nobody was told the gender of an account.",
     ]
 
 

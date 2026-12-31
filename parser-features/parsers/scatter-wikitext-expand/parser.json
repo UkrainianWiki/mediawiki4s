@@ -1,0 +1,77 @@
+{
+  "name": "scatter-wikitext-expand",
+  "version": "0.2.0",
+  "about": "of December 2026, from crates.io",
+  "url": "https://github.com/scatterbase/triplespace/tree/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand",
+  "for": {
+    "page": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L3-L8"
+  },
+  "purpose": "a Rust library, a part of Triplespace, that puts templates into a page; functions are to come",
+  "told": [
+    "the pages of the case, by its own `ExpandHost`, which finds a title by the wiki's names of namespaces, as the program that it is a part of does; a redirect is not followed there either",
+    "the wiki's own texts of some messages, by the same way"
+  ],
+  "notes": [
+    "Its README says that variables and functions are not there yet: it leaves a call of them as it is written. Such an answer is right only where MediaWiki leaves the call too.",
+    "It knows which names are functions by a list of its own, with the English names. It can read another list, but only to count what a text calls: the text is expanded by its own list. So a call by a Ukrainian name without `#` is taken for a template that is not there.",
+    "What it lacks was read by its own `census`, told of the wiki's names, from the calls that it left in its answer.",
+    "It writes no HTML; that is the work of another library of the same project, `scatter-wikitext`, which was not asked."
+  ],
+  "not_aim": [],
+  "says": [
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L38-L40",
+      "note": "it leaves that to a renderer"
+    },
+    {
+      "row": "text and headings",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L38-L40"
+    },
+    {
+      "row": "links",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L38-L40"
+    },
+    {
+      "row": "lists and tables",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L38-L40"
+    },
+    {
+      "row": "pictures and galleries",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L38-L40"
+    },
+    {
+      "row": "tree",
+      "answer": "partly",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/src/lib.rs#L98-L104",
+      "note": "only where the outermost calls stand (`call_spans`)"
+    },
+    {
+      "row": "plain text",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L15-L36"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L15-L36"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L6-L8",
+      "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/README.md?plain=1#L6-L8",
+      "note": "a program gives it the pages, from where it likes"
+    }
+  ]
+}
