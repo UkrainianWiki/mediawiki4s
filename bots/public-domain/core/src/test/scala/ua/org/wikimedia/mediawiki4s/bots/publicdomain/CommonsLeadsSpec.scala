@@ -136,3 +136,14 @@ class CommonsLeadsSpec extends AnyFlatSpec with Matchers:
       Vector(PageTitle(request("D")))
     )
   }
+
+  it should "read a name in the request's title too" in {
+    val titled = "Files of Example Sculptor"
+    val found = leads(
+      listed(Undelete)(),
+      listed(Fop)(4 -> request(titled)),
+      texts(request(titled) -> Some("The monument in the square."))
+    )
+
+    found shouldBe Leads(Vector(lead(titled, LeadKind.FreedomOfPanorama, 102)), Vector.empty)
+  }

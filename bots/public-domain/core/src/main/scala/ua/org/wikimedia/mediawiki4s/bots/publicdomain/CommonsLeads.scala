@@ -48,8 +48,9 @@ object CommonsLeads:
         person.occupations.exists(occupation => Occupations.Panorama.contains(occupation.item))
       )
     }
+    // The title too: a request often names the author only there ("Works of {name}").
     def namedIn(request: PageTitle) =
-      val folded = texts.get(request).map(NameMatch.fold)
+      val folded = texts.get(request).map(text => NameMatch.fold(request.value + " " + text))
       named.filter((_, names, _) => folded.exists(names.in))
     def lead(request: PageTitle, kind: LeadKind, found: Vector[(EntityId, ?, Boolean)]) =
       Lead(request, kind, found.map((item, _, _) => item))

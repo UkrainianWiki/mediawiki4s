@@ -47,4 +47,10 @@ object Occupations:
   /** The authors of works that Commons holds as pictures. */
   val Visual: Set[EntityId] = items(Photographer, Painter, GraphicArtist, Sculptor, Architect)
 
-  private def items(ids: String*): Set[EntityId] = ids.flatMap(EntityId.parse).toSet
+  /** Fails on an id that does not parse, so that a typo cannot turn a note off unseen. */
+  private def items(ids: String*): Set[EntityId] =
+    ids
+      .map(id =>
+        EntityId.parse(id).getOrElse(throw IllegalArgumentException(s"$id is not an entity id"))
+      )
+      .toSet
