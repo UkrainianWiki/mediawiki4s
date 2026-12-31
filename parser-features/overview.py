@@ -464,7 +464,7 @@ ROWS = [
         "many, for an English wiki too. \"Yes\" is all m, \"no\" is none, not even in part.",
         "- **not measured**: so many names and probes of the feature are not in m. MediaWiki or "
         "the "
-        "parser was not asked for them, or for too few cases, or all that was right what a "
+        "parser was not asked for them, or for too few cases, or all that was right is what a "
         "parser without the name may give too, as 0 or nothing. A \"yes\" does not speak for them.",
         "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
         "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its "
