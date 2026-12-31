@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Joins the names of wikitext, MediaWiki's answers and ours into docs/parser-features.{md,json}.
+"""Joins the names of wikitext, MediaWiki's answers and those of mediawiki4s into docs/parser-features.{md,json}.
 
 make.py           writes both documents
 make.py --check   says whether they are up to date, and fails if not
@@ -20,12 +20,15 @@ import expansion  # noqa: E402
 import official  # noqa: E402
 import overview  # noqa: E402
 import summary  # noqa: E402
+import trees  # noqa: E402
 import use  # noqa: E402
+import variants  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
-    OWN, Refused, cell, code, compared, is_lacked, is_left, lines, once, table)
+    OWN, Refused, cell, code, compared, is_lacked, is_left, lines, makes_pages, once,
+    table)
 from run import (  # noqa: E402
-    PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe, official_head)
+    PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe, official_head, trees_head)
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -311,7 +314,7 @@ def measured(about):
 
 
 def how_saved(others):
-    """Which pages of our modules' tests count, and what became of the others."""
+    """Which pages of mediawiki4s's tests count, and what became of the others."""
     pages, same, told = (sum(one[key] for one in others) for key in ("pages", "same", "told"))
     silent = sum(len(one["silent"]) for one in others)
     left = same + told + silent
@@ -645,6 +648,8 @@ def with_official(parsers):
              OWN: (OWN, official.first_line())}
     for path in OTHER_PARSERS.glob("*/parser.json"):
         about = json.loads(path.read_text(encoding="utf-8"))
+        if not makes_pages(about):
+            continue
         files[about["name"]] = f"{path.parent.name}-{about['version']}", official_head(path.parent)
     judge = official.judge_states()
     parts = [row.suite for row in overview.rows() if row.suite]
@@ -713,11 +718,18 @@ def documents():
               counts, projects, same_by_parsoid(rows))
     of_cases = {("cases", one["name"]) for one in overview.cases_of_groups()}
     asked_probes = lines(HERE / "cases" / "probes.jsonl")
+    of_trees = trees.cases().cases
+    with_trees = trees.parsers(OTHER_PARSERS, RESULTS, trees_head)
+    varied = variants.read(OTHER_PARSERS, RESULTS, asked_of_all, official.judge_states(),
+                           lambda folder, key: head(folder, sets, key), official_head)
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
-        asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS)
+        asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS,
+        {one.name: trees.states_of(one, of_trees) for one in with_trees})
     in_rows = overview.by_support(
-        overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases),
+        overview.made(overview.rows(), compared_parsers,
+                      columns.judged(rows, of_cases) | {
+                          (one["kind"], one["name"]) for one in trees.names()},
                       {row["name"].replace("`", "") for row in expanded}),
         {columns.CLASSIC, columns.PARSOID})
     glance = overview.glance(in_rows, compared_parsers)
@@ -727,6 +739,8 @@ def documents():
 
     def places(parser, key):
         """The heading of the table that has a name for a parser."""
+        if key[0] == trees.ELEMENT:
+            return trees.HEADING
         own = parser in (columns.CLASSIC, columns.PARSOID) or key not in group_of
         return own_group.get(key, group_of.get(key)) if own else group_of[key]
     told = {**about, "glance": glance, "overview": in_rows, "names": rows, "libraries": of_lua,
@@ -736,23 +750,26 @@ def documents():
                 for (kind, name), used in count["names"].items()]}
                 for wiki, count in counts.items()},
             "parsers": [{key: value for key, value in parser.items()
-                         if key not in ("cells", "suites", "parts", "files")} for parser in parsers],
+                         if key not in ("cells", "suites", "parts", "files", "variants")} for parser in parsers],
             "official": {parser["name"]: {
                 suite: share if isinstance(share, str) else share._asdict()
                 for suite, share in parser["suites"].items()} for parser in parsers},
-            "summary": summary.made(*summed), "expansion": expanded}
+            "summary": summary.made(*summed), "expansion": expanded,
+            "trees": trees.made(with_trees, of_trees), "variants": variants.as_json(varied)}
     return {
         "parser-features.md": page(rows, of_lua, by_language, about, others, notes, counts,
                                    [expansion.OPENING, *summary.section(*summed),
                                     *expansion.how_to_read(of_a_name),
-                                    *expansion.section(expanded, parsers)],
+                                    *expansion.section(expanded, parsers),
+                                    *trees.section(with_trees, of_trees)],
                                    [overview.groups_table(glance), *overview.ROWS,
                                     *overview.section(in_rows, compared_parsers, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(
                                         official.pinned().values(), overview.rows(),
                                         compared_parsers, official.table_of_reasons(),
-                                        official.not_run())],
+                                        official.not_run()),
+                                    *variants.section(varied, parsers, overview.SUITES)],
                                    overview.probes_section(asked_probes, compared_parsers)),
         "parser-features.json": one_a_line(told),
         **overview.pictures(),

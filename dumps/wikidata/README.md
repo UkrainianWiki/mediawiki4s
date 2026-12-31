@@ -46,7 +46,9 @@ The dump has over 100 GB, and you download it yourself. How, which languages to 
    merged items: the dump leaves them out. `DatabaseDumps` of `mediawiki4s-dumps` finds and downloads all three.
 
 3. **Memory and room.** With the usage of Ukrainian Wikipedia (2.7 million entities) and 5 million merged ones, seven threads were enough with `-Xmx4g`; the process
-   took 3.4 GB at most. That was a part of the dump, 24 GB of it; the whole was not measured. An open store holds its index: 72 MB for that part.
+   took 3.4 GB at most. The store of the whole dump has 10.3 GB, and an open one holds its index, 118 MB.
+4. **Time.** Nearly all of it goes into unpacking bzip2: some five hours with seven threads. Unpacked by another program into a pipe, from a copy packed with zstd, the
+   whole dump took 26 minutes ([the measurement](../../docs/research/2026-12-29-wikitext-wikidata.md)).
 
 ## Making a store
 

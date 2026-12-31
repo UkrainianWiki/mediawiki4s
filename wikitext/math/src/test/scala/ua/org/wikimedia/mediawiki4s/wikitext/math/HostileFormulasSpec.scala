@@ -13,8 +13,9 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
   private val Many = 100_000
   private val Longest = FormulaLimits.Default.length - "{\\displaystyle }".length
 
-  /** What a formula comes to, which must come within ten seconds. It takes one at most on a computer
-    * that does nothing else; the first tries take longer, since the JVM has not compiled the code yet.
+  /** What a formula comes to, which must come within ten seconds. It takes one at most on a
+    * computer that does nothing else; the first tries take longer, since the JVM has not compiled
+    * the code yet.
     */
   @tailrec private def within(tex: String, tries: Int = 3): Either[FormulaError, String] =
     val start = System.nanoTime

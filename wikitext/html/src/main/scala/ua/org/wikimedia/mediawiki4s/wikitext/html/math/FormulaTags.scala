@@ -129,7 +129,7 @@ private[html] object FormulaTags:
       case "native"  => Formula.Mode.Native
       // Chemistry has no source.
       case "source" => Formula.Mode.Native
-      case _         => ofWiki
+      case _        => ofWiki
 
   /** What a reader sees of `html` as text, for the name of a heading. */
   private def wordsOf(html: String): String =

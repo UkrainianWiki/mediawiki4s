@@ -6,18 +6,19 @@ import java.util.function.LongPredicate
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode, ItemId}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** What the rules are asked about: the category graph of a wiki and Wikidata's statements. Nothing
   * changes it, so several threads may read it at once.
   */
 final class Facts(val graph: CategoryGraph, val statements: Statements):
 
-  /** The category's name in a rule: its title with spaces. */
-  private[topics] def label(node: CategoryNode): String = Titles.spaced(graph.title(node))
+  /** The category's name in a rule: its name, with spaces. */
+  private[topics] def label(node: CategoryNode): String = graph.name(node).value
 
-  /** The category that `label` names. */
+  /** The category that `label` names; one with an underscore names none, as no title has one. */
   private[topics] def labelled(label: String): Option[CategoryNode] =
-    if label.contains('_') then None else graph.category(label.replace(' ', '_'))
+    if label.contains('_') then None else graph.category(CategoryName(label))
 
   private val articles: Array[Long] =
     val counts = new Array[Long](graph.categories)

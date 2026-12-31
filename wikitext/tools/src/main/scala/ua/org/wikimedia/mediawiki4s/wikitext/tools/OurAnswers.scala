@@ -57,14 +57,13 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
     answer
 
   /** Our answer to `line`, a probe of the short table: its page whole, as `text` or `html`, with
-    * the problems that we tell; of a `tree` its calls, and of an `edit` the text after the change
-    * of the first call of the template `call`. One that throws has `failed`.
+    * the problems that we tell, and of an `edit` the text after the change of the first call of the
+    * template `call`. One that throws has `failed`.
     */
   def ofProbe(line: ujson.Value): ujson.Obj =
     val answer = ujson.Obj("id" -> line("id"))
     try
       line("as").str match
-        case "tree" => answer("tree") = calls(document(line))
         case "edit" => answer("text") = edited(document(line), line)
         case as     =>
           val (given_, problems) = answered(PageCase.of(line), as, wiki.site)
@@ -75,14 +74,6 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
 
   private def document(line: ujson.Value): Document =
     Wikitext.parse(line("text").str, wiki.site.syntax)
-
-  private def calls(page: Document): ujson.Arr = ujson.Arr.from(
-    page.templates.map: call =>
-      ujson.Obj(
-        "name" -> call.name,
-        "values" -> ujson.Obj.from(call.values.map((name, value) => name -> ujson.Str(value)))
-      )
-  )
 
   private def edited(page: Document, line: ujson.Value): String =
     val name = line("call").str

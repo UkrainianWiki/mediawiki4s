@@ -133,13 +133,6 @@ class OurAnswersSpec extends AnyFlatSpec with Matchers:
       ujson.Str("день сонця; Вітаємо у місті Київ!; понеділок")
   }
 
-  it should "be the calls of a page with their values" in {
-    ours.ofProbe(probe("tree", "{{A|b|c= {{D}} }}"))("tree") shouldBe ujson.Arr(
-      ujson.Obj("name" -> "A", "values" -> ujson.Obj("1" -> "b", "c" -> "{{D}}")),
-      ujson.Obj("name" -> "D", "values" -> ujson.Obj())
-    )
-  }
-
   it should "be the text after a value was set, added or removed" in {
     def edited(change: (String, ujson.Value)) =
       ours.ofProbe(probe("edit", " {{A|b=1|c=2}} ", "call" -> "A", change))("text").str

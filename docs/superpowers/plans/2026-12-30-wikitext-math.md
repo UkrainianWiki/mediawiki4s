@@ -61,10 +61,10 @@
 **Interfaces:**
 - Produces: `wikitext-truth.sh formulas {in} {out}`: from `{"id","tex","attributes"}` to the same with `"html"` and `"categories"`; about 1,000 formulas a second, asked in one process
 
-- [ ] The command, with the extension of the image `mediawiki:1.47`, both modes
-- [ ] 300 formulas of our own over every rule of the grammar and each of the 52 functions, saved
-- [ ] The extension's `reference.json` (519 formulas) and `Mhchemv4mml.json` (116) read from the cache; those whose answer differs from the judge's are listed with the reason
-- [ ] Commit
+- [x] The command, with the extension of the image `mediawiki:1.47`, both modes
+- [x] 300 formulas of our own over every rule of the grammar and each of the 52 functions, saved
+- [x] The extension's `reference.json` (519 formulas) and `Mhchemv4mml.json` (116) read from the cache; those whose answer differs from the judge's are listed with the reason
+- [x] Commit
 
 ### Task 2: The module and the commands
 
@@ -75,8 +75,8 @@
 **Interfaces:**
 - Produces: `private[math] Commands.of(name: String): Option[Command]`; `Command` has the groups that the grammar asks for (`isLiteral`, `argumentsOf`, …) and `writing: Option[Writing]`, an enum of the 52 functions with their arguments
 
-- [ ] Specs: every one of the 973 entries is read; each function's name is one of `Writing`; an unknown key ends the build's test, so a new release cannot be taken in unseen
-- [ ] Write; the published lists (compatCheck, `smoke`, README's table) get the module; commit
+- [x] Specs: every one of the 973 entries is read; each function's name is one of `Writing`; an unknown key ends the build's test, so a new release cannot be taken in unseen
+- [x] Write; the published lists (compatCheck, `smoke`, README's table) get the module; commit
 
 ### Task 3: The reader
 
@@ -88,9 +88,9 @@
 - Consumes: `Commands.of`
 - Produces: `TexReader.read(tex: String, rules: TexRules): Either[FormulaError, Tex]`; `enum FormulaError { case Syntax; case UnknownFunction(name: String); case Other(details: String); case OverLimit(limit: String) }`
 
-- [ ] Specs from the judge: which formulas are accepted, and the error of each other one (the order in which the grammar tries its rules decides between "syntax error" and "unknown function")
-- [ ] The rules of `parser.pegjs` in its order and with its names in the comments, so that a change there can be found here; remembered positions where a rule is tried twice, so that no input costs more than its length times a constant
-- [ ] The second reading with the old commands; hostile formulas within a second; commit
+- [x] Specs from the judge: which formulas are accepted, and the error of each other one (the order in which the grammar tries its rules decides between "syntax error" and "unknown function")
+- [x] The rules of `parser.pegjs` in its order and with its names in the comments, so that a change there can be found here; remembered positions where a rule is tried twice, so that no input costs more than its length times a constant
+- [x] The second reading with the old commands; hostile formulas within a second; commit
 
 ### Task 4: MathML: letters, scripts, fractions, operators
 
@@ -101,17 +101,17 @@
 **Interfaces:**
 - Produces: `TexWriter.write(tex: Tex): MathMl`; `MathMl.html: String`
 
-- [ ] See the saved formulas of these rules fail
-- [ ] Letters, numbers, operators with their spacing and limits, `^` and `_` in every combination, primes, dots, fractions, roots, accents, named functions
-- [ ] Specs pass; commit
+- [x] See the saved formulas of these rules fail
+- [x] Letters, numbers, operators with their spacing and limits, `^` and `_` in every combination, primes, dots, fractions, roots, accents, named functions
+- [x] Specs pass; commit
 
 ### Task 5: MathML: the rest
 
 **Files:**
 - Create: `math/Matrices.scala`, `math/Fonts.scala` with `mathvariant.json`, `math/Boxes.scala`, `math/Lengths.scala`
 
-- [ ] Matrices and aligned lines with their columns and rules, stretching brackets, fonts, colours, boxes, arrows with text, phantoms and shifts, `\mathchoice`
-- [ ] All saved formulas and `reference.json` pass, but for those that Task 1 lists; what stays different is in `DECISIONS.md` with its number of cases; commit
+- [x] Matrices and aligned lines with their columns and rules, stretching brackets, fonts, colours, boxes, arrows with text, phantoms and shifts, `\mathchoice`
+- [x] All saved formulas and `reference.json` pass, but for those that Task 1 lists; what stays different is in `DECISIONS.md` with its number of cases; commit
 
 ### Task 6: In the page, and real formulas
 
@@ -123,10 +123,10 @@
 **Interfaces:**
 - Produces: `Formula.mathMl(tex: String, options: Formula.Options = Formula.Options()): Either[FormulaError, String]`; `Formula.Options(layout: Layout, id: Option[String], isChemistry: Boolean, mode: Mode)`; `HtmlRules.formulas: Formula.Mode`
 
-- [ ] Save pages for each line of the review focus; see them fail; write
-- [ ] `<chem>`, `<ce>` and `qid` are told as `NoTag("chem")`, `NoFormulaLinks` until tasks 7 to 9
-- [ ] All formulas of the Ukrainian and Crimean Tatar Wikipedias' articles from the dumps, and 5,000 of the German one, drawn before anything is run on them, each asked of the judge: the shares that are the same go into the note, with the kinds of what differs; fix what is ours. The German ones are looked at once, then fixed for good
-- [ ] 30 articles with formulas as whole pages; time and memory of the page with the most formulas
+- [x] Save pages for each line of the review focus; see them fail; write
+- [x] `<chem>`, `<ce>` and `qid` are told as `NoTag("chem")`, `NoFormulaLinks` until tasks 7 to 9
+- [x] All formulas of the Ukrainian and Crimean Tatar Wikipedias' articles from the dumps, and 5,000 of the German one, drawn before anything is run on them, each asked of the judge: the shares that are the same go into the note, with the kinds of what differs; fix what is ours. The German ones are looked at once, then fixed for good
+- [x] 30 articles with formulas as whole pages; time and memory of the page with the most formulas
 - [ ] All tests under `wikitext/`, scalafmt, scalafix, `compatCheck`, private strings; independent review; pull request
 
 ### Task 7: The tables of chemistry

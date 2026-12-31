@@ -374,6 +374,20 @@ class Section(unittest.TestCase):
                          "partly, 0 of 3 (1 in part, 1 not measured)")
         self.assertEqual(cell({A: "no"}, "other"), "no (2 not measured)")
 
+    def test_what_is_not_told_apart_stands_beside_the_count(self):
+        names = [("element", name) for name in ("calls", "links", "files")]
+        def cell(*states):
+            found, = overview.made([row("tree", names)], [
+                parser("P", dict(zip(names, states)))], set(names))
+            return found["cells"]["P"]
+        apart = "not told apart"
+        self.assertEqual(overview.words(cell("yes", "yes", apart)), "yes (1 not told apart)")
+        self.assertEqual(overview.words(cell("yes", "partly", apart)),
+                         "partly, 1 of 2 (1 in part, 1 not told apart)")
+        self.assertEqual(overview.words(cell("yes", apart, apart)), "yes (2 not told apart)")
+        self.assertEqual(overview.share_of(cell("yes", "yes", apart)), 1)
+        self.assertEqual(cell(apart, apart, apart)["state"], "unknown")
+
     def test_a_row_tells_what_it_holds(self):
         names = [("tag", "ref"), ("call", "lc"), ("cases", "mw.title, all"), ("switch", "toc")]
         found, = overview.section(overview.made(
@@ -384,6 +398,12 @@ class Section(unittest.TestCase):
                       "`lua-10`. Of made-up pages.", found)
         self.assertNotIn("**a dump**", found)
         self.assertLess(found.index("What each row holds"), found.index("- **the language**"))
+
+    def test_a_row_of_the_trees_names_its_elements(self):
+        found, = overview.section(overview.made([row("tree", [("element", "calls")])],
+                                                [parser("P", {("element", "calls"): "yes"})],
+                                                set()), [parser("P")], lambda *_: "G")
+        self.assertIn("- **tree**: calls of templates, and where they stand.", found)
 
     def test_names_of_two_kinds_always_stand_in_one_order(self):
         names = [(kind, name) for name in "abcdefgh" for kind in ("call", "tag")]
@@ -448,6 +468,24 @@ class Glance(unittest.TestCase):
     def word(self, *cells):
         found = overview.in_short(cells)
         return found["word"] + (" *" if found["said"] else "") + (" ?" if found["unknown"] else "")
+
+    def test_all_needs_a_run_where_others_were_run(self):
+        def words(cells, run):
+            return overview.in_short(cells, run)["word"]
+        says, aim = said("says yes"), {"state": "not its aim", "from": "not_aim"}
+        self.assertEqual(words([ran(2, 2), says], [True, True]), "most")
+        self.assertEqual(words([ran(2, 2), says], [True, False]), "all")
+        self.assertEqual(words([ran(2, 2), aim], [True, True]), "all")
+        self.assertEqual(words([ran(2, 2), {"state": "tests 100 %", "from": "tests", "tests": {
+            "passed": 9, "of": 9}}], [True, True]), "all")
+        self.assertEqual(words([ran(1, 2), says, UNKNOWN], [True] * 3), "some")
+
+    def test_the_word_of_a_column_goes_by_what_the_others_were_run_for(self):
+        found = overview.made([row("a", [A])], [
+            parser("P", {A: "yes"}),
+            parser("Q", says=[{"row": "a", "answer": "yes", "url": "https://a.org"}])], {A})
+        shown = overview.glance(found, [parser("P"), parser("Q")])[0]["cells"]
+        self.assertEqual((shown["P"]["word"], shown["Q"]["word"]), ("all", "most"))
 
     def test_the_share_of_a_row(self):
         aim = {"state": "not its aim", "from": "not_aim"}
