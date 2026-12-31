@@ -30,7 +30,7 @@ With stand-ins for these calls all tests passed on a Java 17 machine, 594 of `wi
 
 ## Known gaps
 
-- **Tables, lists and named fields** are to follow in Java. `Document.tables` has no counterpart yet, and neither have `TemplateCall.as`, `to` and `over` (here perhaps `call.to(Site.class)`); lists come to the Scala parser first. Until then the marks of tables and lists are `Node.Text`, and the calls and links in them are found as everywhere.
+- **Tables, lists and named fields** are to follow in Java. `Document.tables` and `Document.lists` have no counterpart yet, and neither have `TemplateCall.as`, `to` and `over` (here perhaps `call.to(Site.class)`). Until then the marks of tables and lists are `Node.Text`, and the calls and links in them are found as everywhere.
 - **`markupUsed`** is left out: it is for our own counts. Everything left out is in `src/test/resources/…/left-out.txt` with its reason.
 - **On the module path** only this jar works, with the others on the class path: the names of the jars with `_3` give no name of a module, and their manifests have none (`Automatic-Module-Name`). None is added for now (decided on 2026-12-31): such a name is a public promise.
 - **Expanding and rendering** are not here: a module of their own is planned.

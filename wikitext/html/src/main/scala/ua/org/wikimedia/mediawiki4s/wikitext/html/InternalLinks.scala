@@ -4,14 +4,9 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.wikitext.Quotes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
-  ExpansionSite,
-  Marks,
-  Protocols,
-  Quotes,
-  Titles
-}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, Marks, Protocols, Titles}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Pictures
 
 /** The links of the page `page` in double brackets (`Parser::handleInternalLinks2`). `setAside`
