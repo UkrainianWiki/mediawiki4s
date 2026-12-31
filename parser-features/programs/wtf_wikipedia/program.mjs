@@ -1,0 +1,66 @@
+// The probes of runs.py with wtf_wikipedia: see ../README.md. It has sections of paragraphs,
+// tables, lists and pictures, and in the text of each its links, bold words and templates.
+import {NotFound, read, serve} from './wiki.mjs';
+
+const nameOf = template => template.json('md').template;
+
+const value = asked => {
+	const call = read(asked).templates().find(template => nameOf(template) === asked.call);
+	if (!call) {
+		throw new NotFound('the parser found no such call');
+	}
+	return call.get(asked.name)?.wikitext() ?? null;
+};
+
+const element = (kind, name, children = []) => ({kind, name, children});
+
+/** What stands in the values of a call. */
+const inCall = call => Object.keys(call.json('md').data).map(key => call.get(key))
+	.filter(Boolean).flatMap(inBlock);
+
+const linksOf = one => one.links().filter(link => link.type() === 'internal')
+	.map(link => element('link', link.page()));
+
+/** What stands in a block of text. The parser gives a list of each kind, and no place of a link or
+ * a call in the text. */
+const inBlock = block => [
+	...block.bolds().map(() => element('bold', null)),
+	...block.templates().map(one => element('template', nameOf(one), inCall(one))),
+	...block.references().map(one => element('tag', 'ref', linksOf(one))),
+	...linksOf(block),
+];
+
+const PARTS = {
+	paragraph: part => part.sentences().flatMap(inBlock),
+	list: part => part.items().flatMap(inBlock),
+	table: part => [element('table', null, part.cells().flatMap(inBlock))],
+	template: part => [element('template', nameOf(part), inCall(part))],
+	image: () => [],
+};
+
+const tree = asked => read(asked).sections().flatMap(section => {
+	const kinds = section.order();
+	return [
+		...section.title() ? [element('heading', String(section.depth() + 2))] : [],
+		...section.parts().flatMap((part, at) => PARTS[kinds[at]](part)),
+	];
+});
+
+/** Its rows are of values by the names of columns, and the row of names stands apart. */
+const tables = asked => read(asked).tables().map(table => [
+	table.headers().map(cell => cell.text()), ...table.rows().map(row => Object.values(row))]);
+
+/** It tells neither the kind of a list nor how deep an item stands. */
+const lists = asked => read(asked).lists().flatMap(list =>
+	list.items().map(item => ['ul', 1, item.text()]));
+
+const ROWS = {read: ['value', value], tree: ['tree', tree],
+	tables: ['tables', tables], lists: ['lists', lists]};
+
+serve(() => {}, asked => {
+	if (!Object.hasOwn(ROWS, asked.row)) {
+		return {cannot: asked.row};
+	}
+	const [key, answer] = ROWS[asked.row];
+	return {[key]: answer(asked)};
+}, 'program');

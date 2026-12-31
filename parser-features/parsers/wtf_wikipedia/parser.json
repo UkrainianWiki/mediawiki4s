@@ -1,0 +1,137 @@
+{
+  "name": "wtf_wikipedia",
+  "version": "10.5.0-9fc6662",
+  "makes": [
+    "html"
+  ],
+  "about": "the newest commit, of December 2026, with its plugins for HTML and for other languages: the version 10.4.2 on npm is of May",
+  "url": "https://github.com/spencermountain/wtf_wikipedia",
+  "purpose": "a JavaScript library that gives the text, links, tables, lists and values of templates of a page as data",
+  "language": "TypeScript",
+  "changed": "2026-12-30",
+  "told": [
+    "the wiki's language and address",
+    "the wiki's names of files, categories and redirects, and its other wikis, added to those that the parser has built in",
+    "its authors' plugins for HTML and for templates of other languages"
+  ],
+  "notes": [
+    "It does not put in the text of a template from its page. For many templates of the English Wikipedia and some of others, and for functions such as `#if`, `#expr` and `#time`, it has code of its own that writes what a reader would see; a program can add its own by `wtf.extend`, and none was given. What it does not know leaves nothing in the text, though its values can be read.",
+    "A call whose name is that of an infobox, such as `Картка`, comes out as a table of its values.",
+    "It was run from its source: the built files that lie beside it at this commit are older, and their HTML fails at a table.",
+    "Its lists do not tell the kind of an item nor how deep it stands, so all items count as those of a plain list of one level; and it does not tell where in a text a link or a call stands."
+  ],
+  "says": [
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/API/01-document/Document.ts#L152-L154",
+      "note": "its `wikitext()` gives the text that it was given, and nothing sets a value of a call"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/API/01-document/Document.ts#L152-L154",
+      "note": "its `wikitext()` gives the text that it was given, and nothing sets a value of a call"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/API/01-document/Document.ts#L329-L339"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "partly",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/parser-functions.ts#L175-L276",
+      "note": "no `#ifexist`. Asked for the pages of the feature's 18 official tests, it showed 6 right"
+    },
+    {
+      "row": "text functions",
+      "answer": "partly",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/functions.ts#L630-L654",
+      "note": "`lc`, `uc`, `ucfirst`, `lcfirst`, `padleft` and `#titleparts`. Asked for the pages of the feature's 8 official tests, it showed 1 right"
+    },
+    {
+      "row": "dates",
+      "answer": "partly",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/parser-functions.ts#L269-L275",
+      "note": "`#time` with English names. Asked for the pages of the feature's 17 official tests, it showed 5 right"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/index.ts",
+      "note": "none of `PAGENAME`, `NAMESPACE`, `SITENAME` and `FULLURL` is among its templates and functions"
+    },
+    {
+      "row": "values in the text",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/parser-functions.ts#L175-L276",
+      "note": "not among the functions that it has"
+    },
+    {
+      "row": "footnotes",
+      "answer": "partly",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/plugins/html/src/01-doc.js#L55-L60",
+      "note": "a list of them behind the page, when a program asks for it, without numbers in the text"
+    },
+    {
+      "row": "formulas",
+      "answer": "partly",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/01-template-spans/math.ts#L12-L32",
+      "note": "a short one stays as text, any other only as data"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L8-L22",
+      "note": "the tag is left out with what stands in it"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L8-L22",
+      "note": "the tag is left out with what stands in it"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L8-L22",
+      "note": "the tag is left out with what stands in it"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L8-L22",
+      "note": "the tag is left out with what stands in it"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L30",
+      "note": "the tag is not known and stays in the page as text"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L30",
+      "note": "the tag is not known and stays in the page as text"
+    },
+    {
+      "row": "others",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/parse/02-section/02-html-syntax/index.ts#L8-L30",
+      "note": "tags are left out or stay as text, and `#tag`, `#lst` and `#coordinates` are not among its functions"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "yes",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/API/_fetch/index.ts#L1-L13"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/README.md?plain=1#L165-L167",
+      "note": "another package of its authors reads them"
+    }
+  ]
+}
