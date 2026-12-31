@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 import java.io.{IOException, RandomAccessFile}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
+import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
 
@@ -367,7 +368,11 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
       System.nanoTime < until
     do Thread.onSpinWait()
     go.countDown()
-    (one +: others).foreach(_.join(TimeUnit.SECONDS.toMillis(TimeoutSeconds)))
+    val threads = one +: others
+    val end = System.nanoTime + TimeUnit.SECONDS.toNanos(TimeoutSeconds)
+    threads.foreach(_.join(Duration.ofNanos((end - System.nanoTime).max(1))))
+    // One that waits for ever would keep the tests from their end
+    threads.foreach(_.interrupt())
     (reads.get, got.asScala.toVector)
 
   "An item" should "be read once when a hundred threads ask for it at once" in {

@@ -51,8 +51,8 @@
 - `TextParts.ofFile` gets a parameter for other packings, so that `dumpsCore` needs no new library: `packings: Vector[Packing]`, `Packing(start: Array[Byte], open: (InputStream, String, ReadThreads) => TextParts)`
 - Produces: `ZstdText.packing: Packing`
 
-- [ ] Specs: a dump in one frame, in many, and with a frame cut short gives what the same dump unpacked gives; `isWhole` is `false` for the cut one; bytes that do not unpack in the middle are `Damaged`
-- [ ] See them fail; write; the specs of bzip2 and of plain text still pass; commit
+- [x] Specs: a dump in one frame, in many, and with a frame cut short gives what the same dump unpacked gives; `isWhole` is `false` for the cut one; bytes that do not unpack in the middle are `Damaged`
+- [x] See them fail; write; the specs of bzip2 and of plain text still pass; commit
 
 ### Task 2: The dump packed in blocks
 
@@ -63,9 +63,9 @@
 **Interfaces:**
 - Produces: `BlockWriter(channel, blockSize, level = 9)`, fed with whole lines, packs on the threads and writes in order; `Blocks.read(block: Int): Array[Byte]` from any thread; `Blocks.starts: IArray[Long]`
 
-- [ ] Specs: for blocks of 64 KiB and 1 MiB the frames, unpacked one after another, are the text to the byte; each ends with a line; each has its checksum; a line of 3 MiB is a block alone
-- [ ] A test that runs `zstd -dc` where the program is there, else is cancelled
-- [ ] Write; commit
+- [x] Specs: for blocks of 64 KiB and 1 MiB the frames, unpacked one after another, are the text to the byte; each ends with a line; each has its checksum; a line of 3 MiB is a block alone
+- [x] A test that runs `zstd -dc` where the program is there, else is cancelled
+- [x] Write; commit
 
 ### Task 3: The index
 
@@ -77,9 +77,9 @@
 - Consumes: `EntityCode`, `NameHash`, `EntityNumbers`, `EntityPairs`, `LastNumbers`, `MergedEntities`
 - Produces: `DumpIndex.blockOf(code: Int): Option[Int]`, `.titles(site: String): Option[HashedCodes]`, `.labels: HashedCodes`, `.sites: Vector[String]`, `.mergedInto`, `.isMissing`; `HashedCodes.get(hash: Long): Iterator[Int]` over a mapped file
 
-- [ ] Specs: every made-up item, title and label is found; what is not there is told by the rules of the store, by the cases of `ItemStoreSpec` run against both
-- [ ] Damage: a file of the index cut, another version, another dump's index; a changed byte is found by `check()`
-- [ ] Write; the sites are taken from the lines as they come, without a list; commit
+- [x] Specs: every made-up item, title and label is found; what is not there is told by the rules of the store, by the cases of `ItemStoreSpec` run against both
+- [x] Damage: a file of the index cut, another version, another dump's index; a changed byte is found by `check()`
+- [x] Write; the sites are taken from the lines as they come, without a list; commit
 
 ### Task 4: `IndexedDump`
 
@@ -104,10 +104,10 @@ final class IndexedDump extends AutoCloseable:
   def check(): Unit
 ```
 
-- [ ] Specs: the answers are those of an `ItemStore` made from the same dump, for every question of `EntitySource`; a wiki that the dump does not name is an `IllegalArgumentException`
-- [ ] Items asked for together: those of one block unpack it once (counted), the blocks are read in the file's order
-- [ ] What is kept: an item asked for twice is read once; the bounds hold; two threads that ask for one item at once read it once, seen by a gate and not by a sleep
-- [ ] Interrupting `make` leaves no thread and no file; write; commit
+- [x] Specs: the answers are those of an `ItemStore` made from the same dump, for every question of `EntitySource`; a wiki that the dump does not name is an `IllegalArgumentException`
+- [x] Items asked for together: those of one block unpack it once (counted), the blocks are read in the file's order
+- [x] What is kept: an item asked for twice is read once; the bounds hold; two threads that ask for one item at once read it once, seen by a gate and not by a sleep
+- [x] Interrupting `make` leaves no thread and no file; write; commit
 
 ### Task 5: One source before another
 
@@ -118,14 +118,14 @@ final class IndexedDump extends AutoCloseable:
 **Interfaces:**
 - Produces: `EntitySource.orElse(other: EntitySource): EntitySource`
 
-- [ ] Specs: the second is asked only for what the first leaves out, in one question; `Missing` and `None` of the first are answers; a title is asked of the second where the first does not know
-- [ ] Write; the README of `dumps/wikidata` shows the store before the dump; commit
+- [x] Specs: the second is asked only for what the first leaves out, in one question; `Missing` and `None` of the first are answers; a title is asked of the second where the first does not know
+- [x] Write; the README of `dumps/wikidata` shows the store before the dump; commit
 
 ### Task 6: A part of the real dump, and the documents
 
-- [ ] By a script in the cache folder: the first 20 GB of text, packed in blocks of 256 KiB, 1 MiB and 4 MiB (8 GB free on the disk are enough for one at a time): size, time to make, time of an item cold and warm, on 1 and 6 threads; these are the README's table
-- [ ] The 200 Ukrainian articles and 2,000 random ones, the store before the part: the same HTML as by the store alone; the share of the items in the time, alone and as a batch. When it is over a tenth for a batch, names get a file of their own, by a task that is added here
-- [ ] README (what it is for, the choice of a block, the store or the dump), `DECISIONS.md`, `CLAUDE.md`, the coverage lists, the note `docs/research/2026-12-29-wikitext-wikidata.md`
+- [x] By a script in the cache folder: the first 20 GB of text, packed in blocks of 256 KiB, 1 MiB and 4 MiB (8 GB free on the disk are enough for one at a time): size, time to make, time of an item cold and warm, on 1 and 6 threads; these are the README's table
+- [x] The 200 Ukrainian articles and 2,000 random ones, the store before the part: the same HTML as by the store alone; the share of the items in the time, alone and as a batch. When it is over a tenth for a batch, names get a file of their own, by a task that is added here
+- [x] README (what it is for, the choice of a block, the store or the dump), `DECISIONS.md`, `CLAUDE.md`, the coverage lists, the note `docs/research/2026-12-29-wikitext-wikidata.md`
 - [ ] All tests of `dumps/` and `model`, `examples`, scalafmt, scalafix, `compatCheck`, private strings; independent review; pull request
 
 ### Task 7: The whole dump

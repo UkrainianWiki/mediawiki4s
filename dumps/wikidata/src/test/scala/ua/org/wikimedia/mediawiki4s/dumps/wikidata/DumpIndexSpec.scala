@@ -190,6 +190,19 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
       listed(root) shouldBe Set(Name, s"$Packed.index")
   }
 
+  it should "not be written over when it came while another was made" in {
+    for name <- Vector(Packed, s"$Packed.index") do
+      temporary: root =>
+        val other = root.resolve(name)
+        val from = write(root, text)
+        a[FileAlreadyExistsException] should be thrownBy make(
+          from,
+          told = told => if told == Progress.Indexing then Files.writeString(other, "mine"): Unit
+        )
+        listed(root) shouldBe Set(Name, name)
+        Files.readString(other) shouldBe "mine"
+  }
+
   it should "be NoFile when it is not there, and nothing be made" in {
     temporary: root =>
       a[DumpError.NoFile] should be thrownBy make(root.resolve(Name))

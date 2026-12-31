@@ -156,6 +156,43 @@ to unpack it. `zstd -dc` unpacked it into a pipe, which `ItemDump` reads as a du
   among the four above: the two with `#coordinates` and the one that is not linked to its item.
 - **2,000 random articles of the Crimean Tatar Wikipedia**: none lacks anything of Wikidata. The own item of 1,991 is known, 9 have none. The median page takes 18 ms, the slowest 1.2 s.
 
+**From a dump with an index, tried on a part of it, on 2026-12-31** ([the design](../superpowers/specs/2026-12-31-wikidata-dump-index-design.md)). The first 75 frames of the copy packed with zstd (1.57 GB, 20.1 GB
+of text, 1,521,530 entities) were packed anew by `IndexedDump` in blocks of three sizes, on 3 threads. The computer had two to three times as much other work as it has threads, and
+not always the same, so the time of a clock says little here. The time of the processor, which is that of the whole process, says more.
+
+| Blocks of | 256 KiB | 1 MiB | 4 MiB |
+| --- | ---: | ---: | ---: |
+| the packed part, GB | 2.01 | 1.75 | 1.63 |
+| the whole dump by that, GB | 125 | 109 | 101 |
+| processor's time to make it | 341 s | 362 s | 337 s |
+| time to make it, by the clock | 135 s | 278 s, 456 s | 160 s |
+| an item alone, not in memory: processor's time | 0.6 ms | 1.4 ms | 4.3 ms |
+| the same by the clock, median: from the disk, from the system's cache | 0.55, 0.31 ms | 1.5–2.2, 0.9–1.1 ms | 4.7, 4.2 ms |
+| 125 random items together: processor's time | 58 ms | 150 ms | 481 ms |
+| `warm` of 8,000 random items: processor's time | 0.96 ms an item | 1.5 ms | 2.6 ms |
+| the same by the clock, 1 thread, 6 threads | 6.6 s, 1.6 s | 23–27 s, 12–15 s | 44 s, 28 s |
+
+- **The whole dump takes some 9 hours of one core to pack**, by this part. The size of a block makes no difference to that.
+- **Six threads read four times as fast as one** with blocks of 256 KiB. With the others at most twice as fast, but then the computer had no more free cores: these are to be measured again on a quiet one.
+- The index of this part has 153 MB, 93 MB of it titles. The process that packed took 1.0 to 1.4 GB.
+
+**The same HTML**: 200 articles of the Ukrainian Wikipedia and 2,000 random ones of the Crimean Tatar one were rendered by the store alone, by the store before the part, and by the part before the store. All have the same HTML, the
+same problems and the same record of what they use.
+
+**What the items take of a page's time** was measured with a dump that answers all: the 4,961 entities that these pages ask for and the part lacks were put in among the others, one after every 150 lines, so that nearly each is in a block of
+its own, as in the whole dump. Blocks of 1 MiB, 3 threads that render, each question unpacked by one:
+
+| Share of the time of all pages | nothing kept | the usual memory | read beforehand by `warm` |
+| --- | ---: | ---: | ---: |
+| 20 Ukrainian articles, the first of a run | 28% | 17% | 2% |
+| 280 more | 48% | 5% | 3% |
+| 200 more | 42% | 5% | 3% |
+| 2,000 Crimean Tatar articles | 21% | 7% | 5% |
+
+- **So names need no file of their own**: for a batch of pages the items take under a tenth of the time. All 500 Ukrainian articles together, from an empty memory, take 7% for them.
+- `warm` read the 2,847 entities of these 500 articles in 8.3 s on one thread, which is 3% of the time that the articles take.
+- **With nothing kept, items take 28 to 48% of the Ukrainian articles' time**: the renderer asks for the names one after another, and each unpacks a block. So many pages should share one open dump, and a store before it helps: its names are read without unpacking a block.
+
 ## What follows
 
 - **Step 2 needs statements first of all.** Without the statements nearly the same articles change as without any item. Labels and links of items matter mostly through statements whose value is an item.
