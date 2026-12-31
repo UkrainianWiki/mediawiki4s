@@ -69,7 +69,7 @@ Why it is made so is in [its design](../../docs/superpowers/specs/2026-12-31-wik
   programs could not read the file without it.
 - **zstd-jni** has the native code of zstd for the usual systems in its jar (6.6 MB). The one library without native code that was compared cannot pack at level 9, and takes
   twice as long to unpack. A system that it has no code for cannot read a dump packed with zstd; bzip2 and stores go on without it.
-- **The index stays on the disk** and is read through the system's cache of files, where one of the whole dump would take 2 to 3 GB of memory. Only its head is in memory:
+- **The index stays on the disk** and is read through the system's cache of files, where one of the whole dump would take 1.9 GB of memory. Only its head is in memory:
   names of wikis and their places, and what is unsettled.
 - **All wikis' titles are in one file**, one wiki after another, sorted by their hashes, as the labels of properties are. A hash that is found is compared with the item itself.
 - **Opening takes the head and the other files of one index**, also when a new one takes the place of the old meanwhile: the head is compared again when all are open.
@@ -107,8 +107,8 @@ Why there is such a folder is in [its design](../../docs/superpowers/specs/2026-
   Wikidata writes it, a link that nobody misses would be lost, so the dump is `Damaged` and nothing is made.
 - **Only the links that items have.** Those on the page of a property would mix the numbers of properties with those of items.
 - **What is left out is counted** where the property takes items as values. Values that are properties, lexemes and the like are counted by themselves (`otherEntities`).
-- **Links are sorted in runs on the disk** and then joined, so memory does not grow with the dump: some 32 million wait in it at a time. Until the end the runs take about as much
-  room as the folder does.
+- **Links are sorted in runs on the disk** and then joined, so memory does not grow with the dump: some 32 million wait in it at a time. Until the end the runs are on the
+  disk beside the folder, packed less tightly.
 - **A file for each property**, the best links first and after them the others, in blocks of 65,536 that are packed with zstd and have its checksum; a file with the items of each
   wiki; and `links.bin` with the counts and the checksum of each. A property has a kind of its values there, so that others than items could follow. Opening looks at the length of
   each file; `check()` reads all.

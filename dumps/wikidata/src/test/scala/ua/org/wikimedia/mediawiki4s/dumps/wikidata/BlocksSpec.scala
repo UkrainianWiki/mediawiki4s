@@ -189,6 +189,9 @@ class BlocksSpec extends AnyFlatSpec with Matchers:
     // A short block before a line that is alone
     found((200, 100), (300000, 300000), (140000, 1000), (90, 50)) shouldBe 140000
     found((132000, 1000), (90, 50)) shouldBe 128 * KiB
+    // A short line between two that are alone
+    val alone = (300000, 300000)
+    found((262500, 1000), alone, (982, 982), alone, (262300, 1000), (90, 50)) shouldBe 256 * KiB
   }
 
   "The frames of a file, one of them damaged," should "fail, and not be read on to the end" in {

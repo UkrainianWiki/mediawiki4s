@@ -72,8 +72,8 @@ final class ItemNumbers: def contains(item: Int): Boolean; def size: Int
 
 ### Task 3: The whole dump, and the documents
 
-- [ ] By a script in the cache folder, on the newest dump there is as zstd: time, memory, size of each of the ten largest properties; how long P31 and P279 take to read
-- [ ] A script without our code on 100,000 real items at ten places: the same links and counts
+- [x] By a script in the cache folder, on the newest dump there is as zstd: time, memory, size of each of the ten largest properties; how long P31 and P279 take to read
+- [x] A script without our code on 100,000 real items at ten places: the same links and counts (90,610 items: some of the places had fewer than 10,000)
 - [ ] README and `DECISIONS.md` of `dumps/wikidata`, a section in `docs/research/2026-12-29-wikitext-wikidata.md`; all checks; independent review; pull request
 
 ### Task 4: The topics tool takes statements from the folder
