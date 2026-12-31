@@ -35,15 +35,20 @@ final case class ApiCases(wiki: Answers, pages: Vector[SavedCase], requests: Vec
 
 object ApiCase:
 
-  lazy val saved: ApiCases =
+  lazy val saved: ApiCases = read("answers")
+
+  /** Of a wiki that has formulas and no page. */
+  lazy val formulas: ApiCases = read("formulas")
+
+  private def read(name: String): ApiCases =
     val lines =
-      Using.resource(getClass.getResourceAsStream("/api/answers.jsonl")): in =>
+      Using.resource(getClass.getResourceAsStream(s"/api/$name.jsonl")): in =>
         Source.fromInputStream(in, UTF_8.name).getLines().toVector
-    val pages = ujson.read(lines(1))("saved").arr.toVector
+    val (pages, requests) = lines.tail.map(ujson.read(_)).partition(_.obj.contains("saved"))
     ApiCases(
       Answers.read(lines.iterator.take(1)),
-      pages.map(savedCase),
-      lines.drop(2).map(line => one(ujson.read(line)))
+      pages.flatMap(_("saved").arr).map(savedCase),
+      requests.map(one)
     )
 
   private def savedCase(json: ujson.Value): SavedCase = SavedCase(

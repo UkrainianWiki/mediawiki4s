@@ -23,3 +23,5 @@ final private[html] class MathTags(rules: PageRules, protocols: Vector[String])
       ReadTag(Vector(Part.Html(reader.read(tag))), Print.Source)
 
     def ask(): Unit = ()
+
+    override def scripts: Vector[String] = reader.scripts
