@@ -5,12 +5,13 @@ import java.time.{Instant, ZoneOffset}
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{FileForm, PageTitle}
 
 /** The parameters of `action=revisiondelete`, generated from the snapshot, in the order they were
-  * set. The required `type` and `ids` go to `apply`. The token is the session's.
+  * set. `type`, `ids` and `target` are one argument of `apply`, an `Items` case, since `type`
+  * decides what `ids` name. The token is the session's.
   * https://www.mediawiki.org/wiki/API:Revisiondelete
   */
 export generated.RevisionDeleteParams
@@ -19,8 +20,9 @@ export generated.RevisionDeleteParams
   *
   * Failures: `RevisionDeleteError`. An item the wiki refuses is a `RevDelItem` with `ok = false`.
   *
-  * [[revisions]], [[archived]] and [[logEntries]] name their items by the kind's own id; [[apply]]
-  * takes any kind (file versions, `tags` too) and names its items by the wiki's number.
+  * [[revisions]], [[archived]], [[oldFiles]], [[fileArchives]] and [[logEntries]] name their items
+  * by the kind's own id; [[apply]] takes any kind, as an `Items` case, and names its items by an
+  * [[ItemId]] of that kind.
   *
   * The typed forms send an empty `hide` or `show` not at all. The wiki refuses, as a whole, a
   * request that hides and shows nothing, and one that names a part in both (`badparams`, with the
@@ -29,9 +31,53 @@ export generated.RevisionDeleteParams
   */
 object RevisionDelete:
 
-  /** Any kind of item, as `params` set it; each item named by the number the wiki answers. */
-  def apply(params: RevisionDeleteParams): ApiCall[RevisionDeleteResult[Long]] =
-    typed(params)(identity)
+  /** Any kind of item, as `params` set it; each item named by an [[ItemId]] of the kind the
+    * request's `type` names.
+    */
+  def apply(params: RevisionDeleteParams): ApiCall[RevisionDeleteResult[ItemId]] =
+    val kind = params.toParams.collectFirst {
+      case (name, ParamValue.Single(value)) if name == TypeName => value
+    }
+    typed(params)(ItemId.read(kind, _))
+
+  /** An item of [[apply]], by its kind's own id. */
+  enum ItemId:
+
+    /** A revision (`type=revision`). */
+    case Revision(id: RevisionId)
+
+    /** A deleted revision, by the second it was saved (`type=archive`). */
+    case Archived(at: Instant)
+
+    /** An old version of a file (`type=oldimage`), by the second it was replaced, not the second it
+      * was uploaded: MediaWiki names it by its archive name, `{timestamp}!{name}`
+      * (`RevDelFileList.php`), whose timestamp is when the next version was uploaded.
+      */
+    case OldFile(replaced: Instant)
+
+    /** A deleted file's version (`type=filearchive`). */
+    case FileArchive(id: FileArchiveId)
+
+    /** A log entry (`type=logging`). */
+    case Log(id: LogId)
+
+  object ItemId:
+
+    /** The item `number` of the kind `kind` names (the request's `type`); throws
+      * `IllegalArgumentException` for another kind, which `Wiki` gives as a `DecodeError`.
+      */
+    private[modules] def read(kind: Option[String], number: Long): ItemId =
+      kind.flatMap(k => RevisionDeleteParams.Type.values.find(_.wire == k)) match
+        case Some(RevisionDeleteParams.Type.Revision)    => Revision(RevisionId(number))
+        case Some(RevisionDeleteParams.Type.Archive)     => Archived(instant(number))
+        case Some(RevisionDeleteParams.Type.Oldimage)    => OldFile(instant(number))
+        case Some(RevisionDeleteParams.Type.Filearchive) => FileArchive(FileArchiveId(number))
+        case Some(RevisionDeleteParams.Type.Logging)     => Log(LogId(number))
+        case None                                        =>
+          throw IllegalArgumentException(s"no item of the kind ${kind.getOrElse("(none)")}")
+
+  /** The name of `type`, which [[apply]] reads the kind of its items from. */
+  private val TypeName = BindingSupport.wireName(RevisionDeleteParams.meta, "type")
 
   /** The revisions `ids` (`type=revision`); `target` may be left out, the wiki finds the page from
     * the ids. Hides and shows the parts named, sets `suppress` and gives the log `reason`.
@@ -44,9 +90,9 @@ object RevisionDelete:
       suppress: RevisionDeleteParams.Suppress,
       reason: String
   ): ApiCall[RevisionDeleteResult[RevisionId]] =
-    val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Revision, ids.map(_.value.toString))
-    val targeted = target.fold(chosen)(t => chosen.target(t))
-    typed(change(targeted, hide, show, suppress, reason))(RevisionId(_))
+    def params =
+      RevisionDeleteParams(RevisionDeleteParams.Items.Revisions(ids.toVector, target))
+    typed(change(params, hide, show, suppress, reason))(RevisionId(_))
 
   /** The deleted revisions of `target` saved at `at` (`type=archive`). The wiki names a deleted
     * revision by its timestamp (`yyyyMMddHHmmss`, UTC, whole seconds), so every deleted revision of
@@ -62,11 +108,39 @@ object RevisionDelete:
       suppress: RevisionDeleteParams.Suppress,
       reason: String
   ): ApiCall[RevisionDeleteResult[Instant]] =
-    def params: RevisionDeleteParams =
-      val names = at.iterator.map(ParamsSupport.archiveTimestamp).toVector
-      val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Archive, names)
-      change(chosen.target(target), hide, show, suppress, reason)
-    typed(params)(number => Instant.from(ArchiveTimestamp.parse(number.toString)))
+    def params = RevisionDeleteParams(RevisionDeleteParams.Items.Archived(target, seconds(at)))
+    typed(change(params, hide, show, suppress, reason))(instant)
+
+  /** The old versions of `file` replaced at `replaced` (`type=oldimage`). MediaWiki names an old
+    * version of a file by the second it was replaced, the second the next version was uploaded, not
+    * its own upload (`RevDelFileList.php` reads it from the archive name, `{timestamp}!{name}`), so
+    * the versions replaced in one second are one item, and an item reads back as that second. An
+    * instant with a fraction of a second is refused as [[archived]] refuses it.
+    */
+  def oldFiles[A](
+      file: A,
+      replaced: Seq[Instant],
+      hide: Seq[RevisionDeleteParams.Hide],
+      show: Seq[RevisionDeleteParams.Show],
+      suppress: RevisionDeleteParams.Suppress,
+      reason: String
+  )(using form: FileForm[A]): ApiCall[RevisionDeleteResult[Instant]] =
+    def params =
+      RevisionDeleteParams(RevisionDeleteParams.Items.OldFiles(form.title(file), seconds(replaced)))
+    typed(change(params, hide, show, suppress, reason))(instant)
+
+  /** The versions `ids` of the deleted file `file` (`type=filearchive`). */
+  def fileArchives[A](
+      file: A,
+      ids: Seq[FileArchiveId],
+      hide: Seq[RevisionDeleteParams.Hide],
+      show: Seq[RevisionDeleteParams.Show],
+      suppress: RevisionDeleteParams.Suppress,
+      reason: String
+  )(using form: FileForm[A]): ApiCall[RevisionDeleteResult[FileArchiveId]] =
+    def params =
+      RevisionDeleteParams(RevisionDeleteParams.Items.FileArchive(form.title(file), ids.toVector))
+    typed(change(params, hide, show, suppress, reason))(FileArchiveId(_))
 
   /** The log entries `ids` (`type=logging`); no target is sent, the wiki needs none for log
     * entries. Hides and shows the parts named (`content` the action and target), sets `suppress`
@@ -79,12 +153,22 @@ object RevisionDelete:
       suppress: RevisionDeleteParams.Suppress,
       reason: String
   ): ApiCall[RevisionDeleteResult[LogId]] =
-    val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Logging, ids.map(_.value.toString))
-    typed(change(chosen, hide, show, suppress, reason))(LogId(_))
+    def params = RevisionDeleteParams(RevisionDeleteParams.Items.Logging(ids.toVector))
+    typed(change(params, hide, show, suppress, reason))(LogId(_))
 
-  /** A deleted revision's name in `type=archive`: its timestamp as MediaWiki writes it. */
+  /** A deleted revision's or an old file's name in `type=archive` or `oldimage`: its timestamp as
+    * MediaWiki writes it.
+    */
   private val ArchiveTimestamp =
     DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC)
+
+  private def instant(number: Long): Instant = Instant.from(ArchiveTimestamp.parse(number.toString))
+
+  /** The instants, each checked to be a whole second, so that a lazy sequence fails as the request
+    * is built, not as it is sent.
+    */
+  private def seconds(at: Seq[Instant]): Vector[Instant] =
+    at.iterator.tapEach(ParamsSupport.archiveTimestamp).toVector
 
   private def change(
       params: RevisionDeleteParams,

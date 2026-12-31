@@ -1361,7 +1361,7 @@
       "title"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -1411,9 +1411,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -1460,9 +1460,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -1560,7 +1560,7 @@
     {
      "allSetter": null,
      "allSpecifier": null,
-     "argumentPosition": 0,
+     "argumentPosition": 1,
      "default": null,
      "deprecated": false,
      "description": [
@@ -1729,7 +1729,39 @@
    ],
    "path": "changecontentmodel",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "title"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "pageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "CheckTokenParams",
@@ -2799,6 +2831,29 @@
      "recorded": true,
      "sum": null,
      "trigger": null
+    },
+    {
+     "check": "max",
+     "members": [
+      "fromtitle",
+      "fromid",
+      "fromrev"
+     ],
+     "recorded": false,
+     "sum": 0,
+     "trigger": null
+    },
+    {
+     "check": "max",
+     "members": [
+      "totitle",
+      "toid",
+      "torev",
+      "torelative"
+     ],
+     "recorded": false,
+     "sum": 1,
+     "trigger": null
     }
    ],
    "helpUrls": [
@@ -2825,7 +2880,8 @@
      ],
      "enum": null,
      "groups": [
-      2
+      2,
+      4
      ],
      "highLimit": null,
      "highMax": null,
@@ -2841,9 +2897,9 @@
      "multi": false,
      "name": "fromtitle",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "fromtitle",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -2868,7 +2924,8 @@
      ],
      "enum": null,
      "groups": [
-      2
+      2,
+      4
      ],
      "highLimit": null,
      "highMax": null,
@@ -2884,9 +2941,9 @@
      "multi": false,
      "name": "fromid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "fromid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -2911,7 +2968,8 @@
      ],
      "enum": null,
      "groups": [
-      2
+      2,
+      4
      ],
      "highLimit": null,
      "highMax": null,
@@ -2927,9 +2985,9 @@
      "multi": false,
      "name": "fromrev",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "fromrev",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -3426,7 +3484,8 @@
      ],
      "enum": null,
      "groups": [
-      3
+      3,
+      5
      ],
      "highLimit": null,
      "highMax": null,
@@ -3442,9 +3501,9 @@
      "multi": false,
      "name": "totitle",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "totitle",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -3469,7 +3528,8 @@
      ],
      "enum": null,
      "groups": [
-      3
+      3,
+      5
      ],
      "highLimit": null,
      "highMax": null,
@@ -3485,9 +3545,9 @@
      "multi": false,
      "name": "toid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "toid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -3512,7 +3572,8 @@
      ],
      "enum": null,
      "groups": [
-      3
+      3,
+      5
      ],
      "highLimit": null,
      "highMax": null,
@@ -3528,9 +3589,9 @@
      "multi": false,
      "name": "torev",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "torev",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -3597,7 +3658,8 @@
       ]
      },
      "groups": [
-      3
+      3,
+      5
      ],
      "highLimit": null,
      "highMax": null,
@@ -3613,9 +3675,9 @@
      "multi": false,
      "name": "torelative",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "torelative",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -5084,7 +5146,106 @@
    ],
    "path": "compare",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "fromtitle"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "fromid"
+        }
+       ]
+      },
+      {
+       "name": "Rev",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "fromrev"
+        }
+       ]
+      }
+     ],
+     "setter": "from",
+     "type": "Compare.Side"
+    },
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "totitle"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "toid"
+        }
+       ]
+      },
+      {
+       "name": "Rev",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "torev"
+        }
+       ]
+      },
+      {
+       "name": "Relative",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "to",
+         "kind": null,
+         "optional": false,
+         "wire": "torelative"
+        }
+       ]
+      }
+     ],
+     "setter": "to",
+     "type": "Compare.Side"
+    }
+   ]
   },
   {
    "className": "CreateAccountParams",
@@ -5798,7 +5959,7 @@
       "title"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -5848,9 +6009,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -5897,9 +6058,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -6284,7 +6445,39 @@
    ],
    "path": "delete",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "title"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "pageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "EditParams",
@@ -6352,7 +6545,7 @@
       "title"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     },
     {
@@ -6414,9 +6607,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -6463,9 +6656,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -7929,7 +8122,39 @@
    ],
    "path": "edit",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "title"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "pageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "EmailUserParams",
@@ -15707,7 +15932,7 @@
       "fromid"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     },
     {
@@ -15717,7 +15942,7 @@
       "toid"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 1,
      "trigger": null
     }
    ],
@@ -15767,9 +15992,9 @@
      "multi": false,
      "name": "from",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "from",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -15816,9 +16041,9 @@
      "multi": false,
      "name": "fromid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "fromid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -15865,9 +16090,9 @@
      "multi": false,
      "name": "to",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "to",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -15914,9 +16139,9 @@
      "multi": false,
      "name": "toid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "toid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -16095,7 +16320,70 @@
    ],
    "path": "mergehistory",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "from"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "fromid"
+        }
+       ]
+      }
+     ],
+     "setter": "from",
+     "type": "PageRef"
+    },
+    {
+     "argumentPosition": 1,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "to"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "toid"
+        }
+       ]
+      }
+     ],
+     "setter": "to",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "MoveParams",
@@ -16145,7 +16433,7 @@
       "fromid"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -16195,9 +16483,9 @@
      "multi": false,
      "name": "from",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "from",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -16244,9 +16532,9 @@
      "multi": false,
      "name": "fromid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "fromid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -16257,7 +16545,7 @@
     {
      "allSetter": null,
      "allSpecifier": null,
-     "argumentPosition": 0,
+     "argumentPosition": 1,
      "default": null,
      "deprecated": false,
      "description": [
@@ -16665,7 +16953,39 @@
    ],
    "path": "move",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "from"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "fromid"
+        }
+       ]
+      }
+     ],
+     "setter": "from",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "OpenSearchParams",
@@ -21218,7 +21538,7 @@
       "title"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -21262,9 +21582,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -21305,9 +21625,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -21318,7 +21638,7 @@
     {
      "allSetter": null,
      "allSpecifier": null,
-     "argumentPosition": 0,
+     "argumentPosition": 1,
      "default": null,
      "deprecated": false,
      "description": [
@@ -21734,7 +22054,39 @@
    ],
    "path": "protect",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "title"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "pageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "PurgeParams",
@@ -24453,6 +24805,15 @@
      "recorded": true,
      "sum": null,
      "trigger": "adruser"
+    },
+    {
+     "check": "max",
+     "members": [
+      "adrdiffto"
+     ],
+     "recorded": false,
+     "sum": 0,
+     "trigger": null
     }
    ],
    "helpUrls": [
@@ -25200,7 +25561,8 @@
      ],
      "enum": null,
      "groups": [
-      0
+      0,
+      2
      ],
      "highLimit": null,
      "highMax": null,
@@ -25216,9 +25578,9 @@
      "multi": false,
      "name": "diffto",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "diffto",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -26254,7 +26616,54 @@
    ],
    "path": "query+alldeletedrevisions",
    "prefix": "adr",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Revision",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": "RevisionId",
+         "optional": false,
+         "wire": "adrdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Prev",
+       "sends": [
+        {
+         "value": "prev",
+         "wire": "adrdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Next",
+       "sends": [
+        {
+         "value": "next",
+         "wire": "adrdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Cur",
+       "sends": [
+        {
+         "value": "cur",
+         "wire": "adrdiffto"
+        }
+       ]
+      }
+     ],
+     "setter": "diffto",
+     "type": "DiffTo"
+    }
+   ]
   },
   {
    "className": "AllFileUsagesParams",
@@ -30649,6 +31058,15 @@
      "recorded": true,
      "sum": null,
      "trigger": "arvslots"
+    },
+    {
+     "check": "max",
+     "members": [
+      "arvdiffto"
+     ],
+     "recorded": false,
+     "sum": 0,
+     "trigger": null
     }
    ],
    "helpUrls": [
@@ -31396,7 +31814,8 @@
      ],
      "enum": null,
      "groups": [
-      1
+      1,
+      2
      ],
      "highLimit": null,
      "highMax": null,
@@ -31412,9 +31831,9 @@
      "multi": false,
      "name": "diffto",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "diffto",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -32168,7 +32587,54 @@
    ],
    "path": "query+allrevisions",
    "prefix": "arv",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Revision",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": "RevisionId",
+         "optional": false,
+         "wire": "arvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Prev",
+       "sends": [
+        {
+         "value": "prev",
+         "wire": "arvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Next",
+       "sends": [
+        {
+         "value": "next",
+         "wire": "arvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Cur",
+       "sends": [
+        {
+         "value": "cur",
+         "wire": "arvdiffto"
+        }
+       ]
+      }
+     ],
+     "setter": "diffto",
+     "type": "DiffTo"
+    }
+   ]
   },
   {
    "className": "AllTransclusionsParams",
@@ -34551,7 +35017,7 @@
       "bltitle"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -34601,9 +35067,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -34650,9 +35116,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -34982,7 +35448,39 @@
    ],
    "path": "query+backlinks",
    "prefix": "bl",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "bltitle"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "blpageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "BlocksParams",
@@ -36329,7 +36827,7 @@
       "cmtitle"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -36385,9 +36883,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -36434,9 +36932,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -37339,7 +37837,39 @@
    ],
    "path": "query+categorymembers",
    "prefix": "cm",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "cmtitle"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "cmpageid"
+        }
+       ]
+      }
+     ],
+     "setter": "category",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "CodexIconsParams",
@@ -40746,6 +41276,15 @@
      "recorded": true,
      "sum": null,
      "trigger": "drvslots"
+    },
+    {
+     "check": "max",
+     "members": [
+      "drvdiffto"
+     ],
+     "recorded": false,
+     "sum": 0,
+     "trigger": null
     }
    ],
    "helpUrls": [
@@ -41493,7 +42032,8 @@
      ],
      "enum": null,
      "groups": [
-      1
+      1,
+      2
      ],
      "highLimit": null,
      "highMax": null,
@@ -41509,9 +42049,9 @@
      "multi": false,
      "name": "diffto",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "diffto",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -42224,7 +42764,54 @@
    ],
    "path": "query+deletedrevisions",
    "prefix": "drv",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Revision",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": "RevisionId",
+         "optional": false,
+         "wire": "drvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Prev",
+       "sends": [
+        {
+         "value": "prev",
+         "wire": "drvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Next",
+       "sends": [
+        {
+         "value": "next",
+         "wire": "drvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Cur",
+       "sends": [
+        {
+         "value": "cur",
+         "wire": "drvdiffto"
+        }
+       ]
+      }
+     ],
+     "setter": "diffto",
+     "type": "DiffTo"
+    }
+   ]
   },
   {
    "className": "DeletedRevsParams",
@@ -43569,7 +44156,7 @@
       "eititle"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -43613,9 +44200,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -43656,9 +44243,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -43923,7 +44510,39 @@
    ],
    "path": "query+embeddedin",
    "prefix": "ei",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "eititle"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "eipageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "ExtLinksParams",
@@ -47553,7 +48172,7 @@
       "iutitle"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -47597,9 +48216,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -47640,9 +48259,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -47960,7 +48579,39 @@
    ],
    "path": "query+imageusage",
    "prefix": "iu",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "iutitle"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "iupageid"
+        }
+       ]
+      }
+     ],
+     "setter": "file",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "InfoParams",
@@ -57196,6 +57847,15 @@
      "recorded": true,
      "sum": null,
      "trigger": "rvslots"
+    },
+    {
+     "check": "max",
+     "members": [
+      "rvdiffto"
+     ],
+     "recorded": false,
+     "sum": 0,
+     "trigger": null
     }
    ],
    "helpUrls": [
@@ -57956,7 +58616,8 @@
      ],
      "enum": null,
      "groups": [
-      3
+      3,
+      4
      ],
      "highLimit": null,
      "highMax": null,
@@ -57972,9 +58633,9 @@
      "multi": false,
      "name": "diffto",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "diffto",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -58868,7 +59529,54 @@
    ],
    "path": "query+revisions",
    "prefix": "rv",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": null,
+     "cases": [
+      {
+       "name": "Revision",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": "RevisionId",
+         "optional": false,
+         "wire": "rvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Prev",
+       "sends": [
+        {
+         "value": "prev",
+         "wire": "rvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Next",
+       "sends": [
+        {
+         "value": "next",
+         "wire": "rvdiffto"
+        }
+       ]
+      },
+      {
+       "name": "Cur",
+       "sends": [
+        {
+         "value": "cur",
+         "wire": "rvdiffto"
+        }
+       ]
+      }
+     ],
+     "setter": "diffto",
+     "type": "DiffTo"
+    }
+   ]
   },
   {
    "className": "SearchParams",
@@ -66445,7 +67153,19 @@
    ],
    "generator": false,
    "group": "action",
-   "groups": [],
+   "groups": [
+    {
+     "check": "only",
+     "members": [
+      "type",
+      "ids",
+      "target"
+     ],
+     "recorded": false,
+     "sum": 0,
+     "trigger": null
+    }
+   ],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Revisiondelete"
    ],
@@ -66456,7 +67176,7 @@
     {
      "allSetter": null,
      "allSpecifier": null,
-     "argumentPosition": 0,
+     "argumentPosition": null,
      "default": null,
      "deprecated": false,
      "description": [
@@ -66505,7 +67225,9 @@
        }
       ]
      },
-     "groups": [],
+     "groups": [
+      0
+     ],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -66520,9 +67242,9 @@
      "multi": false,
      "name": "type",
      "required": true,
-     "role": "argument",
+     "role": "member",
      "sensitive": false,
-     "setter": "type",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -66546,7 +67268,9 @@
       }
      ],
      "enum": null,
-     "groups": [],
+     "groups": [
+      0
+     ],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -66561,9 +67285,9 @@
      "multi": false,
      "name": "target",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "target",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -66574,7 +67298,7 @@
     {
      "allSetter": null,
      "allSpecifier": null,
-     "argumentPosition": 1,
+     "argumentPosition": null,
      "default": null,
      "deprecated": false,
      "description": [
@@ -66587,7 +67311,9 @@
       }
      ],
      "enum": null,
-     "groups": [],
+     "groups": [
+      0
+     ],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -66602,9 +67328,9 @@
      "multi": true,
      "name": "ids",
      "required": true,
-     "role": "argument",
+     "role": "member",
      "sensitive": false,
-     "setter": "ids",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -66942,7 +67668,123 @@
    ],
    "path": "revisiondelete",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Archived",
+       "sends": [
+        {
+         "value": "archive",
+         "wire": "type"
+        },
+        {
+         "encoding": null,
+         "field": "target",
+         "kind": null,
+         "optional": false,
+         "wire": "target"
+        },
+        {
+         "encoding": "yyyyMMddHHmmss",
+         "field": "ids",
+         "kind": "Instant",
+         "optional": false,
+         "wire": "ids"
+        }
+       ]
+      },
+      {
+       "name": "FileArchive",
+       "sends": [
+        {
+         "value": "filearchive",
+         "wire": "type"
+        },
+        {
+         "encoding": null,
+         "field": "target",
+         "kind": null,
+         "optional": false,
+         "wire": "target"
+        },
+        {
+         "encoding": null,
+         "field": "ids",
+         "kind": "FileArchiveId",
+         "optional": false,
+         "wire": "ids"
+        }
+       ]
+      },
+      {
+       "name": "Logging",
+       "sends": [
+        {
+         "value": "logging",
+         "wire": "type"
+        },
+        {
+         "encoding": null,
+         "field": "ids",
+         "kind": "LogId",
+         "optional": false,
+         "wire": "ids"
+        }
+       ]
+      },
+      {
+       "name": "OldFiles",
+       "sends": [
+        {
+         "value": "oldimage",
+         "wire": "type"
+        },
+        {
+         "encoding": null,
+         "field": "target",
+         "kind": null,
+         "optional": false,
+         "wire": "target"
+        },
+        {
+         "encoding": "yyyyMMddHHmmss",
+         "field": "ids",
+         "kind": "Instant",
+         "optional": false,
+         "wire": "ids"
+        }
+       ]
+      },
+      {
+       "name": "Revisions",
+       "sends": [
+        {
+         "value": "revision",
+         "wire": "type"
+        },
+        {
+         "encoding": null,
+         "field": "ids",
+         "kind": "RevisionId",
+         "optional": false,
+         "wire": "ids"
+        },
+        {
+         "encoding": null,
+         "field": "target",
+         "kind": null,
+         "optional": true,
+         "wire": "target"
+        }
+       ]
+      }
+     ],
+     "setter": "items",
+     "type": "RevisionDeleteParams.Items"
+    }
+   ]
   },
   {
    "className": "RollbackParams",
@@ -67017,7 +67859,7 @@
       "title"
      ],
      "recorded": true,
-     "sum": null,
+     "sum": 0,
      "trigger": null
     }
    ],
@@ -67067,9 +67909,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -67116,9 +67958,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -67175,7 +68017,7 @@
     {
      "allSetter": null,
      "allSpecifier": null,
-     "argumentPosition": 0,
+     "argumentPosition": 1,
      "default": null,
      "deprecated": false,
      "description": [
@@ -67427,7 +68269,39 @@
    ],
    "path": "rollback",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "title"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "pageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "RsdParams",
@@ -68439,7 +69313,18 @@
    ],
    "generator": false,
    "group": "action",
-   "groups": [],
+   "groups": [
+    {
+     "check": "only",
+     "members": [
+      "pageid",
+      "title"
+     ],
+     "recorded": true,
+     "sum": 0,
+     "trigger": null
+    }
+   ],
    "helpUrls": [
     "https://www.mediawiki.org/wiki/Special:MyLanguage/API:SetPageLanguage"
    ],
@@ -68469,7 +69354,9 @@
       }
      ],
      "enum": null,
-     "groups": [],
+     "groups": [
+      0
+     ],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -68484,9 +69371,9 @@
      "multi": false,
      "name": "title",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "title",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -68516,7 +69403,9 @@
       }
      ],
      "enum": null,
-     "groups": [],
+     "groups": [
+      0
+     ],
      "highLimit": null,
      "highMax": null,
      "idType": "PageId",
@@ -68531,9 +69420,9 @@
      "multi": false,
      "name": "pageid",
      "required": false,
-     "role": "setter",
+     "role": "member",
      "sensitive": false,
-     "setter": "pageid",
+     "setter": null,
      "submoduleParamPrefix": null,
      "submodules": false,
      "templateVars": [],
@@ -68544,7 +69433,7 @@
     {
      "allSetter": null,
      "allSpecifier": null,
-     "argumentPosition": 0,
+     "argumentPosition": 1,
      "default": null,
      "deprecated": false,
      "description": [
@@ -72023,7 +72912,39 @@
    ],
    "path": "setpagelanguage",
    "prefix": "",
-   "sums": []
+   "sums": [
+    {
+     "argumentPosition": 0,
+     "cases": [
+      {
+       "name": "Title",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "title",
+         "kind": null,
+         "optional": false,
+         "wire": "title"
+        }
+       ]
+      },
+      {
+       "name": "Id",
+       "sends": [
+        {
+         "encoding": null,
+         "field": "id",
+         "kind": null,
+         "optional": false,
+         "wire": "pageid"
+        }
+       ]
+      }
+     ],
+     "setter": "page",
+     "type": "PageRef"
+    }
+   ]
   },
   {
    "className": "TagParams",

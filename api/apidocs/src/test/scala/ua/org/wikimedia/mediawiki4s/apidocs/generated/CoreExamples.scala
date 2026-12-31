@@ -14,11 +14,13 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.id.RecentChangeId
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.modules.Compare
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.Category
 import ua.org.wikimedia.mediawiki4s.title.File
 import ua.org.wikimedia.mediawiki4s.title.FileName
 import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.PageRef
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.title.TitleText
 import ua.org.wikimedia.mediawiki4s.user.UserName
@@ -58,10 +60,10 @@ object CoreExamples:
       0,
       "action=changecontentmodel&title=Main Page&model=text&token=123ABC",
       () =>
-        ChangeContentModelParams(ChangeContentModelParams.Model.Text)
-          .title(PageTitle("Main Page"))
-          .token("123ABC")
-          .toRequest
+        ChangeContentModelParams(
+          PageRef.Title(PageTitle("Main Page")),
+          ChangeContentModelParams.Model.Text
+        ).token("123ABC").toRequest
     ),
     (
       "checktoken",
@@ -100,7 +102,11 @@ object CoreExamples:
       "compare",
       0,
       "action=compare&fromrev=1&torev=2",
-      () => CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)).toRequest
+      () =>
+        CompareParams()
+          .from(Compare.Side.Rev(RevisionId(1)))
+          .to(Compare.Side.Rev(RevisionId(2)))
+          .toRequest
     ),
     (
       "createaccount",
@@ -118,15 +124,14 @@ object CoreExamples:
       "delete",
       0,
       "action=delete&title=Main%20Page&token=123ABC",
-      () => DeleteParams().title(PageTitle("Main Page")).token("123ABC").toRequest
+      () => DeleteParams(PageRef.Title(PageTitle("Main Page"))).token("123ABC").toRequest
     ),
     (
       "delete",
       1,
       "action=delete&title=Main%20Page&token=123ABC&reason=Preparing%20for%20move",
       () =>
-        DeleteParams()
-          .title(PageTitle("Main Page"))
+        DeleteParams(PageRef.Title(PageTitle("Main Page")))
           .token("123ABC")
           .reason("Preparing for move")
           .toRequest
@@ -136,8 +141,7 @@ object CoreExamples:
       0,
       "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567&token=123ABC",
       () =>
-        EditParams()
-          .title(PageTitle("Test"))
+        EditParams(PageRef.Title(PageTitle("Test")))
           .summary("test summary")
           .text("article content")
           .baserevid(RevisionId(1234567))
@@ -149,8 +153,7 @@ object CoreExamples:
       1,
       "action=edit&title=Test&summary=NOTOC&minor=&prependtext=__NOTOC__%0A&basetimestamp=2007-08-24T12:34:54Z&token=123ABC",
       () =>
-        EditParams()
-          .title(PageTitle("Test"))
+        EditParams(PageRef.Title(PageTitle("Test")))
           .summary("NOTOC")
           .minor()
           .prependtext("__NOTOC__\u000a")
@@ -163,8 +166,7 @@ object CoreExamples:
       2,
       "action=edit&title=Test&undo=13585&undoafter=13579&basetimestamp=2007-08-24T12:34:54Z&token=123ABC",
       () =>
-        EditParams()
-          .title(PageTitle("Test"))
+        EditParams(PageRef.Title(PageTitle("Test")))
           .undo(RevisionId(13585))
           .undoafter(RevisionId(13579))
           .basetimestamp(Instant.parse("2007-08-24T12:34:54Z"))
@@ -278,8 +280,7 @@ object CoreExamples:
         ImageRotateParams.meta.request(
           ImageRotateParams(ImageRotateParams.Rotation.V180)
             .token("123ABC")
-            .toParams ++ CategoryMembersParams()
-            .title(Category("Flip"))
+            .toParams ++ CategoryMembersParams(PageRef.Title(Category("Flip")))
             .`type`(CategoryMembersParams.Type.File)
             .toGeneratorParams
         )
@@ -394,9 +395,7 @@ object CoreExamples:
       0,
       "action=mergehistory&from=Oldpage&to=Newpage&token=123ABC&reason=Reason",
       () =>
-        MergeHistoryParams()
-          .from(PageTitle("Oldpage"))
-          .to(PageTitle("Newpage"))
+        MergeHistoryParams(PageRef.Title(PageTitle("Oldpage")), PageRef.Title(PageTitle("Newpage")))
           .token("123ABC")
           .reason("Reason")
           .toRequest
@@ -406,9 +405,7 @@ object CoreExamples:
       1,
       "action=mergehistory&from=Oldpage&to=Newpage&token=123ABC&reason=Reason&timestamp=2015-12-31T04%3A37%3A41Z",
       () =>
-        MergeHistoryParams()
-          .from(PageTitle("Oldpage"))
-          .to(PageTitle("Newpage"))
+        MergeHistoryParams(PageRef.Title(PageTitle("Oldpage")), PageRef.Title(PageTitle("Newpage")))
           .token("123ABC")
           .reason("Reason")
           .timestamp("2015-12-31T04:37:41Z")
@@ -419,8 +416,7 @@ object CoreExamples:
       0,
       "action=move&from=Badtitle&to=Goodtitle&token=123ABC&reason=Misspelled%20title&movetalk=&noredirect=",
       () =>
-        MoveParams(PageTitle("Goodtitle"))
-          .from(PageTitle("Badtitle"))
+        MoveParams(PageRef.Title(PageTitle("Badtitle")), PageTitle("Goodtitle"))
           .token("123ABC")
           .reason("Misspelled title")
           .movetalk()
@@ -503,8 +499,7 @@ object CoreExamples:
       0,
       "action=protect&title=Main%20Page&token=123ABC&protections=edit=sysop|move=sysop&cascade=&expiry=20070901163000|never",
       () =>
-        ProtectParams(Seq("edit=sysop", "move=sysop"))
-          .title(PageTitle("Main Page"))
+        ProtectParams(PageRef.Title(PageTitle("Main Page")), Seq("edit=sysop", "move=sysop"))
           .token("123ABC")
           .cascade()
           .expiry("20070901163000", "never")
@@ -515,8 +510,7 @@ object CoreExamples:
       1,
       "action=protect&title=Main%20Page&token=123ABC&protections=edit=all|move=all&reason=Lifting%20restrictions",
       () =>
-        ProtectParams(Seq("edit=all", "move=all"))
-          .title(PageTitle("Main Page"))
+        ProtectParams(PageRef.Title(PageTitle("Main Page")), Seq("edit=all", "move=all"))
           .token("123ABC")
           .reason("Lifting restrictions")
           .toRequest
@@ -526,8 +520,7 @@ object CoreExamples:
       2,
       "action=protect&title=Main%20Page&token=123ABC&protections=&reason=Lifting%20restrictions",
       () =>
-        ProtectParams(Seq())
-          .title(PageTitle("Main Page"))
+        ProtectParams(PageRef.Title(PageTitle("Main Page")), Seq())
           .token("123ABC")
           .reason("Lifting restrictions")
           .toRequest
@@ -953,9 +946,9 @@ object CoreExamples:
       "action=query&list=backlinks&bltitle=Main%20Page",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Backlinks)
-            .toParams ++ BacklinksParams().title(PageTitle("Main Page")).toParams
+          QueryParams().list(QueryParams.List.Backlinks).toParams ++ BacklinksParams(
+            PageRef.Title(PageTitle("Main Page"))
+          ).toParams
         )
     ),
     (
@@ -964,9 +957,9 @@ object CoreExamples:
       "action=query&generator=backlinks&gbltitle=Main%20Page&prop=info",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .prop(QueryParams.Prop.Info)
-            .toParams ++ BacklinksParams().title(PageTitle("Main Page")).toGeneratorParams
+          QueryParams().prop(QueryParams.Prop.Info).toParams ++ BacklinksParams(
+            PageRef.Title(PageTitle("Main Page"))
+          ).toGeneratorParams
         )
     ),
     (
@@ -1024,9 +1017,9 @@ object CoreExamples:
       "action=query&list=categorymembers&cmtitle=Category:Physics",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Categorymembers)
-            .toParams ++ CategoryMembersParams().title(Category("Physics")).toParams
+          QueryParams().list(QueryParams.List.Categorymembers).toParams ++ CategoryMembersParams(
+            PageRef.Title(Category("Physics"))
+          ).toParams
         )
     ),
     (
@@ -1035,9 +1028,9 @@ object CoreExamples:
       "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .prop(QueryParams.Prop.Info)
-            .toParams ++ CategoryMembersParams().title(Category("Physics")).toGeneratorParams
+          QueryParams().prop(QueryParams.Prop.Info).toParams ++ CategoryMembersParams(
+            PageRef.Title(Category("Physics"))
+          ).toGeneratorParams
         )
     ),
     (
@@ -1165,9 +1158,9 @@ object CoreExamples:
       "action=query&list=embeddedin&eititle=Template:Stub",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Embeddedin)
-            .toParams ++ EmbeddedInParams().title(PageTitle("Template:Stub")).toParams
+          QueryParams().list(QueryParams.List.Embeddedin).toParams ++ EmbeddedInParams(
+            PageRef.Title(PageTitle("Template:Stub"))
+          ).toParams
         )
     ),
     (
@@ -1176,9 +1169,9 @@ object CoreExamples:
       "action=query&generator=embeddedin&geititle=Template:Stub&prop=info",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .prop(QueryParams.Prop.Info)
-            .toParams ++ EmbeddedInParams().title(PageTitle("Template:Stub")).toGeneratorParams
+          QueryParams().prop(QueryParams.Prop.Info).toParams ++ EmbeddedInParams(
+            PageRef.Title(PageTitle("Template:Stub"))
+          ).toGeneratorParams
         )
     ),
     (
@@ -1291,9 +1284,9 @@ object CoreExamples:
       "action=query&list=imageusage&iutitle=File:Albert%20Einstein%20Head.jpg",
       () =>
         QueryParams.meta.request(
-          QueryParams()
-            .list(QueryParams.List.Imageusage)
-            .toParams ++ ImageUsageParams().title(File("Albert Einstein Head.jpg")).toParams
+          QueryParams().list(QueryParams.List.Imageusage).toParams ++ ImageUsageParams(
+            PageRef.Title(File("Albert Einstein Head.jpg"))
+          ).toParams
         )
     ),
     (
@@ -1302,9 +1295,9 @@ object CoreExamples:
       "action=query&generator=imageusage&giutitle=File:Albert%20Einstein%20Head.jpg&prop=info",
       () =>
         QueryParams.meta.request(
-          QueryParams().prop(QueryParams.Prop.Info).toParams ++ ImageUsageParams()
-            .title(File("Albert Einstein Head.jpg"))
-            .toGeneratorParams
+          QueryParams().prop(QueryParams.Prop.Info).toParams ++ ImageUsageParams(
+            PageRef.Title(File("Albert Einstein Head.jpg"))
+          ).toGeneratorParams
         )
     ),
     (
@@ -2103,18 +2096,16 @@ object CoreExamples:
       0,
       "action=revisiondelete&target=Main%20Page&type=revision&ids=12345&hide=content&token=123ABC",
       () =>
-        RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("12345"))
-          .target(PageTitle("Main Page"))
-          .hide(RevisionDeleteParams.Hide.Content)
-          .token("123ABC")
-          .toRequest
+        RevisionDeleteParams(
+          RevisionDeleteParams.Items.Revisions(Seq(RevisionId(12345)), Some(PageTitle("Main Page")))
+        ).hide(RevisionDeleteParams.Hide.Content).token("123ABC").toRequest
     ),
     (
       "revisiondelete",
       1,
       "action=revisiondelete&type=logging&ids=67890&hide=content|comment|user&reason=BLP%20violation&token=123ABC",
       () =>
-        RevisionDeleteParams(RevisionDeleteParams.Type.Logging, Seq("67890"))
+        RevisionDeleteParams(RevisionDeleteParams.Items.Logging(Seq(LogId(67890))))
           .hide(
             RevisionDeleteParams.Hide.Content,
             RevisionDeleteParams.Hide.Comment,
@@ -2129,15 +2120,16 @@ object CoreExamples:
       0,
       "action=rollback&title=Main%20Page&user=Example&token=123ABC",
       () =>
-        RollbackParams(UserName("Example")).title(PageTitle("Main Page")).token("123ABC").toRequest
+        RollbackParams(PageRef.Title(PageTitle("Main Page")), UserName("Example"))
+          .token("123ABC")
+          .toRequest
     ),
     (
       "rollback",
       1,
       "action=rollback&title=Main%20Page&user=192.0.2.5&token=123ABC&summary=Reverting%20vandalism&markbot=1",
       () =>
-        RollbackParams(UserTarget.Ip("192.0.2.5"))
-          .title(PageTitle("Main Page"))
+        RollbackParams(PageRef.Title(PageTitle("Main Page")), UserTarget.Ip("192.0.2.5"))
           .token("123ABC")
           .summary("Reverting vandalism")
           .markbot()
@@ -2189,8 +2181,7 @@ object CoreExamples:
       0,
       "action=setpagelanguage&title=Main%20Page&lang=eu&token=123ABC",
       () =>
-        SetPageLanguageParams(SetPageLanguageParams.Lang.Eu)
-          .title(PageTitle("Main Page"))
+        SetPageLanguageParams(PageRef.Title(PageTitle("Main Page")), SetPageLanguageParams.Lang.Eu)
           .token("123ABC")
           .toRequest
     ),
@@ -2199,8 +2190,7 @@ object CoreExamples:
       1,
       "action=setpagelanguage&pageid=123&lang=default&token=123ABC",
       () =>
-        SetPageLanguageParams(SetPageLanguageParams.Lang.Default)
-          .pageid(PageId(123))
+        SetPageLanguageParams(PageRef.Id(PageId(123)), SetPageLanguageParams.Lang.Default)
           .token("123ABC")
           .toRequest
     ),

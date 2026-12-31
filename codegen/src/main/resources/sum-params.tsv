@@ -13,3 +13,29 @@
 # left-out: what = {check} {members,…}[<{trigger}]; reason required (setter is `-`)
 # A field that is empty is `-`. Lines are sorted whole, so a sum's cases come in the order of
 # their names.
+changecontentmodel	page	group	PageRef title,pageid	-
+compare	from	group	CompareSide fromtitle,fromid,fromrev max	`ApiComparePages` takes the first side set; sending two is a mistake
+compare	to	group	CompareSide totitle,toid,torev,torelative max	`ApiComparePages` takes the first side set; sending two is a mistake
+delete	page	group	PageRef title,pageid	-
+edit	page	group	PageRef title,pageid	-
+mergehistory	from	group	PageRef from,fromid	-
+mergehistory	to	group	PageRef to,toid	-
+move	from	group	PageRef from,fromid	-
+protect	page	group	PageRef title,pageid	-
+query+alldeletedrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+allrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+backlinks	page	group	PageRef title,pageid	-
+query+categorymembers	category	group	PageRef title,pageid	-
+query+deletedrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+embeddedin	page	group	PageRef title,pageid	-
+query+imageusage	file	group	PageRef title,pageid	-
+query+revisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+revisiondelete	items	case	Archived type=archive target ids:Instant/yyyyMMddHHmmss	-
+revisiondelete	items	case	FileArchive type=filearchive target ids:FileArchiveId	-
+revisiondelete	items	case	Logging type=logging ids:LogId	-
+revisiondelete	items	case	OldFiles type=oldimage target ids:Instant/yyyyMMddHHmmss	-
+revisiondelete	items	case	Revisions type=revision ids:RevisionId target?	-
+revisiondelete	items	group	own type,ids,target only	`type` decides what `ids` name
+rollback	page	group	PageRef title,pageid	-
+setpagelanguage	page	group	PageRef title,pageid	-
+setpagelanguage	page	php	only title,pageid ApiSetPageLanguage.php:66	requireOnlyOneParameter (ApiBase.php:1161); the stock wiki switches the module off ($wgPageLanguageUseDB), so the probe stops before

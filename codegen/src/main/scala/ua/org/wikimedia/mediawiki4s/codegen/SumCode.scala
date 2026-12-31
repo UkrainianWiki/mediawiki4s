@@ -43,9 +43,14 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
     Renderer.guarded(sum.module, s"the sum $name")(Naming.argument(name))
   private val pairs = name + "Pairs"
 
-  /** The type the setter or argument takes, as the class and `apply` write it. */
+  /** The type the setter or argument takes, as the class and `apply` write it: a compare side
+    * without one of `Compare.Side`'s cases (the `from` side, which has no relative revision) takes
+    * the union of those it has.
+    */
   val typeText: String = sum.sum match
-    case SumType.Own            => s"$cls.${sum.typeName}"
+    case SumType.Own => s"$cls.${sum.typeName}"
+    case SumType.Shared(SharedSum.CompareSide) if sum.cases.size < SumCode.CompareSideCases =>
+      sum.cases.map(c => s"${SumCode.written(SharedSum.CompareSide)}.${c.name}").mkString(" | ")
     case SumType.Shared(shared) => SumCode.sharedType(shared, sum.members)
 
   /** The shared sums nested in the cases of an own sum, each with the name of its function. */
@@ -346,6 +351,9 @@ private[codegen] object SumCode:
   def written(shared: SharedSum): String = shared match
     case SharedSum.CompareSide => "Compare.Side"
     case other                 => other.simpleName
+
+  /** The cases of `Compare.Side`: `Title`, `Id`, `Rev` and `Relative`. */
+  val CompareSideCases: Int = 4
 
   /** The qualified name the file imports for a shared sum. */
   def importOf(shared: SharedSum): String = shared match

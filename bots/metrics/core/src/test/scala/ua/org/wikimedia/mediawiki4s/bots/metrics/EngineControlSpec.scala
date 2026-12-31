@@ -28,7 +28,7 @@ import ua.org.wikimedia.mediawiki4s.cache.{AnswerCache, JsonAnswers}
 import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.dumps.history.*
 import ua.org.wikimedia.mediawiki4s.testkit.{Fixtures, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.title.{PageRef as _, *}
 
 /** Runs in which a person skips activities, puts them off or finishes early. */
 class EngineControlSpec extends AnyFlatSpec with Matchers with Eventually with InputFiles:

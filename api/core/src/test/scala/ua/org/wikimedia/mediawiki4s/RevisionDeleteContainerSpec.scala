@@ -6,7 +6,8 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.model.{BlockResult, DeleteResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDelete.ItemId
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Items, Suppress}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** `revisiondelete` against the disposable wiki, as the bot password that holds the oversight
@@ -19,14 +20,13 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val title = ContainerWiki.uniqueTitle("RevDel")
     Seq("line A", "line B", "line C").foreach(wiki.pages.save(title, _, "s"))
     val ids = wiki.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid)
-    val (first, second, current) = ids.sorted.map(_.toString) match
+    val (first, second, current) = ids.sortBy(_.value) match
       case Seq(first, second, current) => (first, second, current)
       case other                       => fail(s"not three revisions: $other")
 
     val hidden = wiki.call(
       RevisionDelete(
-        RevisionDeleteParams(Type.Revision, Seq(first, second))
-          .target(title)
+        RevisionDeleteParams(Items.Revisions(Seq(first, second), Some(title)))
           .hide(Hide.Content)
           .suppress(Suppress.Yes)
           .reason("Personal data")
@@ -36,14 +36,14 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
       case RevisionDeleteResult.Done(items) => items
       case other                            => fail(s"not done: $other")
     items should have size 2
-    items.map(_.id).toSet shouldBe Set(first.toLong, second.toLong)
+    items.map(_.id).toSet shouldBe Set(ItemId.Revision(first), ItemId.Revision(second))
     all(items.map(_.ok)) shouldBe true
     all(items.map(_.textHidden)) shouldBe true
 
     // The wiki reports no suppression per item: read it back as the operator.
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
     val operator = wiki.query
-      .revIds(Seq(RevisionId(first.toLong), RevisionId(second.toLong)))
+      .revIds(Seq(first, second))
       .prop(Revisions(fields))
       .pages
       .all
@@ -52,26 +52,26 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
         case other                               => fail(s"not a found page: $other")
       }
     operator.map(r => (r.revid, r.texthidden, r.suppressed)).toSet shouldBe
-      Set((RevisionId(first.toLong), true, true), (RevisionId(second.toLong), true, true))
+      Set((first, true, true), (second, true, true))
 
     val refused = wiki.call(
       RevisionDelete(
-        RevisionDeleteParams(Type.Revision, Seq(current)).target(title).hide(Hide.Content)
+        RevisionDeleteParams(Items.Revisions(Seq(current), Some(title))).hide(Hide.Content)
       )
     )
     val refusedItems = refused match
       case RevisionDeleteResult.Done(items) => items
       case other                            => fail(s"not done: $other")
     refusedItems.map(i => (i.id, i.ok, i.errors, i.textHidden)) shouldBe
-      Vector((current.toLong, false, Vector("revdelete-hide-current"), false))
+      Vector((ItemId.Revision(current), false, Vector("revdelete-hide-current"), false))
 
     val rows = ContainerWiki
       .wiki()
       .pager(Revisions.history(title, Revisions.ids ++ Revisions.texthidden))
       .all
-    rows.filter(_.revid.toString == first).map(_.texthidden) shouldBe Vector(true)
-    rows.filter(_.revid.toString == second).map(_.texthidden) shouldBe Vector(true)
-    rows.filter(_.revid.toString == current).map(_.texthidden) shouldBe Vector(false)
+    rows.filter(_.revid == first).map(_.texthidden) shouldBe Vector(true)
+    rows.filter(_.revid == second).map(_.texthidden) shouldBe Vector(true)
+    rows.filter(_.revid == current).map(_.texthidden) shouldBe Vector(false)
   }
 
   it should "hide a log entry's summary by its LogId, and refuse a change that hides nothing" taggedAs Container in {
@@ -122,7 +122,8 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val error = intercept[RevisionDeleteError.NotAllowed](
       wiki.call(
         RevisionDelete(
-          RevisionDeleteParams(Type.Revision, Seq("1")).target(title).hide(Hide.Content)
+          RevisionDeleteParams(Items.Revisions(Seq(RevisionId(1)), Some(title)))
+            .hide(Hide.Content)
         )
       )
     )

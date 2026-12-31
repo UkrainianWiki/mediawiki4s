@@ -81,7 +81,9 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
     )
     revisions should include("import ua.org.wikimedia.mediawiki4s.modules.{DiffTo, ")
     val compare = source(TestModules.Sums.compare)
-    compare should include("def from(value: Compare.Side): SamplecompareParams")
+    compare should include(
+      "def from(value: Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev): SamplecompareParams"
+    )
     compare should include("def to(value: Compare.Side): SamplecompareParams")
     compare should include(
       "case Compare.Side.Relative(to) => Vector(\"torelative\" -> ParamValue.Single(to.wire))"
@@ -206,4 +208,12 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
     failure(TestModules.Sums.delete, table) shouldBe
       "sampledelete: the companion member `Type` comes from the enum of parameter \"type\" and " +
       "from the sum type"
+  }
+
+  "A compare side" should "take the union of its cases when it has no relative member" in {
+    val compare = source(TestModules.Sums.compare)
+    val from = "Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev"
+    compare should include(s"def from(value: $from): SamplecompareParams")
+    compare should include(s"private def fromPairs(value: $from): Vector[(String, ParamValue)]")
+    compare should include("def to(value: Compare.Side): SamplecompareParams")
   }

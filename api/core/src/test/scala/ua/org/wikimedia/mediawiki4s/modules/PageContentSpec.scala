@@ -504,7 +504,12 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "read an answer the server writes as an empty array, rel alone with no neighbour" in {
     val r = run(
-      Compare(Compare.rel, CompareParams().fromrev(RevisionId(5001)).torev(RevisionId(5002))),
+      Compare(
+        Compare.rel,
+        CompareParams()
+          .from(Compare.Side.Rev(RevisionId(5001)))
+          .to(Compare.Side.Rev(RevisionId(5002)))
+      ),
       "action" -> "compare",
       "prop" -> "rel",
       "fromrev" -> "5001",
@@ -516,7 +521,12 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   it should "still refuse an answer that is an array with items" in {
     intercept[DecodeError](
       run(
-        Compare(Compare.rel, CompareParams().fromrev(RevisionId(5001)).torev(RevisionId(5002))),
+        Compare(
+          Compare.rel,
+          CompareParams()
+            .from(Compare.Side.Rev(RevisionId(5001)))
+            .to(Compare.Side.Rev(RevisionId(5002)))
+        ),
         "action" -> "compare",
         "prop" -> "rel",
         "fromrev" -> "5001",
@@ -538,7 +548,10 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       Compare.revisions(RevisionId(5001), RevisionId(5002), Compare.default).request
     Compare(
       Compare.diffsize,
-      CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)).prop(CompareParams.Prop.Diff)
+      CompareParams()
+        .from(Compare.Side.Rev(RevisionId(1)))
+        .to(Compare.Side.Rev(RevisionId(2)))
+        .prop(CompareParams.Prop.Diff)
     ).request.params shouldBe
       Vector("prop" -> Multi(Seq("diffsize")), "fromrev" -> Single("1"), "torev" -> Single("2"))
   }
@@ -587,7 +600,10 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     refused(
       Compare(
         Compare.diff,
-        CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)).slots("main")
+        CompareParams()
+          .from(Compare.Side.Rev(RevisionId(1)))
+          .to(Compare.Side.Rev(RevisionId(2)))
+          .slots("main")
       )
     ).getMessage should startWith("slots")
   }

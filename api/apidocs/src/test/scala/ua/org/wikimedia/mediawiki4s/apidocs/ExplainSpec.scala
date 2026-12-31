@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.ApiError
@@ -327,7 +327,7 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
 
   it should "leave the session's token to the session" in {
     Explain.check(
-      EditParams().title(PageTitle("Example")).text("Text").toRequest,
+      EditParams(PageRef.page(PageTitle("Example"))).text("Text").toRequest,
       docs
     ) shouldBe empty
     Explain.check(
@@ -548,6 +548,16 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
       }
     }
     refused shouldBe empty
+  }
+
+  it should "accept MediaWiki's revisiondelete examples, whose type, ids and target go together" in {
+    val examples = docs.modules.find(_.path == "revisiondelete").get.examples
+    examples should not be empty
+    examples.foreach { example =>
+      withClue(example.query)(
+        Explain.check(Query.request(example.query, docs).get, docs) shouldBe empty
+      )
+    }
   }
 
   it should "list in Invalid only examples it has" in {

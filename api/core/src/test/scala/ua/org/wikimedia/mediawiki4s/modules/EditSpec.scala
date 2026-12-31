@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 class EditSpec extends AnyFlatSpec with Matchers:
 
   private val t = Instant.parse("2026-01-01T00:00:00Z")
-  private val call = Edit(EditParams().title(PageTitle("Sandbox")).text("new"))
+  private val call = Edit(EditParams(PageRef.page(PageTitle("Sandbox"))).text("new"))
 
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"main"}]}""")
@@ -39,8 +39,7 @@ class EditSpec extends AnyFlatSpec with Matchers:
   }
 
   "EditParams" should "yield wire names in call order" in {
-    EditParams()
-      .title(PageTitle("Sandbox"))
+    EditParams(PageRef.page(PageTitle("Sandbox")))
       .text("new")
       .summary("s")
       .baserevid(RevisionId(10))
@@ -63,8 +62,7 @@ class EditSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "cover the remaining parameters, replace in place and omit a flag that is off" in {
-    EditParams()
-      .pageid(PageId(7))
+    EditParams(PageRef.Id(PageId(7)))
       .section("new")
       .sectiontitle("H")
       .appendtext("a")
@@ -151,7 +149,10 @@ class EditSpec extends AnyFlatSpec with Matchers:
       Step.write("action" -> "edit", "pageid" -> "7", "text" -> "new")(err("missingtitle"))
     )
     val e =
-      try intercept[EditError.Other](fx.wiki.call(Edit(EditParams().pageid(PageId(7)).text("new"))))
+      try
+        intercept[EditError.Other](
+          fx.wiki.call(Edit(EditParams(PageRef.Id(PageId(7))).text("new")))
+        )
       finally fx.backend.assertExhausted()
     e.error should matchPattern { case ApiError("missingtitle", _, _, _, _) => }
   }

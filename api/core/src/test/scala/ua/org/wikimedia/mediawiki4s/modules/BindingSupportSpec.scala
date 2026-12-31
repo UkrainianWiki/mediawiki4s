@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{File, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{File, Namespace, PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 import BindingSupport.{
@@ -429,7 +429,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
   }
 
   "singleValue" should "give the single value of a parameter, if set" in {
-    val params = DeleteParams().title(PageTitle("A")).deletetalk().toParams
+    val params = DeleteParams(PageRef.page(PageTitle("A"))).deletetalk().toParams
     BindingSupport.singleValue(params, "title") shouldBe Some("A")
     BindingSupport.singleValue(params, "deletetalk") shouldBe None
     BindingSupport.singleValue(params, "pageid") shouldBe None
