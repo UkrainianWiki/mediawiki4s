@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
 }
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns}
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
 
 /** An article of a topic's list.
   *
@@ -126,7 +127,7 @@ object TopicList:
     */
   final case class Row(
       pageId: PageId,
-      title: String,
+      title: PageTitle,
       item: Option[ItemId],
       part: Part,
       way: String,
@@ -135,7 +136,7 @@ object TopicList:
 
   val columns: Columns[Row] = Columns[Row](
     Column.long("page_id")(_.pageId.value),
-    Column.text("title")(_.title),
+    Column.text("title")(_.title.value),
     Column.optionalText("item")(_.item.map(_.text)),
     Column.text("part")(_.part.word),
     Column.text("way")(_.way),
@@ -221,7 +222,7 @@ object TopicList:
         both.iterator.map(ArticleNode(_)).toVector,
         summary(sure.length, open.length, both.length, leftOut),
         ArticleStatements.missing(
-          spaced(topic),
+          named(topic),
           statements,
           insideLines ++ outsideLines
         ),
@@ -296,7 +297,7 @@ object TopicList:
         ways.getOrElseUpdate(
           node, {
             val links = walk.way(node)
-            val titles = (topic +: links.map(graph.child(_))).map(spaced(_))
+            val titles = (topic +: links.map(graph.child(_))).map(named(_))
             Way(titles.mkString(WaySeparator), links.map(entry))
           }
         )
@@ -311,7 +312,7 @@ object TopicList:
             Option.when(isOutside(article))(text("outside", outsideLines(outside(article))))
         Row(
           graph.articleId(node),
-          Titles.spaced(graph.articleTitle(node)),
+          graph.articleTitle(node),
           graph.articleItem(node),
           part,
           found.fold("")(_.categories),
@@ -322,7 +323,7 @@ object TopicList:
         undecided.iterator.map(row(_, Part.Undecided)) ++
         contradictory.iterator.map(row(_, Part.Contradictory))
 
-    private def spaced(node: CategoryNode): String = Titles.spaced(graph.title(node))
+    private def named(node: CategoryNode): String = graph.name(node).value
 
     private def text(word: String, line: Statement): String =
       s"$word ${line.property.text} ${line.item.text}"
