@@ -22,6 +22,7 @@ import sttp.model.{Header, HeaderNames, StatusCode, Uri}
 import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.BotConfig

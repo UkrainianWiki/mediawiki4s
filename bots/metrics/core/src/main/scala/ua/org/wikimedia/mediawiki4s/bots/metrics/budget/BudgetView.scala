@@ -3,7 +3,16 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 import java.time.{LocalDate, YearMonth}
 import java.util.Locale
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{Finding, PublishedMoney}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.form.BudgetRows
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{
+  CategorySum,
+  OfLine,
+  Outlay,
+  Spending,
+  SpendingChecks
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.findings.Finding
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.PublishedMoney
 
 /** The sums of a line or of a whole fund, each `None` where it is not known. */
 final case class LineFigures(
