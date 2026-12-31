@@ -11,6 +11,11 @@ run.py {parser} --official {suite}    asks one suite alone, and writes no result
 run.py {parser} --trees all      asks it for the trees of texts (trees.py) and writes
                                  results/trees-{parser}.tsv
 run.py {parser} --trees {row}    asks the cases of one row alone, and writes no result
+run.py {parser} --judge saved    asks nobody: judges the saved answers of its last run anew, after
+                                 a change of what a probe's page has to have, of an expected answer
+                                 or of the rules, and writes the result
+run.py {parser} --ask new        asks only the cases that are new since its last run, or changed,
+                                 takes the saved answers of the others and writes the result
 run.py {parser} … --variant {key}     any of these but the trees with a setting of the parser
                                  changed, as `variants` of its parser.json has it; the results are
                                  {parser}-{version}+{key}.tsv
@@ -38,8 +43,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import official  # noqa: E402
 import trees  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, hashed, is_lacked, is_left, lines,
-    makes_pages, once)
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, expands, hashed, is_lacked, is_left,
+    lines, makes_pages, once)
 from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -496,6 +501,57 @@ def result(cases, answers, first):
         for case in cases for answer in [answers[case["id"]]])]
 
 
+# What a parser is asked with. The rest of a case is for the judging.
+ASKED = ("title", "text", "pages", "as", "language")
+
+
+def save_answers(path, first, some):
+    """Writes the lines of a run behind what made them: the wikis and the adapter, by the head of its
+    result."""
+    with open(path, "w", encoding="utf-8") as file:
+        for line in ({"head": first}, *some):
+            file.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+
+def answers_in(path, first):
+    """The lines of a run, which has to be of the wikis and the adapter as they are now."""
+    head, *some = lines(path)
+    if "head" not in head:
+        raise Refused(f"the answers in {path.name} do not tell what made them: ask the parser anew")
+    if head["head"] != first:
+        raise Refused(f"the answers in {path.name} are of another adapter or wiki: "
+                      "ask the parser anew")
+    return some
+
+
+def is_asked(case, saved):
+    """Whether the line `saved` of a run, or None, is an answer to the case as it is now."""
+    return saved is not None and all(saved.get(key) == case.get(key) for key in ASKED)
+
+
+def new_ones(cases, saved):
+    """The cases that the run with the lines `saved` was not asked as they are now."""
+    by_id = once(saved)
+    return [case for case in cases if not is_asked(case, by_id.get(case["id"]))]
+
+
+def saved_answers(cases, saved, old, first):
+    """The answers of a run by the ids of the `cases`, from its `saved` lines, to be judged anew.
+    `old` are the lines of its result. They have to be of the wikis and the adapter as they are now
+    (`first`), to the same questions, and of the very run that made the result."""
+    if old[0] != first:
+        raise Refused("the result is of another adapter or wiki: ask the parser again")
+    states = {id_: state for id_, _, state, _ in (line.split("\t") for line in old[2:])}
+    by_id = once(saved)
+    for case in cases:
+        one = by_id.get(case["id"])
+        if not is_asked(case, one):
+            raise Refused(f"the parser was not asked {case['id']} as it is now: ask it again")
+        if one["state"] != states.get(case["id"]):
+            raise Refused(f"the saved answers are of another run than the result ({case['id']})")
+    return {case["id"]: by_id[case["id"]]["answer"] for case in cases}
+
+
 def title_of(title, site):
     """The title of a page as the wiki has it: its namespace by its name, its first letter a
     capital."""
@@ -565,7 +621,7 @@ def probes():
         {"id": one["id"], "title": title_of(one["title"], sites[language]), "text": one["text"],
          "pages": one["pages"], "as": one["as"], "elements": one.get("elements", []),
          "expected": one["expanded" if one["as"] == "text" else "classic"], "control": False,
-         "language": language} for one in some]) for language, some in by_language.items()}
+         "page": one["classic"], "language": language} for one in some]) for language, some in by_language.items()}
 
 
 def case_sets():
@@ -579,6 +635,18 @@ def case_sets():
         **{prefix: saved(prefix, source, files, counting) for prefix, source, files in SAVED_SETS},
         **probes(),
     }
+
+
+def by_its_page(case):
+    """A probe as it is asked of a parser that gives no expanded text: its page has to show the words
+    of MediaWiki's, as Parsoid's is compared."""
+    return case if wanted(case) == "html" else \
+        {**case, "as": "html", "elements": [], "expected": case["page"]}
+
+
+def asked_of(about, cases):
+    """The cases that a parser is asked, by its parser.json."""
+    return cases if expands(about) else [by_its_page(case) for case in cases if is_probe(case)]
 
 
 def our_answers():
@@ -727,8 +795,12 @@ def report(sets, answers):
 def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
     if len(arguments) % 2 == 0 or not asked.keys() <= {
-            "--cases", "--only", "--official", "--trees", "--variant"} or \
-            {"--trees", "--variant"} <= asked.keys():
+            "--cases", "--only", "--official", "--trees", "--variant", "--judge", "--ask"} or \
+            {"--trees", "--variant"} <= asked.keys() or \
+            "--judge" in asked and (asked["--judge"] != "saved"
+                                    or not asked.keys() <= {"--judge", "--variant"}) or \
+            "--ask" in asked and (asked["--ask"] != "new"
+                                  or not asked.keys() <= {"--ask", "--variant"}):
         print(__doc__, file=sys.stderr)
         return 2
     folder = PARSERS / arguments[0]
@@ -740,6 +812,10 @@ def main(arguments):
         variant = variant_of(about, asked.get("--variant"))
     except Refused as refused:
         print(f"run.py: {refused}", file=sys.stderr)
+        return 2
+    if "--official" in asked and not expands(about):
+        print(f"run.py: {folder.name} gives no expanded text, which these tests compare",
+              file=sys.stderr)
         return 2
     version, called = about["version"], version_of(about, variant)
     for part in ("logs", "answers"):
@@ -756,6 +832,8 @@ def main(arguments):
         return 0
     sets = case_sets()
     first = head(folder, sets, asked.get("--variant"))
+    sets = {name: some._replace(cases=asked_of(about, some.cases)) for name, some in sets.items()}
+    sets = {name: some for name, some in sets.items() if some.cases}
     if "--cases" in asked:
         sets = {asked["--cases"]: sets[asked["--cases"]]}
     if "--only" in asked:
@@ -763,31 +841,42 @@ def main(arguments):
                     cases=[one for one in some.cases if one["id"] == asked["--only"]])
                 for name, some in sets.items()}
         sets = {name: some for name, some in sets.items() if some.cases}
+    cases = [case for some in sets.values() for case in some.cases]
     answers = {}
     try:
-        with open(cache() / "logs" / f"{folder.name}-{called}.log", "wb") as log:
-            start = container(built(folder, version, log), log, variant)
-            for some in sets.values():
-                site = {"site": some.site, "entities": some.entities}
-                found = answers_of(start, site, some.cases, LIMITS, version)
-                answers.update({id_: at_our_address(answer, some.site, about.get("host"))
-                                for id_, answer in found.items()})
+        if "--judge" in asked or "--ask" in asked:
+            saved = answers_in(cache() / "answers" / f"{folder.name}-{called}.jsonl", first)
+            new = {case["id"] for case in new_ones(cases, saved)} if "--ask" in asked else set()
+            answers = saved_answers(
+                [case for case in cases if case["id"] not in new], saved,
+                (RESULTS / f"{folder.name}-{called}.tsv").read_text(encoding="utf-8").splitlines(),
+                first)
+        else:
+            new = {case["id"] for case in cases}
+        if new:
+            with open(cache() / "logs" / f"{folder.name}-{called}.log", "wb") as log:
+                start = container(built(folder, version, log), log, variant)
+                for some in sets.values():
+                    site = {"site": some.site, "entities": some.entities}
+                    found = answers_of(start, site, [case for case in some.cases
+                                                     if case["id"] in new], LIMITS, version)
+                    answers.update({id_: at_our_address(answer, some.site, about.get("host"))
+                                    for id_, answer in found.items()})
+    except Refused as refused:
+        print(f"run.py: {refused}", file=sys.stderr)
+        return 2
     except Broken as broken:
         print(f"run.py: {folder.name} is not measured: {broken}", file=sys.stderr)
         return 1
-    cases = [case for some in sets.values() for case in some.cases]
     if "--only" in asked:
         for case in cases:
             print(json.dumps({**case, "answer": answers[case["id"]]}, ensure_ascii=False, indent=1))
         return 0
     report(sets, answers)
     part = f".{asked['--cases']}" if "--cases" in asked else ""
-    with open(cache() / "answers" / f"{folder.name}-{called}{part}.jsonl", "w",
-              encoding="utf-8") as file:
-        for case in cases:
-            answer = answers[case["id"]]
-            file.write(json.dumps({"state": state_of(case, answer), **case, "answer": answer},
-                                  ensure_ascii=False) + "\n")
+    save_answers(cache() / "answers" / f"{folder.name}-{called}{part}.jsonl", first, [
+        {"state": state_of(case, answer), **case, "answer": answer}
+        for case in cases for answer in [answers[case["id"]]]])
     if not part:
         RESULTS.mkdir(exist_ok=True)
         (RESULTS / f"{folder.name}-{called}.tsv").write_text(

@@ -463,6 +463,49 @@ class Results(unittest.TestCase):
         self.assertEqual(line.split("\t")[2:], ["cannot", ""])
         self.assertNotEqual(run.digest(one), run.digest({**one, "elements": []}))
 
+    def test_saved_answers_are_judged_anew(self):
+        asked = {"id": "probe/a-1", "title": "Zz", "text": "a", "pages": {}, "as": "html",
+                 "elements": ["p b"], "expected": "<p><b>a</b></p>", "control": False}
+        answer = {"id": "probe/a-1", "html": "<b>a</b>"}
+        saved = [{"state": "other", **asked, "answer": answer}]
+        old = run.result([asked], {"probe/a-1": answer}, self.HEAD)
+        now = {**asked, "elements": ["b"]}
+        found = run.saved_answers([now], saved, old, self.HEAD)
+        self.assertEqual(run.result([now], found, self.HEAD)[2].split("\t")[2], "same")
+        for text, cases, lines, first in (
+                ("another adapter or wiki", [now], saved, "# wiki 1, adapter 2"),
+                ("was not asked probe/a-1", [{**now, "text": "b"}], saved, self.HEAD),
+                ("was not asked probe/a-2", [now, {**now, "id": "probe/a-2"}], saved, self.HEAD),
+                ("of another run", [now], [{**saved[0], "state": "same"}], self.HEAD)):
+            with self.assertRaisesRegex(run.Refused, text):
+                run.saved_answers(cases, lines, old, first)
+
+    def test_saved_answers_tell_what_made_them(self):
+        some = [{"id": "a-1", "text": "а"}]
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "a.jsonl"
+            run.save_answers(path, self.HEAD, some)
+            self.assertEqual(run.answers_in(path, self.HEAD), some)
+            with self.assertRaisesRegex(run.Refused, "another adapter or wiki"):
+                run.answers_in(path, "# wiki 1, adapter 2")
+            path.write_text('{"id": "a-1"}\n', encoding="utf-8")
+            with self.assertRaisesRegex(run.Refused, "do not tell"):
+                run.answers_in(path, self.HEAD)
+
+    def test_a_case_without_a_saved_answer_is_new(self):
+        asked = {"id": "probe/a-1", "title": "Zz", "text": "a", "pages": {}, "as": "html",
+                 "elements": ["b"], "expected": "<p><b>a</b></p>", "control": False}
+        saved = [{"state": "same", **asked, "answer": {"id": "probe/a-1", "html": "<b>a</b>"}}]
+        other, changed = {**asked, "id": "probe/a-2"}, {**asked, "text": "b"}
+        self.assertEqual(run.new_ones([asked, other], saved), [other])
+        self.assertEqual(run.new_ones([changed], saved), [changed])
+        # A probe that moves to another wiki is asked there.
+        moved = {**asked, "language": "uk"}
+        self.assertEqual(run.new_ones([{**moved, "language": "en"}],
+                                      [{**saved[0], **moved}]), [{**moved, "language": "en"}])
+        # Another expected answer is judged anew, and asks for nothing.
+        self.assertEqual(run.new_ones([{**asked, "expected": "<p>a</p>"}], saved), [])
+
     def test_a_line_a_case(self):
         cases = [case(1), case(2, name="tag")]
         answers = {"a-1": {"id": "a-1", "text": "B"},
@@ -573,6 +616,29 @@ class Question(unittest.TestCase):
         self.assertEqual(run.question(case)["pages"], {"P": "p"})
         self.assertEqual(run.question({**case, "files": {"A.jpg": {}}})["pages"],
                          {"P": "p", "Media:A.jpg": ""})
+
+
+class PagesOnly(unittest.TestCase):
+    """A parser that writes HTML and gives no expanded text."""
+    ABOUT = {"name": "P", "makes": ["html"]}
+
+    def test_it_is_asked_the_probes_alone_each_for_its_page(self):
+        some = [case for one in run.case_sets().values() for case in one.cases]
+        found = run.asked_of(self.ABOUT, some)
+        self.assertEqual([case["id"] for case in found],
+                         [case["id"] for case in some if run.is_probe(case)])
+        self.assertEqual({run.wanted(case) for case in found}, {"html"})
+        self.assertIs(run.asked_of({"name": "P"}, some), some)
+
+    def test_a_text_is_compared_by_the_words_of_its_page(self):
+        text = {"id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
+                "expected": "b", "control": False, "page": "<p><b>b</b></p>"}
+        case = run.by_its_page(text)
+        self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<div>b</div>"}), "same")
+        self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<p>{{A}}</p>"}), "other")
+        self.assertNotEqual(run.digest(case), run.digest(text))
+        html = {**text, "as": "html", "elements": ["p b"]}
+        self.assertIs(run.by_its_page(html), html)
 
 
 class Variants(unittest.TestCase):

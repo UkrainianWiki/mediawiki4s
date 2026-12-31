@@ -31,7 +31,7 @@ LACKED, LEFT_AND_LACKED = ("other", "yes"), ("same", "yes")
 FAILED, SLOW = ("failed", ""), ("slow", "")
 
 ABOUT = {"name": "Parser", "version": "1.2", "about": "of 2026", "url": "https://example.org/p",
-         "told": ["the names"], "notes": ["It has no clock."], "not_aim": []}
+         "told": ["the names"], "notes": ["It has no clock."]}
 
 
 def found(some, states, about=ABOUT):
@@ -102,12 +102,6 @@ class Cells(unittest.TestCase):
     def test_a_parser_without_a_result_is_not_measured(self):
         rows = expansion.rows(cases(), {"lc": "Text"}, [], [{**ABOUT, "cells": None}])
         self.assertEqual(expansion.short(rows[0]["states"][0]), "not measured")
-
-    def test_not_its_aim(self):
-        about = {**ABOUT, "not_aim": [{"rows": ["lc"], "url": "https://example.org/aim"}]}
-        self.assertEqual(shown(cases(), [OTHER] * 3, about),
-                         "[not its aim](https://example.org/aim)")
-        self.assertEqual(shown(cases(), [SAME, OTHER, OTHER], about), "partly 1/3")
 
 
 class Telling(unittest.TestCase):
@@ -213,6 +207,18 @@ class Read(unittest.TestCase):
         parser, = self.read(some)
         self.assertEqual(parser["cells"], {some[0]["id"]: SAME, some[1]["id"]: LACKED})
 
+    def test_who_gives_no_expanded_text_has_answers_to_the_probes_alone(self):
+        some = [*cases(number=2), {
+            "id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
+            "expected": "b", "control": False, "page": "<p>b</p>", "language": "uk"}]
+        about = {"makes": ["html"]}
+        self.write(lines=result(run.asked_of(about, some), {"probe/a-1": {"html": "<p>b</p>"}},
+                                HEAD))
+        path = self.root / "parsers" / "p" / "parser.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **about}))
+        parser, = self.read(some)
+        self.assertEqual(parser["cells"], {"probe/a-1": SAME})
+
     def test_none_without_a_result(self):
         self.write()
         self.assertIsNone(self.read(cases())[0]["cells"])
@@ -265,12 +271,6 @@ class Read(unittest.TestCase):
                           f"{some[0]['id']}\t{digest(some[0])}\tgood\t"])
         with self.assertRaisesRegex(Refused, "good"):
             self.read(some)
-
-    def test_not_its_aim_needs_an_address(self):
-        for url in ({}, {"url": ""}, {"url": "said so"}):
-            self.write(about={**ABOUT, "not_aim": [{"rows": ["lc"], **url}]})
-            with self.assertRaisesRegex(Refused, "address"):
-                self.read(cases())
 
 
 class Page(unittest.TestCase):
