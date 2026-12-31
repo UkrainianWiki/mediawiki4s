@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- A program in Java and one in Kotlin on mediawiki4s-wikitext-java as it is published, for people
-     without sbt: the artifacts come from target/repository (CONTRIBUTING.md, "CI"). -->
+     with Maven: the artifacts come from target/repository. CI runs build.gradle.kts beside it and not
+     this; run `mvn verify` before a release (CONTRIBUTING.md, "CI"). -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
