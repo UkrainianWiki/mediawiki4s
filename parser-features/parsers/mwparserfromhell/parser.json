@@ -8,6 +8,7 @@
   "url": "https://github.com/earwig/mwparserfromhell",
   "purpose": "a Python parser that finds and changes the templates, links and tags of a page",
   "language": "Python",
+  "changed": "2026-12-22",
   "told": [
     "nothing of the wiki: it reads a text by itself and has its own list of tags"
   ],

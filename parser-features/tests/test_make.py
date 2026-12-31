@@ -424,26 +424,33 @@ class Documents(unittest.TestCase):
         def heads(names):
             return f"|  | {' | '.join(names)} |"
         self.assertEqual([one.count(heads(dict.fromkeys(
-            name for kind in kinds[group] for name in columns[kind])))
+            name for kind in kinds[group] for name in whole["tables"][kind]["every"])))
             for group, one in zip(groups, opened)], [1] * len(groups))
         plain = re.sub("&nbsp;|&#8203;", "", first)
         self.assertEqual([plain.count(heads(names)) for names in columns.values()], [1, 1])
         self.assertEqual(re.findall(r"^\| \[([^\]]+)\]\(#group-", first, re.MULTILINE),
                          [one["group"] for one in whole["glance"]])
-        # Who has no column is told by name below the table.
+        # Who has no column is told by name below the table, and has a row or a column elsewhere.
+        narrower = first.split("### Narrower parsers")[1].split("\n### ")[0]
         for kind, one in whole["tables"].items():
             asked = {name for some in whole["glance"] if some["kind"] == kind
                      for name in some["cells"]}
-            self.assertEqual({*one["parsers"], *one["below"]}, asked)
-            for name in one["below"]:
-                self.assertIn(f"- **[{name}](", first)
+            self.assertEqual(set(one["every"]), asked)
+            for name in set(one["every"]) - set(one["parsers"]):
+                self.assertIn(f"{name} (", first)
+        main = {name for names in columns.values() for name in names}
+        self.assertEqual(sorted(re.findall(r"^\| \[([^\]]+)\]\(http", narrower, re.MULTILINE)),
+                         sorted({name for one in told for name in one["cells"]} - main))
+        self.assertEqual(whole["tiers"], {
+            "main": sorted(main, key=str.lower),
+            "narrower": re.findall(r"^\| \[([^\]]+)\]\(http", narrower, re.MULTILINE)})
         self.assertEqual(groups, list(dict.fromkeys(row.group for row in make.overview.rows())))
         self.assertEqual(sorted(one["row"] for one in told),
                          sorted(row.name for row in make.overview.rows()))
         # The guide is short, and each cell is one word, as a picture that is there.
         guide = first[:first.index("###")].strip().splitlines()
         self.assertLessEqual(len(guide), 5)
-        cells = re.findall(r"^\| \[.*", first, re.MULTILINE)
+        cells = re.findall(r"^\| \[[^\]]+\]\(#group-.*", first, re.MULTILINE)
         self.assertEqual(len(cells), len(whole["glance"]))
         for line in cells:
             for cell in line.split(" | ")[1:]:

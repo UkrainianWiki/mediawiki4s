@@ -4,6 +4,7 @@ make.py calls this."""
 
 import collections
 import csv
+import enum
 import json
 import math
 import pathlib
@@ -272,13 +273,18 @@ def check_says(parser, rows):
         seen.add(row)
 
 
+DAY = re.compile(r"\d{4}-\d\d-\d\d")
+
+
 def check_purpose(parser):
-    """Refuses a parser of which nobody told in a sentence what it is, and what it is written in.
-    That is for the reader and decides nothing."""
+    """Refuses a parser of which nobody told in a sentence what it is, what it is written in and when
+    it was changed last. That is for the reader and decides nothing."""
     if not parser.get("purpose"):
         raise Refused(f"{parser['name']}: `purpose` needs a sentence of what it is")
     if not parser.get("language"):
         raise Refused(f"{parser['name']}: `language` needs what it is written in")
+    if not DAY.fullmatch(parser.get("changed", "")):
+        raise Refused(f"{parser['name']}: `changed` needs the day of its source's last change")
 
 
 def of_said(entry):
@@ -698,6 +704,7 @@ def in_short(cells, others_run=()):
 # change wikitext.
 MAKES_A_PAGE = ("expanded text", "HTML")
 EDITING = "Editing"
+OUTPUT, TEMPLATES, BASIC_HTML = "Output", "Templates", "Basic markup in HTML"
 
 
 def kinds_of(found):
@@ -781,18 +788,30 @@ def glance(found, parsers):
 
 
 # One of the first tables: its `kind`, the `groups` of `glance` with a cell for each parser of the
-# kind, the names of the `parsers` that have a column, and of those that stand `below` it.
-Table = collections.namedtuple("Table", "kind groups parsers below")
+# kind, the names of the `parsers` that have a column, and of `every` parser of the kind.
+Table = collections.namedtuple("Table", "kind groups parsers every")
 # The group that says nothing of how well a parser reads or changes wikitext.
 SOURCES = "Where the data comes from"
-# With more parsers those that have next to nothing stand below the table.
-WIDEST = 9
 
 
-def is_low(cells):
-    """Whether a parser has nothing but "no" and "few" in a table, or what tells as little. The word
-    decides, since the share beside it is a rounded one."""
-    return all(cell["word"] in (FEW, NONE, UNKNOWN) for cell in cells)
+class Tier(enum.Enum):
+    """Where a parser that was run stands: with a column in a first table, or in a row of the table
+    of narrower ones."""
+    MAIN = "main"
+    NARROWER = "narrower"
+
+
+def tier_of(cells, kind):
+    """The tier of a parser for a table of `kind`, by its words of the groups (`in_short`), which go
+    by the shares before these are rounded. It is the same bar for all, and knows no names: who
+    makes a page needs "some" of Templates, and "most" of Output or of basic HTML; who reads or
+    changes wikitext needs "most" of Editing."""
+    def has(group, *words):
+        return cells.get(group, {"word": UNKNOWN})["word"] in words
+    high = (ALL, MOST)
+    fits = has(EDITING, *high) if kind == TEXT else \
+        has(TEMPLATES, *high, SOME) and (has(OUTPUT, *high) or has(BASIC_HTML, *high))
+    return Tier.MAIN if fits else Tier.NARROWER
 
 
 def support_of(cells):
@@ -810,8 +829,8 @@ def mean_of_tests(parser):
 
 
 def tables(found, parsers, kinds, judges=()):
-    """The first tables: for each kind of parsers its groups, and who has a column by `kinds`.
-    MediaWiki's own (`judges`) stand first. The others that make a page stand by their official
+    """The first tables: for each kind of parsers its groups, who is asked of it by `kinds`, and who
+    has a column by `tier_of`. MediaWiki's own (`judges`) have one always and stand first. The others that make a page stand by their official
     tests, and those with the same by their shares in the table; no such tests are of reading and
     changing, so there the shares alone decide, but for where the data comes from."""
     made = []
@@ -825,10 +844,25 @@ def tables(found, parsers, kinds, judges=()):
         tests = {one["name"]: mean_of_tests(one) if kind == PAGE else 0 for one in some}
         names = sorted(cells, key=lambda name: (name not in judges, *(
             () if name in judges else (-tests[name], -support_of(ordering[name]), name.lower()))))
-        low = [name for name in names if len(names) > WIDEST and is_low(cells[name])]
-        made.append(Table(kind, groups, [name for name in names if name not in low],
-                          sorted(low, key=str.lower)))
+        tiers = {name: tier_of({one["group"]: one["cells"][name] for one in groups}, kind)
+                 for name in names}
+        made.append(Table(kind, groups, [name for name in names if name in judges
+                                         or tiers[name] == Tier.MAIN], names))
     return made
+
+
+def narrower(made, parsers):
+    """The names of those that have a column in no first table, in the alphabet's order."""
+    main = {name for one in made for name in one.parsers}
+    return sorted({parser["name"] for parser in parsers} - main, key=str.lower)
+
+
+def tiers(made, parsers):
+    """The names of each tier."""
+    low = narrower(made, parsers)
+    return {Tier.MAIN.value: sorted((parser["name"] for parser in parsers
+                                     if parser["name"] not in low), key=str.lower),
+            Tier.NARROWER.value: low}
 
 
 def picture(cell):
@@ -853,23 +887,32 @@ def head(name):
     return room + broken(name) + room
 
 
+def month(day):
+    return day[:len("2026-12")]
+
+
 def groups_table(one, parsers):
     """A line for each group of a table of `tables`, whose name leads to its rows, under what each
-    parser is written in."""
+    parser is written in and the month of its last change."""
     written = {parser["name"]: parser["language"] for parser in parsers}
+    changed = {parser["name"]: month(parser["changed"]) for parser in parsers}
     return table(["", *map(head, one.parsers)], [
         ["Written in", *(written[name] for name in one.parsers)],
+        ["Last change", *(changed[name] for name in one.parsers)],
         *([f"[{group['group']}](#{group_anchor(group['group'])})",
            *(picture(group["cells"][name]) for name in one.parsers)] for group in one.groups)])
 
 
 HEADINGS = {PAGE: "Parsers that make a page", TEXT: "Parsers that read or change wikitext"}
 INTRODUCTIONS = {
-    PAGE: "They put templates in, or write HTML, at least in part, by the rows of Output. Behind "
-          "MediaWiki's two they stand by the mean of their shares of [four suites of official "
+    PAGE: "They put templates in or write HTML. The bar: \"some\" of Templates or more, and "
+          "\"most\" of Output or of Basic markup in HTML. Hardly a page of a wiki is without "
+          "templates. **We chose the bars of both tables with these results in view**; a program "
+          "applies them, to mediawiki4s as to the others, and MediaWiki's two always have a "
+          "column, as the measure. Behind these two the others stand by the mean of their shares of [four suites of official "
           "tests](#the-official-tests), which mediawiki4s was built with, and those with the same "
           "mean by their shares in this table.",
-    TEXT: "They change wikitext, at least in part, by the rows of Editing. No official tests are "
+    TEXT: "They change wikitext. The bar: \"most\" of Editing or more. No official tests are "
           "of that, so behind MediaWiki's two they stand by the mean of their shares in this "
           "table, without the group of where the data comes from, which says nothing of reading. "
           "What was run is by [small pages](#the-probes) that mediawiki4s's authors made, nearly "
@@ -927,31 +970,55 @@ def not_run(lines):
         [[f"[{name}]({url})", *rest] for name, url, *rest in lines])]
 
 
-def first_tables(made, parsers, found):
-    """The first tables in Markdown, with who stands below. `found` has the rows of all."""
-    by_name = {parser["name"]: parser for parser in parsers}
+NARROWER = "Narrower parsers"
+SHOWN = (OUTPUT, TEMPLATES, EDITING)
+
+
+def narrower_table(names, by_name, found):
+    """A row for each parser that was run and has no column."""
+    groups = {one["group"]: one["cells"] for one in glance(found, by_name.values())
+              if one["group"] in SHOWN}
+
+    def told_share(cell):
+        return " ".join([picture(cell), *([percent(cell["share"])] if cell.get("share") else [])])
 
     def told(name):
         one = by_name[name]
-        return f"- **[{name}]({one['url']})**: {one['purpose']}."
+        return [f"[{name}]({one['url']})", one["purpose"], one["language"], month(one["changed"]),
+                *(told_share(groups[group][name]) if group in groups else NOT_MEASURED
+                  for group in SHOWN)]
+    return table(["Parser", "What it is", "Written in", "Last change", *SHOWN], map(told, names))
 
-    def does(name):
-        has = what_it_has(found, name)
-        return f" It has: {has}." if has else ""
-    placed = {name for one in made for name in [*one.parsers, *one.below]}
-    nowhere = [name for name in by_name if name not in placed]
+
+def below_the_bar(one, made):
+    """Who is asked of a table and has no column there, and where it stands."""
+    others = [other for other in made if other is not one]
+
+    def told(name):
+        other = next((other for other in others if name in other.parsers), None)
+        return f"{name} (in [the other table]({anchor(HEADINGS[other.kind])}))" if other else \
+            f"{name} ([narrower]({anchor(NARROWER)}))"
+    low = [name for name in one.every if name not in one.parsers]
+    return [f"Below the bar here: {', '.join(map(told, low))}."] if low else []
+
+
+def first_tables(made, parsers, found):
+    """The first tables in Markdown, then who is in neither. `found` has the rows of all."""
+    by_name = {parser["name"]: parser for parser in parsers}
+    low = narrower(made, parsers)
+    asked = {name for one in made for name in one.every}
+    has = [(name, what_it_has(found, name)) for name in low if name not in asked]
+    told = "\n".join(f"- **{name}** has: {some}." for name, some in has if some)
     return [*(part for one in made for part in (
         f"### {HEADINGS[one.kind]}", introduction(one, parsers), groups_table(one, parsers),
-        *(["Every group is \"few\" or less for these, so they have no column. The counts of their "
-           "cases stand [below](#cases-right-by-area), what became of their probes "
-           "[there](#the-probes), all else in [parser-features.json](parser-features.json):\n\n"
-           + "\n".join(map(told, one.below))]
-          if one.below else []))),
-        *(["In neither table, since no row that decides it is \"yes\" or \"partly\" for these. "
-           "What became of their probes stands [below](#the-probes), all "
-           "else in [parser-features.json](parser-features.json):\n\n"
-           + "\n".join(f"{told(name)}{does(name)}" for name in sorted(nowhere, key=str.lower))]
-          if nowhere else [])]
+        *below_the_bar(one, made))),
+        *([f"### {NARROWER}",
+           "They were run too, and do something of use, but not the work of a table above on a page "
+           "of a wiki. What each has right stands in [the rows](#the-rows-and-their-counts) and "
+           "[the probes](#the-probes), all else in [parser-features.json](parser-features.json).",
+           narrower_table(low, by_name, found)] if low else []),
+        *(["No row that decides of a table is \"yes\" or \"partly\" for these, so they have no "
+           f"column in the rows either:\n\n{told}"] if told else [])]
 
 
 def tests_of(suite):
@@ -987,14 +1054,14 @@ def holds(one):
 
 
 def section(found, made, places):
-    """The groups, each a line that opens to a table of its rows, for the parsers that have a column
-    in a table of `made` with the group. The place that its name leads to is outside of what is
+    """The groups, each a line that opens to a table of its rows, for every parser that is asked of
+    a table of `made` with the group, whatever its tier. The place that its name leads to is outside of what is
     closed, since a browser may not go to what it does not show."""
     parts = []
     for group, mine in by_group(found).items():
         columns = list(dict.fromkeys(
             name for one in made if group in {some["group"] for some in one.groups}
-            for name in one.parsers))
+            for name in one.every))
 
         def shown(one, name):
             if one["row"] == WIKTIONARY:

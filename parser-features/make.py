@@ -760,7 +760,8 @@ def documents():
         own = parser in (columns.CLASSIC, columns.PARSOID) or key not in group_of
         return own_group.get(key, group_of.get(key)) if own else group_of[key]
     told = {**about, "glance": [group for one in first for group in one.groups],
-            "tables": {one.kind: {"parsers": one.parsers, "below": one.below} for one in first},
+            "tables": {one.kind: {"parsers": one.parsers, "every": one.every} for one in first},
+            "tiers": overview.tiers(first, compared_parsers),
             "overview": in_rows, "names": rows, "libraries": of_lua,
             "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [

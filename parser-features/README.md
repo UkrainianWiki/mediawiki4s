@@ -43,6 +43,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `programs/{parser}/` | the program that asks another parser; [the rules](programs/README.md) | hand |
 | `results/runs-{parser}-{version}.tsv` | what became of each page in it | `run.py {parser} --runs all` |
 | `parsers/said.json` | what the documentation of MediaWiki's two parsers and of mediawiki4s says, for the rows that nobody ran | hand |
+| `wiki-list.tsv` | the entries of the wiki's page [Alternative parsers](https://www.mediawiki.org/wiki/Alternative_parsers) at one revision, and the name of each on our pages (`ours`) | `wiki_list.py`, `ours` by hand |
 | `not-run.tsv` | the parsers that were looked at and not run: the newest release, what they give, the reason and the date | hand |
 | `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
@@ -89,7 +90,7 @@ The section "Other parsers" opens with sums in percent, which `summary.py` makes
 **The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. It has two tables (`tables`): of the parsers that make a page, and of those that read or change wikitext. A parser is judged by what it does, not by what its authors say of their aims, and that decides the table too (`kinds_of`): it makes a page when it has "expanded text" or "HTML" at least in part, and changes wikitext when it has a row of Editing at least in part, whether by a run, its documentation or its source. It may stand in both. One that stands in neither is told below the tables. Each row of `overview.tsv` is of one of them or of both.
 
 - The first table has the order of the official tests, below. No such tests are of reading and changing, so the second goes by the mean of the shares of its own groups but "Where the data comes from", behind Parsoid.
-- When a table would have more than nine parsers, those whose every group is "few" or less stand below it in a list, with their `purpose`, a sentence for the reader that decides nothing. This goes by the shares alone, for mediawiki4s too. Who stands in neither table is told below both, with the rows that it has at least in part. The JSON has the cells of all.
+- Who has a column goes by `tier_of`, by the words of the groups and without a name in it: who makes a page needs "some" of Templates, and "most" of Output or of "Basic markup in HTML"; who reads or changes wikitext needs "most" of Editing. MediaWiki's two always have one. The bar was chosen with the results in view, and holds for mediawiki4s too. Who has a column in neither table has a row under "Narrower parsers", with its `purpose`, a sentence for the reader that decides nothing. The rows of a group have a column for all that are asked of the table, whatever their tier.
 
 A cell comes from a run where there is one, then from what the parser's documentation says that it does or its source shows, else it is "unknown". What a parser does not do is "no", with its evidence, and counts as nothing, for all alike:
 

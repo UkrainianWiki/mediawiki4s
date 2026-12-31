@@ -211,6 +211,7 @@ def row(name="a dump", names=(), probes="", group="Lua", note="", tables=("page"
 def parser(name="Other", names=None, probes=None, says=(), remarks=(), kinds=("page",)):
     return {"name": name, "kinds": set(kinds), "url": "https://example.org/a",
             "purpose": f"what {name} is for", "language": f"{name}-tongue",
+            "changed": "2026-07-01",
             "names": names or {}, "probes": probes or {}, "says": list(says),
             "remarks": list(remarks)}
 
@@ -368,7 +369,7 @@ class Section(unittest.TestCase):
         text = "\n".join(overview.section(
             [{"group": "G", "row": "a dump", "names": [], "probes": [], "note": "",
               "cells": {"A": say, "B": ran}}],
-            [overview.Table("page", [{"group": "G"}], ["A", "B"], [])], lambda *_: "G"))
+            [overview.Table("page", [{"group": "G"}], [], ["A", "B"])], lambda *_: "G"))
         self.assertIn("- **A**, a dump: an example beside it.", text)
         self.assertNotIn("overruled", text)
         self.assertLess(text.index("| a dump ("), text.index("- **A**"))
@@ -544,10 +545,11 @@ class Glance(unittest.TestCase):
         heads = " | ".join("&nbsp;" * (9 - len(name)) + name + "&nbsp;" * (9 - len(name))
                            for name in ("P", "Other", "Third"))
         first, _ = overview.tables(overview.made(rows, parsers, {A, B}), parsers,
-                                   kinds_in(parsers))
+                                   kinds_in(parsers), {"P", "Other", "Third"})
         self.assertEqual(overview.groups_table(first, parsers), "\n".join([
             f"|  | {heads} |", "| --- | --- | --- | --- |",
             "| Written in | P-tongue | Other-tongue | Third-tongue |",
+            "| Last change | 2026-07 | 2026-07 | 2026-07 |",
             f"| [Lua](#group-lua) | {picture('most')} | {picture('some')}&nbsp;? | "
             f"{picture('few')}&nbsp;\\*? |",
             f"| [F](#group-f) | {picture('all')} | {picture('all')} | {picture('unknown')} |",
@@ -591,7 +593,7 @@ class Tables(unittest.TestCase):
         self.assertEqual([[one["group"] for one in some.groups] for some in (page, text)],
                          [["Output", "Templates"], ["Output", "Editing"]])
         self.assertEqual({one["kind"] for one in text.groups}, {"text"})
-        self.assertEqual((page.parsers, text.parsers), (["Both", "P"], ["Both", "R"]))
+        self.assertEqual((page.every, text.every), (["Both", "P"], ["Both", "R"]))
         self.assertEqual(list(page.groups[0]["cells"]), ["P", "Both"])
 
     def test_the_order_is_by_support(self):
@@ -599,43 +601,70 @@ class Tables(unittest.TestCase):
         parsers = [parser("Judge", kinds=kinds), parser("few", {A: "no", C: "yes"}, kinds=kinds),
                    parser("all", {A: "yes", C: "yes"}, kinds=kinds), parser("none", kinds=kinds)]
         page, text = self.tables(*parsers, judges={"Judge"})
-        self.assertEqual(page.parsers, ["Judge", "all", "few", "none"])
-        self.assertEqual(text.parsers, ["Judge", "all", "few", "none"])
+        self.assertEqual(page.every, ["Judge", "all", "few", "none"])
+        self.assertEqual(text.every, ["Judge", "all", "few", "none"])
         # Of those that make a page the official tests decide first; reading has none.
         parsers[3]["suites"] = {"lua": share(1, 10), "scribunto": "no Lua"}
         parsers[1]["suites"] = {"lua": "no Lua", "scribunto": "no Lua"}
         page, text = self.tables(*parsers, judges={"Judge"})
-        self.assertEqual(page.parsers, ["Judge", "none", "all", "few"])
-        self.assertEqual(text.parsers, ["Judge", "all", "few", "none"])
+        self.assertEqual(page.every, ["Judge", "none", "all", "few"])
+        self.assertEqual(text.every, ["Judge", "all", "few", "none"])
 
-    def test_the_tenth_parser_with_next_to_nothing_goes_below(self):
-        nine = [parser(f"P{at}", {A: "yes"}) for at in range(8)] + [parser("low", {A: "no", B: "no"})]
-        page, _ = self.tables(*nine)
-        self.assertEqual((len(page.parsers), page.below), (9, []))
+    def tier(self, kind, **words):
+        return overview.tier_of({group.replace("_", " "): {"word": word}
+                                 for group, word in words.items()}, kind)
+
+    def test_the_bar_of_who_makes_a_page(self):
+        main, narrower = overview.Tier.MAIN, overview.Tier.NARROWER
+        for some, tier in ((("some", "most", "none"), main), (("most", "none", "most"), main),
+                           (("all", "all", "unknown"), main), (("some", "some", "some"), narrower),
+                           (("few", "all", "all"), narrower), (("unknown", "all", "all"), narrower)):
+            templates, output, html = some
+            self.assertEqual(self.tier("page", Templates=templates, Output=output,
+                                       Basic_markup_in_HTML=html), tier, some)
+
+    def test_the_bar_of_who_reads_or_changes_wikitext(self):
+        for word, tier in (("all", "MAIN"), ("most", "MAIN"), ("some", "NARROWER"),
+                           ("none", "NARROWER"), ("unknown", "NARROWER")):
+            self.assertEqual(self.tier("text", Output="all", Editing=word).name, tier, word)
+
+    def test_a_share_just_below_two_thirds_is_under_the_bar(self):
+        def cell(right, of):
+            return overview.in_short([{"state": "partly", "from": overview.RUN, "right": right,
+                                       "in_part": 0, "of": of}])
+        self.assertEqual(overview.tier_of({"Editing": cell(2, 3)}, "text"), overview.Tier.MAIN)
+        under = cell(6666, 10000)
+        self.assertEqual(under["share"], 0.67)
+        self.assertEqual(overview.tier_of({"Editing": under}, "text"), overview.Tier.NARROWER)
+
+    def test_the_bar_is_the_same_for_every_name_but_mediawikis(self):
+        both = ["page", "text"]
         for own in ("Other", "mediawiki4s"):
-            page, _ = self.tables(parser(own, {A: "no"}), *nine)
-            self.assertEqual(page.parsers, [f"P{at}" for at in range(8)])
-            self.assertEqual(page.below, sorted(["low", own], key=str.lower))
-            self.assertIn(own, page.groups[0]["cells"])
+            some = [parser("Judge", kinds=both), parser("P", {A: "yes", B: "yes"}),
+                    parser(own, {A: "yes", B: "no", C: "yes"}, kinds=both),
+                    parser("low", {A: "yes", B: "no", C: "no"}, kinds=both)]
+            page, text = made = self.tables(*some, judges={"Judge"})
+            self.assertEqual((page.parsers, text.parsers), (["Judge", "P"], ["Judge", own]))
+            self.assertEqual(sorted(page.every), sorted(["Judge", "P", own, "low"]))
+            # Who stands in one table is not among the narrower ones.
+            self.assertEqual(overview.narrower(made, some), ["low"])
 
-    def test_who_has_some_of_a_group_keeps_its_column(self):
-        many = [parser(f"P{at}", {A: "yes"}) for at in range(9)]
-        page, _ = self.tables(*many, parser("Q", {A: "no", B: "partly"}))
-        self.assertEqual((len(page.parsers), page.below), (10, []))
-
-    def test_a_third_is_some_and_no_less(self):
-        def cells(share):
-            return [overview.in_short([{"state": "partly", "from": overview.RUN, "right": right,
-                                        "in_part": 0, "of": of}]) for right, of in (share, (0, 1))]
-        self.assertEqual([one["word"] for one in cells((1, 3))], ["some", "none"])
-        self.assertFalse(overview.is_low(cells((1, 3))))
-        self.assertTrue(overview.is_low(cells((332, 1000))))
+    def test_the_narrower_ones_have_a_row_each(self):
+        some = [parser("P", {A: "yes", B: "yes"}), parser("low", {A: "partly", B: "no"}),
+                parser("Out", {A: "no"}, kinds=())]
+        found = overview.made(self.ROWS, some, {A, B, C})
+        text = "\n".join(overview.first_tables(self.tables(*some), some, found))
+        self.assertIn("### Narrower parsers", text)
+        self.assertIn(f"| [low]({URL}) | what low is for | low-tongue | 2026-07 | ", text)
+        self.assertIn(f"| [Out]({URL}) | ", text)
+        self.assertNotIn(f"| [P]({URL})", text)
+        self.assertIn("Below the bar here: low ([narrower](#narrower-parsers)).", text)
 
     def test_who_was_not_asked_the_tests_is_told_above_the_table(self):
         def above(*names):
             parsers = [parser("P", {A: "yes"}), {"name": "Parsoid", "by_page": True},
                        *({"name": name, "by_page": True} for name in names)]
-            return [overview.introduction(overview.Table(kind, [], ["P", "Parsoid", *names], []),
+            return [overview.introduction(overview.Table(kind, [], ["P", "Parsoid", *names], ["P", "Parsoid", *names]),
                                           parsers) for kind in ("page", "text")]
         page, text = above("H")
         self.assertIn("H was not asked these tests, since it gives no expanded text, and so it "
@@ -652,34 +681,30 @@ class Tables(unittest.TestCase):
                    parser("fetches", {A: "partly", B: "yes"}, kinds=["text"])]
         _, text = overview.tables(overview.made(rows, parsers, {A, B}), parsers,
                                   kinds_in(parsers))
-        self.assertEqual(text.parsers, ["reads", "fetches"])
+        self.assertEqual(text.every, ["reads", "fetches"])
         self.assertEqual([one["group"] for one in text.groups], ["Output", overview.SOURCES])
 
-    def test_who_stands_below_is_told_with_what_it_is_for(self):
-        many = [parser(f"P{at}", {A: "yes"}) for at in range(9)]
-        made = self.tables(*many, parser("Q"))
-        text = "\n".join(overview.first_tables(made, [*many, parser("Q")], []))
-        self.assertIn(f"- **[Q]({URL})**: what Q is for.", text)
-        self.assertLess(text.index("### Parsers that make a page"), text.index("**[Q]"))
-        self.assertLess(text.index("**[Q]"), text.index("### Parsers that read or change wikitext"))
+    def test_who_is_below_the_bar_of_one_table_is_led_to_the_other(self):
+        both = [parser("P", {A: "yes", B: "yes", C: "no"}, kinds=["page", "text"]),
+                parser("Q", {A: "yes", B: "no", C: "yes"}, kinds=["page", "text"])]
+        text = "\n".join(overview.first_tables(self.tables(*both), both, []))
+        page, reads = text.split("### Parsers that read or change wikitext")
+        self.assertIn("Below the bar here: Q (in [the other table]"
+                      "(#parsers-that-read-or-change-wikitext)).", page)
+        self.assertIn("Below the bar here: P (in [the other table]"
+                      "(#parsers-that-make-a-page)).", reads)
+        self.assertNotIn("### Narrower", text)
 
-    def test_who_stands_in_no_table_is_told_too(self):
-        some = [parser("P", {A: "yes"}), parser("Q", {A: "partly", B: "yes", C: "no"}, kinds=())]
+    def test_who_has_no_column_is_told_with_what_it_has(self):
+        some = [parser("P", {A: "yes", B: "yes"}),
+                parser("Q", {A: "partly", B: "yes", C: "no"}, kinds=())]
         found = overview.made(self.ROWS, some, {A, B, C})
         text = "\n".join(overview.first_tables(self.tables(*some), some, found))
-        self.assertIn(f"In neither table", text)
-        self.assertLess(text.index("In neither table"), text.index(f"- **[Q]({URL})**: what Q is for."))
-        # The tables would have shown what it can do, so the line tells it.
-        self.assertIn("what Q is for. It has: a call; in part: HTML (0 of 1).", text)
-        some = [parser("P", {A: "yes"})]
-        self.assertNotIn("In neither",
-                         "\n".join(overview.first_tables(self.tables(*some), some, [])))
-
-    def test_who_has_nothing_and_stands_in_no_table(self):
-        some = [parser("P", {A: "yes"}), parser("Q", {A: "no"}, kinds=())]
+        self.assertIn("- **Q** has: a call; in part: HTML (0 of 1).", text)
+        some[1] = parser("Q", {A: "no"}, kinds=())
         found = overview.made(self.ROWS, some, {A, B, C})
         text = "\n".join(overview.first_tables(self.tables(*some), some, found))
-        self.assertTrue(text.endswith("what Q is for."), text)
+        self.assertNotIn("**Q** has", text)
 
     def test_who_was_not_run_is_told_with_the_reason(self):
         lines = [["Pan", "https://a.org", "3.1, 2026-12-17", "text", "nobody asked", "2026-12-31"],
@@ -701,6 +726,9 @@ class Tables(unittest.TestCase):
                 overview.check_purpose({**parser("P"), "purpose": purpose})
         with self.assertRaisesRegex(Refused, "language"):
             overview.check_purpose({**parser("P"), "language": ""})
+        for changed in ("", "2026", "July 2026"):
+            with self.assertRaisesRegex(Refused, "changed"):
+                overview.check_purpose({**parser("P"), "changed": changed})
 
 
 class Kinds(unittest.TestCase):
