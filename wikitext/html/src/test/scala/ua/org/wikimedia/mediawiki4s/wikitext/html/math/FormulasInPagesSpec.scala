@@ -77,18 +77,34 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
       Vector(Indicator("a", formula("x")))
   }
 
-  "Chemistry" should "be shown as it is written, with a problem" in {
-    for (tag, name) <- Vector(
-        "<chem>H2O</chem>" -> "chem",
-        "<ce>H2O</ce>" -> "ce",
-        "<math chem>\\ce{H2O}</math>" -> "chem"
-      )
-    do
+  "Chemistry" should "be the same by each of its tags" in {
+    val water = Formula
+      .mathMl("\\ce{H2O}", Formula.Options(isChemistry = true))
+      .fold(_.toString, identity)
+    Vector("<chem>H2O</chem>", "<ce>H2O</ce>", "<math chem>\\ce{H2O}</math>").foreach: tag =>
       val page = render(s"a $tag")
       withClue(tag):
-        page.html shouldBe s"<p>a ${CoreTags.unsupported(tag)}\n</p>"
-        page.problems.map(one => one.kind) shouldBe Vector(Kind.NoTag(name))
-    render("<math chem>x</math>").problems shouldBe empty
+        page.html shouldBe s"<p>a $water\n</p>"
+        page.problems shouldBe empty
+  }
+
+  it should "be shown as it is written, with a problem, where MediaWiki shows no page" in {
+    for (tag, name) <- Vector(
+        "<chem>A_ж</chem>" -> "chem",
+        "<ce>A_ж</ce>" -> "ce",
+        "<math chem>\\ce{A_ж}</math>" -> "math"
+      )
+    do
+      val page = render(s"a $tag b")
+      withClue(tag):
+        page.html shouldBe s"<p>a ${CoreTags.unsupported(tag)} b\n</p>"
+        page.problems.map(_.kind) shouldBe Vector(Kind.NoTag(name))
+  }
+
+  it should "be bounded as other formulas are" in {
+    val page = render("<chem>" + "{" * 90 + "}" * 90 + "</chem>")
+    page.html should include(CoreTags.NotSupported)
+    page.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("formula-depth"))
   }
 
   "A formula with qid" should "tell that it has no links" in {

@@ -11,9 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, MathMessages, Pro
 import ua.org.wikimedia.mediawiki4s.wikitext.html.CoreTags
 import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError}
 
-/** Reads `<math>` as the extension Math does, in its mode `mode`, and tells what of `<chem>` and
-  * `<ce>` is missing here.
-  */
+/** Reads `<math>`, `<chem>` and `<ce>` as the extension Math does, in its mode `mode`. */
 final private[html] class FormulaTags(
     page: TagPage,
     mode: Formula.Mode,
@@ -25,41 +23,40 @@ final private[html] class FormulaTags(
   /** What stands for `tag` in the page until it is whole. */
   def read(tag: Tag): String =
     // The mark of a tag that `#tag` has put there is no TeX, so it is an error as in MediaWiki.
-    val tex = tag.content.getOrElse("")
-    page.holdBeside(tex.length.toLong)
-    val name = Attributes.lowered(tag.name)
-    if name != Name then unsupported(tag, Problem.Kind.NoTag(name))
+    val content = tag.content.getOrElse("")
+    page.holdBeside(content.length.toLong)
+    val isChemistryTag = Attributes.lowered(tag.name) != Name
+    val tex = if isChemistryTag then s"\\ce{$content}" else content
+    val attributes =
+      Attributes.of(tag).map(one => one.copy(value = withoutMarks(one.value)))
+    def value(name: String): Option[String] = attributes.find(_.name == name).map(_.value)
+    val isChemistry = isChemistryTag || value(Chemistry).isDefined
+    val style = value("display")
+    val options = Formula.Options(
+      layout = style.fold(Formula.Layout.Default)(layoutOf),
+      id = value("id"),
+      isChemistry = isChemistry || value("type").contains(Chemistry),
+      mode = value("forcemathmode").fold(mode)(modeOf(_, mode))
+    )
+    if value("forcemathmode").contains("source") && !isChemistry then
+      // The TeX stands in the style that it has itself.
+      val written =
+        if style.isEmpty then options.copy(layout = Formula.Layout.AsWritten) else options
+      Formula
+        .tex(tex, written)
+        .fold(
+          failed(tag, _, tex, written.layout)(page.aside),
+          source => page.aside(sourceOf(source, options.layout, attributes))
+        )
     else
-      val attributes =
-        Attributes.of(tag).map(one => one.copy(value = withoutMarks(one.value)))
-      def value(name: String): Option[String] = attributes.find(_.name == name).map(_.value)
-      val isChemistry = value(Chemistry).isDefined
-      val style = value("display")
-      val options = Formula.Options(
-        layout = style.fold(Formula.Layout.Default)(layoutOf),
-        id = value("id"),
-        isChemistry = isChemistry || value("type").contains(Chemistry),
-        mode = value("forcemathmode").fold(mode)(modeOf(_, mode))
-      )
-      if value("forcemathmode").contains("source") && !isChemistry then
-        // The TeX stands in the style that it has itself.
-        val written =
-          if style.isEmpty then options.copy(layout = Formula.Layout.AsWritten) else options
-        Formula
-          .tex(tex, written)
-          .fold(
-            failed(tag, _, tex, written.layout)(page.aside),
-            source => page.aside(sourceOf(source, options.layout, attributes))
-          )
-      else
-        Formula
-          .mathMl(tex, options)
-          .fold(
-            failed(tag, _, tex, options.layout)(placed),
-            html =>
-              if value("qid").exists(Item.matches) then page.tell(Problem.Kind.NoFormulaLinks)
-              placed(html)
-          )
+      Formula
+        .mathMl(tex, options)
+        .fold(
+          failed(tag, _, tex, options.layout)(placed),
+          html =>
+            if value("qid").exists(Item.matches) then page.tell(Problem.Kind.NoFormulaLinks)
+            placed(html)
+        )
 
   /** What stands for `html`, which is held beside the page: it is far longer than its TeX. */
   private def placed(html: String): String =
@@ -90,8 +87,10 @@ final private[html] class FormulaTags(
       case FormulaError.Syntax                => notice(page.message(MathMessages.Syntax))
       case FormulaError.UnknownFunction(name) =>
         notice(page.message(MathMessages.UnknownFunction, name))
-      case FormulaError.Other(details)  => notice(page.message(MathMessages.Other, details))
-      case FormulaError.Chemistry       => unsupported(tag, Problem.Kind.NoTag(Chemistry))
+      case FormulaError.Other(details) => notice(page.message(MathMessages.Other, details))
+      // The wiki shows an error in place of the whole page.
+      case FormulaError.Chemistry =>
+        unsupported(tag, Problem.Kind.NoTag(Attributes.lowered(tag.name)))
       case FormulaError.OverLimit(name) =>
         unsupported(tag, Problem.Kind.OverLimit(s"formula-$name"))
 
