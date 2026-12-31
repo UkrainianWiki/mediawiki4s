@@ -27,7 +27,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading that the page or a template writes at the start of a line, outside every call, has a mark** (`Marks.heading`), as in MediaWiki: by it the
   section has its number and its link for editing, and the template's page where it is one of a template (`T-1`). A heading written as HTML, or in a call,
   has neither. `Node.Heading.number` has the numbers; headings in calls are counted too.
-- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems and timelines so far. `<ref>`, `<references>`, `<gallery>`,
+- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems, timelines, image maps and maps so far. `<ref>`, `<references>`, `<gallery>`,
   `<templatestyles>` and `<indicator>` stay in `PageTags`, since the page depends on them: its lists, links, styles and what stands beside its title. An extension gets
   an artifact of its own only when it brings a library of somebody else or more than about 1 MB.
 - **What a skin adds is put in by a call of its own**, `HtmlRenderer.viewed`: the contents box, the links for editing and the `<div>` around the page.

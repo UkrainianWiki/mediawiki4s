@@ -5,16 +5,17 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
 import ua.org.wikimedia.mediawiki4s.wikitext.html.MapRules
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Part, Passage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.Numerals
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.PageOfTags
 
-/** Reads the maps of a page in `language` (`LegacyTagHandler`). */
+/** Reads the maps of a page (`LegacyTagHandler`). */
 final private[html] class MapTags(
-    page: TagPage,
+    page: PageOfTags,
     site: ExpansionSite,
-    rules: MapRules,
-    language: String
+    rules: MapRules
 ):
   import MapTags.*
 
+  private val language = page.facts.language
   private val reader = MapReader(
     rules,
     site.general.scriptpath,

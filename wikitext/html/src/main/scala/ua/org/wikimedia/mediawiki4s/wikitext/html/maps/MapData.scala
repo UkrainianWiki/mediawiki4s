@@ -45,9 +45,13 @@ final private[html] class MapData(val items: Vector[PhpJson], isPlain: String =>
   lazy val id: String =
     val hash =
       MessageDigest.getInstance("SHA-1").digest(PhpJson.write(Items(items)).getBytes(UTF_8))
-    s"_${HexFormat.of.formatHex(hash)}"
+    s"${MapData.IdBeginning}${HexFormat.of.formatHex(hash)}"
 
 private[html] object MapData:
+
+  /** With what each id begins, and how many characters follow. */
+  val IdBeginning: String = "_"
+  val HashLength: Int = 40
 
   private val Properties = "properties"
   private val Titles = Vector("title", "description")

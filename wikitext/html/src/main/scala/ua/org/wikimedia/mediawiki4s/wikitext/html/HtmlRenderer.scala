@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.Siblings
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.StyleSheets
-import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{Extensions, TagExtension}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{Extensions, PageFacts, TagExtension}
 
 /** Makes the HTML of a wiki's pages as MediaWiki 1.47 does, without the wiki: the templates and
   * what is known of the pages behind links come from `source`. No page makes it fail: what is not
@@ -90,6 +90,7 @@ final class HtmlRenderer private[html] (
   ): Rendered =
     val written = text.replace("\u0000", "")
     val name = PageTitle(Siblings.readFrom(title.value))
+    val revision = state.collect { case saved: PageState.Saved => saved.revision }
     val (expansion, tags) =
       expander.expand(
         name,
@@ -101,21 +102,18 @@ final class HtmlRenderer private[html] (
           _,
           expander.site,
           rules.references,
-          rules.maps,
           rules.formulas,
-          languageOf(name),
+          PageFacts(name, revision, languageOf(name)),
           sheets,
           known
         )
       )
-    val revision = state.collect { case saved: PageState.Saved => saved.revision }
     val page = PageRun(
       expander.site,
       rules,
       source,
       limits,
       name,
-      revision,
       expansion,
       tags,
       written.length
