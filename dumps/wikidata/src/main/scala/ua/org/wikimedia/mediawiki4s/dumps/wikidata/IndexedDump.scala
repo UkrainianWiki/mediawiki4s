@@ -296,10 +296,10 @@ object IndexedDump:
     *
     * It takes 4 bytes of memory for each number up to the highest of an item, for the whole dump
     * some 600 MB, and besides some blocks for each thread, which with large ones are more than all
-    * else. By a part of the dump, 2 GB (`-Xmx2g`) should do for 3 threads and blocks of 1 MiB. With
+    * else. For 3 threads and blocks of 1 MiB, 2 GB (`-Xmx2g`) are enough for the index alone. With
     * `merged` the numbers are known before the dump is read, and memory that is too small for them
     * is an `IllegalStateException` then; without, it fails when it runs out. Beside `to` there must
-    * be room for the packed dump, its index, and the titles once more, some 1.6 GB, until they are
+    * be room for the packed dump, its index, and the titles once more, some 1.2 GB, until they are
     * sorted.
     *
     * @param from

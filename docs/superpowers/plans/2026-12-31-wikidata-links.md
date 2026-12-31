@@ -40,9 +40,9 @@
 - Consumes: `ItemLine`
 - Produces: `LineLinks.of(line: ItemLine)(use: (property: Int, value: Int, isBest: Boolean) => Unit): Unit`, `LineLinks.sites(line)(use: String => Unit): Unit`; it walks the bytes and builds no tree
 
-- [ ] Specs: each case of the Review Focus; the links of 1,000 made-up items are those of a reader that parses the JSON whole
-- [ ] A line that is no JSON where it is walked is `Damaged`, which names the file and no value of the dump, not even the item's id
-- [ ] Time it on one frame of the real dump by a script in the cache folder: at least as fast as it unpacks on the threads used; the figure goes into the ledger; commit
+- [x] Specs: each case of the Review Focus; the links of 1,000 made-up items are those of a reader that parses the JSON whole
+- [x] A line that is no JSON where it is walked is `Damaged`, which names the file and no value of the dump, not even the item's id
+- [x] Time it on one frame of the real dump by a script in the cache folder: at least as fast as it unpacks on the threads used; the figure goes into the ledger; commit
 
 ### Task 2: The folder
 
@@ -66,14 +66,14 @@ final class ItemLinks:
 final class ItemNumbers: def contains(item: Int): Boolean; def size: Int
 ```
 
-- [ ] Specs: what was put in comes out, sorted and each once, for runs so small that many are joined; a property without links; a wiki that is not there
-- [ ] Damage: a file cut, a changed byte, one missing; an interrupted `make` leaves nothing
-- [ ] Write; commit
+- [x] Specs: what was put in comes out, sorted and each once, for runs so small that many are joined; a property without links; a wiki that is not there
+- [x] Damage: a file cut, a changed byte, one missing; an interrupted `make` leaves nothing
+- [x] Write; commit
 
 ### Task 3: The whole dump, and the documents
 
-- [ ] By a script in the cache folder, on the newest dump there is as zstd: time, memory, size of each of the ten largest properties; how long P31 and P279 take to read
-- [ ] A script without our code on 100,000 real items at ten places: the same links and counts
+- [x] By a script in the cache folder, on the newest dump there is as zstd: time, memory, size of each of the ten largest properties; how long P31 and P279 take to read
+- [x] A script without our code on 100,000 real items at ten places: the same links and counts (90,610 items: some of the places had fewer than 10,000)
 - [ ] README and `DECISIONS.md` of `dumps/wikidata`, a section in `docs/research/2026-12-29-wikitext-wikidata.md`; all checks; independent review; pull request
 
 ### Task 4: The topics tool takes statements from the folder

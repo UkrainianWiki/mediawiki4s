@@ -161,7 +161,7 @@ class ItemExtractSpec extends AnyFlatSpec with Matchers:
               Languages,
               2,
               _ => ()
-            )).what shouldBe "wikidata-20260102-all.json.bz2: an entity that is not in JSON"
+            )).what shouldBe "wikidata-20260102-all.json.bz2: an entity that is not in JSON, line 3"
   }
 
   "Tables of another wiki" should "be refused by the name of their run" in {

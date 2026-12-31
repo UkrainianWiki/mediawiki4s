@@ -94,18 +94,16 @@ private[wikidata] final class BlockSize:
   private var above = 0
   private var most = Int.MaxValue
   private var before = Option.empty[Int]
-  private var wasAlone = false
   // scalafix:on DisableSyntax.var
 
   /** Tells the next block: without its last line it was too short, and the one before it was long
-    * enough, unless a line that is as long as a block ended it.
+    * enough, unless a line that is as long as a block ended it: then one of the two was.
     */
   def add(length: Int, lastLine: Int): Unit =
     val isAlone = lastLine == length
     if !isAlone then above = above.max(length - lastLine)
-    for last <- before do most = most.min(if isAlone && !wasAlone then last.max(length) else last)
+    for last <- before do most = most.min(if isAlone then last.max(length) else last)
     before = Some(length)
-    wasAlone = isAlone
 
   /** The least power of two that it can be; when it is none, the most that it can be, which is some
     * bytes more than it was.

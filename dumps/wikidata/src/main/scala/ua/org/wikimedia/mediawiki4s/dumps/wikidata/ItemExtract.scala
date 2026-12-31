@@ -6,7 +6,7 @@ import scala.collection.mutable.ArrayBuilder
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{PageTable, RedirectTable, WbcEntityUsageTable}
-import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, DumpRun, TableReader}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpRun, TableReader}
 import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, TitleText}
 
@@ -87,7 +87,7 @@ final class ItemExtract(
         (count, line) =>
           val code = EntityCode.of(line.id)
           if line.id.isProperty || wanted.contains(code) || names.exists(line.hasPageOn) then
-            add(writer, line)
+            writer.add(line.id, line.json)
           if numbers.add(code) then count + 1 else count
         ,
         _ + _
@@ -110,11 +110,6 @@ final class ItemExtract(
       for (name, items) <- names.zip(linked) do told(Progress.Linked(name, items))
       told(lacking(used, numbers, tables))
       about
-
-  /** Adds `line` to the store; what is no JSON is told with the name of the dump. */
-  private def add(writer: ItemStoreWriter, line: ItemLine): Unit =
-    try writer.add(line.id, line.json)
-    catch case DumpError.Damaged(what) => throw dump.damaged(what)
 
   /** Adds what `wiki` uses to `used`, and gives how many different ones that is. */
   private def readUsed(wiki: TableReader, threads: Int, used: EntityNumbers): Int =
