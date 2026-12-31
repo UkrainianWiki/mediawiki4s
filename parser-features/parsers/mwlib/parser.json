@@ -4,9 +4,6 @@
   "about": "of October 2026, from PyPI",
   "url": "https://github.com/pediapress/mwlib",
   "host": "en.wikipedia.org",
-  "for": {
-    "page": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/README.md?plain=1#L3-L4"
-  },
   "purpose": "the Python library behind the books that Wikipedia printed: it makes PDF and OpenDocument files of articles",
   "told": [
     "the wiki's siteinfo, in the form of the API that it takes from a wiki, and the pages of the case, by an object with the methods of its own `NuWiki`",
@@ -17,7 +14,6 @@
     "A function that it does not have leaves nothing in the text, nor does a template that is not there. It counts as said to be lacking when the parser looks for a template of that name and its own tables have no such function, or when it writes in its log that a word is a dummy.",
     "The address of the wiki is that of the English Wikipedia, whatever wiki it is told of; it is read as our wiki's."
   ],
-  "not_aim": [],
   "says": [
     {
       "row": "HTML",
@@ -113,6 +109,17 @@
       "answer": "no",
       "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/extensions/mapframe.py#L15",
       "note": "it knows `<mapframe>` and fetches its picture, but nothing calls the function that draws it"
+    },
+    {
+      "row": "change, add, remove a template's value",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71",
+      "note": "it writes PDF and OpenDocument, and no wikitext"
+    },
+    {
+      "row": "the rest stays as it was",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
     }
   ],
   "remarks": [

@@ -1,18 +1,7 @@
 {
   "classic": {
     "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L102-L106",
-    "for": {
-      "page": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L102-L106"
-    },
     "purpose": "MediaWiki's older parser, which makes the HTML of a page",
-    "not_aim": [
-      {
-        "rows": [
-          "change, add, remove a template's value"
-        ],
-        "url": "https://www.mediawiki.org/w/index.php?oldid=8562458"
-      }
-    ],
     "says": [
       {
         "row": "tree",
@@ -74,17 +63,24 @@
         "row": "an API like MediaWiki's",
         "answer": "yes",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440"
+      },
+      {
+        "row": "change, add, remove a template's value",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
+        "note": "a program can ask the nodes of a call and not change them"
+      },
+      {
+        "row": "the rest stays as it was",
+        "answer": "no",
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
+        "note": "the row is of a change to a call. It can put a new text in the place of a whole section and leave the others (`replaceSection`)"
       }
     ]
   },
   "parsoid": {
     "url": "https://www.mediawiki.org/w/index.php?oldid=8784388",
-    "for": {
-      "page": "https://www.mediawiki.org/w/index.php?oldid=8784388",
-      "text": "https://www.mediawiki.org/w/index.php?oldid=8784388"
-    },
     "purpose": "MediaWiki's newer parser, which turns wikitext into HTML and back",
-    "not_aim": [],
     "says": [
       {
         "row": "tree",
@@ -127,10 +123,6 @@
     "version": "(this repository)",
     "about": "its wikitext modules, as they are at the commit of this page",
     "url": "https://github.com/UkrainianWiki/mediawiki4s",
-    "for": {
-      "page": "../wikitext/html/README.md#rendering-pages",
-      "text": "../wikitext/core/README.md#reading-wikitext"
-    },
     "purpose": "Scala modules that read and change wikitext, expand templates and Lua modules and write HTML",
     "told": [
       "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), its own texts of some messages and the rules of its links",
@@ -144,7 +136,6 @@
       "What it lacks it tells by a `Problem`. That counts as said to be lacking when the problem names the function or variable of the case.",
       "It ran without the limit of 10 seconds that the others have."
     ],
-    "not_aim": [],
     "says": [
       {
         "row": "plain text",
@@ -171,7 +162,7 @@
       {
         "row": "an API like MediaWiki's",
         "answer": "yes",
-        "url": "../wikitext/api/DECISIONS.md"
+        "url": "../wikitext/api/README.md#answering-as-the-api"
       }
     ],
     "remarks": [

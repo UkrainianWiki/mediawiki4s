@@ -16,7 +16,7 @@
 
 Those of the first round hold, among them:
 
-- A cell comes from a run, or from an address where the parser's authors say it. "Not its aim" needs their own word.
+- A cell comes from a run, or from an address where the parser's authors say it. "Not its aim" needs their own word. **Replaced on 2026-12-31 by the owner's principle:** parsers are judged by what they do, not by how we read what their authors say of their aims. There is no "not its aim" any more; what a parser does not do is "no" with its evidence, and counts as nothing.
 - An adapter may translate names and forms; it never repairs an answer. Its own failure is "not measured", never "no".
 - A parser runs in a container without network, on a disk that it cannot write to, with 2 GB of memory and 10 s for a case; its version, its dependencies' and the base image are pinned.
 - What a parser can be told of the wiki, it is told. What it cannot is in its `parser.json` and on the page.
@@ -45,7 +45,7 @@ None says that it runs Lua modules, so the official tests of Lua, Scribunto and 
    - **Parsers that make a page**: MediaWiki's two, ours, XOWA, mwlib, Bliki, Sweble, wikiparser-node, wikitextprocessor, wikitexthtml, rWikiText, wikitext2html, scatter-wikitext-expand.
    - **Parsers that read or change wikitext**: Parsoid, ours, wikiparser-node, Sweble, mwparserfromhell, wikitextparser, wikiapi, WikiOxide, wikrs.
 
-   A parser stands where its own description puts it, and in both when it says both; `parser.json` has the word (`"for": ["page", "text"]`) with its address. Each table has only the groups that are of its kind, and the same colours and order (by support) as now.
+   **Since 2026-12-31** (the principle above) a parser stands where what it does puts it: the first table when it puts templates in or writes HTML at least in part, the second when it has a row of Editing at least in part. `make.py` derives it and `for` is gone. As planned at first: a parser stands where its own description puts it, and in both when it says both; `parser.json` has the word (`"for": ["page", "text"]`) with its address. Each table has only the groups that are of its kind, and the same colours and order (by support) as now.
 2. **When a table is still wider than nine parsers**, those with nothing but "no" and "few" stand below it in a list by name, each with its one sentence of what it is for. The JSON has all of them. The rule is by the shares alone, and holds for ours too.
 3. **The newest release is asked, not the newest commit**, since that is what a user gets. Where the release is over a year older than the last commit (wikiapi), the commit is asked and the page says so.
 4. **A parser is asked only what it does.** WikiOxide gives no expanded text by its description, only what is in it: when its API has none, its expansion is judged by the links, categories and templates of the expanded page, as rows of their own, not by a text that we put together.

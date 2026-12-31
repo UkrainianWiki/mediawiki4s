@@ -459,7 +459,7 @@ class Documents(unittest.TestCase):
             for state in one["cells"].values():
                 self.assertEqual("from" in state, state["state"] != "unknown")
                 self.assertEqual("url" in state, state.get("from") not in ("run", "tests") and "from" in state
-                                 or "says" in state or state["state"] == "not its aim")
+                                 or "says" in state)
 
     def test_mediawiki4s_is_a_parser_like_the_others(self):
         made = make.documents()
@@ -476,8 +476,9 @@ class Documents(unittest.TestCase):
                        for one in told["official"][name].values())
         self.assertEqual(order, sorted(order, key=lambda name: (-mean(name), name.lower())))
         for one in told["parsers"]:
-            self.assertLessEqual({"name", "version", "about", "url", "told", "notes", "not_aim",
-                                  "says"}, set(one), one["name"])
+            self.assertLessEqual({"name", "version", "about", "url", "told", "notes", "says"},
+                                 set(one), one["name"])
+            self.assertFalse({"for", "not_aim"} & set(one), one["name"])
             self.assertIn(f"- **[{one['name']} {one['version']}]({one['url']})**", page)
         self.assertEqual({tuple(one["cells"]) for one in told["overview"]}, {(
             "Classic", "Parsoid", *(one["name"] for one in told["parsers"]),

@@ -10,7 +10,6 @@ from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, ONLY_NOTHING, OWN, 
 from run import (ADAPTER, CANNOT, FAILED, OTHER, SAME, SLOW, asked_of, digest, is_probe,
                  our_answers, state_of)
 
-NOT_AIM = "not its aim"
 
 OPENING = (
     "What the parsers but MediaWiki's make of the cases above whose answer is an expanded text: "
@@ -57,7 +56,6 @@ def how_to_read(cases):
             "- **failed**: the parser gave an error or ended; **slow**: no answer in 10 seconds, "
             "twice;",
             f"- **not measured**: fewer than {FEWEST_CASES} cases, or no result;",
-            "- **not its aim**: its own pages say so.",
             "- the [first tables](#at-a-glance) leave the controls out, so a \"partly\" here may "
             "be a \"yes\" there;",
         ]),
@@ -93,9 +91,6 @@ def parsers(folder, results, cases, head_of):
         if not makes_pages(about):
             continue
         name = path.parent.name
-        for aim in about["not_aim"]:
-            if not re.match(r"https://\S+$", aim.get("url", "")):
-                raise Refused(f"{name}: what is not its aim needs the address where it says so")
         file = f"{name}-{about['version']}.tsv"
         cells = None
         if file in files:
@@ -212,9 +207,6 @@ def state(name, cases, parser):
         return {**told, "state": NOT_MEASURED}
     if telling or same == len(judged):
         return {**told, "state": compared(same, len(judged))}
-    for aim in parser["not_aim"]:
-        if name in aim["rows"]:
-            return {**told, "state": NOT_AIM, "url": aim["url"]}
     return {**told, "state": SAYS_SO if any(lacks for _, lacks in judged) else NO}
 
 
@@ -227,8 +219,6 @@ def without_controls(name, cases, parser):
 
 def short(found):
     """A state in a cell."""
-    if found["state"] == NOT_AIM:
-        return f"[{NOT_AIM}]({found['url']})"
     text = f"{PARTLY} {found['same']}/{found['cases']}" if found["state"] == PARTLY \
         else found["state"]
     if found["state"] in (PARTLY, NO):

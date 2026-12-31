@@ -732,14 +732,12 @@ def documents():
          *(one.about for one in with_trees if one.about and not makes_pages(one.about))])
     judges = {columns.CLASSIC, columns.PARSOID}
     for one in compared_parsers:
-        overview.check_for(one)
-    in_rows = overview.by_support(
-        overview.made(overview.rows(), compared_parsers,
-                      columns.judged(rows, of_cases) | {
-                          (one["kind"], one["name"]) for one in trees.names()},
-                      {row["name"].replace("`", "") for row in expanded}),
-        compared_parsers, judges)
-    first = overview.tables(in_rows, compared_parsers, judges)
+        overview.check_purpose(one)
+    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases) | {
+        (one["kind"], one["name"]) for one in trees.names()})
+    kinds = overview.kinds_of(of_rows)
+    in_rows = overview.by_support(of_rows, kinds, judges)
+    first = overview.tables(in_rows, compared_parsers, kinds, judges)
     group_of = {("call" if row["name"] in of_names else "cases", row["name"].replace("`", "")):
                 f"Expansion: {row['group']}" for row in expanded}
     own_group = {(row["kind"], row["name"]): row["group"] for row in rows}

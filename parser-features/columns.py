@@ -17,7 +17,7 @@ CLASSIC, PARSOID = "Classic", "Parsoid"
 
 
 def said():
-    """For each parser what it says, what is not its aim and what we remark of its rows."""
+    """For each parser what it says and what we remark of its rows."""
     return {name: {"remarks": [], **told}
             for name, told in json.loads(SAID.read_text(encoding="utf-8")).items()}
 
@@ -97,8 +97,8 @@ def by_tests(parsers):
 
 def about(one):
     """What a parser tells of itself, by its parser.json."""
-    return {**{key: one[key] for key in ("name", "for", "purpose", "url", "says", "not_aim")
-               if key in one}, "remarks": one.get("remarks", [])}
+    return {**{key: one[key] for key in ("name", "purpose", "url", "says") if key in one},
+            "remarks": one.get("remarks", [])}
 
 
 def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=None, readers=()):
@@ -115,7 +115,7 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=N
     for place, one in enumerate(parsers):
         names, given = of_expansion(expanded, place, calls), of_probes(one["cells"] or {})
         if one["name"] == OWN:
-            check_own([*one["says"], *({"url": url} for url in one["for"].values())], docs)
+            check_own(one["says"], docs)
             names = own_names(rows, expanded, place, calls)
             given = {**given, **of_library(library, answers)}
         names = {**names, **trees.get(one["name"], {})}

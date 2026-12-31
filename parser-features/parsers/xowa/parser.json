@@ -3,9 +3,6 @@
   "version": "4.6.15.2101",
   "about": "of January 2021, its last release",
   "url": "https://github.com/gnosygnu/xowa",
-  "for": {
-    "page": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/README.md?plain=1#L1-L8"
-  },
   "purpose": "an application that shows a copy of Wikipedia without a network",
   "host": "{language}.wikipedia.org",
   "told": [
@@ -42,7 +39,6 @@
       "note": "39 of the 84 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the line before it and the list of calls behind it"
     }
   ],
-  "not_aim": [],
   "says": [
     {
       "row": "tree",

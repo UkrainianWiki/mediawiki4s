@@ -10,7 +10,7 @@ import official  # noqa: E402
 from common import NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, YES, Refused  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT  # noqa: E402
 
-NOTHING = {"for": {}, "says": [], "not_aim": [], "remarks": []}
+NOTHING = {"says": [], "remarks": []}
 
 
 def name(kind, text, parsoid=None, cases=0, state=NOT_MEASURED):
@@ -126,12 +126,12 @@ class Others(unittest.TestCase):
     def test_who_was_asked_for_trees_only_stands_behind_the_others(self):
         key = ("element", "calls")
         reader = {"name": "R", "version": "1", "url": "https://a.org", "purpose": "a reader",
-                  "for": {"text": "https://a.org"}, "says": [], "not_aim": []}
+                  "says": []}
         found = columns.made([], [], [{"name": "A", "cells": None, **NOTHING}], [], [], [], set(),
                              columns.HERE.parent / "docs", {"R": {key: PARTLY}}, [reader])
         self.assertEqual([one["name"] for one in found], ["Classic", "Parsoid", "A", "R"])
-        self.assertEqual((found[3]["names"], found[3]["probes"], found[3]["for"]),
-                         ({key: PARTLY}, {}, {"text": "https://a.org"}))
+        self.assertEqual((found[3]["names"], found[3]["probes"], found[3]["purpose"]),
+                         ({key: PARTLY}, {}, "a reader"))
 
     def test_what_mediawiki_was_asked(self):
         rows = [name("tag", "a", {"state": SAME}), name("call", "b", cases=1), name("tag", "c")]

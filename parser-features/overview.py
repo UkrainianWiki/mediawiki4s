@@ -18,9 +18,8 @@ from shown import HIDDEN, VOID, Shown
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-NOT_AIM = "not its aim"
 # What a cell comes from.
-RUN, SAYS, AIM, TESTS = "run", "says", "not_aim", "tests"
+RUN, SAYS, TESTS = "run", "says", "tests"
 # An address of a program's source, where nobody says it but we read it so.
 SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?")
 
@@ -237,14 +236,11 @@ def by_run(row, parser, judged):
 ADDRESS = re.compile(r"(?:https://|\.\./)\S+")
 
 
-def check_says(parser, rows, others):
+def check_says(parser, rows):
     """Refuses what a parser's documentation is told to say without an address, of a row that is not
-    there or twice of one row. `others` are the rows of the other tables, which may be not its aim
-    too."""
+    there or twice of one row."""
     known, seen = {row.name for row in rows}, set()
     entries = [(entry["row"], entry) for entry in parser["says"]]
-    entries += [(row, aim) for aim in parser["not_aim"] for row in aim["rows"]
-                if row not in others - known]
     remarks = [(row, None) for one in parser["remarks"] for row in one["rows"]]
     for row, entry in [*entries, *remarks]:
         where = f"{parser['name']}: what is said of {row}"
@@ -261,18 +257,11 @@ def check_says(parser, rows, others):
         seen.add(row)
 
 
-def check_for(parser):
-    """Refuses a parser of which nobody told what it is for, or not where it says so: that puts it
-    into the first tables."""
-    said = parser.get("for") or {}
-    if not said or not said.keys() <= {PAGE, TEXT}:
-        raise Refused(f"{parser['name']}: `for` needs `{PAGE}`, `{TEXT}` or both")
-    for kind, url in said.items():
-        if not ADDRESS.fullmatch(url or ""):
-            raise Refused(f"{parser['name']}: that it is for `{kind}` needs the address where it "
-                          "says so")
+def check_purpose(parser):
+    """Refuses a parser of which nobody told in a sentence what it is. That is for the reader and
+    decides nothing."""
     if not parser.get("purpose"):
-        raise Refused(f"{parser['name']}: `purpose` needs a sentence of what it is for")
+        raise Refused(f"{parser['name']}: `purpose` needs a sentence of what it is")
 
 
 def of_said(entry):
@@ -296,34 +285,31 @@ def of_tests(share, behind):
 
 
 def cell_of(row, parser, judged):
-    """The state of a row for a parser and what it comes from: a run, then what is not its aim, then
-    what its documentation says. What a run overrules stays beside it."""
+    """The state of a row for a parser and what it comes from: a run, then what its documentation
+    says or its source shows. What a run overrules stays beside it."""
     state, behind = by_run(row, parser, judged)
     said = next((entry for entry in parser["says"] if entry["row"] == row.name), None)
-    aim = next((one for one in parser["not_aim"] if row.name in one["rows"]), None)
     remark = next((one["note"] for one in parser["remarks"] if row.name in one["rows"]), None)
     if row.suite and "parts" in parser:
         return of_tests(parser["parts"][row.suite], {
             **behind, **({"remark": remark} if remark else {})})
     found = {**behind,
              **({"says": said["answer"]} if said else {}),
-             **({"url": (aim or said)["url"]} if aim or said else {}),
-             **({"note": (aim or said)["note"]} if "note" in (aim or said or {}) else {}),
+             **({"url": said["url"]} if said else {}),
+             **({"note": said["note"]} if "note" in (said or {}) else {}),
              **({"remark": remark} if remark else {})}
     if state:
         return {"state": state, "from": RUN, **found}
-    if aim:
-        return {"state": NOT_AIM, "from": AIM, **found}
     if said:
         return {"state": of_said(said), "from": SAYS, **found}
     return {"state": UNKNOWN, **found}
 
 
-def made(rows, parsers, judged, others=frozenset()):
+def made(rows, parsers, judged):
     """The rows with what each holds and a cell for each parser, `parsers` in the order of the
-    columns. `others` are the names of the rows of the other tables."""
+    columns."""
     for parser in parsers:
-        check_says(parser, rows, others)
+        check_says(parser, rows)
 
     def probes(row):
         ids = {id_ for parser in parsers for id_ in probes_of(row, parser["probes"])}
@@ -370,19 +356,20 @@ def link_of(cell, parser, places):
 
 def of_languages(states):
     """One state of a name that has a row for each language."""
-    state = of_names(NO if one == NOT_AIM else one for one in states)
+    state = of_names(states)
     return NOT_MEASURED if state == UNKNOWN else state
 
 
 HOW_TO_READ = "\n".join([
     "- One word for each group of things a parser may do: it does **all**, **most**, "
-    "**some**, **few** or **none** of them. **not its aim**: it leaves them to others.",
+    "**some**, **few** or **none** of them.",
     "- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is "
     "unknown and counts as not there. **unknown**: not run, and we found no word of it. \"All\" "
     "has to be run wherever any parser was.",
-    "- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. What [the "
-    "others](#what-the-parsers-were-told) are for, and so which table they stand in, goes by their "
-    "own words: some are for both.",
+    "- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. Every "
+    "[parser](#what-the-parsers-were-told) is judged by what it does, not by what its authors say "
+    "of their aims: what it does not do is \"no\", for all alike, and what it does puts it into "
+    "one table or both.",
     "- mediawiki4s's authors write this page and chose the names and cases where there are no "
     "official tests. A group's name leads to its rows and [their "
     "counts](#the-rows-and-their-counts).",
@@ -417,8 +404,8 @@ ROWS = [
         "- **The word of a group** is the mean of its rows, each row counting the same: a row "
         "gives its share of official tests, else n of m, and half for what is right in part; a "
         "\"yes\" that nobody ran gives 1, such a \"partly\" a half, \"no\", \"unknown\" and "
-        "\"not measured\" nothing. What is not its aim is left out, and so is the row of "
-        "Wiktionary, which nobody measured yet. \"All\" is every row whole, and needs a "
+        "\"not measured\" nothing. The row of Wiktionary, which nobody measured yet, "
+        "is left out. \"All\" is every row whole, and needs a "
         "run of each row that any parser was run for: resting on documentation or source there, "
         "it is \"most\" at best. \"Most\" is two thirds and "
         "more, \"some\" one third and more, \"few\" less than that, \"none\" nothing at all.",
@@ -607,14 +594,14 @@ SAID = re.compile("yes|partly|no")
 
 
 def share_of(cell):
-    """How much of a row a parser does, from 0 to 1; None for what is not its aim. What is unknown
-    gives nothing, so that nobody gains by it."""
+    """How much of a row a parser does, from 0 to 1. What is unknown gives nothing, so that nobody
+    gains by it."""
     if cell.get("from") == RUN:
         return (cell["right"] + HALF * cell["in_part"]) / cell["of"]
     if "tests" in cell:
         return Fraction(cell["tests"]["passed"], cell["tests"]["of"])
-    if cell["state"] in (UNKNOWN, NOT_MEASURED, NOT_AIM):
-        return None if cell["state"] == NOT_AIM else Fraction(0)
+    if cell["state"] in (UNKNOWN, NOT_MEASURED):
+        return Fraction(0)
     return OF_SAID[SAID.search(cell["state"])[0]]
 
 
@@ -626,29 +613,41 @@ def in_short(cells, others_run=()):
     """The cells of a group's rows in one word, with the share that it goes by, and whether some row
     was `said` and not run, or is `unknown`. `others_run` tells of each cell whether any parser was
     run for its row: without a run of its own there a parser has not "all"."""
-    shares = [share for share in map(share_of, cells) if share is not None]
+    shares = list(map(share_of, cells))
     unknown = [cell for cell in cells if cell["state"] in (UNKNOWN, NOT_MEASURED)]
-    if not shares or len(unknown) == len(shares):
-        return {"word": UNKNOWN if unknown else NOT_AIM, "said": False, "unknown": False}
+    if len(unknown) == len(shares):
+        return {"word": UNKNOWN, "said": False, "unknown": False}
     mean = Fraction(sum(shares)) / len(shares)
     word = next((word for word, least in SHARES if mean >= least), FEW if mean else NONE)
-    if word == ALL and any(run and not is_run(cell) and cell["state"] != NOT_AIM
-                           for cell, run in zip(cells, others_run)):
+    if word == ALL and any(run and not is_run(cell) for cell, run in zip(cells, others_run)):
         word = MOST
     return {"word": word, "share": round(float(mean), 2),
             "said": any(cell.get("from") == SAYS for cell in cells), "unknown": bool(unknown)}
 
 
-def by_support(found, parsers, judges):
-    """The rows of each group by how widely they are supported, the most widely first: by the mean
-    share over the parsers but the `judges`, of those `parsers` that stand in a table with the row.
-    Rows with the same keep their order."""
-    kinds = {parser["name"]: parser["for"].keys() for parser in parsers}
+# What a parser has to do, at least in part, to stand in a table: put templates in or write HTML, or
+# change wikitext.
+MAKES_A_PAGE = ("expanded text", "HTML")
+EDITING = "Editing"
 
+
+def kinds_of(found):
+    """For each parser the tables that it stands in, by what the rows of `made` have of it. Whether a
+    run shows it, or its documentation or source, is the same."""
+    asked = {PAGE: [one for one in found if one["row"] in MAKES_A_PAGE],
+             TEXT: [one for one in found if one["group"] == EDITING]}
+    return {name: {kind for kind, rows in asked.items()
+                   if any(share_of(one["cells"][name]) for one in rows)}
+            for name in found[0]["cells"]}
+
+
+def by_support(found, kinds, judges):
+    """The rows of each group by how widely they are supported, the most widely first: by the mean
+    share over the parsers but the `judges`, that stand in a table with the row by `kinds`. Rows with
+    the same keep their order."""
     def support(one):
-        shares = [share for name, cell in one["cells"].items()
-                  if name not in judges and not kinds[name].isdisjoint(one["tables"])
-                  for share in [share_of(cell)] if share is not None]
+        shares = [share_of(cell) for name, cell in one["cells"].items()
+                  if name not in judges and not kinds[name].isdisjoint(one["tables"])]
         return Fraction(sum(shares)) / len(shares) if shares else Fraction(0)
     return [one for mine in by_group(found).values() for one in sorted(
         mine, key=lambda one: (one["row"] == WIKTIONARY, -support(one)))]
@@ -664,14 +663,13 @@ COLOURS = {
     FEW: ("#ee8a2f", DARK, "#ee8a2f"),
     NONE: ("#d73027", WHITE, "#d73027"),
     UNKNOWN: ("#c4cad1", DARK, "#c4cad1"),
-    NOT_AIM: ("#ffffff", "#57606a", "#8c959f"),
 }
 # Beside the page, whose links to them are relative.
 FOLDER = "parser-features"
 
 
 def address(word):
-    return f"{FOLDER}/{word.replace(' ', '-')}.svg"
+    return f"{FOLDER}/{word}.svg"
 
 
 def pictures():
@@ -680,9 +678,8 @@ def pictures():
         '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20" viewBox="0 0 60 20" '
         f'role="img">\n<title>{word}</title>\n'
         f'<rect x="0.5" y="0.5" width="59" height="19" rx="4" fill="{ground}" stroke="{edge}"/>\n'
-        f'<text x="30" y="14" text-anchor="middle" font-family="sans-serif" font-size="11"'
-        + (' textLength="52" lengthAdjust="spacingAndGlyphs"' if word == NOT_AIM else "")
-        + f' fill="{letters}">{word}</text>\n</svg>\n')
+        f'<text x="30" y="14" text-anchor="middle" font-family="sans-serif" font-size="11" '
+        f'fill="{letters}">{word}</text>\n</svg>\n')
         for word, (ground, letters, edge) in COLOURS.items()}
 
 
@@ -726,14 +723,13 @@ WIDEST = 9
 def is_low(cells):
     """Whether a parser has nothing but "no" and "few" in a table, or what tells as little. The word
     decides, since the share beside it is a rounded one."""
-    return all(cell["word"] in (FEW, NONE, UNKNOWN, NOT_AIM) for cell in cells)
+    return all(cell["word"] in (FEW, NONE, UNKNOWN) for cell in cells)
 
 
 def support_of(cells):
     """How much of the groups of a table a parser has: the mean of their shares. What is unknown
-    gives nothing, what is not its aim is left out."""
-    shares = [cell.get("share", 0) for cell in cells if cell["word"] != NOT_AIM]
-    return math.fsum(shares) / len(shares) if shares else 0
+    gives nothing."""
+    return math.fsum(cell.get("share", 0) for cell in cells) / len(cells) if cells else 0
 
 
 def mean_of_tests(parser):
@@ -744,14 +740,14 @@ def mean_of_tests(parser):
     return sum(shares, Fraction(0)) / len(shares) if shares else Fraction(0)
 
 
-def tables(found, parsers, judges=()):
-    """The first tables: for each kind of parsers its groups, and who has a column. MediaWiki's own
+def tables(found, parsers, kinds, judges=()):
+    """The first tables: for each kind of parsers its groups, and who has a column by `kinds`. MediaWiki's own
     (`judges`) stand first. The others that make a page stand by their official tests, and those
     with the same by their shares in the table; no such tests are of reading and changing, so there
     the shares alone decide, but for where the data comes from."""
     made = []
     for kind in (PAGE, TEXT):
-        some = [parser for parser in parsers if kind in parser["for"]]
+        some = [parser for parser in parsers if kind in kinds[parser["name"]]]
         groups = [{"kind": kind, **one} for one in glance(
             [one for one in found if kind in one["tables"]], some)]
         cells = {one["name"]: [group["cells"][one["name"]] for group in groups] for one in some}
@@ -797,10 +793,11 @@ def groups_table(one):
 
 HEADINGS = {PAGE: "Parsers that make a page", TEXT: "Parsers that read or change wikitext"}
 INTRODUCTIONS = {
-    PAGE: "They put templates in, or write HTML, or both. Behind MediaWiki's two they stand by the "
+    PAGE: "They put templates in, or write HTML, at least in part, by the rows of Output. Behind MediaWiki's two they stand by the "
           "mean of their shares of [four suites of official tests](#the-official-tests), which "
           "mediawiki4s was built with, and those with the same mean by their shares in this table.",
-    TEXT: "They tell a program what is in a page, or change it. No official tests are of that, so "
+    TEXT: "They change wikitext, at least in part, by the rows of Editing. No official tests are "
+          "of that, so "
           "behind Parsoid they stand by the mean of their shares in this table, without the group "
           "of where the data comes from, which says nothing of reading. Much of these is by their "
           "documentation, and what was run is by cases of mediawiki4s's authors. For Editing only "
@@ -826,13 +823,20 @@ def first_tables(made, parsers):
     def told(name):
         one = by_name[name]
         return f"- **[{name}]({one['url']})**: {one['purpose']}."
-    return [part for one in made for part in (
+    placed = {name for one in made for name in [*one.parsers, *one.below]}
+    nowhere = [name for name in by_name if name not in placed]
+    return [*(part for one in made for part in (
         f"### {HEADINGS[one.kind]}", introduction(one, parsers), groups_table(one),
         *(["Every group is \"few\" or less for these, so they have no column. The counts of their "
            "cases stand [below](#cases-right-by-area), what became of their probes "
            "[there](#the-probes), all else in [parser-features.json](parser-features.json):\n\n"
            + "\n".join(map(told, one.below))]
-          if one.below else []))]
+          if one.below else []))),
+        *(["In neither table, since no row that decides it is \"yes\" or \"partly\" for these. "
+           "[What the rows ask](#group-output) may be more than the plain thing. What became of their probes stands [below](#the-probes), all "
+           "else in [parser-features.json](parser-features.json):\n\n"
+           + "\n".join(map(told, sorted(nowhere, key=str.lower)))]
+          if nowhere else [])]
 
 
 def tests_of(suite):

@@ -6,24 +6,12 @@
   ],
   "about": "of December 2026",
   "url": "https://github.com/earwig/mwparserfromhell",
-  "for": {
-    "text": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/README.rst?plain=1#L8-L10"
-  },
   "purpose": "a Python parser that finds and changes the templates, links and tags of a page",
   "told": [
     "nothing of the wiki: it reads a text by itself and has its own list of tags"
   ],
   "notes": [
     "It gives an element without its place in the text: the places are counted from the texts of the nodes before it."
-  ],
-  "not_aim": [
-    {
-      "rows": [
-        "expanded text",
-        "HTML"
-      ],
-      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/README.rst?plain=1#L136-L145"
-    }
   ],
   "says": [
     {
@@ -51,14 +39,32 @@
     {
       "row": "a live wiki",
       "answer": "no",
-      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/README.rst?plain=1#L177-L224",
-      "note": "the program gets the text of a page itself, as the examples there show"
+      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/utils.py#L36-L79",
+      "note": "it reads the text or the file that a program gives it"
     },
     {
       "row": "without a network",
       "answer": "yes",
-      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/README.rst?plain=1#L136-L138",
+      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/utils.py#L36-L79",
       "note": "it reads the text that it is given"
+    },
+    {
+      "row": "expanded text",
+      "answer": "no",
+      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/nodes/template.py#L71-L75",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/nodes/_base.py#L48-L65",
+      "note": "a node writes itself as wikitext, as plain text or as a drawing of the tree"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/utils.py#L36-L79",
+      "note": "it reads the text or the file that a program gives it, as wikitext"
     }
   ]
 }

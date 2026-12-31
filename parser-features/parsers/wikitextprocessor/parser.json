@@ -3,10 +3,6 @@
   "version": "76598f8",
   "about": "of 2026-12, the newest commit",
   "url": "https://github.com/tatuylonen/wikitextprocessor",
-  "for": {
-    "page": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L3-L31",
-    "text": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L12-L13"
-  },
   "purpose": "a Python package that expands the templates and modules of a dump's pages to take data out of them",
   "host": "{language}.wikipedia.org",
   "told": [
@@ -25,7 +21,6 @@
     "It makes the id of its own wiki of the language and the project, `ukwikipedia`, which is the id of no wiki, so `getSitelink` without a wiki finds nothing.",
     "Its `node_to_html` was asked for the probes that want HTML. It expands the templates and leaves the marks of wikitext as they are, as a comment in its code says."
   ],
-  "not_aim": [],
   "says": [
     {
       "row": "tree",

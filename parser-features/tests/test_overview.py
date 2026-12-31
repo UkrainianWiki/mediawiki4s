@@ -208,11 +208,14 @@ def row(name="a dump", names=(), probes="", group="Lua", note="", tables=("page"
     return overview.Row(group, name, tables, frozenset(names), probes, "", note)
 
 
-def parser(name="Other", names=None, probes=None, says=(), not_aim=(), remarks=(),
-           kinds=("page",)):
-    return {"name": name, "for": {kind: "https://example.org/a" for kind in kinds},
-            "url": "https://example.org/a", "purpose": f"what {name} is for", "names": names or {}, "probes": probes or {}, "says": list(says),
-            "not_aim": list(not_aim), "remarks": list(remarks)}
+def parser(name="Other", names=None, probes=None, says=(), remarks=(), kinds=("page",)):
+    return {"name": name, "kinds": set(kinds), "url": "https://example.org/a", "purpose": f"what {name} is for", "names": names or {}, "probes": probes or {}, "says": list(says),
+            "remarks": list(remarks)}
+
+
+def kinds_in(parsers):
+    """The tables that a test puts its parsers in; `Kinds` tests how the rows do it."""
+    return {one["name"]: one["kinds"] for one in parsers}
 
 
 A, B, C = (("call", name) for name in "abc")
@@ -225,15 +228,11 @@ class Cells(unittest.TestCase):
     def cell(self, one, other, judged=frozenset({A, B, C})):
         return overview.cell_of(one, other, judged)
 
-    def test_the_order_run_not_its_aim_says_unknown(self):
+    def test_the_order_run_says_unknown(self):
         says = [{"row": "a dump", "answer": "yes", "url": URL}]
-        aims = [{"rows": ["a dump"], "url": URL + "im"}]
         mine = row(names=[A])
-        ran = self.cell(mine, parser(names={A: "no"}, says=says, not_aim=aims))
+        ran = self.cell(mine, parser(names={A: "no"}, says=says))
         self.assertEqual((ran["state"], ran["from"]), ("no", "run"))
-        aim = self.cell(mine, parser(says=says, not_aim=aims))
-        self.assertEqual((aim["state"], aim["from"], aim["url"]),
-                         ("not its aim", "not_aim", URL + "im"))
         said = self.cell(mine, parser(says=says))
         self.assertEqual((said["state"], said["from"], said["url"]), ("says yes", "says", URL))
         self.assertEqual(self.cell(mine, parser()), {"state": "unknown"})
@@ -311,14 +310,13 @@ class Cells(unittest.TestCase):
 class Said(unittest.TestCase):
     """What may be told of a documentation."""
 
-    def refused(self, text, says=(), not_aim=()):
+    def refused(self, text, says=()):
         with self.assertRaisesRegex(Refused, text):
-            overview.made([row()], [parser(says=says, not_aim=not_aim)], set())
+            overview.made([row()], [parser(says=says)], set())
 
     def test_without_an_address(self):
         self.refused("address", [{"row": "a dump", "answer": "yes"}])
         self.refused("address", [{"row": "a dump", "answer": "yes", "url": "README"}])
-        self.refused("address", not_aim=[{"rows": ["a dump"]}])
 
     def test_of_a_row_that_is_not_there(self):
         self.refused("no row", [{"row": "a dumb", "answer": "yes", "url": URL}])
@@ -326,15 +324,6 @@ class Said(unittest.TestCase):
     def test_twice(self):
         one = {"row": "a dump", "answer": "yes", "url": URL}
         self.refused("twice", [one, one])
-        self.refused("twice", [one], [{"rows": ["a dump"], "url": URL}])
-
-    def test_what_is_not_its_aim_may_be_a_row_of_another_table(self):
-        aims = [{"rows": ["mw.wikibase", "a dump"], "url": URL}]
-        found, = overview.made([row()], [parser(not_aim=aims)], set(), {"mw.wikibase"})
-        self.assertEqual(found["cells"]["Other"]["state"], "not its aim")
-        # One that no table has is a slip of the pen.
-        with self.assertRaisesRegex(Refused, "mw.wikibase"):
-            overview.made([row()], [parser(not_aim=aims)], set())
 
     def test_neither_yes_nor_no(self):
         self.refused("neither", [{"row": "a dump", "answer": "perhaps", "url": URL}])
@@ -347,7 +336,7 @@ class Said(unittest.TestCase):
 class Section(unittest.TestCase):
     def section(self, rows, parsers):
         found = overview.made(rows, parsers, {A, B})
-        return overview.section(found, overview.tables(found, parsers),
+        return overview.section(found, overview.tables(found, parsers, kinds_in(parsers)),
                                 lambda name, key: f"Expansion: {key[1]}, by {name}")
 
     def test_a_note_of_what_is_said_stands_below_its_table(self):
@@ -462,8 +451,8 @@ class Languages(unittest.TestCase):
     def test_one_state_of_the_rows_of_a_name(self):
         def state(*states):
             return overview.of_languages(iter(states))
-        self.assertEqual(state("yes", "not its aim"), "partly")
-        self.assertEqual(state("not its aim"), "no")
+        self.assertEqual(state("yes", "no"), "partly")
+        self.assertEqual(state("no"), "no")
         self.assertEqual(state("not measured"), "not measured")
 
 
@@ -489,10 +478,9 @@ class Glance(unittest.TestCase):
     def test_all_needs_a_run_where_others_were_run(self):
         def words(cells, run):
             return overview.in_short(cells, run)["word"]
-        says, aim = said("says yes"), {"state": "not its aim", "from": "not_aim"}
+        says = said("says yes")
         self.assertEqual(words([ran(2, 2), says], [True, True]), "most")
         self.assertEqual(words([ran(2, 2), says], [True, False]), "all")
-        self.assertEqual(words([ran(2, 2), aim], [True, True]), "all")
         self.assertEqual(words([ran(2, 2), {"state": "tests 100 %", "from": "tests", "tests": {
             "passed": 9, "of": 9}}], [True, True]), "all")
         self.assertEqual(words([ran(1, 2), says, UNKNOWN], [True] * 3), "some")
@@ -505,12 +493,11 @@ class Glance(unittest.TestCase):
         self.assertEqual((shown["P"]["word"], shown["Q"]["word"]), ("all", "most"))
 
     def test_the_share_of_a_row(self):
-        aim = {"state": "not its aim", "from": "not_aim"}
         for one, share in ((ran(2, 2), 1), (ran(0, 3), 0), (ran(1, 4), 0.25),
                            (ran(1, 4, in_part=2), 0.5), (said("says yes"), 1),
                            (said("yes, by its source"), 1), (said("says partly"), 0.5),
                            (said("partly, by its source"), 0.5), (said("says no"), 0),
-                           (said("no, by its source"), 0), (UNKNOWN, 0), (aim, None)):
+                           (said("no, by its source"), 0), (UNKNOWN, 0)):
             self.assertEqual(overview.share_of(one), share, one)
 
     def test_the_word_goes_by_the_mean_of_the_rows(self):
@@ -535,11 +522,9 @@ class Glance(unittest.TestCase):
         self.assertEqual(self.word(ran(0, 1), UNKNOWN), "none ?")
         self.assertEqual(self.word(UNKNOWN, UNKNOWN), "unknown")
 
-    def test_what_is_not_its_aim_is_left_out(self):
-        aim = {"state": "not its aim", "from": "not_aim"}
-        self.assertEqual(self.word(ran(1, 1), aim), "all")
-        self.assertEqual(self.word(aim, aim), "not its aim")
-        self.assertEqual(self.word(UNKNOWN, aim), "unknown")
+    def test_what_a_parser_does_not_do_counts_as_nothing(self):
+        self.assertEqual(self.word(ran(1, 1), said("says no")), "some *")
+        self.assertEqual(self.word(ran(1, 1), said("no, by its source")), "some *")
 
     def test_what_nobody_ran_is_marked(self):
         self.assertEqual(self.word(ran(1, 1), said("says yes")), "all *")
@@ -556,7 +541,8 @@ class Glance(unittest.TestCase):
             return f"![{word}](parser-features/{word}.svg)"
         heads = " | ".join("&nbsp;" * (9 - len(name)) + name + "&nbsp;" * (9 - len(name))
                            for name in ("P", "Other", "Third"))
-        first, _ = overview.tables(overview.made(rows, parsers, {A, B}), parsers)
+        first, _ = overview.tables(overview.made(rows, parsers, {A, B}), parsers,
+                                   kinds_in(parsers))
         self.assertEqual(overview.groups_table(first), "\n".join([
             f"|  | {heads} |", "| --- | --- | --- | --- |",
             f"| [Lua](#group-lua) | {picture('most')} | {picture('some')}&nbsp;? | "
@@ -575,12 +561,13 @@ class Glance(unittest.TestCase):
         parsers = [parser("Classic", {C: "yes"}),
                    parser("P", {A: "no", B: "yes", ("tag", "d"): "no"}),
                    parser("Q", {A: "no", B: "partly", C: "partly", ("tag", "d"): "no"})]
-        found = overview.by_support(overview.made(rows, parsers, set()), parsers, {"Classic"})
+        found = overview.by_support(overview.made(rows, parsers, set()), kinds_in(parsers),
+                                    {"Classic"})
         self.assertEqual([one["row"] for one in found], ["b", "c", "a", "d", "z"])
         # Who is not for the table of a row says nothing of it.
         reader = parser("R", {A: "yes"}, kinds=["text"])
         found = overview.by_support(overview.made(rows, [*parsers, reader], set()),
-                                    [*parsers, reader], {"Classic"})
+                                    kinds_in([*parsers, reader]), {"Classic"})
         self.assertEqual([one["row"] for one in found], ["b", "c", "a", "d", "z"])
 
 
@@ -591,7 +578,8 @@ class Tables(unittest.TestCase):
             row("a change", [C], group="Editing", tables=("text",))]
 
     def tables(self, *parsers, judges=()):
-        return overview.tables(overview.made(self.ROWS, parsers, {A, B, C}), parsers, judges)
+        return overview.tables(overview.made(self.ROWS, parsers, {A, B, C}), parsers,
+                               kinds_in(parsers), judges)
 
     def test_a_group_and_a_parser_stand_where_they_belong(self):
         page, text = self.tables(parser("P", {A: "yes"}), parser("R", {A: "yes"}, kinds=["text"]),
@@ -658,7 +646,8 @@ class Tables(unittest.TestCase):
                 row("a wiki", [B], group=overview.SOURCES, tables=("text",))]
         parsers = [parser("reads", {A: "yes", B: "no"}, kinds=["text"]),
                    parser("fetches", {A: "partly", B: "yes"}, kinds=["text"])]
-        _, text = overview.tables(overview.made(rows, parsers, {A, B}), parsers)
+        _, text = overview.tables(overview.made(rows, parsers, {A, B}), parsers,
+                                  kinds_in(parsers))
         self.assertEqual(text.parsers, ["reads", "fetches"])
         self.assertEqual([one["group"] for one in text.groups], ["Output", overview.SOURCES])
 
@@ -670,14 +659,57 @@ class Tables(unittest.TestCase):
         self.assertLess(text.index("### Parsers that make a page"), text.index("**[Q]"))
         self.assertLess(text.index("**[Q]"), text.index("### Parsers that read or change wikitext"))
 
-    def test_what_a_parser_is_for_needs_an_address(self):
-        overview.check_for(parser("P", kinds=["page", "text"]))
-        for text, more in (("`for` needs", {"for": {}}), ("`for` needs", {"for": None}),
-                           ("`for` needs", {"for": {"html": URL}}),
-                           ("address", {"for": {"page": ""}}),
-                           ("address", {"for": {"page": "README"}}), ("purpose", {"purpose": ""})):
-            with self.assertRaisesRegex(Refused, text):
-                overview.check_for({**parser("P"), **more})
+    def test_who_stands_in_no_table_is_told_too(self):
+        some = [parser("P", {A: "yes"}), parser("Q", kinds=())]
+        text = "\n".join(overview.first_tables(self.tables(*some), some))
+        self.assertIn(f"In neither table", text)
+        self.assertLess(text.index("In neither table"), text.index(f"- **[Q]({URL})**: what Q is for."))
+        some = [parser("P", {A: "yes"})]
+        self.assertNotIn("In neither", "\n".join(overview.first_tables(self.tables(*some), some)))
+
+    def test_what_a_parser_is_needs_a_sentence(self):
+        overview.check_purpose(parser("P"))
+        for purpose in ("", None):
+            with self.assertRaisesRegex(Refused, "purpose"):
+                overview.check_purpose({**parser("P"), "purpose": purpose})
+
+
+class Kinds(unittest.TestCase):
+    """The tables that a parser stands in go by what it does."""
+    ROWS = [row("expanded text", [A], group="Output"), row("HTML", [B], group="Output"),
+            row("a tree", [("call", "d")], group="Output"), row("a change", [C], group="Editing"),
+            row("the rest stays", group="Editing")]
+
+    def kinds(self, names=None, **says):
+        told = [{"row": name.replace("_", " "), "answer": answer, "url": URL}
+                for name, answer in says.items()]
+        return overview.kinds_of(overview.made(self.ROWS, [parser("P", names, says=told)],
+                                               {A, B, C, ("call", "d")}))["P"]
+
+    def test_who_puts_templates_in_or_writes_html_makes_a_page(self):
+        for names in ({A: "yes"}, {B: "yes"}, {A: "no", B: "partly"}):
+            self.assertEqual(self.kinds(names), {"page"}, names)
+
+    def test_who_has_some_of_editing_changes_wikitext(self):
+        self.assertEqual(self.kinds({C: "partly"}), {"text"})
+        self.assertEqual(self.kinds({A: "yes", C: "yes"}), {"page", "text"})
+
+    def test_it_is_the_same_who_tells_it(self):
+        self.assertEqual(self.kinds(expanded_text="yes"), {"page"})
+        self.assertEqual(self.kinds(HTML="partly", the_rest_stays="partly"), {"page", "text"})
+        self.assertEqual(self.kinds(HTML="no", the_rest_stays="no"), set())
+
+    def test_a_run_overrules_what_is_said(self):
+        self.assertEqual(self.kinds({B: "no"}, HTML="yes"), set())
+
+    def test_nothing_else_makes_a_place(self):
+        self.assertEqual(self.kinds({("call", "d"): "yes"}), set())
+        self.assertEqual(self.kinds(), set())
+
+    def test_the_rows_that_decide_are_there(self):
+        rows = overview.rows()
+        self.assertLessEqual(set(overview.MAKES_A_PAGE), {one.name for one in rows})
+        self.assertIn(overview.EDITING, {one.group for one in rows})
 
 
 def share(passed, of, not_loaded=()):
@@ -763,7 +795,8 @@ class OfficialTests(unittest.TestCase):
     def test_a_long_name_may_stand_in_two_lines(self):
         parsers = [parser("wikitextprocessor", {A: "yes"}), parser("P", {A: "yes"})]
         rows = overview.made([row("a", [A])], parsers, {A})
-        found, = overview.section(rows, overview.tables(rows, parsers), lambda *_: "G")
+        found, = overview.section(
+            rows, overview.tables(rows, parsers, kinds_in(parsers)), lambda *_: "G")
         self.assertIn("|  | P | wikitext&#8203;processor |", found)
 
     def test_the_libraries_stand_by_their_numbers_of_tests(self):
@@ -804,7 +837,7 @@ class Pictures(unittest.TestCase):
     def test_each_word_has_a_picture_that_can_be_read(self):
         pictures = overview.pictures()
         self.assertEqual(sorted(pictures), sorted(f"parser-features/{name}.svg" for name in (
-            "all", "most", "some", "few", "none", "unknown", "not-its-aim")))
+            "all", "most", "some", "few", "none", "unknown")))
         sizes = set()
         for text in pictures.values():
             root = xml.etree.ElementTree.fromstring(text)
