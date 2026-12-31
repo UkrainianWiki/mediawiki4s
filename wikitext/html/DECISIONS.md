@@ -115,6 +115,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **They are as Poem of MediaWiki 1.47 makes them.** 114 of 115 saved cases are the same to the byte, and so was the HTML of 39,998 of 40,000 random pages, about half of whose pieces were poems, their lines and tags. Of 182 poems on 80 pages of the Ukrainian, Hebrew and English Wikipedias and the Ukrainian Wikisource (2026-12-31), 181 were as the wiki's classic parser has them; the other has a picture without `data-file-width`.
 - **How long its lines may become** is told before they are made, and counts with the other texts beside a page (`Limits.mostText`): one colon becomes a hundred characters.
 - **A mark that MediaWiki leaves in the page** is not the same here. For a `<nowiki>` in an attribute that `{{#tag:poem}}` gives, both write a mark, with another number (`poem-49`); for a link in the words of a link, around a poem, MediaWiki shows its own `<!--LINK'" …-->`, which is left out here.
+- **Two footnotes of one name with poems** are compared by the poems' attributes and the wikitext of their lines after templates. So poems that are written differently and look the same (`<b>x</b>` and `'''x'''`) get the error of a name defined twice, which MediaWiki, comparing their HTML, should not give: the lines are not rendered yet when the footnotes are compared.
 
 ## Timelines (`<timeline>`)
 

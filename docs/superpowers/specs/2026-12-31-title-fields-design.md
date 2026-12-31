@@ -36,7 +36,7 @@ Not goals: choosing a page's image by ourselves from its text; reading `{{#asses
 ## Decided
 
 - `PageSource` gets one question for each, which knows nothing unless a source says otherwise.
-- A wiki has PageAssessments when it has the function `assessment`; without it the field is `nil` and nothing is asked. PageImages adds no word to a wiki, so there the source decides: `LiveWiki` answers "no image" for a wiki without it, as such a wiki sends none.
+- A wiki has PageAssessments when it has the function `assessment`; without it the field is `nil` and nothing is asked. PageImages adds no word to a wiki, so there the source decides: `LiveWiki` answers "no image" for a wiki without it, where the binding fails with `ModuleUnavailable`.
 - Three pull requests after that of the pages of disambiguation: the image; the generated set; the assessments. Each is merged only with the owner's word for it.
 
 ## Known gaps it leaves

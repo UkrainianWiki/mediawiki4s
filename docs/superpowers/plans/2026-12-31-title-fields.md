@@ -28,7 +28,7 @@
 |---|---|
 | `LuaPageImageResolver` | `nil` without a count when the title cannot be a page; else the call counts as expensive, the page itself makes the answer depend on its revision, and the answer is `getPrefixedText()` of the file. No template is noted |
 | `PageImages::getImage` | a file's page is its own image, when the file is there; else `page_image` of the page, and `page_image_free` without it; `nil` for a page that is not there. A redirect is not followed |
-| `prop=pageimages` | the default licence is `free`: `pilicense=any` chooses as `getImage` does. The name has underscores. It does not ask whether the file is there |
+| `prop=pageimages` | the default licence is `free`: `pilicense=any` chooses as `getImage` does. The name has underscores. It does not ask whether the file is there. A wiki without the extension does not know the module, and the binding fails with `ModuleUnavailable`: `LiveWiki` gives `None`, with a case in `LiveWikiSpec` |
 | `LuaProjectsAttributeResolver` | an empty table without a count when the title or its talk page cannot be a page; else the talk page is among the templates, the call counts as expensive, and the answer is for the number of the title itself: `{project} = { class = …, importance = … }`. An empty table for a page that is not there |
 | `getAllAssessments` | subprojects are always in it, so the API needs `pasubprojects=1`. A wiki without subprojects answers that with a warning alone (seen on the French Wikipedia) |
 | `prop=pageassessments` | an object by project; `palimit` counts the rows of all pages, at most 500, so an answer may go on |
