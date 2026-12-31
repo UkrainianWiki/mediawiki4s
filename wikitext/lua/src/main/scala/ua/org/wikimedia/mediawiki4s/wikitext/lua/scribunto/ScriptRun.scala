@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.util.HexFormat
 
+import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Problem.Kind
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.lib.Libraries
@@ -92,20 +93,27 @@ private[lua] final class ScriptRun(
   // Parser functions and variables of extensions
 
   def function(id: String, call: ExtensionCall): String =
-    val onPage = having(id, _.parserFunctions)
+    val onPage = having(id)(_.parserFunctions(id))
     try onPage.parserFunction(id, call, ParserCalls(meterOfFunctions))
     catch
       case error: LuaError             => failed(messageOf(error.value))
       case error: LuaExtension.Stopped => failed(notice(error.key, error.values*))
-      case stopped: Meter.Stopped      =>
-        throw Unsupported(Kind.OverLimit(s"lua${stopped.limit}"))
+      case stopped: Meter.Stopped      => tooMuch(stopped)
 
-  def variable(id: String): String = having(id, _.variables).variable(id)
+  def variable(id: String): String = having(id)(_.variables(id)).variable(id)
 
-  private def having(id: String, names: LuaExtension => Set[String]): LuaExtension.OnPage =
+  def signs(item: EntityId, asked: Set[String]): Map[String, SignLink] =
+    try having("items")(_.hasItems).signs(item, asked, ParserCalls(meterOfFunctions))
+    catch case stopped: Meter.Stopped => tooMuch(stopped)
+
+  private def tooMuch(stopped: Meter.Stopped): Nothing =
+    throw Unsupported(Kind.OverLimit(s"lua${stopped.limit}"))
+
+  /** The extension that has `what`. */
+  private def having(what: String)(has: LuaExtension => Boolean): LuaExtension.OnPage =
     others
-      .collectFirst { case (extension, onPage) if names(extension)(id) => onPage }
-      .getOrElse(sys.error(id))
+      .collectFirst { case (extension, onPage) if has(extension) => onPage }
+      .getOrElse(sys.error(what))
 
   private def run(machine: Machine, host: Host, chunk: Chunk, function: String): Array[Value] =
     machine.call(host.execute, Array(machine.load(chunk, machine.globals), host.text(function)))
