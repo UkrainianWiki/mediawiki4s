@@ -1,13 +1,11 @@
-package ua.org.wikimedia.mediawiki4s.wikitext.html
+package ua.org.wikimedia.mediawiki4s.wikitext
 
 import scala.annotation.tailrec
-
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
 
 /** Finds the `:` of `; term : text`, which stands in no tag, in no element and in no text for
   * variants, `-{…}-` (`BlockLevelPass::findColonNoLinks`).
   */
-private[html] object DefinitionColon:
+private[wikitext] object DefinitionColon:
 
   /** Where the first one from `from` on stands in `line`; -1 for none. */
   def in(line: String, from: Int): Int =
@@ -87,7 +85,7 @@ private[html] object DefinitionColon:
           line.charAt(at) match
             case '>' =>
               val name = line.substring(from, if nameEnd < 0 then at else nameEnd)
-              Tag(at + 1, if Void(Attributes.lowered(name)) then 0 else 1)
+              Tag(at + 1, if Void(Stretch.lowerCase(name)) then 0 else 1)
             case '/' if line.startsWith("/>", at) => Tag(at + "/>".length, 0)
             case '/' => read(at + Hiding, if nameEnd < 0 then at else nameEnd)
             case ' ' => read(at + 1, if nameEnd < 0 then at else nameEnd)
