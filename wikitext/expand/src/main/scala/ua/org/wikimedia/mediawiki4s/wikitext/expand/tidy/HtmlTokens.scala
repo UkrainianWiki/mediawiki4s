@@ -52,15 +52,25 @@ final private[tidy] class HtmlTokens(html: String, reader: Reader):
       reader.comment("")
       html.indexOf('>', from) + 1
     else
-      val ends = Vector("-->", "--!>").map(end => (html.indexOf(end, from), end.length))
-      ends.filter((at, _) => at >= 0).minByOption((at, _) => at) match
-        case Some((at, length)) =>
+      commentEnd(from) match
+        case Some((at, end)) =>
           reader.comment(html.substring(from, at))
-          at + length
+          at + end.length
         case None =>
           val left = Vector("--!", "--", "-").find(html.endsWith).fold(0)(_.length)
           reader.comment(html.substring(from, (html.length - left).max(from)))
           html.length
+
+  /** Where the first end of a comment stands, and which it is. It looks for both at once: a search
+    * for each would go to the end of the page at every comment when the page has only the other.
+    */
+  @tailrec private def commentEnd(from: Int): Option[(Int, String)] =
+    val at = html.indexOf("--", from)
+    if at < 0 then None
+    else
+      CommentEnds.find(html.startsWith(_, at)) match
+        case Some(end) => Some((at, end))
+        case None      => commentEnd(at + 1)
 
   private def tag(from: Int, isEnd: Boolean): Int =
     val end = until(from, one => isBlankInTag(one) || one == '/' || one == '>')
@@ -140,6 +150,8 @@ private[tidy] object HtmlTokens:
     def startClosed(name: String, attributes: Vector[Attribute]): Unit = start(name, attributes)
 
     def style(attributes: Vector[Attribute], text: String): Unit
+
+  private val CommentEnds = Vector("-->", "--!>")
 
   private def isBlankInTag(character: Char) = character != '\r' && isBlank(character)
 

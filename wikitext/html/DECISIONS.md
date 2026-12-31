@@ -7,7 +7,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<score>`, `<chem>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<score>`, `<graph>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -137,11 +137,13 @@ What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matt
   whose number counts what the page had before, so no link could lead to it for long.
 - **In a `title` and in the `alt` of a picture** a formula is its signs, as Parsoid has it (`\frac{a}{b}` is `ab`; asked of en.wikipedia.org on 2026-12-31), so that a screen reader has something to read. The classic parser puts the whole element there, whose first
   quotation mark ends the attribute, or, in 1.47, leaves two characters of its mark. **In any other attribute** it is left out: an attribute was looked at before the formula came into it, and the words of one could do harm in a `style`.
+- **Chemistry in names and titles** has an `A` that nobody sees on the page: numbers stand at the height of an invisible one, so `H2O` is `HA2O` in an anchor and in a `title`. Parsoid has it so too (asked of en.wikipedia.org on 2026-12-31).
 - **In an indicator** a formula is shown, where MediaWiki leaves its mark.
 - **An error is no problem of the page:** the notice that MediaWiki shows is there in the wiki's words. A tag within a formula, which only `{{#tag:math|…}}` can have, is an error too, and the notice leaves it out.
-- **Chemistry** (`<chem>`, `<ce>`, and `\ce` in `<math chem>`) is shown as it is written, with the problem `NoTag(chem)`, or `NoTag(ce)` for `<ce>`. A formula past the limits of the module is too, with `OverLimit(formula-…)`.
+- **Chemistry** (`<chem>`, `<ce>`, and `\ce` in `<math chem>`) is as in MediaWiki. Where its program ends in an error and the wiki shows no page (`<chem>A_ж</chem>`), the tag is shown as it is written, with the problem `NoTag` and its name. A formula past the limits of the module is too, with `OverLimit(formula-…)`.
 - **`qid`**, by which a wiki makes links of the signs, gives the formula without them and the problem `NoFormulaLinks`.
-- **The mode** (`PageRules.formulas`) is that of Wikimedia's wikis, and `siteinfo` does not tell it. An unknown word in `forcemathmode` stands for the wiki's mode.
+- **The mode** (`PageRules.formulas`) is that of Wikimedia's wikis, and `siteinfo` does not tell it. An unknown word in `forcemathmode` stands for the mode that the wiki has by default: en.wikipedia.org gives `<math forcemathmode="foo">` the same class as `<math>` (asked on 2026-12-31), while the wiki of our saved answers has another default (`attribute-28`).
+- **How long the formulas of a page may take:** five million [steps](../math/DECISIONS.md#what-is-refused) together; those after them stay as they are written, with `OverLimit(formula-steps)`.
 - **How much the formulas of a page may be:** their TeX and their HTML count with the other texts beside a page, twenty times `includeBytes` together, 40 million characters by `Limits.Default`; the German article with the most has 0.9 million of HTML. A formula past that
   stays as it is written, or the call that gave it does, with `OverLimit(includeBytes)`. A template can write one formula in many places, which is counted when the page is whole: past the same number MediaWiki's notice for tags that are too long stands for each, with `OverLimit(formulas)`. In the lines of a contents box they may have a million characters together.
 - **The categories** of pages with errors are not told, like the other ones for the wiki's own work.
@@ -156,7 +158,7 @@ What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matt
   count. Each text goes through the first steps of a page by itself, and what stands for the tag is put into the page as other tags are.
 - **Three things are a wiki's own.** Whether a long list stands in columns is `ReferenceRules.responsive` (`citeresponsivereferences` in `siteinfo`). The labels of a
   group are the message `cite_link_label_group-{group}`: those of six usual groups come with the site (`MessageKeys`), the source is asked about all others of a page in one
-  question after the page is expanded (`PageSource.messages`), and a group of which it does not know is numbered plainly, with the problem `MessageNotKnown`. All other texts are messages too. A footnote without `dir` gets none: a wiki that turns `$wgCiteDefaultRefDirAuto` on is not known by its `siteinfo`.
+  question after the page is expanded (`PageSource.messages`), in one more about those that only the texts of the lists at its end have, and a group of which it does not know is numbered plainly, with the problem `MessageNotKnown`. All other texts are messages too. A footnote without `dir` gets none: a wiki that turns `$wgCiteDefaultRefDirAuto` on is not known by its `siteinfo`.
 - **Footnotes are numbered as the wiki's language does**: its digits and what stands before a fraction come from a table that MediaWiki writes (`cite/numbers.tsv`, `scripts/wikitext-truth.sh save-numbers`). A wiki may have turned its own digits off (`ExpansionSite.ownDigits`), as [19 of Wikimedia's have](https://github.com/wikimedia/operations-mediawiki-config/blob/master/wmf-config/InitialiseSettings.php) (`wgTranslateNumerals`, a list kept by hand, read on 2026-12-29); `siteinfo` does not tell it.
 - **The letters of links back** (`↑ а б в`) are the older ones, from the message `cite_references_link_many_format_backlink_labels` or as numbers (`1,0`). No Wikimedia wiki has
   turned them off (`$wgCiteUseLegacyBacklinkLabels`); the newer ones need the alphabet of every language, which is not here.

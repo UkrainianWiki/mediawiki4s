@@ -4,6 +4,7 @@
   "about": "of October 2026, with its library CeJS of December 2026: the newest commits of both, since the releases of wikiapi on npm end in February 2024",
   "url": "https://github.com/kanasimi/wikiapi",
   "language": "JavaScript",
+  "changed": "2026-10-16",
   "purpose": "a JavaScript library for bots, whose parser (of CeJS, by the same authors) reads and changes wikitext and puts templates in",
   "told": [
     "the wiki's settings, its numbers and the pages of the case, by an API like MediaWiki's in its own container, where it asks for them itself",

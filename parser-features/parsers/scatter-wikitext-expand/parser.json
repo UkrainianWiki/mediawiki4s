@@ -5,6 +5,7 @@
   "url": "https://github.com/scatterbase/triplespace/tree/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand",
   "purpose": "a Rust library, a part of Triplespace, that puts templates into a page",
   "language": "Rust",
+  "changed": "2026-12-30",
   "told": [
     "the pages of the case, by its own `ExpandHost`, which finds a title by the wiki's names of namespaces, as the program that it is a part of does; a redirect is not followed there either",
     "the wiki's own texts of some messages, by the same way"

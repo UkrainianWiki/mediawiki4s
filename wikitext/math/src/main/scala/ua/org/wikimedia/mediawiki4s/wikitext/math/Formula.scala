@@ -49,13 +49,33 @@ object Formula:
   def mathMl(tex: String, options: Options = Options()): Either[FormulaError, String] =
     mathMl(tex, options, FormulaLimits.Default)
 
+  /** One of the formulas of `page`. */
+  private[wikitext] def mathMl(
+      tex: String,
+      options: Options,
+      page: StepsOfPage
+  ): Either[FormulaError, String] =
+    written(tex, options, FormulaLimits.Default, page)
+
   private[math] def mathMl(
       tex: String,
       options: Options,
       limits: FormulaLimits
   ): Either[FormulaError, String] =
+    written(tex, options, limits, StepsOfPage())
+
+  private def written(
+      tex: String,
+      options: Options,
+      limits: FormulaLimits,
+      page: StepsOfPage
+  ): Either[FormulaError, String] =
     for
-      tree <- TexReader.read(wrapped(tex, options.layout), TexRules(options.isChemistry, limits))
+      tree <- TexReader.read(
+        wrapped(tex, options.layout),
+        TexRules(options.isChemistry, limits),
+        page
+      )
       html <- TexWriter
         .write(tree)
         .html(limits.output)
@@ -86,8 +106,15 @@ object Formula:
     * is `{\frac {a}{b}}`. This is what `forcemathmode="source"` shows.
     */
   def tex(tex: String, options: Options = Options()): Either[FormulaError, String] =
+    Formula.tex(tex, options, StepsOfPage())
+
+  private[wikitext] def tex(
+      tex: String,
+      options: Options,
+      page: StepsOfPage
+  ): Either[FormulaError, String] =
     TexReader
-      .read(wrapped(tex, options.layout), TexRules(options.isChemistry))
+      .read(wrapped(tex, options.layout), TexRules(options.isChemistry), page)
       .map(_.tex)
 
   /** `tex` with the style that `layout` stands for, as MediaWiki reads it and names it in an error.

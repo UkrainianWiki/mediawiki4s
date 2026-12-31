@@ -12,6 +12,7 @@ import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+import ua.org.wikimedia.mediawiki4s.modules.RecentChanges.{Change, ChangeType}
 
 /** The read lists of selections: `logevents`, `recentchanges` and `search`. */
 class SelectedListsSpec extends AnyFlatSpec with Matchers:
@@ -186,7 +187,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   "RecentChanges" should "decode an edit" in {
     val edit = changeRows.head
     (edit.changetype, edit.ns, edit.title, edit.rcid) shouldBe
-      ("edit", Some(Namespace.Main), Some("Example page"), RecentChangeId(9002))
+      (ChangeType.Edit, Some(Namespace.Main), Some("Example page"), RecentChangeId(9002))
     (edit.pageid, edit.revid, edit.old_revid) shouldBe (
       Some(PageId(101)),
       Some(RevisionId(5002)),
@@ -206,7 +207,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   it should "decode a log entry: no revision ids, no sha1, the log's own data" in {
     val log = changeRows(1)
     (log.changetype, log.pageid, log.revid, log.old_revid, log.bot) shouldBe
-      ("log", None, None, None, true)
+      (ChangeType.Log, None, None, None, true)
     (log.logid, log.logtype, log.logaction) shouldBe
       (Some(LogId(7005)), Some("block"), Some("block"))
     log.logparams.map(_("duration").str) shouldBe Some("infinity")
@@ -237,7 +238,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     val anonymous = changeRows(3)
     (anonymous.user, anonymous.userid) shouldBe (Some(UserTarget.Ip("192.0.2.1")), None)
     (anonymous.changetype, anonymous.revid, anonymous.comment) shouldBe
-      ("edit", Some(RevisionId(5003)), Some(""))
+      (ChangeType.Edit, Some(RevisionId(5003)), Some(""))
   }
 
   it should "offer suppressed only with every part it covers, and read it for a suppressed performer" in {
@@ -303,7 +304,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       )
     )
     rows.map(r => (r.changetype, r.title, r.revid, r.old_revid, r.actionhidden)) shouldBe
-      Vector(("new", Some("Example page"), Some(RevisionId(5001)), None, false))
+      Vector((ChangeType.New, Some("Example page"), Some(RevisionId(5001)), None, false))
     RecentChanges().params shouldBe
       Vector("rcprop" -> Multi(Seq("ids", "timestamp", "title")), "rclimit" -> Single("max"))
   }
@@ -315,6 +316,51 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     (the[NoSuchElementException] thrownBy RecentChanges(RecentChanges.changetype).decodeBatch(
       response("""{"query":{"recentchanges":[{}]}}""")
     )).getMessage should include("field changetype")
+  }
+
+  it should "read each kind of change with the ids it has" in {
+    val rows = one(
+      RecentChanges(RecentChanges.change),
+      "action" -> "query",
+      "list" -> "recentchanges",
+      "rcprop" -> "ids|loginfo",
+      "rclimit" -> "max"
+    )(fixture("recentchanges-kinds"))
+    rows.map(_.change) shouldBe Vector(
+      Change.Edit(RevisionId(5002), RevisionId(5001)),
+      Change.New(RevisionId(5003)),
+      Change.Log(Some(LogId(7005)), None),
+      Change.Log(None, None),
+      Change.Log(Some(LogId(7006)), Some(RevisionId(5007))),
+      Change.Categorize(RevisionId(5004), Some(RevisionId(5000))),
+      Change.Categorize(RevisionId(5006), None),
+      Change.External(Some(RevisionId(5005)), Some(RevisionId(5004))),
+      Change.External(None, None)
+    )
+  }
+
+  it should "fail naming the field for an edit without its previous revision" in {
+    val thrown = the[IllegalArgumentException] thrownBy RecentChanges(RecentChanges.change)
+      .decodeBatch(
+        response(
+          """{"query":{"recentchanges":[{"type":"edit","revid":5002,"old_revid":0,"rcid":1}]}}"""
+        )
+      )
+    thrown.getMessage should include("field change")
+    thrown.getMessage should include("old_revid")
+  }
+
+  it should "fail naming the field for a type the binding does not know" in {
+    val thrown = the[IllegalArgumentException] thrownBy RecentChanges(RecentChanges.changetype)
+      .decodeBatch(response("""{"query":{"recentchanges":[{"type":"flow","rcid":1}]}}"""))
+    thrown.getMessage should include("field changetype")
+    thrown.getMessage should include("flow")
+    thrown.getMessage should not include "rcid"
+  }
+
+  it should "read every type the wiki writes" in {
+    ChangeType.values.map(_.wire).toSet shouldBe
+      Set("edit", "new", "log", "categorize", "external")
   }
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
