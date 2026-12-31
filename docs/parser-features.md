@@ -1242,7 +1242,7 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 | [tree-sitter-wikitext](https://crates.io/crates/tree-sitter-wikitext) | 0.1.3, 2026-06-24 (C, Rust) | a grammar for editors of code | found after the runs | 2026-12-31 |
 | [wikitext-parser](https://crates.io/crates/wikitext-parser) | 0.3.3, 2023-08-05 (Rust) | a tree, in part | no release for three years | 2026-12-31 |
 | [parse_wiki_text](https://crates.io/crates/parse_wiki_text) | 0.1.5, 2019-02-12 (Rust) | a tree | no release for seven years | 2026-12-31 |
-| [smc.mw](https://pypi.org/project/smc.mw/) | 0.3, 2013-11-22 (Python) | a parser "compatible with MediaWiki" | no release for thirteen years | 2026-12-31 |
+| [smc.mw](https://pypi.org/project/smc.mw/) | 0.3, 2013-11-22 (Python) | a "MediaWiki-compatible parser" | no release for thirteen years | 2026-12-31 |
 | [parsoid of npm](https://www.npmjs.com/package/parsoid) | 0.11.1, 2021-04-08 (JavaScript) | HTML, and wikitext from it | MediaWiki's own Parsoid, which is in PHP now, is asked | 2026-12-31 |
 
 ### Trees
