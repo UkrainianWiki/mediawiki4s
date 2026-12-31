@@ -112,6 +112,7 @@ A new sentence goes in the lowest folder that holds all it is about: how to use 
 | `bots/metrics` | the metrics bot | [CLAUDE.md](bots/metrics/CLAUDE.md) |
 | `bots/metrics/ui` | the server of its page, and how the page is made | [CLAUDE.md](bots/metrics/ui/CLAUDE.md) |
 | `bots/metrics/web` | its page, an npm project | [CLAUDE.md](bots/metrics/web/CLAUDE.md) |
+| `bots/public-domain` | the public domain lists bot | [CLAUDE.md](bots/public-domain/CLAUDE.md) |
 | `apps/popular-desktop` | the popular bot's desktop app | [CLAUDE.md](apps/popular-desktop/CLAUDE.md) |
 | `apps/monument-lists` | the editor of the monument lists | [CLAUDE.md](apps/monument-lists/CLAUDE.md) |
 | `benchmarks` | JMH benchmarks, unpublished | [CONTRIBUTING.md](CONTRIBUTING.md#benchmarks) |

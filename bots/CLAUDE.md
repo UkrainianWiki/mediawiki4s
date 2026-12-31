@@ -2,6 +2,8 @@
 
 The bots, and what they share. The operators' guide is [README.md](README.md). Nothing here is published, and nothing published depends on it.
 
+The public domain lists bot (`public-domain/`) lists the authors whose works become free in a year ([CLAUDE.md](public-domain/CLAUDE.md)).
+
 ## What a bot is built of
 
 `botsCommon` (`common/`, package `bots`, on `core`) has what any bot needs and is not about one job.

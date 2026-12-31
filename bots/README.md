@@ -15,6 +15,9 @@ activities, has [its own page](metrics/README.md). Besides its command line it h
 browser, `metrics ui`, in English and Ukrainian, which checks a project's files and counts a year
 ([The page](metrics/README.md#the-page)). It only reads.)
 
+(The public domain lists bot, which lists the authors whose works become free in Ukraine in a year,
+has [its own page](public-domain/README.md). It is being built, and writes to no wiki.)
+
 (These three read Wikimedia's dumps, and each says from where: the folder that `MEDIAWIKI4S_DUMPS` names, else
 the one [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Shared_storage) has mounted at
 `/public/dumps/public`, else the dumps' site. A folder is only read, and what it lacks is not downloaded
