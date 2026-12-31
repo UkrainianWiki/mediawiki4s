@@ -159,11 +159,11 @@ val folder = Path.of("wikidata-20261221-links")
 println(ItemLinks.make(dump, folder, threads = 6, println(_)))
 
 val links = ItemLinks.open(folder)
-val articles = links.itemsOn("ukwiki")
-// what each article of the wiki is: Q42 has the value Q5
+val here = links.itemsOn("ukwiki")
+// what each item with a page on the wiki is, of any namespace: Q42 has the value Q5
 for instanceOf <- EntityId.parse("P31") do
   links.of(instanceOf): (item, value) =>
-    if articles.contains(item) then println(s"Q$item Q$value")
+    if here.contains(item) then println(s"Q$item Q$value")
 ```
 
 - **The dump** may be the published one or a packed one. With zstd it is far faster to read.

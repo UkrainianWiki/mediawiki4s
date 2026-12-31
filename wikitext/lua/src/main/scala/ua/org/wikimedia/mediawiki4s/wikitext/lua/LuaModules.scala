@@ -61,6 +61,7 @@ final class LuaModules private (
 
   private[mediawiki4s] def functions: Set[String] = extensions.flatMap(_.parserFunctions).toSet
   private[mediawiki4s] def variables: Set[String] = extensions.flatMap(_.variables).toSet
+  private[mediawiki4s] def hasItems: Boolean = extensions.exists(_.hasItems)
 
   private[mediawiki4s] def languageName(code: String, language: Option[String]): String =
     val name = language.fold(naming.own(code))(naming.in(code, _))

@@ -105,7 +105,7 @@ Why there is such a folder is in [its design](../../docs/superpowers/specs/2026-
   leaves no best link at all.
 - **A line is walked, not parsed**, since a pass goes over the whole text: what is not looked at is only skipped by its brackets and texts. Where it is looked at and is not as
   Wikidata writes it, a link that nobody misses would be lost, so the dump is `Damaged` and nothing is made. So it is
-  where an item lacks its field for statements or pages, which each has, also with nothing in it. The number of the line is told, and nothing of the item.
+  where an item lacks its field for statements or pages, which each has, also with nothing in it, and where a value lacks its data or its type. The number of the line is told, and nothing of the item.
 - **A value of a kind that is not known is no link**, whatever is in it: only that of an entity is read.
 - **Only the links that items have.** Those on the page of a property would mix the numbers of properties with those of items.
 - **What is left out is counted** where the property takes items as values. Values that are properties, lexemes and the like are counted by themselves (`otherEntities`).

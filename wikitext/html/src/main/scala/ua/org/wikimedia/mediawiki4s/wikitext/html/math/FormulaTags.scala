@@ -1,13 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.math
 
+import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.wikitext.CharacterReferences
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
   Attribute,
   AttributeFilter,
   Attributes,
   HtmlAttributes
 }
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, MathMessages, Problem, Tag, TagPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.CoreTags
 import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError, StepsOfPage}
 
@@ -57,10 +58,28 @@ final private[html] class FormulaTags(
         .mathMl(tex, options, steps)
         .fold(
           failed(tag, _, tex, options.layout)(placed),
-          html =>
-            if value("qid").exists(Item.matches) then page.tell(Problem.Kind.NoFormulaLinks)
-            placed(html)
+          html => placed(value("qid").collect { case Item(id) => id }.fold(html)(linked(html, _)))
         )
+
+  /** `html` with links of its signs by the item `id`. A formula is shown without them when they are
+    * not known here, which is a problem.
+    */
+  private def linked(html: String, id: String): String =
+    val formula = LinkedFormula(html)
+    val links =
+      try
+        EntityId
+          .parse(id)
+          .fold(Right(Map.empty)): item =>
+            page.signs(item, formula.signs).toRight(Problem.Kind.NoFormulaLinks)
+      catch case unknown: Unsupported => Left(unknown.kind)
+    links.fold(
+      kind =>
+        page.tell(kind)
+        html
+      ,
+      formula.written(_, page.mostBeside)
+    )
 
   /** What stands for `html`, which is held beside the page: it is far longer than its TeX. */
   private def placed(html: String): String =
@@ -144,7 +163,9 @@ private[html] object FormulaTags:
   private def wordsOf(html: String): String =
     CharacterReferences.decoded(InTags.replaceAllIn(html, "")).trim
 
-  /** An item of Wikidata; the wiki has no links for anything else. */
-  private val Item = "Q[0-9]+".r
+  /** An item of Wikidata; the wiki looks for links by nothing else, and by one with the end of a
+    * line behind it, but finds none by that.
+    */
+  private val Item = "(Q[0-9]+\\n?)".r
 
   private val InTags = "<[^>]*+>".r

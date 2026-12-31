@@ -568,6 +568,12 @@ END
     --skip-external-dependencies > /dev/null || fail "the tables for items could not be made"
   docker cp -q docker/wikitext/Items.php "$NAME:/tmp/Items.php" ||
     fail "Items.php could not be copied into the container"
+  # The signs of a formula are linked by the address that the table of wikis has for this one.
+  if [ -n "$FORMULAS" ]; then
+    docker exec -w /var/www/html "$NAME" php maintenance/run.php addSite "${WIKI}wiki" wikipedia \
+      --language "$WIKI" --pagepath 'https://wiki.example.org/wiki/$1' > /dev/null ||
+      fail "the wiki could not be put into the table of wikis"
+  fi
   if [ "$COMMAND" = save-wikidata ]; then
     docker exec "$NAME" sh -c \
       "echo \"\\\$wgWBClientSettings['entityAccessLimit'] = 20;\" >> LocalSettings.php" ||
