@@ -22,7 +22,7 @@ fun main() {
     val linked = Wiki.english().parse("{{Card|1650}} [[a]]")
     val call = linked.templates()[0].node()
     val places = listOf(linked.links()[0], call).map { it.span().start() }
-    val parts = listOf(call.name(), call.arguments()[0]).map { linked.text(it.span()) }
+    val parts = listOf(call.name(), call.arguments()[0]).map { linked.text(it) }
     check(places == listOf(14, 0) && parts == listOf("Card", "1650")) { "$places $parts" }
     println("Kotlin: $changed")
 }

@@ -92,7 +92,7 @@ page.all()
     .forEach(
         node -> {
           switch (node) {
-            case Node.Heading heading -> shown.append(page.text(heading.span())).append('\n');
+            case Node.Heading heading -> shown.append(page.text(heading)).append('\n');
             case Node.Link link -> shown.append("  ").append(page.target(link)).append('\n');
             default -> {}
           }

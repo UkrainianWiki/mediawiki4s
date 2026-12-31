@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,6 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Category;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Node;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Page;
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Piece;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Span;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Template;
 import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki;
@@ -48,10 +50,27 @@ class PageTest {
   @Test
   void givesItsSourceAndTheTextOfANode() {
     assertEquals(SOURCE, page.source());
-    assertEquals("[[a|b]]", page.text(page.links().getFirst().span()));
+    assertEquals("[[a|b]]", page.text(page.links().getFirst()));
     assertEquals("card", page.text(new Span(2, 6)));
     assertThrows(
         IndexOutOfBoundsException.class, () -> page.text(new Span(0, SOURCE.length() + 1)));
+  }
+
+  @Test
+  void givesTheTextOfAPartAndOfAnArgument() {
+    Node.Call card = page.templates("Card").getFirst().node();
+    assertEquals("card", page.text(card.name()));
+    Node.Argument year = card.arguments().get(1);
+    assertEquals("year= 1650 ", page.text(year));
+    assertEquals(" 1650 ", page.text(year.value()));
+    assertEquals(SOURCE, page.nodes().stream().map(page::text).collect(Collectors.joining()));
+  }
+
+  @Test
+  void refusesTheTextOfAPieceOfAnotherPage() {
+    Node.Link other = again.links().getFirst();
+    assertTrue(refusal(() -> page.text(other)).contains("another page"));
+    assertTrue(refusal(() -> page.text(other.target())).contains("another page"));
   }
 
   @Test
@@ -256,7 +275,8 @@ class PageTest {
     assertRefusesNull("wikitext", () -> Wiki.english().parseTranscluded(null));
     assertRefusesNull("name", () -> page.templates(null));
     assertRefusesNull("name", () -> page.templates().getFirst().value(null));
-    assertRefusesNull("span", () -> page.text(null));
+    assertRefusesNull("span", () -> page.text((Span) null));
+    assertRefusesNull("piece", () -> page.text((Piece) null));
     assertRefusesNull("link", () -> page.target(null));
   }
 

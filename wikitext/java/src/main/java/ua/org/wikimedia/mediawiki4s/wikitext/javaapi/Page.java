@@ -53,7 +53,7 @@ public final class Page {
   /**
    * The source at one place.
    *
-   * @param span a place in this page, such as that of a node
+   * @param span a place in this page
    * @return the text there
    * @throws IndexOutOfBoundsException when the page has no such place
    */
@@ -61,6 +61,21 @@ public final class Page {
     requireNonNull(span, "span");
     return document.text(
         new ua.org.wikimedia.mediawiki4s.wikitext.Span(span.start(), span.end()));
+  }
+
+  /**
+   * The source of a node, or of a part or an argument of one, as it is written.
+   *
+   * @param piece a piece of this page, such as a {@link Node}
+   * @return its text
+   * @throws IllegalArgumentException for a piece of another page, also of one with the same text
+   */
+  public String text(Piece piece) {
+    if (requireNonNull(piece, "piece").document != document) {
+      throw new IllegalArgumentException(
+          "a piece is of another page: a text that is parsed again is another one");
+    }
+    return text(piece.span());
   }
 
   /**
