@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import ua.org.wikimedia.mediawiki4s.id.EntityId
 import ua.org.wikimedia.mediawiki4s.title.Title
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Wikitext}
 
@@ -135,6 +136,12 @@ private[mediawiki4s] final class TagPage private[expand] (run: Run):
     * source does not know about it.
     */
   def source(title: Title): Option[PageAnswer] = run.pages.answer(title)
+
+  /** Where those of `asked`, signs of a formula, lead by the item `item` of Wikidata; `None` when
+    * nothing is known here of items at all. What is not known of this one is an [[Unsupported]].
+    */
+  def signs(item: EntityId, asked: Set[String]): Option[Map[String, SignLink]] =
+    Option.when(run.scripting.hasItems)(run.scripts.signs(item, asked))
 
   /** `text` so that a page shows it as it is. */
   def escaped(text: String): String = run.escaped(text)

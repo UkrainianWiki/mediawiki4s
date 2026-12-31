@@ -51,7 +51,9 @@ final case class Tag(
   *   whether a module read the page's own text as the source has it, which is not among `pages`, as
   *   MediaWiki does not count it among the page's templates
   * @param entities
-  *   what the page took of Wikidata
+  *   what the page took of Wikidata. The items that only the `qid` of a formula names are not among
+  *   them, as MediaWiki does not record them, so a page that is kept by this list is not made anew
+  *   when such an item changes.
   * @param sized
   *   the pages of which the page tells the size, or when and by whom they were saved, and that are
   *   not among `pages`, whether they are there or not: MediaWiki counts them among its templates

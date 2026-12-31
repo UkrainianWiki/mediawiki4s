@@ -83,12 +83,17 @@ object HtmlCheck:
   private val BadStyle =
     "(?i)expression\\s*\\(|javascript:|-o-link|behaviou?r\\s*:|@import|url\\((?!\"(?:https:)?//(?:upload|thumb)\\.wikimedia\\.org/)".r
 
+  /** What stands before a formula that has an item, in exactly this form. */
+  private val Prolog = "<\\?xml version=\"1\\.0\"\\?>\n(?=<math )".r
+
   def faults(html: String): Vector[String] =
     val styles = Style.findAllMatchIn(html).map(_.group(1)).toVector
     val inStyles = styles
       .flatMap(css => BadStyle.findFirstIn(css.replaceAll("\"(?:[^\"\\\\]|\\\\.)*+\"(?!\\))", "")))
       .map(one => s"style $one")
-    inStyles ++ faultsBeside(StyleLink.replaceAllIn(Style.replaceAllIn(html, ""), ""))
+    inStyles ++ faultsBeside(
+      Prolog.replaceAllIn(StyleLink.replaceAllIn(Style.replaceAllIn(html, ""), ""), "")
+    )
 
   private def faultsBeside(html: String): Vector[String] =
     val tags = Tag.findAllMatchIn(html).toVector
