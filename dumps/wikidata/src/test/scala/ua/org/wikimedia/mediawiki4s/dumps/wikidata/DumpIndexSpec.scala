@@ -155,6 +155,16 @@ class DumpIndexSpec extends AnyFlatSpec with Matchers:
             (0 until about.blocks).map(blocks.read).reduce(_ ++ _).sameElements(bytes) shouldBe true
   }
 
+  it should "not be whole when the file is cut after the closing bracket" in {
+    temporary: root =>
+      val bytes = zstd(text) ++ zstd(Array.emptyByteArray).dropRight(2)
+      val from = write(root, bytes, s"$Name.old.zst")
+      ItemDump(from).fold(2)(0)((count, _) => count + 1, _ + _).isWhole shouldBe false
+      val (_, about) = make(from)
+      about.isWhole shouldBe false
+      about.entities shouldBe 600
+  }
+
   it should "be whole when the closing bracket has no line end" in {
     temporary: root =>
       val (_, about) = make(write(root, text.dropRight(1)))

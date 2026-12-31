@@ -288,6 +288,28 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
       Vector("Q7", "Q8", "Q7", "Q9", "Q7", "Q8").map(reads) shouldBe Vector(1, 1, 0, 1, 0, 1)
   }
 
+  it should "make room for names in the same way" in {
+    // Room for the names of two, which take 200 bytes and 120 for a label and a description
+    watched(Settings(namesKept = 1200, itemsKept = 0)): (dump, read) =>
+      val source = dump.of("ukwiki")
+      def reads(one: String): Int =
+        source.summaries(ids(one), Vector("uk"), Vector.empty): Unit
+        read().size
+      Vector("Q7", "Q8", "Q7", "Q9", "Q7", "Q8").map(reads) shouldBe Vector(1, 1, 0, 1, 0, 1)
+  }
+
+  it should "not go for one that there is no room for at all" in {
+    val large = item("Q401", Map("uk" -> "Великий", "xx" -> many.mkString.filter(_.isLetter)))
+    val room = Settings(itemsKept = many(6).length * 5L / 2)
+    val places = ConcurrentLinkedQueue[Long]()
+    withDump(dump(many :+ large), settings = room, opened = Watched(_, places)): (dump, _) =>
+      val source = dump.of("ukwiki")
+      source.entities(ids("Q7")): Unit
+      source.entities(ids("Q401"))(id("Q401")) shouldBe EntityAnswer.Found(large)
+      source.entities(ids("Q7"))(id("Q7")) shouldBe EntityAnswer.Found(many(6))
+      places should have size 2
+  }
+
   "Warming" should "read what pages ask for, once for all of them" in {
     watched(Settings()): (dump, read) =>
       dump.warm(all ++ ids("Q401", "P7"), Languages, Vector("ukwiki"))
