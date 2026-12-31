@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 import java.lang.management.ManagementFactory
 
 import com.sun.management.ThreadMXBean
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Direction, Programme}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Direction, Programme}
 
 /** A made-up report of many figures, and how much work something is without a clock, which a busy
   * machine would slow.

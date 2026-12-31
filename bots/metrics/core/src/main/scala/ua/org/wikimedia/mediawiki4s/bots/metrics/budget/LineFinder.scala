@@ -5,7 +5,7 @@ import java.time.LocalDate
 import scala.collection.immutable.BitSet
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.PublishedText
 
 /** What the accounting writes for a line. `key` is how it is compared: in any case, with any spaces

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, ReportData, Target, YearData}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Target}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{ReportData, YearData}
 
 /** What does not add up in a published report, what differs from the count, and what only one of
   * the two has. A finding accuses somebody's report, so whatever is not certain gives none.

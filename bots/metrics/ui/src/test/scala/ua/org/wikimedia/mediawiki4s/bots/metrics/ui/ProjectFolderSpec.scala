@@ -9,17 +9,15 @@ import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.{HistoryChoice, HistorySource}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{
   AffiliateFiles,
   Engine,
-  FakeReads,
-  HistoryChoice,
-  HistorySource,
-  InputFiles,
   Options,
   Outcome,
   TargetsFile
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{FakeReads, InputFiles}
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistorySite
 
 class ProjectFolderSpec extends AnyFlatSpec with Matchers with InputFiles:

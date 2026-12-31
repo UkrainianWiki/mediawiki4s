@@ -6,13 +6,8 @@ import java.nio.file.{Files, Path}
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  Affiliate,
-  Checked,
-  Direction,
-  InputFiles,
-  Programme
-}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, Direction, Programme}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFiles
 
 class PairsSpec extends AnyFlatSpec with Matchers with EitherValues with InputFiles:
 

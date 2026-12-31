@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.{Duration, Instant}
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{ActivityStep, HistoryPass, StepAt, StepState}
 
 /** What a count does for an activity at one go: all of it, or, when its edits come from the history
   * files, first its lists and, after the pass over these, the rest. By its `id` the times of the

@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 import scala.util.matching.Regex
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, Register}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, Register}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 
 /** A grant, or the affiliate's own money. `byYear` is of one that is looked at by calendar year,

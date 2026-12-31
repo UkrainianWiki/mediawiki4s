@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
 import java.nio.file.Path
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Affiliate, Checked, InputFile}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, InputFile}
 import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, ReadError, Record, Tsv}
 
 /** What a published name is of the project's: programmes or a direction, by their ids, or none. */
