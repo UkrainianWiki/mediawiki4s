@@ -4,6 +4,8 @@
   "about": "of December 2026, from PyPI",
   "url": "https://github.com/TrueBrain/wikitexthtml",
   "purpose": "a Python library that writes a page as HTML, for programs that keep the pages themselves",
+  "language": "Python",
+  "changed": "2026-12-28",
   "told": [
     "the pages of the case and the one picture of the probes, by the methods that it asks a program to write (`template_exists`, `template_load`, `page_exists`, `file_exists` and those for addresses); these read a title with the wiki's own names of namespaces",
     "the time and its zone, as those of the computer. It has no place for the wiki's language, its names of functions or its messages"
@@ -11,7 +13,8 @@
   "notes": [
     "For expanded text it was asked `prepare`, the first step of its `render`, which puts in values, functions and templates; the marks that this step leaves for `<nowiki>` and `<pre>` were read by its own `resolve_snippets`. Its README speaks of HTML only.",
     "It knows functions and the namespace of pictures by their English names. A program can add a namespace to its links by `register_namespace`; none was added, so a link to a category stays as it is written.",
-    "A function that it does not have stays in the text as it is written, and is told as an error."
+    "A function that it does not have stays in the text as it is written, and is told as an error.",
+    "It has no place for the numbers of the wiki (`NUMBEROFARTICLES`): they are not among [its functions](https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/render/parser_function.py#L16-L34)."
   ],
   "says": [
     {

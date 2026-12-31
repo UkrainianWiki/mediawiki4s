@@ -17,8 +17,8 @@ import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, TitleText}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** The lookups on Wikimedia's own replicas, compared with what the wikis' API answers right after.
-  * It runs by hand, through a tunnel to `ukwiki`, `commonswiki` and `links.commonswiki`, and is
-  * canceled when the tunnel or the account is missing.
+  * It runs by hand, through a tunnel to `ukwiki`, `enwiki`, `commonswiki` and `links.commonswiki`,
+  * and is canceled when the tunnel or the account is missing.
   *
   * '''What is compared''' is older than an hour, and older than the replica is behind the wiki. The
   * wikis move while the spec runs, so what differs is read once more from both sides after a pause,
@@ -49,6 +49,7 @@ class ReplicaLiveSpec extends AnyFlatSpec:
 
   private lazy val replicas = Replicas.fromEnv().within(LongestQuery)
   private lazy val uk = Copy("ukwiki", replicas.wiki("ukwiki"), say)
+  private lazy val en = Copy("enwiki", replicas.wiki("enwiki"), say)
   private lazy val commons = Copy("commonswiki", replicas.wiki("commonswiki"), say)
 
   private val asked = LiveQuestions()
@@ -231,6 +232,13 @@ class ReplicaLiveSpec extends AnyFlatSpec:
       count(uk.replica.embeddedIn(CommonTemplate, Namespace.Template))
     )
 
+  "pagesOfProject" should "be the API's" taggedAs Replica in:
+    def read() = reading(assessed(en.replica.pagesOfProject(Project)))(
+      asked.en.ofProject(Project)
+    )()
+    compare("pagesOfProject", 1, Many, en, ComparedFields.Assessed)(read()): differing =>
+      read().without(touched(asked.en, differing, en.until))
+
   "uploads" should "be the API's" taggedAs Replica in:
     def found(files: Vector[PageRecord]) =
       val uploads = commons.replica.uploads(files.map(nameOf))
@@ -338,7 +346,7 @@ object ReplicaLiveSpec:
   /** How long the second reading waits for a replica that is behind. */
   val LongestPause: FiniteDuration = 1.minute
 
-  private val Hosts = Vector("ukwiki", "commonswiki", "links.commonswiki")
+  private val Hosts = Vector("ukwiki", "enwiki", "commonswiki", "links.commonswiki")
 
   /** More than a lookup should take; the server then stops it. */
   private val LongestQuery = 5.minutes
@@ -407,6 +415,14 @@ object ReplicaLiveSpec:
 
   private def listed(pages: Rows[Page]): Map[Long, PageRecord] =
     pages.toVector.map(page => page.id.value -> page.toRecord).toMap
+
+  private def assessed(pages: Rows[AssessedPage]): Map[Long, AssessedRecord] =
+    pages.toVector
+      .map(one =>
+        one.page.id.value ->
+          AssessedRecord(one.page.toRecord, one.quality, one.importance, one.item)
+      )
+      .toMap
 
   private def byAccount(accounts: Iterable[Account]): Map[Long, Account] =
     accounts.map(account => account.id.value -> account).toMap

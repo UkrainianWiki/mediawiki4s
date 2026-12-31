@@ -378,7 +378,7 @@ class Documents(unittest.TestCase):
         told = json.loads(made["parser-features.json"])
         page = made["parser-features.md"].split("## Other parsers")[1].split("## All names")[0]
         self.assertLess(page.index("### Cases right, by area"), page.index("### Expansion: Text"))
-        self.assertLess(page.index("written for mediawiki4s"), page.index("| Area |"))
+        self.assertLess(page.index("written for mediawiki4s"), page.index("| *Cases* |"))
         # Who gives no expanded text has no sums, and stands behind the others.
         parsers = [one for one in told["parsers"] if "makes" not in one]
         self.assertEqual(told["parsers"][:len(parsers)], parsers)
@@ -421,31 +421,45 @@ class Documents(unittest.TestCase):
         self.assertEqual({tuple(some) for some in kinds.values()},
                          {("page",), ("text",), ("page", "text")})
 
-        def heads(names):
-            return f"|  | {' | '.join(names)} |"
-        self.assertEqual([one.count(heads(dict.fromkeys(
-            name for kind in kinds[group] for name in columns[kind])))
-            for group, one in zip(groups, opened)], [1] * len(groups))
-        plain = re.sub("&nbsp;|&#8203;", "", first)
-        self.assertEqual([plain.count(heads(names)) for names in columns.values()], [1, 1])
-        self.assertEqual(re.findall(r"^\| \[([^\]]+)\]\(#group-", first, re.MULTILINE),
-                         [one["group"] for one in whole["glance"]])
-        # Who has no column is told by name below the table.
+        def beginnings(text):
+            """The parsers of the rows of the first table of a text."""
+            text = re.sub("&#8203;", "", text)
+            rows = re.search(r"^\| Parser \|.*\n\| ---.*\n((?:\|.*\n)+)", text, re.MULTILINE)[1]
+            return [re.sub(r"^\[|\]\(.*|\*", "", row.split(" | ")[0].removeprefix("| "))
+                    for row in rows.splitlines()]
+        self.assertEqual([beginnings(one) for one in opened], [list(dict.fromkeys(
+            name for kind in kinds[group] for name in whole["tables"][kind]["every"]))
+            for group in groups])
+        mains = [first.split(f"### {heading}\n")[1] for heading in make.overview.HEADINGS.values()]
+        self.assertEqual(list(map(beginnings, mains)), list(columns.values()))
+        lines = re.findall(r"^\| Parser \| \[.*", first, re.MULTILINE)
+        self.assertEqual(re.findall(r"\[([^\]]+)\]\(#group-", " ".join(lines).replace("&nbsp;", "")),
+                         [make.overview.SHORT.get(one["group"], one["group"])
+                          for one in whole["glance"]])
+        # Who has no row is told by name below the table, and stands elsewhere.
+        narrower = first.split("### Narrower parsers")[1].split("\n### ")[0].replace("&#8203;", "")
         for kind, one in whole["tables"].items():
             asked = {name for some in whole["glance"] if some["kind"] == kind
                      for name in some["cells"]}
-            self.assertEqual({*one["parsers"], *one["below"]}, asked)
-            for name in one["below"]:
-                self.assertIn(f"- **[{name}](", first)
+            self.assertEqual(set(one["every"]), asked)
+            for name in set(one["every"]) - set(one["parsers"]):
+                self.assertIn(f"{name} (", first)
+        main = {name for names in columns.values() for name in names}
+        self.assertEqual(sorted(re.findall(r"^\| \[([^\]]+)\]\(http", narrower, re.MULTILINE)),
+                         sorted({name for one in told for name in one["cells"]} - main))
+        self.assertEqual(whole["tiers"], {
+            "main": sorted(main, key=str.lower),
+            "narrower": re.findall(r"^\| \[([^\]]+)\]\(http", narrower, re.MULTILINE)})
         self.assertEqual(groups, list(dict.fromkeys(row.group for row in make.overview.rows())))
         self.assertEqual(sorted(one["row"] for one in told),
                          sorted(row.name for row in make.overview.rows()))
         # The guide is short, and each cell is one word, as a picture that is there.
         guide = first[:first.index("###")].strip().splitlines()
         self.assertLessEqual(len(guide), 5)
-        cells = re.findall(r"^\| \[.*", first, re.MULTILINE)
-        self.assertEqual(len(cells), len(whole["glance"]))
-        for line in cells:
+        rows = [line for main in mains for line in
+                re.findall(r"^\| \[.*", main.split("\n### ")[0], re.MULTILINE)]
+        self.assertEqual(len(rows), sum(map(len, columns.values())))
+        for line in rows:
             for cell in line.split(" | ")[1:]:
                 found = re.fullmatch(r"!\[([a-z ]+)\]\((parser-features/[a-z-]+\.svg)\)"
                                      r"(?:&nbsp;(?:\\\*)?\??)?(?: \|)?", cell)
@@ -463,9 +477,10 @@ class Documents(unittest.TestCase):
         order = [one["name"] for one in told["parsers"] if "makes" not in one]
         self.assertEqual(sorted(order, key=str.lower), [
             "Bliki", "mediawiki4s", "mwlib", "scatter-wikitext-expand", "Sweble",
-            "wikiparser-node", "wikitexthtml", "wikitextprocessor", "XOWA"])
+            "wikiapi", "wikiparser-node", "wikitexthtml", "wikitextprocessor", "XOWA"])
         self.assertEqual({one["name"]: one["makes"] for one in told["parsers"] if "makes" in one},
-                         {"rWikiText": ["html"], "wikitext2html": ["html"]})
+                         {"rWikiText": ["html"], "wikitext2html": ["html"],
+                          "WikiOxide": ["plain"], "wikrs": ["plain"]})
 
         def mean(name):
             return sum(0 if isinstance(one, str) else one["passed"] / one["of"]
@@ -480,7 +495,7 @@ class Documents(unittest.TestCase):
             "Classic", "Parsoid", *(one["name"] for one in told["parsers"]),
             "mwparserfromhell", "wikitextparser")})
         for line in page.splitlines():
-            if line.startswith(("| Name | Wiki |", "| Area |", "| Pages of |", "| Probe |")):
+            if line.startswith(("| Name | Wiki |", "| Probe |")):
                 places = [line.index(name) for name in order]
                 self.assertEqual(places, sorted(places), line)
         # "We" are those who made the page, not a parser.
@@ -492,7 +507,9 @@ class Documents(unittest.TestCase):
         page = made["parser-features.md"].split("### The official tests")[1].split("\n## ")[0]
         page = page.replace("&#8203;", "")
         told = json.loads(made["parser-features.json"])["official"]
-        self.assertEqual(page.count(f"| Left out | {' | '.join(told)} |"), 1)
+        rows = re.findall(r"^\| ([^|]+) \|", page.split("| *Left out* |")[1].split("\n\n")[0],
+                          re.MULTILINE)
+        self.assertEqual(rows, list(told))
         self.assertEqual({len(suites) for suites in told.values()}, {4})
         # Each test is of one row, and each suite in the order once.
         make.official.check_parts([row.suite for row in make.overview.rows() if row.suite],

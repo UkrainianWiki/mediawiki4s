@@ -6,7 +6,7 @@ import pathlib
 import re
 
 import overview
-from common import NO, OWN, PARTLY, YES, Refused, makes_pages
+from common import NO, OWN, PARTLY, YES, Refused, gives_words, makes_pages
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -90,7 +90,8 @@ def by_tests(parsers):
 
 def about(one):
     """What a parser tells of itself, by its parser.json."""
-    return {**{key: one[key] for key in ("name", "purpose", "url", "says") if key in one},
+    shown = ("name", "purpose", "language", "changed", "url", "says")
+    return {**{key: one[key] for key in shown if key in one},
             "remarks": one.get("remarks", [])}
 
 
@@ -112,7 +113,8 @@ def made(rows, expanded, parsers, probes, programs, cases, docs, readers=()):
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
     others += [{**about(one), "names": {},
                 "probes": of_probes(one.get("cells") or {}),
-                **({"by_page": True} if makes_pages(one) else {})} for one in readers]
+                **({"by_page": True} if makes_pages(one) else {}),
+                **({"by_words": True} if gives_words(one) else {})} for one in readers]
     others = [classic(rows, cases, probes, told["classic"]),
               parsoid(rows, probes, told["parsoid"]), *others]
     for one in others:

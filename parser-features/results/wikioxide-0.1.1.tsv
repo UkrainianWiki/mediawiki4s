@@ -1,0 +1,33 @@
+# wiki 0ddf6b2e, adapter 0e69e715
+id	case	state	lacks
+probe/expanded-text-1	69f8bc61	same	
+probe/html-1	807c3906	cannot	
+probe/headings-1	503f1a7c	cannot	
+probe/links-1	834ae219	cannot	
+probe/links-2	1dc59c9b	cannot	
+probe/links-3	4d2801b1	cannot	
+probe/lists-tables-1	3a5b1e6b	cannot	
+probe/lists-tables-2	e2f8fe8f	cannot	
+probe/pictures-1	695aa548	cannot	
+probe/pictures-2	a6904db9	cannot	
+probe/parameters-1	68c8ebf9	same	
+probe/parameters-2	c2fd409f	same	
+probe/lua-language-1	12c8feae	other	
+probe/lua-language-2	091eed71	other	
+probe/lua-libraries-1	44919ac7	other	
+probe/lua-libraries-2	4e2d54fd	other	
+probe/lua-libraries-3	47c52eb5	other	
+probe/language-rules-1	2520413f	other	
+probe/own-names-1	617dbc6b	same	
+probe/own-names-2	615e856a	other	
+probe/expanded-text-2	5bb2b30e	same	
+probe/html-2	e03971aa	cannot	
+probe/html-3	ab3526e8	cannot	
+probe/headings-2	ab298c36	cannot	
+probe/pictures-3	26c03883	cannot	
+probe/language-rules-2	96643b95	other	
+probe/language-rules-3	a54ef145	other	
+probe/language-rules-4	6de349ff	other	
+probe/right-to-left-1	d80fbf28	other	
+probe/language-rules-5	399580c6	other	
+probe/variants-1	44015a09	cannot	

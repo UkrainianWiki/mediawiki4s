@@ -29,9 +29,10 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   MadeRatings
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, DumpSource, Http}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality, Rating}
-import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.replicas.{Access, AssessedPage, Page, ReplicaError}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle, Title, TitleText}
 
 class MainSpec extends AnyFlatSpec with Matchers:
 
@@ -135,16 +136,24 @@ class MainSpec extends AnyFlatSpec with Matchers:
       runOver((userAgent, _) => network(userAgent), args*)
 
     def runOver(network: (UserAgent, DumpSource) => Network, args: String*): ExitStatus =
+      runReading(Map.empty)((userAgent, source, _) => network(userAgent, source), args*)
+
+    /** Runs with `more` in the environment, on no machine of Toolforge. */
+    def runReading(more: Map[String, String])(
+        network: (UserAgent, DumpSource, Option[Access]) => Network,
+        args: String*
+    ): ExitStatus =
       stdout.clear()
       told.clear()
       Main.run(
         args.toVector,
         Main.Wiring(
-          env ++ Map("XDG_CACHE_HOME" -> folder.resolve("cache").toString),
+          env ++ more ++ Map("XDG_CACHE_HOME" -> folder.resolve("cache").toString),
           "topics",
           rules,
           () => Today,
           source,
+          Access.found(_, folder, folder.resolve("nothing")),
           network,
           text => if closed then throw OutputLost() else stdout ++= text,
           line => told += line
@@ -199,15 +208,27 @@ class MainSpec extends AnyFlatSpec with Matchers:
         TheirArticle(PageTitle("Prism"), Some(ItemId(99)), None, None)
       )
     )
-    private def over(userAgent: UserAgent, of: Runs): Network = new Network:
-      val projects = new ProjectSource:
-        val line = "the wiki's API"
-        def articles(name: ProjectName) =
-          theirs.getOrElse(name.project, throw HttpError(503, None, "a detail"))
-      val runs = of
-      val statements =
-        StatementSource(Http(service, userAgent, _ => ()), uri"https://example.org/sparql", _ => ())
-      def close() = closed += ()
+
+    /** The replicas have `answer` of a project, when they can be reached. */
+    def reading(answer: ProjectName => Vector[AssessedPage])(
+        userAgent: UserAgent,
+        access: Option[Access]
+    ): Network =
+      over(userAgent, Runs.site(site.dumps), access.map(_ => ReplicaProjects(answer)).toVector)
+
+    private def over(userAgent: UserAgent, of: Runs, first: Vector[ProjectSource] = Vector.empty) =
+      new Network:
+        val projects = first :+ new ProjectSource:
+          val line = "the wiki's API"
+          def articles(name: ProjectName) =
+            theirs.getOrElse(name.project, throw HttpError(503, None, "a detail"))
+        val runs = of
+        val statements = StatementSource(
+          Http(service, userAgent, _ => ()),
+          uri"https://example.org/sparql",
+          _ => ()
+        )
+        def close() = closed += ()
 
   "prepare" should "make the graph and the statements, telling a set's second attempt" in fresh {
     fx =>
@@ -256,6 +277,88 @@ class MainSpec extends AnyFlatSpec with Matchers:
     fx.run(Online("20261201").network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
     fx.told should contain("project Chess of yy.wikipedia is not read: HttpError(503)")
     fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
+  private val Tunnel = Map(
+    "MEDIAWIKI4S_REPLICA_TUNNEL" -> "yywiki=3307",
+    "TOOL_REPLICA_USER" -> "s-example",
+    "TOOL_REPLICA_PASSWORD" -> "p-example"
+  )
+  private val InReplicas = Vector(
+    AssessedPage(
+      Page(
+        PageId(101),
+        Title(Namespace.Main, TitleText("Atom")),
+        redirect = false,
+        120,
+        RevisionId(7001)
+      ),
+      Some("B"),
+      Some("Top"),
+      Some("Q101")
+    )
+  )
+
+  /** What is told of the project Physics, when the replicas have `answer` of it. */
+  private def toldOfPhysics(fx: Fixture, env: Map[String, String], options: String*)(
+      answer: => Vector[AssessedPage]
+  ): Vector[String] =
+    fx.write(besides("Physics"))
+    val online = Online("20261201")
+    fx.runReading(env)(
+      (userAgent, _, access) => online.reading(_ => answer)(userAgent, access),
+      Vector("prepare", "--wiki", Wiki) ++ options*
+    ) shouldBe ExitStatus.Ok
+    for word <- Vector("s-example", "p-example") do
+      withClue("the account is told")(fx.told.exists(_.contains(word)) shouldBe false)
+    fx.told.toVector.filter(_.startsWith("project Physics"))
+
+  it should "read the projects of other wikis from the replicas through a tunnel" in fresh { fx =>
+    val told = toldOfPhysics(fx, Tunnel)(InReplicas)
+    told.last should startWith(
+      "project Physics of yy.wikipedia, read from the replicas: 1 article,"
+    )
+  }
+
+  it should "ask the API without a tunnel, and with --no-replicas" in fresh { fx =>
+    toldOfPhysics(fx, Map.empty)(fail("the replicas were asked")).last should
+      startWith("project Physics of yy.wikipedia, read from the wiki's API: 3 articles")
+    Files.delete(fx.kept.projectFile(ProjectName("yy.wikipedia", "Physics"), Today))
+    val unread = Map("MEDIAWIKI4S_REPLICA_TUNNEL" -> "example")
+    toldOfPhysics(fx, unread, "--no-replicas")(fail("the replicas were asked")).last should
+      startWith("project Physics of yy.wikipedia, read from the wiki's API: 3 articles")
+  }
+
+  it should "tell why the replicas do not answer, and ask the API" in fresh { fx =>
+    val told = toldOfPhysics(fx, Tunnel) {
+      throw ReplicaError.NoPort("enwiki", "-L 3310:example.org:3306")
+    }
+    told.init shouldBe Vector(
+      "project Physics of yy.wikipedia: reading it from the replicas",
+      "project Physics of yy.wikipedia is not read from the replicas: no port for enwiki in the " +
+        "tunnel: open one with ssh -L 3310:example.org:3306",
+      "project Physics of yy.wikipedia: reading it from the wiki's API"
+    )
+    told.last should startWith("project Physics of yy.wikipedia, read from the wiki's API: 3 ")
+  }
+
+  it should "refuse a tunnel that does not read or has no account" in fresh { fx =>
+    val unread = Tunnel + ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "p-example")
+    for (env, start) <- Vector(
+        unread -> "MEDIAWIKI4S_REPLICA_TUNNEL does not read",
+        Tunnel.filter((name, _) => name.startsWith("MEDIAWIKI4S")) -> "no account found"
+      )
+    do
+      fx.runReading(env)(
+        (_, _, _) => fail("the network was used"),
+        "prepare",
+        "--wiki",
+        Wiki
+      ) shouldBe
+        ExitStatus.Usage
+      fx.told.head should startWith(start)
+      fx.told.head should endWith("run with --no-replicas to ask the wikis' API instead")
+      fx.told.head should not include "p-example"
   }
 
   it should "ask for no project with a folder" in fresh { fx =>

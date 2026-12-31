@@ -98,6 +98,26 @@ INSERT INTO change_tag_def (ctd_id, ctd_name, ctd_user_defined, ctd_count) VALUE
 INSERT INTO change_tag (ct_rev_id, ct_tag_id) VALUES (7001, 1), (7001, 2), (7002, 1), (7003, 3),
   (6999, 1);
 
+-- Of page 101 two projects say something, and it has a property beside its item. Page 102 has no item
+-- and no importance, page 104 no class, page 103 is a talk page. A deleted page, 199, still has its
+-- rating.
+INSERT INTO page_assessments_projects (pap_project_id, pap_project_title, pap_parent_id) VALUES
+  (801, 'Приклади', NULL),
+  (802, 'Example & Co/One\'s', 801),
+  (803, 'Порожній', NULL);
+INSERT INTO page_assessments (pa_page_id, pa_project_id, pa_class, pa_importance, pa_page_revision)
+  VALUES
+  (101, 801, 'B', 'High', 7001),
+  (101, 802, 'FA', 'Low', 7001),
+  (102, 801, 'Stub', '', 7002),
+  (103, 801, 'NA', 'NA', 0),
+  (104, 801, NULL, 'Top', 7004),
+  (199, 801, 'C', 'Low', 1);
+INSERT INTO page_props (pp_page, pp_propname, pp_value, pp_sortkey) VALUES
+  (101, 'displaytitle', 'Приклад', NULL),
+  (101, 'wikibase_item', 'Q101', NULL),
+  (104, 'wikibase_item', 'Q104', NULL);
+
 USE commonswiki;
 
 INSERT INTO page (page_id, page_namespace, page_title, page_is_redirect, page_random, page_touched,

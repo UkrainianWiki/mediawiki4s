@@ -55,6 +55,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.TreeSet;
+import java.util.function.ToLongFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -325,6 +326,7 @@ public final class Adapter {
       for (Xowe_wiki one : new Xowe_wiki[] {wiki, tables})
         for (String table : new String[] {"page", "text"})
           one.Data__core_mgr().Db__core().Conn().Exec_sql("DELETE FROM " + table + ";");
+      numbers(question.getAsJsonObject("statistics"));
       wiki.Msg_mgr().Clear();
       messages.forEach(this::message);
       for (Map.Entry<String, JsonElement> page : question.getAsJsonObject("pages").entrySet())
@@ -355,6 +357,15 @@ public final class Adapter {
         answer.put("text", expanded);
       }
       answer.put("lacks", lacks(expanded));
+    }
+
+    /** The numbers of the wiki, which XOWA reads from its database. It has 0 for those that nobody
+     *  tells. */
+    private void numbers(JsonObject told) {
+      ToLongFunction<String> of = name -> told == null ? 0 : told.get(name).getAsLong();
+      wiki.Stats().Load_by_db(of.applyAsLong("pages"), of.applyAsLong("articles"),
+          (int) of.applyAsLong("images"), of.applyAsLong("edits"), 0, of.applyAsLong("users"),
+          of.applyAsLong("activeusers"), (int) of.applyAsLong("admins"));
     }
 
     /** The text of a message, as XOWA takes one from a page. */

@@ -176,6 +176,14 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
       labels: Map[String, String],
       pages: (String, String)*
   ): (Rendered, Vector[Vector[String]]) =
+    labelledOn(HtmlCases.footnotes.wiki.site, text, labels, pages*)
+
+  private def labelledOn(
+      site: ExpansionSite,
+      text: String,
+      labels: Map[String, String],
+      pages: (String, String)*
+  ): (Rendered, Vector[Vector[String]]) =
     val asked = mutable.ArrayBuffer.empty[Vector[String]]
     val saved = HtmlCases.footnotes.wiki
     val others = PageCase("", "", "", pages.toMap).source(saved.site.syntax)
@@ -189,7 +197,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
     val rules =
       PageRules(saved.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
     val made =
-      HtmlRenderer(saved.site, rules, source).render(PageTitle("Приклад"), text, saved.at)
+      HtmlRenderer(site, rules, source).render(PageTitle("Приклад"), text, saved.at)
     (made, asked.toVector)
 
   "The labels of groups" should "be asked for in one question" in {
@@ -216,6 +224,42 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
   they should "not be asked for when the call with the footnote is given up, or without a group" in {
     val template = "Шаблон:G" -> "<ref group=a>x</ref>{{NUMBEROFARTICLES}}"
     labelled("{{G}}<ref>b</ref>", Map.empty, template)(1) shouldBe empty
+  }
+
+  /** Footnotes that are first read in the list that the page does not have itself. */
+  private val Late = "<ref>x {{#tag:ref|y|group=a}} {{#tag:ref|z|group=b}}</ref>"
+
+  "Groups first met in the list at the end" should "be asked about in one question" in {
+    val (made, asked) = labelled(Late, Map("a" -> "A1", "b" -> "B1"))
+    asked shouldBe Vector(Vector("a", "b").map(CiteMessages.ofGroup))
+    made.html should (include("</span>A1<span") and include("</span>B1<span"))
+    made.problems shouldBe empty
+  }
+
+  they should "be asked about without those that the page has asked for" in {
+    val (made, asked) = labelled(s"<ref group=a>x</ref>$Late", Map("a" -> "A1 A2", "b" -> "B1"))
+    asked shouldBe Vector(Vector("a"), Vector("b")).map(_.map(CiteMessages.ofGroup))
+    made.html should (include("</span>A1<span") and include("</span>A2<span"))
+    made.problems shouldBe empty
+  }
+
+  they should "be a problem when nobody knows about them" in {
+    val (made, _) = labelled(Late, Map("a" -> "A1"))
+    made.html should include("</span>b 1<span")
+    made.problems.map(_.kind) shouldBe
+      Vector(Problem.Kind.MessageNotKnown(CiteMessages.ofGroup("b")))
+  }
+
+  they should "show the tags that the wiki's number has" in {
+    val site = HtmlCases.footnotes.wiki.site
+    val number = "[[#$2|$3]]<poem>a poem</poem>{{#tag:ref|c|group=d}}"
+    val own = site.copy(messages = site.messages + ("cite_reference_link" -> number))
+    val (made, _) = labelledOn(own, Late, Map.empty)
+    made.html should not include "UNIQ"
+    // Of the footnote itself and of the two in it.
+    "a poem".r.findAllIn(made.html).size shouldBe 3
+    // A footnote in a number means nothing, as in one without a group.
+    "&lt;ref&gt;c&lt;/ref&gt;".r.findAllIn(made.html).size shouldBe 3
   }
 
   "A list in many places" should "be written no more often than the page may hold it" in {
