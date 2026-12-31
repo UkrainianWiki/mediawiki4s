@@ -34,8 +34,7 @@ final class WikiAnswers(wiki: Wiki[Identity]):
       dir: CategoryMembersParams.Dir,
       count: Int
   ): Vector[PageRecord] =
-    val params = CategoryMembersParams()
-      .title(category)
+    val params = CategoryMembersParams(PageRef.category(category))
       .namespace(namespace)
       .sort(CategoryMembersParams.Sort.Timestamp)
       .dir(dir)
@@ -200,7 +199,7 @@ final class WikiAnswers(wiki: Wiki[Identity]):
       category: CategoryName,
       kind: Option[CategoryMembersParams.Type]
   ): Map[Long, PageRecord] =
-    val all = CategoryMembersParams().title(category)
+    val all = CategoryMembersParams(PageRef.category(category))
     byId(
       wiki
         .pager(CategoryMembers(kind.fold(all)(all.`type`(_))))

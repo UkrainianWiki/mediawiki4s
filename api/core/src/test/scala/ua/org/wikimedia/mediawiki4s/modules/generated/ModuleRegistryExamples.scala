@@ -6,9 +6,10 @@ import java.time.Instant
 
 import scala.annotation.nowarn
 
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.*
-import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
-import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileName, Namespace, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.modules.{Compare, DiffTo, ParamsExample, SumExample}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** One example per module of the set core, in path order: its class built with every setter called
@@ -92,9 +93,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "changecontentmodel",
       () =>
-        (ChangeContentModelParams(ChangeContentModelParams.Model.Css)
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (ChangeContentModelParams(PageRef.Title(PageTitle("x")), ChangeContentModelParams.Model.Css)
           .summary("x")
           .bot()
           .token("x"))
@@ -107,14 +106,33 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (ChangeContentModelParams(ChangeContentModelParams.Model.Css)
-            .title(PageTitle("x"))
-            .pageid(PageId(7))
-            .summary("x")
-            .bot()
-            .token("x"))
-            .toRequest
+          (ChangeContentModelParams(
+            PageRef.Title(PageTitle("x")),
+            ChangeContentModelParams.Model.Css
+          ).summary("x").bot().token("x")).toRequest
+        ),
+      extra = Vector(() =>
+        (ChangeContentModelParams(PageRef.Id(PageId(7)), ChangeContentModelParams.Model.Css)
+          .summary("x")
+          .bot()
+          .token("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "changecontentmodel",
+          "page",
+          true,
+          Vector("title", "pageid"),
+          () =>
+            (ChangeContentModelParams(PageRef.Id(PageId(7)), ChangeContentModelParams.Model.Css)
+              .summary("x")
+              .bot()
+              .token("x"))
+              .toParams,
+          Vector("pageid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "checktoken",
@@ -163,19 +181,14 @@ object ModuleRegistryExamples:
       "compare",
       () =>
         (CompareParams()
-          .fromtitle(PageTitle("x"))
-          .fromid(PageId(7))
-          .fromrev(RevisionId(7))
+          .from(Compare.Side.Title(PageTitle("x")))
           .fromslots(CompareParams.Fromslots.Main)
           .frompst()
           .fromtext("x")
           .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
           .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
           .fromsection("x")
-          .totitle(PageTitle("x"))
-          .toid(PageId(7))
-          .torev(RevisionId(7))
-          .torelative(CompareParams.Torelative.Cur)
+          .to(Compare.Side.Title(PageTitle("x")))
           .toslots(CompareParams.Toslots.Main)
           .topst()
           .totext("x")
@@ -215,19 +228,14 @@ object ModuleRegistryExamples:
       () =>
         Some(
           (CompareParams()
-            .fromtitle(PageTitle("x"))
-            .fromid(PageId(7))
-            .fromrev(RevisionId(7))
+            .from(Compare.Side.Title(PageTitle("x")))
             .fromslots(CompareParams.Fromslots.Main)
             .frompst()
             .fromtext("x")
             .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
             .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
             .fromsection("x")
-            .totitle(PageTitle("x"))
-            .toid(PageId(7))
-            .torev(RevisionId(7))
-            .torelative(CompareParams.Torelative.Cur)
+            .to(Compare.Side.Title(PageTitle("x")))
             .toslots(CompareParams.Toslots.Main)
             .topst()
             .totext("x")
@@ -246,7 +254,223 @@ object ModuleRegistryExamples:
             .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
             .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css))
             .toRequest
+        ),
+      extra = Vector(
+        () =>
+          (CompareParams()
+            .from(Compare.Side.Id(PageId(7)))
+            .fromslots(CompareParams.Fromslots.Main)
+            .frompst()
+            .fromtext("x")
+            .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
+            .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
+            .fromsection("x")
+            .to(Compare.Side.Title(PageTitle("x")))
+            .toslots(CompareParams.Toslots.Main)
+            .topst()
+            .totext("x")
+            .tocontentformat(CompareParams.Tocontentformat.ApplicationJson)
+            .tocontentmodel(CompareParams.Tocontentmodel.Css)
+            .tosection("x")
+            .prop(CompareParams.Prop.Comment)
+            .slots(CompareParams.Slots.Main)
+            .difftype(CompareParams.Difftype.Table)
+            .fromtextSlot("main", "x")
+            .fromsectionSlot("main", "x")
+            .fromcontentformatSlot("main", CompareParams.FromcontentformatSlot.ApplicationJson)
+            .fromcontentmodelSlot("main", CompareParams.FromcontentmodelSlot.Css)
+            .totextSlot("main", "x")
+            .tosectionSlot("main", "x")
+            .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
+            .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css))
+            .toParams,
+        () =>
+          (CompareParams()
+            .from(Compare.Side.Rev(RevisionId(7)))
+            .fromslots(CompareParams.Fromslots.Main)
+            .frompst()
+            .fromtext("x")
+            .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
+            .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
+            .fromsection("x")
+            .to(Compare.Side.Title(PageTitle("x")))
+            .toslots(CompareParams.Toslots.Main)
+            .topst()
+            .totext("x")
+            .tocontentformat(CompareParams.Tocontentformat.ApplicationJson)
+            .tocontentmodel(CompareParams.Tocontentmodel.Css)
+            .tosection("x")
+            .prop(CompareParams.Prop.Comment)
+            .slots(CompareParams.Slots.Main)
+            .difftype(CompareParams.Difftype.Table)
+            .fromtextSlot("main", "x")
+            .fromsectionSlot("main", "x")
+            .fromcontentformatSlot("main", CompareParams.FromcontentformatSlot.ApplicationJson)
+            .fromcontentmodelSlot("main", CompareParams.FromcontentmodelSlot.Css)
+            .totextSlot("main", "x")
+            .tosectionSlot("main", "x")
+            .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
+            .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css))
+            .toParams,
+        () =>
+          (CompareParams()
+            .from(Compare.Side.Title(PageTitle("x")))
+            .fromslots(CompareParams.Fromslots.Main)
+            .frompst()
+            .fromtext("x")
+            .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
+            .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
+            .fromsection("x")
+            .to(Compare.Side.Id(PageId(7)))
+            .toslots(CompareParams.Toslots.Main)
+            .topst()
+            .totext("x")
+            .tocontentformat(CompareParams.Tocontentformat.ApplicationJson)
+            .tocontentmodel(CompareParams.Tocontentmodel.Css)
+            .tosection("x")
+            .prop(CompareParams.Prop.Comment)
+            .slots(CompareParams.Slots.Main)
+            .difftype(CompareParams.Difftype.Table)
+            .fromtextSlot("main", "x")
+            .fromsectionSlot("main", "x")
+            .fromcontentformatSlot("main", CompareParams.FromcontentformatSlot.ApplicationJson)
+            .fromcontentmodelSlot("main", CompareParams.FromcontentmodelSlot.Css)
+            .totextSlot("main", "x")
+            .tosectionSlot("main", "x")
+            .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
+            .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css))
+            .toParams,
+        () =>
+          (CompareParams()
+            .from(Compare.Side.Title(PageTitle("x")))
+            .fromslots(CompareParams.Fromslots.Main)
+            .frompst()
+            .fromtext("x")
+            .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
+            .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
+            .fromsection("x")
+            .to(Compare.Side.Rev(RevisionId(7)))
+            .toslots(CompareParams.Toslots.Main)
+            .topst()
+            .totext("x")
+            .tocontentformat(CompareParams.Tocontentformat.ApplicationJson)
+            .tocontentmodel(CompareParams.Tocontentmodel.Css)
+            .tosection("x")
+            .prop(CompareParams.Prop.Comment)
+            .slots(CompareParams.Slots.Main)
+            .difftype(CompareParams.Difftype.Table)
+            .fromtextSlot("main", "x")
+            .fromsectionSlot("main", "x")
+            .fromcontentformatSlot("main", CompareParams.FromcontentformatSlot.ApplicationJson)
+            .fromcontentmodelSlot("main", CompareParams.FromcontentmodelSlot.Css)
+            .totextSlot("main", "x")
+            .tosectionSlot("main", "x")
+            .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
+            .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css))
+            .toParams,
+        () =>
+          (CompareParams()
+            .from(Compare.Side.Title(PageTitle("x")))
+            .fromslots(CompareParams.Fromslots.Main)
+            .frompst()
+            .fromtext("x")
+            .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
+            .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
+            .fromsection("x")
+            .to(Compare.Side.Relative(Compare.Relative.Prev))
+            .toslots(CompareParams.Toslots.Main)
+            .topst()
+            .totext("x")
+            .tocontentformat(CompareParams.Tocontentformat.ApplicationJson)
+            .tocontentmodel(CompareParams.Tocontentmodel.Css)
+            .tosection("x")
+            .prop(CompareParams.Prop.Comment)
+            .slots(CompareParams.Slots.Main)
+            .difftype(CompareParams.Difftype.Table)
+            .fromtextSlot("main", "x")
+            .fromsectionSlot("main", "x")
+            .fromcontentformatSlot("main", CompareParams.FromcontentformatSlot.ApplicationJson)
+            .fromcontentmodelSlot("main", CompareParams.FromcontentmodelSlot.Css)
+            .totextSlot("main", "x")
+            .tosectionSlot("main", "x")
+            .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
+            .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css))
+            .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "compare",
+          "from",
+          false,
+          Vector("fromtitle", "fromid", "fromrev"),
+          () =>
+            (CompareParams()
+              .from(Compare.Side.Title(PageTitle("x")))
+              .fromslots(CompareParams.Fromslots.Main)
+              .frompst()
+              .fromtext("x")
+              .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
+              .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
+              .fromsection("x")
+              .to(Compare.Side.Title(PageTitle("x")))
+              .toslots(CompareParams.Toslots.Main)
+              .topst()
+              .totext("x")
+              .tocontentformat(CompareParams.Tocontentformat.ApplicationJson)
+              .tocontentmodel(CompareParams.Tocontentmodel.Css)
+              .tosection("x")
+              .prop(CompareParams.Prop.Comment)
+              .slots(CompareParams.Slots.Main)
+              .difftype(CompareParams.Difftype.Table)
+              .fromtextSlot("main", "x")
+              .fromsectionSlot("main", "x")
+              .fromcontentformatSlot("main", CompareParams.FromcontentformatSlot.ApplicationJson)
+              .fromcontentmodelSlot("main", CompareParams.FromcontentmodelSlot.Css)
+              .totextSlot("main", "x")
+              .tosectionSlot("main", "x")
+              .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
+              .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css)
+              .from(Compare.Side.Rev(RevisionId(7))))
+              .toParams,
+          Vector("fromrev" -> ParamValue.Single("7"))
+        ),
+        SumExample(
+          "compare",
+          "to",
+          false,
+          Vector("totitle", "toid", "torev", "torelative"),
+          () =>
+            (CompareParams()
+              .from(Compare.Side.Title(PageTitle("x")))
+              .fromslots(CompareParams.Fromslots.Main)
+              .frompst()
+              .fromtext("x")
+              .fromcontentformat(CompareParams.Fromcontentformat.ApplicationJson)
+              .fromcontentmodel(CompareParams.Fromcontentmodel.Css)
+              .fromsection("x")
+              .to(Compare.Side.Title(PageTitle("x")))
+              .toslots(CompareParams.Toslots.Main)
+              .topst()
+              .totext("x")
+              .tocontentformat(CompareParams.Tocontentformat.ApplicationJson)
+              .tocontentmodel(CompareParams.Tocontentmodel.Css)
+              .tosection("x")
+              .prop(CompareParams.Prop.Comment)
+              .slots(CompareParams.Slots.Main)
+              .difftype(CompareParams.Difftype.Table)
+              .fromtextSlot("main", "x")
+              .fromsectionSlot("main", "x")
+              .fromcontentformatSlot("main", CompareParams.FromcontentformatSlot.ApplicationJson)
+              .fromcontentmodelSlot("main", CompareParams.FromcontentmodelSlot.Css)
+              .totextSlot("main", "x")
+              .tosectionSlot("main", "x")
+              .tocontentformatSlot("main", CompareParams.TocontentformatSlot.ApplicationJson)
+              .tocontentmodelSlot("main", CompareParams.TocontentmodelSlot.Css)
+              .to(Compare.Side.Relative(Compare.Relative.Prev)))
+              .toParams,
+          Vector("torelative" -> ParamValue.Single("prev"))
         )
+      )
     ),
     ParamsExample(
       "createaccount",
@@ -279,9 +503,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "delete",
       () =>
-        (DeleteParams()
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (DeleteParams(PageRef.Title(PageTitle("x")))
           .reason("x")
           .deletetalk()
           .watch()
@@ -298,9 +520,7 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (DeleteParams()
-            .title(PageTitle("x"))
-            .pageid(PageId(7))
+          (DeleteParams(PageRef.Title(PageTitle("x")))
             .reason("x")
             .deletetalk()
             .watch()
@@ -309,14 +529,42 @@ object ModuleRegistryExamples:
             .oldimage("x")
             .token("x"))
             .toRequest
+        ),
+      extra = Vector(() =>
+        (DeleteParams(PageRef.Id(PageId(7)))
+          .reason("x")
+          .deletetalk()
+          .watch()
+          .watchlist(DeleteParams.Watchlist.Nochange)
+          .unwatch()
+          .oldimage("x")
+          .token("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "delete",
+          "page",
+          true,
+          Vector("title", "pageid"),
+          () =>
+            (DeleteParams(PageRef.Id(PageId(7)))
+              .reason("x")
+              .deletetalk()
+              .watch()
+              .watchlist(DeleteParams.Watchlist.Nochange)
+              .unwatch()
+              .oldimage("x")
+              .token("x"))
+              .toParams,
+          Vector("pageid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "edit",
       () =>
-        (EditParams()
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (EditParams(PageRef.Title(PageTitle("x")))
           .section("x")
           .sectiontitle("x")
           .text("x")
@@ -356,9 +604,7 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (EditParams()
-            .title(PageTitle("x"))
-            .pageid(PageId(7))
+          (EditParams(PageRef.Title(PageTitle("x")))
             .section("x")
             .sectiontitle("x")
             .text("x")
@@ -388,7 +634,79 @@ object ModuleRegistryExamples:
             .returntoquery("x")
             .returntoanchor("x"))
             .toRequest
+        ),
+      extra = Vector(() =>
+        (EditParams(PageRef.Id(PageId(7)))
+          .section("x")
+          .sectiontitle("x")
+          .text("x")
+          .summary("x")
+          .minor()
+          .notminor()
+          .bot()
+          .baserevid(RevisionId(7))
+          .basetimestamp(Instant.parse("2026-01-02T03:04:05Z"))
+          .starttimestamp(Instant.parse("2026-01-02T03:04:05Z"))
+          .recreate()
+          .createonly()
+          .nocreate()
+          .watch()
+          .unwatch()
+          .watchlist(EditParams.Watchlist.Nochange)
+          .md5("x")
+          .prependtext("x")
+          .appendtext("x")
+          .undo(RevisionId(7))
+          .undoafter(RevisionId(7))
+          .redirect()
+          .contentformat(EditParams.Contentformat.ApplicationJson)
+          .contentmodel(EditParams.Contentmodel.Css)
+          .token("x")
+          .returnto(PageTitle("x"))
+          .returntoquery("x")
+          .returntoanchor("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "edit",
+          "page",
+          true,
+          Vector("title", "pageid"),
+          () =>
+            (EditParams(PageRef.Id(PageId(7)))
+              .section("x")
+              .sectiontitle("x")
+              .text("x")
+              .summary("x")
+              .minor()
+              .notminor()
+              .bot()
+              .baserevid(RevisionId(7))
+              .basetimestamp(Instant.parse("2026-01-02T03:04:05Z"))
+              .starttimestamp(Instant.parse("2026-01-02T03:04:05Z"))
+              .recreate()
+              .createonly()
+              .nocreate()
+              .watch()
+              .unwatch()
+              .watchlist(EditParams.Watchlist.Nochange)
+              .md5("x")
+              .prependtext("x")
+              .appendtext("x")
+              .undo(RevisionId(7))
+              .undoafter(RevisionId(7))
+              .redirect()
+              .contentformat(EditParams.Contentformat.ApplicationJson)
+              .contentmodel(EditParams.Contentmodel.Css)
+              .token("x")
+              .returnto(PageTitle("x"))
+              .returntoquery("x")
+              .returntoanchor("x"))
+              .toParams,
+          Vector("pageid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "emailuser",
@@ -747,11 +1065,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "mergehistory",
       () =>
-        (MergeHistoryParams()
-          .from(PageTitle("x"))
-          .fromid(PageId(7))
-          .to(PageTitle("x"))
-          .toid(PageId(7))
+        (MergeHistoryParams(PageRef.Title(PageTitle("x")), PageRef.Title(PageTitle("x")))
           .timestamp("x")
           .reason("x")
           .starttimestamp("x")
@@ -761,24 +1075,64 @@ object ModuleRegistryExamples:
       () => Vector.empty,
       () =>
         Some(
-          (MergeHistoryParams()
-            .from(PageTitle("x"))
-            .fromid(PageId(7))
-            .to(PageTitle("x"))
-            .toid(PageId(7))
+          (MergeHistoryParams(PageRef.Title(PageTitle("x")), PageRef.Title(PageTitle("x")))
             .timestamp("x")
             .reason("x")
             .starttimestamp("x")
             .token("x"))
             .toRequest
+        ),
+      extra = Vector(
+        () =>
+          (MergeHistoryParams(PageRef.Id(PageId(7)), PageRef.Title(PageTitle("x")))
+            .timestamp("x")
+            .reason("x")
+            .starttimestamp("x")
+            .token("x"))
+            .toParams,
+        () =>
+          (MergeHistoryParams(PageRef.Title(PageTitle("x")), PageRef.Id(PageId(7)))
+            .timestamp("x")
+            .reason("x")
+            .starttimestamp("x")
+            .token("x"))
+            .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "mergehistory",
+          "from",
+          true,
+          Vector("from", "fromid"),
+          () =>
+            (MergeHistoryParams(PageRef.Id(PageId(7)), PageRef.Title(PageTitle("x")))
+              .timestamp("x")
+              .reason("x")
+              .starttimestamp("x")
+              .token("x"))
+              .toParams,
+          Vector("fromid" -> ParamValue.Single("7"))
+        ),
+        SumExample(
+          "mergehistory",
+          "to",
+          true,
+          Vector("to", "toid"),
+          () =>
+            (MergeHistoryParams(PageRef.Title(PageTitle("x")), PageRef.Id(PageId(7)))
+              .timestamp("x")
+              .reason("x")
+              .starttimestamp("x")
+              .token("x"))
+              .toParams,
+          Vector("toid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "move",
       () =>
-        (MoveParams(PageTitle("x"))
-          .from(PageTitle("x"))
-          .fromid(PageId(7))
+        (MoveParams(PageRef.Title(PageTitle("x")), PageTitle("x"))
           .reason("x")
           .movetalk()
           .movesubpages()
@@ -795,9 +1149,7 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (MoveParams(PageTitle("x"))
-            .from(PageTitle("x"))
-            .fromid(PageId(7))
+          (MoveParams(PageRef.Title(PageTitle("x")), PageTitle("x"))
             .reason("x")
             .movetalk()
             .movesubpages()
@@ -806,7 +1158,37 @@ object ModuleRegistryExamples:
             .ignorewarnings()
             .token("x"))
             .toRequest
+        ),
+      extra = Vector(() =>
+        (MoveParams(PageRef.Id(PageId(7)), PageTitle("x"))
+          .reason("x")
+          .movetalk()
+          .movesubpages()
+          .noredirect()
+          .watchlist(MoveParams.Watchlist.Nochange)
+          .ignorewarnings()
+          .token("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "move",
+          "from",
+          true,
+          Vector("from", "fromid"),
+          () =>
+            (MoveParams(PageRef.Id(PageId(7)), PageTitle("x"))
+              .reason("x")
+              .movetalk()
+              .movesubpages()
+              .noredirect()
+              .watchlist(MoveParams.Watchlist.Nochange)
+              .ignorewarnings()
+              .token("x"))
+              .toParams,
+          Vector("fromid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "opensearch",
@@ -988,9 +1370,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "protect",
       () =>
-        (ProtectParams(Seq("x"))
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (ProtectParams(PageRef.Title(PageTitle("x")), Seq("x"))
           .expiry("x")
           .reason("x")
           .cascade()
@@ -1006,9 +1386,7 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (ProtectParams(Seq("x"))
-            .title(PageTitle("x"))
-            .pageid(PageId(7))
+          (ProtectParams(PageRef.Title(PageTitle("x")), Seq("x"))
             .expiry("x")
             .reason("x")
             .cascade()
@@ -1016,7 +1394,35 @@ object ModuleRegistryExamples:
             .watchlist(ProtectParams.Watchlist.Nochange)
             .token("x"))
             .toRequest
+        ),
+      extra = Vector(() =>
+        (ProtectParams(PageRef.Id(PageId(7)), Seq("x"))
+          .expiry("x")
+          .reason("x")
+          .cascade()
+          .watch()
+          .watchlist(ProtectParams.Watchlist.Nochange)
+          .token("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "protect",
+          "page",
+          true,
+          Vector("title", "pageid"),
+          () =>
+            (ProtectParams(PageRef.Id(PageId(7)), Seq("x"))
+              .expiry("x")
+              .reason("x")
+              .cascade()
+              .watch()
+              .watchlist(ProtectParams.Watchlist.Nochange)
+              .token("x"))
+              .toParams,
+          Vector("pageid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "purge",
@@ -1134,7 +1540,7 @@ object ModuleRegistryExamples:
           .generatexml()
           .parse()
           .section("x")
-          .diffto("x")
+          .diffto(DiffTo.Revision(RevisionId(7)))
           .difftotext("x")
           .difftotextpst()
           .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
@@ -1161,7 +1567,130 @@ object ModuleRegistryExamples:
           "adrdir" -> AllDeletedRevisionsParams.Dir.values.toVector.map(_.wire),
           "adrcontentformat-{slot}" -> AllDeletedRevisionsParams.ContentformatSlot.known.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(
+        () =>
+          (AllDeletedRevisionsParams()
+            .prop(AllDeletedRevisionsParams.Prop.Comment)
+            .slots(AllDeletedRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Prev)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
+            .user(UserName("x"))
+            .namespace(Namespace.Main)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(AllDeletedRevisionsParams.Dir.Newer)
+            .from(TitleText("x"))
+            .to(TitleText("x"))
+            .prefix("x")
+            .excludeuser(UserName("x"))
+            .tag("x")
+            .continue("x")
+            .generatetitles()
+            .contentformatSlot("main", AllDeletedRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (AllDeletedRevisionsParams()
+            .prop(AllDeletedRevisionsParams.Prop.Comment)
+            .slots(AllDeletedRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Next)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
+            .user(UserName("x"))
+            .namespace(Namespace.Main)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(AllDeletedRevisionsParams.Dir.Newer)
+            .from(TitleText("x"))
+            .to(TitleText("x"))
+            .prefix("x")
+            .excludeuser(UserName("x"))
+            .tag("x")
+            .continue("x")
+            .generatetitles()
+            .contentformatSlot("main", AllDeletedRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (AllDeletedRevisionsParams()
+            .prop(AllDeletedRevisionsParams.Prop.Comment)
+            .slots(AllDeletedRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Cur)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
+            .user(UserName("x"))
+            .namespace(Namespace.Main)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(AllDeletedRevisionsParams.Dir.Newer)
+            .from(TitleText("x"))
+            .to(TitleText("x"))
+            .prefix("x")
+            .excludeuser(UserName("x"))
+            .tag("x")
+            .continue("x")
+            .generatetitles()
+            .contentformatSlot("main", AllDeletedRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+alldeletedrevisions",
+          "diffto",
+          false,
+          Vector("adrdiffto"),
+          () =>
+            (AllDeletedRevisionsParams()
+              .prop(AllDeletedRevisionsParams.Prop.Comment)
+              .slots(AllDeletedRevisionsParams.Slots.Main)
+              .limit(7)
+              .expandtemplates()
+              .generatexml()
+              .parse()
+              .section("x")
+              .diffto(DiffTo.Revision(RevisionId(7)))
+              .difftotext("x")
+              .difftotextpst()
+              .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
+              .user(UserName("x"))
+              .namespace(Namespace.Main)
+              .start(Instant.parse("2026-01-02T03:04:05Z"))
+              .end(Instant.parse("2026-01-02T03:04:05Z"))
+              .dir(AllDeletedRevisionsParams.Dir.Newer)
+              .from(TitleText("x"))
+              .to(TitleText("x"))
+              .prefix("x")
+              .excludeuser(UserName("x"))
+              .tag("x")
+              .continue("x")
+              .generatetitles()
+              .contentformatSlot(
+                "main",
+                AllDeletedRevisionsParams.ContentformatSlot.ApplicationJson
+              )
+              .diffto(DiffTo.Cur))
+              .toParams,
+          Vector("adrdiffto" -> ParamValue.Single("cur"))
+        )
+      )
     ),
     ParamsExample(
       "query+allfileusages",
@@ -1330,7 +1859,7 @@ object ModuleRegistryExamples:
           .generatexml()
           .parse()
           .section("x")
-          .diffto("x")
+          .diffto(DiffTo.Revision(RevisionId(7)))
           .difftotext("x")
           .difftotextpst()
           .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
@@ -1353,7 +1882,111 @@ object ModuleRegistryExamples:
           "arvdir" -> AllRevisionsParams.Dir.values.toVector.map(_.wire),
           "arvcontentformat-{slot}" -> AllRevisionsParams.ContentformatSlot.known.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(
+        () =>
+          (AllRevisionsParams()
+            .prop(AllRevisionsParams.Prop.Comment)
+            .slots(AllRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Prev)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
+            .user(UserName("x"))
+            .namespace(Namespace.Main)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(AllRevisionsParams.Dir.Newer)
+            .excludeuser(UserName("x"))
+            .continue("x")
+            .generatetitles()
+            .contentformatSlot("main", AllRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (AllRevisionsParams()
+            .prop(AllRevisionsParams.Prop.Comment)
+            .slots(AllRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Next)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
+            .user(UserName("x"))
+            .namespace(Namespace.Main)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(AllRevisionsParams.Dir.Newer)
+            .excludeuser(UserName("x"))
+            .continue("x")
+            .generatetitles()
+            .contentformatSlot("main", AllRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (AllRevisionsParams()
+            .prop(AllRevisionsParams.Prop.Comment)
+            .slots(AllRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Cur)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
+            .user(UserName("x"))
+            .namespace(Namespace.Main)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(AllRevisionsParams.Dir.Newer)
+            .excludeuser(UserName("x"))
+            .continue("x")
+            .generatetitles()
+            .contentformatSlot("main", AllRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+allrevisions",
+          "diffto",
+          false,
+          Vector("arvdiffto"),
+          () =>
+            (AllRevisionsParams()
+              .prop(AllRevisionsParams.Prop.Comment)
+              .slots(AllRevisionsParams.Slots.Main)
+              .limit(7)
+              .expandtemplates()
+              .generatexml()
+              .parse()
+              .section("x")
+              .diffto(DiffTo.Revision(RevisionId(7)))
+              .difftotext("x")
+              .difftotextpst()
+              .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
+              .user(UserName("x"))
+              .namespace(Namespace.Main)
+              .start(Instant.parse("2026-01-02T03:04:05Z"))
+              .end(Instant.parse("2026-01-02T03:04:05Z"))
+              .dir(AllRevisionsParams.Dir.Newer)
+              .excludeuser(UserName("x"))
+              .continue("x")
+              .generatetitles()
+              .contentformatSlot("main", AllRevisionsParams.ContentformatSlot.ApplicationJson)
+              .diffto(DiffTo.Cur))
+              .toParams,
+          Vector("arvdiffto" -> ParamValue.Single("cur"))
+        )
+      )
     ),
     ParamsExample(
       "query+alltransclusions",
@@ -1428,9 +2061,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "query+backlinks",
       () =>
-        (BacklinksParams()
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (BacklinksParams(PageRef.Title(PageTitle("x")))
           .continue("x")
           .namespace(Namespace.Main)
           .dir(BacklinksParams.Dir.Ascending)
@@ -1444,7 +2075,35 @@ object ModuleRegistryExamples:
           "bldir" -> BacklinksParams.Dir.values.toVector.map(_.wire),
           "blfilterredir" -> BacklinksParams.Filterredir.values.toVector.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(() =>
+        (BacklinksParams(PageRef.Id(PageId(7)))
+          .continue("x")
+          .namespace(Namespace.Main)
+          .dir(BacklinksParams.Dir.Ascending)
+          .filterredir(BacklinksParams.Filterredir.All)
+          .limit(7)
+          .redirect())
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+backlinks",
+          "page",
+          true,
+          Vector("bltitle", "blpageid"),
+          () =>
+            (BacklinksParams(PageRef.Id(PageId(7)))
+              .continue("x")
+              .namespace(Namespace.Main)
+              .dir(BacklinksParams.Dir.Ascending)
+              .filterredir(BacklinksParams.Filterredir.All)
+              .limit(7)
+              .redirect())
+              .toParams,
+          Vector("blpageid" -> ParamValue.Single("7"))
+        )
+      )
     ),
     ParamsExample(
       "query+blocks",
@@ -1500,9 +2159,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "query+categorymembers",
       () =>
-        (CategoryMembersParams()
-          .title(CategoryName("x"))
-          .pageid(PageId(7))
+        (CategoryMembersParams(PageRef.Title(CategoryName("x").title))
           .prop(CategoryMembersParams.Prop.Ids)
           .namespace(Namespace.Main)
           .`type`(CategoryMembersParams.Type.File)
@@ -1527,7 +2184,53 @@ object ModuleRegistryExamples:
           "cmsort" -> CategoryMembersParams.Sort.values.toVector.map(_.wire),
           "cmdir" -> CategoryMembersParams.Dir.values.toVector.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(() =>
+        (CategoryMembersParams(PageRef.Id(PageId(7)))
+          .prop(CategoryMembersParams.Prop.Ids)
+          .namespace(Namespace.Main)
+          .`type`(CategoryMembersParams.Type.File)
+          .continue("x")
+          .limit(7)
+          .sort(CategoryMembersParams.Sort.Sortkey)
+          .dir(CategoryMembersParams.Dir.Asc)
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
+          .starthexsortkey("x")
+          .endhexsortkey("x")
+          .startsortkeyprefix("x")
+          .endsortkeyprefix("x")
+          .startsortkey("x")
+          .endsortkey("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+categorymembers",
+          "category",
+          true,
+          Vector("cmtitle", "cmpageid"),
+          () =>
+            (CategoryMembersParams(PageRef.Id(PageId(7)))
+              .prop(CategoryMembersParams.Prop.Ids)
+              .namespace(Namespace.Main)
+              .`type`(CategoryMembersParams.Type.File)
+              .continue("x")
+              .limit(7)
+              .sort(CategoryMembersParams.Sort.Sortkey)
+              .dir(CategoryMembersParams.Dir.Asc)
+              .start(Instant.parse("2026-01-02T03:04:05Z"))
+              .end(Instant.parse("2026-01-02T03:04:05Z"))
+              .starthexsortkey("x")
+              .endhexsortkey("x")
+              .startsortkeyprefix("x")
+              .endsortkeyprefix("x")
+              .startsortkey("x")
+              .endsortkey("x"))
+              .toParams,
+          Vector("cmpageid" -> ParamValue.Single("7"))
+        )
+      )
     ),
     ParamsExample(
       "query+codexicons",
@@ -1568,7 +2271,7 @@ object ModuleRegistryExamples:
           .generatexml()
           .parse()
           .section("x")
-          .diffto("x")
+          .diffto(DiffTo.Revision(RevisionId(7)))
           .difftotext("x")
           .difftotextpst()
           .contentformat(DeletedRevisionsParams.Contentformat.ApplicationJson)
@@ -1590,7 +2293,107 @@ object ModuleRegistryExamples:
           "drvdir" -> DeletedRevisionsParams.Dir.values.toVector.map(_.wire),
           "drvcontentformat-{slot}" -> DeletedRevisionsParams.ContentformatSlot.known.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(
+        () =>
+          (DeletedRevisionsParams()
+            .prop(DeletedRevisionsParams.Prop.Comment)
+            .slots(DeletedRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Prev)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(DeletedRevisionsParams.Contentformat.ApplicationJson)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(DeletedRevisionsParams.Dir.Newer)
+            .tag("x")
+            .user(UserName("x"))
+            .excludeuser(UserName("x"))
+            .continue("x")
+            .contentformatSlot("main", DeletedRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (DeletedRevisionsParams()
+            .prop(DeletedRevisionsParams.Prop.Comment)
+            .slots(DeletedRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Next)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(DeletedRevisionsParams.Contentformat.ApplicationJson)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(DeletedRevisionsParams.Dir.Newer)
+            .tag("x")
+            .user(UserName("x"))
+            .excludeuser(UserName("x"))
+            .continue("x")
+            .contentformatSlot("main", DeletedRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (DeletedRevisionsParams()
+            .prop(DeletedRevisionsParams.Prop.Comment)
+            .slots(DeletedRevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Cur)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(DeletedRevisionsParams.Contentformat.ApplicationJson)
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(DeletedRevisionsParams.Dir.Newer)
+            .tag("x")
+            .user(UserName("x"))
+            .excludeuser(UserName("x"))
+            .continue("x")
+            .contentformatSlot("main", DeletedRevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+deletedrevisions",
+          "diffto",
+          false,
+          Vector("drvdiffto"),
+          () =>
+            (DeletedRevisionsParams()
+              .prop(DeletedRevisionsParams.Prop.Comment)
+              .slots(DeletedRevisionsParams.Slots.Main)
+              .limit(7)
+              .expandtemplates()
+              .generatexml()
+              .parse()
+              .section("x")
+              .diffto(DiffTo.Revision(RevisionId(7)))
+              .difftotext("x")
+              .difftotextpst()
+              .contentformat(DeletedRevisionsParams.Contentformat.ApplicationJson)
+              .start(Instant.parse("2026-01-02T03:04:05Z"))
+              .end(Instant.parse("2026-01-02T03:04:05Z"))
+              .dir(DeletedRevisionsParams.Dir.Newer)
+              .tag("x")
+              .user(UserName("x"))
+              .excludeuser(UserName("x"))
+              .continue("x")
+              .contentformatSlot("main", DeletedRevisionsParams.ContentformatSlot.ApplicationJson)
+              .diffto(DiffTo.Cur))
+              .toParams,
+          Vector("drvdiffto" -> ParamValue.Single("cur"))
+        )
+      )
     ),
     ParamsExample(
       "query+deletedrevs",
@@ -1635,9 +2438,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "query+embeddedin",
       () =>
-        (EmbeddedInParams()
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (EmbeddedInParams(PageRef.Title(PageTitle("x")))
           .continue("x")
           .namespace(Namespace.Main)
           .dir(EmbeddedInParams.Dir.Ascending)
@@ -1650,7 +2451,33 @@ object ModuleRegistryExamples:
           "eidir" -> EmbeddedInParams.Dir.values.toVector.map(_.wire),
           "eifilterredir" -> EmbeddedInParams.Filterredir.values.toVector.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(() =>
+        (EmbeddedInParams(PageRef.Id(PageId(7)))
+          .continue("x")
+          .namespace(Namespace.Main)
+          .dir(EmbeddedInParams.Dir.Ascending)
+          .filterredir(EmbeddedInParams.Filterredir.All)
+          .limit(7))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+embeddedin",
+          "page",
+          true,
+          Vector("eititle", "eipageid"),
+          () =>
+            (EmbeddedInParams(PageRef.Id(PageId(7)))
+              .continue("x")
+              .namespace(Namespace.Main)
+              .dir(EmbeddedInParams.Dir.Ascending)
+              .filterredir(EmbeddedInParams.Filterredir.All)
+              .limit(7))
+              .toParams,
+          Vector("eipageid" -> ParamValue.Single("7"))
+        )
+      )
     ),
     ParamsExample(
       "query+extlinks",
@@ -1772,9 +2599,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "query+imageusage",
       () =>
-        (ImageUsageParams()
-          .title(FileName("x"))
-          .pageid(PageId(7))
+        (ImageUsageParams(PageRef.Title(FileName("x").title))
           .continue("x")
           .namespace(Namespace.Main)
           .dir(ImageUsageParams.Dir.Ascending)
@@ -1788,7 +2613,35 @@ object ModuleRegistryExamples:
           "iudir" -> ImageUsageParams.Dir.values.toVector.map(_.wire),
           "iufilterredir" -> ImageUsageParams.Filterredir.values.toVector.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(() =>
+        (ImageUsageParams(PageRef.Id(PageId(7)))
+          .continue("x")
+          .namespace(Namespace.Main)
+          .dir(ImageUsageParams.Dir.Ascending)
+          .filterredir(ImageUsageParams.Filterredir.All)
+          .limit(7)
+          .redirect())
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+imageusage",
+          "file",
+          true,
+          Vector("iutitle", "iupageid"),
+          () =>
+            (ImageUsageParams(PageRef.Id(PageId(7)))
+              .continue("x")
+              .namespace(Namespace.Main)
+              .dir(ImageUsageParams.Dir.Ascending)
+              .filterredir(ImageUsageParams.Filterredir.All)
+              .limit(7)
+              .redirect())
+              .toParams,
+          Vector("iupageid" -> ParamValue.Single("7"))
+        )
+      )
     ),
     ParamsExample(
       "query+info",
@@ -2130,7 +2983,7 @@ object ModuleRegistryExamples:
           .generatexml()
           .parse()
           .section("x")
-          .diffto("x")
+          .diffto(DiffTo.Revision(RevisionId(7)))
           .difftotext("x")
           .difftotextpst()
           .contentformat(RevisionsParams.Contentformat.ApplicationJson)
@@ -2154,7 +3007,115 @@ object ModuleRegistryExamples:
           "rvdir" -> RevisionsParams.Dir.values.toVector.map(_.wire),
           "rvcontentformat-{slot}" -> RevisionsParams.ContentformatSlot.known.map(_.wire)
         ),
-      () => None
+      () => None,
+      extra = Vector(
+        () =>
+          (RevisionsParams()
+            .prop(RevisionsParams.Prop.Comment)
+            .slots(RevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Prev)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(RevisionsParams.Contentformat.ApplicationJson)
+            .startid(RevisionId(7))
+            .endid(RevisionId(7))
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(RevisionsParams.Dir.Newer)
+            .user(UserName("x"))
+            .excludeuser(UserName("x"))
+            .tag("x")
+            .continue("x")
+            .contentformatSlot("main", RevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (RevisionsParams()
+            .prop(RevisionsParams.Prop.Comment)
+            .slots(RevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Next)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(RevisionsParams.Contentformat.ApplicationJson)
+            .startid(RevisionId(7))
+            .endid(RevisionId(7))
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(RevisionsParams.Dir.Newer)
+            .user(UserName("x"))
+            .excludeuser(UserName("x"))
+            .tag("x")
+            .continue("x")
+            .contentformatSlot("main", RevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams,
+        () =>
+          (RevisionsParams()
+            .prop(RevisionsParams.Prop.Comment)
+            .slots(RevisionsParams.Slots.Main)
+            .limit(7)
+            .expandtemplates()
+            .generatexml()
+            .parse()
+            .section("x")
+            .diffto(DiffTo.Cur)
+            .difftotext("x")
+            .difftotextpst()
+            .contentformat(RevisionsParams.Contentformat.ApplicationJson)
+            .startid(RevisionId(7))
+            .endid(RevisionId(7))
+            .start(Instant.parse("2026-01-02T03:04:05Z"))
+            .end(Instant.parse("2026-01-02T03:04:05Z"))
+            .dir(RevisionsParams.Dir.Newer)
+            .user(UserName("x"))
+            .excludeuser(UserName("x"))
+            .tag("x")
+            .continue("x")
+            .contentformatSlot("main", RevisionsParams.ContentformatSlot.ApplicationJson))
+            .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "query+revisions",
+          "diffto",
+          false,
+          Vector("rvdiffto"),
+          () =>
+            (RevisionsParams()
+              .prop(RevisionsParams.Prop.Comment)
+              .slots(RevisionsParams.Slots.Main)
+              .limit(7)
+              .expandtemplates()
+              .generatexml()
+              .parse()
+              .section("x")
+              .diffto(DiffTo.Revision(RevisionId(7)))
+              .difftotext("x")
+              .difftotextpst()
+              .contentformat(RevisionsParams.Contentformat.ApplicationJson)
+              .startid(RevisionId(7))
+              .endid(RevisionId(7))
+              .start(Instant.parse("2026-01-02T03:04:05Z"))
+              .end(Instant.parse("2026-01-02T03:04:05Z"))
+              .dir(RevisionsParams.Dir.Newer)
+              .user(UserName("x"))
+              .excludeuser(UserName("x"))
+              .tag("x")
+              .continue("x")
+              .contentformatSlot("main", RevisionsParams.ContentformatSlot.ApplicationJson)
+              .diffto(DiffTo.Cur))
+              .toParams,
+          Vector("rvdiffto" -> ParamValue.Single("cur"))
+        )
+      )
     ),
     ParamsExample(
       "query+search",
@@ -2393,9 +3354,12 @@ object ModuleRegistryExamples:
     ParamsExample(
       "revisiondelete",
       () =>
-        (RevisionDeleteParams(RevisionDeleteParams.Type.Archive, Seq("x"))
-          .target(PageTitle("x"))
-          .hide(RevisionDeleteParams.Hide.Comment)
+        (RevisionDeleteParams(
+          RevisionDeleteParams.Items.Archived(
+            PageTitle("x"),
+            Seq(Instant.parse("2026-01-02T03:04:05Z"))
+          )
+        ).hide(RevisionDeleteParams.Hide.Comment)
           .show(RevisionDeleteParams.Show.Comment)
           .suppress(RevisionDeleteParams.Suppress.No)
           .reason("x")
@@ -2412,22 +3376,85 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (RevisionDeleteParams(RevisionDeleteParams.Type.Archive, Seq("x"))
-            .target(PageTitle("x"))
-            .hide(RevisionDeleteParams.Hide.Comment)
+          (RevisionDeleteParams(
+            RevisionDeleteParams.Items.Archived(
+              PageTitle("x"),
+              Seq(Instant.parse("2026-01-02T03:04:05Z"))
+            )
+          ).hide(RevisionDeleteParams.Hide.Comment)
             .show(RevisionDeleteParams.Show.Comment)
             .suppress(RevisionDeleteParams.Suppress.No)
             .reason("x")
             .token("x"))
             .toRequest
+        ),
+      extra = Vector(
+        () =>
+          (RevisionDeleteParams(
+            RevisionDeleteParams.Items.FileArchive(PageTitle("x"), Seq(FileArchiveId(7)))
+          ).hide(RevisionDeleteParams.Hide.Comment)
+            .show(RevisionDeleteParams.Show.Comment)
+            .suppress(RevisionDeleteParams.Suppress.No)
+            .reason("x")
+            .token("x"))
+            .toParams,
+        () =>
+          (RevisionDeleteParams(RevisionDeleteParams.Items.Logging(Seq(LogId(7))))
+            .hide(RevisionDeleteParams.Hide.Comment)
+            .show(RevisionDeleteParams.Show.Comment)
+            .suppress(RevisionDeleteParams.Suppress.No)
+            .reason("x")
+            .token("x"))
+            .toParams,
+        () =>
+          (RevisionDeleteParams(
+            RevisionDeleteParams.Items.OldFiles(
+              PageTitle("x"),
+              Seq(Instant.parse("2026-01-02T03:04:05Z"))
+            )
+          ).hide(RevisionDeleteParams.Hide.Comment)
+            .show(RevisionDeleteParams.Show.Comment)
+            .suppress(RevisionDeleteParams.Suppress.No)
+            .reason("x")
+            .token("x"))
+            .toParams,
+        () =>
+          (RevisionDeleteParams(
+            RevisionDeleteParams.Items.Revisions(Seq(RevisionId(7)), Some(PageTitle("x")))
+          ).hide(RevisionDeleteParams.Hide.Comment)
+            .show(RevisionDeleteParams.Show.Comment)
+            .suppress(RevisionDeleteParams.Suppress.No)
+            .reason("x")
+            .token("x"))
+            .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "revisiondelete",
+          "items",
+          true,
+          Vector("type", "ids", "target"),
+          () =>
+            (RevisionDeleteParams(
+              RevisionDeleteParams.Items.Revisions(Seq(RevisionId(7)), Some(PageTitle("x")))
+            ).hide(RevisionDeleteParams.Hide.Comment)
+              .show(RevisionDeleteParams.Show.Comment)
+              .suppress(RevisionDeleteParams.Suppress.No)
+              .reason("x")
+              .token("x"))
+              .toParams,
+          Vector(
+            "type" -> ParamValue.Single("revision"),
+            "ids" -> ParamValue.Multi(Seq("7")),
+            "target" -> ParamValue.Single("x")
+          )
         )
+      )
     ),
     ParamsExample(
       "rollback",
       () =>
-        (RollbackParams(UserName("x"))
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (RollbackParams(PageRef.Title(PageTitle("x")), UserName("x"))
           .summary("x")
           .markbot()
           .watchlist(RollbackParams.Watchlist.Nochange)
@@ -2441,15 +3468,37 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (RollbackParams(UserName("x"))
-            .title(PageTitle("x"))
-            .pageid(PageId(7))
+          (RollbackParams(PageRef.Title(PageTitle("x")), UserName("x"))
             .summary("x")
             .markbot()
             .watchlist(RollbackParams.Watchlist.Nochange)
             .token("x"))
             .toRequest
+        ),
+      extra = Vector(() =>
+        (RollbackParams(PageRef.Id(PageId(7)), UserName("x"))
+          .summary("x")
+          .markbot()
+          .watchlist(RollbackParams.Watchlist.Nochange)
+          .token("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "rollback",
+          "page",
+          true,
+          Vector("title", "pageid"),
+          () =>
+            (RollbackParams(PageRef.Id(PageId(7)), UserName("x"))
+              .summary("x")
+              .markbot()
+              .watchlist(RollbackParams.Watchlist.Nochange)
+              .token("x"))
+              .toParams,
+          Vector("pageid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "rsd",
@@ -2498,9 +3547,7 @@ object ModuleRegistryExamples:
     ParamsExample(
       "setpagelanguage",
       () =>
-        (SetPageLanguageParams(SetPageLanguageParams.Lang.Aae)
-          .title(PageTitle("x"))
-          .pageid(PageId(7))
+        (SetPageLanguageParams(PageRef.Title(PageTitle("x")), SetPageLanguageParams.Lang.Aae)
           .reason("x")
           .token("x"))
           .toParams,
@@ -2512,13 +3559,31 @@ object ModuleRegistryExamples:
         ),
       () =>
         Some(
-          (SetPageLanguageParams(SetPageLanguageParams.Lang.Aae)
-            .title(PageTitle("x"))
-            .pageid(PageId(7))
+          (SetPageLanguageParams(PageRef.Title(PageTitle("x")), SetPageLanguageParams.Lang.Aae)
             .reason("x")
             .token("x"))
             .toRequest
+        ),
+      extra = Vector(() =>
+        (SetPageLanguageParams(PageRef.Id(PageId(7)), SetPageLanguageParams.Lang.Aae)
+          .reason("x")
+          .token("x"))
+          .toParams
+      ),
+      sums = Vector(
+        SumExample(
+          "setpagelanguage",
+          "page",
+          true,
+          Vector("title", "pageid"),
+          () =>
+            (SetPageLanguageParams(PageRef.Id(PageId(7)), SetPageLanguageParams.Lang.Aae)
+              .reason("x")
+              .token("x"))
+              .toParams,
+          Vector("pageid" -> ParamValue.Single("7"))
         )
+      )
     ),
     ParamsExample(
       "tag",

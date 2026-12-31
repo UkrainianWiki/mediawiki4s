@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{Delete, Move, MoveParams, Undelete}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.{Container, ContainerWiki}
 
 /** The change read against the disposable wiki: a redirect list read before every kind of change
@@ -53,7 +53,7 @@ class RedirectChangesContainerSpec extends AnyFlatSpec with Matchers:
     admin.call(Move(moved, page("moved to"), "r"))
     admin.call(
       Move(
-        MoveParams(page("quietly moved to")).from(movedQuietly).reason("r").noredirect()
+        MoveParams(PageRef.page(movedQuietly), page("quietly moved to")).reason("r").noredirect()
       )
     )
     admin.call(Delete(deleted, "r"))

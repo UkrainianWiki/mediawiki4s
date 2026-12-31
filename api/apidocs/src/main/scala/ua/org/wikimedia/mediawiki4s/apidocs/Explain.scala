@@ -137,6 +137,20 @@ enum Finding:
       reason: RangeReason
   )
 
+  /** Parameters of one recorded group sent together where the group takes at most one
+    * (`GroupCheck.Only`, `GroupCheck.Max`), or a `GroupCheck.Conflict`'s trigger sent with one of
+    * its members; `sent` are those the request sends, in the group's order and the trigger first,
+    * and `wireName` the first of them. `group` names its parameters as the request sends them (with
+    * a generator's prefix). Refused (`invalidparammix`).
+    */
+  case Mixed(wireName: String, path: String, group: GroupDoc, sent: Vector[String])
+
+  /** No parameter of a recorded group that needs one (`GroupCheck.Only`, `GroupCheck.Least`) and
+    * none of whose parameters is itself required; `wireName` is its first member. `group` names its
+    * parameters as the request sends them. Refused (`missingparam`).
+    */
+  case MissingGroup(wireName: String, path: String, group: GroupDoc)
+
   /** What the server does with the request because of this finding. */
   def severity: Severity = this match
     case UnknownParameter(_, _, _)          => Severity.Warned
@@ -146,6 +160,8 @@ enum Finding:
     case MissingRequired(_, _, _)           => Severity.Refused
     case NotMulti(_, _, _, _, form)         => Explain.notMulti(form)
     case TooManyValues(_, _, _, _, _)       => Severity.Refused
+    case Mixed(_, _, _, _)                  => Severity.Refused
+    case MissingGroup(_, _, _)              => Severity.Refused
 
   /** One line for a person: the severity, the wire name, the module's path and what is wrong, with
     * the values quoted as Scala literals (control characters escaped) and each cut to a few dozen
@@ -178,6 +194,15 @@ object Finding:
         case RangeReason.Outside  => "out of range"
         case RangeReason.TooLong  => "too long"
       s"$what: ${shown(value)}"
+    case Mixed(_, _, group, sent) =>
+      val members = group.members.mkString(", ")
+      val conflict = group.check == GroupCheck.Conflict
+      val rule =
+        if conflict then s"may not go with $members" else s"at most one of $members may be sent"
+      s"$rule; sent ${sent.mkString(", ")}"
+    case MissingGroup(_, _, group) =>
+      val some = if group.check == GroupCheck.Least then "at least one" else "one"
+      s"$some of ${group.members.mkString(", ")} is required"
 
   private def nearest(suggestions: Vector[String]): String =
     if suggestions.isEmpty then "" else s"; nearest: ${suggestions.mkString(", ")}"
@@ -220,6 +245,10 @@ object Explanation:
   *     (`NotMulti`: refused when sent starting with U+001F, warned when joined by `|`, then checked
   *     as the one value the server reads); a multi-valued parameter's `""` or lone U+001F is read
   *     as no values;
+  *   - parameters of one recorded group (`ModuleDoc.groups`, `GroupDoc.recorded`) sent together
+  *     where it takes at most one, or a conflict's trigger sent with one of its members (`Mixed`),
+  *     and none of a group that needs one (`MissingGroup`) unless one of them is itself required; a
+  *     group that only a sum's case keeps together (not recorded) is not checked;
   *   - a required parameter absent, or a required text empty (`MissingRequired`); a templated
   *     parameter is never required here (its names are not known), nor is the token the session
   *     fills when the request names a token type (`ApiRequest.token`);
@@ -292,7 +321,10 @@ object Explain:
     "baduser",
     // older names
     "paramempty",
-    "notmulti"
+    "notmulti",
+    // ApiBase.php's requireOnlyOneParameter, requireMaxOneParameter and requireNoConflict (a
+    // group's members mixed; those that ask for one when none is sent give `missingparam`)
+    "invalidparammix"
   )
 
   /** The prefix of ApiMain's codes for an unknown action or format (`unknown_action`). */
@@ -356,7 +388,32 @@ object Explain:
         if doc.required && doc.templateVars.isEmpty && !present(wireName)
         if !(doc.role == ParamRole.Session && request.token.isDefined)
       yield Finding.MissingRequired(wireName, owner.module.path, doc)
-      byName ++ missing
+      byName ++ missing ++ owners.flatMap(groupFindings(_, present))
+    }
+
+  /** The findings of the recorded groups of a module of the request; `present` are the names the
+    * request sends.
+    */
+  private def groupFindings(owner: Owner, present: Set[String]): Vector[Finding] =
+    val path = owner.module.path
+    def named(name: String) = owner.prefix + name
+    owner.module.groups.filter(_.recorded).flatMap { recorded =>
+      val group = recorded.copy(
+        members = recorded.members.map(named),
+        trigger = recorded.trigger.map(named)
+      )
+      val sent = group.members.filter(present)
+      val required = recorded.members.exists(m => owner.module.parameter(m).exists(_.required))
+      group.check match
+        case GroupCheck.Only | GroupCheck.Max if sent.size > 1 =>
+          Vector(Finding.Mixed(sent.head, path, group, sent))
+        case GroupCheck.Only | GroupCheck.Least if sent.isEmpty && !required =>
+          group.members.headOption.toVector.map(Finding.MissingGroup(_, path, group))
+        case GroupCheck.Conflict =>
+          group.trigger.filter(present).filter(_ => sent.nonEmpty).toVector.map { trigger =>
+            Finding.Mixed(trigger, path, group, trigger +: sent)
+          }
+        case _ => Vector.empty
     }
 
   /** The check before sending: the findings for which the server would refuse the request. */

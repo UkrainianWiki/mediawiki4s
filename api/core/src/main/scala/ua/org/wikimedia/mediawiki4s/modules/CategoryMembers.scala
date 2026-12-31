@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.CategoryMember
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
-import ua.org.wikimedia.mediawiki4s.title.CategoryForm
+import ua.org.wikimedia.mediawiki4s.title.{CategoryForm, PageRef}
 import upickle.default.reader
 
 import BindingSupport.sized
@@ -31,4 +31,4 @@ object CategoryMembers:
   def apply[A](category: A)(using
       form: CategoryForm[A]
   ): ListModule[CategoryMember] & GeneratorModule =
-    apply(CategoryMembersParams().title(category))
+    apply(CategoryMembersParams(PageRef.category(category)))

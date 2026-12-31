@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, FileTitle, PageRef, PageTitle}
+import java.time.format.DateTimeFormatter
+import java.time.ZoneOffset
 import java.time.{Duration, Instant}
 
 import scala.annotation.tailrec
@@ -8,6 +10,7 @@ import scala.collection.mutable.ArrayBuffer
 import scala.util.Random
 
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{
   BlockResult,
   DeleteResult,
@@ -19,7 +22,7 @@ import ua.org.wikimedia.mediawiki4s.model.{
   UserLookup
 }
 import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Items, Suppress}
 import ua.org.wikimedia.mediawiki4s.modules.generated.UnblockParams
 import ua.org.wikimedia.mediawiki4s.oracle.scan.SeedAttempts
 import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
@@ -312,11 +315,11 @@ final class Seeder(
   ): Made =
     val first = save(editor, title, "The revision whose parts are hidden.")
     val current = save(editor, title, "The current revision.")
-    val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
-      .target(PageTitle(title))
-      .hide(hide*)
-      .suppress(suppress)
-      .reason(Reason)
+    val params =
+      RevisionDeleteParams(Items.Revisions(Seq(RevisionId(first)), Some(PageTitle(title))))
+        .hide(hide*)
+        .suppress(suppress)
+        .reason(Reason)
     done(title, admin.call(RevisionDelete(params)))
     made(state, title, Vector(first)) ++
       Made(Map.empty, Map(current -> OrdinaryPage), Map.empty, Map.empty)
@@ -378,11 +381,11 @@ final class Seeder(
     val first = save(firstBy, title, "The first revision, before the deletion.")
     val current = save(editor, title, "The current revision.")
     if hide.nonEmpty then
-      val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
-        .target(PageTitle(title))
-        .hide(hide*)
-        .suppress(suppress)
-        .reason(Reason)
+      val params =
+        RevisionDeleteParams(Items.Revisions(Seq(RevisionId(first)), Some(PageTitle(title))))
+          .hide(hide*)
+          .suppress(suppress)
+          .reason(Reason)
       done(title, admin.call(RevisionDelete(params)))
     deleted(title, Vector(first, current))
     made(state, title, Vector(first)) ++
@@ -404,7 +407,7 @@ final class Seeder(
       s"log entry $log",
       admin.call(
         RevisionDelete(
-          RevisionDeleteParams(Type.Logging, Seq(log.toString))
+          RevisionDeleteParams(Items.Logging(Seq(LogId(log))))
             .hide(hide*)
             .suppress(suppress)
             .reason(Reason)
@@ -441,7 +444,7 @@ final class Seeder(
     val archiveName = oldVersion(File(fileName))
     val log =
       admin.call(
-        Delete(DeleteParams().title(PageTitle(title)).oldimage(archiveName).reason(Reason))
+        Delete(DeleteParams(PageRef.page(PageTitle(title))).oldimage(archiveName).reason(Reason))
       ) match
         case DeleteResult.Deleted(_, logId) => logId.value
         case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
@@ -462,8 +465,8 @@ final class Seeder(
     val two = file(state, fileName, "A file whose old version is hidden.")
     val title = FilePrefix + fileName
     val timestamp = oldVersion(File(fileName)).takeWhile(_ != ArchiveNameSeparator)
-    val params = RevisionDeleteParams(Type.Oldimage, Seq(timestamp))
-      .target(PageTitle(title))
+    val replaced = Instant.from(ArchiveTimestamp.parse(timestamp))
+    val params = RevisionDeleteParams(Items.OldFiles(File(fileName), Seq(replaced)))
       .hide(Hide.Content, Hide.User, Hide.Comment)
       .suppress(suppress)
       .reason(Reason)
@@ -743,6 +746,10 @@ object Seeder:
 
   /** What separates an old file version's timestamp from the file's name in its archive name. */
   val ArchiveNameSeparator = '!'
+
+  /** The timestamp of an old version's archive name, as MediaWiki writes it. */
+  private val ArchiveTimestamp =
+    DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC)
 
   /** The states of pages where something is hidden; their log entries read by title hide nothing.
     */

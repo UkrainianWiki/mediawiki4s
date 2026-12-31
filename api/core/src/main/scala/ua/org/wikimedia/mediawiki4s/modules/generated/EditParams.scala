@@ -7,7 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageForm, PageRef, PageTitle}
 
 /** Create and edit pages.
   *
@@ -36,20 +36,6 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
 
   private def without(name: String): EditParams =
     new EditParams(ParamsSupport.drop(underlying, name))
-
-  /** Title of the page to edit. Cannot be used together with `pageid`.
-    *
-    * `title`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): EditParams =
-    withParam("title", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the page to edit. Cannot be used together with `title`.
-    *
-    * `pageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): EditParams =
-    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Section identifier. `0` for the top section, `new` for a new section. Often a positive
     * integer, but can also be non-numeric.
@@ -320,8 +306,15 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
 
 object EditParams:
 
-  /** No parameter set yet. */
-  def apply(): EditParams = new EditParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param page
+    *   sets `title`, `pageid`: the case given sends its own.
+    */
+  def apply(page: PageRef[PageTitle]): EditParams =
+    new EditParams(
+      pagePairs(page)
+    )
 
   /** What paraminfo says about `edit`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -496,3 +489,8 @@ object EditParams:
       Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): Contentmodel =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("title" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("pageid" -> ParamValue.Single(id.value.toString))

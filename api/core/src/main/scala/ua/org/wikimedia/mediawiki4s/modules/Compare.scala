@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
 import BindingSupport.{actorById, answerObjectOf, propParameter, wireName}
@@ -52,6 +52,44 @@ export generated.CompareParams
   * }}}
   */
 object Compare:
+
+  /** One side of a comparison, as the parameters that name it send it: a page by its title
+    * (`{side}title`) or its id (`{side}id`), a revision (`{side}rev`), or, on the `to` side only, a
+    * revision relative to the `from` side (`torelative`, [[Relative]]). A side given as a text
+    * (`{side}slots` with `{side}text-{slot}`) is set with `.param`.
+    */
+  enum Side:
+
+    /** The page's current revision, by the page's title: `{side}title`. */
+    case Title(title: PageTitle)
+
+    /** The page's current revision, by the page's id: `{side}id`. */
+    case Id(id: PageId)
+
+    /** The revision of this id: `{side}rev`. */
+    case Rev(id: RevisionId)
+
+    /** The revision relative to the `from` side: `torelative`. */
+    case Relative(to: Compare.Relative)
+
+  object Side:
+
+    /** A page's side by its title, in any of the forms of [[PageForm]]. The result is a [[Title]],
+      * not a [[Side]], so that it fits the `from` side, which takes no [[Relative]].
+      */
+    def page[A](value: A)(using form: PageForm[A]): Side.Title = Side.Title(form.title(value))
+
+  /** The revision a `to` side is relative to the `from` side's: `torelative`'s values. */
+  enum Relative(val wire: String):
+
+    /** The revision before the `from` side's. */
+    case Prev extends Relative("prev")
+
+    /** The revision after the `from` side's. */
+    case Next extends Relative("next")
+
+    /** The page's current revision. */
+    case Cur extends Relative("cur")
 
   /** `prop=ids`: each side's page id, `None` for a revision of a deleted page (the server sends 0);
     * each side's revision id, `None` when the side has no revision: `torelative=next` of the latest
@@ -208,7 +246,7 @@ object Compare:
       to: RevisionId,
       fields: Fields[N, V]
   ): ApiCall[RowOf[N, V]] =
-    apply(fields, CompareParams().fromrev(from).torev(to))
+    apply(fields, CompareParams().from(Side.Rev(from)).to(Side.Rev(to)))
 
   /** `params` must name both sides. */
   def apply[N <: Tuple, V <: Tuple](

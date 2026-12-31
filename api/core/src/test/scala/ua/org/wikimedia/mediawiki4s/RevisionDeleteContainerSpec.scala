@@ -1,12 +1,24 @@
 package ua.org.wikimedia.mediawiki4s
 
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import java.time.format.DateTimeFormatter
+import java.time.{Instant, ZoneOffset}
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.model.{BlockResult, DeleteResult, RevisionDeleteResult}
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.id.{FileArchiveId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.model.{
+  BlockResult,
+  DeleteResult,
+  EditResult,
+  RevisionDeleteResult,
+  UploadResult
+}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDelete.ItemId
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Items, Show, Suppress}
+import ua.org.wikimedia.mediawiki4s.title.{File, FileName, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** `revisiondelete` against the disposable wiki, as the bot password that holds the oversight
@@ -19,14 +31,13 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val title = ContainerWiki.uniqueTitle("RevDel")
     Seq("line A", "line B", "line C").foreach(wiki.pages.save(title, _, "s"))
     val ids = wiki.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid)
-    val (first, second, current) = ids.sorted.map(_.toString) match
+    val (first, second, current) = ids.sortBy(_.value) match
       case Seq(first, second, current) => (first, second, current)
       case other                       => fail(s"not three revisions: $other")
 
     val hidden = wiki.call(
       RevisionDelete(
-        RevisionDeleteParams(Type.Revision, Seq(first, second))
-          .target(title)
+        RevisionDeleteParams(Items.Revisions(Seq(first, second), Some(title)))
           .hide(Hide.Content)
           .suppress(Suppress.Yes)
           .reason("Personal data")
@@ -36,14 +47,14 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
       case RevisionDeleteResult.Done(items) => items
       case other                            => fail(s"not done: $other")
     items should have size 2
-    items.map(_.id).toSet shouldBe Set(first.toLong, second.toLong)
+    items.map(_.id).toSet shouldBe Set(ItemId.Revision(first), ItemId.Revision(second))
     all(items.map(_.ok)) shouldBe true
     all(items.map(_.textHidden)) shouldBe true
 
     // The wiki reports no suppression per item: read it back as the operator.
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
     val operator = wiki.query
-      .revIds(Seq(RevisionId(first.toLong), RevisionId(second.toLong)))
+      .revIds(Seq(first, second))
       .prop(Revisions(fields))
       .pages
       .all
@@ -52,26 +63,26 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
         case other                               => fail(s"not a found page: $other")
       }
     operator.map(r => (r.revid, r.texthidden, r.suppressed)).toSet shouldBe
-      Set((RevisionId(first.toLong), true, true), (RevisionId(second.toLong), true, true))
+      Set((first, true, true), (second, true, true))
 
     val refused = wiki.call(
       RevisionDelete(
-        RevisionDeleteParams(Type.Revision, Seq(current)).target(title).hide(Hide.Content)
+        RevisionDeleteParams(Items.Revisions(Seq(current), Some(title))).hide(Hide.Content)
       )
     )
     val refusedItems = refused match
       case RevisionDeleteResult.Done(items) => items
       case other                            => fail(s"not done: $other")
     refusedItems.map(i => (i.id, i.ok, i.errors, i.textHidden)) shouldBe
-      Vector((current.toLong, false, Vector("revdelete-hide-current"), false))
+      Vector((ItemId.Revision(current), false, Vector("revdelete-hide-current"), false))
 
     val rows = ContainerWiki
       .wiki()
       .pager(Revisions.history(title, Revisions.ids ++ Revisions.texthidden))
       .all
-    rows.filter(_.revid.toString == first).map(_.texthidden) shouldBe Vector(true)
-    rows.filter(_.revid.toString == second).map(_.texthidden) shouldBe Vector(true)
-    rows.filter(_.revid.toString == current).map(_.texthidden) shouldBe Vector(false)
+    rows.filter(_.revid == first).map(_.texthidden) shouldBe Vector(true)
+    rows.filter(_.revid == second).map(_.texthidden) shouldBe Vector(true)
+    rows.filter(_.revid == current).map(_.texthidden) shouldBe Vector(false)
   }
 
   it should "hide a log entry's summary by its LogId, and refuse a change that hides nothing" taggedAs Container in {
@@ -113,6 +124,73 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
       case other       => fail(s"not an API error: $other")
   }
 
+  it should "hide and show each kind of item, each read back as its own kind" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+
+    // A revision, and a deleted revision of another page, named by the second it was saved.
+    val page = ContainerWiki.uniqueTitle("RevDelKinds")
+    val revision = saved(wiki, page, "line A")
+    saved(wiki, page, "line B")
+    val gone = ContainerWiki.uniqueTitle("RevDelKindsGone")
+    val archived = wiki.pages.save(gone, "a deleted revision", "s") match
+      case EditResult.Saved(_, _, _, _, at, _) => at
+      case other                               => fail(s"not saved: $other")
+    wiki.call(Delete(gone, "test")) shouldBe a[DeleteResult.Deleted]
+
+    // An old version of a file, named by the second it was replaced: its archive name's timestamp.
+    val name = FileName(s"RevDelKinds ${System.nanoTime}.png")
+    Seq("first", "second").foreach(text => uploaded(wiki, name, text))
+    val archiveName =
+      wiki.pager(ImageInfo.history(name, ImageInfo.archivename)).all.flatMap(_.archivename) match
+        case Vector(one) => one
+        case other       => fail(s"not one old version: $other")
+    val replaced = Instant.from(ArchiveTimestamp.parse(archiveName.takeWhile(_ != '!')))
+
+    // A deleted file's version, and the log entry of its deletion.
+    val deletedName = FileName(s"RevDelKindsGone ${System.nanoTime}.png")
+    uploaded(wiki, deletedName, "deleted")
+    val log = wiki.call(Delete(File(deletedName.value), "test")) match
+      case DeleteResult.Deleted(_, id) => id
+      case other                       => fail(s"not deleted: $other")
+    val fileArchive = fileArchiveIds(wiki, deletedName) match
+      case Vector(one) => one
+      case other       => fail(s"not one deleted version: $other")
+
+    val kinds = Vector(
+      Items.Revisions(Seq(revision), Some(page)) -> ItemId.Revision(revision),
+      Items.Archived(gone, Seq(archived)) -> ItemId.Archived(archived),
+      Items.OldFiles(File(name.value), Seq(replaced)) -> ItemId.OldFile(replaced),
+      Items.FileArchive(File(deletedName.value), Seq(fileArchive)) ->
+        ItemId.FileArchive(fileArchive),
+      Items.Logging(Seq(log)) -> ItemId.Log(log)
+    )
+    kinds.foreach { (items, id) =>
+      withClue(s"$items: ") {
+        wiki.call(RevisionDelete(RevisionDeleteParams(items).hide(Hide.Comment))) match
+          case RevisionDeleteResult.Done(found) =>
+            found.map(i => (i.id, i.ok, i.commentHidden)) shouldBe Vector((id, true, true))
+          case other => fail(s"not done: $other")
+        wiki.call(RevisionDelete(RevisionDeleteParams(items).show(Show.Comment))) match
+          case RevisionDeleteResult.Done(found) =>
+            found.map(i => (i.id, i.ok, i.commentHidden)) shouldBe Vector((id, true, false))
+          case other => fail(s"not done: $other")
+      }
+    }
+
+    // The old version named by its archive name's second is the one hidden, the current one not.
+    wiki.call(
+      RevisionDelete(
+        RevisionDeleteParams(Items.OldFiles(File(name.value), Seq(replaced))).hide(Hide.Comment)
+      )
+    )
+    val versions = ContainerWiki
+      .wiki()
+      .pager(ImageInfo.history(name, ImageInfo.archivename ++ ImageInfo.commenthidden))
+      .all
+      .map(v => (v.archivename, v.commenthidden))
+    versions shouldBe Vector((None, false), (Some(archiveName), true))
+  }
+
   it should "fail with NotAllowed for an account without the right" taggedAs Container in {
     val wiki = ContainerWiki.wiki()
     wiki.session.login(ContainerWiki.patroller)
@@ -122,15 +200,44 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val error = intercept[RevisionDeleteError.NotAllowed](
       wiki.call(
         RevisionDelete(
-          RevisionDeleteParams(Type.Revision, Seq("1")).target(title).hide(Hide.Content)
+          RevisionDeleteParams(Items.Revisions(Seq(RevisionId(1)), Some(title)))
+            .hide(Hide.Content)
         )
       )
     )
     error.code shouldBe "permissiondenied"
   }
 
+  /** The timestamp of an old version's archive name, as MediaWiki writes it. */
+  private val ArchiveTimestamp =
+    DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC)
+
+  private def saved(wiki: Wiki[Identity], title: PageTitle, text: String): RevisionId =
+    wiki.pages.save(title, text, "s") match
+      case EditResult.Saved(_, _, _, id, _, _) => id
+      case other                               => fail(s"not saved: $other")
+
+  private def uploaded(wiki: Wiki[Identity], name: FileName, text: String): Unit =
+    val options = UploadOptions(ignoreWarnings = true)
+    wiki.pages.upload(name, ContainerWiki.randomPng(), text, "s", options) match
+      case UploadResult.Uploaded(_, _, _, _, _) => ()
+      case other                                => fail(s"not uploaded: $other")
+
+  /** The ids of the deleted versions of `name`, read raw: no binding reads `list=filearchive`. */
+  private def fileArchiveIds(wiki: Wiki[Identity], name: FileName): Vector[FileArchiveId] =
+    val request = generated
+      .QueryParams()
+      .list(generated.QueryParams.List.Filearchive)
+      .toParams ++ generated.FileArchiveParams().prefix(name.value).toParams
+    wiki
+      .request(generated.QueryParams.meta.request(request))
+      .body("query")("filearchive")
+      .arr
+      .map(row => FileArchiveId(row("id").num.toLong))
+      .toVector
+
   /** Lifts any block on `ExampleVandal`, whatever state a case left it in. */
-  private def unblockVandal(wiki: Wiki[sttp.shared.Identity]): Unit =
+  private def unblockVandal(wiki: Wiki[Identity]): Unit =
     try
       wiki.request(
         generated.UnblockParams().user(UserName("ExampleVandal")).reason("test").toRequest

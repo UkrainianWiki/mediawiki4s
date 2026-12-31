@@ -48,15 +48,21 @@ enum ParamRole:
   /** The token the session fills, which the class also has a setter for. */
   case Session
 
+  /** A member of a sum (`ModuleDoc.sums`): it has no setter and no argument of its own, the sum's
+    * setter or argument sends it.
+    */
+  case Member
+
 object ParamRole:
 
-  /** The role of a name as the docs resource writes it (`argument`, `setter`, `session`); throws
-    * `IllegalArgumentException` for another.
+  /** The role of a name as the docs resource writes it (`argument`, `setter`, `session`, `member`);
+    * throws `IllegalArgumentException` for another.
     */
   private[apidocs] def of(name: String): ParamRole = name match
     case "argument" => Argument
     case "setter"   => Setter
     case "session"  => Session
+    case "member"   => Member
     case other      =>
       throw IllegalArgumentException(s"a role of unknown name: ${Snippet.literal(other)}")
 
@@ -128,6 +134,90 @@ object TitleForm:
         throw IllegalArgumentException(s"a title form of unknown name: ${Snippet.literal(wire)}")
       )
 
+/** What MediaWiki checks of the members of a group, as the probe recorded it: `Only` exactly one,
+  * `Max` at most one, `Least` at least one, `Conflict` none with the trigger.
+  */
+enum GroupCheck(val wire: String):
+  case Only extends GroupCheck("only")
+  case Max extends GroupCheck("max")
+  case Least extends GroupCheck("least")
+  case Conflict extends GroupCheck("conflict")
+
+object GroupCheck:
+
+  /** The check of a name as the docs resource writes it (`only`, …); throws
+    * `IllegalArgumentException` for another.
+    */
+  private[apidocs] def of(wire: String): GroupCheck =
+    values
+      .find(_.wire == wire)
+      .getOrElse(
+        throw IllegalArgumentException(s"a group check of unknown name: ${Snippet.literal(wire)}")
+      )
+
+/** A group of parameters of a module.
+  *
+  * @param members
+  *   the wire names of its parameters
+  * @param trigger
+  *   for a `Conflict`, the wire name of the parameter its members may not go with
+  * @param recorded
+  *   whether MediaWiki checks it (recorded by the probe, or read from its source); `false` for a
+  *   group whose members a sum's case sends together
+  * @param sum
+  *   the index in `ModuleDoc.sums` of the sum that covers it
+  */
+final case class GroupDoc(
+    check: GroupCheck,
+    members: Vector[String],
+    trigger: Option[String],
+    recorded: Boolean,
+    sum: Option[Int]
+)
+
+/** A group's sum: one setter (or argument of `apply`) whose cases each send their parameters.
+  *
+  * @param setter
+  *   the name of its setter, or of its argument of `apply`
+  * @param argumentPosition
+  *   its place among the arguments of `apply`, from 0; `None` for a setter
+  * @param typeName
+  *   the type its setter takes: an own enum as `{Class}.{Enum}`, a shared one as the code writes it
+  *   (`PageRef`, `DiffTo`, `Compare.Side`)
+  */
+final case class SumDoc(
+    setter: String,
+    argumentPosition: Option[Int],
+    typeName: String,
+    cases: Vector[CaseDoc]
+)
+
+/** A case of a sum and what it sends. */
+final case class CaseDoc(name: String, sends: Vector[SendDoc])
+
+/** What a case sends for its members. */
+enum SendDoc:
+
+  /** A field of the case: `kind` the type it holds when not the parameter's own (`RevisionId`,
+    * `Instant`, …), `encoding` how that is written (`yyyyMMddHHmmss`).
+    */
+  case Field(
+      wire: String,
+      field: String,
+      optional: Boolean,
+      kind: Option[String],
+      encoding: Option[String]
+  )
+
+  /** A value the case always sends. */
+  case Fixed(wire: String, value: String)
+
+  /** A boolean the case always sends, as a flag. */
+  case Flag(wire: String)
+
+  /** A shared sum held by the case (`PageRef`), over these members. */
+  case Nested(typeName: String, members: Vector[String])
+
 /** One value of an enumeration: its wire form, the name of its case in the generated enum, and its
   * help text, `None` when the help gives none.
   */
@@ -169,7 +259,9 @@ final case class InfoDoc(name: String, text: DocText)
   * @param argumentPosition
   *   the place among the arguments of `apply`, from 0; `None` for another role
   * @param setter
-  *   the name of the main setter, or of the argument of `apply`
+  *   the name of the main setter, or of the argument of `apply`; `None` for a member of a sum
+  * @param groups
+  *   the indices of the module's groups (`ModuleDoc.groups`) it is a member of
   * @param maxSetter
   *   the setter that sends `max` (a limit)
   * @param allSetter
@@ -195,7 +287,8 @@ final case class ParamDoc(
     kind: ParamKind,
     role: ParamRole,
     argumentPosition: Option[Int],
-    setter: String,
+    setter: Option[String],
+    groups: Vector[Int],
     maxSetter: Option[String],
     allSetter: Option[String],
     required: Boolean,
@@ -238,6 +331,11 @@ final case class ExampleDoc(query: String, description: Option[DocText])
   *   the package of the generated class
   * @param description
   *   the module's help text, `None` for a set recorded without help or a module without text
+  * @param groups
+  *   the groups of its parameters: those MediaWiki checks, then those whose members a sum sends
+  *   together
+  * @param sums
+  *   the sums of its groups, each one setter or one argument of `apply`
   */
 final case class ModuleDoc(
     set: String,
@@ -254,7 +352,9 @@ final case class ModuleDoc(
     helpUrls: Vector[String],
     description: Option[DocText],
     examples: Vector[ExampleDoc],
-    parameters: Vector[ParamDoc]
+    parameters: Vector[ParamDoc],
+    groups: Vector[GroupDoc],
+    sums: Vector[SumDoc]
 ):
 
   /** The parameter of this wire name (`cmlimit`), if the module has it. */

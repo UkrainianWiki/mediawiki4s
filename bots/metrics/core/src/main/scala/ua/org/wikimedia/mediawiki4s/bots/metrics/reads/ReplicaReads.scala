@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, FileSummary}
 import ua.org.wikimedia.mediawiki4s.replicas.{Account, Page, ReplicaError, Replicas, Revision}
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
-import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.title.{PageRef as _, *}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 
 /** A wiki's replica cannot be read, or is too far behind, so the run stops: `line` says why and

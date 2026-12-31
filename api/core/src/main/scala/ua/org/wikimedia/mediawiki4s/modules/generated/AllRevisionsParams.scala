@@ -7,13 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
@@ -119,14 +113,14 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     */
   def section(value: String): AllRevisionsParams = withParam("arvsection", ParamValue.Single(value))
 
-  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
-    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
-    * performance reasons, if this option is used, `arvlimit` is enforced to 50.
-    *
-    * `arvdiffto`: string.
-    */
+  /** Sets `arvdiffto`: the case given sends its own, and the others are taken out. */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def diffto(value: String): AllRevisionsParams = withParam("arvdiffto", ParamValue.Single(value))
+  def diffto(value: DiffTo): AllRevisionsParams =
+    new AllRevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("arvdiffto")) ++ AllRevisionsParams.difftoPairs(
+        value
+      )
+    )
 
   /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
     * diffs a limited number of revisions. Overrides `arvdiffto`. If `arvsection` is set, only that
@@ -577,3 +571,10 @@ object AllRevisionsParams:
       )
     def of(value: String): ContentformatSlot =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `DiffTo` sends. */
+  private def difftoPairs(value: DiffTo): Vector[(String, ParamValue)] = value match
+    case DiffTo.Revision(id) => Vector("arvdiffto" -> ParamValue.Single(id.value.toString))
+    case DiffTo.Prev         => Vector("arvdiffto" -> ParamValue.Single("prev"))
+    case DiffTo.Next         => Vector("arvdiffto" -> ParamValue.Single("next"))
+    case DiffTo.Cur          => Vector("arvdiffto" -> ParamValue.Single("cur"))

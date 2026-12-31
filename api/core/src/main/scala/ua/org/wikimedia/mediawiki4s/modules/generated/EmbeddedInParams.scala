@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageRef, PageTitle}
 
 /** Find all pages that embed (transclude) the given title.
   *
@@ -30,20 +29,6 @@ final class EmbeddedInParams private (private val underlying: Vector[(String, Pa
 
   private def withParam(name: String, value: ParamValue): EmbeddedInParams =
     new EmbeddedInParams(ParamsSupport.put(underlying, name, value))
-
-  /** Title to search. Cannot be used together with eipageid.
-    *
-    * `eititle`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): EmbeddedInParams =
-    withParam("eititle", ParamValue.Single(form.title(value).value))
-
-  /** Page ID to search. Cannot be used together with eititle.
-    *
-    * `eipageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): EmbeddedInParams =
-    withParam("eipageid", ParamValue.Single(value.value.toString))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -107,8 +92,15 @@ final class EmbeddedInParams private (private val underlying: Vector[(String, Pa
 
 object EmbeddedInParams:
 
-  /** No parameter set yet. */
-  def apply(): EmbeddedInParams = new EmbeddedInParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param page
+    *   sets `eititle`, `eipageid`: the case given sends its own.
+    */
+  def apply(page: PageRef[PageTitle]): EmbeddedInParams =
+    new EmbeddedInParams(
+      pagePairs(page)
+    )
 
   /** What paraminfo says about `query+embeddedin`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -160,3 +152,8 @@ object EmbeddedInParams:
   object Filterredir:
     private val wires: Array[String] =
       Array("all", "nonredirects", "redirects")
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("eititle" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("eipageid" -> ParamValue.Single(id.value.toString))

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
@@ -122,12 +122,11 @@ class ExamplesSpec extends AnyFlatSpec with Matchers:
     val code = Snippet.render(request, docs)
     code should (include(""".timestamp("20261201000000")""") and
       include(""".starttimestamp("20261201000000")"""))
-    val built = MergeHistoryParams()
-      .from(PageTitle("Oldpage"))
-      .to(PageTitle("Newpage"))
-      .timestamp("20261201000000")
-      .starttimestamp("20261201000000")
-      .toRequest
+    val built =
+      MergeHistoryParams(PageRef.page(PageTitle("Oldpage")), PageRef.page(PageTitle("Newpage")))
+        .timestamp("20261201000000")
+        .starttimestamp("20261201000000")
+        .toRequest
     reproduces(query, built) shouldBe true
     request.action shouldBe built.action
     wire(request.action, request.params) shouldBe wire(built.action, built.params)

@@ -20,6 +20,10 @@ object TestModules:
   /** The title parameter of the golden set: `query+samples`' `title`, any page. */
   val sampleTitles: TitleParams = TitleParams.parse("query+samples\ttitle\tpage\n")
 
+  /** The sum of the golden set: `query+samples`' `title` and `pageid`, a recorded `max` group. */
+  val sampleSums: SumParams =
+    SumParams.parse("query+samples\tpage\tgroup\tPageRef title,pageid\t-\n")
+
   def module(path: String): SnapshotModule =
     sample.modules.find(_.path == path).getOrElse(throw new NoSuchElementException(path))
 
@@ -81,6 +85,159 @@ object TestModules:
   /** A `list=` module `query+{name}` with the prefix `xx`. */
   def listModule(name: String, params: SnapshotParam*): SnapshotModule =
     action(s"query+$name", params*).copy(name = name, prefix = "xx", group = Some("list"))
+
+  /** Modules with groups of parameters that exclude each other, the lines of `sum-params.tsv` that
+    * make their sums, and their models; every kind of line, member and case is here once.
+    */
+  object Sums:
+
+    val ids: IdParams = IdParams.parse(
+      Vector(
+        "sampleblock\tid\tBlockId",
+        "sampleblock\tuserid\tUserId",
+        "samplecompare\tfromid\tPageId",
+        "samplecompare\tfromrev\tRevisionId",
+        "samplecompare\ttoid\tPageId",
+        "samplecompare\ttorev\tRevisionId",
+        "samplelanguage\tpageid\tPageId",
+        "samplenotify\tpageid\tPageId",
+        "sampleold\toldid\tPageId",
+        "samplepage\tpageid\tPageId"
+      ).mkString("", "\n", "\n")
+    )
+
+    val titles: TitleParams = TitleParams.parse(
+      Vector(
+        "samplecompare\tfromtitle\tpage",
+        "samplecompare\ttotitle\tpage",
+        "sampledelete\ttarget\tpage",
+        "samplelanguage\ttitle\tpage",
+        "samplenotify\ttitle\tpage",
+        "sampleold\toldtitle\tpage",
+        "samplepage\ttitle\tpage"
+      ).mkString("", "\n", "\n")
+    )
+
+    /** An `only` group as a `PageRef`, and a text beside it in no group. */
+    val page: SnapshotModule =
+      action("samplepage", param(0, "title"), param(1, "pageid", "integer"), param(2, "text"))
+
+    /** A `block`: an `only`, a `max` and a `conflict` group folded into one own sum, with flag
+      * members and a deprecated member in no case.
+      */
+    val block: SnapshotModule = action(
+      "sampleblock",
+      param(0, "user"),
+      param(1, "id", "integer"),
+      param(2, "userid", "integer").copy(deprecated = true),
+      param(3, "reblock", "boolean"),
+      param(4, "newblock", "boolean")
+    )
+
+    /** A `revisiondelete`: an `alone` group with fixed values and members of their own kinds. */
+    val delete: SnapshotModule = action(
+      "sampledelete",
+      param(0, "type", "enum", Vector("archive", "logging", "revision")).copy(required = true),
+      param(1, "ids").copy(required = true, multi = true),
+      param(2, "target")
+    )
+
+    /** A `compare`: two `alone` sides of a shared sum, one without `Relative`, `least` sets and a
+      * group left out against a deprecated member.
+      */
+    val compare: SnapshotModule = action(
+      "samplecompare",
+      param(0, "fromtitle"),
+      param(1, "fromid", "integer"),
+      param(2, "fromrev", "integer"),
+      param(3, "fromtext").copy(deprecated = true),
+      param(4, "fromslots").copy(multi = true),
+      param(5, "totitle"),
+      param(6, "toid", "integer"),
+      param(7, "torev", "integer"),
+      param(8, "torelative", "enum", Vector("cur", "next", "prev"))
+    )
+
+    /** A `setnotificationtimestamp`: a case of a flag alone and a case of a nested `PageRef`. */
+    val notification: SnapshotModule = action(
+      "samplenotify",
+      param(0, "entirewatchlist", "boolean"),
+      param(1, "title"),
+      param(2, "pageid", "integer")
+    )
+
+    /** A `setpagelanguage`: a group the probe cannot find, given by a `php` line. */
+    val language: SnapshotModule =
+      action("samplelanguage", param(0, "title"), param(1, "pageid", "integer"))
+
+    /** A group of deprecated members only. */
+    val old: SnapshotModule =
+      action(
+        "sampleold",
+        param(0, "oldtitle").copy(deprecated = true),
+        param(1, "oldid", "integer").copy(deprecated = true)
+      )
+
+    /** A `diffto`: one string member of a shared sum of a fixed value or an id. */
+    val revisions: SnapshotModule = action("samplerevisions", param(0, "diffto"))
+
+    val groups: Map[String, Vector[RecordedGroup]] = Map(
+      "sampleblock" -> Vector(
+        RecordedGroup(GroupCheck.Only, Vector("id", "user", "userid"), None),
+        RecordedGroup(GroupCheck.Max, Vector("newblock", "reblock"), None),
+        RecordedGroup(GroupCheck.Conflict, Vector("newblock", "reblock"), Some("id"))
+      ),
+      "samplecompare" -> Vector(
+        RecordedGroup(GroupCheck.Max, Vector("fromslots", "fromtext"), None),
+        RecordedGroup(
+          GroupCheck.Least,
+          Vector("fromid", "fromrev", "fromslots", "fromtext", "fromtitle"),
+          None
+        )
+      ),
+      "samplenotify" -> Vector(
+        RecordedGroup(GroupCheck.Max, Vector("entirewatchlist", "pageid", "title"), None)
+      ),
+      "sampleold" -> Vector(RecordedGroup(GroupCheck.Only, Vector("oldid", "oldtitle"), None)),
+      "samplepage" -> Vector(RecordedGroup(GroupCheck.Only, Vector("pageid", "title"), None))
+    )
+
+    /** The table's lines of the sample, as `sum-params.tsv` holds them. */
+    val table: String = Vector(
+      "sampleblock\ttarget\tcase\tAgain user reblock!\t-",
+      "sampleblock\ttarget\tcase\tAnew user newblock!\t-",
+      "sampleblock\ttarget\tcase\tById id\tThe block's id, as list=blocks gives it.",
+      "sampleblock\ttarget\tcase\tUser user\t-",
+      "sampleblock\ttarget\tgroup\town id,user,userid,reblock,newblock\t-",
+      "samplecompare\t-\tleft-out\tmax fromslots,fromtext\tagainst a deprecated parameter",
+      "samplecompare\tfrom\tgroup\tCompareSide fromtitle,fromid,fromrev max\tthe server takes the first",
+      "samplecompare\tto\tgroup\tCompareSide totitle,toid,torev,torelative max\tthe server takes the first",
+      "sampledelete\titems\tcase\tArchived type=archive ids:Instant/yyyyMMddHHmmss target\t-",
+      "sampledelete\titems\tcase\tLogging type=logging ids:LogId\t-",
+      "sampledelete\titems\tcase\tRevisions type=revision ids:RevisionId target?\t-",
+      "sampledelete\titems\tgroup\town type,ids,target only\tsent together",
+      "samplelanguage\tpage\tgroup\tPageRef title,pageid\t-",
+      "samplelanguage\tpage\tphp\tonly title,pageid ApiSample.php:7\tthe probe stops before",
+      "samplenotify\tpages\tcase\tAll entirewatchlist!\t-",
+      "samplenotify\tpages\tcase\tOne PageRef(title,pageid)\t-",
+      "samplenotify\tpages\tgroup\town entirewatchlist,title,pageid\t-",
+      "sampleold\tpage\tgroup\tPageRef oldtitle,oldid\t-",
+      "samplepage\tpage\tgroup\tPageRef title,pageid\t-",
+      "samplerevisions\tdiffto\tgroup\tDiffTo diffto max\tone parameter"
+    ).mkString("", "\n", "\n")
+
+    val modules: Vector[SnapshotModule] =
+      Vector(block, compare, delete, language, notification, old, page, revisions)
+
+    /** The model of `snapshot` with its recorded groups. */
+    def model(snapshot: SnapshotModule): ApiModule =
+      ApiModel
+        .module(snapshot, OpenEnums.parse(""), ids, titles, None)
+        .copy(groups =
+          Some(
+            ModuleGroups(snapshot.path, groups.getOrElse(snapshot.path, Vector.empty), Vector.empty)
+          )
+        )
 
   /** Every run of whitespace as one space. */
   def flat(text: String): String = text.replaceAll("\\s+", " ")

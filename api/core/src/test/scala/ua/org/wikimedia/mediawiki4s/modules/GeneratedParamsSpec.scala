@@ -21,6 +21,7 @@ import ua.org.wikimedia.mediawiki4s.title.{
   File,
   FileName,
   Namespace,
+  PageRef,
   PageTitle
 }
 
@@ -53,8 +54,11 @@ class GeneratedParamsSpec
       Vector("rvstartid" -> Single("5"))
     generated.LogEventsParams().ids(LogId(9)).toParams shouldBe
       Vector("leids" -> ParamValue.Multi(Vector("9")))
-    generated.CategoryMembersParams().namespace(Namespace.File).toParams shouldBe
-      Vector("cmnamespace" -> ParamValue.Multi(Vector("6")))
+    generated
+      .CategoryMembersParams(PageRef.Id(PageId(1)))
+      .namespace(Namespace.File)
+      .toParams shouldBe
+      Vector("cmpageid" -> Single("1"), "cmnamespace" -> ParamValue.Multi(Vector("6")))
   }
 
   "a setter of the later id kinds" should "refuse a plain number and take the typed value" in {
@@ -134,6 +138,38 @@ class GeneratedParamsSpec
     back should contain("iwbltitle" -> Single("Main_Page"))
     val links = generated.IwLinksParams().prefix("wikibooks").title("Main_Page").toParams
     links should contain("iwtitle" -> Single("Main_Page"))
+  }
+
+  "a sum setter" should "remove a member set through param, sending only its case" in {
+    generated
+      .CompareParams()
+      .param("fromtitle", Single("Example"))
+      .param("fromid", Single("3"))
+      .from(Compare.Side.Rev(RevisionId(5)))
+      .toParams shouldBe Vector("fromrev" -> Single("5"))
+    generated
+      .CompareParams()
+      .param("torelative", Single("prev"))
+      .to(Compare.Side.Title(PageTitle("Example")))
+      .toParams shouldBe Vector("totitle" -> Single("Example"))
+  }
+
+  "a sum's members" should "be prefixed as a generator's" in {
+    generated.CategoryMembersParams(PageRef.Id(PageId(7))).toGeneratorParams shouldBe
+      Vector("generator" -> Single("categorymembers"), "gcmpageid" -> Single("7"))
+    generated.BacklinksParams(PageRef.page(PageTitle("Example"))).toGeneratorParams shouldBe
+      Vector("generator" -> Single("backlinks"), "gbltitle" -> Single("Example"))
+  }
+
+  "mergehistory's from and to" should "each be sent as its own pair" in {
+    generated
+      .MergeHistoryParams(PageRef.page(PageTitle("Old")), PageRef.Id(PageId(9)))
+      .toParams shouldBe
+      Vector("from" -> Single("Old"), "toid" -> Single("9"))
+    generated
+      .MergeHistoryParams(PageRef.Id(PageId(8)), PageRef.page(PageTitle("New")))
+      .toParams shouldBe
+      Vector("fromid" -> Single("8"), "to" -> Single("New"))
   }
 
   "ParamMeta.open" should "fail the pin when a closed enumeration is generated open" in {

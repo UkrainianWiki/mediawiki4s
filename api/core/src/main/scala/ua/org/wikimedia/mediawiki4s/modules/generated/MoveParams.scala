@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageForm, PageRef, PageTitle}
 
 /** Move a page.
   *
@@ -32,20 +31,6 @@ final class MoveParams private (private val underlying: Vector[(String, ParamVal
 
   private def without(name: String): MoveParams =
     new MoveParams(ParamsSupport.drop(underlying, name))
-
-  /** Title of the page to rename. Cannot be used together with `fromid`.
-    *
-    * `from`: string; title form `page`.
-    */
-  def from[A](value: A)(using form: PageForm[A]): MoveParams =
-    withParam("from", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the page to rename. Cannot be used together with `from`.
-    *
-    * `fromid`: integer; a `PageId`.
-    */
-  def fromid(value: PageId): MoveParams =
-    withParam("fromid", ParamValue.Single(value.value.toString))
 
   /** Reason for the rename.
     *
@@ -136,12 +121,14 @@ object MoveParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * @param from
+    *   sets `from`, `fromid`: the case given sends its own.
     * @param to
     *   Title to rename the page to.
     */
-  def apply[A](to: A)(using toForm: PageForm[A]): MoveParams =
+  def apply[A](from: PageRef[PageTitle], to: A)(using toForm: PageForm[A]): MoveParams =
     new MoveParams(
-      Vector(
+      fromPairs(from) ++ Vector(
         "to" -> ParamValue.Single(toForm.title(to).value)
       )
     )
@@ -203,3 +190,8 @@ object MoveParams:
       Vector()
     def of(value: String): Tags =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def fromPairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("from" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("fromid" -> ParamValue.Single(id.value.toString))

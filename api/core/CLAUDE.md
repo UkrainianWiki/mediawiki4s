@@ -34,7 +34,7 @@ The scaladoc of each class has its details and its traps: read it before you use
      - a thumbnail width or height of `ImageInfo` that is not a whole number of at least 1;
      - `blredirect` in `Backlinks.apply` (`throughRedirects` sends it), `onlypst` in `Parse`, `slots` in `Compare`;
      - `Upload` params with a file part, `async` or `checkstatus`, or without a `filename`, and `stash` but for a chunk;
-     - in `RevisionDelete.archived` an instant that is not a whole second.
+     - in `RevisionDelete.archived` and `oldFiles` an instant that is not a whole second.
    - An answer that would mislead fails instead: a `Compare` side whose text cannot be loaded is `CompareError.IncompleteDiff`, never an empty `body`.
    - What the server leaves out, limits or sends in an odd form is in the scaladoc of each binding and of its fields.
 

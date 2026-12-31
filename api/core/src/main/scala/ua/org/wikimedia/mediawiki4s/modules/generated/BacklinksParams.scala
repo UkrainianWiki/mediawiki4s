@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageForm}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageRef, PageTitle}
 
 /** Find all pages that link to the given page.
   *
@@ -33,20 +32,6 @@ final class BacklinksParams private (private val underlying: Vector[(String, Par
 
   private def without(name: String): BacklinksParams =
     new BacklinksParams(ParamsSupport.drop(underlying, name))
-
-  /** Title to search. Cannot be used together with `blpageid`.
-    *
-    * `bltitle`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): BacklinksParams =
-    withParam("bltitle", ParamValue.Single(form.title(value).value))
-
-  /** Page ID to search. Cannot be used together with `bltitle`.
-    *
-    * `blpageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): BacklinksParams =
-    withParam("blpageid", ParamValue.Single(value.value.toString))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -123,8 +108,15 @@ final class BacklinksParams private (private val underlying: Vector[(String, Par
 
 object BacklinksParams:
 
-  /** No parameter set yet. */
-  def apply(): BacklinksParams = new BacklinksParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param page
+    *   sets `bltitle`, `blpageid`: the case given sends its own.
+    */
+  def apply(page: PageRef[PageTitle]): BacklinksParams =
+    new BacklinksParams(
+      pagePairs(page)
+    )
 
   /** What paraminfo says about `query+backlinks`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -177,3 +169,8 @@ object BacklinksParams:
   object Filterredir:
     private val wires: Array[String] =
       Array("all", "nonredirects", "redirects")
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("bltitle" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("blpageid" -> ParamValue.Single(id.value.toString))

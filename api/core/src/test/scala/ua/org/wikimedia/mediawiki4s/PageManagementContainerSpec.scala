@@ -26,7 +26,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   Undelete,
   UndeleteError
 }
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageRef, PageTitle}
 
 /** The page-management writes against the disposable wiki, as its administrator through the bot
   * password, whose grants (`setup.sh`) include `delete` and `protect`. Each case works on pages no
@@ -74,7 +74,7 @@ class PageManagementContainerSpec extends AnyFlatSpec with Matchers:
     wiki.pages.save(PageTitle(s"$a/Sub"), "text", "s")
     wiki.pages.save(talkA, "text", "s")
     val result =
-      wiki.call(Move(MoveParams(b).from(a).reason("r").movetalk().movesubpages()))
+      wiki.call(Move(MoveParams(PageRef.page(a), b).reason("r").movetalk().movesubpages()))
     result shouldBe MoveResult.Moved(
       a,
       b,

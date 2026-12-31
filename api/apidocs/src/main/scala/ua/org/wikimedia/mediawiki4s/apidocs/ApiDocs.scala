@@ -106,8 +106,10 @@ private[apidocs] object DocsReader:
           val example = e.obj
           ExampleDoc(string(example, "query"), optional(example, "description")(text))
         },
-        parameters = array(m, "parameters").map(parameter)
-      )
+        parameters = array(m, "parameters").map(parameter),
+        groups = absentAsNone(m, "groups").map(groupOf),
+        sums = absentAsNone(m, "sums").map(sumOf)
+      ).checked
     catch case NonFatal(e) => throw IllegalArgumentException(s"module '$path': ${e.getMessage}", e)
 
   private def parameter(json: ujson.Value): ParamDoc =
@@ -120,7 +122,8 @@ private[apidocs] object DocsReader:
         kind = ParamKind.of(string(p, "kind")),
         role = ParamRole.of(string(p, "role")),
         argumentPosition = optional(p, "argumentPosition")(wholeInt),
-        setter = string(p, "setter"),
+        setter = optional(p, "setter")(_.str),
+        groups = absentAsNone(p, "groups").map(wholeInt),
         maxSetter = optional(p, "maxSetter")(_.str),
         allSetter = optional(p, "allSetter")(_.str),
         required = bool(p, "required"),
@@ -153,6 +156,59 @@ private[apidocs] object DocsReader:
     catch
       case NonFatal(e) =>
         throw IllegalArgumentException(s"parameter '$wireName': ${e.getMessage}", e)
+
+  /** The array of `key`, empty when the key is absent (a resource written before it). */
+  private def absentAsNone(obj: JsonObject, key: String): Vector[ujson.Value] =
+    obj.get(key).fold(Vector.empty)(_.arr.toVector)
+
+  private def groupOf(json: ujson.Value): GroupDoc =
+    val g = json.obj
+    GroupDoc(
+      check = GroupCheck.of(string(g, "check")),
+      members = array(g, "members").map(_.str),
+      trigger = optional(g, "trigger")(_.str),
+      recorded = bool(g, "recorded"),
+      sum = optional(g, "sum")(wholeInt)
+    )
+
+  private def sumOf(json: ujson.Value): SumDoc =
+    val s = json.obj
+    SumDoc(
+      setter = string(s, "setter"),
+      argumentPosition = optional(s, "argumentPosition")(wholeInt),
+      typeName = string(s, "type"),
+      cases = array(s, "cases").map { c =>
+        val one = c.obj
+        CaseDoc(string(one, "name"), array(one, "sends").map(sendOf))
+      }
+    )
+
+  private def sendOf(json: ujson.Value): SendDoc =
+    val send = json.obj
+    send.keySet.toSet match
+      case keys if keys == Set("wire", "field", "optional", "kind", "encoding") =>
+        SendDoc.Field(
+          string(send, "wire"),
+          string(send, "field"),
+          bool(send, "optional"),
+          optional(send, "kind")(_.str),
+          optional(send, "encoding")(_.str)
+        )
+      case keys if keys == Set("wire", "value") =>
+        SendDoc.Fixed(string(send, "wire"), string(send, "value"))
+      case keys if keys == Set("wire", "flag") && bool(send, "flag") =>
+        SendDoc.Flag(string(send, "wire"))
+      case keys if keys == Set("type", "members") =>
+        SendDoc.Nested(string(send, "type"), array(send, "members").map(_.str))
+      case _ => throw IllegalArgumentException(s"a send of unknown form: ${json.render()}")
+
+  /** A module whose every group names a sum it has. */
+  extension (doc: ModuleDoc)
+    private def checked: ModuleDoc =
+      doc.groups.flatMap(_.sum).find(i => i < 0 || i >= doc.sums.size).foreach { i =>
+        throw IllegalArgumentException(s"a group names no sum $i")
+      }
+      doc
 
   private def enumeration(json: ujson.Value): EnumDoc =
     val e = json.obj
