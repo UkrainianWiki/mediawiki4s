@@ -5,6 +5,7 @@
 require __DIR__ . '/parsewiki.php';
 
 use WikiConnect\ParseWiki\DataModel\Template;
+use WikiConnect\ParseWiki\ParserCitations;
 use WikiConnect\ParseWiki\ParserInternalLinks;
 use WikiConnect\ParseWiki\ParserTemplates;
 
@@ -29,7 +30,9 @@ function tree(array $case): array {
         ...array_map(fn($one) => $element('template', $one->getName()),
             (new ParserTemplates($case['text']))->getTemplates()),
         ...array_map(fn($one) => $element('link', $one->getTarget()),
-            (new ParserInternalLinks($case['text']))->getTargets())]];
+            (new ParserInternalLinks($case['text']))->getTargets()),
+        ...array_map(fn($one) => $element('tag', $one->getName()),
+            (new ParserCitations($case['text']))->getCitations())]];
 }
 
 serve(function () {

@@ -65,9 +65,11 @@ const tree = asked => read(asked).sections().flatMap(section => {
 	];
 });
 
-/** Its rows are of values by the names of columns, and the row of names stands apart. */
-const tables = asked => read(asked).tables().map(table => [
-	table.headers().map(cell => cell.text()), ...table.rows().map(row => Object.values(row))]);
+/** Its rows are of cells by the names of columns, and the row of names stands apart. `rows()` has
+ * the words of a cell alone, and its data all that stands in it. */
+const tables = asked => read(asked).tables().map(table => table.json('xl'))
+	.map(({headers, rows}) => [headers, ...rows.map(row => Object.values(row))]
+		.map(row => row.map(cell => cell.wiki)));
 
 /** It tells neither the kind of a list nor how deep an item stands. */
 const lists = asked => read(asked).lists().flatMap(list =>

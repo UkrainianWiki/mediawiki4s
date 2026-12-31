@@ -1,4 +1,4 @@
-# program 0e8d75cb
+# program feac0736
 id	case	state
 run/tree-1	94776d6a	same
 run/tree-2	d320e77b	other
@@ -63,7 +63,7 @@ run/tables-2	f0886405	same
 run/tables-3	5cadcb5a	other
 run/tables-4	d2256666	same
 run/tables-5	4179d61f	other
-run/tables-6	e3ec2a11	other
+run/tables-6	e3ec2a11	same
 run/tables-7	21a326fc	other
 run/tables-8	916ae655	other
 run/tables-9	2f44aab9	same

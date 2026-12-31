@@ -1048,7 +1048,9 @@ def halves(found, parsers, kinds):
         "Something that works in part counts by how much of it works, wherever we counted that: a "
         "function that is right in 3 of its 10 cases gives 30 % of a function, and a feature of "
         "which a parser shows 5 of 18 official tests right gives 28 % of a feature. This holds for "
-        "every parser, mediawiki4s too. Until 2026-12-31 each of these counted a half. **We "
+        "every parser, mediawiki4s too. The official tests of a parser that gives an expanded text "
+        "always counted so. Until 2026-12-31 a half was counted for a name that is right in part, "
+        "and for a feature that a parser without an expanded text is said to have in part. **We "
         "changed that after we had seen the results**, since a half was more than some parsers "
         "show and less than others do. WikiCloth left the first table by it, and the order of the "
         "others stayed.",
@@ -1061,6 +1063,53 @@ def halves(found, parsers, kinds):
         *(["A half is left only where nobody counted: "
            + "; ".join(f"{name} ({', '.join(rows)})" for name, rows in left.items()) + "."]
           if left else [])]
+
+
+def without_not_firm(parser):
+    """The parser as if it had none of its names that are right only by answers that are empty or
+    leave a call as it is written."""
+    names = {key: NO if key in parser.get("not_firm", ()) else state
+             for key, state in parser["names"].items()}
+    more = {"words": without_not_firm(parser["words"])} if "words" in parser else {}
+    return {**parser, "names": names, **more}
+
+
+def had(row, name):
+    """How many names and probes of a row a parser has, whole or in part."""
+    cell = row["cells"][name]
+    some = cell.get("count", cell)
+    return some.get("right", 0) + some.get("in_part", 0)
+
+
+def doubtful(found, less, parsers, kinds):
+    """Who has names only by answers that a parser without them may give too, and the most that
+    this adds to a share of Templates: `less` are the rows without these names."""
+    numbers = {name: sum(had(one, name) - had(other, name)
+                         for one, other in zip(found, less) if one["group"] == TEMPLATES)
+               for parser in parsers for name in [parser["name"]] if PAGE in kinds[name]}
+    some = [one for one in parsers if numbers.get(one["name"])]
+    if not some:
+        return []
+
+    def cells(rows):
+        return {group["group"]: group["cells"] for group in glance(rows, some)}
+    now, then = cells(found), cells(less)
+
+    def told(name, number):
+        was, is_ = (round(100 * one[TEMPLATES][name]["share"]) for one in (now, then))
+        change = f"{was} to {is_} %" if was != is_ else f"{was} % with and without"
+        return f"{name} ({number} name{'s' if number > 1 else ''}, {change})"
+
+    def tier(groups, name):
+        return tier_of({group: line[name] for group, line in groups.items()}, PAGE)
+    moves = [one["name"] for one in some if tier(now, one["name"]) != tier(then, one["name"])]
+    return [
+        "**Some names are right in part only by empty answers.** In these cases MediaWiki's answer "
+        "is nothing, or a broken call that stays as it is written, and a parser that does not know "
+        "the name may give the same. Templates with these names and, if they counted nothing, "
+        "without: " + "; ".join(told(one["name"], numbers[one["name"]]) for one in some) + ". "
+        + (f"Without them the first table would not have {', '.join(moves)}." if moves else
+           "No parser would leave the first table by it.")]
 
 
 def groups_table(one, parsers):

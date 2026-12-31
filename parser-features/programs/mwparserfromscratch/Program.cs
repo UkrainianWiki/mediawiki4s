@@ -9,9 +9,10 @@ var parser = new WikitextParser();
 
 Template CallOf(Wikitext page, JsonNode asked)
 {
+    // As plain text, a name is without the comments that stand in it.
     var title = MwParserUtility.NormalizeTitle((string)asked["call"]!);
     return page.EnumDescendants().OfType<Template>()
-        .FirstOrDefault(one => MwParserUtility.NormalizeTitle(one.Name) == title)
+        .FirstOrDefault(one => MwParserUtility.NormalizeTitle(one.Name.ToPlainText()) == title)
         ?? throw new NotFoundException();
 }
 
