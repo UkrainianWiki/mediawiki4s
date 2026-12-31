@@ -174,6 +174,7 @@ class ListReaderSpec extends AnyFlatSpec with Matchers:
   it should "leave the lines before a category's own" in {
     page("* a [[Category:B]] c\n* d").lists.head.items.map(_.words) shouldBe Vector("a c", "d")
     shown("a [[Category:B]]* c") shouldBe empty
+    shown(" [[Category:B]]* c") shouldBe empty
   }
 
   "The lines of a poem" should "make no lists of their colons" in {
@@ -196,6 +197,9 @@ class ListReaderSpec extends AnyFlatSpec with Matchers:
     shown("; ahttp://example.org : b") shouldBe Vector(":[;ahttp, //example.org : b]")
     shown("; http://example.org/a.: b") shouldBe Vector(":[;http://example.org/a., b]")
     shown("; http://example.org/a.:b : c") shouldBe Vector(":[;http://example.org/a.:b, c]")
+    shown("; http://example.org/a:. b") shouldBe Vector(":[;http://example.org/a, . b]")
+    shown("; http://example.org/a:) b") shouldBe Vector(":[;http://example.org/a, ) b]")
+    shown("; http://example.org/(a:) b") shouldBe Vector(":[;http://example.org/(a:) b]")
   }
 
   "The words of an item" should "have no address for a link that is a picture" in {

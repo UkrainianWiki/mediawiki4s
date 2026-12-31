@@ -49,6 +49,7 @@ class ListsAsMediaWikiSpec extends AnyFlatSpec with Matchers:
     "ends-17" -> "an address goes on over &lt;",
     "ends-21" -> "a file has no words",
     "ends-22" -> "a file has no words",
+    "holes-7" -> "a file has no words",
     "poem-list-5" -> "the words have those of a poem",
     "poem-list-6" -> "the words have those of a poem",
     "poem-list-8" -> "the words have those of a poem",

@@ -62,7 +62,8 @@ private[wikitext] final class TermColons(protocols: Vector[String]):
     freeAddress
       .findAllMatchIn(String(chars))
       .foreach: found =>
-        val behind = found.matched.reverseIterator.takeWhile(NeverAtEnd.contains(_)).size
+        val marks = if found.matched.contains('(') then NeverAtEnd else s"$NeverAtEnd)"
+        val behind = found.matched.reverseIterator.takeWhile(marks.contains(_)).size
         hide(found.start, found.end - behind)
     String(chars)
 
@@ -74,8 +75,10 @@ private object TermColons:
   /** `\x7F` begins MediaWiki's marks and is ours for a link or an extension's tag. */
   private val NeverInAddress = "\\]\\[<>\"\\x00-\\x20\\x7F\\p{Zs}\\x{FFFD}"
 
-  /** The marks that end a sentence and not an address (`Parser::makeFreeExternalLink`). */
-  private val NeverAtEnd = ",;.:!?)"
+  /** The marks that end a sentence and not an address, as a `)` does when the address has no `(`
+    * (`Parser::makeFreeExternalLink`).
+    */
+  private val NeverAtEnd = ",;.:!?"
 
   /** Any of `texts` in any case, or what is never there for none. */
   private def anyOf(texts: Vector[String]): String =

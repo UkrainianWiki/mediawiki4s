@@ -161,7 +161,9 @@ private final class ComparedLists(
   private def textsOf(list: ListShape): Vector[String] =
     list.items.flatMap(item => item.words +: item.lists.flatMap(textsOf))
 
-  private val faults = ListFaults(page).found
+  private val (faults, compared) =
+    val places = ListFaults(page)
+    (places.found, places.compared)
 
   private def sizeOf(list: ListShape): Int = 1 + list.items.flatMap(_.lists).map(sizeOf).sum
 
@@ -180,7 +182,8 @@ private final class ComparedLists(
       ours.map(sizeOf).sum,
       theirs.size,
       written,
-      faults.size
+      faults.size,
+      compared
     )
 
 private object ComparedLists:
@@ -195,7 +198,8 @@ private object ComparedLists:
     "at any depth",
     "lists of MediaWiki",
     "written as HTML",
-    "faults of texts and places"
+    "faults of texts and places",
+    "items whose text was compared with their words"
   )
 
   def summary(all: Vector[ComparedLists]): String =

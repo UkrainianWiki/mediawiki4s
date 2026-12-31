@@ -20,6 +20,9 @@ final class ListFaults(page: Document):
       .toVector
       .flatten
 
+  /** Of how many items the text could be compared with the words. */
+  def compared: Int = all.flatMap(_.items).count(plain(_).isDefined)
+
   def found: Vector[String] = all.flatMap(list => ofList(list) ++ list.items.flatMap(ofItem))
 
   private def ofList(list: WikiList): Option[String] =
