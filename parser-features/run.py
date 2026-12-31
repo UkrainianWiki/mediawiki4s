@@ -11,6 +11,9 @@ run.py {parser} --official {suite}    asks one suite alone, and writes no result
 run.py {parser} --trees all      asks it for the trees of texts (trees.py) and writes
                                  results/trees-{parser}.tsv
 run.py {parser} --trees {row}    asks the cases of one row alone, and writes no result
+run.py {parser} --runs all       asks its program (programs/) the probes of trees, tables, lists and
+                                 template calls (runs.py) and writes results/runs-{parser}.tsv
+run.py {parser} --runs {row}     asks the probes of one row alone, and writes no result
 run.py {parser} --judge saved    asks nobody: judges the saved answers of its last run anew, after
                                  a change of what a probe's page has to have, of an expected answer
                                  or of the rules, and writes the result
@@ -28,6 +31,7 @@ Run it with python3 -I. It needs Docker; the parser runs without network.
 import collections
 import contextlib
 import hashlib
+import html
 import json
 import os
 import pathlib
@@ -41,10 +45,11 @@ import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import official  # noqa: E402
+import runs  # noqa: E402
 import trees  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, expands, hashed, is_lacked, is_left,
-    lines, makes_pages, once)
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, expands, gives_words, hashed, is_lacked,
+    is_left, lines, makes_pages, once)
 from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -187,7 +192,7 @@ def begun(start, site, limits, version):
 
 
 def wanted(case):
-    """What a case asks for: `text`, or of some probes `html`."""
+    """What a case asks for: `text`, or of some probes `html` or `plain`."""
     return case.get("as", "text")
 
 
@@ -197,12 +202,27 @@ def question(case):
     `#ifexist:Media:…` among the pages."""
     return {"id": case["id"], "title": case["title"], "text": case["text"],
             "pages": {**case["pages"], **{f"Media:{name}": "" for name in case.get("files", {})}},
-            "want": wanted(case)}
+            "want": wanted(case),
+            **({"statistics": case["statistics"]} if "statistics" in case else {})}
 
 
-def answered(program, case, seconds):
+def is_answer(case, answer):
+    """Whether an answer of an adapter has what was asked for."""
+    want = wanted(case)
+    cannot = want != "text" and answer.get("cannot") == want
+    return cannot or isinstance(answer.get(want), list if want == "tree" else str)
+
+
+# How a case is put to a program, and what an answer to it is.
+Asking = collections.namedtuple("Asking", "question is_answer")
+OF_ADAPTER = Asking(question, is_answer)
+OF_PROGRAM = Asking(runs.question, lambda case, answer: "cannot" in answer
+                    or runs.is_answer(case, answer))
+
+
+def answered(program, case, seconds, asking=OF_ADAPTER):
     """The program's answer, which is `slow` or `died` when it gives none."""
-    program.tell(question(case))
+    program.tell(asking.question(case))
     try:
         answer = program.hear("id", seconds)
     except EOFError:
@@ -214,11 +234,8 @@ def answered(program, case, seconds):
         return {"id": case["id"], "failed": "slow", "slow": True}
     if answer["id"] != case["id"]:
         raise Broken(f"asked {case['id']}, it answered {answer['id']}")
-    want = wanted(case)
-    cannot = want != "text" and answer.get("cannot") == want
-    given = isinstance(answer.get(want), list if want == "tree" else str)
-    if not (cannot or given or isinstance(answer.get("failed"), str)):
-        raise Broken(f"its answer to {case['id']} has neither `{want}` nor why it failed")
+    if not (isinstance(answer.get("failed"), str) or asking.is_answer(case, answer)):
+        raise Broken(f"its answer to {case['id']} has neither what was asked nor why it failed")
     return answer
 
 
@@ -227,14 +244,14 @@ def is_gone(answer):
     return answer.get("died", False) or answer.get("slow", False)
 
 
-def answers_of(start, site, cases, limits, version):
+def answers_of(start, site, cases, limits, version, asking=OF_ADAPTER):
     """The answers by the ids of the cases. One program answers all, and after a death or a case
     that takes too long another goes on with the next. Such a case is asked once more, alone."""
     found, program = {}, None
     for case in cases:
         program = program or begun(start, site, limits, version)
         try:
-            found[case["id"]] = answered(program, case, limits.case)
+            found[case["id"]] = answered(program, case, limits.case, asking)
         except Broken:
             program.stop()
             raise
@@ -248,7 +265,7 @@ def answers_of(start, site, cases, limits, version):
     if len(cases) > 1:
         for case in cases:
             if is_gone(found[case["id"]]):
-                found.update(answers_of(start, site, [case], limits, version))
+                found.update(answers_of(start, site, [case], limits, version, asking))
     return found
 
 
@@ -422,8 +439,11 @@ def state_of(case, answer):
         return ADAPTER if answer.get("by") == ADAPTER else FAILED
     if "cannot" in answer:
         return CANNOT
-    right = shows(case["expected"], answer["html"], case["elements"]) \
-        if wanted(case) == "html" else is_right(case, answer["text"])
+    if wanted(case) == "text":
+        right = is_right(case, answer["text"])
+    else:
+        page = html.escape(answer["plain"]) if wanted(case) == "plain" else answer["html"]
+        right = shows(case["expected"], page, case["elements"])
     return SAME if right else OTHER
 
 
@@ -433,6 +453,8 @@ def digest(case):
              case.get("items", "")]
     if is_probe(case):
         asked += [wanted(case), case.get("elements", [])]
+    if "statistics" in case:
+        asked.append(case["statistics"])
     return hashed(asked)
 
 
@@ -463,13 +485,21 @@ def version_of(about, variant):
     return about["version"] + (f"{VARIANT}{variant['key']}" if variant else "")
 
 
+def sources(folder):
+    """The files of a folder and below that git has or would take: not what a build leaves there."""
+    listed = subprocess.run(
+        ["git", "-C", folder, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        check=True, capture_output=True, text=True).stdout
+    paths = {folder / name for name in listed.split("\0") if name}
+    return sorted(path for path in paths if path.is_file())
+
+
 def adapter_of(folder, key=None):
     """The hash of an adapter, without what parser.json only tells the reader, and with what is set
     for the variant `key`."""
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
     files = [(str(path.relative_to(folder)), path.read_text(encoding="utf-8"))
-             for path in sorted(folder.rglob("*"))
-             if path.is_file() and path.name != "parser.json" and "__pycache__" not in path.parts]
+             for path in sources(folder) if path.name != "parser.json"]
     variant = variant_of(about, key)
     return hashed([about["version"], about.get("host"), files,
                    *([variant["environment"]] if variant else [])])
@@ -502,7 +532,7 @@ def result(cases, answers, first):
 
 
 # What a parser is asked with. The rest of a case is for the judging.
-ASKED = ("title", "text", "pages", "as", "language")
+ASKED = ("title", "text", "pages", "as", "language", "statistics")
 
 
 def save_answers(path, first, some):
@@ -569,13 +599,21 @@ def language_of(site):
     return site["query"]["general"]["lang"]
 
 
+def statistics_of(numbers):
+    """The numbers of a wiki by the names that MediaWiki's API gives them (`siprop=statistics`)."""
+    return {**{name: numbers[name] for name in ("pages", "articles", "edits", "users")},
+            "images": numbers["files"], "activeusers": numbers["activeUsers"],
+            "admins": numbers["inGroups"]["sysop"]}
+
+
 def made_up(file, prefix):
     """The cases for a function or a variable that MediaWiki answered with a text."""
     site, *answers = lines(file)
     return Cases(site, [], [
         {"id": f"{prefix}/{one['id']}", "kind": one["kind"], "name": one["name"],
          "title": title_of(one["title"], site), "text": one["text"], "pages": one["pages"],
-         "expected": one["given"]["text"], "control": is_left(one), "language": language_of(site)}
+         "expected": one["given"]["text"], "control": is_left(one), "language": language_of(site),
+         **({"statistics": statistics_of(one["numbers"])} if "numbers" in one else {})}
         for one in answers if one["judged"] and one["kind"] == "call" and one["as"] == "text"])
 
 
@@ -637,16 +675,18 @@ def case_sets():
     }
 
 
-def by_its_page(case):
-    """A probe as it is asked of a parser that gives no expanded text: its page has to show the words
-    of MediaWiki's, as Parsoid's is compared."""
+def by_its_page(case, about):
+    """A probe as it is asked of a parser that gives no expanded text: its page has to show the
+    words of MediaWiki's, as Parsoid's is compared. Who writes no HTML gives the words alone."""
     return case if wanted(case) == "html" else \
-        {**case, "as": "html", "elements": [], "expected": case["page"]}
+        {**case, "as": "plain" if gives_words(about) else "html", "elements": [],
+         "expected": case["page"]}
 
 
 def asked_of(about, cases):
     """The cases that a parser is asked, by its parser.json."""
-    return cases if expands(about) else [by_its_page(case) for case in cases if is_probe(case)]
+    return cases if expands(about) else \
+        [by_its_page(case, about) for case in cases if is_probe(case)]
 
 
 def our_answers():
@@ -745,6 +785,70 @@ def run_trees(folder, about, row):
             encoding="utf-8")
 
 
+def program_of(name):
+    """What a program was made with: its version of the parser and what installs that, its files and
+    those that it shares. The adapter itself is not part of it."""
+    folder = runs.PROGRAMS / name
+    built_by = (folder / "Dockerfile").read_text(encoding="utf-8")
+    files = [(str(path.relative_to(runs.PROGRAMS)), path.read_text(encoding="utf-8"))
+             for path in sources(runs.PROGRAMS)
+             if folder in path.parents or path.parent == runs.PROGRAMS and path.name in built_by]
+    installed = [(path.name, path.read_text(encoding="utf-8"))
+                 for path in (sources(PARSERS / name) if (PARSERS / name).is_dir() else [])
+                 if path.parent == PARSERS / name and path.name != "parser.json"
+                 and not path.name.lower().startswith("adapter")]
+    return hashed([about_of(name)["version"], installed, files])
+
+
+def about_of(name):
+    """The parser of a program, by its parser.json; one of MediaWiki's own has it beside the
+    program."""
+    for folder in (PARSERS / name, runs.PROGRAMS / name):
+        if (folder / "parser.json").is_file():
+            return json.loads((folder / "parser.json").read_text(encoding="utf-8"))
+    raise Refused(f"no parser is called {name}")
+
+
+def runs_head(name):
+    """The first line of a result of the programs."""
+    return f"# program {program_of(name)}"
+
+
+def built_program(name, version, log):
+    """The image of a program: that of the parser's adapter with the program in it."""
+    image = f"mediawiki4s-parser-features/{name}-program:{version.lower()}-{program_of(name)}"
+    parser = ["--build-arg", f"PARSER={built(PARSERS / name, version, log)}"] \
+        if (PARSERS / name).is_dir() else []
+    found = subprocess.run(["docker", "build", "--tag", image, *parser, "--file",
+                            str(runs.PROGRAMS / name / "Dockerfile"), str(runs.PROGRAMS)],
+                           stdout=log, stderr=log, check=False)
+    if found.returncode:
+        raise Broken(f"the image of its program could not be built: see {log.name}")
+    return image
+
+
+def run_program(name, row):
+    """Asks a parser's program the probes: all, which makes its result, or those of a row."""
+    version = about_of(name)["version"]
+    some = [case for case in runs.cases() if row in ("all", case["row"])]
+    with open(cache() / "logs" / f"{name}-{version}-runs.log", "wb") as log:
+        answers = answers_of(container(built_program(name, version, log), log), {}, some, LIMITS,
+                             version, OF_PROGRAM)
+    with open(cache() / "answers" / f"runs-{name}-{version}.{row}.jsonl", "w",
+              encoding="utf-8") as file:
+        for case in some:
+            answer = answers[case["id"]]
+            file.write(json.dumps({"state": runs.state_of(case, answer), **case,
+                                   "answer": answer}, ensure_ascii=False) + "\n")
+    for one in dict.fromkeys(case["row"] for case in some):
+        states = collections.Counter(runs.state_of(case, answers[case["id"]])
+                                     for case in some if case["row"] == one)
+        print(f"{one}: " + ", ".join(f"{state} {number}" for state, number in states.items()))
+    if row == "all":
+        (RESULTS / f"runs-{name}-{version}.tsv").write_text(
+            "\n".join(runs.result(some, answers, runs_head(name))) + "\n", encoding="utf-8")
+
+
 def cache():
     root = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
     return pathlib.Path(root) / "mediawiki4s" / "perf" / "2026-12-30-parser-overview"
@@ -795,7 +899,8 @@ def report(sets, answers):
 def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
     if len(arguments) % 2 == 0 or not asked.keys() <= {
-            "--cases", "--only", "--official", "--trees", "--variant", "--judge", "--ask"} or \
+            "--cases", "--only", "--official", "--trees", "--variant", "--judge", "--ask",
+            "--runs"} or "--runs" in asked and len(asked) > 1 or \
             {"--trees", "--variant"} <= asked.keys() or \
             "--judge" in asked and (asked["--judge"] != "saved"
                                     or not asked.keys() <= {"--judge", "--variant"}) or \
@@ -803,6 +908,15 @@ def main(arguments):
                                   or not asked.keys() <= {"--ask", "--variant"}):
         print(__doc__, file=sys.stderr)
         return 2
+    if "--runs" in asked:
+        for part in ("logs", "answers"):
+            (cache() / part).mkdir(parents=True, exist_ok=True)
+        try:
+            run_program(arguments[0], asked["--runs"])
+        except (Broken, Refused) as broken:
+            print(f"run.py: {arguments[0]} is not measured: {broken}", file=sys.stderr)
+            return 1
+        return 0
     folder = PARSERS / arguments[0]
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
     if not makes_pages(about) and "--trees" not in asked:

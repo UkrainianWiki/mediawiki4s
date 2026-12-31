@@ -1,4 +1,4 @@
-# wiki 990ab81f, adapter 9e88ad29
+# wiki 0ddf6b2e, adapter 9e88ad29
 id	case	state	lacks
 names/call-=-1	81dc9411	other	yes
 names/call-=-2	7f4f11fc	other	yes
@@ -295,30 +295,30 @@ names/call-namespacenumber-6	45576eb7	other	yes
 names/call-nse-1	01357bba	other	yes
 names/call-nse-2	802cb5d6	other	yes
 names/call-nse-3	13ec5d15	same	yes
-names/call-numberingroup-1	8fa87d38	other	yes
-names/call-numberingroup-2	f9ee6998	other	yes
-names/call-numberingroup-3	cb49e36d	other	yes
-names/call-numberofactiveusers-1	748c156c	other	yes
-names/call-numberofactiveusers-2	822d7f4e	other	yes
-names/call-numberofactiveusers-3	a0cc747e	other	yes
-names/call-numberofadmins-1	af4591e1	other	yes
-names/call-numberofadmins-2	10f7022d	other	yes
-names/call-numberofadmins-3	79e4ec1d	other	yes
-names/call-numberofarticles-1	34f35071	failed	
-names/call-numberofarticles-2	3fd07a1a	failed	
-names/call-numberofarticles-3	ddee55bd	failed	
-names/call-numberofedits-1	17480b27	other	yes
-names/call-numberofedits-2	ed2bdf8b	other	yes
-names/call-numberofedits-3	1b4d6386	other	yes
-names/call-numberoffiles-1	34e9f2f3	failed	
-names/call-numberoffiles-2	e993deb6	failed	
-names/call-numberoffiles-3	2ac52962	failed	
-names/call-numberofpages-1	d67e84f4	failed	
-names/call-numberofpages-2	85862835	failed	
-names/call-numberofpages-3	22658fa1	failed	
-names/call-numberofusers-1	13fc6622	failed	
-names/call-numberofusers-2	ebb92af3	failed	
-names/call-numberofusers-3	96de3966	failed	
+names/call-numberingroup-1	853fa514	other	yes
+names/call-numberingroup-2	17f51e70	other	yes
+names/call-numberingroup-3	fa3ac2c5	other	yes
+names/call-numberofactiveusers-1	5704ead2	other	yes
+names/call-numberofactiveusers-2	38a44d37	other	yes
+names/call-numberofactiveusers-3	462fa979	other	yes
+names/call-numberofadmins-1	223ff76f	other	yes
+names/call-numberofadmins-2	bc552f1a	other	yes
+names/call-numberofadmins-3	d49b4cfd	other	yes
+names/call-numberofarticles-1	b7d7061d	failed	
+names/call-numberofarticles-2	b4c5aa1e	failed	
+names/call-numberofarticles-3	3a8f675e	failed	
+names/call-numberofedits-1	d2e46e9e	other	yes
+names/call-numberofedits-2	98ec4314	other	yes
+names/call-numberofedits-3	710ca87f	other	yes
+names/call-numberoffiles-1	22d36977	failed	
+names/call-numberoffiles-2	ce4d1839	failed	
+names/call-numberoffiles-3	bdb56668	failed	
+names/call-numberofpages-1	d6e676ac	failed	
+names/call-numberofpages-2	e68ff316	failed	
+names/call-numberofpages-3	96c0d634	failed	
+names/call-numberofusers-1	1178e8e9	failed	
+names/call-numberofusers-2	aead7d8a	failed	
+names/call-numberofusers-3	540b93c4	failed	
 names/call-padleft-1	f74ec407	same	
 names/call-padleft-2	9b7fd629	same	
 names/call-padleft-3	d9206318	other	

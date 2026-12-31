@@ -4,6 +4,8 @@
   "about": "of 2026-12, from npm",
   "url": "https://github.com/bhsd-harry/wikiparser-node",
   "purpose": "a JavaScript parser whose tree can be asked and changed, and written back as wikitext; it writes HTML too",
+  "language": "TypeScript",
+  "changed": "2026-12-22",
   "told": [
     "the wiki's siteinfo, from which its own code makes its settings (names of namespaces, words of functions and variables, tags, protocols, addresses); beside them the wiki's own names of namespaces, for which its code keeps the English ones, and the prefixes of other wikis",
     "the pages of the case, as `Parser.templates` and `Parser.redirects`, and the wiki's own texts of some messages, as pages of the namespace MediaWiki",
@@ -11,7 +13,7 @@
   ],
   "notes": [
     "By its README it is best fit for reading, changing and checking the tree of a page. The cases ask its `Token.expand`, which puts templates in and works out a part of the functions. A program can add others by `Parser.setFunctionHook`; none was added.",
-    "Some of its answers are always the same: for `#ifexist` every page with a valid title is there; the numbers of the wiki (articles, edits, users, pages in a category) and `PAGEID`, `PAGESIZE` and `REVISIONSIZE` are 0; `REVISIONID`, `REVISIONUSER` and the days and times of a revision are empty.",
+    "Some of its answers are always the same: for `#ifexist` every page with a valid title is there; the numbers of the wiki (articles, edits, users, pages in a category) and `PAGEID`, `PAGESIZE` and `REVISIONSIZE` are [always 0](https://github.com/bhsd-harry/wikiparser-node/blob/ce444d15e4f5cceabeff56a307f6865ba1709298/render/magicWords.ts#L338-L350); `REVISIONID`, `REVISIONUSER` and the days and times of a revision are empty.",
     "A function that it does not work out stays in the text as it is written. It counts as said to be lacking when the parser comes to its call and the parser's own table of functions gives the error \"Unsupported magic word\" for its name."
   ],
   "says": [
@@ -86,7 +88,7 @@
       "row": "others",
       "answer": "partly",
       "url": "https://github.com/bhsd-harry/wikiparser-node/wiki/Extensions-%28EN%29/c592edfa8e35bca623ffce0f10cc238bc58e1a37",
-      "note": "of the row's tags `charinsert`, `indicator`, `poem` and `templatedata`, and not `categorytree`, `dynamicpagelist`, `hiero`, `inputbox`, `phonos`, `quiz` and `rss`"
+      "note": "of the feature's tags `charinsert`, `indicator`, `poem` and `templatedata`, and not `categorytree`, `dynamicpagelist`, `hiero`, `inputbox`, `phonos`, `quiz` and `rss`"
     },
     {
       "row": "a dump",

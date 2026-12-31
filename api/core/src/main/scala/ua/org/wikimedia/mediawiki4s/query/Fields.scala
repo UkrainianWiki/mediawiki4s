@@ -14,8 +14,15 @@ enum Gate:
   /** Sent when any of these is requested; never empty. */
   case AnyOf(props: Seq[String])
 
+  /** Sent when every one of these is requested (a recent change's kind, read from its ids and its
+    * log data); never empty.
+    */
+  case AllOf(props: Seq[String])
+
 object Gate:
   def anyOf(prop: String, alternatives: String*): Gate = AnyOf(prop +: alternatives)
+
+  def allOf(prop: String, more: String*): Gate = AllOf(prop +: more)
 
 /** How a field's value is read from its JSON value. */
 trait FieldReader[A]:
@@ -56,12 +63,16 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
 
   val labels: Vector[String] = specs.map(_.label)
 
-  /** The prop values to send: each single-prop gate's value, and for a gate with alternatives its
-    * first prop unless one of them is already sent.
+  /** The prop values to send: each single-prop gate's value, every prop of an all-of gate, and for
+    * a gate with alternatives its first prop unless one of them is already sent.
     */
   def values: Set[String] =
     val gates = specs.map(_.gate)
-    val definite = gates.collect { case Gate.AnyOf(Seq(one)) => one }.toSet
+    val definite = gates.flatMap {
+      case Gate.AnyOf(Seq(one)) => Seq(one)
+      case Gate.AllOf(props)    => props
+      case _                    => Seq.empty
+    }.toSet
     gates.foldLeft(definite) {
       case (acc, Gate.AnyOf(props)) if !props.exists(acc) => acc + props.head
       case (acc, _)                                       => acc
@@ -291,6 +302,8 @@ object Fields:
       )
     gate match
       case Gate.AnyOf(props) if props.isEmpty =>
+        throw IllegalArgumentException(s"field $label: a gate needs at least one prop value")
+      case Gate.AllOf(props) if props.isEmpty =>
         throw IllegalArgumentException(s"field $label: a gate needs at least one prop value")
       case _ => ()
     new Fields(Vector(Spec(label, gate, read, keys, kind)))

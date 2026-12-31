@@ -6,7 +6,8 @@ import json
 import pathlib
 import re
 
-from common import NO, OWN, PARTLY, YES, Refused, hashed, lines, makes_pages, once, percent, table
+from common import (OWN, Refused, by_parser, hashed, lines, makes_pages, marked, once, percent,
+                    table)
 
 HERE = pathlib.Path(__file__).resolve().parent
 ASKED = HERE / "cases" / "trees.jsonl"
@@ -264,7 +265,7 @@ def kind_of(one, lacks, site):
 
 def of_row(row, elements, lacks, site):
     """What a row compares of some elements: in the order of the text, or, of links, each target
-    once, since MediaWiki tells no more of them."""
+    once, since MediaWiki tells no more of them. Those without places stand as they were given."""
     kind, fields = ROWS[row].kind, ROWS[row].fields
     tags = {tag.strip("<>") for tag in site["query"]["extensiontags"]}
     some = [one for one in elements if kind_of(one, lacks, site) == kind
@@ -272,7 +273,7 @@ def of_row(row, elements, lacks, site):
     if fields == ("target",):
         return sorted({compared(one, "target", site) for one in some})
     return [tuple(compared(one, field, site) for field in fields)
-            for one in sorted(some, key=lambda one: one["at"])]
+            for one in sorted(some, key=lambda one: one.get("at", []))]
 
 
 def without_blanks(one, text):
@@ -310,12 +311,20 @@ FIELDS = {
 }
 
 
+PLACELESS = {row.kind for row in ROWS.values()} - {
+    row.kind for row in ROWS.values() if "at" in row.fields}
+
+
 def is_element(one, text):
     """Whether an adapter gave an element in the form of parsers/README.md, within the text. Some
     writers of JSON leave out what is null."""
     if not isinstance(one, dict) or not is_text(one.get("kind")) or one["kind"] not in FIELDS:
         return False
-    at = one.get("at")
+    if one["kind"] in PLACELESS and "at" not in one:
+        # The places of these are not compared, so a parser that tells none loses nothing.
+        at = [0, 0]
+    else:
+        at = one.get("at")
     return (isinstance(at, list) and [type(place) for place in at] == [int, int]
             and 0 <= at[0] <= at[1] <= len(text)
             and all(is_right(one.get(key)) for key, is_right in FIELDS[one["kind"]].items()))
@@ -367,7 +376,6 @@ def read(path, first, some):
 # The page.
 
 HEADING = "Trees"
-ELEMENT = "element"
 YES_BACK = BACK[True]
 SORTS = {"usual": "usual", "nested": "one in another", "broken": "broken or odd"}
 # A kind that the parser has not apart from others.
@@ -405,8 +413,10 @@ def parsers(folder, results, head_of):
 
 def share(some, parser):
     """The share of right cases, without those at which the adapter failed; `CANNOT` when the parser
-    does not tell the kind apart, None when there is nothing."""
-    states = [parser.found[case["id"]][0] for case in some]
+    does not tell the kind apart from links, None when there is nothing. A kind of anything else
+    that its tree does not have is not right."""
+    states = [state if state != CANNOT or ROWS[case["row"]].kind in LINKS.values() else OTHER
+              for case in some for state in [parser.found[case["id"]][0]]]
     known = [state for state in states if state not in (ADAPTER, CANNOT)]
     if known:
         return states.count(SAME) / len(known)
@@ -415,23 +425,6 @@ def share(some, parser):
 
 def of_rows(some):
     return {row: [case for case in some if case["row"] == row] for row in ROWS}
-
-
-def states_of(parser, some):
-    """The state of each row for the first tables: right in every case, in some or in none, or not
-    told apart."""
-    found = {}
-    for row, mine in of_rows(some).items():
-        right = share(mine, parser)
-        if right is not None:
-            found[ELEMENT, row] = NOT_TOLD if right == CANNOT else \
-                NO if right == 0 else YES if right == 1 else PARTLY
-    return found
-
-
-def names():
-    """The rows as names of the first tables."""
-    return [{"kind": ELEMENT, "name": row, "group": HEADING, "wikis": []} for row in ROWS]
 
 
 def made(found, some):
@@ -459,21 +452,22 @@ INTRODUCTION = (
     "seldom have: what a parser has right of the usual ones stands in the last table. "
     "mediawiki4s was built to give the trees of this very preprocessor and is tested against it "
     "with other texts, which the others are not, so its shares are what was to be expected.\n\n"
-    "**XOWA, Bliki, wikitextprocessor and mwlib have trees too, and we did not ask them.** We "
-    "began with the parsers whose main product is a tree. Each of the other four needs an adapter that reads "
-    "its own kinds of nodes, and we have not written these yet. That is our lack and says "
-    "nothing of their trees.")
+    "**Parsoid, XOWA, Bliki, wikitextprocessor and mwlib have trees too, and were not asked these "
+    "texts.** We began with the parsers whose main product is a tree. The others were asked for "
+    "the trees of a few [small pages](#the-probes) only.")
 
 HOW = "\n".join([
     "- **n %**: of the texts of the row, those in which every element of the kind is as "
     "MediaWiki has it, with no more and no fewer. Of links only the pages are compared, since "
     "MediaWiki tells no more. Comments and blanks around names do not count.",
+    "- **0 %** has also who finds none of the kind at all.",
     f"- **{NOT_TOLD}**: the parser gives such links as links of one kind; who uses it has to look "
     "at the name of the page. They are not counted against it among the links to pages.",
     "- **Where the page has something else than the preprocessor**, the page decides. We looked at "
     "MediaWiki's HTML of every text. Behind a comment on its line the preprocessor finds no "
     "heading, and the page has one (`<!-- a -->== A ==`): it is expected here, and mediawiki4s "
-    "does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text on the "
+    "does not find it. One text was taken out: `{{}}`, a call for the preprocessor and plain text "
+    "on the "
     "page. `{{{}}}` stays, as a parameter without a name.",
     "- **The text comes back unchanged** is certain in advance for mediawiki4s and wikitextparser, "
     "which keep the text itself. The others write it anew from their trees.",
@@ -502,8 +496,8 @@ def section(found, some):
             *([one["row"], str(one["cases"]), *cells(one["shares"])] for one in figures["rows"]),
             ["the text comes back unchanged", str(len(some)), *cells(figures["back"])]]),
         "The same by the sort of the text, all rows together:",
-        table(["Texts", "How many", *heads], [
-            [SORTS[one["sort"]], str(one["cases"]), *cells(one["shares"])]
+        by_parser(["Texts"], list(map(marked, heads)), [
+            (SORTS[one["sort"]], [str(one["cases"])], cells(one["shares"]))
             for one in figures["sorts"]]),
         *(["Only asked for trees:\n\n" + "\n".join(
             f"- **[{one.name} {one.about['version']}]({one.about['url']})**, {one.about['about']}."

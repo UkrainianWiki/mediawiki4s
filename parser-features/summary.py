@@ -4,7 +4,7 @@ the same cells as the tables by name. make.py calls it."""
 import collections
 import math
 
-from common import COUNTED, FEWEST_CASES, percent, table
+from common import COUNTED, FEWEST_CASES, by_parser, marked, percent
 from expansion import headed, is_telling
 from run import ADAPTER, SAME
 
@@ -110,7 +110,7 @@ def made(cases, area_of, parsers, counts, projects, parsoid):
 
 INTRODUCTION = (
     "**These cases were written for mediawiki4s, whose authors change it until they pass.** So its "
-    "column says how far that work is, and little about pages in general; the others met the cases "
+    "row says how far that work is, and little about pages in general; the others met the cases "
     "here for the first time, so theirs are not what they would have with such work. Compare the "
     "others with each other rather than with it.")
 
@@ -127,7 +127,7 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
     """The tables. `parsoid` has for an area how many pages were compared with the classic parser's
     and how many have the same text."""
     found = made(cases, area_of, parsers, counts, projects, parsoid)
-    names = ["MediaWiki, classic", "Parsoid", *map(headed, parsers)]
+    names = [*map(marked, ("MediaWiki, classic", "Parsoid", *map(headed, parsers)))]
 
     def beside_parsoid(area):
         if area not in parsoid:
@@ -146,11 +146,11 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
             f"{area} ({number})" for area, number, _ in every if number < FEWEST_IN_AREA)
             for _ in range(len(areas) < len(every))]
         if areas:
-            parts += [f"On the {WIKIS[language]} wiki:", table(["Area", "Cases", *names], [
-                [area, str(number), "100 %", beside_parsoid(area), *map(percent, shares)]
+            parts += [f"On the {WIKIS[language]} wiki:", by_parser(["Cases"], names, [
+                (area, [str(number)], ["100 %", beside_parsoid(area), *map(percent, shares)])
                 for area, number, shares in areas])]
     if few:
-        parts.append(f"Without a row, since they have fewer than {FEWEST_IN_AREA} cases: "
+        parts.append(f"Without a column, since they have fewer than {FEWEST_IN_AREA} cases: "
                      f"{'; '.join(few)}.")
     parts += ["### Functions and variables, by how many pages use them",
               "The same share by name, where a name counts by how many pages of a wiki use it, "
@@ -168,11 +168,12 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
                 f"with enough of its cases make as little as {percent(min(covered))} of all uses. "
                 "The table by area has these cases.")
         elif uses:
-            parts += [f"By the cases of the {WIKIS[language]} wiki:", table(
-                ["Pages of", "Wikis", "Covered", *names],
-                [[one["project"], str(one["wikis"]), percent(one["covered"]), "100 %", "by design",
-                  *(percent(None) if some is None else percent(some[0]) if some[1] == some[2]
-                    else f"{percent(some[0])} ({between(*some[1:])})" for some in one["shares"])]
+            parts += [f"By the cases of the {WIKIS[language]} wiki:", by_parser(
+                ["Wikis", "Covered"], names,
+                [(one["project"], [str(one["wikis"]), percent(one["covered"])], [
+                    "100 %", "by design",
+                    *(percent(None) if some is None else percent(some[0]) if some[1] == some[2]
+                      else f"{percent(some[0])} ({between(*some[1:])})" for some in one["shares"])])
                  for one in uses])]
     wikis = collections.Counter(projects[wiki] for wiki in counts)
     lacking = found["lua"]["lacking"]
@@ -182,9 +183,9 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
               "a page whole. The share may be too high, since a template may not reach the "
               "call on every page. A dash: the parser runs modules, which does not mean that it "
               "runs all of them.",
-              table(["Pages of", "Wikis", *names], [
-                  [project, str(wikis[project]), "–", "–",
-                   *(percent(None) if lacks is None else between(low, high) if lacks else "–"
-                     for lacks in lacking)]
+              by_parser(["Wikis"], names, [
+                  (project, [str(wikis[project])], ["–", "–", *(
+                      percent(None) if lacks is None else between(low, high) if lacks else "–"
+                      for lacks in lacking)])
                   for project, low, high in found["lua"]["pages"]])]
     return parts

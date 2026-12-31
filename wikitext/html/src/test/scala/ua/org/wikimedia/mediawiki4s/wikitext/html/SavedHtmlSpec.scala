@@ -20,8 +20,33 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
     // A width above a thousand million is taken as so many; MediaWiki has one of 64 bits.
     "imagemap-342" -> HtmlCases.imageMaps,
     "imagemap-345" -> HtmlCases.imageMaps,
+    // MediaWiki leaves its own marks for formulas in attributes, in the names of headings, in
+    // indicators and in an error about a tag in a formula.
+    "place-10" -> HtmlCases.formulas,
+    "place-17" -> HtmlCases.formulas,
+    "place-19" -> HtmlCases.formulas,
+    "place-36" -> HtmlCases.formulas,
+    "place-37" -> HtmlCases.formulas,
+    "call-14" -> HtmlCases.formulas,
+    "call-15" -> HtmlCases.formulas,
+    "call-16" -> HtmlCases.formulas,
+    "heading-1" -> HtmlCases.formulas,
+    "heading-2" -> HtmlCases.formulas,
+    "heading-3" -> HtmlCases.formulas,
+    "heading-4" -> HtmlCases.formulas,
+    "heading-5" -> HtmlCases.formulas,
+    "heading-6" -> HtmlCases.formulas,
+    "heading-7" -> HtmlCases.formulas,
+    "heading-8" -> HtmlCases.formulas,
+    "heading-9" -> HtmlCases.formulas,
+    "error-15" -> HtmlCases.formulas,
+    // An unknown mode is the usual one, which the wiki of the answers has otherwise than Wikimedia.
+    "attribute-28" -> HtmlCases.formulas,
     // MediaWiki leaves the mark of a tag in an attribute, with the number of its own count.
     "poem-49" -> HtmlCases.poems,
+    // It leaves its marks for the ends of lines in the error about a formula of several lines.
+    "poem-math-6" -> HtmlCases.poemsWithFormulas,
+    "poem-math-7" -> HtmlCases.poemsWithFormulas,
     // The tag is not supported.
     "block-20" -> HtmlCases.extracts
   )
@@ -46,7 +71,10 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of grouped maps" -> HtmlCases.groupedMaps,
       " of maps without groups" -> HtmlCases.ungroupedMaps,
       " of image maps" -> HtmlCases.imageMaps,
+      " of formulas" -> HtmlCases.formulas,
       " of poems" -> HtmlCases.poems,
+      " of poems with formulas" -> HtmlCases.poemsWithFormulas,
+      " to pages of disambiguation" -> HtmlCases.disambiguation,
       " of extracts" -> HtmlCases.extracts
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))

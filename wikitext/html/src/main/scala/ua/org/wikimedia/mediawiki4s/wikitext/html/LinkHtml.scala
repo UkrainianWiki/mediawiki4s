@@ -13,9 +13,10 @@ final private[html] class LinkHtml(
 ):
 
   /** The link with `words`, HTML, that leads to `target` of this wiki. A special page has the
-    * wiki's name for it, whichever it is called by (`LinkRenderer::normalizeTarget`).
+    * wiki's name for it, whichever it is called by (`LinkRenderer::normalizeTarget`). One to a page
+    * of disambiguation has a class for it (Disambiguator's `onGetLinkColours`).
     */
-  def toPage(target: Title, words: String, look: Look): String =
+  def toPage(target: Title, words: String, look: Look, isDisambiguation: Boolean = false): String =
     val title = site.specialPage(target).getOrElse(target)
     val name = titles.format(title)
     val inside = shown(words, name)
@@ -23,8 +24,10 @@ final private[html] class LinkHtml(
       case Look.Missing =>
         val href = Urls.local(name, "action=edit&redlink=1", site.general)
         written(href, "new", notices.text(LinkHtml.NotThere, name), inside)
-      case Look.Redirect => written(addressOf(title, name), "mw-redirect", name, inside)
-      case Look.Plain    => written(addressOf(title, name), "", name, inside)
+      case Look.Redirect | Look.Plain =>
+        val kinds = Option.when(look == Look.Redirect)("mw-redirect") ++
+          Option.when(isDisambiguation)("mw-disambig")
+        written(addressOf(title, name), kinds.mkString(" "), name, inside)
 
   /** Where a link to `leadsTo` leads, a page of another wiki too, and the name that it shows for
     * it.

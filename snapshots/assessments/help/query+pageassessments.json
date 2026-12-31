@@ -1,0 +1,138 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+pageassessments-summary",
+        "params": [
+          "pa",
+          "pageassessments",
+          "query+pageassessments"
+        ]
+      },
+      {
+        "key": "apihelp-query+pageassessments-extended-description",
+        "params": [
+          "pa",
+          "pageassessments",
+          "query+pageassessments"
+        ]
+      }
+    ],
+    "text": "Return associated projects and assessments for the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageassessments-example-formatversion",
+            "params": [
+              "pa",
+              "pageassessments",
+              "query+pageassessments"
+            ]
+          }
+        ],
+        "text": "Get project and assessment data for pages <kbd>Apple</kbd> and <kbd>Pear</kbd>, using the newer API result format."
+      },
+      "query": "action=query&prop=pageassessments&titles=Apple|Pear&formatversion=2"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageassessments-example-simple",
+            "params": [
+              "pa",
+              "pageassessments",
+              "query+pageassessments"
+            ]
+          }
+        ],
+        "text": "Get project and assessment data for page <kbd>Apple</kbd>."
+      },
+      "query": "action=query&prop=pageassessments&titles=Apple"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageassessments-example-subprojects",
+            "params": [
+              "pa",
+              "pageassessments",
+              "query+pageassessments"
+            ]
+          }
+        ],
+        "text": "Get project and assessment data (including for subprojects) for page <kbd>Apple</kbd>."
+      },
+      "query": "action=query&prop=pageassessments&titles=Apple&pasubprojects=true"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
+  ],
+  "licenselink": "//en.wikipedia.org/wiki/Special:Version/License/PageAssessments",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "pa",
+              "continue",
+              "pageassessments",
+              "query+pageassessments"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageassessments-param-limit",
+            "params": [
+              "pa",
+              "limit",
+              "pageassessments",
+              "query+pageassessments"
+            ]
+          }
+        ],
+        "text": "Limit for total number of projects returned (total for all pages)."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageassessments-param-subprojects",
+            "params": [
+              "pa",
+              "subprojects",
+              "pageassessments",
+              "query+pageassessments"
+            ]
+          }
+        ],
+        "text": "Also return assessments by subprojects."
+      },
+      "info": [],
+      "name": "subprojects",
+      "values": []
+    }
+  ],
+  "path": "query+pageassessments"
+}

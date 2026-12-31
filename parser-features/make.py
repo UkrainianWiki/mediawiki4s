@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Joins the names of wikitext, MediaWiki's answers and those of mediawiki4s into docs/parser-features.{md,json}.
+"""Joins the names of wikitext, MediaWiki's answers and those of mediawiki4s into docs/parser-features.{md,json},
+and the parsers that are not compared into docs/parser-archive.md.
 
-make.py           writes both documents
+make.py           writes the documents
 make.py --check   says whether they are up to date, and fails if not
 
 Run it with python3 -I. It needs no package and no network.
@@ -15,20 +16,24 @@ import sys
 from html import escape
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import archive  # noqa: E402
 import columns  # noqa: E402
 import expansion  # noqa: E402
 import official  # noqa: E402
 import overview  # noqa: E402
+import runs  # noqa: E402
 import summary  # noqa: E402
 import trees  # noqa: E402
 import use  # noqa: E402
 import variants  # noqa: E402
+import wiki_list  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
     OWN, Refused, cell, code, compared, expands, is_lacked, is_left, lines, makes_pages, once,
     table)
 from run import (  # noqa: E402
-    PARSERS as OTHER_PARSERS, RESULTS, case_sets, head, is_probe, official_head, trees_head)
+    PARSERS as OTHER_PARSERS, RESULTS, about_of, case_sets, head, is_probe, official_head,
+    runs_head, trees_head)
 from shown import DIFFERS, SAME, SAME_TEXT, compared as compared_html  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -104,10 +109,9 @@ def check_probes(cases, answers):
     would pass that does nothing."""
     keys = ("classic", "parsoid", "expanded")
     by_id, asked = once(cases), once(answers)
-    judged = {id_: case for id_, case in by_id.items() if "expect" not in case}
-    for id_ in [*judged, *asked]:
+    for id_ in [*by_id, *asked]:
         answer = {key: value for key, value in asked.get(id_, {}).items() if key not in keys}
-        if judged.get(id_) != answer:
+        if by_id.get(id_) != answer:
             raise Refused(f"{PROBES} does not answer the probe {id_} as it is now: ask MediaWiki")
     for id_, case in by_id.items():
         text, answer = case["text"], asked.get(id_, {})
@@ -117,9 +121,22 @@ def check_probes(cases, answers):
                 raise Refused(f"{id_}: MediaWiki's page does not have its elements")
             passes = any(overview.shows(page, left, elements) for left in (text, escape(text)))
         else:
-            passes = text == answer.get("expanded", case.get("expect"))
+            passes = text == answer.get("expanded")
         if passes:
             raise Refused(f"{id_}: a parser that leaves the text as it is would pass")
+
+
+def with_programs():
+    """What became of the probes of the programs in each parser by its name."""
+    some = runs.cases()
+    runs.check(some, lines(runs.ANSWERED))
+    abouts = {name: about_of(name) for name in runs.programs()}
+    files = {f"{name}-{about['version']}": runs_head(name) for name, about in abouts.items()}
+    states = runs.results(RESULTS, files, some)
+    found = {columns.OWN: runs.own_states(some, lines(runs.OURS))}
+    for name, about in abouts.items():
+        found[about["name"]] = states[f"{name}-{about['version']}"]
+    return {name: runs.by_probe(states) for name, states in found.items()}
 
 
 def notes_of(rows, names, others=()):
@@ -602,7 +619,7 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         f"right in every case. A \"yes\" stands for its cases, at least {FEWEST_CASES}, asked on a "
         "Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name "
         "and leaves its call in the text is a control: it counts only when mediawiki4s differs. "
-        "The numbers of a wiki (`numberofedits`) were asked of an empty one.",
+        "The numbers of a wiki (`numberofedits`) are made up, and mediawiki4s is told them.",
         "Of a switch, \"yes\" means that it is taken out of the text, that the page looks the "
         "same, and that `Rendered.switches` tells of it. Some change nothing in the page itself "
         "(`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is "
@@ -726,15 +743,16 @@ def documents():
                            lambda folder, key: head(folder, sets, key), official_head)
     compared_parsers = columns.made(
         rows, expanded, parsers, lines(ANSWERS / PROBES),
-        asked_probes, lines(ANSWERS / "ours-probes.jsonl"), of_cases, DOCS,
-        {one.name: trees.states_of(one, of_trees) for one in with_trees},
+        with_programs(), of_cases, DOCS,
         [*pages_only,
          *(one.about for one in with_trees if one.about and not makes_pages(one.about))])
     judges = {columns.CLASSIC, columns.PARSOID}
+    names_compared = [one["name"] for one in compared_parsers]
+    not_compared = archive.read(table_of(HERE / "archive.tsv"), names_compared)
+    archive.check_all_there(not_compared, wiki_list.read(HERE / "wiki-list.tsv"), names_compared)
     for one in compared_parsers:
         overview.check_purpose(one)
-    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases) | {
-        (one["kind"], one["name"]) for one in trees.names()})
+    of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
     kinds = overview.kinds_of(of_rows)
     in_rows = overview.by_support(of_rows, kinds, judges)
     first = overview.tables(in_rows, compared_parsers, kinds, judges)
@@ -744,12 +762,12 @@ def documents():
 
     def places(parser, key):
         """The heading of the table that has a name for a parser."""
-        if key[0] == trees.ELEMENT:
-            return trees.HEADING
         own = parser in (columns.CLASSIC, columns.PARSOID) or key not in group_of
         return own_group.get(key, group_of.get(key)) if own else group_of[key]
     told = {**about, "glance": [group for one in first for group in one.groups],
-            "tables": {one.kind: {"parsers": one.parsers, "below": one.below} for one in first},
+            "tables": {one.kind: {"parsers": one.parsers, "every": one.every} for one in first},
+            "tiers": overview.tiers(first, compared_parsers),
+            "not_compared": [one._asdict() for one in not_compared],
             "overview": in_rows, "names": rows, "libraries": of_lua,
             "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [
@@ -770,7 +788,8 @@ def documents():
                                     *expansion.how_to_read(of_a_name),
                                     *expansion.section(expanded, parsers, pages_only),
                                     *trees.section(with_trees, of_trees)],
-                                   [*overview.first_tables(first, compared_parsers), *overview.ROWS,
+                                   [*overview.first_tables(first, compared_parsers, in_rows),
+                                    archive.short(not_compared), *overview.ROWS,
                                     *overview.section(in_rows, first, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(
@@ -779,8 +798,12 @@ def documents():
                                         official.not_run()),
                                     *variants.section(varied, parsers, overview.SUITES)],
                                    overview.probes_section(asked_probes, [
-                                       one for one in compared_parsers if one["probes"]])),
+                                       one for one in compared_parsers if one["probes"]])
+                                   + overview.runs_section(
+                                       runs.cases(), runs.WANTED, compared_parsers)),
         "parser-features.json": one_a_line(told),
+        "parser-archive.md": archive.page(
+            not_compared, f"revision {wiki_list.revision(HERE / 'wiki-list.tsv')}"),
         **overview.pictures(),
     }
 

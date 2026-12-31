@@ -7,6 +7,8 @@
   "about": "of November 2026, from crates.io",
   "url": "https://github.com/librewiki/rWikiText",
   "purpose": "a Rust library that converts wikitext to HTML and Markdown, and back",
+  "language": "Rust",
+  "changed": "2026-12-08",
   "told": [
     "the pages of the case and the one picture of the probes, by its own `WikiData`, under the English names of namespaces, which it asks by",
     "the title of the page, the wiki's language and the time (`WikiContext`). It has no place for a wiki's own names of functions and namespaces or its messages"
@@ -92,19 +94,19 @@
       "row": "text functions",
       "answer": "no",
       "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879",
-      "note": "the official tests of the row are all of functions of extensions, which it leaves out. Asked for the pages of these tests, it left all 8 calls as they are written. The case of letters and padding work, but these tests, by which the row goes, do not ask for them"
+      "note": "the official tests of the feature are all of functions of extensions, which it leaves out. Asked for the pages of these tests, it left all 8 calls as they are written. The case of letters and padding work, but these tests, by which the feature goes, do not ask for them"
     },
     {
       "row": "conditions and calculation",
       "answer": "partly",
       "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37",
-      "note": "`#if`, `#ifeq`, `#ifexist` and `#switch`, no `#ifexpr` or `#iferror`. Asked for the pages of the row's 18 official tests, it showed 10 right"
+      "note": "`#if`, `#ifeq`, `#ifexist` and `#switch`, no `#ifexpr` or `#iferror`. Asked for the pages of the feature's 18 official tests, it showed 10 right"
     },
     {
       "row": "dates",
       "answer": "no",
       "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/functions.rs#L631-L879",
-      "note": "`#time` is of an extension. Asked for the pages of the row's 17 official tests, it left all calls as they are written"
+      "note": "`#time` is of an extension. Asked for the pages of the feature's 17 official tests, it left all calls as they are written"
     },
     {
       "row": "variables of page and wiki",
@@ -132,13 +134,18 @@
       "row": "change, add, remove a value of a template call",
       "answer": "partly",
       "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/transclusion.rs#L318-L396",
-      "note": "by way of HTML: it makes a call again of what `data-mw` has. We did not try it"
+      "note": "by way of HTML: it makes a call again of what `data-mw` has"
     },
     {
       "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/README.md?plain=1#L193",
       "note": "it keeps what a page shows, not how it is written"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/src/lib.rs#L291-L298"
     }
   ],
   "remarks": [

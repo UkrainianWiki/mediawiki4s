@@ -26,6 +26,12 @@ site = json.loads(sys.stdin.readline())["site"]
 """
 
 
+def repository(name):
+    """A new folder as one of git, which is asked for the files of an adapter."""
+    subprocess.run(["git", "init", "--quiet", name], check=True)
+    return pathlib.Path(name)
+
+
 def case(number, text="{{uc:b}}", expected="B", **more):
     return {"id": f"a-{number}", "kind": "call", "name": "uc", "title": "Zz", "text": text,
             "pages": {}, "expected": expected, "control": False, **more}
@@ -421,7 +427,7 @@ class Results(unittest.TestCase):
     def test_the_head_tells_of_the_wiki_and_of_the_adapter(self):
         sets = {"a": run.Cases({"query": {}, "time": "1"}, [], [])}
         with tempfile.TemporaryDirectory() as name:
-            folder = pathlib.Path(name)
+            folder = repository(name)
             about = {"version": "1", "told": ["a"], "notes": [], "about": "x"}
 
             def head(sets=sets, adapter="a", **more):
@@ -438,7 +444,7 @@ class Results(unittest.TestCase):
 
     def test_two_adapters_of_one_version_have_two_images(self):
         with tempfile.TemporaryDirectory() as made:
-            folder = pathlib.Path(made) / "parser-a"
+            folder = repository(made) / "parser-a"
             folder.mkdir()
 
             def image(adapter):
@@ -503,6 +509,9 @@ class Results(unittest.TestCase):
         moved = {**asked, "language": "uk"}
         self.assertEqual(run.new_ones([{**moved, "language": "en"}],
                                       [{**saved[0], **moved}]), [{**moved, "language": "en"}])
+        # So is one whose wiki has other numbers.
+        counted = {**asked, "statistics": {"pages": 1}}
+        self.assertEqual(run.new_ones([counted], saved), [counted])
         # Another expected answer is judged anew, and asks for nothing.
         self.assertEqual(run.new_ones([{**asked, "expected": "<p>a</p>"}], saved), [])
 
@@ -520,7 +529,7 @@ class Results(unittest.TestCase):
         one = run.digest(case(1))
         self.assertEqual(len(one), 8)
         for changed in (case(1, text="x"), case(1, expected="x"), case(1, pages={"A": "b"}),
-                        case(1, title="Yy")):
+                        case(1, title="Yy"), case(1, statistics={"pages": 1})):
             self.assertNotEqual(run.digest(changed), one)
         self.assertEqual(run.digest(case(1, name="other")), one)
 
@@ -617,6 +626,15 @@ class Question(unittest.TestCase):
         self.assertEqual(run.question({**case, "files": {"A.jpg": {}}})["pages"],
                          {"P": "p", "Media:A.jpg": ""})
 
+    def test_the_numbers_of_the_wiki_are_told_as_its_api_has_them(self):
+        [case] = [one for one in run.case_sets()["names"].cases
+                  if one["id"] == "names/call-numberofpages-1"]
+        self.assertEqual(run.question(case)["statistics"], {
+            "pages": 4321987, "articles": 1234567, "edits": 43210987, "images": 101234,
+            "users": 765432, "activeusers": 2345, "admins": 45})
+        self.assertNotIn("statistics", run.question(
+            {"id": "a", "title": "T", "text": "x", "pages": {}, "name": "ref"}))
+
 
 class PagesOnly(unittest.TestCase):
     """A parser that writes HTML and gives no expanded text."""
@@ -633,12 +651,25 @@ class PagesOnly(unittest.TestCase):
     def test_a_text_is_compared_by_the_words_of_its_page(self):
         text = {"id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
                 "expected": "b", "control": False, "page": "<p><b>b</b></p>"}
-        case = run.by_its_page(text)
+        case = run.by_its_page(text, self.ABOUT)
         self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<div>b</div>"}), "same")
         self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<p>{{A}}</p>"}), "other")
         self.assertNotEqual(run.digest(case), run.digest(text))
         html = {**text, "as": "html", "elements": ["p b"]}
-        self.assertIs(run.by_its_page(html), html)
+        self.assertIs(run.by_its_page(html, self.ABOUT), html)
+
+    def test_who_writes_no_html_either_is_compared_by_the_words_that_it_gives(self):
+        about = {"name": "P", "makes": ["plain", "tree"]}
+        text = {"id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
+                "expected": "'''b''' &lt; c", "control": False, "page": "<p><b>b</b> &lt; c</p>"}
+        html = {**text, "as": "html", "elements": ["b"], "expected": "<p><b>b</b> &lt; c</p>"}
+        [case, page] = run.asked_of(about, [text, {"name": "uc", "id": "names/1"}, html])
+        self.assertEqual(run.question(case)["want"], "plain")
+        for answer, state in (("b < c\n", "same"), ("<b>b</b> < c", "other"), ("", "other")):
+            self.assertTrue(run.is_answer(case, {"plain": answer}))
+            self.assertEqual(run.state_of(case, {"plain": answer}), state)
+        self.assertIs(page, html)
+        self.assertEqual(run.state_of(page, {"cannot": "html"}), "cannot")
 
 
 class Variants(unittest.TestCase):
@@ -647,7 +678,7 @@ class Variants(unittest.TestCase):
 
     def test_a_variant_has_a_head_and_files_of_its_own(self):
         with tempfile.TemporaryDirectory() as name:
-            folder = pathlib.Path(name)
+            folder = repository(name)
 
             def heads(about):
                 (folder / "parser.json").write_text(json.dumps(about))
@@ -680,6 +711,36 @@ class TreesOnly(unittest.TestCase):
             with unittest.mock.patch.object(sys, "stderr", io.StringIO()) as told:
                 self.assertEqual(run.main(["mwparserfromhell", *more]), 2)
             self.assertIn("--trees all", told.getvalue())
+
+
+class Programs(unittest.TestCase):
+    def test_a_program_goes_by_what_installs_the_parser_and_not_by_the_adapter(self):
+        with tempfile.TemporaryDirectory() as folder:
+            parsers, programs = (repository(folder) / name for name in ("parsers", "programs"))
+            (pathlib.Path(folder) / ".gitignore").write_text("target/\n", encoding="utf-8")
+            for file, text in ((parsers / "a/parser.json", '{"version": "1"}'),
+                               (parsers / "a/Dockerfile", "b"), (parsers / "a/a.lock", "b"),
+                               (parsers / "a/adapter.py", "b"),
+                               (programs / "a/Dockerfile", "COPY shared.py"),
+                               (programs / "a/program.py", "b"), (programs / "shared.py", "b"),
+                               (programs / "other.py", "b")):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(text, encoding="utf-8")
+            with unittest.mock.patch.object(run, "PARSERS", parsers), \
+                    unittest.mock.patch.object(run.runs, "PROGRAMS", programs):
+                for file, moves in ((parsers / "a/Dockerfile", True), (parsers / "a/a.lock", True),
+                                    (programs / "a/program.py", True),
+                                    (programs / "shared.py", True),
+                                    (parsers / "a/adapter.py", False),
+                                    (programs / "other.py", False)):
+                    before = run.program_of("a")
+                    file.write_text("c", encoding="utf-8")
+                    self.assertEqual(run.program_of("a") != before, moves, file)
+                before = run.program_of("a")
+                for folder_ in (programs / "a", parsers / "a"):
+                    (folder_ / "target").mkdir()
+                    (folder_ / "target/built").write_bytes(b"\xff\xfe")
+                self.assertEqual(run.program_of("a"), before)
 
 
 if __name__ == "__main__":

@@ -67,6 +67,7 @@ T=wikitext/expand/src/test/resources/expansions/coordinates.jsonl; scripts/wikit
 T=wikitext/expand/src/test/resources/expansions/silent.jsonl; scripts/wikitext-truth.sh expand $T $T           # functions that write nothing, each case with "silent":true
 T=wikitext/expand/src/test/resources/expansions/messages.jsonl; scripts/wikitext-truth.sh expand $T $T         # messages that pages name, the wiki's in "messages" of each case; for modules wikitext/lua/src/test/resources/modules/messages.jsonl, and json.jsonl there for pages of data, their content models in "models"
 T=wikitext/expand/src/test/resources/expansions/sizes.jsonl; scripts/wikitext-truth.sh expand $T $T            # {{PAGESIZE:}} and {{REVISIONSIZE}}; sizes-en.jsonl with en at the end
+T=wikitext/lua/src/test/resources/modules/disambiguation.jsonl; scripts/wikitext-truth.sh expand $T $T   # pages of disambiguation, a case's in "disambiguations", each case with "silent":true; for links wikitext/html/src/test/resources/html/disambiguation.jsonl, with html
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
@@ -117,6 +118,16 @@ F=wikitext/lua/src/test/resources/modules/template-styles.jsonl; scripts/wikitex
 scripts/scribunto-files.sh                                     # writes the Lua files again, that of TemplateStyles too, after a new pin
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv \
   wikitext/language-names/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/languagenames/names   # the names of languages, those in English and Ukrainian beside the table too
+```
+
+Formulas are compared one by one with what the extension Math of the image writes, about 1,000 a second. A new case goes into
+`wikitext/math/src/test/resources/formulas/formulas.jsonl` (made-up formulas only), a line `{"id","tex","attributes"}`; `commands.jsonl`
+beside it has one for each command, `chemistry.jsonl` those with chemistry and units. The answers are written again, never by hand. `"mathMode":"native"` in a line has the mode of a plain MediaWiki,
+`"tag":"chem"` the tag `<chem>`:
+
+```bash
+F=wikitext/math/src/test/resources/formulas/formulas.jsonl; scripts/wikitext-truth.sh formulas $F $F   # and commands.jsonl, chemistry.jsonl
+sbt "wikitextMath/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.math.CompareFormulas {answers.jsonl} {differences.jsonl}"   # any other formulas, those of a dump
 ```
 
 What modules take from Wikidata is compared with a wiki that has Wikibase, at the commit of `scripts/wikibase-files.sh`, and items of its own.
@@ -237,7 +248,7 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules api/core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/group-labels.jsonl` (groups of footnotes with labels of the wiki, in "messages" of each case), `html/tables.jsonl` and `html/lists.jsonl` (which the readers of tables and lists are held against too, by `Outline`), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/silent.jsonl` (functions that write nothing), `html/maps-groups.jsonl` and `html/maps-no-groups.jsonl` (maps with `"maps":true` in each case, the first with `"groups":true` too, for a wiki that has groups of maps and coloured numbers), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`), `html/poems.jsonl` (poems, each case with `"poem":true`), `html/extracts.jsonl` (the text of a page by TextExtracts, each case with `"extracts":true`, `"maps":true` and `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/group-labels.jsonl` (groups of footnotes with labels of the wiki, in "messages" of each case), `html/tables.jsonl` and `html/lists.jsonl` (which the readers of tables and lists are held against too, by `Outline`), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/silent.jsonl` (functions that write nothing), `html/maps-groups.jsonl` and `html/maps-no-groups.jsonl` (maps with `"maps":true` in each case, the first with `"groups":true` too, for a wiki that has groups of maps and coloured numbers), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`), `html/math.jsonl` (formulas in a page, each case with `"math":true`), `html/poems.jsonl` (poems, each case with `"poem":true`), `html/poems-math.jsonl` (poems with formulas, each case with both), `html/extracts.jsonl` (the text of a page by TextExtracts, each case with `"extracts":true`, `"maps":true` and `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 

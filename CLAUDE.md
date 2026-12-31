@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Privacy rules
 
-- **No personal data or local paths in the repository:** files, commit messages and identities carry no names of people, account names, personal email addresses, home folders or local paths of a checkout or worktree. Write repository-relative paths and `{placeholder}` names. This covers docs, plans and specs too. The one exception is the copyright and licence notices in files of others that are included unchanged (Scribunto's Lua files in `wikitext-lua` and the two of Wikibase in `wikitext-wikidata`, whose authors' names and addresses the owner approved): their licences require them, so they stay as they are.
+- **No personal data or local paths in the repository:** files, commit messages and identities carry no names of people, account names, personal email addresses, home folders or local paths of a checkout or worktree. Write repository-relative paths and `{placeholder}` names. This covers docs, plans and specs too. The one exception is the copyright and licence notices in files of others that are included unchanged (Scribunto's Lua files in `wikitext-lua`, the two of Wikibase in `wikitext-wikidata` and the licence of mhchemParser in `wikitext-math`, whose authors' names and addresses the owner approved): their licences require them, so they stay as they are.
 - **Neutral test data:** fixtures and examples use made-up accounts (`ExampleUser`, `ExampleBot`, `example.org`) with synthetic ids and dates; a response recorded from a live wiki gets its account names and ids replaced.
 - **No contact in code:** the HTTP User-Agent names only the project page (`UserAgent.Default`); an operator's contact comes from `MEDIAWIKI4S_USER_AGENT`. There are three exceptions, which name the project page as the contact unless `MEDIAWIKI4S_USER_AGENT` is set: the project's own snapshot crawler, whose operator is the project (`codegen.Main.ProjectAgent`), the popular bot's desktop app, whose user has no place to set one (`agent` in `apps/popular-desktop/src-tauri/src/bot.rs`), and the popular, topics and metrics bots, which people run for themselves (`BotConfig.userAgent`; one set without a contact is refused, and the oversight bot, whose operator the wikis must be able to reach, has no default); a person's contact still never goes in a file. Credentials come from the environment (`MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD`; `Credentials.fromEnv`), never from code, config or tests. No test contains credentials for a real wiki and no test writes to one; the container's passwords are generated when it starts and are never written to the repository.
 - **Release secrets and operator contacts:** release secrets exist only as secrets of the GitHub environment `release` (only `private-strings.yml` and `release.yml` read a secret); the POM's `developers` entry names the organisation's account only, with an empty address; a snapshot recorded from a live wiki stores no names people define there (the set's `enumsAsString`); a crawl of a Wikimedia wiki names the project page as its contact (`codegen.Main.ProjectAgent`), and a person who wants their own contact on a crawl sets `MEDIAWIKI4S_USER_AGENT` on the command, never in a file.
@@ -50,7 +50,7 @@ sbt scalafmtCheckAll scalafmtSbtCheck  # Check formatting (must pass; CI's build
 ```
 
 ```bash
-sbt compatCheck   # MiMa and TASTy-MiMa of the thirty-one published artifacts against CompatBaseline (empty until the first release; -Dmediawiki4s.compat.baseline={version} probes one); CI's compat job runs it
+sbt compatCheck   # MiMa and TASTy-MiMa of the thirty-two published artifacts against CompatBaseline (empty until the first release; -Dmediawiki4s.compat.baseline={version} probes one); CI's compat job runs it
 ```
 The policy (scheme, what "typed" promises, what a snapshot refresh may change) is in [docs/compatibility.md](docs/compatibility.md).
 
@@ -100,6 +100,7 @@ A new sentence goes in the lowest folder that holds all it is about: how to use 
 | `wikitext/lua` | Lua modules | [CLAUDE.md](wikitext/lua/CLAUDE.md) |
 | `wikitext/language-names` | what languages are called in each language | [CLAUDE.md](wikitext/language-names/CLAUDE.md) |
 | `wikitext/wikidata` | what modules take from Wikidata | [CLAUDE.md](wikitext/wikidata/CLAUDE.md) |
+| `wikitext/math` | formulas in TeX as MathML | [CLAUDE.md](wikitext/math/CLAUDE.md) |
 | `wikitext/html` | the HTML of a page | [CLAUDE.md](wikitext/html/CLAUDE.md) |
 | `wikitext/api` | `action=parse` answered without a wiki | [CLAUDE.md](wikitext/api/CLAUDE.md) |
 | `wikitext/server` | the same behind HTTP | [CLAUDE.md](wikitext/server/CLAUDE.md) |

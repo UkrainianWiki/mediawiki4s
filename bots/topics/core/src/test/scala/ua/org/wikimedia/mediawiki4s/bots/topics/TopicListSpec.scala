@@ -5,7 +5,7 @@ import java.time.LocalDate
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{ResolvedTopic, Statement}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{OwnProject, ResolvedTopic, Statement}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   ArticleNode,
   CategoryGraph,
@@ -106,7 +106,9 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     Wiki(links.toVector, articles.toVector, Vector.empty)
 
   private def file(inside: Vector[Statement], outside: Vector[Statement]): Option[ResolvedTopic] =
-    Some(ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside, None))
+    Some(
+      ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside, None, None)
+    )
 
   private def statement(item: Long, subclasses: Boolean) =
     Statement(Sport, ItemId(item), subclasses, "made up")
@@ -248,24 +250,30 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
   private val High = Importance("висока", 1)
   private val Low = Importance("низька", 3)
 
-  /** The last three cells of each row of a topic whose project is `project`. */
-  private def ratingsOf(project: Option[String])(articles: Vector[Rating]*): Vector[String] =
+  /** The list of the articles so rated, whose topic `Topic` has a file with `project`. */
+  private def listed(project: Option[OwnProject])(articles: Vector[Rating]*): TopicList =
     val small = wiki()(articles.indices.map(at => article(s"a$at", "Topic"))*)
-    val ratings = MadeRatings(
-      "en.example",
-      Day,
-      Ukrainian.Names,
-      articles.zipWithIndex.map((own, at) => (1000000L + at) -> own).toMap
-    )
-    val own = file(Vector.empty, Vector.empty).map(_.copy(project = project))
-    val list = TopicList.of(
+    ratedList(small, project, articles.zipWithIndex.map((own, at) => (1000000L + at) -> own).toMap)
+
+  private def ratedList(
+      small: Wiki,
+      project: Option[OwnProject],
+      ratings: Map[Long, Vector[Rating]]
+  ): TopicList =
+    TopicList.of(
       small.graph,
       small.facts,
       small.decisions,
       small.node("Topic"),
-      own,
-      Some(ratings)
+      file(Vector.empty, Vector.empty).map(_.copy(project = project)),
+      Some(MadeRatings("en.example", Day, Ukrainian.Names, ratings))
     )
+
+  /** The last three cells of each row. */
+  private def ratingsOf(project: Option[String])(articles: Vector[Rating]*): Vector[String] =
+    cells(listed(project.map(OwnProject.Named(_)))(articles*))
+
+  private def cells(list: TopicList): Vector[String] =
     Tsv
       .text(TopicList.columns, list.rows)
       .linesIterator
@@ -292,6 +300,53 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
 
   it should "be empty for an article that nobody rated" in {
     ratingsOf(Some("Фізика"))(Vector.empty) shouldBe Vector("; ; ")
+  }
+
+  "The project of a topic" should "be the one that has its name, unless the file says otherwise" in {
+    val own = Rating("Topic", Some(Fair), Some(High))
+    val kyiv = Rating("Київ", Some(Good), Some(Low))
+    val articles = Vector(rated(own, kyiv), rated(kyiv))
+    val both = "Topic: III, висока | Київ: II, низька"
+    val found = listed(None)(articles*)
+    found.project shouldBe TopicProject.OfItsName("Topic")
+    cells(found) shouldBe Vector(s"III; висока; $both", "II; ; Київ: II, низька")
+    val other = listed(Some(OwnProject.Named("Київ")))(articles*)
+    other.project shouldBe TopicProject.Named("Київ")
+    cells(other) shouldBe Vector(s"II; низька; $both", "II; низька; Київ: II, низька")
+    val none = listed(Some(OwnProject.NoProject))(articles*)
+    none.project shouldBe TopicProject.NotWanted
+    cells(none) shouldBe Vector(s"II; ; $both", "II; ; Київ: II, низька")
+  }
+
+  it should "be only told, not used, when much of the topic is in one of another name" in {
+    val physics = Rating("Фізика", Some(Fair), Some(High))
+    val list = listed(None)(rated(physics), rated(physics), Vector.empty)
+    list.project shouldBe TopicProject.Unknown(Some(LikelyProject("Фізика", 2, 3, 2)))
+    list.project.used shouldBe None
+    cells(list).head shouldBe "III; ; Фізика: III, висока"
+  }
+
+  it should "not be told when the project is far wider than the topic, or has little of it" in {
+    val wide = Rating("Біологія", None, None)
+    val small = wiki()(article("a", "Topic"))
+    def unknown(others: Int) =
+      val elsewhere = (1 to others).map(at => at.toLong -> rated(wide))
+      ratedList(small, None, elsewhere.toMap + (1000000L -> rated(wide))).project
+    // 2 · 1 / (1 + 9) is the limit itself.
+    unknown(8) shouldBe TopicProject.Unknown(None)
+    unknown(7) shouldBe TopicProject.Unknown(Some(LikelyProject("Біологія", 1, 1, 8)))
+    listed(None)(rated(wide) +: Vector.fill(20)(Vector.empty)*).project shouldBe
+      TopicProject.Unknown(None)
+  }
+
+  it should "count the certain articles alone, and take the first name of two that are alike" in {
+    val small = wiki(open("Topic", "U"))(article("a", "Topic"), article("u", "U"))
+    val ratings = Map(
+      1000000L -> rated(Rating("Б", None, None), Rating("А", None, None)),
+      1000001L -> rated(Rating("Undecided", None, None))
+    )
+    ratedList(small, None, ratings).project shouldBe
+      TopicProject.Unknown(Some(LikelyProject("А", 1, 1, 1)))
   }
 
   "Its rows" should "show the way from the topic and the entry behind each link" in {

@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, ModuleDoc}
 import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
 import ua.org.wikimedia.mediawiki4s.wikibase.generated.WikibaseRegistry
+import ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated.AssessmentsRegistry
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
 import ua.org.wikimedia.mediawiki4s.wikisource.generated.WikisourceRegistry
 
@@ -40,5 +41,5 @@ private[mediawiki4s] object Facts:
     new ModuleSet:
       val modules: Vector[ModuleMeta] =
         ModuleRegistry.modules ++ WikibaseRegistry.modules ++ WikimediaRegistry.modules ++
-          WikisourceRegistry.modules
+          WikisourceRegistry.modules ++ AssessmentsRegistry.modules
   )

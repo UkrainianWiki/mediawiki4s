@@ -7,6 +7,8 @@
   "about": "of December 2026",
   "url": "https://github.com/5j9/wikitextparser",
   "purpose": "a Python parser that finds and changes the templates, tables, links and lists of a page",
+  "language": "Python",
+  "changed": "2026-12-31",
   "told": [
     "nothing of the wiki: it reads a text by itself and has its own list of tags"
   ],

@@ -31,10 +31,17 @@ def how_to_read(cases):
         f"**Most cases, {ukrainian:,}, are on a wiki in Ukrainian**, the others on one in English. "
         "A parser that knows only the English rules or names is wrong there, and may well serve an "
         "English wiki. A name with enough cases on both has a row for each (`uk`, `en`).",
-        "The wiki of the cases is small and new. It has no articles by its own count and most "
+        "The wiki of most cases is small and new. It has no articles by its own count and most "
         "pages are asked as not saved yet, so for some numbers of the wiki and facts of a revision "
         "the right answer is 0 or nothing. A parser that always says so is right there without "
         "having the name: such a cell is marked **only 0 or nothing**.",
+        "The cases that ask for the numbers of a wiki (`NUMBEROFARTICLES`) have a wiki with "
+        "made-up ones, but for one in each language. They were told to all that have a place for "
+        "them: mediawiki4s, wikiapi and XOWA. The others have none, which is their lack: "
+        "[the notes on each](#what-the-parsers-were-told) tell what they do. "
+        "scatter-wikitext-expand has no variables at all. In nine cases more (`REVISIONUSER`, "
+        "`PROTECTIONLEVEL` and others of that kind, asked of another page) only mediawiki4s was "
+        "told of the last revision or the protection of that page: no other has a place for it.",
         "mediawiki4s is run by a program of this repository, each other parser in a container "
         "without network, all with the clock at the time at which "
         "MediaWiki answered, and all get the pages, templates and modules of a case. "
@@ -81,10 +88,10 @@ def parsers(folder, results, cases, head_of):
     """The parsers of `folder` with the state and "lacks" of each case, by its id, or None for one
     without a result. A result that is not one to the cases as they are now is refused, and one
     whose head is not `head_of` the parser's folder."""
-    # Those to the official tests are read by official.py, those about trees by trees.py, and those
-    # of a parser with another setting by variants.py.
+    # Those to the official tests are read by official.py, those about trees by trees.py, those of
+    # the programs by runs.py, and those of a parser with another setting by variants.py.
     files = {path.name for path in results.glob("*.tsv")
-             if not path.name.startswith(("official-", "trees-")) and VARIANT not in path.name}
+             if not path.name.startswith(("official-", "trees-", "runs-")) and VARIANT not in path.name}
     found = []
     for path in sorted(folder.glob("*/parser.json")):
         about = json.loads(path.read_text(encoding="utf-8"))

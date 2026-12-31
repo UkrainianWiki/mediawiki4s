@@ -7,6 +7,8 @@
   "about": "of December 2026, from npm",
   "url": "https://github.com/LesBoys43/wikitext2html",
   "purpose": "a small JavaScript program that writes titles, lists, bold, italics and links as HTML",
+  "language": "TypeScript",
+  "changed": "2026-12-04",
   "told": [
     "the address of the wiki's pages, as `linkURLTemplate`; it can be told nothing else"
   ],
@@ -123,6 +125,16 @@
       "answer": "no",
       "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45",
       "note": "it reads the text that a program gives it"
+    },
+    {
+      "row": "read a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
     }
   ],
   "remarks": [

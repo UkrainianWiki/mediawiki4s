@@ -6,7 +6,7 @@ import pathlib
 import re
 
 import overview
-from common import NO, OWN, PARTLY, YES, Refused, makes_pages
+from common import NO, OWN, PARTLY, YES, Refused, gives_words, makes_pages
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -61,13 +61,6 @@ def own_names(rows, expanded, place, calls):
     return {**names, **of_expansion(expanded, place, calls)}
 
 
-def of_library(cases, answers):
-    """The probes of changes, which have an expected answer of their own."""
-    by_id = {answer["id"]: answer for answer in answers}
-    return {case["id"]: "same" if by_id[case["id"]].get("text") == case["expect"] else "other"
-            for case in cases if case["as"] == "edit"}
-
-
 def of_probes(cells):
     return {id_: state for id_, (state, _) in cells.items() if id_.startswith("probe/")}
 
@@ -97,18 +90,17 @@ def by_tests(parsers):
 
 def about(one):
     """What a parser tells of itself, by its parser.json."""
-    return {**{key: one[key] for key in ("name", "purpose", "url", "says") if key in one},
+    shown = ("name", "purpose", "language", "changed", "url", "says")
+    return {**{key: one[key] for key in shown if key in one},
             "remarks": one.get("remarks", [])}
 
 
-def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=None, readers=()):
-    """The columns in their order: MediaWiki's two parsers, then the others as `parsers` has them, those
-    of the tables of expansion in the order of their states there; `library`
-    are the probes of changes with the `answers` of mediawiki4s, which alone was asked them; `cases`
-    are the names of groups of cases, and `trees` has what is known of the trees of a parser by its
-    name. `readers` are the parsers that give no expanded text: they were asked for trees
-    only, or for the pages of the probes."""
-    trees = trees or {}
+def made(rows, expanded, parsers, probes, programs, cases, docs, readers=()):
+    """The columns in their order: MediaWiki's two parsers, then the others as `parsers` has them,
+    those of the tables of expansion in the order of their states there. `programs` has what became
+    of the probes of the programs in a parser by its name; `cases` are the names of groups of cases.
+    `readers` are the parsers that give no expanded text: they were asked for trees only, or for the
+    pages of the probes."""
     told = said()
     calls = {row["name"] for row in rows if row["kind"] == "call"}
     others = []
@@ -117,17 +109,17 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=N
         if one["name"] == OWN:
             check_own(one["says"], docs)
             names = own_names(rows, expanded, place, calls)
-            given = {**given, **of_library(library, answers)}
-        names = {**names, **trees.get(one["name"], {})}
         others.append({**about(one), "names": names, "probes": given,
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
-    others += [{**about(one), "names": trees.get(one["name"], {}),
+    others += [{**about(one), "names": {},
                 "probes": of_probes(one.get("cells") or {}),
-                **({"by_page": True} if makes_pages(one) else {})} for one in readers]
-    # MediaWiki's own trees are what the others are compared with.
-    judged_trees = {key for states in trees.values() for key in states}
-    return [classic(rows, cases | judged_trees, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
-            *others]
+                **({"by_page": True} if makes_pages(one) else {}),
+                **({"by_words": True} if gives_words(one) else {})} for one in readers]
+    others = [classic(rows, cases, probes, told["classic"]),
+              parsoid(rows, probes, told["parsoid"]), *others]
+    for one in others:
+        one["probes"] = {**one["probes"], **programs.get(one["name"], {})}
+    return others
 
 
 def judged(rows, cases):

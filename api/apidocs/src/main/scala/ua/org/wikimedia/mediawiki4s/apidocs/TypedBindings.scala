@@ -282,6 +282,7 @@ private[apidocs] object TypedBindings:
         Selection.of("default", Info.default),
         Selection.of("url", Info.url),
         Selection.of("protection", Info.protection),
+        Selection.of("linkclasses", Info.linkclasses),
         Selection.of("talkid", Info.talkid),
         Selection.of("displaytitle", Info.displaytitle)
       ),
@@ -290,6 +291,13 @@ private[apidocs] object TypedBindings:
     fixed(
       "query+categoryinfo",
       CategoryInfo,
+      Shape.Prop,
+      Set(EntryForm.Empty, EntryForm.Params),
+      None
+    ).copy(refused = PropRefused),
+    fixed(
+      "query+pageprops",
+      PageProps,
       Shape.Prop,
       Set(EntryForm.Empty, EntryForm.Params),
       None
@@ -426,6 +434,7 @@ private[apidocs] object TypedBindings:
       Some(EntryForm.FieldsParams),
       Vector(
         Selection.of("changetype", RecentChanges.changetype),
+        Selection.of("change", RecentChanges.change),
         Selection.of("title", RecentChanges.title),
         Selection.of("ids", RecentChanges.ids),
         Selection.of("user", RecentChanges.user),

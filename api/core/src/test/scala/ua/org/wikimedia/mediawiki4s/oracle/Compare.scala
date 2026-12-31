@@ -153,6 +153,10 @@ object Compare:
       case Gate.AnyOf(props) =>
         val sends = props.toSet
         Option.when(!sends.subsetOf(seen))(sends)
+      case Gate.AllOf(props) =>
+        // all of them are sent, so a key the field reads needs only one of them to come
+        val sends = props.toSet
+        Option.when(!sends.exists(seen))(sends)
       case Gate.Always =>
         Option.when(seen.subsetOf(values) && seen != values)(Set.empty)
 

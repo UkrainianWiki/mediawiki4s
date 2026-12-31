@@ -160,12 +160,29 @@ lazy val wikitextWikidata = project
     )
   )
 
+// A formula in TeX as the MathML of the extension Math, on no library; its specs read cases in JSON
+// and the extension's own tests, fetched as the test suites of the parsers are.
+lazy val wikitextMath = project
+  .in(file("wikitext/math"))
+  .dependsOn(wikitextCore % "test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-wikitext-math",
+    description := "Formulas in TeX as the MathML that MediaWiki writes, made without a wiki, for mediawiki4s",
+    libraryDependencies ++= Seq(
+      "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // The HTML of a page, made of its expanded text as MediaWiki's classic parser makes it; its specs
 // read cases in JSON.
 lazy val wikitextHtml = project
   .in(file("wikitext/html"))
   .dependsOn(
     wikitextExpand % "compile->compile;test->test",
+    wikitextMath,
     wikitextCore % "test->test",
     wikitextLua % Test
   )
@@ -257,6 +274,7 @@ lazy val wikitext = project
     wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
+    wikitextMath,
     wikitextHtml,
     wikitextApi,
     wikitextServer,
@@ -478,7 +496,7 @@ lazy val extWikimedia = project
     integrationSettings,
     styleChecks,
     name := "mediawiki4s-ext-wikimedia",
-    description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
+    description := "Wikimedia extension modules for mediawiki4s, generated from snapshots of commons.wikimedia.org and en.wikipedia.org",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
@@ -606,6 +624,7 @@ lazy val examples = project
     wikitextLanguageNames,
     wikitextLua,
     wikitextWikidata,
+    wikitextMath,
     wikitextHtml,
     wikitextApi,
     dumpsCategories,
@@ -813,7 +832,12 @@ lazy val dumps = project
 // Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.
 lazy val replicas = project
   .in(file("database/replicas"))
-  .dependsOn(core % "compile->compile;test->test", dumpsCore)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    dumpsCore,
+    // The API's answers that the live spec compares with.
+    extWikimedia % "test->compile"
+  )
   .settings(
     compatSettings,
     styleChecks,
@@ -1172,6 +1196,8 @@ lazy val botsTopics = project
   .dependsOn(
     botsCommon % "compile->compile;test->test",
     dumpsCategories % "compile->compile;test->test",
+    extWikimedia,
+    replicas,
     tablesCore
   )
   .settings(

@@ -17,7 +17,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   * texts of the interface, `None` for one that the wiki lacks. It lacks the labels of a group of
   * footnotes that are not among them; of any other nothing is known. `models` has the content
   * models of pages whose titles do not tell them; without one a page holds wikitext. `isSaved`
-  * tells whether the page is the one of its title in `pages`.
+  * tells whether the page is the one of its title in `pages`. `disambiguations` has the pages with
+  * the switch of Disambiguator, there or not.
   */
 final case class PageCase(
     id: String,
@@ -30,7 +31,8 @@ final case class PageCase(
     protections: Map[PageTitle, Vector[OwnProtection]] = Map.empty,
     revisions: Map[PageTitle, LastRevision] = Map.empty,
     numbers: Option[SiteInfo.Numbers] = None,
-    isSaved: Boolean = false
+    isSaved: Boolean = false,
+    disambiguations: Set[PageTitle] = Set.empty
 ):
 
   /** The page as the revision that its wiki has of it, or as one that nobody has saved. */
@@ -83,6 +85,8 @@ final case class PageCase(
           .toMap
       override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
         PageCase.this.revisions.view.filterKeys(titles.contains).toMap
+      override def disambiguations(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+        titles.map(title => title -> isDisambiguation(title)).toMap
       override def numbers: Option[SiteInfo.Numbers] = PageCase.this.numbers
       override def filesExist(names: Vector[FileName]): Map[FileName, Boolean] =
         names.map(name => name -> PageCase.this.files.contains(name)).toMap
@@ -107,6 +111,15 @@ final case class PageCase(
           .map(name => name -> PageCase.this.files.get(name))
           .map((name, facts) => name -> facts.fold(FileAnswer.Missing)(FileAnswer.Found(_)))
           .toMap
+
+  private def isDisambiguation(title: PageTitle): Boolean =
+    pages
+      .get(title.value)
+      .exists: text =>
+        val target =
+          PageCase.Redirect.findFirstMatchIn(text).map(found => PageTitle(found.group(1)))
+        val shown = target.filter(page => pages.contains(page.value)).getOrElse(title)
+        disambiguations(shown)
 
   /** Without `files` when there are none: PHP would write them back as an empty list. */
   def toJson: ujson.Obj =
@@ -156,8 +169,13 @@ object PageCase:
       .fold(Map.empty): all =>
         all.obj.map((name, one) => PageTitle(name) -> revision(one)).toMap,
     json.obj.get("numbers").map(numbers),
-    json.obj.get("saved").exists(_.bool)
+    json.obj.get("saved").exists(_.bool),
+    json.obj
+      .get("disambiguations")
+      .fold(Set.empty)(_.arr.map(title => PageTitle(title.str)).toSet)
   )
+
+  private val Redirect = "^#[^ ]+ \\[\\[([^\\]#]+)".r
 
   private def protection(json: ujson.Value): OwnProtection =
     OwnProtection(

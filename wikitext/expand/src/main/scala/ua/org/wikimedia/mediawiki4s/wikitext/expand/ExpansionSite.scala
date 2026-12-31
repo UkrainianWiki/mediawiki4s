@@ -51,6 +51,10 @@ final case class ExpansionSite(
   private[wikitext] def rulesOf(code: String): Option[LanguageRules] =
     LanguageRules.of(code).map(rules => if ownDigits then rules else rules.withPlainDigits)
 
+  /** Whether the wiki has the extension Disambiguator, whose switch it lists then. */
+  private[wikitext] def hasDisambiguation: Boolean =
+    syntax.words.switches(ExpansionSite.Disambiguation)
+
   /** `title` by the wiki's name for it, `None` when it is no special page that the wiki lists. */
   private[wikitext] def specialPage(title: Title): Option[Title] =
     if title.ns != Namespace.Special || title.interwiki.isDefined then None
@@ -75,12 +79,16 @@ final case class ExpansionSite(
 
 object ExpansionSite:
 
+  /** The switch `__DISAMBIG__`, by its name. */
+  private val Disambiguation = "disambiguation"
+
   /** The messages that an expansion asks for by itself: notices of errors, and the names of months
     * and days.
     */
   val MessageKeys: Vector[String] =
     (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
       ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys ++ ImageMapMessages.Keys
+      ++ MathMessages.Keys
       :+ "blanknamespace").sorted
 
   /** Whether the wiki `wikiId` of Wikimedia (`wikiid` among the general facts of `meta=siteinfo`,

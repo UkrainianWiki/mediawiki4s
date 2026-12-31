@@ -39,7 +39,9 @@
 //            without "expiry" for one that has no end; "revisions" when the pages were saved and by
 //            whom, {"title": {"time","user"}}, null for a user that is hidden; and "numbers" what the
 //            wiki counts, {"pages","articles","edits","files","users","activeUsers","inGroups"}.
-//            "saved":true makes the page the revision that "pages" has by its title
+//            "saved":true makes the page the revision that "pages" has by its title.
+//            "disambiguations" names the pages, there or not, that have the switch of Disambiguator, in
+//            a wiki that has the extension ("silent" of every line)
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -58,6 +60,11 @@
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
+//   formulas  {"id","tex","attributes","tag","html","categories"}: a formula as the extension Math
+//            writes it, asked of its code alone, and the names of the categories that it puts the page
+//            into; "attributes" of a line has those of its tag, whose name is "math" unless "tag" tells
+//            another; "thrown" of the answer has the error that ends the page. The wiki's mode is
+//            Wikimedia's, `mathjax`; "mathMode":"native" in a line (`html` too) takes a plain wiki's
 //   official  {"id","expanded","html"}: a case of parser-features/official.py on the wiki SITE,
 //            whose pages are saved too; "html", the page's HTML, only for a case that has it
 //   official-pages  saves the pages of that wiki, from the number 1 on, and says nothing
@@ -79,6 +86,7 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\JsonConfig\JCContentHandler;
 use MediaWiki\Extension\JsonConfig\JCSingleton;
+use MediaWiki\Extension\Math\HookHandlers\ParserHooksHandler;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
 use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
@@ -277,6 +285,9 @@ class Truth extends Maintenance {
         'imagemap_missing_coord', 'imagemap_unrecognised_shape', 'imagemap_invalid_coord',
         'imagemap_invalid_desc', 'imagemap_desc_types', 'imagemap_poly_odd',
     ];
+    private const OF_FORMULAS = [
+        'math_failure', 'math_syntax_error', 'math_unknown_function', 'math_other_error',
+    ];
 
     // How many coordinates of a page are written out.
     private const COORDINATES = 10;
@@ -310,6 +321,7 @@ class Truth extends Maintenance {
     private $parser;
     private $preprocessor;
     private $build;
+    private $formulas;
     private $shared;
     // Whether the wiki counts what the last case said, and not what it has.
     private $hasNumbers = false;
@@ -325,7 +337,8 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'elements', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'extracts', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
+            'passes', 'html', 'extracts', 'formulas', 'wikidata', 'boxes', 'api', 'save',
+            'names'])) {
             $this->prepare($mode);
             $this->read($mode);
         } elseif ($mode === 'official') {
@@ -469,6 +482,12 @@ class Truth extends Maintenance {
                 $given = $this->html($case, $mode === 'wikidata');
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'formulas') {
+                $case['attributes'] = (object)($case['attributes'] ?? []);
+                unset($case['thrown']);
+                $this->write($this->json(array_replace($case, $this->formula($case))));
                 continue;
             }
             if ($mode === 'extracts') {
@@ -788,6 +807,9 @@ class Truth extends Maintenance {
         foreach (['magicISBNLinks', 'magicPMIDLinks', 'magicRFCLinks'] as $kind) {
             $options->setOption($kind, $case['magicLinks'] ?? false);
         }
+        if ($case['math'] ?? false) {
+            $options->setOption('math', $case['mathMode'] ?? 'mathjax');
+        }
         $GLOBALS['wgCiteResponsiveReferences'] = !($case['wikimedia'] ?? false);
         $this->useStyleUrls($case['wikimedia'] ?? false);
         // Each page has a wiki of its own, whose revisions have the same numbers.
@@ -815,6 +837,34 @@ class Truth extends Maintenance {
             + $this->coordinates($output) + $extracts;
     }
 
+    // A formula by the hooks of the extension Math, without a page around it.
+    private function formula($case) {
+        $services = MediaWikiServices::getInstance();
+        $this->formulas ??= new ParserHooksHandler($services->get('Math.RendererFactory'),
+            $services->getUserOptionsLookup(), $services->getHookContainer(),
+            $services->getRevisionStore());
+        $options = ParserOptions::newFromAnon();
+        $options->setOption('math', $case['mathMode'] ?? 'mathjax');
+        $this->parser->startExternalParse($this->page(), $options, Parser::OT_HTML);
+        $hook = ($case['tag'] ?? 'math') === 'math' ? 'mathTagHook' : 'chemTagHook';
+        $attributes = (array)$case['attributes'];
+        try {
+            $html = (new ReflectionMethod($this->formulas, $hook))
+                ->invoke($this->formulas, $case['tex'], $attributes, $this->parser);
+            $html = is_array($html) ? $html[0] : $html;
+            $this->formulas->onParserAfterTidy($this->parser, $html);
+        } catch (Throwable $thrown) {
+            // What was not finished would come up again in the next formula.
+            $this->formulas = null;
+            return ['html' => null, 'categories' => [],
+                'thrown' => get_class($thrown) . ': ' . $thrown->getMessage()];
+        }
+        return ['html' => $html, 'categories' => array_map(
+            static fn($name) => str_replace('_', ' ', $name),
+            $this->parser->getOutput()->getCategoryNames()
+        )];
+    }
+
     // The text of a page's HTML, by the extension's own code.
     private function extracts($html) {
         $formatter = new ExtractFormatter($html);
@@ -839,6 +889,10 @@ class Truth extends Maintenance {
             $pairs[] = [(string)$name, $html];
         }
         return $pairs;
+    }
+
+    private function hasFormulas() {
+        return ExtensionRegistry::getInstance()->isLoaded('Math');
     }
 
     private function hasImageMaps() {
@@ -1095,6 +1149,9 @@ class Truth extends Maintenance {
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
+        // It keeps which links lead to a file or a message that is there, also for the next case.
+        $known = MediaWikiServices::getInstance()->getLinkAlwaysKnownLookup();
+        (new ReflectionProperty($known, 'cache'))->getValue($known)->clear();
         $pages = [];
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
@@ -1130,6 +1187,7 @@ class Truth extends Maintenance {
             $title->resetArticleID(count($pages));
             $links->addGoodLinkObjFromRow($title, $this->row($content, count($pages)));
         }
+        $this->saveForDisambiguator($pages, $case['disambiguations'] ?? []);
         $this->makeFiles($case['files'] ?? []);
         $this->protect($case['protections'] ?? []);
         $this->count($case['numbers'] ?? null);
@@ -1145,6 +1203,39 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Disambiguator asks the database, which has none of a case's pages. The tables are of this process
+    // alone, as others answer other cases at the same time, and hide the wiki's own.
+    private function saveForDisambiguator($pages, $disambiguations) {
+        if (!ExtensionRegistry::getInstance()->isLoaded('Disambiguator')) {
+            return;
+        }
+        $db = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+        foreach (['page', 'redirect', 'page_props'] as $table) {
+            $db->query("DROP TABLE IF EXISTS temp.$table", __METHOD__);
+            $db->query("CREATE TEMPORARY TABLE $table AS SELECT * FROM main.$table WHERE 0", __METHOD__);
+        }
+        $insert = static fn($table, $row) => $db->newInsertQueryBuilder()
+            ->insertInto($table)->row($row)->caller(__METHOD__)->execute();
+        $ofName = array_map(static fn($name) => Title::newFromTextThrow($name)->getPrefixedDBkey(),
+            $disambiguations);
+        foreach ($pages as $name => $record) {
+            $page = $record->getPageAsLinkTarget();
+            $id = $record->getId();
+            $content = $record->getContent(SlotRecord::MAIN);
+            $insert('page', ['page_namespace' => $page->getNamespace(), 'page_title' => $page->getDBkey()]
+                + (array)$this->row($content, $id));
+            $target = $content->getRedirectTarget();
+            if ($target) {
+                $insert('redirect', ['rd_from' => $id, 'rd_namespace' => $target->getNamespace(),
+                    'rd_title' => $target->getDBkey(), 'rd_interwiki' => $target->getInterwiki()]);
+            }
+            if (in_array((string)$name, $ofName, true)) {
+                $insert('page_props', ['pp_page' => $id, 'pp_propname' => 'disambiguation',
+                    'pp_value' => '']);
+            }
+        }
     }
 
     // Makes the protections of the case those of the wiki, where the store of them looks first.
@@ -1279,7 +1370,8 @@ class Truth extends Maintenance {
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],
             $this->hasCoordinates() ? self::OF_COORDINATES : [],
-            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [], $more);
+            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [],
+            $this->hasFormulas() ? self::OF_FORMULAS : [], $more);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

@@ -1,6 +1,6 @@
 # What mediawiki4s and other parsers of wikitext support
 
-This folder makes [docs/parser-features.md](../docs/parser-features.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether mediawiki4s and other parsers have it. It is outside the sbt build.
+This folder makes [docs/parser-features.md](../docs/parser-features.md) and [docs/parser-archive.md](../docs/parser-archive.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether mediawiki4s and other parsers have it. It is outside the sbt build.
 The [design](../docs/superpowers/specs/2026-12-29-parser-features-design.md) says why, and the [plan](../docs/superpowers/plans/2026-12-29-parser-features-gaps.md) what comes next.
 
 MediaWiki decides. Nothing here is written by hand but the list of wikis, the made-up cases, the notes and the scripts.
@@ -34,10 +34,17 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `official/lua-cuts.tsv`, `official/left-out.tsv`, `official/not-run.tsv` | lines of Lua's files that are cut and why; tests that MediaWiki does not pass and why; files of tests that nobody is asked and why | hand |
 | `official/siteinfo.jsonl`, `results/official-mediawiki.tsv` | what MediaWiki's wikis tell of themselves, and which tests it passes | `official.py judged` |
 | `results/official-{name}-{version}.tsv`, `results/official-mediawiki4s.tsv` | what became of each official test, without its text | `run.py --official`, `official.py ours` |
-| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `ol li`; `b` is `<strong>` too, and `i` `<em>`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
+| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `ol li`; `b` is `<strong>` too, and `i` `<em>`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
 | `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours-probes.jsonl` | those of mediawiki4s | `wikitextTools` |
+| `cases/runs.jsonl` | small pages for what a program does with a parser: changing and reading a call, trees, tables, lists | hand |
+| `answers/runs-1.47.jsonl` | what MediaWiki 1.47 tells of them, by which their right answers are checked | `runs.py judge` |
+| `answers/ours-runs.jsonl` | the answers of mediawiki4s | `wikitextTools` |
+| `programs/{parser}/` | the program that asks another parser; [the rules](programs/README.md) | hand |
+| `results/runs-{parser}-{version}.tsv` | what became of each page in it | `run.py {parser} --runs all` |
 | `parsers/said.json` | what the documentation of MediaWiki's two parsers and of mediawiki4s says, for the rows that nobody ran | hand |
+| `wiki-list.tsv` | the entries of the wiki's page [Alternative parsers](https://www.mediawiki.org/wiki/Alternative_parsers) at one revision, and the name of each on our pages (`ours`) | `wiki_list.py`, `ours` by hand |
+| `archive.tsv` | the parsers that were looked at and not run, for [docs/parser-archive.md](../docs/parser-archive.md): `candidate`, or a `reason` of `archive.py` with its facts and the day of the look. Age alone is no reason: an old parser whose source puts templates in with functions, or writes wikitext back, is a candidate. `make.py` refuses an entry of `wiki-list.tsv` that is neither here nor compared | hand |
 | `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
 | `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
@@ -49,7 +56,7 @@ The scripts need Python 3.9 or newer and no package. `-I` keeps Python from load
 ```bash
 python3 -I parser-features/names.py            # asks the wikis, 5 s apart: new names
 python3 -I parser-features/names.py --check    # no network: is names.json that of siteinfo/?
-python3 -I parser-features/make.py             # writes docs/parser-features.md and .json
+python3 -I parser-features/make.py             # writes docs/parser-features.md, .json and docs/parser-archive.md
 python3 -I parser-features/make.py --check     # are they up to date?
 python3 -I -m unittest discover parser-features/tests
 ```
@@ -66,7 +73,7 @@ scripts/wikitext-truth.sh names parser-features/cases/languages.jsonl $A/languag
 python3 -I -c 'import json, sys
 for line in open(sys.argv[1]):
     case = json.loads(line)
-    if case["language"] == sys.argv[2] and "expect" not in case: print(line, end="")' parser-features/cases/probes.jsonl {language} > {in.jsonl}
+    if case["language"] == sys.argv[2]: print(line, end="")' parser-features/cases/probes.jsonl {language} > {in.jsonl}
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed; with "--ask new" only what its last run was not asked
@@ -83,16 +90,17 @@ The section "Other parsers" opens with sums in percent, which `summary.py` makes
 **The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. It has two tables (`tables`): of the parsers that make a page, and of those that read or change wikitext. A parser is judged by what it does, not by what its authors say of their aims, and that decides the table too (`kinds_of`): it makes a page when it has "expanded text" or "HTML" at least in part, and changes wikitext when it has a row of Editing at least in part, whether by a run, its documentation or its source. It may stand in both. One that stands in neither is told below the tables. Each row of `overview.tsv` is of one of them or of both.
 
 - The first table has the order of the official tests, below. No such tests are of reading and changing, so the second goes by the mean of the shares of its own groups but "Where the data comes from", behind Parsoid.
-- When a table would have more than nine parsers, those whose every group is "few" or less stand below it in a list, with their `purpose`, a sentence for the reader that decides nothing. This goes by the shares alone, for mediawiki4s too. The JSON has the cells of all.
+- Who stands in a table goes by `tier_of`, by the words of the groups and without a name in it: who makes a page needs "some" of Templates, and "most" of Output or of "Basic markup in HTML"; who reads or changes wikitext needs "most" of Editing. MediaWiki's two always have one. The bar was chosen with the results in view, and holds for mediawiki4s too. Who stands in neither has a row under "Narrower parsers", with its `purpose`, a sentence for the reader that decides nothing. The table of a group's features has all that are asked of it, whatever their tier.
 
 A cell comes from a run where there is one, then from what the parser's documentation says that it does or its source shows, else it is "unknown". What a parser does not do is "no", with its evidence, and counts as nothing, for all alike:
 
 - A run is of the row's names and probes together: "yes" when all are right, "no" when none is, not even in part, else "partly" with how many are right in every case, and how many in some. A name that was not measured, or has nothing right but empty answers, does not count and is told as "not measured". Without a probe a parser has to have results for half of the row's names, or one name would speak for forty.
 - The controls are left out here (`without_controls` in `expansion.py`): that a parser does something else with a call that is written wrongly does not take the name from it. The tables by name count them.
 - The cases of `#invoke` are divided into rows by `groups.tsv`, so the name itself is left out.
-- What is said (`says` in a `parser.json` and in `parsers/said.json`: `yes`, `partly` or `no`) needs the address where it stands: a file at a commit, or a page's revision. What its authors plan, leave out of a list or call not their aim is no evidence: then the source is read. An address in the source of a program makes it "by its source", since nobody but us says it then. A `note` tells where a "yes" is less than it looks; `remarks` are of rows that were run too, for one lack that stands behind many cells. Both stand below the table. A row without an entry stays "unknown".
+- What is said (`says` in a `parser.json` and in `parsers/said.json`: `yes`, `partly` or `no`) needs the address where it stands: a file at a commit, or a page's revision. What its authors plan, leave out of a list or call not their aim is no evidence: then the source is read. An address in the source of a program makes it "by its source", since nobody but us says it then. A `note` tells where a "yes" is less than it looks; `remarks` are of rows that were run too, for one lack that stands behind many cells. Both stand below the table, with who alone was run for a feature. A row without an entry stays "unknown".
 - Above the rows stand the groups, one word a cell (`in_short`), by the mean of its rows' shares (`share_of`). What is right in part counts a half, or a parser with most of a group in part would read like one that does nothing. What is unknown counts nothing, or a parser would gain by it. The words are pictures, `docs/parser-features/{word}.svg`, which `make.py` writes (`pictures`), since GitHub takes no colours in a table.
-- The rows of a group stand by how widely the parsers but MediaWiki's support them (`by_support`). The parsers stand by their official tests, below.
+- A table with few features and many parsers has a row for each parser (`by_parser` in `common.py`), with the features as columns: the first tables and those of their groups, the official tests, the sums in percent, the trees by the sort of the text and the sums of the programs' probes. The page calls a row of `overview.tsv` a feature. A table of many names, pages or libraries has a row for each of these and a column for each parser (`table`). That goes by the kind of the table, so none turns when a parser more comes in. What is told of a feature itself, as its number of cases, stands above the parsers.
+- The features of a group stand by how widely the parsers but MediaWiki's support them (`by_support`). The parsers stand by their official tests, below.
 - A row or group of which one parser alone was run says so by itself (`alone`). The last cell of a line of `overview.tsv` is for what else is to be known of the row; it stands beside the names and probes that the row holds.
 - Every name of `names.json` has to be in a row, so a new one stops `make.py` until it is put into `overview.tsv`.
 

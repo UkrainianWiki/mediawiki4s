@@ -1,0 +1,198 @@
+{
+  "name": "WikiOxide",
+  "version": "0.1.1",
+  "makes": [
+    "plain"
+  ],
+  "about": "of November 2026, from crates.io",
+  "url": "https://github.com/Newmcpe/WikiOxide",
+  "purpose": "a Rust library that puts templates in and lists a page's calls, links, categories and sections",
+  "language": "Rust",
+  "changed": "2026-11-22",
+  "told": [
+    "the wiki by its own `SiteConfig`: namespaces, words, tags, addresses, letters after a link and months. It has no place for the wiki's messages, but for the months",
+    "the pages of the case, by its own `TemplateSource` and `ExistenceProvider`, the title and the time"
+  ],
+  "notes": [
+    "It puts templates and functions in, and gives the page then as plain text and lists, not as wikitext or HTML. So it was asked only the probes, each for its plain text, whose words were compared.",
+    "With a wiki's own words, as its settings for the English and the Russian Wikipedia have them, it does not know `#time`: another word of MediaWiki, `timef-time`, is spelled `time` too and goes first. With its general settings `#time` works for the present time and `@` with seconds; any other time that it is given is read as the present one, without a warning.",
+    "Its lists tell the places of calls and headings. Links have a field for the place, which is empty, and the arguments of a call come sorted by their names, a name that is given twice once."
+  ],
+  "says": [
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34",
+      "note": "it tells the words of a page, its links, categories and calls, and writes no HTML"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34"
+    },
+    {
+      "row": "text and headings",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34",
+      "note": "it tells the words of a page, its links, categories and calls, and writes no HTML"
+    },
+    {
+      "row": "links",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34",
+      "note": "it tells the words of a page, its links, categories and calls, and writes no HTML"
+    },
+    {
+      "row": "lists and tables",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34",
+      "note": "it tells the words of a page, its links, categories and calls, and writes no HTML"
+    },
+    {
+      "row": "pictures and galleries",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34",
+      "note": "it tells the words of a page, its links, categories and calls, and writes no HTML"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "partly",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
+      "note": "all seven functions by its source. Asked for the pages of the feature's 18 official tests, it showed the words of 14 right"
+    },
+    {
+      "row": "text functions",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
+      "note": "the official tests of the feature are of `#titleparts` and functions such as `#len`, which it leaves as they are written, all 8. Its README has \"string functions\" among those it supports. The case of letters and padding work, but these tests, by which the feature goes, do not ask for them"
+    },
+    {
+      "row": "dates",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
+      "note": "`#time` works with its general settings only. With a wiki's own words, all 17 official tests of the feature are wrong"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "partly",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L389-L433",
+      "note": "the title, the namespace and the time in UTC; of the wiki's numbers and addresses it writes nothing"
+    },
+    {
+      "row": "values in the text",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
+      "note": "not among the functions that it knows"
+    },
+    {
+      "row": "others",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
+      "note": "not among the functions that it knows"
+    },
+    {
+      "row": "footnotes",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "formulas",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "variants of a script",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it counts footnotes and tells nothing else of tags"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34",
+      "note": "it writes no wikitext"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/doc.rs#L12-L34",
+      "note": "it writes no wikitext"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it only counts tables, rows, cells and items (`stats`)"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/model.rs#L370-L386",
+      "note": "it only counts tables, rows, cells and items (`stats`)"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/source.rs#L25-L32",
+      "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/source.rs#L25-L32",
+      "note": "a program gives it the pages, from where it likes"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "lists of calls, headings, links and categories. A link has no place, so it cannot be told what it stands in"
+    },
+    {
+      "rows": [
+        "expanded text"
+      ],
+      "note": "by the words of its plain text: it gives no expanded wikitext"
+    }
+  ]
+}

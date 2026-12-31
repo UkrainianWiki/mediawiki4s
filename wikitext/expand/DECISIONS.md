@@ -255,6 +255,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - **Whether an element of some name is open** is known by counts and not by a search, so that no page can make the repair slow by opening many.
 - **Formatted text that is never closed begins again in every paragraph**, by the rules of HTML 5, so a page of 1 MB can ask for hundreds of millions of
   elements. The repair makes 200,000 of them by itself at most, and then leaves the text unformatted and tells the problem `OverLimit("formatting")`. MediaWiki has no such limit and runs out of memory.
+- **A comment without an end that begins with `!`** at the end of a page: `<!--!` and `<!---!` are `<!--!-->` and `<!---!-->` in MediaWiki and an empty comment here. All other odd comments of 100,000 random texts are the same.
 
 ## The filter of tags (`expand.filter.TagFilter`)
 

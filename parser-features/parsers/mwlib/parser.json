@@ -5,6 +5,8 @@
   "url": "https://github.com/pediapress/mwlib",
   "host": "en.wikipedia.org",
   "purpose": "the Python library behind the books that Wikipedia printed: it makes PDF and OpenDocument files of articles",
+  "language": "Python",
+  "changed": "2026-10-30",
   "told": [
     "the wiki's siteinfo, in the form of the API that it takes from a wiki, and the pages of the case, by an object with the methods of its own `NuWiki`",
     "the time and its zone, as those of the computer, and the wiki's language for its numbers, as its program `mw-render` sets it"
@@ -12,7 +14,8 @@
   "notes": [
     "It writes PDF and OpenDocument and no HTML, so it was asked for expanded text only.",
     "A function that it does not have leaves nothing in the text, nor does a template that is not there. It counts as said to be lacking when the parser looks for a template of that name and its own tables have no such function, or when it writes in its log that a word is a dummy.",
-    "The address of the wiki is that of the English Wikipedia, whatever wiki it is told of; it is read as our wiki's."
+    "The address of the wiki is that of the English Wikipedia, whatever wiki it is told of; it is read as our wiki's.",
+    "It has no place for the numbers of the wiki (`NUMBEROFARTICLES`): [the four that it has are 0 in its code](https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/templ/magics.py#L368-L386), and a call of one fails with a `TypeError`."
   ],
   "says": [
     {
@@ -128,6 +131,12 @@
         "dates"
       ],
       "note": "`#time` gives nothing on a wiki of MediaWiki 1.47: `#timef` has an option there that is called `time` too, and it takes the function's place in the parser's table of words. Without the words of `#timef` in the siteinfo it passes 5 of these 17 tests"
+    },
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "it reads a page in two steps, first the calls and then the page that they were expanded in, so a page that asks for calls and links at once has no right tree"
     }
   ]
 }

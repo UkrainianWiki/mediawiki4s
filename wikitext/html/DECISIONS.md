@@ -7,7 +7,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<score>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<score>`, `<graph>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -50,7 +50,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A link to a special page** has the wiki's own name for it, as MediaWiki writes it (`ExpansionSite.specialPages`). One that the list does not have gets a plain
   link under the name that the page writes, and the problem `SpecialPage`; MediaWiki links it in red. It is not red here, since a list from another day or
   another wiki would make a good link red without a word.
-- **The class `mw-disambig`** of links to pages of disambiguation is not there: an extension adds it.
+- **The class `mw-disambig`** of links to pages of disambiguation is there in a wiki that lists the switch `disambiguation`, thus has the extension Disambiguator, when the source tells (`PageSource.disambiguations`), for a redirect to such a page too. Their texts do not tell: of 87,777 such pages of the Ukrainian Wikipedia 13 have the switch in their own text (dump of 2026-12-01), the others from a template. When the source does not know, the page gets **one** problem, `DisambiguationNotKnown`, at the first such link, not one a link. The links of the box of categories and of summaries have no such class in MediaWiki either, nor has one to a file that is there or to a page `MediaWiki:…` whose message the software has. Of the messages only those of `ExpansionSite.messages` are known here: a page of disambiguation over another one gets the class.
 - **A sort key has none of MediaWiki's marks.** MediaWiki leaves its own in the key of a category whose text holds a `<nowiki>`, a `<pre>` or a heading.
 - **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
 - **The line of a heading in the contents box** may close and open a `<b>` or `<i>` once more than MediaWiki's when a tag in the heading was never closed: 4 of
@@ -108,13 +108,14 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **What a script does** (`ext.imagemap`: a map that follows a picture whose size the reader's window changes) is not in `Rendered`. The classes that it looks for are there.
 - **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
 - **The list of pictures that are not shown** is not read, as for other pictures.
-- **A tag in the caption that is not supported** (`<math>`) is shown as it is written, where MediaWiki has what the extension makes.
+- **A tag in the caption that is not supported** (`<score>`) is shown as it is written, where MediaWiki has what the extension makes.
 
 ## Poems (`<poem>`)
 
 - **They are as Poem of MediaWiki 1.47 makes them.** 114 of 115 saved cases are the same to the byte, and so was the HTML of 39,998 of 40,000 random pages, about half of whose pieces were poems, their lines and tags. Of 182 poems on 80 pages of the Ukrainian, Hebrew and English Wikipedias and the Ukrainian Wikisource (2026-12-31), 181 were as the wiki's classic parser has them; the other has a picture without `data-file-width`.
 - **How long its lines may become** is told before they are made, and counts with the other texts beside a page (`Limits.mostText`): one colon becomes a hundred characters.
 - **A mark that MediaWiki leaves in the page** is not the same here. For a `<nowiki>` in an attribute that `{{#tag:poem}}` gives, both write a mark, with another number (`poem-49`); for a link in the words of a link, around a poem, MediaWiki shows its own `<!--LINK'" …-->`, which is left out here.
+- **A formula in a poem** may not go over several lines, in MediaWiki too: the poem puts a line break into its TeX, which is an error then. 22 of 24 saved cases are the same to the byte (`html/poems-math.jsonl`); in the other two that error has MediaWiki's own marks, and `<br />` here.
 - **Two footnotes of one name with poems** are compared by the poems' attributes and the wikitext of their lines after templates. So poems that are written differently and look the same (`<b>x</b>` and `'''x'''`) get the error of a name defined twice, which MediaWiki, comparing their HTML, should not give: the lines are not rendered yet when the footnotes are compared.
 
 ## Timelines (`<timeline>`)
@@ -125,6 +126,27 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **Of the file with the links** only `<area>` with the attributes that EasyTimeline allows gets into a page, and an address only when it begins with `/` or a protocol of the wiki. Its XML is read without definitions of its own. A file that does not read is told as `TimelineNotDrawn`, where the wiki has a message.
 - **A text over 200,000 bytes, or with another tag in it** (only `{{#tag:timeline|…}}` can have one), has no picture that could be found, and is told so.
 - **The text of the tags** counts with the other texts beside a page (`Limits.mostText`).
+
+## Formulas (`<math>`)
+
+What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matter.
+
+- **A formula is put into the page when all else is done**, as in MediaWiki, so that nothing changes it. Until then a mark stands for it, with digits that are other ones each time the page is made, so nothing may be made of it: the id of a map is
+  that of its data with the formulas in their titles (`FormulaMarksSpec`). In MediaWiki 1.47 it is made of the mark, whose number goes on from page to page, so ours is another one.
+- **In the name of a heading** (its anchor, and the title of its link for editing) a formula is its signs, as Parsoid has it. MediaWiki 1.47 leaves its own mark there (`id="…UNIQ--postMath-00000027-QINU…"`),
+  whose number counts what the page had before, so no link could lead to it for long.
+- **In a `title` and in the `alt` of a picture** a formula is its signs, as Parsoid has it (`\frac{a}{b}` is `ab`; asked of en.wikipedia.org on 2026-12-31), so that a screen reader has something to read. The classic parser puts the whole element there, whose first
+  quotation mark ends the attribute, or, in 1.47, leaves two characters of its mark. **In any other attribute** it is left out: an attribute was looked at before the formula came into it, and the words of one could do harm in a `style`.
+- **Chemistry in names and titles** has an `A` that nobody sees on the page: numbers stand at the height of an invisible one, so `H2O` is `HA2O` in an anchor and in a `title`. Parsoid has it so too (asked of en.wikipedia.org on 2026-12-31).
+- **In an indicator** a formula is shown, where MediaWiki leaves its mark.
+- **An error is no problem of the page:** the notice that MediaWiki shows is there in the wiki's words. A tag within a formula, which only `{{#tag:math|…}}` can have, is an error too, and the notice leaves it out.
+- **Chemistry** (`<chem>`, `<ce>`, and `\ce` in `<math chem>`) is as in MediaWiki. Where its program ends in an error and the wiki shows no page (`<chem>A_ж</chem>`), the tag is shown as it is written, with the problem `NoTag` and its name. A formula past the limits of the module is too, with `OverLimit(formula-…)`.
+- **`qid`**, by which a wiki makes links of the signs, gives the formula without them and the problem `NoFormulaLinks`.
+- **The mode** (`PageRules.formulas`) is that of Wikimedia's wikis, and `siteinfo` does not tell it. An unknown word in `forcemathmode` stands for the mode that the wiki has by default: en.wikipedia.org gives `<math forcemathmode="foo">` the same class as `<math>` (asked on 2026-12-31), while the wiki of our saved answers has another default (`attribute-28`).
+- **How long the formulas of a page may take:** five million [steps](../math/DECISIONS.md#what-is-refused) together; those after them stay as they are written, with `OverLimit(formula-steps)`.
+- **How much the formulas of a page may be:** their TeX and their HTML count with the other texts beside a page, twenty times `includeBytes` together, 40 million characters by `Limits.Default`; the German article with the most has 0.9 million of HTML. A formula past that
+  stays as it is written, or the call that gave it does, with `OverLimit(includeBytes)`. A template can write one formula in many places, which is counted when the page is whole: past the same number MediaWiki's notice for tags that are too long stands for each, with `OverLimit(formulas)`. In the lines of a contents box they may have a million characters together.
+- **The categories** of pages with errors are not told, like the other ones for the wiki's own work.
 
 ## Switches
 
@@ -228,7 +250,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **`keeping` refuses what is not left out**, with an error; `leftOut` shows the list.
 - **Gaps:** a list of letters or Roman numerals has numbers, a soft hyphen and a character of no width stay as they are. What is made visible again inside an element with `visibility:hidden` is left out with it: wikis have
   that style on signs that only keep a place.
-- **Formulas wait** for the module to have them (`<math>` is not supported yet): in the text for reading they are to stand as `$…$`, so far they are left out.
+- **Formulas are left out of the text for reading**: `\frac{a}{b}` would be `ab`. They are to stand there as `$…$`, for which the HTML has no TeX, so they wait. `Extract` has their signs, as TextExtracts does (`a ab c`).
 - **What a selector may be**: a tag, a class, an id, or a tag with a class. Another one is refused with an error that names it. `keeping` takes one selector away: with `keeping("div")` a `<div class="noprint">` is still left out, by its class.
 - **Real pages** were compared too: [the note](../../docs/research/2026-12-30-plain-text.md).
 

@@ -130,6 +130,10 @@ class ArticleRatingsSpec extends AnyFlatSpec with Matchers:
     ratings.date shouldBe RunDay
     ratings.rated shouldBe 4
     ratings.projects shouldBe Set("Київ", "Фізика")
+    for project <- ratings.projects do
+      ratings.ratedBy(project) shouldBe
+        ratings.byArticle.valuesIterator.count(_.exists(_.project == project))
+    ratings.ratedBy("Хімія") shouldBe 0
     ratings.almost shouldBe Vector(CategoryName("Статті проєкту Фізика V рівня"))
   }
 
