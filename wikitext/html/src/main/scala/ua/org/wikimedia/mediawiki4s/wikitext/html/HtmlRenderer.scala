@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.Siblings
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.StyleSheets
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.{Extensions, TagExtension}
 
 /** Makes the HTML of a wiki's pages as MediaWiki 1.47 does, without the wiki: the templates and
   * what is known of the pages behind links come from `source`. No page makes it fail: what is not
@@ -21,13 +22,22 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.StyleSheets
   *   runs the modules that `{{#invoke:…}}` calls; with it `source` may be asked on another thread
   *   than the caller's, which waits meanwhile
   */
-final class HtmlRenderer(
+final class HtmlRenderer private[html] (
     site: ExpansionSite,
     rules: PageRules,
     source: PageSource,
     limits: Limits,
-    scripting: Scripting
+    scripting: Scripting,
+    extensions: Vector[TagExtension]
 ):
+
+  def this(
+      site: ExpansionSite,
+      rules: PageRules,
+      source: PageSource,
+      limits: Limits,
+      scripting: Scripting
+  ) = this(site, rules, source, limits, scripting, Extensions.of(site))
 
   /** One without modules. */
   def this(site: ExpansionSite, rules: PageRules, source: PageSource, limits: Limits) =
@@ -44,6 +54,7 @@ final class HtmlRenderer(
   private val switches = Switches(site.syntax.words)
   private val views = PageViews(expander.site)
 
+  private val known = Extensions.checked(extensions)
   private val sheets = StyleSheets(rules.styles, StyleSheets.Most)
 
   /** The HTML of `text`, the wikitext of the page `title`, as it is at the time `at`. A page that
@@ -93,7 +104,8 @@ final class HtmlRenderer(
           rules.maps,
           rules.formulas,
           languageOf(name),
-          sheets
+          sheets,
+          known
         )
       )
     val revision = state.collect { case saved: PageState.Saved => saved.revision }

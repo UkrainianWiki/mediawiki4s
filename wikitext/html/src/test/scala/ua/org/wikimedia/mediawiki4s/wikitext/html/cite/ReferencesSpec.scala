@@ -139,7 +139,8 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
           None,
           Formula.Mode.MathJax,
           "uk",
-          StyleSheets(StyleRules.Default, 1)
+          StyleSheets(StyleRules.Default, 1),
+          Vector.empty
         )
       )
     val source = PageCase("", "Приклад", "", Map("Шаблон:G" -> template)).source(saved.site.syntax)

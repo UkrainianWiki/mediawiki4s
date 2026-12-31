@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.files.{Gallery, ImageMap, Imag
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapError, MapFault, MapTags, PageMap}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.math.{FormulaTags, Formulas}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
@@ -29,7 +30,8 @@ final private[html] class PageTags(
     mapRules: Option[MapRules],
     formulaMode: Formula.Mode,
     language: String,
-    sheets: StyleSheets
+    sheets: StyleSheets,
+    extensions: Vector[TagExtension]
 ) extends TagsOfPage:
 
   private val filter = AttributeFilter(site.syntax.words.protocols)
@@ -56,12 +58,15 @@ final private[html] class PageTags(
   private val maps = mapRules.map(MapTags(page, site, _, language))
 
   /** Whether the tag `name` is read here. */
-  def isRead(name: String): Boolean = Always(name) || isMap(name)
+  def isRead(name: String): Boolean = Always(name) || isMap(name) || byName.contains(name)
 
   private def isMap(name: String): Boolean = maps.isDefined && MapTags.Names(name)
 
   /** What stands for each tag in the page. */
   private val results = ByIdentity[Vector[Part]]
+
+  /** What tells the tags of the extensions from others, none for one that is left as written. */
+  private val printsBy = ByIdentity[Print]
 
   /** The prints of what tags and items show. */
   private val prints = ByIdentity[TextPrint]
@@ -72,6 +77,20 @@ final private[html] class PageTags(
   private var ofPage = 0
   private var last = Vector.empty[Part]
   // scalafix:on DisableSyntax.var
+
+  private val open = PageOfTags(page, one => state = state.copy(made = state.made :+ one))
+
+  /** The extensions as they read this page, and each by the names of its tags. */
+  private val (reading, byName) =
+    val all = extensions.map(one => one.names -> one.onPage(open))
+    val named = for
+      (names, reader) <- all
+      name <- names
+    yield name -> reader
+    (all.map((_, reader) => reader), named.toMap)
+
+  /** Lets the extensions ask the source about what they have read. */
+  def ask(): Unit = reading.foreach(_.ask())
 
   /** What was made while the page was expanded, in the order of the steps after that. */
   def before: Vector[Made] = state.made.take(ofPage)
@@ -93,11 +112,15 @@ final private[html] class PageTags(
 
   def undo(): () => Unit =
     val (known, read, printed) = (state, results.size, prints.size)
+    val printedBy = printsBy.size
+    val setBack = open.undo()
     val forgetStyles = styles.undo()
     () =>
       state = known
       results.cutTo(read)
       prints.cutTo(printed)
+      printsBy.cutTo(printedBy)
+      setBack()
       forgetStyles()
 
   def read(tag: Tag, place: TagPlace): Boolean = Attributes.lowered(tag.name) match
@@ -131,16 +154,20 @@ final private[html] class PageTags(
     case Beside =>
       results.put(tag, orWritten(tag)(beside(tag, place)))
       false
-    case InLines =>
-      results.put(tag, orWritten(tag)(poem(tag, place)))
-      false
     case name if FormulaTags.Names(name) =>
       results.put(tag, orWritten(tag)(Vector(Part.Html(formulaTags.read(tag)))))
       false
     case name if MapTags.Names(name) =>
       maps.foreach(reader => results.put(tag, orWritten(tag)(map(tag, place, reader))))
       false
-    case _ => false
+    case name =>
+      byName.get(name).foreach(reader => results.put(tag, orWritten(tag)(read(tag, place, reader))))
+      false
+
+  private def read(tag: Tag, place: TagPlace, reader: TagsOnPage): Vector[Part] =
+    val ReadTag(parts, print) = reader.read(tag, place)
+    printsBy.put(tag, print)
+    parts
 
   /** What `read` gives for `tag`, or the tag as it is written when it has too much text and no call
     * that could be left so.
@@ -184,21 +211,6 @@ final private[html] class PageTags(
     val text = tag.content.getOrElse("")
     page.holdBeside(text.length.toLong)
     val one = Timelines.of(text, page.source(tag))
-    state = state.copy(made = state.made :+ one)
-    Vector(Part.Of(one))
-
-  private def poem(tag: Tag, place: TagPlace): Vector[Part] =
-    val lineBreak = page.item("<br />")
-    val text = tag.content.getOrElse("")
-    // Before the lines are made: they may be many times as long as the text.
-    val length = Poem.mostLength(text, lineBreak)
-    page.holdBeside(length)
-    val expanded = place.expanded(Poem.lines(text, lineBreak), _ => Some(tag))
-    page.holdBeside((expanded.text.length - length).max(0L))
-    val inside = kept(Passage(expanded, isShown = true, isOfPage = true))
-    val attributes = Attributes.of(tag.copy(attributes = place.attributes))
-    val isCompact = attributes.exists(_.name == Poem.Compact)
-    val one = Poem(inside, filter.allowed(attributes, "div"), isCompact, lineBreak)
     state = state.copy(made = state.made :+ one)
     Vector(Part.Of(one))
 
@@ -397,8 +409,10 @@ final private[html] class PageTags(
   private def printOf(mark: String, held: Marks.Held): TextPrint = held match
     case Marks.Held.OfItem(html, _) => kept(html)(TextPrint.of(html))
     case Marks.Held.OfHeading(_)    => TextPrint.Empty
-    case Marks.Held.OfTag(tag) if Attributes.lowered(tag.name) == InLines =>
-      kept(tag)(printOfPoem(tag))
+    case Marks.Held.OfTag(tag) if byName.contains(Attributes.lowered(tag.name)) =>
+      printsBy.get(tag) match
+        case Some(Print.Never) => TextPrint.of(mark)
+        case known             => kept(tag)(printBy(tag, known))
     case Marks.Held.OfTag(tag) if BySource(Attributes.lowered(tag.name)) =>
       kept(tag)(TextPrint.of(page.source(tag)))
     case Marks.Held.OfTag(tag) if isMap(Attributes.lowered(tag.name)) =>
@@ -406,17 +420,10 @@ final private[html] class PageTags(
     case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)
     case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
 
-  /** A poem shows what its template was given, so its source does not tell it. */
-  private def printOfPoem(tag: Tag): TextPrint =
-    results
-      .get(tag)
-      .getOrElse(Vector.empty)
-      .foldLeft(TextPrint.Empty): (before, part) =>
-        before ++ (part match
-          case Part.Html(html)     => TextPrint.of(html)
-          case Part.Of(poem: Poem) =>
-            TextPrint.of(poem.html("")) ++ printOf(poem.inside.expanded.text)
-          case Part.Of(_) => TextPrint.Empty)
+  private def printBy(tag: Tag, known: Option[Print]): TextPrint = known match
+    case Some(Print.Shown(html, inside)) => TextPrint.of(html) ++ printOf(inside.expanded.text)
+    case Some(Print.SourceAnd(more))     => TextPrint.of(page.source(tag) + more())
+    case _                               => TextPrint.of(page.source(tag))
 
   /** Markers that are counted make two maps differ that are written the same. */
   private def idsOf(tag: Tag): String =
@@ -446,6 +453,7 @@ final private[html] class PageTags(
     // The texts of these lists were read only now, and may have footnotes of their own.
     numbered(ofPage)
     last = if parts.isEmpty then parts else Part.Html("\n") +: parts
+    open.ended()
 
 private[html] object PageTags:
 
@@ -456,16 +464,18 @@ private[html] object PageTags:
   private val Drawn = Timelines.Tag
   private val Styles = "templatestyles"
   private val Beside = "indicator"
-  private val InLines = "poem"
 
   /** Tags that show the same when they are written so. */
   private val BySource = Set(Shown, Parted, Drawn, Styles, Beside) ++ FormulaTags.Names
 
   /** The tags that are read whatever the wiki has. */
-  private val Always = BySource ++ Set(Ref, List, InLines)
+  private val Always = BySource ++ Set(Ref, List)
+
+  /** The tags that no extension may have. */
+  val OwnNames: Set[String] = Always ++ MapTags.Names ++ Set("nowiki", "pre")
 
   /** What a tag has made, read after what was made before it. */
-  type Made = Passage | Gallery | ImageMap | Timeline | PageMap | Poem
+  type Made = Passage | Gallery | ImageMap | Timeline | PageMap | OwnMade
 
   /** A text. One that is not shown still counts for its links, and one that is not of the page, a
     * message, does not.
