@@ -119,11 +119,35 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     for left <- Vector(Fourth, Fifth, Sixth) do page should not include left.names.head
   }
 
-  it should "give a red link to an author without an article" in {
+  it should "give no red link to an author without an article, but a link to the item" in {
     val page = Outputs.listPage(Rows, Year, Uk)
-    line(page, "Приклад Другий") should include("[[:Приклад Другий|Приклад Другий]]")
-    line(page, "Приклад Другий") should include("[[:d:Q102|Q102]]")
+    val review = Outputs.reviewWiki(Rows, Run, Uk)
+    for text <- Vector(page, review) do
+      line(text, "Q102") should include("| Приклад Другий ([[:d:Q102|Q102]]) |")
+      text should not include "[[:Приклад Другий"
+    line(page, "Приклад Перший") should include("[[:Приклад Перший|Приклад Перший]]")
     line(page, "Приклад Перший") should not include "[[:d:Q101"
+  }
+
+  /** The text outside the `<nowiki>` parts, where markup is read. */
+  private def read(text: String): String = text.replaceAll("<nowiki>.*?</nowiki>", "")
+
+  it should "keep the page's markup whole whatever a label holds" in {
+    val hostile = "Приклад | ]] {{x}} <b> ~~~ __NOTOC__"
+    val marked = person(108, hostile, Vector(1956), article = true, occupations = Vector(Writer))
+      .copy(works = Vector(Named(item(202), Some(hostile), Some(PageTitle(hostile)))))
+    val bare = person(109, hostile, Vector(1956))
+    val rows = Outputs.rows(Run.copy(people = Vector(marked, bare)), Vector.empty)
+    val page = Outputs.listPage(rows, Year, Uk)
+    val review = Outputs.reviewWiki(rows, Run.copy(people = Vector(marked, bare)), Uk)
+    val plain = "<nowiki>Приклад &#124; ]] {{x}} &lt;b> ~~~ __NOTOC__</nowiki>"
+    for (text, cells) <- Vector((page, 11), (review, 9)) do
+      for number <- Vector(108, 109) do
+        val row = line(text, s"Q$number")
+        row should include(plain)
+        row.split("\\|\\|", -1).length shouldBe cells
+      for markup <- Vector("{{x", "<b>", "~~~", "__NOTOC__", "]] {{") do
+        read(text) should not include markup
   }
 
   it should "cite part 6 for a rehabilitated author" in {
@@ -170,6 +194,19 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     line(wiki, "Q104") should include("роки смерті розходяться: 1956, 1957")
   }
 
+  it should "link a decision's source, and write one that is no plain address as text" in {
+    val decided = Vector(
+      Decision.Died(item(104), 1956, "https://example.org/source?a=1"),
+      Decision.Include(item(105), "https://example.org/x]]{{y}}")
+    )
+    val review = Outputs.reviewWiki(Outputs.rows(Run, decided), Run, Uk)
+    line(review, "Q104") should include(
+      "рішення: смерть 1956 ([https://example.org/source?a=1 джерело])"
+    )
+    line(review, "Q105") should include("<nowiki>https://example.org/x]]{{y}}</nowiki>")
+    read(review) should not include "{{y}}"
+  }
+
   it should "show the years of death of a row for review" in {
     line(Outputs.reviewTsv(Rows, Run), "Q104").split("\t") should contain("1956, 1957")
   }
@@ -188,6 +225,7 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     press should include("2027")
     press should include("наступного за роком смерті автора")
     press should include("наступного за роком реабілітації автора")
+    press should include("Частини 3–5 статті 31 встановлюють винятки")
     press should include("Приклад Перший")
     press should include("Приклад Другий")
     press should not include "Приклад Третій"
@@ -203,7 +241,13 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     press should include("""Приклад \*Зірка\* \[x\]\(y\)""")
   }
 
-  "commons.tsv" should "list the leads, the unread requests and the artists" in {
+  "commons.tsv" should "name the first year still protected in the US: the list's less 95" in {
+    val note = line(Outputs.commonsTsv(Run, Rows), "Creator:Приклад Другий")
+    note should include("published in 1932 or later")
+    note should not include "1931"
+  }
+
+  it should "list the leads, the unread requests and the artists" in {
     val commons = Outputs.commonsTsv(Run, Rows)
     line(commons, "Deletion requests/Example") should include("Q102")
     line(commons, "Deletion requests/Example") should include(
@@ -221,5 +265,6 @@ class OutputsSpec extends AnyFlatSpec with Matchers:
     line(wikisource, "Q103").split("\t") should contain("yes")
     line(wikisource, "Q107").split("\t") should contain("Автор:Ааа Приклад")
     line(wikisource, "Q107").split("\t") should contain("no")
+    wikisource.linesIterator.next().split("\t") should contain("linked")
     wikisource should not include "Q102"
   }

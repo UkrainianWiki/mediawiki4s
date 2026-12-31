@@ -102,6 +102,9 @@ object Outputs:
     */
   private val NotInTargets = "[]{}|<>#".toSet
 
+  /** What would be read as a signature or a magic word anywhere in the text. */
+  private val NotInTargetsText = Vector("~~~", "__")
+
   private val Ukrainian = Locale.of("uk")
 
   /** Every candidate of `prepared` with its verdict, by the views of its article, then by its
@@ -164,17 +167,24 @@ object Outputs:
       Column.text(m(Label.ColumnNotes))(numbered => notes(numbered.row, m))
     )
 
-  /** A link to the article, else a red link by the Ukrainian label with a link to the item. */
+  /** A link to the article, else the name as plain text with a link to the item. No red link is
+    * made of a label: its title may be a namesake's page, a disambiguation or a redirect.
+    */
   private def author(row: Row): String =
-    row.person.article.fold(
-      row.ukrainian.fold(WikiTable.plain(row.name))(label => link(label, label)) + " (" +
-        itemLink(row.person.item) + ")"
-    )(article => link(article.value, row.name))
+    row.person.article
+      .map(_.value)
+      .filter(linkable)
+      .fold(WikiTable.plain(row.name) + " (" + itemLink(row.person.item) + ")")(link(_, row.name))
 
+  /** A link to a page that a source names; a target that could be read as other markup is written
+    * as the plain label.
+    */
   private def link(target: String, label: String): String =
-    if target.nonEmpty && !target.exists(c => NotInTargets(c) || c.isControl) then
-      s"[[:$target|${WikiTable.plain(label)}]]"
-    else WikiTable.plain(label)
+    if linkable(target) then s"[[:$target|${WikiTable.plain(label)}]]" else WikiTable.plain(label)
+
+  private def linkable(target: String): Boolean =
+    target.nonEmpty && !target.exists(c => NotInTargets(c) || c.isControl) &&
+      !NotInTargetsText.exists(target.contains)
 
   private def itemLink(item: EntityId): String =
     s"[[:$WikidataPrefix${item.value}|${item.value}]]"
@@ -271,24 +281,32 @@ object Outputs:
     case Status.Review(reasons) => reasons.map(reasonText(_, m))
     case _                      => Vector.empty
 
-  private def sourceText(source: Source, m: Messages): String = source match
+  /** How the sources column writes a value: a text, and the link to a decision's source. */
+  private final case class Writing(text: String => String, source: String => String)
+
+  private val AsText = Writing(identity, identity)
+
+  private def sourceText(source: Source, m: Messages, w: Writing): String = source match
     case Source.DiedCategory(year)           => m(Label.SourceDiedCategory, year.toString)
     case Source.PosthumouslyRehabilitated    => m(Label.SourcePosthumouslyRehabilitated)
     case Source.WikisourceAuthor(page, year) =>
-      m(Label.SourceWikisource, page.value, year.toString)
-    case Source.WikipediaHint(article, year) => m(Label.SourceHint, article.value, year.toString)
-    case Source.Decided                      => m(Label.SourceDecided)
+      m(Label.SourceWikisource, w.text(page.value), year.toString)
+    case Source.WikipediaHint(article, year) =>
+      m(Label.SourceHint, w.text(article.value), year.toString)
+    case Source.Decided => m(Label.SourceDecided)
 
-  private def decisionText(decision: Decision, m: Messages): Option[String] = decision match
-    case Decision.Died(_, year, source) => Some(m(Label.DecisionDied, year.toString, source))
-    case Decision.Rehabilitated(_, year, source) =>
-      Some(m(Label.DecisionRehabilitated, year.toString, source))
-    case Decision.Include(_, source) => Some(m(Label.DecisionInclude, source))
-    // An exclusion is the row's status, a remark one of its notes.
-    case Decision.Exclude(_, _) | Decision.Remark(_, _) => None
+  private def decisionText(decision: Decision, m: Messages, w: Writing): Option[String] =
+    decision match
+      case Decision.Died(_, year, source) =>
+        Some(m(Label.DecisionDied, year.toString, w.source(source)))
+      case Decision.Rehabilitated(_, year, source) =>
+        Some(m(Label.DecisionRehabilitated, year.toString, w.source(source)))
+      case Decision.Include(_, source) => Some(m(Label.DecisionInclude, w.source(source)))
+      // An exclusion is the row's status, a remark one of its notes.
+      case Decision.Exclude(_, _) | Decision.Remark(_, _) => None
 
-  private def sources(row: Row, m: Messages): String =
-    (row.person.sources.map(sourceText(_, m)) ++ row.decisions.flatMap(decisionText(_, m)))
+  private def sources(row: Row, m: Messages, w: Writing = AsText): String =
+    (row.person.sources.map(sourceText(_, m, w)) ++ row.decisions.flatMap(decisionText(_, m, w)))
       .mkString(Semicolon)
 
   private def entryStatus(entry: Entry, m: Messages): String = entry match
@@ -395,7 +413,9 @@ object Outputs:
         ),
         Column.text(m(Label.ColumnReasons))(entryReasons(_, m)),
         Column.text(m(Label.ColumnNotes))(entry => candidate(entry)(notes(_, m)).getOrElse("")),
-        Column.text(m(Label.ColumnSources))(entry => candidate(entry)(sources(_, m)).getOrElse("")),
+        Column.markup(m(Label.ColumnSources))(entry =>
+          candidate(entry)(sources(_, m, wikiSources(m))).getOrElse("")
+        ),
         Column.markup(m(Label.ColumnLinks))(reviewLinks(_, m))
       ),
       entries(rows, prepared)
@@ -408,9 +428,8 @@ object Outputs:
 
   private def reviewAuthor(entry: Entry): String = entry match
     case Entry.Candidate(row) =>
-      row.person.article.fold(author(row))(_ =>
-        author(row) + " (" + itemLink(row.person.item) + ")"
-      )
+      val linked = row.person.article.exists(article => linkable(article.value))
+      if linked then author(row) + " (" + itemLink(row.person.item) + ")" else author(row)
     case Entry.WithoutItem(page) =>
       val prefix = if page.value.startsWith(AuthorPrefix) then WikisourcePrefix else ""
       link(prefix + page.value, page.value)
@@ -432,6 +451,22 @@ object Outputs:
       case _ => ""
 
   private def external(url: String, label: String): String = s"[$url ${WikiTable.plain(label)}]"
+
+  /** The characters that keep a person's address from being written as a link. */
+  private val NotInAddresses = "[]{}|<>\"'".toSet
+
+  /** A decision's source as an external link, when it is an address that cannot change the page;
+    * else as plain text.
+    */
+  private def sourceLink(source: String, m: Messages): String =
+    val address = Schemes.exists(source.startsWith) &&
+      !source.exists(c => c.isWhitespace || c.isControl || NotInAddresses(c)) &&
+      !NotInTargetsText.exists(source.contains)
+    if address then external(source, m(Label.LinkSource)) else WikiTable.plain(source)
+
+  private def wikiSources(m: Messages): Writing = Writing(WikiTable.plain, sourceLink(_, m))
+
+  private val Schemes = Vector("http://", "https://")
 
   // The press sheet.
 
@@ -560,12 +595,8 @@ object Outputs:
       note: String
   )
 
-  private val UsNote =
-    "US: a work published in 1931 or later is protected for 95 years from its publication " +
-      "(URAA); check its publication before uploading"
-  private val BuildingNote =
-    "buildings: free to photograph in the US; in Ukraine a building or monument is free once " +
-      "every one of its authors is free"
+  /** The years from its publication that a work of Ukraine is protected in the US (URAA). */
+  private val UsTermYears = 95
 
   /** The deletion requests of Commons that concern the list, those whose page was not read, and
     * each candidate who made pictures, sculptures or buildings, with what Commons may now take; in
@@ -573,18 +604,16 @@ object Outputs:
     */
   def commonsTsv(prepared: Prepared, rows: Vector[Row]): String =
     val m = Label.texts(Messages.English)
+    // A work published in this year or later is still protected in the US.
+    val usProtected = (prepared.year - UsTermYears).toString
     val byItem = rows.map(row => row.person.item -> row).toMap
     def about(items: Vector[EntityId], what: Row => String) =
       items.map(item => byItem.get(item).fold(item.value)(what)).mkString(Semicolon)
     val leads = prepared.leads.map { lead =>
       val (kind, note) = lead.kind match
         case LeadKind.Undelete =>
-          ("undelete", s"filed to be restored in ${prepared.year.toString}: check each file")
-        case LeadKind.FreedomOfPanorama =>
-          (
-            "freedom-of-panorama",
-            "a monument or building has other authors too: check every one before asking"
-          )
+          ("undelete", m(Label.CommonsUndelete, prepared.year.toString))
+        case LeadKind.FreedomOfPanorama => ("freedom-of-panorama", m(Label.CommonsPanorama))
       CommonsLine(
         kind,
         lead.request.value,
@@ -607,7 +636,7 @@ object Outputs:
         "",
         "",
         "",
-        "the request's page could not be read: check it by hand"
+        m(Label.CommonsUnread)
       )
     )
     val artists = rows
@@ -617,8 +646,11 @@ object Outputs:
       .map { row =>
         val kinds = row.person.occupations.map(_.item).filter(Occupations.Visual.contains)
         // Buildings may be photographed in the US; sculptures and pictures are not free there.
-        val building = Option.when(kinds.exists(Occupations.Building.contains))(BuildingNote)
-        val other = Option.when(kinds.exists(!Occupations.Building.contains(_)))(UsNote)
+        val building =
+          Option.when(kinds.exists(Occupations.Building.contains))(m(Label.CommonsBuilding))
+        val other = Option.when(kinds.exists(!Occupations.Building.contains(_)))(
+          m(Label.CommonsUs, usProtected)
+        )
         CommonsLine(
           "artist",
           row.person.commonsCategory.fold("")(CategoryPrefix + _),
@@ -648,7 +680,9 @@ object Outputs:
     )
 
   /** The listed authors who wrote or translated, with their page on uk.wikisource or the title it
-    * would have by their Ukrainian label, for volunteers choosing what to add there.
+    * would have by their Ukrainian label, for volunteers choosing what to add there. `linked` says
+    * whether the item or a page of uk.wikisource names the page; a suggested title may be a
+    * namesake's page.
     */
   def wikisourceTsv(rows: Vector[Row]): String =
     val writers = rows.filter(row =>
@@ -664,7 +698,7 @@ object Outputs:
         Column.text("years")(life),
         Column.text("occupations")(_.person.occupations.flatMap(_.label).mkString(Comma)),
         Column.optionalText("page")(page),
-        Column.text("exists")(row => if row.wikisource.nonEmpty then Yes else No),
+        Column.text("linked")(row => if row.wikisource.nonEmpty then Yes else No),
         Column.optionalText("url")(row => page(row).map(pageUrl(WikisourceUrl, _)))
       ),
       writers

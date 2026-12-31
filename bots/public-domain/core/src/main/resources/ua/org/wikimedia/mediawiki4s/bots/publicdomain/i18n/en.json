@@ -64,7 +64,7 @@
 	"publicdomain-link-open-list": "Open List",
 	"publicdomain-press-title": "The public domain on 1 January $1: facts for a press release",
 	"publicdomain-press-law-heading": "What the law says",
-	"publicdomain-press-law-meaning": "So on 1 January $1 the works of the authors who died in $2 enter the public domain, but not those of the authors rehabilitated after death later, and so do the works of the authors rehabilitated after death in $2.",
+	"publicdomain-press-law-meaning": "So on 1 January $1 the works of the authors who died in $2 enter the public domain, except those of authors rehabilitated after death in a later year, and so do the works of the authors rehabilitated after death in $2. Parts 3 to 5 of Article 31 make exceptions: for works made public anonymously or under a pseudonym, for works of co-authors and audiovisual works, and for works made public in parts.",
 	"publicdomain-press-list-heading": "The first rows of the list",
 	"publicdomain-press-list-intro": "In the order of the list: by the views of the uk.wikipedia article in $1, then by the number of sitelinks.",
 	"publicdomain-press-life": "$1–$2",
@@ -79,5 +79,11 @@
 	"publicdomain-press-check-intro": "These authors are not on the list yet: a source is missing or the sources disagree. Do not name them until a person has settled the row.",
 	"publicdomain-press-check-reasons": "To check: $1.",
 	"publicdomain-press-check-died": "Years of death in the sources: $1.",
-	"publicdomain-press-none": "None."
+	"publicdomain-press-none": "None.",
+	"publicdomain-link-source": "source",
+	"publicdomain-commons-undelete": "filed to be restored in $1: check each file",
+	"publicdomain-commons-panorama": "a monument or building has other authors too: check every one before asking",
+	"publicdomain-commons-unread": "the request's page could not be read: check it by hand",
+	"publicdomain-commons-building": "buildings: free to photograph in the US; in Ukraine a building or monument is free once every one of its authors is free",
+	"publicdomain-commons-us": "US: a work published in $1 or later is still protected there (95 years from its publication, URAA); check its publication before uploading"
 }

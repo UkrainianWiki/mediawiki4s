@@ -89,6 +89,12 @@ enum Label(val key: String, val values: MessageValue*) extends MessageKey:
   case PressCheckReasons extends Label("publicdomain-press-check-reasons", Text)
   case PressCheckDied extends Label("publicdomain-press-check-died", Text)
   case PressNone extends Label("publicdomain-press-none")
+  case LinkSource extends Label("publicdomain-link-source")
+  case CommonsUndelete extends Label("publicdomain-commons-undelete", Text)
+  case CommonsPanorama extends Label("publicdomain-commons-panorama")
+  case CommonsUnread extends Label("publicdomain-commons-unread")
+  case CommonsBuilding extends Label("publicdomain-commons-building")
+  case CommonsUs extends Label("publicdomain-commons-us", Text)
 
 object Label:
 

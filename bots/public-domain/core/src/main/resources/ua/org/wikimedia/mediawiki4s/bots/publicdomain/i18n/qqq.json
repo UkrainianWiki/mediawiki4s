@@ -64,7 +64,7 @@
 	"publicdomain-link-open-list": "A link to the search of Open List, a database of the victims of Soviet repression.",
 	"publicdomain-press-title": "The heading of the press sheet. $1 is the year of the list.",
 	"publicdomain-press-law-heading": "A heading of the press sheet, above the quotes of the law.",
-	"publicdomain-press-law-meaning": "What the two parts of the law mean for the list. $1 is the year of the list, $2 the year 71 years before it.",
+	"publicdomain-press-law-meaning": "What the two parts of the law mean for the list, and the exceptions of parts 3 to 5. $1 is the year of the list, $2 the year 71 years before it.",
 	"publicdomain-press-list-heading": "A heading of the press sheet.",
 	"publicdomain-press-list-intro": "The line under {{msg-mw|publicdomain-press-list-heading}}. $1 is the year whose views are counted.",
 	"publicdomain-press-life": "The years of life of an author. $1 is the year of birth, $2 the year of death.",
@@ -79,5 +79,11 @@
 	"publicdomain-press-check-intro": "The line under {{msg-mw|publicdomain-press-check-heading}}.",
 	"publicdomain-press-check-reasons": "A sentence of the press sheet. $1 lists the review reasons.",
 	"publicdomain-press-check-died": "A sentence of the press sheet. $1 lists the years.",
-	"publicdomain-press-none": "Written under a heading of the press sheet that has no rows."
+	"publicdomain-press-none": "Written under a heading of the press sheet that has no rows.",
+	"publicdomain-link-source": "The text of a link to the source a person gave for a decision, in the review table.",
+	"publicdomain-commons-undelete": "A note of commons.tsv on an undeletion request. $1 is the year of the list.",
+	"publicdomain-commons-panorama": "A note of commons.tsv on a deletion request for want of freedom of panorama in Ukraine.",
+	"publicdomain-commons-unread": "A note of commons.tsv on a request whose page the bot could not read.",
+	"publicdomain-commons-building": "A note of commons.tsv on an architect.",
+	"publicdomain-commons-us": "A note of commons.tsv on a photographer, painter, graphic artist or sculptor. $1 is the first year of publication whose works are still protected in the US: the list's year less 95."
 }
