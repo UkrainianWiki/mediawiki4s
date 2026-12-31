@@ -22,7 +22,7 @@ recorded group.
 
 **Spec:** `docs/superpowers/specs/2026-12-31-tagged-sums-design.md`. Part 1's plan is
 `docs/superpowers/plans/2026-12-31-tagged-sums-part-1.md`. This plan was reviewed independently
-on 2026-12-31; its findings are folded in.
+twice on 2026-12-31; the findings of both rounds are folded in.
 
 ## Global Constraints
 
@@ -56,18 +56,21 @@ on 2026-12-31; its findings are folded in.
 
 1. **MediaWiki's own `revisiondelete` examples** (`type`, `ids` and `target` sent together) are
    accepted by `Explain` and written by `Snippet` as one `Items.Revisions` call. A standalone
-   group must never be read as exclusive. Pinned in Task 6 and Task 7, on the real example.
+   group must never be read as exclusive. Pinned on the sample in Tasks 6 and 7, and on the real
+   example in Task 8.
 2. **A sum setter called after `.param(…)` set one of its members:** the member is removed with the
    rest, and the request sends only the case. Pinned in Task 8, on the regenerated classes.
-3. **A fixed member of a boolean parameter** (`reblock`, `entirewatchlist`) is sent as a flag
+3. **An old file version is named by the time it was replaced**, the timestamp of its archive name
+   (`oi_archive_name`, `RevDelFileItem.php:77-80`), not its own upload time (`oi_timestamp`). A
+   caller who passes the upload time from `imageinfo` hides the older version instead. The
+   scaladoc of `OldFiles` and `oldFiles` says so, and the container test builds the id from
+   `imageinfo`'s `archivename`. Pinned in Task 9.
+4. **`MergeHistoryParams(from, to)` takes two `PageRef[PageTitle]`**, so a rewrite that swaps them
+   compiles. Each argument sends its own pair (`from`/`fromid`, `to`/`toid`), and the rewritten
+   call sites keep the order. Pinned in Task 8.
+5. **A fixed member of a boolean parameter** (`reblock`, `entirewatchlist`) is sent as a flag
    (`ParamValue.Flag`, empty on the wire) and matched by presence. MediaWiki's example
    `entirewatchlist=` matches its case. Pinned in Task 4 and in Task 12's `ExamplesSpec` run.
-4. **`Explain` on a `least` set with several members, and on a `conflict` member sent without its
-   trigger:** neither is a finding. Only a trigger sent with a member is `Refused`. Pinned in
-   Task 6.
-5. **A deleted revision named by an instant with a fraction of a second:** the typed forms
-   (`RevisionDelete.archived`, `oldFiles`) refuse it inside `F`, before anything is sent. Pinned in
-   Task 8's `RevisionDeleteSpec`.
 
 ## Rulings (decisions the design left open or that depart from it)
 
@@ -75,9 +78,13 @@ on 2026-12-31; its findings are folded in.
    parameter and no evidence. This is the design's "exact form of `PageRef.Title`", which it left
    to the builder. Every title member of the plan's groups is of form `page`, `file-title` or
    `category-title` (`title-params.tsv`); a member of a name form or `text` fails the generation.
-2. **`PageSelection` has no `Generator` case.** A generator stays its own setter, and
-   `toGeneratorParams` is what the query engine uses. The recorded `generator` conflicts are left
-   out. A `Generator` case would be a second way to set the same parameters. *Put to the owner.*
+2. **`PageSelection` has no `Generator` case (the owner's decision, 2026-12-31).** A generator is
+   not one of the page set's exclusive choices. With a generator, `titles`, `pageids` or `revids`
+   become the generator's input: `ApiPageSet::executeInternal` hands them to a temporary page set
+   (`ApiPageSet.php:259`). Their exclusivity is checked only when there is no generator
+   (`:286-312`). So a generator stays its own setter, as the query engine uses it through
+   `toGeneratorParams`. The recorded `generator` conflicts of `watch` and
+   `setnotificationtimestamp` are left out.
 3. **A group line lists its members.** The design says the members come from the recording.
    Explicit members let one sum fold several recorded groups (`block`, `parse`) and let a
    standalone group exist. `Sums.resolve` checks that every recorded group the line names exists.
@@ -103,6 +110,16 @@ on 2026-12-31; its findings are folded in.
    private type.
 9. **`stashedit` is left out:** it is an internal module with no generated class
    (`ApiModel.isGenerated`).
+10. **`Snippet` writes no typed snippet (`Segment.Raw`)** for an `only` group whose pairs match no
+    case or set two members. The design keeps such pairs as `.param(…)`, but an `only` group is an
+    `apply` argument, and `apply` has no argument for them.
+11. **`FileArchive` takes a `target`.** The design writes `FileArchive(ids)`, but MediaWiki needs a
+    target for every type but `revision` and `logging` (`RevDelList.php:98-100`).
+12. **Pull request 3 has no `SumParamsSpec`.** Its lines are checked by `Sums.resolve`'s errors and
+    by `ScalaSumSpec`. The completeness test comes with pull request 4, when every recorded group
+    has its line.
+13. **`RevisionDelete(params)` reads `ItemId` by the `type` the request sends**, also when
+    `.param("type", …)` replaced the case's type.
 
 ---
 
@@ -137,8 +154,10 @@ Branch `tagged-sums-mechanism`, from `origin/main` after #255 (the recording) ha
   - `enum DiffTo(val wire: String)`: `case Revision(id: RevisionId)` (its wire is the number),
     `Prev`, `Next` and `Cur`.
   - `Compare.Side`: `Title(title: PageTitle)`, `Id(id: PageId)`, `Rev(id: RevisionId)` and
-    `Relative(to: Compare.Relative)`, with `Compare.Side.page[A](value: A)(using PageForm[A])`, so
-    that a `FileName` or a `CategoryName` is still taken. `enum Compare.Relative(val wire: String)`
+    `Relative(to: Compare.Relative)`, with
+    `Compare.Side.page[A](value: A)(using PageForm[A]): Compare.Side.Title`, so that a `FileName` or
+    a `CategoryName` is still taken. The declared result type matters: `from` takes
+    `Title | Id | Rev`, and an inferred `Compare.Side` would not fit it. `enum Compare.Relative(val wire: String)`
     has `Prev`, `Next` and `Cur`.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -151,6 +170,9 @@ Branch `tagged-sums-mechanism`, from `origin/main` after #255 (the recording) ha
     empty (core's convention, `api/core/CLAUDE.md`, "Tests").
   - `DiffToSpec` "send a revision as its number and the others as words": `"7"`, `"prev"`,
     `"next"`, `"cur"`.
+  - A `CompareSideSpec` (in core): "give a side built from a file name the type from takes":
+    `val side = Compare.Side.page(FileName("Example.png"))` and then
+    `val t: Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev = side` compile.
 - [ ] **Step 2:** Run `sbt "model/testOnly *PageRefSpec" "core/testOnly *DiffToSpec"`. Expected:
   FAIL, `Not found: PageRef` / `DiffTo`.
 - [ ] **Step 3:** Write the three types, each with scaladoc saying what a case sends.
@@ -211,7 +233,11 @@ Branch `tagged-sums-mechanism`, from `origin/main` after #255 (the recording) ha
   - "refuse a line with a reason missing where one is needed": a `left-out`, a `php` and an
     `alone` group, each failing with `TsvFile.bad`'s message and its line number;
   - "refuse an unknown shared sum, kind or encoding", naming the line;
-  - "refuse unsorted lines".
+  - "refuse unsorted lines". `TsvFile.entries` sorts whole lines (`NameFiles.scala:23-39`), so a
+    group's cases come in the order of their names, and the first by name is the module's main
+    example (`revisiondelete`'s is `Archived`).
+
+  A `php` line's setter field is the setter of the sum that covers it, or `-`.
 - [ ] **Step 2:** Run `sbt "codegen/testOnly *SumParamsReadSpec"`. Expected: FAIL,
   `Not found: SumParams`.
 - [ ] **Step 3:** Write `SumParams.scala` and the file's head.
@@ -255,12 +281,17 @@ The rules:
   - `DiffTo`: one string member, its `Revision` a field and its words fixed values.
   A case whose member is missing is left out of the union. The setter takes the union of the cases
   present, or the enum when all are.
-- **A field's type** is the member's setter type, with two exceptions:
+- **A field's type** is the member's setter type (a `Seq` for a multi member), with two
+  exceptions:
   - a member with a kind takes that kind (`Seq[…]` when multi);
   - a title-form member takes its form's title type (`PageTitle`, `FileTitle` or `CategoryTitle`),
     so that an `own` enum needs no type parameter.
-- **A case's name** may not equal the simple name of a type its fields use. For example,
-  `Namespace(namespace)` would shadow `title.Namespace`.
+- **A case's name** may not equal an unqualified type name that any field of the enum's cases uses
+  (`Namespace`, `PageTitle`, `Instant`, …). Inside the enum, such a case shadows the type for every
+  case. The companion's own types are written qualified (`ContributorsParams.Rights`), as
+  `ScalaEnum` does, so they do not count. A case may also not share its enum's name.
+- **`CompareSide`'s `Relative`:** `Compare.Relative`'s words must equal `torelative`'s recorded
+  values.
 - **Deprecation.** A sum is deprecated when every member is.
 - **The design's `GenerationError` list.** Generation stops on:
   - an unknown parameter;
@@ -270,7 +301,8 @@ The rules:
     `title-params.tsv` names;
   - a shared sum whose members do not fit, such as two title members, or a title member of form
     `text` or of a name form;
-  - a case name that shadows a field's type.
+  - a case name that shadows a field's type or its enum;
+  - a fixed value outside its member's enumeration, and a `!` on a member that is not a boolean.
 
 - [ ] **Step 1: Write the failing tests.** `ScalaSumSpec`, over a sample module in `TestModules`
   with a sample `ModuleGroups`. The sample has every kind the design's "Tests" names: an `only`, a
@@ -312,9 +344,15 @@ The rules:
   Instant): String`, which throws `IllegalArgumentException` for a fraction of a second, with
   `RevisionDelete.archived`'s message moved there)
 - Modify: core's `ParamsExample` (gains `extra: Vector[…params…]` and `uncased: Vector[String]`)
-  and a new `SumExample(path: String, setter: String, only: Boolean, members: Vector[String], twice: Vector[(String, ParamValue)], second: Set[String])`
-  in the same file. `twice` is the setter called with one case and then another, and `second` is
-  the wire names the second case sends.
+  and a new `SumExample(path: String, setter: String, only: Boolean, members: Vector[String], twice: Option[Vector[(String, ParamValue)]], second: Vector[(String, ParamValue)])`
+  in the same file:
+  - `twice` holds the pairs after the setter is called with one case and then another. It is
+    `None` for an `only` sum, which is an argument.
+  - `second` holds the pairs the second case sends, with their values.
+
+  The examples object of each set (`{Set}Examples`) gains `sums: Vector[SumExample]`.
+  `GeneratedSetBehaviours` reads them where it reads the examples today; a pack's set spec changes
+  only if its argument list does.
 - Modify: `codegen/src/test/resources/golden/` (a sample `groups.json` and `sum-params.tsv`, and the
   expected output)
 - Test: `RendererSpec`, `GeneratorSpec`, core's `ParamsSupportSpec`
@@ -325,7 +363,7 @@ The rules:
 
 ```scala
 // an only group: an apply argument, in the position of its first member
-def apply(page: PageRef[PageTitle], text: String): EditParams = …
+def apply(page: PageRef[PageTitle]): EditParams = …
 // a max group: one setter that removes every member, then sends its case
 def diffto(value: DiffTo): RevisionsParams = …
 // an own sum in the companion; a flag member sends ParamValue.Flag
@@ -367,8 +405,9 @@ enum Target:
 - Produces:
   - **The keys of `docs.json`.**
     - A module gets `"groups"`. Each group has `"check"`, `"members"`, `"trigger"`, `"recorded"`
-      and `"sum"`. The sum is `null`, or an object with `"setter"`, `"argumentPosition"`, `"type"`
-      and `"cases"`. Each case has `"name"` and `"sends"`, and a send is one of:
+      and `"sum"`, the index of its sum in the module's `"sums"`, or `null`. A sum is an object with
+      `"setter"`, `"argumentPosition"`, `"type"` and `"cases"`. Each case has `"name"` and
+      `"sends"`, and a send is one of:
       - `{"wire", "field", "optional", "kind", "encoding"}`;
       - `{"wire", "value"}`;
       - `{"wire", "flag": true}`;
@@ -379,14 +418,19 @@ enum Target:
       `alone` group, with `"recorded": false`.
   - **A sum member's parameter:** `"role": "member"`, `"setter": null`, `"argumentPosition": null`
     and `"groups": [index, …]`. A sum's `argumentPosition` counts among `apply`'s arguments.
+  - **A sum is written once**, in the module's `"sums"`, and named by the index in each group it
+    covers, so a sum that folds several groups (`block`'s three, `parse`'s three) is written once.
   - **In `apidocs`:**
     - `ParamRole.Member`;
-    - `final case class GroupDoc(check: GroupCheck, members: Vector[String], trigger: Option[String], recorded: Boolean, sum: Option[SumDoc])`;
+    - `final case class GroupDoc(check: GroupCheck, members: Vector[String], trigger: Option[String], recorded: Boolean, sum: Option[Int])`;
     - `final case class SumDoc(setter: String, argumentPosition: Option[Int], typeName: String, cases: Vector[CaseDoc])`;
     - `final case class CaseDoc(name: String, sends: Vector[SendDoc])`;
     - `enum SendDoc`: `Field(wire, field, optional, kind: Option[String], encoding: Option[String])`, `Fixed(wire, value)`, `Flag(wire)` and `Nested(typeName, members)`;
     - its own `enum GroupCheck` (`apidocs` does not depend on `codegen`);
-    - `ModuleDoc.groups: Vector[GroupDoc]` and `ParamDoc.groups: Vector[Int]`.
+    - `ModuleDoc.groups: Vector[GroupDoc]`, `ModuleDoc.sums: Vector[SumDoc]` and
+      `ParamDoc.groups: Vector[Int]`;
+    - `ParamDoc.setter` becomes an `Option[String]` (`ModuleDoc.scala:198`, read at
+      `ApiDocs.scala:123`), a change to a published type, made before the first release.
     An absent `groups` reads as empty, as `userTypes` does.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -407,8 +451,14 @@ enum Target:
 **Files:**
 - Modify: `api/apidocs/.../Explain.scala`
 - Modify: `api/apidocs/README.md` (its `cmtitel` example: with `categorymembers`' `only` group the
-  refusals are no longer empty; say what they are)
-- Test: `api/apidocs/.../ExplainSpec.scala`
+  refusals are no longer empty; say what they are), `api/apidocs/DECISIONS.md:11` (these rules are
+  now checked)
+- Create: a hand-written test set with groups in `api/apidocs/src/test/resources/` beside `bare` and
+  `explain` (`ExplainSpec.scala:25-28`). `apidocs` does not depend on `codegen`, so codegen's sample
+  cannot be reused. Tasks 6 and 7 use this set.
+- Test: `api/apidocs/.../ExplainSpec.scala`; the tests the change breaks: `cli`'s
+  `RunSpec.scala:1652-1670` ("only warn of cmtitel let through" now gets a refused `MissingGroup`)
+  and `ExplainSpec.scala:166-167` (`findings should have size 1`)
 
 **Interfaces:**
 - Produces two new `Finding` cases, each with its line in `Finding.problem` and severity `Refused`:
@@ -421,20 +471,23 @@ enum Target:
   - a `conflict` trigger with a member: `Mixed`;
   - no member of an `only` group or of a `least` set: `MissingGroup`.
 
-  A required member keeps `MissingRequired`.
+  A required member keeps `MissingRequired`. `invalidparammix` joins `ValidationCodes`
+  (`Explain.scala:262-293`), so `Explain(error, …)` explains a mixed error.
 
-- [ ] **Step 1: Write the failing tests** in `ExplainSpec`, over the sample's `ApiDocs`:
+- [ ] **Step 1: Write the failing tests** in `ExplainSpec`, over the hand-written set:
   - "refuse two members of one group";
   - "refuse a trigger with a member of its conflict";
   - "refuse an only group with no member";
   - "refuse a least set with no member";
   - "find nothing in a least set with several members, nor in a conflict's member without its
     trigger" (Review Focus 4);
-  - "find nothing in an alone group's members sent together" (Review Focus 1).
+  - "find nothing in an alone group's members sent together" (Review Focus 1, on the sample);
+  - "explain an invalidparammix error by the group".
 - [ ] **Step 2:** Run `sbt "apidocs/testOnly *ExplainSpec"`. Expected: FAIL.
-- [ ] **Step 3:** Write the findings.
-- [ ] **Step 4:** Run `sbt "apidocs/test"`. Expected: PASS, "accept every compiled example of
-  MediaWiki's help" included.
+- [ ] **Step 3:** Write the findings, and change `RunSpec`'s and `ExplainSpec:166`'s expectations to
+  the new finding.
+- [ ] **Step 4:** Run `sbt "apidocs/test" "cli/test"`. Expected: PASS, "accept every compiled
+  example of MediaWiki's help" included.
 - [ ] **Step 5:** Commit `feat(apidocs): Explain refuses parameters of one group mixed`.
 
 ### Task 7: `Snippet` writes a case
@@ -457,13 +510,14 @@ enum Target:
 
 - [ ] **Step 1: Write the failing tests.** `SnippetSpec`:
   - "write a request's page id as the PageRef case";
-  - "write MediaWiki's revisiondelete example as one Items call" (Review Focus 1);
+  - "write an alone group's members as one case" (Review Focus 1, on the hand-written set);
   - "keep two members of compare's from side as param calls" (its expression compiles in
     `TypedSnippetSpec`'s compile check);
   - "give no typed snippet for an only group set twice".
 - [ ] **Step 2:** Run `sbt "apidocs/testOnly *SnippetSpec *TypedSnippetSpec"`. Expected: FAIL.
 - [ ] **Step 3:** Write it.
-- [ ] **Step 4:** Run the same command. Expected: PASS.
+- [ ] **Step 4:** Run the same command, then `sbt generateModules` (`Snippet` writes the generated
+  examples). Expected: PASS, and no difference, since no sum exists yet.
 - [ ] **Step 5:** Commit `feat(apidocs): a group's case written as one call`.
 
 ### Task 8: The first cases land
@@ -494,7 +548,8 @@ The lines of pull request 3:
 - `Revisions` with `type=revision ids:RevisionId target?`;
 - `Archived` with `type=archive target ids:Instant/yyyyMMddHHmmss`;
 - `OldFiles` with `type=oldimage target ids:Instant/yyyyMMddHHmmss`. `RevDelFileList` names an old
-  version by its timestamp and the page, `{timestamp}!{name}`, `RevDelFileList.php:90-94`;
+  version by its archive name, `{timestamp}!{name}` (`RevDelFileList.php:90-94`). That timestamp is
+  when the version was replaced, not its upload time (Review Focus 3); the scaladoc says so;
 - `FileArchive` with `type=filearchive target ids:FileArchiveId`;
 - `Logging` with `type=logging ids:LogId`.
 
@@ -525,7 +580,8 @@ outside `generated/` finds them again.
     `BindingSupportSpec`, `CategoryMembersSpec`, `EditSpec`, `EmbeddedInSpec`,
     `GeneratedNamesSpec`, `GeneratedParamsSpec`, `ListModulesIntegrationSpec`, `PageContentSpec`,
     `PageManagementSpec`, `ReadListsSpec`, `RevisionDeleteSpec`, `oracle/OracleModules`,
-    `oracle/Seeder`, `query/FlagshipIntegrationSpec`, `query/FlagshipSpec` and
+    `oracle/Seeder` (its four `RevisionDelete(params)` calls, `Seeder.scala:315`, `381`, `406`,
+    `465`), `query/FlagshipIntegrationSpec`, `query/FlagshipSpec` and
     `session/SessionEffectBehaviours`;
   - `bots/oversight/.../OversightContainerSpec.scala` and
     `bots/popular/core/.../RedirectChangesContainerSpec.scala`;
@@ -544,13 +600,20 @@ outside `generated/` finds them again.
       check at `GeneratedSetBehaviours.scala:253-280` reads `ParamsExample.extra` and `uncased`;
       "list exactly the snapshot's generated modules" stays one `ParamsExample` a module);
     - "send only the second case when a group's setter is called twice", over every
-      `SumExample` of every set.
+      `SumExample` with a `twice`, comparing names and values with `second`;
+    - the value check (`GeneratedSetBehaviours.scala:253-280`, `expected` at `:70-81`) skips a sum
+      member, whose value is its case's (`"7"`, `"prev"`, `"20260102030405"`), not `"x"`; the
+      `SumExample`s check those values.
   - `GeneratedParamsSpec`:
     - "a sum setter removes a member set through param" (Review Focus 2);
     - "a sum's members are prefixed as a generator's".
   - `RevisionDeleteSpec`:
     - "read each kind's ids as its type", one stub answer for each case;
-    - "refuse a deleted revision's instant with a fraction inside F" (Review Focus 5).
+    - "refuse a deleted revision's instant with a fraction inside F".
+  - `GeneratedParamsSpec`: "send mergehistory's from and to each as its own pair" (Review Focus 4).
+  - `ExplainSpec`: "accept MediaWiki's revisiondelete examples", and `SnippetSpec`: "write
+    MediaWiki's revisiondelete example as one Items call" (Review Focus 1, on the real
+    `docs.json`).
 - [ ] **Step 2:** Write the table's lines, run `sbt generateModules`, then `sbt Test/compile`.
   Expected: the files listed above fail to compile, and no others. A file not on the list is
   read before it is changed.
@@ -572,8 +635,9 @@ outside `generated/` finds them again.
 - [ ] **Step 1:** In `RevisionDeleteContainerSpec`, add "hide and show each kind of item" over the
   five cases: a revision, a deleted revision, an old file version, a deleted file and a log
   entry. Each item reads back with its own id type.
-- [ ] **Step 2:** The Seeder's three `RevisionDelete(params)` calls (`Seeder.scala:315`, `381`,
-  `406`) build `Items` cases, and its import of `Type` goes if unused.
+- [ ] **Step 2:** The old-file case's id is built from `imageinfo`'s `archivename`, as the Seeder
+  already does (`Seeder.scala:450-466`), and the test asserts that the hidden version is the one
+  named (Review Focus 3). The Seeder's calls were changed in Task 8.
 - [ ] **Step 3:** Start the container with `scripts/mediawiki-container.sh up`. In a fresh sbt, with
   the container's `env` evaluated and never printed, run
   `MEDIAWIKI4S_CONTAINER=1 sbt "core/testOnly *RevisionDeleteContainerSpec *ResponseOracleSpec"`.
@@ -587,14 +651,15 @@ outside `generated/` finds them again.
 - the root `CLAUDE.md` ("Pull requests");
 - `codegen/CLAUDE.md` (a row for `sum-params.tsv` in "What is kept by hand");
 - `codegen/CONTRIBUTING.md` (step 1 of "MediaWiki added or changed a parameter": the table
-  follows the recording, and `SumParamsSpec` says what to decide);
+  follows the recording; `SumParamsSpec` is described in Task 13, when it exists);
 - `api/core/CLAUDE.md` if it lists `RevisionDelete`'s forms;
 - `docs/compatibility.md` (the `Long` exception goes; the examples of `EditParams().pageid` become
   `PageRef`).
 
-- [ ] **Step 1:** Write the lines. In the root `CLAUDE.md`, the exception for the tagged sums'
-  pull requests 3 and 4 replaces text in the "Pull requests" paragraph, for instance by listing
-  the earlier exceptions by their designs' names alone. The file must not grow past 20,000 bytes.
+- [ ] **Step 1:** Write the lines. The exception for the tagged sums' pull requests 3 and 4 goes
+  where the owner decides. The root `CLAUDE.md` has 195 bytes left (19,805 of 20,000), so the
+  sentence either replaces some of the owner's wording of the earlier exceptions, with the owner's
+  approval, or goes in `codegen/CLAUDE.md` with a pointer. *Put to the owner before Task 10.*
 - [ ] **Step 2:** Run `sbt "examples/testOnly *DocumentsSpec *DocSnippetsSpec"`. Expected: PASS.
 - [ ] **Step 3:** Commit, push, and open "Tagged sums, 3 of 4: the mechanism and the first cases",
   with this plan in it. The body names the exception and the rulings. Report its checks to the
@@ -622,6 +687,8 @@ Branch `tagged-sums-other-groups`, from `origin/main` once pull request 3 has la
   - `enum PageSelection`: `Titles(titles: Seq[PageTitle])`, `Ids(ids: Seq[PageId])` and
     `Revisions(ids: Seq[RevisionId])`, over `titles`, `pageids` and `revids`. It has no
     `Generator` case (ruling 2).
+    `PageSelection.titles[A](values: A*)(using PageForm[A]): PageSelection.Titles` keeps the forms
+    that today's `titles` setter takes.
 - [ ] **Steps:** As for Task 1, with `ScalaSumSpec` gaining "make a UserFilter of equal unions" and
   "refuse a UserFilter whose members' unions differ". Commit
   `feat: user filters and page selections as tagged sums`.
@@ -639,7 +706,7 @@ The lines of pull request 4:
 |---|---|---|
 | `block` | `target` (`only`) | own: `Change(id)`, `User(user)`, `Reblock(user reblock!)`, `Another(user newblock!)`; `userid` uncased (ruling 6) |
 | `unblock` | `target` (`only`) | own: `Change(id)`, `User(user)`; `userid` uncased |
-| `patrol` | `change` (`only`) | own: `Change(rcid)`, `Revision(revid)` |
+| `patrol` | `target` (`only`) | own: `RecentChange(rcid)`, `Revision(revid)` |
 | `parse` | `source` | own: `Page(PageRef(page,pageid))`, `Revision(oldid)`, `Text(text title? revid?)` (ruling 7) |
 | `query+usercontribs` | `by` (`only`) | own: `Users(user)`, `Ids(userids)`, `Prefix(userprefix)`, `Range(iprange)` |
 | `import` | `into` | own: `InNamespace(namespace)`, `Root(rootpage)` |
@@ -647,9 +714,9 @@ The lines of pull request 4:
 | `query+blocks` | `whose` | own: `Users(users)`, `Ip(ip)` |
 | `query+users` | `which` | own: `Names(users)`, `Ids(userids)` |
 | `query+allusers` | `groups` | own: `In(group)`, `NotIn(excludegroup)` |
-| `query+contributors` | `limitTo` | own: `Groups(group)`, `NotGroups(excludegroup)`, `Rights(rights)`, `NotRights(excluderights)` |
+| `query+contributors` | `limitTo` | own: `InGroups(group)`, `NotInGroups(excludegroup)`, `HasRights(rights)`, `LacksRights(excluderights)` (not `Rights`, the companion's enum) |
 | `query+logevents` | `page` | own: `Title(title)`, `Prefix(prefix)`, `InNamespace(namespace)` |
-| `setnotificationtimestamp` | `pages` | own: `All(entirewatchlist!)`, `Pages(PageSelection(titles,pageids,revids))` |
+| `setnotificationtimestamp` | `pages` | own: `All(entirewatchlist!)`, `Selected(PageSelection(titles,pageids,revids))` |
 | `setnotificationtimestamp` | `at` | own: `Time(timestamp)`, `Before(torevid)`, `After(newerthanrevid)` |
 | `query`, `purge`, `imagerotate` | `pages` | `PageSelection` |
 | `watch` | `pages` | `PageSelection`, `max`, alone (ruling 6) |
@@ -683,19 +750,24 @@ The account steps get no line, since nothing of them is recorded.
     (`missingparam`).
   - **The account's state:** `notloggedin`, `tempuserdisabled`.
   - **Not readable:** `not-json` (`rsd`), `cspreport-wrongformat`, `badmodule`, `warnings`.
+  - **Switched off in the stock wiki:** `pagelang-disabled`.
 
-  Read the final `groups.json` of #255 and give each entry its class. A class that fits no entry
-  is not kept.
+  The codes above are examples. The recording also has `missingtext`, `alreadyrolled`,
+  `bad_image_title`, `cantunblock`, `invalidcategory`, `invalidiprange`, `param_ip`,
+  `undelete-no-results`, the `uploadstash-…` and `passwordreset-…` codes, `invalid-file-key`,
+  `missingresult`, the `badurl_…` codes and `notloggedin`. Read the final `groups.json` of #255
+  (recorded again after its review) and give every entry a class. A class that fits no entry is
+  not kept.
 - **`ValueConflicts`: help mentions that are conflicts of values, not groups.** For example,
-  `query+allimages`' `user` with `filterbots` other than `all` (`ApiQueryAllImages.php:187-191`), and
-  `query+recentchanges`' `title` with `namespace` (design).
+  `query+allimages`' `user` with `filterbots` other than `all` (`ApiQueryAllImages.php:187-191`).
+  It is the only help mention outside the recorded groups and the `php` line.
 
 - [ ] **Step 1: Write the failing test:** `SumParamsSpec`, beside `NameFilesSpec`, complete as the
   design says. It fails when:
   - a recorded group (not `least`) has no sum and no left-out line;
   - an `unreached` entry has no line in `Unreached`;
   - a `php` line names a group the recording now has;
-  - a table line matches nothing;
+  - a table line matches nothing (an `alone` line is exempt: `Sums.resolve` checks it);
   - a parameter whose help says "Cannot be used together with" is in no recorded group, no `php`
     line and no `ValueConflicts` line.
 
@@ -711,7 +783,9 @@ The account steps get no line, since nothing of them is recorded.
   `.entirewatchlist(`, `.page(`, `.oldid(`, `.text(`, `.revid(`, `.id(`, `.rcid(`). Expect about 35
   files: among them `UserContribs.scala`, `Users.scala`, `Purge.scala`, `Revisions.scala`,
   `LogEvents.scala`, the oversight bot's `WikiSiteReader.scala`, `wikitext/api/LiveWiki.scala`,
-  `RevisionsSpec` and the packs' specs. Read each before changing it.
+  `RevisionsSpec` and the packs' specs. Read each before changing it. What fails at run time or in
+  a document: `TypedSnippetSpec.scala:375-379` (`ParseParams().page`), `BindingStyleSpec.scala:467`
+  and `docs/compatibility.md:23` (`QueryParams().pageids`, `RevisionsParams().user`).
 - [ ] **Step 3:** Change the call sites. A generated query parameters' `.titles(…)` becomes
   `.pages(PageSelection.Titles(…))`. The hand-written query engine sends by wire name and changes
   only where it calls a removed setter.
@@ -722,7 +796,8 @@ The account steps get no line, since nothing of them is recorded.
 
 ### Task 13: Pull request 4
 
-- [ ] **Step 1:** In `codegen/CLAUDE.md`, write that `SumParamsSpec` is complete and that its
+- [ ] **Step 1:** In `codegen/CLAUDE.md` and `codegen/CONTRIBUTING.md`, write that
+  `SumParamsSpec` is complete, what a new recording's failure of it asks, and that its
   `Unreached` and `ValueConflicts` lists are kept by hand. Run `DocumentsSpec`.
 - [ ] **Step 2:** Push and open "Tagged sums, 4 of 4: the other recorded groups". The body names
   the exception and the rulings. Report its checks to the owner.
