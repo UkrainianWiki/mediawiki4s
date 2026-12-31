@@ -1,0 +1,1272 @@
+ce	*	empty	[["output"]]		
+ce	*	->	[["output"],["r="]]	r	
+ce	*	space	[["output"],["sb=true"]]	1	
+ce	*	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	*	...	[["output",1],["insert","ellipsis"]]	1	
+ce	*	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	*	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	*	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	*	, 	[["output"],["comma"]]	0	
+ce	*	^_	[]		
+ce	*	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	*	{}	[["output",1]]	1	
+ce	*	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	*	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	*	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	*	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	*	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	*	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	*	\color{(...)}	[["output",2],["color0-output"]]		
+ce	*	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	*	\,	[["output",1],["copy"]]	1	
+ce	*	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	*	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	*	\x{}	[["output"],["o="],["output"]]	3	
+ce	*	\x	[["output"],["o="],["output"]]	3	
+ce	*	others	[["output",1],["copy"]]	3	
+ce	*	else2	[["output"],["copy"]]	3	
+ce	0	empty	[["output"]]		
+ce	0	else	[["beginsWithBond=false"]]		revisit continue
+ce	0	oxidation$	[["oxidation-output"]]		
+ce	0	arrowUpDown	[["sb=false"],["output"],["operator"]]	1	
+ce	0	uprightEntities	[["o="],["output"]]	1	
+ce	0	orbital	[["o="]]	o	
+ce	0	->	[["r="]]	r	
+ce	0	->	[["output"],["r="]]	r	
+ce	0	amount	[["a="]]	a	
+ce	0	pm-operator	[["sb=false"],["output"],["operator","\\pm"]]	0	
+ce	0	operator	[["sb=false"],["output"],["operator"]]	0	
+ce	0	-	[["output",1],["beginsWithBond=true"],["bond","-"]]	3	
+ce	0	letters	[["o="]]	o	
+ce	0	space	[["sb=false"]]		
+ce	0	space	[["output"],["sb=true"]]	1	
+ce	0	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	0	...	[["output",1],["insert","ellipsis"]]	1	
+ce	0	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	0	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	0	{[(	[["o="],["output"],["parenthesisLevel++"]]	2	
+ce	0	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	0	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	0	, 	[["output"],["comma"]]	0	
+ce	0	^_	[]		
+ce	0	^{(...)}	[["b="]]	b	
+ce	0	^($...$)	[["b="]]	b	
+ce	0	^a	[["b="]]	b	
+ce	0	^\x{}{}	[["b="]]	b	
+ce	0	^\x{}	[["b="]]	b	
+ce	0	^\x	[["b="]]	b	
+ce	0	'	[["b="]]	b	
+ce	0	_{(...)}	[["p="]]	p	
+ce	0	_($...$)	[["p="]]	p	
+ce	0	_9	[["p="]]	p	
+ce	0	_\x{}{}	[["p="]]	p	
+ce	0	_\x{}	[["p="]]	p	
+ce	0	_\x	[["p="]]	p	
+ce	0	=<>	[["output",2],["bond"]]	3	
+ce	0	#	[["output",2],["bond","#"]]	3	
+ce	0	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	0	{}	[["output",1]]	1	
+ce	0	{...}	[["o="]]	o	
+ce	0	$...$	[["o="]]	o	
+ce	0	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	0	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	0	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	0	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	0	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	0	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	0	\color{(...)}	[["output",2],["color0-output"]]		
+ce	0	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	0	\,	[["output",1],["copy"]]	1	
+ce	0	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	0	\x{}{}	[["o="],["output"]]	3	
+ce	0	\x{}	[["o="],["output"]]	3	
+ce	0	\x	[["o="],["output"]]	3	
+ce	0	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	0	\x{}	[["output"],["o="],["output"]]	3	
+ce	0	\x	[["output"],["o="],["output"]]	3	
+ce	0	others	[["output",1],["copy"]]	3	
+ce	0	else2	[["output"],["copy"]]	3	
+ce	1	empty	[["output"]]		
+ce	1	else	[["beginsWithBond=false"]]		revisit continue
+ce	1	arrowUpDown	[["sb=false"],["output"],["operator"]]	1	
+ce	1	uprightEntities	[["o="],["output"]]	1	
+ce	1	orbital	[["o="]]	o	
+ce	1	->	[["r="]]	r	
+ce	1	->	[["output"],["r="]]	r	
+ce	1	pm-operator	[["sb=false"],["output"],["operator","\\pm"]]	0	
+ce	1	operator	[["sb=false"],["output"],["operator"]]	0	
+ce	1	-	[["output",1],["beginsWithBond=true"],["bond","-"]]	3	
+ce	1	amount2	[["a="]]	a	
+ce	1	letters	[["o="]]	o	
+ce	1	space	[["sb=true"]]		
+ce	1	space	[["output"],["sb=true"]]	1	
+ce	1	1st-level escape	[["output"],["insert+p1","1st-level escape"]]		
+ce	1	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	1	...	[["output",1],["insert","ellipsis"]]	1	
+ce	1	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	1	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	1	{[(	[["o="],["output"],["parenthesisLevel++"]]	2	
+ce	1	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	1	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	1	, 	[["output"],["comma"]]	0	
+ce	1	^_	[]		
+ce	1	^{(...)}	[["b="]]	b	
+ce	1	^($...$)	[["b="]]	b	
+ce	1	^a	[["b="]]	b	
+ce	1	^\x{}{}	[["b="]]	b	
+ce	1	^\x{}	[["b="]]	b	
+ce	1	^\x	[["b="]]	b	
+ce	1	'	[["b="]]	b	
+ce	1	_{(...)}	[["p="]]	p	
+ce	1	_($...$)	[["p="]]	p	
+ce	1	_9	[["p="]]	p	
+ce	1	_\x{}{}	[["p="]]	p	
+ce	1	_\x{}	[["p="]]	p	
+ce	1	_\x	[["p="]]	p	
+ce	1	=<>	[["output",2],["bond"]]	3	
+ce	1	#	[["output",2],["bond","#"]]	3	
+ce	1	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	1	{}	[["output",1]]	1	
+ce	1	{...}	[["o="]]	o	
+ce	1	$...$	[["o="]]	o	
+ce	1	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	1	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	1	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	1	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	1	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	1	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	1	\color{(...)}	[["output",2],["color0-output"]]		
+ce	1	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	1	\,	[["output",1],["copy"]]	1	
+ce	1	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	1	\x{}{}	[["o="],["output"]]	3	
+ce	1	\x{}	[["o="],["output"]]	3	
+ce	1	\x	[["o="],["output"]]	3	
+ce	1	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	1	\x{}	[["output"],["o="],["output"]]	3	
+ce	1	\x	[["output"],["o="],["output"]]	3	
+ce	1	others	[["output",1],["copy"]]	3	
+ce	1	else2	[["output"],["copy"]]	3	
+ce	2	empty	[["output"]]		
+ce	2	else	[["beginsWithBond=false"]]		revisit continue
+ce	2	arrowUpDown	[["sb=false"],["output"],["operator"]]	1	
+ce	2	uprightEntities	[["o="],["output"]]	1	
+ce	2	orbital	[["o="]]	o	
+ce	2	->	[["r="]]	r	
+ce	2	->	[["output"],["r="]]	r	
+ce	2	amount	[["a="]]	a	
+ce	2	pm-operator	[["sb=false"],["output"],["operator","\\pm"]]	0	
+ce	2	operator	[["sb=false"],["output"],["operator"]]	0	
+ce	2	-	[["output",1],["beginsWithBond=true"],["bond","-"]]	3	
+ce	2	letters	[["o="]]	o	
+ce	2	space	[["sb=true"]]		
+ce	2	space	[["output"],["sb=true"]]	1	
+ce	2	1st-level escape	[["output"],["insert+p1","1st-level escape"]]		
+ce	2	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	2	...	[["output",1],["insert","ellipsis"]]	1	
+ce	2	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	2	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	2	{[(	[["o="],["output"],["parenthesisLevel++"]]	2	
+ce	2	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	2	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	2	, 	[["output"],["comma"]]	0	
+ce	2	^_	[]		
+ce	2	^{(...)}	[["b="]]	b	
+ce	2	^($...$)	[["b="]]	b	
+ce	2	^a	[["b="]]	b	
+ce	2	^\x{}{}	[["b="]]	b	
+ce	2	^\x{}	[["b="]]	b	
+ce	2	^\x	[["b="]]	b	
+ce	2	'	[["b="]]	b	
+ce	2	_{(...)}	[["p="]]	p	
+ce	2	_($...$)	[["p="]]	p	
+ce	2	_9	[["p="]]	p	
+ce	2	_\x{}{}	[["p="]]	p	
+ce	2	_\x{}	[["p="]]	p	
+ce	2	_\x	[["p="]]	p	
+ce	2	=<>	[["output",2],["bond"]]	3	
+ce	2	#	[["output",2],["bond","#"]]	3	
+ce	2	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	2	{}	[["output",1]]	1	
+ce	2	{...}	[["o="]]	o	
+ce	2	$...$	[["o="]]	o	
+ce	2	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	2	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	2	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	2	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	2	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	2	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	2	\color{(...)}	[["output",2],["color0-output"]]		
+ce	2	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	2	\,	[["output",1],["copy"]]	1	
+ce	2	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	2	\x{}{}	[["o="],["output"]]	3	
+ce	2	\x{}	[["o="],["output"]]	3	
+ce	2	\x	[["o="],["output"]]	3	
+ce	2	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	2	\x{}	[["output"],["o="],["output"]]	3	
+ce	2	\x	[["output"],["o="],["output"]]	3	
+ce	2	others	[["output",1],["copy"]]	3	
+ce	2	else2	[["output"],["copy"]]	3	
+ce	r	empty	[["output"]]		
+ce	r	CMT	[["rdt="]]	rt	
+ce	r	->	[["output"],["r="]]	r	
+ce	r	space	[["output"]]	0	
+ce	r	space	[["output"],["sb=true"]]	1	
+ce	r	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	r	[(...)]	[["rd="]]	rd	
+ce	r	...	[["output",1],["insert","ellipsis"]]	1	
+ce	r	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	r	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	r	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	r	, 	[["output"],["comma"]]	0	
+ce	r	^_	[]		
+ce	r	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	r	{}	[["output",1]]	1	
+ce	r	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	r	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	r	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	r	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	r	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	r	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	r	\color{(...)}	[["output",2],["color0-output"]]		
+ce	r	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	r	\,	[["output",1],["copy"]]	1	
+ce	r	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	r	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	r	\x{}	[["output"],["o="],["output"]]	3	
+ce	r	\x	[["output"],["o="],["output"]]	3	
+ce	r	others	[["output",1],["copy"]]	3	
+ce	r	else2	[["output"]]	0	revisit
+ce	r	else2	[["output"],["copy"]]	3	
+ce	rd	empty	[["output"]]		
+ce	rd	CMT	[["rqt="]]	rdt	
+ce	rd	->	[["output"],["r="]]	r	
+ce	rd	space	[["output"]]	0	
+ce	rd	space	[["output"],["sb=true"]]	1	
+ce	rd	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	rd	[(...)]	[["rq="]]	rdq	
+ce	rd	...	[["output",1],["insert","ellipsis"]]	1	
+ce	rd	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	rd	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	rd	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	rd	, 	[["output"],["comma"]]	0	
+ce	rd	^_	[]		
+ce	rd	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	rd	{}	[["output",1]]	1	
+ce	rd	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	rd	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	rd	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	rd	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	rd	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	rd	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	rd	\color{(...)}	[["output",2],["color0-output"]]		
+ce	rd	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	rd	\,	[["output",1],["copy"]]	1	
+ce	rd	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	rd	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	rd	\x{}	[["output"],["o="],["output"]]	3	
+ce	rd	\x	[["output"],["o="],["output"]]	3	
+ce	rd	others	[["output",1],["copy"]]	3	
+ce	rd	else2	[["output"]]	0	revisit
+ce	rd	else2	[["output"],["copy"]]	3	
+ce	as	empty	[["output"]]		
+ce	as	arrowUpDown	[["sb=false"],["output"],["operator"]]	1	
+ce	as	->	[["output"],["r="]]	r	
+ce	as	->	[["output"],["r="]]	r	
+ce	as	pm-operator	[["sb=false"],["output"],["operator","\\pm"]]	0	
+ce	as	operator	[["sb=false"],["output"],["operator"]]	0	
+ce	as	-	[["output",2],["bond","-"]]	3	
+ce	as	letters	[["o="]]	o	
+ce	as	space	[["output"],["sb=true"]]	1	
+ce	as	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	as	...	[["output",1],["insert","ellipsis"]]	1	
+ce	as	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	as	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	as	{[(	[["o="],["output"],["parenthesisLevel++"]]	2	
+ce	as	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	as	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	as	, 	[["output"],["comma"]]	0	
+ce	as	^_	[]		
+ce	as	^{(...)}	[["b="]]	b	
+ce	as	^($...$)	[["b="]]	b	
+ce	as	^a	[["b="]]	b	
+ce	as	^\x{}{}	[["b="]]	b	
+ce	as	^\x{}	[["b="]]	b	
+ce	as	^\x	[["b="]]	b	
+ce	as	'	[["b="]]	b	
+ce	as	_{(...)}	[["p="]]	p	
+ce	as	_($...$)	[["p="]]	p	
+ce	as	_9	[["p="]]	p	
+ce	as	_\x{}{}	[["p="]]	p	
+ce	as	_\x{}	[["p="]]	p	
+ce	as	_\x	[["p="]]	p	
+ce	as	=<>	[["output",2],["bond"]]	3	
+ce	as	#	[["output",2],["bond","#"]]	3	
+ce	as	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	as	{}	[["output",1]]	1	
+ce	as	{...}	[["o="]]	o	
+ce	as	$...$	[["o="]]	o	
+ce	as	$...$	[["o="]]		
+ce	as	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	as	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	as	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	as	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	as	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	as	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	as	\color{(...)}	[["output",2],["color0-output"]]		
+ce	as	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	as	\,	[["output",1],["copy"]]	1	
+ce	as	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	as	\x{}{}	[["o="],["output"]]	3	
+ce	as	\x{}	[["o="],["output"]]	3	
+ce	as	\x	[["o="],["output"]]	3	
+ce	as	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	as	\x{}	[["output"],["o="],["output"]]	3	
+ce	as	\x	[["output"],["o="],["output"]]	3	
+ce	as	others	[["output",1],["copy"]]	3	
+ce	as	else2	[["output"],["sb=true"]]	1	revisit
+ce	as	else2	[["output"],["copy"]]	3	
+ce	3	empty	[["output"]]		
+ce	3	orbital	[["o="]]	o	
+ce	3	->	[["r="]]	r	
+ce	3	->	[["output"],["r="]]	r	
+ce	3	+	[["sb=false"],["output"],["operator"]]	0	
+ce	3	-9	[["output"],["insert","hyphen"]]	3	
+ce	3	-	[["bond","-"]]		
+ce	3	amount2	[["a="]]	a	
+ce	3	letters	[["o="]]	o	
+ce	3	space	[["output"],["sb=true"]]	1	
+ce	3	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	3	...	[["output",1],["insert","ellipsis"]]	1	
+ce	3	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	3	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	3	{[(	[["o="],["output"],["parenthesisLevel++"]]	2	
+ce	3	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	3	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	3	, 	[["output"],["comma"]]	0	
+ce	3	^_	[]		
+ce	3	^{(...)}	[["d= kv"]]	D	
+ce	3	^($...$)	[["d= kv"]]	D	
+ce	3	^a	[["d= kv"]]	d	
+ce	3	^\x{}{}	[["d= kv"]]	d	
+ce	3	^\x{}	[["d= kv"]]	d	
+ce	3	^\x	[["d= kv"]]	d	
+ce	3	'	[["d= kv"]]	d	
+ce	3	_{(...)}	[["q="]]	q	
+ce	3	_($...$)	[["q="]]	q	
+ce	3	_9	[["q="]]	q	
+ce	3	_\x{}{}	[["q="]]	q	
+ce	3	_\x{}	[["q="]]	q	
+ce	3	_\x	[["q="]]	q	
+ce	3	=<>	[["output",2],["bond"]]	3	
+ce	3	#	[["output",2],["bond","#"]]	3	
+ce	3	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	3	{}	[["output",1]]	1	
+ce	3	{...}	[["o="]]	o	
+ce	3	$...$	[["o="]]	o	
+ce	3	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	3	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	3	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	3	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	3	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	3	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	3	\color{(...)}	[["output",2],["color0-output"]]		
+ce	3	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	3	\,	[["output",1],["copy"]]	1	
+ce	3	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	3	\x{}{}	[["o="],["output"]]	3	
+ce	3	\x{}	[["o="],["output"]]	3	
+ce	3	\x	[["o="],["output"]]	3	
+ce	3	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	3	\x{}	[["output"],["o="],["output"]]	3	
+ce	3	\x	[["output"],["o="],["output"]]	3	
+ce	3	others	[["output",1],["copy"]]	3	
+ce	3	else2	[["output"],["copy"]]	3	
+ce	a	empty	[["output"]]		
+ce	a	->	[["output"],["r="]]	r	
+ce	a	->	[["output"],["r="]]	r	
+ce	a	pm-operator	[["sb=false"],["output"],["operator","\\pm"]]	0	
+ce	a	operator	[["sb=false"],["output"],["operator"]]	0	
+ce	a	-	[["output"],["insert","hyphen"]]	2	
+ce	a	letters	[["o="]]	o	
+ce	a	digits	[["o="]]	o	
+ce	a	space	[]	as	
+ce	a	space	[["output"],["sb=true"]]	1	
+ce	a	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	a	...	[["output",1],["insert","ellipsis"]]	1	
+ce	a	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	a	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	a	{[(	[["o="],["output"],["parenthesisLevel++"]]	2	
+ce	a	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	a	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	a	, 	[["output"],["comma"]]	0	
+ce	a	^_	[]		
+ce	a	=<>	[["output",2],["bond"]]	3	
+ce	a	#	[["output",2],["bond","#"]]	3	
+ce	a	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	a	{}	[["output",1]]	1	
+ce	a	{...}	[["o="]]	o	
+ce	a	$...$	[["a="]]		
+ce	a	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	a	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	a	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	a	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	a	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	a	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	a	\color{(...)}	[["output",2],["color0-output"]]		
+ce	a	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	a	\,	[["output",1],["copy"]]	1	
+ce	a	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	a	\x{}{}	[["o="],["output"]]	3	
+ce	a	\x{}	[["o="],["output"]]	3	
+ce	a	\x	[["o="],["output"]]	3	
+ce	a	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	a	\x{}	[["output"],["o="],["output"]]	3	
+ce	a	\x	[["output"],["o="],["output"]]	3	
+ce	a	others	[["output",1],["copy"]]	3	
+ce	a	else2	[["a to o"]]	o	revisit
+ce	a	else2	[["output"],["copy"]]	3	
+ce	o	empty	[["output"]]		
+ce	o	->	[["output"],["r="]]	r	
+ce	o	+	[["d= kv"]]	d	
+ce	o	-$	[["charge or bond"],["output"]]	qd	
+ce	o	-9	[["output"],["insert","hyphen"]]	3	
+ce	o	- orbital overlap	[["output"],["insert","hyphen"]]	2	
+ce	o	-	[["- after o/d",false]]	2	
+ce	o	letters	[["o="]]	o	
+ce	o	digits	[["q="]]	q	
+ce	o	space	[["output"],["sb=true"]]	1	
+ce	o	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	o	...	[["output"],["bond","..."]]	3	
+ce	o	...	[["output",1],["insert","ellipsis"]]	1	
+ce	o	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	o	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	o	{[(	[["o="],["output"],["parenthesisLevel++"]]	2	
+ce	o	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	o	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	o	, 	[["output"],["comma"]]	0	
+ce	o	^_	[]		
+ce	o	^{(...)}	[["d= kv"]]	D	
+ce	o	^($...$)	[["d= kv"]]	D	
+ce	o	^a	[["d= kv"]]	d	
+ce	o	^\x{}{}	[["d= kv"]]	d	
+ce	o	^\x{}	[["d= kv"]]	d	
+ce	o	^\x	[["d= kv"]]	d	
+ce	o	'	[["d= kv"]]	d	
+ce	o	_{(...)}	[["q="]]	q	
+ce	o	_($...$)	[["q="]]	q	
+ce	o	_9	[["q="]]	q	
+ce	o	_\x{}{}	[["q="]]	q	
+ce	o	_\x{}	[["q="]]	q	
+ce	o	_\x	[["q="]]	q	
+ce	o	=<>	[["output",2],["bond"]]	3	
+ce	o	#	[["output",2],["bond","#"]]	3	
+ce	o	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	o	{}	[["output",1]]	1	
+ce	o	{...}	[["output"],["o="]]	o	
+ce	o	$...$	[["o="]]	o	
+ce	o	$...$	[["o="]]		
+ce	o	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	o	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	o	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	o	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	o	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	o	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	o	\color{(...)}	[["output",2],["color0-output"]]		
+ce	o	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	o	\,	[["output",1],["copy"]]	1	
+ce	o	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	o	\x{}{}	[["o="],["output"]]	3	
+ce	o	\x{}	[["o="],["output"]]	3	
+ce	o	\x	[["o="],["output"]]	3	
+ce	o	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	o	\x{}	[["output"],["o="],["output"]]	3	
+ce	o	\x	[["output"],["o="],["output"]]	3	
+ce	o	others	[["output",1],["copy"]]	3	
+ce	o	else2	[["output"],["copy"]]	3	
+ce	d	empty	[["output"]]		
+ce	d	->	[["output"],["r="]]	r	
+ce	d	+	[["d="]]	d	
+ce	d	-$	[["d="]]	d	
+ce	d	- orbital overlap	[["output"],["insert","hyphen"]]	2	
+ce	d	-	[["- after o/d",true]]	2	
+ce	d	letters	[["o after d"]]	o	
+ce	d	digits	[["q="]]	dq	
+ce	d	space	[["output"],["sb=true"]]	1	
+ce	d	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	d	...	[["output"],["bond","..."]]	3	
+ce	d	...	[["output",1],["insert","ellipsis"]]	1	
+ce	d	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	d	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	d	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	d	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	d	, 	[["output"],["comma"]]	0	
+ce	d	^_	[]		
+ce	d	^{(...)}	[["output"],["d="]]	D	
+ce	d	^($...$)	[["output"],["d="]]	D	
+ce	d	^a	[["d="]]		
+ce	d	^\x{}{}	[["d="]]		
+ce	d	^\x{}	[["d="]]		
+ce	d	^\x	[["d="]]		
+ce	d	'	[["d="]]		
+ce	d	_{(state of aggregation)}$	[["output"],["q="]]	q	
+ce	d	_{(...)}	[["q="]]	dq	
+ce	d	_($...$)	[["q="]]	dq	
+ce	d	_9	[["q="]]	dq	
+ce	d	_\x{}{}	[["q="]]	dq	
+ce	d	_\x{}	[["q="]]	dq	
+ce	d	_\x	[["q="]]	dq	
+ce	d	=<>	[["output",2],["bond"]]	3	
+ce	d	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	d	{}	[["output",1]]	1	
+ce	d	{...}	[["output"],["o="]]	o	
+ce	d	$...$	[["output"],["o="]]	o	
+ce	d	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	d	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	d	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	d	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	d	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	d	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	d	\color{(...)}	[["output",2],["color0-output"]]		
+ce	d	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	d	\,	[["output",1],["copy"]]	1	
+ce	d	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	d	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	d	\x{}	[["output"],["o="],["output"]]	3	
+ce	d	\x	[["output"],["o="],["output"]]	3	
+ce	d	others	[["output",1],["copy"]]	3	
+ce	d	else2	[["output"],["copy"]]	3	
+ce	D	empty	[["output"]]		
+ce	D	->	[["output"],["r="]]	r	
+ce	D	+	[["d="]]	d	
+ce	D	-$	[["output"],["bond","-"]]	3	
+ce	D	-	[["output"],["bond","-"]]	3	
+ce	D	letters	[["o after d"]]	o	
+ce	D	digits	[["q="]]	dq	
+ce	D	space	[["output"],["sb=true"]]	1	
+ce	D	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	D	...	[["output"],["bond","..."]]	3	
+ce	D	...	[["output",1],["insert","ellipsis"]]	1	
+ce	D	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	D	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	D	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	D	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	D	, 	[["output"],["comma"]]	0	
+ce	D	^_	[]		
+ce	D	^{(...)}	[["output"],["d="]]	D	
+ce	D	^($...$)	[["output"],["d="]]	D	
+ce	D	^a	[["d="]]		
+ce	D	^\x{}{}	[["d="]]		
+ce	D	^\x{}	[["d="]]		
+ce	D	^\x	[["d="]]		
+ce	D	'	[["d="]]		
+ce	D	_{(state of aggregation)}$	[["output"],["q="]]	q	
+ce	D	_{(...)}	[["q="]]	dq	
+ce	D	_($...$)	[["q="]]	dq	
+ce	D	_9	[["q="]]	dq	
+ce	D	_\x{}{}	[["q="]]	dq	
+ce	D	_\x{}	[["q="]]	dq	
+ce	D	_\x	[["q="]]	dq	
+ce	D	=<>	[["output",2],["bond"]]	3	
+ce	D	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	D	{}	[["output",1]]	1	
+ce	D	{...}	[["output"],["o="]]	o	
+ce	D	$...$	[["output"],["o="]]	o	
+ce	D	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	D	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	D	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	D	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	D	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	D	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	D	\color{(...)}	[["output",2],["color0-output"]]		
+ce	D	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	D	\,	[["output",1],["copy"]]	1	
+ce	D	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	D	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	D	\x{}	[["output"],["o="],["output"]]	3	
+ce	D	\x	[["output"],["o="],["output"]]	3	
+ce	D	others	[["output",1],["copy"]]	3	
+ce	D	else2	[["output"],["copy"]]	3	
+ce	q	empty	[["output"]]		
+ce	q	->	[["output"],["r="]]	r	
+ce	q	+	[["d="]]	qd	
+ce	q	-$	[["charge or bond"],["output"]]	qd	
+ce	q	-$	[["d="]]	qd	
+ce	q	-	[["- after o/d",false]]	2	
+ce	q	letters	[["output"],["o="]]	o	
+ce	q	digits	[["output"],["o="]]	o	
+ce	q	space	[["output"],["sb=true"]]	1	
+ce	q	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	q	...	[["output",1],["insert","ellipsis"]]	1	
+ce	q	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	q	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	q	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	q	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	q	, 	[["output"],["comma"]]	0	
+ce	q	^_	[]		
+ce	q	^{(...)}	[["d="]]	qD	
+ce	q	^($...$)	[["d="]]	qD	
+ce	q	^a	[["d="]]	qd	
+ce	q	^\x{}{}	[["d="]]	qd	
+ce	q	^\x{}	[["d="]]	qd	
+ce	q	^\x	[["d="]]	qd	
+ce	q	'	[["d="]]	qd	
+ce	q	_{(state of aggregation)}$	[["output"],["q="]]	q	
+ce	q	_{(...)}	[["output"],["q="]]	q	
+ce	q	_($...$)	[["output"],["q="]]	q	
+ce	q	_9	[["output"],["q="]]	q	
+ce	q	_\x{}{}	[["output"],["q="]]	q	
+ce	q	_\x{}	[["output"],["q="]]	q	
+ce	q	_\x	[["output"],["q="]]	q	
+ce	q	=<>	[["output",2],["bond"]]	3	
+ce	q	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	q	{}	[["output",1]]	1	
+ce	q	{...}	[["output"],["o="]]	o	
+ce	q	$...$	[["output"],["o="]]	o	
+ce	q	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	q	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	q	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	q	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	q	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	q	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	q	\color{(...)}	[["output",2],["color0-output"]]		
+ce	q	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	q	\,	[["output",1],["copy"]]	1	
+ce	q	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	q	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	q	\x{}	[["output"],["o="],["output"]]	3	
+ce	q	\x	[["output"],["o="],["output"]]	3	
+ce	q	others	[["output",1],["copy"]]	3	
+ce	q	else2	[["output"],["copy"]]	3	
+ce	qd	empty	[["output"]]		
+ce	qd	->	[["output"],["r="]]	r	
+ce	qd	+	[["d="]]	qd	
+ce	qd	-$	[["d="]]	qd	
+ce	qd	-	[["- after o/d",true]]	2	
+ce	qd	letters	[["o after d"]]	o	
+ce	qd	space	[["output"],["sb=true"]]	1	
+ce	qd	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	qd	...	[["output"],["bond","..."]]	3	
+ce	qd	...	[["output",1],["insert","ellipsis"]]	1	
+ce	qd	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	qd	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	qd	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	qd	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	qd	, 	[["output"],["comma"]]	0	
+ce	qd	^_	[]		
+ce	qd	^{(...)}	[["output"],["d="]]	D	
+ce	qd	^($...$)	[["output"],["d="]]	D	
+ce	qd	^a	[["d="]]		
+ce	qd	^\x{}{}	[["d="]]		
+ce	qd	^\x{}	[["d="]]		
+ce	qd	^\x	[["d="]]		
+ce	qd	'	[["d="]]		
+ce	qd	_{(state of aggregation)}$	[["output"],["q="]]	q	
+ce	qd	_{(...)}	[["output"],["q="]]	q	
+ce	qd	_($...$)	[["output"],["q="]]	q	
+ce	qd	_9	[["output"],["q="]]	q	
+ce	qd	_\x{}{}	[["output"],["q="]]	q	
+ce	qd	_\x{}	[["output"],["q="]]	q	
+ce	qd	_\x	[["output"],["q="]]	q	
+ce	qd	=<>	[["output",2],["bond"]]	3	
+ce	qd	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	qd	{}	[["output",1]]	1	
+ce	qd	{...}	[["output"],["o="]]	o	
+ce	qd	$...$	[["output"],["o="]]	o	
+ce	qd	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	qd	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	qd	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	qd	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	qd	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	qd	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	qd	\color{(...)}	[["output",2],["color0-output"]]		
+ce	qd	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	qd	\,	[["output",1],["copy"]]	1	
+ce	qd	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	qd	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	qd	\x{}	[["output"],["o="],["output"]]	3	
+ce	qd	\x	[["output"],["o="],["output"]]	3	
+ce	qd	others	[["output",1],["copy"]]	3	
+ce	qd	else2	[["output"],["copy"]]	3	
+ce	qD	empty	[["output"]]		
+ce	qD	->	[["output"],["r="]]	r	
+ce	qD	+	[["d="]]	qd	
+ce	qD	-$	[["output"],["bond","-"]]	3	
+ce	qD	-	[["output"],["bond","-"]]	3	
+ce	qD	letters	[["o after d"]]	o	
+ce	qD	space	[["output"],["sb=true"]]	1	
+ce	qD	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	qD	...	[["output"],["bond","..."]]	3	
+ce	qD	...	[["output",1],["insert","ellipsis"]]	1	
+ce	qD	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	qD	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	qD	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	qD	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	qD	, 	[["output"],["comma"]]	0	
+ce	qD	^_	[]		
+ce	qD	^{(...)}	[["output"],["d="]]	D	
+ce	qD	^($...$)	[["output"],["d="]]	D	
+ce	qD	^a	[["d="]]		
+ce	qD	^\x{}{}	[["d="]]		
+ce	qD	^\x{}	[["d="]]		
+ce	qD	^\x	[["d="]]		
+ce	qD	'	[["d="]]		
+ce	qD	_{(state of aggregation)}$	[["output"],["q="]]	q	
+ce	qD	_{(...)}	[["output"],["q="]]	q	
+ce	qD	_($...$)	[["output"],["q="]]	q	
+ce	qD	_9	[["output"],["q="]]	q	
+ce	qD	_\x{}{}	[["output"],["q="]]	q	
+ce	qD	_\x{}	[["output"],["q="]]	q	
+ce	qD	_\x	[["output"],["q="]]	q	
+ce	qD	=<>	[["output",2],["bond"]]	3	
+ce	qD	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	qD	{}	[["output",1]]	1	
+ce	qD	{...}	[["output"],["o="]]	o	
+ce	qD	$...$	[["output"],["o="]]	o	
+ce	qD	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	qD	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	qD	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	qD	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	qD	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	qD	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	qD	\color{(...)}	[["output",2],["color0-output"]]		
+ce	qD	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	qD	\,	[["output",1],["copy"]]	1	
+ce	qD	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	qD	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	qD	\x{}	[["output"],["o="],["output"]]	3	
+ce	qD	\x	[["output"],["o="],["output"]]	3	
+ce	qD	others	[["output",1],["copy"]]	3	
+ce	qD	else2	[["output"],["copy"]]	3	
+ce	dq	empty	[["output"]]		
+ce	dq	->	[["output"],["r="]]	r	
+ce	dq	+	[["output"],["d="]]	d	
+ce	dq	-$	[["output"],["bond","-"]]	3	
+ce	dq	-	[["- after o/d",true]]	2	
+ce	dq	letters	[["output"],["o="]]	o	
+ce	dq	space	[["output"],["sb=true"]]	1	
+ce	dq	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	dq	...	[["output"],["bond","..."]]	3	
+ce	dq	...	[["output",1],["insert","ellipsis"]]	1	
+ce	dq	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	dq	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	dq	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	dq	)]}	[["output"],["o="],["parenthesisLevel--"]]	o	
+ce	dq	, 	[["output"],["comma"]]	0	
+ce	dq	^_	[]		
+ce	dq	^{(...)}	[["output"],["d="]]	D	
+ce	dq	^($...$)	[["output"],["d="]]	D	
+ce	dq	^a	[["output"],["d="]]	d	
+ce	dq	^\x{}{}	[["output"],["d="]]	d	
+ce	dq	^\x{}	[["output"],["d="]]	d	
+ce	dq	^\x	[["output"],["d="]]	d	
+ce	dq	'	[["output"],["d="]]	d	
+ce	dq	_{(state of aggregation)}$	[["output"],["q="]]	q	
+ce	dq	_{(...)}	[["output"],["q="]]	q	
+ce	dq	_($...$)	[["output"],["q="]]	q	
+ce	dq	_9	[["output"],["q="]]	q	
+ce	dq	_\x{}{}	[["output"],["q="]]	q	
+ce	dq	_\x{}	[["output"],["q="]]	q	
+ce	dq	_\x	[["output"],["q="]]	q	
+ce	dq	=<>	[["output",2],["bond"]]	3	
+ce	dq	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	dq	{}	[["output",1]]	1	
+ce	dq	{...}	[["output"],["o="]]	o	
+ce	dq	$...$	[["output"],["o="]]	o	
+ce	dq	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	dq	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	dq	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	dq	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	dq	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	dq	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	dq	\color{(...)}	[["output",2],["color0-output"]]		
+ce	dq	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	dq	\,	[["output",1],["copy"]]	1	
+ce	dq	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	dq	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	dq	\x{}	[["output"],["o="],["output"]]	3	
+ce	dq	\x	[["output"],["o="],["output"]]	3	
+ce	dq	others	[["output",1],["copy"]]	3	
+ce	dq	else2	[["output"],["copy"]]	3	
+ce	b	empty	[["output"]]		
+ce	b	->	[["output"],["r="]]	r	
+ce	b	-	[["b="]]		
+ce	b	letters	[["o="]]	o	
+ce	b	space A	[]		
+ce	b	space	[["output"],["sb=true"]]	1	
+ce	b	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	b	...	[["output",1],["insert","ellipsis"]]	1	
+ce	b	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	b	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	b	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	b	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	b	, 	[["output"],["comma"]]	0	
+ce	b	^_	[]		
+ce	b	_{(...)}	[["p="]]	bp	
+ce	b	_($...$)	[["p="]]	bp	
+ce	b	_9	[["p="]]	bp	
+ce	b	_\x{}{}	[["p="]]	bp	
+ce	b	_\x{}	[["p="]]	bp	
+ce	b	_\x	[["p="]]	bp	
+ce	b	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	b	{}	[["output",1]]	1	
+ce	b	{...}	[["o="]]	o	
+ce	b	$...$	[["o="]]	o	
+ce	b	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	b	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	b	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	b	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	b	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	b	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	b	\color{(...)}	[["output",2],["color0-output"]]		
+ce	b	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	b	\,	[["output",1],["copy"]]	1	
+ce	b	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	b	\x{}{}	[["o="],["output"]]	3	
+ce	b	\x{}	[["o="],["output"]]	3	
+ce	b	\x	[["o="],["output"]]	3	
+ce	b	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	b	\x{}	[["output"],["o="],["output"]]	3	
+ce	b	\x	[["output"],["o="],["output"]]	3	
+ce	b	others	[["output",1],["copy"]]	3	
+ce	b	else2	[["output"],["copy"]]	3	
+ce	p	empty	[["output"]]		
+ce	p	->	[["output"],["r="]]	r	
+ce	p	-	[["output"],["bond","-"]]	3	
+ce	p	letters	[["o="]]	o	
+ce	p	space A	[]		
+ce	p	space	[["output"],["sb=true"]]	1	
+ce	p	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	p	...	[["output",1],["insert","ellipsis"]]	1	
+ce	p	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	p	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	p	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	p	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	p	, 	[["output"],["comma"]]	0	
+ce	p	^_	[]		
+ce	p	^{(...)}	[["b="]]	bp	
+ce	p	^($...$)	[["b="]]	bp	
+ce	p	^a	[["b="]]	bp	
+ce	p	^\x{}{}	[["b="]]	bp	
+ce	p	^\x{}	[["b="]]	bp	
+ce	p	^\x	[["b="]]	bp	
+ce	p	'	[["b="]]	bp	
+ce	p	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	p	{}	[["output",1]]	1	
+ce	p	{...}	[["o="]]	o	
+ce	p	$...$	[["o="]]	o	
+ce	p	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	p	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	p	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	p	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	p	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	p	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	p	\color{(...)}	[["output",2],["color0-output"]]		
+ce	p	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	p	\,	[["output",1],["copy"]]	1	
+ce	p	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	p	\x{}{}	[["o="],["output"]]	3	
+ce	p	\x{}	[["o="],["output"]]	3	
+ce	p	\x	[["o="],["output"]]	3	
+ce	p	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	p	\x{}	[["output"],["o="],["output"]]	3	
+ce	p	\x	[["output"],["o="],["output"]]	3	
+ce	p	others	[["output",1],["copy"]]	3	
+ce	p	else2	[["output"],["copy"]]	3	
+ce	bp	empty	[["output"]]		
+ce	bp	->	[["output"],["r="]]	r	
+ce	bp	letters	[["o="]]	o	
+ce	bp	space A	[]		
+ce	bp	space	[["output"],["sb=true"]]	1	
+ce	bp	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	bp	...	[["output",1],["insert","ellipsis"]]	1	
+ce	bp	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	bp	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	bp	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	bp	)]}	[["o="],["parenthesisLevel--"]]	o	
+ce	bp	, 	[["output"],["comma"]]	0	
+ce	bp	^_	[]		
+ce	bp	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	bp	{}	[["output",1]]	1	
+ce	bp	{...}	[["o="]]	o	
+ce	bp	$...$	[["o="]]	o	
+ce	bp	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	bp	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	bp	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	bp	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	bp	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	bp	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	bp	\color{(...)}	[["output",2],["color0-output"]]		
+ce	bp	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	bp	\,	[["output",1],["copy"]]	1	
+ce	bp	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	bp	\x{}{}	[["o="],["output"]]	3	
+ce	bp	\x{}	[["o="],["output"]]	3	
+ce	bp	\x	[["o="],["output"]]	3	
+ce	bp	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	bp	\x{}	[["output"],["o="],["output"]]	3	
+ce	bp	\x	[["output"],["o="],["output"]]	3	
+ce	bp	others	[["output",1],["copy"]]	3	
+ce	bp	else2	[["output"],["copy"]]	3	
+ce	rt	empty	[["output"]]		
+ce	rt	->	[["output"],["r="]]	r	
+ce	rt	space	[["output"]]	0	
+ce	rt	space	[["output"],["sb=true"]]	1	
+ce	rt	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	rt	[(...)]	[["rd="]]	rd	
+ce	rt	...	[["output",1],["insert","ellipsis"]]	1	
+ce	rt	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	rt	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	rt	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	rt	, 	[["output"],["comma"]]	0	
+ce	rt	^_	[]		
+ce	rt	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	rt	{}	[["output",1]]	1	
+ce	rt	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	rt	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	rt	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	rt	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	rt	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	rt	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	rt	\color{(...)}	[["output",2],["color0-output"]]		
+ce	rt	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	rt	\,	[["output",1],["copy"]]	1	
+ce	rt	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	rt	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	rt	\x{}	[["output"],["o="],["output"]]	3	
+ce	rt	\x	[["output"],["o="],["output"]]	3	
+ce	rt	others	[["output",1],["copy"]]	3	
+ce	rt	else2	[["output"]]	0	revisit
+ce	rt	else2	[["output"],["copy"]]	3	
+ce	rdt	empty	[["output"]]		
+ce	rdt	->	[["output"],["r="]]	r	
+ce	rdt	space	[["output"]]	0	
+ce	rdt	space	[["output"],["sb=true"]]	1	
+ce	rdt	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	rdt	[(...)]	[["rq="]]	rdq	
+ce	rdt	...	[["output",1],["insert","ellipsis"]]	1	
+ce	rdt	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	rdt	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	rdt	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	rdt	, 	[["output"],["comma"]]	0	
+ce	rdt	^_	[]		
+ce	rdt	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	rdt	{}	[["output",1]]	1	
+ce	rdt	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	rdt	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	rdt	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	rdt	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	rdt	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	rdt	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	rdt	\color{(...)}	[["output",2],["color0-output"]]		
+ce	rdt	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	rdt	\,	[["output",1],["copy"]]	1	
+ce	rdt	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	rdt	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	rdt	\x{}	[["output"],["o="],["output"]]	3	
+ce	rdt	\x	[["output"],["o="],["output"]]	3	
+ce	rdt	others	[["output",1],["copy"]]	3	
+ce	rdt	else2	[["output"]]	0	revisit
+ce	rdt	else2	[["output"],["copy"]]	3	
+ce	rdq	empty	[["output"]]		
+ce	rdq	->	[["output"],["r="]]	r	
+ce	rdq	space	[["output"]]	0	
+ce	rdq	space	[["output"],["sb=true"]]	1	
+ce	rdq	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	rdq	...	[["output",1],["insert","ellipsis"]]	1	
+ce	rdq	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	rdq	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	rdq	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	rdq	, 	[["output"],["comma"]]	0	
+ce	rdq	^_	[]		
+ce	rdq	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	rdq	{}	[["output",1]]	1	
+ce	rdq	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	rdq	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	rdq	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	rdq	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	rdq	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	rdq	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	rdq	\color{(...)}	[["output",2],["color0-output"]]		
+ce	rdq	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	rdq	\,	[["output",1],["copy"]]	1	
+ce	rdq	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	rdq	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	rdq	\x{}	[["output"],["o="],["output"]]	3	
+ce	rdq	\x	[["output"],["o="],["output"]]	3	
+ce	rdq	others	[["output",1],["copy"]]	3	
+ce	rdq	else2	[["output"]]	0	revisit
+ce	rdq	else2	[["output"],["copy"]]	3	
+ce	c0	empty	[["output"]]		
+ce	c0	->	[["output"],["r="]]	r	
+ce	c0	space	[["output"],["sb=true"]]	1	
+ce	c0	1st-level escape	[["output"],["insert+p1","1st-level escape"]]	0	
+ce	c0	...	[["output",1],["insert","ellipsis"]]	1	
+ce	c0	. __* 	[["output"],["insert","addition compound"]]	1	
+ce	c0	state of aggregation $	[["output"],["state of aggregation"]]	1	
+ce	c0	{[(	[["output"],["o="],["output"],["parenthesisLevel++"]]	2	
+ce	c0	, 	[["output"],["comma"]]	0	
+ce	c0	^_	[]		
+ce	c0	{}^	[["output",1],["insert","tinySkip"]]	1	
+ce	c0	{}	[["output",1]]	1	
+ce	c0	\bond{(...)}	[["output",2],["bond"]]	3	
+ce	c0	\frac{(...)}	[["output",1],["frac-output"]]	3	
+ce	c0	\overset{(...)}	[["output",2],["overset-output"]]	3	
+ce	c0	\underset{(...)}	[["output",2],["underset-output"]]	3	
+ce	c0	\underbrace{(...)}	[["output",2],["underbrace-output"]]	3	
+ce	c0	\color{(...)}{(...)}	[["output",2],["color-output"]]	3	
+ce	c0	\color{(...)}	[["output",2],["color0-output"]]		
+ce	c0	\ce{(...)}	[["output",2],["ce"]]	3	
+ce	c0	\,	[["output",1],["copy"]]	1	
+ce	c0	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]	3	
+ce	c0	\x{}{}	[["o="],["output"]]	3	
+ce	c0	\x{}	[["o="],["output"]]	3	
+ce	c0	\x	[["o="],["output"]]	3	
+ce	c0	\x{}{}	[["output"],["o="],["output"]]	3	
+ce	c0	\x{}	[["output"],["o="],["output"]]	3	
+ce	c0	\x	[["output"],["o="],["output"]]	3	
+ce	c0	others	[["output",1],["copy"]]	3	
+ce	c0	else2	[["output"],["copy"]]	3	
+a	*	empty	[]		
+a	*	${(...)}$__$(...)$	[["tex-math tight"]]	1	
+a	*	,	[["insert","commaDecimal"]]		
+a	*	else2	[["copy"]]		
+a	0	empty	[]		
+a	0	1/2$	[["1/2"]]		
+a	0	else	[]	1	revisit
+a	0	${(...)}$__$(...)$	[["tex-math tight"]]	1	
+a	0	,	[["insert","commaDecimal"]]		
+a	0	else2	[["copy"]]		
+o	*	empty	[]		
+o	*	letters	[["rm"]]		
+o	*	\ca	[["insert","circa"]]		
+o	*	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+o	*	\x{}{}	[["copy"]]		
+o	*	\x{}	[["copy"]]		
+o	*	\x	[["copy"]]		
+o	*	${(...)}$__$(...)$	[["tex-math"]]		
+o	*	{(...)}	[["write","{"],["text"],["write","}"]]		
+o	*	else2	[["copy"]]		
+o	0	empty	[]		
+o	0	1/2$	[["1/2"]]		
+o	0	else	[]	1	revisit
+o	0	letters	[["rm"]]		
+o	0	\ca	[["insert","circa"]]		
+o	0	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+o	0	\x{}{}	[["copy"]]		
+o	0	\x{}	[["copy"]]		
+o	0	\x	[["copy"]]		
+o	0	${(...)}$__$(...)$	[["tex-math"]]		
+o	0	{(...)}	[["write","{"],["text"],["write","}"]]		
+o	0	else2	[["copy"]]		
+text	*	empty	[["output"]]		
+text	*	{...}	[["text="]]		
+text	*	${(...)}$__$(...)$	[["tex-math"]]		
+text	*	\greek	[["output"],["rm"]]		
+text	*	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]		
+text	*	\,	[["output"],["copy"]]		
+text	*	\x{}{}	[["output"],["copy"]]		
+text	*	\x{}	[["output"],["copy"]]		
+text	*	\x	[["output"],["copy"]]		
+text	*	else	[["text="]]		
+pq	*	empty	[]		
+pq	*	state of aggregation $	[["state of aggregation"]]		
+pq	*	${(...)}$__$(...)$	[["tex-math"]]		
+pq	*	{(...)}	[["text"]]		
+pq	*	letters	[["rm"]]		
+pq	*	-9.,9	[["9,9"]]		
+pq	*	,	[["insert+p1","comma enumeration S"]]		
+pq	*	\color{(...)}{(...)}	[["color-output"]]		
+pq	*	\color{(...)}	[["color0-output"]]		
+pq	*	\ce{(...)}	[["ce"]]		
+pq	*	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+pq	*	\,	[["copy"]]		
+pq	*	\x{}{}	[["copy"]]		
+pq	*	\x{}	[["copy"]]		
+pq	*	\x	[["copy"]]		
+pq	*	else2	[["copy"]]		
+pq	0	empty	[]		
+pq	0	state of aggregation $	[["state of aggregation"]]		
+pq	0	i$	[]	!f	revisit
+pq	0	(KV letters),	[["rm"]]	0	
+pq	0	formula$	[]	f	revisit
+pq	0	1/2$	[["1/2"]]		
+pq	0	else	[]	!f	revisit
+pq	0	${(...)}$__$(...)$	[["tex-math"]]		
+pq	0	{(...)}	[["text"]]		
+pq	0	letters	[["rm"]]		
+pq	0	-9.,9	[["9,9"]]		
+pq	0	,	[["insert+p1","comma enumeration S"]]		
+pq	0	\color{(...)}{(...)}	[["color-output"]]		
+pq	0	\color{(...)}	[["color0-output"]]		
+pq	0	\ce{(...)}	[["ce"]]		
+pq	0	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+pq	0	\,	[["copy"]]		
+pq	0	\x{}{}	[["copy"]]		
+pq	0	\x{}	[["copy"]]		
+pq	0	\x	[["copy"]]		
+pq	0	else2	[["copy"]]		
+pq	f	empty	[]		
+pq	f	state of aggregation $	[["state of aggregation"]]		
+pq	f	${(...)}$__$(...)$	[["tex-math"]]		
+pq	f	{(...)}	[["text"]]		
+pq	f	a-z	[["tex-math"]]		
+pq	f	letters	[["rm"]]		
+pq	f	-9.,9	[["9,9"]]		
+pq	f	,	[["insert+p1","comma enumeration S"]]		
+pq	f	\color{(...)}{(...)}	[["color-output"]]		
+pq	f	\color{(...)}	[["color0-output"]]		
+pq	f	\ce{(...)}	[["ce"]]		
+pq	f	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+pq	f	\,	[["copy"]]		
+pq	f	\x{}{}	[["copy"]]		
+pq	f	\x{}	[["copy"]]		
+pq	f	\x	[["copy"]]		
+pq	f	else2	[["copy"]]		
+bd	*	empty	[]		
+bd	*	-9.,9 no missing 0	[["9,9"]]		
+bd	*	.	[["insert","electron dot"]]		
+bd	*	x	[["insert","KV x"]]		
+bd	*	letters	[["rm"]]		
+bd	*	'	[["insert","prime"]]		
+bd	*	${(...)}$__$(...)$	[["tex-math"]]		
+bd	*	{(...)}	[["text"]]		
+bd	*	\color{(...)}{(...)}	[["color-output"]]		
+bd	*	\color{(...)}	[["color0-output"]]		
+bd	*	\ce{(...)}	[["ce"]]		
+bd	*	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+bd	*	\,	[["copy"]]		
+bd	*	\x{}{}	[["copy"]]		
+bd	*	\x{}	[["copy"]]		
+bd	*	\x	[["copy"]]		
+bd	*	else2	[["copy"]]		
+bd	0	empty	[]		
+bd	0	x$	[]	!f	revisit
+bd	0	formula$	[]	f	revisit
+bd	0	else	[]	!f	revisit
+bd	0	-9.,9 no missing 0	[["9,9"]]		
+bd	0	.	[["insert","electron dot"]]		
+bd	0	x	[["insert","KV x"]]		
+bd	0	letters	[["rm"]]		
+bd	0	'	[["insert","prime"]]		
+bd	0	${(...)}$__$(...)$	[["tex-math"]]		
+bd	0	{(...)}	[["text"]]		
+bd	0	\color{(...)}{(...)}	[["color-output"]]		
+bd	0	\color{(...)}	[["color0-output"]]		
+bd	0	\ce{(...)}	[["ce"]]		
+bd	0	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+bd	0	\,	[["copy"]]		
+bd	0	\x{}{}	[["copy"]]		
+bd	0	\x{}	[["copy"]]		
+bd	0	\x	[["copy"]]		
+bd	0	else2	[["copy"]]		
+bd	f	empty	[]		
+bd	f	-9.,9 no missing 0	[["9,9"]]		
+bd	f	.	[["insert","electron dot"]]		
+bd	f	a-z	[["tex-math"]]		
+bd	f	x	[["insert","KV x"]]		
+bd	f	letters	[["rm"]]		
+bd	f	'	[["insert","prime"]]		
+bd	f	${(...)}$__$(...)$	[["tex-math"]]		
+bd	f	{(...)}	[["text"]]		
+bd	f	\color{(...)}{(...)}	[["color-output"]]		
+bd	f	\color{(...)}	[["color0-output"]]		
+bd	f	\ce{(...)}	[["ce"]]		
+bd	f	\pu{(...)}	[["write","{"],["pu"],["write","}"]]		
+bd	f	\,	[["copy"]]		
+bd	f	\x{}{}	[["copy"]]		
+bd	f	\x{}	[["copy"]]		
+bd	f	\x	[["copy"]]		
+bd	f	else2	[["copy"]]		
+oxidation	*	empty	[["roman-numeral"]]		
+oxidation	*	pm-operator	[["o=+p1","\\pm"]]		
+oxidation	*	else	[["o="]]		
+tex-math	*	empty	[["output"]]		
+tex-math	*	\ce{(...)}	[["output"],["ce"]]		
+tex-math	*	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]		
+tex-math	*	{...}	[["o="]]		
+tex-math	*	\,	[["o="]]		
+tex-math	*	\x{}{}	[["o="]]		
+tex-math	*	\x{}	[["o="]]		
+tex-math	*	\x	[["o="]]		
+tex-math	*	else	[["o="]]		
+tex-math tight	*	empty	[["output"]]		
+tex-math tight	*	\ce{(...)}	[["output"],["ce"]]		
+tex-math tight	*	\pu{(...)}	[["output"],["write","{"],["pu"],["write","}"]]		
+tex-math tight	*	{...}	[["o="]]		
+tex-math tight	*	\,	[["o="]]		
+tex-math tight	*	\x{}{}	[["o="]]		
+tex-math tight	*	\x{}	[["o="]]		
+tex-math tight	*	\x	[["o="]]		
+tex-math tight	*	-	[["tight operator"]]		
+tex-math tight	*	+	[["tight operator"]]		
+tex-math tight	*	else	[["o="]]		
+9,9	*	empty	[]		
+9,9	*	,	[["comma"]]		
+9,9	*	else	[["copy"]]		
+pu	*	empty	[["output"]]		
+pu	*	space$	[["output"],["space"]]		
+pu	0	empty	[["output"]]		
+pu	0	space$	[["output"],["space"]]		
+pu	0	{[(	[["copy"]]		
+pu	0	)]}	[["copy"]]		
+pu	0	(-)(9)^(-9)	[["number^"]]	a	
+pu	0	(-)(9.,9)(e)(99)	[["enumber"]]	a	
+pu	0	space	[]		
+pu	0	pm-operator	[["operator","\\pm"]]	0	
+pu	0	operator	[["copy"]]	0	
+pu	0	{...}	[["d="]]	d	
+pu	0	else	[["d="]]	d	
+pu	a	empty	[["output"]]		
+pu	a	space$	[["output"],["space"]]		
+pu	a	{[(	[["copy"]]		
+pu	a	)]}	[["copy"]]		
+pu	a	space	[]		
+pu	a	pm-operator	[["operator","\\pm"]]	0	
+pu	a	operator	[["copy"]]	0	
+pu	a	{...}	[["space"],["d="]]	d	
+pu	a	else	[["space"],["d="]]	d	
+pu	d	empty	[["output"]]		
+pu	d	space$	[["output"],["space"]]		
+pu	d	//	[["o="]]	/	
+pu	d	/	[["o="]]	/	
+pu	d	{...}	[["d="]]	d	
+pu	d	else	[["d="]]	d	
+pu	/	empty	[["output"]]		
+pu	/	space$	[["output"],["space"]]		
+pu	/	{...}	[["q="]]	q	
+pu	/	else	[["q="]]	q	
+pu	q	empty	[["output"]]		
+pu	q	space$	[["output"],["space"]]		
+pu	q	{...}	[["q="]]	q	
+pu	q	else	[["q="]]	q	
+pu-2	*	empty	[["output"]]		
+pu-2	*	*	[["output"],["cdot"]]	0	
+pu-2	*	\x	[["rm="]]		
+pu-2	*	space	[["output"],["space"]]	0	
+pu-2	*	{...}	[["rm="]]	1	
+pu-2	*	else	[["rm="]]	1	
+pu-2	1	empty	[["output"]]		
+pu-2	1	*	[["output"],["cdot"]]	0	
+pu-2	1	\x	[["rm="]]		
+pu-2	1	space	[["output"],["space"]]	0	
+pu-2	1	^{(...)}	[["^(-1)"]]		
+pu-2	1	^(-1)	[["^(-1)"]]		
+pu-2	1	-9.,9	[["^(-1)"]]	0	
+pu-2	1	{...}	[["rm="]]	1	
+pu-2	1	else	[["rm="]]	1	
+pu-2	0	empty	[["output"]]		
+pu-2	0	*	[["output"],["cdot"]]	0	
+pu-2	0	\x	[["rm="]]		
+pu-2	0	space	[["output"],["space"]]	0	
+pu-2	0	-9.,9	[["rm="]]	0	
+pu-2	0	{...}	[["rm="]]	1	
+pu-2	0	else	[["rm="]]	1	
+pu-9,9	0	empty	[["output-0"]]		
+pu-9,9	0	,	[["output-0"],["comma"]]	o	
+pu-9,9	0	.	[["output-0"],["copy"]]	o	
+pu-9,9	0	else	[["text="]]		
+pu-9,9	o	empty	[["output-o"]]		
+pu-9,9	o	else	[["text="]]		
+pu-9,9	*	else	[["text="]]		

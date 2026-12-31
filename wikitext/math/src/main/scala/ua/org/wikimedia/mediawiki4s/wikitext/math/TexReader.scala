@@ -9,6 +9,7 @@ import scala.util.boundary.Label
 
 import FormulaError.{Other, OverLimit, Syntax, UnknownFunction}
 import Tex.*
+import chem.{ChemFailure, Chemistry, Machine}
 
 /** What a formula may have.
   *
@@ -42,7 +43,7 @@ private[math] object TexReader:
       takesOld: Boolean
   ): Option[Either[FormulaError, Group]] =
     boundary[Option[Either[FormulaError, Group]]]:
-      Some(Reading(tex, rules.limits, takesOld).whole.toRight(Syntax))
+      Some(Reading(tex, Budget(rules.limits), takesOld).whole.toRight(Syntax))
 
   /** `TexVC::postProcess`. */
   private def allowed(tree: Group, rules: TexRules): Either[FormulaError, Group] =
@@ -51,19 +52,21 @@ private[math] object TexReader:
     if !rules.hasChemistry && has(Command.Group.MhchemRequired) then
       Left(Other("mhchem package required."))
     else if has(Command.Group.IntentRequired) then Left(Other("virtual intent package required."))
-    else if has(Command.Group.Mhchem) then Left(FormulaError.Chemistry)
     else Right(tree)
 
   private type Stop = Label[Option[Either[FormulaError, Group]]]
 
   private final case class Read[+A](value: A, end: Int)
 
-  private final class Reading(tex: String, limits: FormulaLimits, takesOld: Boolean)(using Stop):
+  /** @param start
+    *   how deep in other parts the text stands: that of chemistry is read by itself
+    */
+  private final class Reading(tex: String, budget: Budget, takesOld: Boolean, start: Int = 0)(using
+      Stop
+  ):
 
     /** What `lit` gave at a position. Rules that begin alike read the same part again. */
     private val litAt = mutable.LongMap.empty[Option[Read[Tex]]]
-
-    private val steps = Iterator.from(1)
 
     private def fail(error: FormulaError): Nothing = boundary.break(Some(Left(error)))
 
@@ -71,11 +74,11 @@ private[math] object TexReader:
 
     /** `start`, `tex_expr` */
     def whole: Option[Group] =
-      val first = expr(blanks(0), 0, takesClose = true)
+      val first = expr(blanks(0), start, takesClose = true)
       if first.end == tex.length then Some(sideBySide(first.value))
       else
         for
-          infix <- infixAfter(first, 0)
+          infix <- infixAfter(first, start)
           if infix.end == tex.length
         yield group(infix.value)
 
@@ -139,7 +142,7 @@ private[math] object TexReader:
       next(at, Vector.empty)
 
     private def deeper(depth: Int): Unit =
-      if depth >= limits.depth then fail(OverLimit("depth"))
+      if depth >= budget.limits.depth then fail(OverLimit("depth"))
 
     /** `lit_aq` and `litsq_aq`: a part with its scripts, of which there is at most one of each. */
     private def scripted(at: Int, depth: Int, takesClose: Boolean): Option[Read[Tex]] =
@@ -167,7 +170,7 @@ private[math] object TexReader:
     // `lit`
 
     private def lit(at: Int, depth: Int): Option[Read[Tex]] =
-      if steps.next() > limits.steps then fail(OverLimit("steps"))
+      if !budget.takes(1) then fail(OverLimit("steps"))
       litAt.getOrElse(
         at, {
           deeper(depth)
@@ -255,7 +258,7 @@ private[math] object TexReader:
           text(Field.OldFunction).flatMap: other =>
             if takesOld then call(1, CallForm.Plain, other) else failOld()
         .orElse(ifIs(In.OneLoose)(call(1, CallForm.Loose)))
-        .orElse(ifIs(In.Mhchem)(chemistry(name, after)))
+        .orElse(ifIs(In.Mhchem)(chemistry(name, after, depth)))
         .orElse(ifIs(In.Two)(call(Pair, CallForm.Plain)))
         .orElse(ifIs(In.Four)(call(FourArguments, CallForm.Plain)))
         .orElse(ifIs(In.TwoLoose)(call(Pair, CallForm.Loose)))
@@ -276,7 +279,7 @@ private[math] object TexReader:
 
     /** The one part that an alias of the table stands for. */
     private def ofAlias(alias: String): Tex =
-      Reading(alias, limits, takesOld).whole
+      Reading(alias, budget, takesOld).whole
         .flatMap(_.parts.headOption)
         .getOrElse(fail(Syntax))
 
@@ -350,23 +353,54 @@ private[math] object TexReader:
       if at < tex.length && isInBox(tex.charAt(at)) then boxEnd(at + 1) else at
 
     /** `RAW_GROUP`, `RAW_TOKEN`: the text of `\ce` as it is written. */
-    private def chemistry(name: String, at: Int): Option[Read[Tex]] =
+    private def rawArgument(at: Int): Option[Read[String]] =
       @tailrec def close(at: Int, open: Int): Option[Int] =
         charAt(at) match
           case Some('\\') => if at + 1 < tex.length then close(at + Pair, open) else None
           case Some('{')  => close(at + 1, open + 1)
-          case Some('}') if open == 1 => Some(at)
+          case Some('}') if open == 0 => Some(at)
           case Some('}')              => close(at + 1, open - 1)
           case Some(_)                => close(at + 1, open)
           case None                   => None
-      val end = charAt(at) match
-        case Some('{')  => close(at, 0).map(_ + 1)
-        case Some('\\') => nameAt(at).map(_.end)
-        case Some(char) => Option.when(char != '}')(at + 1)
-        case None       => None
-      end.map: end =>
-        val argument = Literal(tex.substring(at, end))
-        Read(Call(name, Vector(argument), CallForm.Plain), blanks(end))
+      charAt(at).flatMap:
+        case '{'  => close(at + 1, 0).map(end => Read(tex.substring(at + 1, end), blanks(end + 1)))
+        case '\\' => nameAt(at).map(read => Read(read.value, blanks(read.end)))
+        case '}'  => None
+        case _    =>
+          val end = tex.offsetByCodePoints(at, 1)
+          Some(Read(tex.substring(at, end), blanks(end)))
+
+    /** `mhchem` of the grammar: the argument as the TeX that it is translated into, or, when that
+      * cannot be read, as TeX itself.
+      */
+    private def chemistry(name: String, at: Int, depth: Int): Option[Read[Tex]] =
+      rawArgument(at).map: argument =>
+        val machine = if name == Unit then Machine.Unit else Machine.Compound
+        val translated =
+          Chemistry.tex(argument.value, machine, budget, depth) match
+            case Right(tex)                         => inner(tex, depth)
+            case Left(ChemFailure.Unreadable)       => None
+            case Left(ChemFailure.Broken)           => fail(FormulaError.Chemistry)
+            case Left(ChemFailure.OverLimit(limit)) => fail(OverLimit(limit))
+        val call = translated.flatMap(_.toOption) match
+          case Some(tree) => Call(name, Vector(tree), CallForm.Translated)
+          case None       =>
+            inner(argument.value, depth) match
+              case Some(Right(tree)) =>
+                Call(name, Vector(tree.copy(isCurly = true)), CallForm.Plain)
+              case Some(Left(error)) => fail(error)
+              case None              => failOld()
+        Read(call, argument.end)
+
+    /** `text` read as a formula within this one; a limit that it passes is that of the whole. */
+    private def inner(text: String, depth: Int): Option[Either[FormulaError, Group]] =
+      if text.length > budget.limits.length then fail(OverLimit("length"))
+      val read = boundary[Option[Either[FormulaError, Group]]]:
+        Some(Reading(text, budget, takesOld, depth).whole.toRight(Syntax))
+      read match
+        case Some(Left(error @ OverLimit(_)))   => fail(error)
+        case Some(Left(FormulaError.Chemistry)) => fail(FormulaError.Chemistry)
+        case other                              => other
 
     // Colours
 
@@ -558,6 +592,7 @@ private[math] object TexReader:
   private val End = "\\end"
   private val Mbox = "\\mbox"
   private val OperatorName = "\\operatorname"
+  private val Unit = "\\pu"
   private val NextRow = "\\\\"
   private val FourArguments = 4
 
