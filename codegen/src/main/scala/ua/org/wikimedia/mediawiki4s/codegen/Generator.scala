@@ -65,7 +65,11 @@ object Generator:
       set.modules
         .filter(ApiModel.isGenerated)
         .sortBy(_.path)
-        .map(m => ApiModel.module(m, open, ids, titles, set.help.get(m.path)))
+        .map(m =>
+          ApiModel
+            .module(m, open, ids, titles, set.help.get(m.path))
+            .copy(groups = set.groups.flatMap(_.modules.find(_.path == m.path)))
+        )
     if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty, None)
     else
       val classes = classNames(models, names)
