@@ -3,12 +3,18 @@
 
 | Set | Snapshot of | MediaWiki | Modules reachable | With generated parameters | Typed responses |
 |---|---|---|---|---|---|
+| assessments | en.wikipedia.org | 1.48.0-wmf.9 | 3 | 3 | 0 |
 | core | stock-container | 1.47.1 | 123 | 115 | 39 |
 | wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 3 |
 | wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 28 | 28 | 7 |
 | wikisource | en.wikisource.org | 1.48.0-wmf.9 | 5 | 4 | 3 |
 
 Reachable: every module of the set can be called through `wiki.request`. With generated parameters: the module has a `{Module}Params` class. Typed: a binding decodes the response into a fixed or selected model.
+
+## assessments
+
+| Module | Tier | Binding |
+|---|---|---|
 
 ## core
 
