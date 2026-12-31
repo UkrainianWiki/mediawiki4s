@@ -1,6 +1,6 @@
 # One interface for the renderer's extensions: a short design
 
-Waits for the owner's approval. Changed on 2026-12-31 after a review by another session.
+Waits for the owner's approval. Changed on 2026-12-31 after two reviews by another session.
 
 ## Why
 
@@ -21,7 +21,7 @@ The owner asked on 2026-12-31 whether extensions should be modules of their own 
 
 - In `wikitext-html` a new tag is one class and one line in a list. `PageTags`, `FirstSteps` and `PageRun` do not change. In `wikitext-expand` it still names its messages in two lists (`ExpansionSite.MessageKeys`, `Run.OfTags`), and maybe a new problem or a question to `PageSource`.
 - What an extension must decide has no silent default that may be wrong.
-- The HTML, the problems and the order of the questions to `PageSource` stay as they are, byte for byte.
+- The HTML and the problems stay as they are, byte for byte, and so do the questions to `PageSource` and their order. Only the order of the timelines within their one question may differ: today a footnote of a named group changes it, and the answer is a `Map`.
 
 Not goals: extensions written by the library's users (the interface stays private, and can be opened later without breaking anything); new tags; a change of what `PageRules` or `HtmlRenderer` take; parser functions, which have their own table in `wikitext-expand`; a small `PageTags`: about 100 of its 521 lines move, and most of what stays is footnotes, which could get a class of their own in a step apart.
 
@@ -69,9 +69,10 @@ trait OwnMade:
 - **State is undone by the page, not by the extension.** `PageOfTags` hands out a cell for what an extension remembers, such as the counters of maps or the timelines to ask for, and sets it back itself when a call is given up. So it cannot be forgotten.
 - **Nothing is cast.** An extension keeps what it has made in its own cell, so `ask` finds its own things there, and the print is given where the tag is read.
 - **Where things come from.** `Extensions.of(site, rules, source)` makes the list once for a renderer: timelines need `PageSource` and the places of files, maps their rules. `PageOfTags` has what belongs to one page: its title, revision and language, beside what today's methods of `PageTags` share: `TagPage`, the titles, the filter of attributes, a text of the tag expanded (`made`, `inPlace`) and a message read apart from the page.
+- **`PageOfTags` expands, asks for messages, tells problems and counts only while the page is expanded.** Afterwards limits and problems would no longer be counted at the right call, so it then refuses with an error of its own. What `ask`, `files` and `html` need of it is read beforehand, as an image map reads its message for a missing picture today. The plain facts (site, rules, source, title, revision, language) stay usable.
 - `StepsOfPage` is what `FirstSteps` gives now: the HTML of a text made before, pictures, links and the address of a file.
-- **What is known only when the page is whole** is a service of the renderer, not a hook: an extension puts a place into its HTML and says what fills it. Formulas and the ids of maps need it. The ids go in before the formulas, as today; whether one class can do both is seen in step 3, by the same bytes.
-- **The renderer does for every extension** what an author could forget: `orWritten`, by which a tag with too much text stays as it is written, and `holders.takeNotListed()`, the problems of special pages behind pictures. For the extensions that do not take these today nothing changes: a text already takes its own after each picture.
+- **What is known only when the page is whole** is a service of the renderer, not a hook: an extension puts a place into its HTML and says what fills it. Formulas and the ids of maps need it. Whoever fills a place can get the whole HTML of a `Passage` from it (what `PageRun` gives `mapIds` as `finish`), since the id of a map is made of its titles as whole HTML and of the ids of the maps read before it. So this comes with the maps in step 2. The ids go in before the formulas, as today; whether one class can do both is seen in step 3, by the same bytes.
+- **The renderer does for every extension** what an author could forget: `orWritten`, by which a tag with too much text stays as it is written, with the print `Source`, and `holders.takeNotListed()`, the problems of special pages behind pictures. For the extensions that do not take these today nothing changes: a text already takes its own after each picture.
 - **A tag of an extension never makes its template expanded anew at each call** (the `Boolean` of `TagsOfPage.read`, MediaWiki's `setVolatile`). That is so for all five that move; only `<ref>`, which stays, needs it.
 - `Made` becomes `Passage | Gallery | OwnMade`.
 
@@ -106,8 +107,8 @@ An extension gets a module of its own when it needs a library of somebody else, 
 
 ## Steps
 
-1. The interface, with poems and timelines on it. A made-up extension in the specs shows that a tag needs no other file, and that its state is set back when a call is given up.
-2. Image maps and maps.
+1. The interface, with poems and timelines on it. A made-up extension in the specs shows that a tag needs no other file, that its state is set back when a call is given up, and that `PageOfTags` refuses once the page is expanded.
+2. Image maps and maps, with the service for what is known only when the page is whole.
 3. Formulas; then `CLAUDE.md`'s "A new tag" and `DECISIONS.md`.
 
 Each is a pull request that changes no HTML: `PassSpec`, `SavedHtmlSpec`, `ParserTestsSpec` and `HtmlCheck` stay green with no saved answer changed, and the real pages of [the HTML's measurements](../../research/2026-12-28-wikitext-html.md) give the same bytes and problems before and after. The time of a page is measured on the same pages.
