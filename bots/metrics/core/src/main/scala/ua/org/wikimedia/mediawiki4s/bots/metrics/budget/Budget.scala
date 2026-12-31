@@ -5,6 +5,7 @@ import java.time.LocalDate
 
 import scala.util.matching.Regex
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{LineAt, LinePair, PaymentChoice}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, Register}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 

@@ -6,37 +6,41 @@ import java.time.{Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{
+  Nth,
+  NumberedPayment,
+  PaymentId,
+  UnusedReason
+}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
   BudgetCheck,
   CategoryKey,
   Fills,
   LineOf,
   Money,
-  Nth,
-  NumberedPayment,
   PageNotCompared,
-  PaymentId,
   Rates,
-  SpentNotCompared,
-  UnusedReason
+  SpentNotCompared
 }
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
-  FetchProblem,
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.findings.{
   Finding as PublishedFinding,
   FindingKind,
+  NamesAre,
+  ProgrammeName,
+  Remark
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.PublishedMoney
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
+  FetchProblem,
   Level,
   LinkedFrom,
-  NamesAre,
   NotRead,
   Part,
-  ProgrammeName,
-  PublishedMoney,
   PublishedTable,
   ReadProblem,
   ReadingFile,
-  Reason,
-  Remark
+  Reason
 }
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*

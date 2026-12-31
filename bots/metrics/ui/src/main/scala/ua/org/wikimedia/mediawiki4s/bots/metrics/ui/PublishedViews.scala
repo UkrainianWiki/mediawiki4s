@@ -4,6 +4,8 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.Affiliate
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.findings.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.WorkbookError
 import upickle.default.ReadWriter
 import upickle.implicits.flatten
 

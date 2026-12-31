@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.{
-  Category,
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.Category
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{
   CategorySum,
   CategoryTotals,
   SpendingFiles
