@@ -66,9 +66,9 @@ final class ItemLinks:
 final class ItemNumbers: def contains(item: Int): Boolean; def size: Int
 ```
 
-- [ ] Specs: what was put in comes out, sorted and each once, for runs so small that many are joined; a property without links; a wiki that is not there
-- [ ] Damage: a file cut, a changed byte, one missing; an interrupted `make` leaves nothing
-- [ ] Write; commit
+- [x] Specs: what was put in comes out, sorted and each once, for runs so small that many are joined; a property without links; a wiki that is not there
+- [x] Damage: a file cut, a changed byte, one missing; an interrupted `make` leaves nothing
+- [x] Write; commit
 
 ### Task 3: The whole dump, and the documents
 

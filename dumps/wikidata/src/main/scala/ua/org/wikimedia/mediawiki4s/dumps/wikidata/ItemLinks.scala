@@ -1,6 +1,129 @@
 package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
+import java.io.RandomAccessFile
+import java.lang.Long as JLong
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption.READ
+import java.nio.file.{Files, Path}
+import java.time.LocalDate
+import java.time.temporal.ChronoField
+
+import scala.annotation.tailrec
+import scala.util.Using
+
+import ua.org.wikimedia.mediawiki4s.dumps.*
+import ua.org.wikimedia.mediawiki4s.dumps.BulkInput.{NotWhole, require}
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+
+/** Which item of Wikidata has which item as the value of which property, and which items have a
+  * page on which wiki, taken from a dump by [[ItemLinks.make]]. Items are their numbers here: 42 is
+  * Q42.
+  *
+  * Of a value two ranks are told apart. The ''best'' ones are those that Wikidata's query service
+  * calls `wdt:`: the preferred ones, or the normal ones where nothing is preferred. The others are
+  * the normal ones beside something preferred.
+  *
+  * Nothing but its table of contents is in memory, and any number of threads may read it. A file
+  * that is not as it was written is [[DumpError.Damaged]].
+  */
+final class ItemLinks private (folder: Path, private val head: LinksHead):
+
+  import ItemLinks.*
+
+  /** What the dump had. */
+  def about: About = head.about
+
+  /** The properties of which there is any link, by their numbers. */
+  def properties: Vector[EntityId] =
+    head.properties.map(one => EntityCode.id(-one.property))
+
+  /** How many links `property` has, the best ones, or with `others` the others. */
+  def count(property: EntityId, others: Boolean = false): Long =
+    linksOf(property).fold(0L)(one => if others then one.others else one.best)
+
+  /** Gives `use` each link of `property` once, the item and the value, sorted by the item and then
+    * by the value: the best ones, or with `others` the others instead. An id that is no property's
+    * is an `IllegalArgumentException`.
+    */
+  def of(property: EntityId, others: Boolean = false)(use: (Int, Int) => Unit): Unit =
+    for one <- linksOf(property) do
+      val (from, count) = if others then (one.othersFrom, one.others) else (0L, one.best)
+      val until = if others then one.part.length else one.othersFrom
+      pairs(one.part, from, until, count): pair =>
+        use(ItemPairs.item(pair), ItemPairs.value(pair))
+
+  /** What Wikidata calls the wikis on which an item has a page, sorted. */
+  def sites: Vector[String] = head.sites.map(_.name)
+
+  /** The items with a page on the wiki `site` (`ukwiki`), read into memory, a bit for each number.
+    * One on which no item has a page is an `IllegalArgumentException`.
+    */
+  def itemsOn(site: String): ItemNumbers =
+    val one = head.sites
+      .find(_.name == site)
+      .getOrElse(throw IllegalArgumentException(s"no item of the dump has a page on $site"))
+    val numbers = EntityNumbers()
+    pairs(one.part, 0, one.part.length, one.items)(pair => numbers.add(ItemPairs.item(pair)): Unit)
+    ItemNumbers(numbers, one.items)
+
+  /** Reads all files, and fails when a byte of one is another than when it was made. */
+  def check(): Unit =
+    for part <- head.parts if MappedFile.open(fileOf(part)).checksum() != part.checksum do
+      throw LinksHead.damaged(folder.resolve(part.name))
+
+  private def linksOf(property: EntityId): Option[LinksHead.Links] =
+    if !property.isProperty then throw IllegalArgumentException(s"${property.value} is no property")
+    val number = -EntityCode.of(property)
+    head.properties.find(_.property == number)
+
+  /** Gives `use` the `count` pairs that stand in a file from one place to another. */
+  private def pairs(part: IndexHead.Part, from: Long, until: Long, count: Long)(
+      use: Long => Unit
+  ): Unit =
+    val file = fileOf(part)
+    FolderFiles.naming(file):
+      Using.resource(RandomAccessFile(file.toFile, "r")): open =>
+        val reader = PairReader(file, open, from, count)
+
+        @tailrec
+        def go(): Unit =
+          val some = reader.next()
+          if some.nonEmpty then
+            some.foreach(use)
+            go()
+        go()
+        if reader.end != until then throw LinksHead.damaged(file)
+
+  /** The file `part`, which must be as long as it was. */
+  private def fileOf(part: IndexHead.Part): Path =
+    val file = folder.resolve(part.name)
+    if FolderFiles.sizeOf(file).getOrElse(throw DumpError.NoFile(file.toString)) != part.length then
+      throw LinksHead.damaged(file)
+    file
+
 object ItemLinks:
+
+  /** What a dump had.
+    *
+    * @param dump
+    *   the day of the dump
+    * @param entities
+    *   how many different items and properties were in it
+    * @param best
+    *   how many links of the best rank there are of all properties, and `others` how many others
+    * @param leftOut
+    *   the statements that are no links
+    * @param isWhole
+    *   whether the dump was read to its end
+    */
+  final case class About(
+      dump: LocalDate,
+      entities: Long,
+      best: Long,
+      others: Long,
+      leftOut: LeftOut,
+      isWhole: Boolean
+  )
 
   /** How many statements for an item as the value are no links, by the reason.
     *
@@ -16,4 +139,194 @@ object ItemLinks:
       unknown: Long = 0,
       noValue: Long = 0,
       otherEntities: Long = 0
+  ):
+    private[wikidata] def and(more: LeftOut): LeftOut = LeftOut(
+      deprecated + more.deprecated,
+      unknown + more.unknown,
+      noValue + more.noValue,
+      otherEntities + more.otherEntities
+    )
+
+  /** How far the links are. */
+  enum Progress:
+
+    /** So much of the dump's file, which has `size` bytes, was read, and so many entities and links
+      * were in it. It is told now and then, and at the end.
+      */
+    case Reading(bytes: Long, size: Long, entities: Long, links: Long)
+
+    /** All is read, and the links are being put together by their properties. */
+    case Joining
+
+  /** Takes the links out of `dump`, in one pass over it, into the new folder `folder`; one that is
+    * there is a `FileAlreadyExistsException`. When it fails or is interrupted, nothing is left; a
+    * process that is killed leaves a folder `.mediawiki4s-*` beside `folder`, which is safe to
+    * delete. Until the end the links wait on that disk once more.
+    *
+    * A dump that is cut short gives those of what is there of it, which [[About.isWhole]] tells.
+    * Only the links of items are taken, not those that properties have. An item that the dump has
+    * twice counts by its first line.
+    *
+    * @param threads
+    *   how many unpack the dump and read its lines
+    * @param told
+    *   is given how far it is, on the caller's thread
+    */
+  def make(dump: ItemDump, folder: Path, threads: Int, told: Progress => Unit): About =
+    make(dump, folder, threads, told, UsualRun)
+
+  /** @param together
+    *   how many links are sorted in memory at a time
+    */
+  private[wikidata] def make(
+      dump: ItemDump,
+      folder: Path,
+      threads: Int,
+      told: Progress => Unit,
+      together: Int
+  ): About =
+    dump.requireFile()
+    val size = Files.size(dump.file)
+    Using.resource(ItemLinksWriter(folder, together)): writer =>
+      val progress =
+        BytesRead(bytes => told(Progress.Reading(bytes, size, writer.entities, writer.links)))
+      val read =
+        try
+          // A part is added when the next one is there, in their order and on this thread
+          dump.read(threads, progress.seen(_))(LinksOfPart())(
+            _.add(_),
+            (before, next) =>
+              writer.add(before)
+              next
+          )
+        catch
+          case DumpError.Damaged(what) if what == ItemDump.NoJson || what == LinksOfPart.NoWiki =>
+            throw dump.damaged(what)
+      writer.add(read.value)
+      progress.tell()
+      told(Progress.Joining)
+      writer.finish(dump.date, read.isWhole)
+
+  /** 32 million, for which some 600 MB of memory are taken at most. */
+  private val UsualRun = 1 << 25
+
+  /** The links in `folder`, which [[make]] made. Its files are looked at, not read: see
+    * [[ItemLinks.check]]. A file that is not there is [[DumpError.NoFile]]; one that is damaged, or
+    * a folder of another version of this library that writes it otherwise, [[DumpError.Damaged]].
+    */
+  def open(folder: Path): ItemLinks =
+    val links = ItemLinks(folder, LinksHead.read(folder.resolve(LinksHead.Name)))
+    links.head.parts.foreach(links.fileOf(_): Unit)
+    links
+
+/** A set of items by their numbers. Any number of threads may ask it. */
+final class ItemNumbers private[wikidata] (numbers: EntityNumbers, val size: Int):
+
+  /** Whether Q`item` is one of them. */
+  def contains(item: Int): Boolean = item > 0 && numbers.contains(item)
+
+/** The table of contents of [[ItemLinks]]. */
+private[wikidata] final case class LinksHead(
+    about: ItemLinks.About,
+    properties: Vector[LinksHead.Links],
+    sites: Vector[LinksHead.Site]
+):
+
+  def parts: Vector[IndexHead.Part] = properties.map(_.part) ++ sites.map(_.part)
+
+  def write(file: Path): Unit = IndexHead.writing(file): out =>
+    out.int(LinksHead.Version)
+    out.long(about.dump.toEpochDay)
+    out.long(about.entities)
+    val left = about.leftOut
+    for count <- Vector(left.deprecated, left.unknown, left.noValue, left.otherEntities) do
+      out.long(count)
+    out.int(if about.isWhole then 1 else 0)
+    out.int(properties.size)
+    for one <- properties do
+      out.int(one.property)
+      out.long(one.best)
+      out.long(one.others)
+      out.long(one.othersFrom)
+      out.long(one.part.length)
+      out.long(one.part.checksum)
+    out.int(sites.size)
+    for one <- sites do
+      out.text(one.name)
+      out.int(one.items)
+      out.long(one.part.length)
+      out.long(one.part.checksum)
+    out.long(out.checksum())
+
+private[wikidata] object LinksHead:
+
+  /** Where the links of a property are.
+    *
+    * @param best
+    *   how many of them are of the best rank; `others` how many are not, which begin at
+    *   `othersFrom`
+    */
+  final case class Links(
+      property: Int,
+      best: Long,
+      others: Long,
+      othersFrom: Long,
+      part: IndexHead.Part
   )
+
+  /** The items with a page on a wiki. */
+  final case class Site(name: String, items: Int, part: IndexHead.Part)
+
+  val Name: String = "links.bin"
+
+  def nameOf(property: Int): String = s"P$property.bin"
+
+  def nameOf(site: String): String = s"$site.items.bin"
+
+  /** Raised when the layout of the files changes. */
+  private val Version = 1
+
+  def damaged(file: Path): DumpError =
+    DumpError.Damaged(s"$file is not as it was written: make the links again")
+
+  def read(file: Path): LinksHead =
+    if !FolderFiles.isFile(file) then throw DumpError.NoFile(file.toString)
+    try
+      Using.resource(FileChannel.open(file, READ)): channel =>
+        val in = BulkInput(channel)
+        if in.int() != Version then
+          throw DumpError.Damaged(s"$file was written by another version: make the links again")
+        require(channel.size > JLong.BYTES)
+        val sum = ItemIndex.checksum(file, channel.size - JLong.BYTES)
+        val head = rest(in)
+        require(in.long() == sum && in.atEnd)
+        head
+    catch case _: NotWhole => throw damaged(file)
+
+  private def rest(in: BulkInput): LinksHead =
+    val day = in.long()
+    require(ChronoField.EPOCH_DAY.range.isValidValue(day))
+    val entities = in.long()
+    val leftOut = ItemLinks.LeftOut(in.long(), in.long(), in.long(), in.long())
+    val isWhole = in.int() == 1
+    val properties = Vector.fill(in.int()):
+      val property = in.int()
+      Links(
+        property,
+        in.long(),
+        in.long(),
+        in.long(),
+        IndexHead.Part(nameOf(property), in.long(), in.long())
+      )
+    val sites = Vector.fill(in.int()):
+      val name = in.text()
+      Site(name, in.int(), IndexHead.Part(nameOf(name), in.long(), in.long()))
+    val about = ItemLinks.About(
+      LocalDate.ofEpochDay(day),
+      entities,
+      properties.map(_.best).sum,
+      properties.map(_.others).sum,
+      leftOut,
+      isWhole
+    )
+    LinksHead(about, properties, sites)
