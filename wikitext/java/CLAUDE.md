@@ -8,4 +8,4 @@
 - `null` for an argument is a `NullPointerException` with the argument's name (`requireNonNull(name, "name")`); the package is `@NullMarked`, by which Kotlin knows the types. JSpecify is in the configuration `compile-only` of the build, so the POM does not name it.
 - A list that is made when it is asked for is kept in a field that is not `volatile`: two threads may make it twice, and either one is whole, since the lists cannot be changed.
 - `SameAsScalaSpec` and `EditingSpec` compare both faces: the saved trees of `wikitextCore`, made-up pages, and the pages that its `EditSpec` and `SwallowedSpec` parse (their `parse` is `protected` for this).
-- `smoke/java` builds a program in Java and one in Kotlin with Maven on the published jars ([CONTRIBUTING.md](../../CONTRIBUTING.md#ci)).
+- `smoke/java` builds a program in Java and one in Kotlin with Gradle on the published jars (`pom.xml` there is the example for Maven, not built by CI) ([CONTRIBUTING.md](../../CONTRIBUTING.md#ci)).
