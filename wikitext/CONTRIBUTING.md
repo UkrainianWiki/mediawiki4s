@@ -122,11 +122,11 @@ scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/
 
 Formulas are compared one by one with what the extension Math of the image writes, about 1,000 a second. A new case goes into
 `wikitext/math/src/test/resources/formulas/formulas.jsonl` (made-up formulas only), a line `{"id","tex","attributes"}`; `commands.jsonl`
-beside it has one for each command. The answers are written again, never by hand. `"mathMode":"native"` in a line has the mode of a plain MediaWiki,
+beside it has one for each command, `chemistry.jsonl` those with chemistry and units. The answers are written again, never by hand. `"mathMode":"native"` in a line has the mode of a plain MediaWiki,
 `"tag":"chem"` the tag `<chem>`:
 
 ```bash
-F=wikitext/math/src/test/resources/formulas/formulas.jsonl; scripts/wikitext-truth.sh formulas $F $F   # and commands.jsonl
+F=wikitext/math/src/test/resources/formulas/formulas.jsonl; scripts/wikitext-truth.sh formulas $F $F   # and commands.jsonl, chemistry.jsonl
 sbt "wikitextMath/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.math.CompareFormulas {answers.jsonl} {differences.jsonl}"   # any other formulas, those of a dump
 ```
 
