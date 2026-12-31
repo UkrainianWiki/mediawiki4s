@@ -10,11 +10,14 @@
 
 All are private.
 
-1. **While the page is expanded**, `PageTags` reads its tags (the port `TagsOfPage` of `wikitextExpand`) and makes wikitext of footnotes, galleries and the like. A new tag begins there.
-2. `PageRun` makes the page. It asks for all files at once (`PageFiles`), then each text goes through `FirstSteps` by itself, those that the tags made before the page's own: `TagFilter`, `TableMarkup`, `Rules`, `Switches`, `Headings`, `InternalLinks`, `Quotes`, `ExternalLinks`, `FreeLinks`, `HeadingAnchors`.
-3. On the whole: `Blocks` (lists and paragraphs), `LinkHolders` (all links are asked about at once), `SetAside` (puts back what `<nowiki>`, `<pre>` and tags hold), `Tidy`, `HeadingTags`.
+1. **While the page is expanded**, `PageTags` reads its tags (the port `TagsOfPage` of `wikitextExpand`): footnotes become wikitext (`Passage`), galleries, image maps, timelines and maps things of their own (`Made`), styles HTML at once.
+2. `PageRun` makes the page. It asks for all files at once (`PageFiles`), then each text goes through `FirstSteps` by itself, those that the tags made before the page's own, but for the lists of footnotes that the page does not write itself, which come after it: `TagFilter`, `TableMarkup`, `Rules`, `Switches`, `Headings`, `InternalLinks`, `Quotes`, `ExternalLinks`, `FreeLinks`, `HeadingAnchors`.
+   The HTML of what the tags made is written in `FirstSteps.passages`.
+3. On the whole: `SetAside` puts back what `<pre>` and the supported tags hold, so `Blocks` (lists and paragraphs) reads it; then `LinkHolders` (all links are asked about at once), `SetAside` again for `<nowiki>` and the tags that are not supported, `Tidy`, `HeadingTags`.
 
 `Places` tells where a problem stands.
+
+**A new tag** needs a case in `PageTags.read`, its name among those read (`PageTags.Always`), a decision in `printOf` on when two calls show the same, and for a `Made` of its own cases in `FirstSteps.askForFiles` and `passages`; then the list above, the one in [README.md](README.md) and `DECISIONS.md`. A new file of cases goes into `HtmlCases` and `SavedHtmlSpec`.
 
 ## The packages
 

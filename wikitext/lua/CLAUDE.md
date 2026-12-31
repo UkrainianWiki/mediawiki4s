@@ -11,10 +11,10 @@ Its packages are private, and each uses only those before it:
 5. `lua.scribunto`: what Scribunto's libraries ask of PHP (`Host`, `Frames`); `ScriptRun` runs a page's modules on one machine.
 
 - **Scribunto's own Lua files run as they are**: a function of `mw.…` is mended in `lua.scribunto`, never in a file of the resources' folder `scribunto`.
-- **What is not here is never `nil` in silence**: a library (`mw.wikibase` without its `LuaExtension`) leaves the call as it is written with the problem `NoLuaLibrary`, a function with `NoLuaFunction`. For a wiki that lacks the library too, `LuaModules.without` makes it `nil`.
+- **What is not here is not `nil` in silence**: a library (`mw.wikibase` without its `LuaExtension`) leaves the call as it is written with the problem `NoLuaLibrary`, a function with `NoLuaFunction`. For a wiki that lacks the library too, `LuaModules.without` makes it `nil`. What extensions add to a title is a [known gap](DECISIONS.md#mwtitle-and-mwsite).
 - `mw.ustring` matches as PCRE 10.42 does, with its mistakes (`UstringPattern`, `UstringMatcher`).
 - An image of `mw.svg` is a mark in the page without a `Tag`.
-- `PageSource` gives the tables of Commons (`data`, for `mw.ext.data`) and what a module asks of a file (`files`, once a page, together with the pictures); `ExpansionSite.interwiki` the prefixes of `mw.site.interwikiMap`.
+- **What modules ask of the wiki** comes from `PageSource` and `ExpansionSite` through `ScriptPage`: the tables of Commons for `mw.ext.data` (`data`), the facts of a file (`files`, once a page, together with the pictures), the prefixes of `mw.site.interwikiMap` (`interwiki`) and others. A question that MediaWiki calls expensive counts towards `Limits.expensive`, apart from the work.
 - The names of languages in themselves, in English and in Ukrainian are tables here; those in others come by `LuaModules.naming`, else from Java (`JavaNames`).
 
-`SavedModulesSpec` and `ModuleLanguagesSpec` compare pages with MediaWiki's saved answers, `SavedChunksSpec` chunks with LuaSandbox's; `LuaSuiteSpec` and `ScribuntoSuiteSpec` run the tests of Lua and of Scribunto. What a function costs is held by `WorkSpec` (Lua's libraries) and `HostLimitsSpec` (Scribunto's).
+`SavedModulesSpec` and `ModuleLanguagesSpec` compare pages with MediaWiki's saved answers, `SavedChunksSpec` chunks with LuaSandbox's; `LuaSuiteSpec` and `ScribuntoSuiteSpec` run the tests of Lua and of Scribunto. That a function's work and memory are counted, so that no program runs without end, is held by `WorkSpec` (Lua's libraries) and `HostLimitsSpec` (Scribunto's): a new one that takes long texts or tables goes there. Pages that differ from MediaWiki have their reason in `SavedModulesSpec`.
