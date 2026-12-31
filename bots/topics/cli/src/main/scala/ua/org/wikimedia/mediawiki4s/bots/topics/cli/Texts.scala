@@ -124,6 +124,8 @@ private[cli] object PrepareText:
       val articles = Words.counted(made.articles.size, "article")
       s"project ${Words.project(made.name)}, read from ${made.source}: $articles, " +
         s"${Words.number(made.withoutItem)} of them without an item, kept in ${file.toString}"
+    case Preparing.ProjectElsewhere(name, source, why) =>
+      s"project ${Words.project(name)} is not read from $source: $why"
     case Preparing.ProjectNotMade(name, why) => s"project ${Words.project(name)} is not read: $why"
     case Preparing.StatementsKept(file)      =>
       s"statements of today kept already: ${file.toString}"
