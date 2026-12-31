@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.TagsOfPageSpec.Held
 import ua.org.wikimedia.mediawiki4s.wikitext.html.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.StyleSheets
+import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** What the saved pages of footnotes do not show: what is told of a page, and long and hostile
   * ones.
@@ -136,6 +137,7 @@ class ReferencesSpec extends AnyFlatSpec with Matchers:
           saved.site,
           ReferenceRules.Default,
           None,
+          Formula.Mode.MathJax,
           "uk",
           StyleSheets(StyleRules.Default, 1)
         )

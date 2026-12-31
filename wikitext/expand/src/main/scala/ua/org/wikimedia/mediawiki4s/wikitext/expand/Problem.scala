@@ -77,6 +77,11 @@ object Problem:
       */
     case NoTag(name: String)
 
+    /** A formula has `qid`, by which the wiki makes links of its signs to what they stand for. The
+      * formula stands there without them.
+      */
+    case NoFormulaLinks
+
     /** The data of a map are no GeoJSON. The page tells so as the wiki does, but without the list
       * of the rules that they do not follow.
       */

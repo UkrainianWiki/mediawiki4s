@@ -117,7 +117,7 @@ object TextRules:
   ).map(TextSelector.read)
 
   private val ByReading = ByExtension.filterNot(OnlyInArticle) ++
-    (NotText.selectors :+ ".mw-broken-media").map(TextSelector.read)
+    (NotText.selectors ++ Vector(".mw-broken-media", "math")).map(TextSelector.read)
 
   /** The text that MediaWiki's extension TextExtracts gives for a page (`prop=extracts` with
     * `explaintext`) on Wikimedia's wikis, to the character: without tables, any `<div>`, pictures
@@ -135,7 +135,8 @@ object TextRules:
     * A `<div>` is read, but for the boxes that wikis put beside their articles, by their classes:
     * of navigation, of facts, of notices. A wiki that has others needs them named
     * ([[TextRules.without]]). Tables, footnotes and pictures are left out as in [[Extract]], and
-    * what the page's own style hides. A heading with nothing under it is left out.
+    * what the page's own style hides, and so are formulas, whose signs without their places say
+    * something else. A heading with nothing under it is left out.
     */
   val Reading: TextRules =
     TextRules(ByReading, HeadingForm.Wiki, hasCaptions = false, isForReading = true)

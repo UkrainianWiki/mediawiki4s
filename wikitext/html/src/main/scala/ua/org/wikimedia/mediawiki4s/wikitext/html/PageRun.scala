@@ -35,7 +35,9 @@ final private[html] class PageRun(
   def switches: Set[String] = (body +: (before ++ after)).flatMap(_.switches).toSet
 
   lazy val sections: Vector[Section] =
-    Sections.of(body.anchored.headings, title, expansion.sections)
+    Sections
+      .of(body.anchored.headings, title, expansion.sections)
+      .map(one => one.copy(line = tags.formulas.shown(one.line)))
 
   def links: PageLinks = steps.pageLinks
 
@@ -76,7 +78,7 @@ final private[html] class PageRun(
   private lazy val texts: Vector[String] =
     TemplateStyles
       .withoutRepeated(repaired.html +: beside.map((_, one) => one.html))
-      .map(HeadingTags.read)
+      .map(html => tags.formulas.shown(HeadingTags.read(html)))
 
   /** The page with the places of its contents box and of the links for editing. */
   def html: String = texts.head

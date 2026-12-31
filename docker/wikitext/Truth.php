@@ -279,6 +279,9 @@ class Truth extends Maintenance {
         'imagemap_missing_coord', 'imagemap_unrecognised_shape', 'imagemap_invalid_coord',
         'imagemap_invalid_desc', 'imagemap_desc_types', 'imagemap_poly_odd',
     ];
+    private const OF_FORMULAS = [
+        'math_failure', 'math_syntax_error', 'math_unknown_function', 'math_other_error',
+    ];
 
     // How many coordinates of a page are written out.
     private const COORDINATES = 10;
@@ -842,6 +845,10 @@ class Truth extends Maintenance {
         return $pairs;
     }
 
+    private function hasFormulas() {
+        return ExtensionRegistry::getInstance()->isLoaded('Math');
+    }
+
     private function hasImageMaps() {
         return ExtensionRegistry::getInstance()->isLoaded('ImageMap');
     }
@@ -1280,7 +1287,8 @@ class Truth extends Maintenance {
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],
             $this->hasCoordinates() ? self::OF_COORDINATES : [],
-            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [], $more);
+            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [],
+            $this->hasFormulas() ? self::OF_FORMULAS : [], $more);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

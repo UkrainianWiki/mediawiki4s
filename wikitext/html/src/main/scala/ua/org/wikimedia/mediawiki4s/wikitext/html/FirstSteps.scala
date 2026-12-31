@@ -192,7 +192,8 @@ final private[html] class FirstSteps(
         ofHeadings(switched.ids),
         Option.unless(switched.ids("noeditsection"))(EditLinks.Places(title)),
         marks.headingAt,
-        holders.wordsWith(_)(aside.all)
+        holders.wordsWith(_)(aside.all),
+        tags.formulas.named
       ).read(whole)
     HalfParsed(places, switched.ids, withHeadings, anchored, first, isShown)
 

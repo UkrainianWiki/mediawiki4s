@@ -13,23 +13,28 @@ import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.{Gallery, ImageMap, ImageMapHtml}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.maps.{MapError, MapFault, MapTags, PageMap}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.math.{FormulaTags, Formulas}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
+import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
-  * extension Cite does, its galleries, its maps, its indicators and the styles of its templates.
-  * What it makes is wikitext again, which [[PageRun]] turns into HTML. The page is in `language`.
+  * extension Cite does, its galleries, its maps, its formulas, its indicators and the styles of its
+  * templates. What it makes is wikitext again, which [[PageRun]] turns into HTML. The page is in
+  * `language`.
   */
 final private[html] class PageTags(
     page: TagPage,
     site: ExpansionSite,
     rules: ReferenceRules,
     mapRules: Option[MapRules],
+    formulaMode: Formula.Mode,
     language: String,
     sheets: StyleSheets
 ) extends TagsOfPage:
 
+  private val filter = AttributeFilter(site.syntax.words.protocols)
   private val core = CoreTags(
-    AttributeFilter(site.syntax.words.protocols),
+    filter,
     page.unmarked(_)(_ => Some("")),
     page.source
   )
@@ -43,6 +48,10 @@ final private[html] class PageTags(
     site.syntax.words.protocols.toSet,
     page.message(ImageMapMessages.Places)
   )
+
+  /** Those that the page shows once it is whole. */
+  val formulas: Formulas = Formulas()
+  private val formulaTags = FormulaTags(page, formulaMode, filter, formulas)
 
   private val maps = mapRules.map(MapTags(page, site, _, language))
 
@@ -121,6 +130,9 @@ final private[html] class PageTags(
       false
     case Beside =>
       results.put(tag, orWritten(tag)(beside(tag, place)))
+      false
+    case name if FormulaTags.Names(name) =>
+      results.put(tag, orWritten(tag)(Vector(Part.Html(formulaTags.read(tag)))))
       false
     case name if MapTags.Names(name) =>
       maps.foreach(reader => results.put(tag, orWritten(tag)(map(tag, place, reader))))
@@ -407,7 +419,7 @@ private[html] object PageTags:
   private val Beside = "indicator"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside)
+  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside) ++ FormulaTags.Names
 
   /** The tags that are read whatever the wiki has. */
   private val Always = BySource ++ Set(Ref, List)

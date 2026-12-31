@@ -11,7 +11,8 @@ final case class SavedFormula(
     tex: String,
     attributes: Map[String, String],
     mode: Formula.Mode,
-    html: String
+    html: String,
+    isOfChemistryTag: Boolean = false
 ):
   import Formula.*
 
@@ -63,7 +64,8 @@ object SavedFormula:
     mode =
       if line.obj.get("mathMode").exists(_.str == "native") then Formula.Mode.Native
       else Formula.Mode.MathJax,
-    html = line("html").strOpt.getOrElse("")
+    html = line("html").strOpt.getOrElse(""),
+    isOfChemistryTag = line.obj.get("tag").exists(_.str == "chem")
   )
 
   private def source(tex: String, layout: String, attributes: Map[String, String]): String =
