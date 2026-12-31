@@ -34,14 +34,14 @@ final private[html] class Poem(
 private[html] object Poem:
 
   /** The attribute by which a poem is compact, whatever its value. */
-  val Compact = "compact"
+  val Compact: String = "compact"
 
   private val Rule = "<hr />"
   private val Class = "class"
   private val Name = "poem"
 
   // Only `\n` ends a line.
-  private val Indented = Pattern.compile("(?dm)^(:++)(.+)$")
+  private val Indented = Pattern.compile("(?dm)^(?<colons>:++)(?<line>.+)$")
   private val FirstNewline = Pattern.compile("\\A\n")
   private val LastNewline = Pattern.compile("\n\\z")
   private val Newline = Pattern.compile("(?dm)(?<!^----)\n")
@@ -53,8 +53,8 @@ private[html] object Poem:
       .matcher(text)
       .replaceAll: line =>
         val opening = "<span class=\"mw-poem-indented\" style=\"display: inline-block; " +
-          s"margin-inline-start: ${line.group(1).length.toString}em;\">"
-        Matcher.quoteReplacement(s"$opening${line.group(2)}</span>")
+          s"margin-inline-start: ${line.group("colons").length.toString}em;\">"
+        Matcher.quoteReplacement(s"$opening${line.group("line")}</span>")
     val bare = LastNewline.matcher(FirstNewline.matcher(indented).replaceFirst("")).replaceFirst("")
     val broken = Newline.matcher(bare).replaceAll(Matcher.quoteReplacement(s"$lineBreak\n"))
     Blanks.matcher(broken).replaceAll(blanks => "&#160;".repeat(blanks.group().length))
