@@ -30,9 +30,9 @@ final case class Common(
 enum Invocation:
 
   /** Make the graph and fetch the statements; read the projects of other wikis from the `replicas`,
-    * when they can be reached.
+    * when they can be reached, and the statements from the folder `wikidata`, when one is named.
     */
-  case Prepare(common: Common, replicas: Boolean)
+  case Prepare(common: Common, replicas: Boolean, wikidata: Option[Path])
 
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
@@ -117,12 +117,21 @@ object CommandLine:
       .orFalse
       .map(!_)
 
+  private val wikidata: Opts[Option[Path]] =
+    Opts
+      .option[Path](
+        "wikidata",
+        "take the statements from this folder of the links of a dump of Wikidata, not from its " +
+          "query service"
+      )
+      .orNone
+
   private val prepare: Opts[Invocation] =
     Opts.subcommand(
       "prepare",
       "read the category graph of a run of the dumps and fetch Wikidata's statements, once; the " +
         "other commands use what it keeps"
-    )((common, replicas).mapN(Invocation.Prepare(_, _)))
+    )((common, replicas, wikidata).mapN(Invocation.Prepare(_, _, _)))
 
   private val status: Opts[Invocation] =
     Opts.subcommand("status", "how many links are followed, stopped and undecided, and by what")(
