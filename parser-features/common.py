@@ -1,5 +1,6 @@
 """What make.py, run.py and expansion.py share: the files' lines, the states, the cells."""
 
+import hashlib
 import json
 import re
 
@@ -23,6 +24,11 @@ ONLY_NOTHING = "only 0 or nothing"
 # This repository's parser. The page is made by its authors, and it stands in the tables by its name
 # as the others do.
 OWN = "mediawiki4s"
+
+
+# What stands between the version of a parser and the key of a variant of it in the name of a result:
+# the parser with a setting of its own changed (variants.py).
+VARIANT = "+"
 
 
 class Refused(Exception):
@@ -50,6 +56,17 @@ def is_left(case):
     given, links = re.subn(r"\[\[:[^\[\]:]+:[^\[\]]*\]\]", "", case["given"]["text"])
     return calls > 0 and links + given.count("{{") == calls and (
         given == "" or (given.startswith("{{") and given in case["text"]))
+
+
+def makes_pages(about):
+    """Whether a parser, by its parser.json, makes a page of a text, expanded or as HTML, and not
+    only a tree of it. Only such a one is asked the cases about pages."""
+    return about.get("makes", ["text", "html", "tree"]) != ["tree"]
+
+
+def hashed(value):
+    """What tells that a value is another now."""
+    return hashlib.sha256(json.dumps(value).encode("ascii")).hexdigest()[:8]
 
 
 def compared(same, cases):

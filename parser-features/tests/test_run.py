@@ -1,6 +1,7 @@
 """Tests of run.py with made-up adapters, small Python programs. No network and no Docker."""
 
 import collections
+import io
 import json
 import pathlib
 import queue
@@ -226,6 +227,17 @@ class Adapters(unittest.TestCase):
         self.assertEqual(self.probe('say(id=case["id"], html="")')[0], "other")
         self.assertEqual(self.probe('say(id=case["id"], failed="Error")')[0], "failed")
 
+    def test_a_case_that_wants_a_tree(self):
+        some = [{**case(1), "as": "tree"}]
+        # trees.py says whether it is right.
+        with unittest.mock.patch.object(run, "state_of"):
+            _, answers = self.asked("""
+                say(id=case["id"], tree=[{"kind": case["want"]}], back=True)
+                """, some)
+        self.assertEqual(answers["a-1"]["tree"], [{"kind": "tree"}])
+        with self.assertRaises(run.Broken):
+            self.asked("""say(id=case["id"], tree="a")""", some)
+
     def test_a_failure_of_the_adapter_is_not_the_parsers(self):
         states, _ = self.asked("""
             say(id=case["id"], failed="ValueError", by="adapter")
@@ -391,6 +403,8 @@ class Addresses(unittest.TestCase):
         self.assertEqual(self.text("//uk.wikipedia.org/wiki/A uk.wikipedia.org"),
                          "https://wiki.example.org/wiki/A wiki.example.org")
         self.assertEqual(self.text("https://uk.wikipedia.org/w"), "https://wiki.example.org/w")
+        self.assertEqual(self.text("аhttps://uk.wikipedia.orgб аuk.wikipedia.orgб"),
+                         "аhttps://wiki.example.orgб аwiki.example.orgб")
 
     def test_other_addresses_stay(self):
         self.assertEqual(self.text("//de.wikipedia.org uk.wikipedia.org.example"),
@@ -421,6 +435,20 @@ class Results(unittest.TestCase):
                           head({"a": sets["a"]._replace(site={"query": {}, "time": "2"})}),
                           head({"a": sets["a"]._replace(entities=[1])})):
                 self.assertNotEqual(other, one)
+
+    def test_two_adapters_of_one_version_have_two_images(self):
+        with tempfile.TemporaryDirectory() as made:
+            folder = pathlib.Path(made) / "parser-a"
+            folder.mkdir()
+
+            def image(adapter):
+                (folder / "parser.json").write_text('{"version": "1.0-RC"}', encoding="utf-8")
+                (folder / "adapter.py").write_text(adapter, encoding="utf-8")
+                return run.image_of(folder, "1.0-RC")
+            self.assertRegex(image("a"),
+                             r"\Amediawiki4s-parser-features/parser-a:1\.0-rc-[0-9a-f]{8}\Z")
+            self.assertNotEqual(image("a"), image("b"))
+            self.assertEqual(image("a"), image("a"))
 
     def test_who_lacks_modules_lacks_their_items_too(self):
         some = [case(1, name="mw.wikibase"), case(2, name="lc")]
@@ -545,6 +573,47 @@ class Question(unittest.TestCase):
         self.assertEqual(run.question(case)["pages"], {"P": "p"})
         self.assertEqual(run.question({**case, "files": {"A.jpg": {}}})["pages"],
                          {"P": "p", "Media:A.jpg": ""})
+
+
+class Variants(unittest.TestCase):
+    ABOUT = {"name": "P", "version": "1", "variants": [
+        {"key": "b", "environment": {"SETTING": "b"}}]}
+
+    def test_a_variant_has_a_head_and_files_of_its_own(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+
+            def heads(about):
+                (folder / "parser.json").write_text(json.dumps(about))
+                return run.head(folder, {}), run.head(folder, {}, "b"), \
+                    run.official_head(folder, "b")
+            usual, other, official_ = heads(self.ABOUT)
+            self.assertNotEqual(usual, other)
+            self.assertEqual(other.split("adapter ")[1], official_.split("adapter ")[1])
+            changed = {**self.ABOUT, "variants": [{"key": "b", "environment": {"SETTING": "c"}}]}
+            self.assertEqual(heads(changed)[0], usual)
+            self.assertNotEqual(heads(changed)[1], other)
+            self.assertEqual(run.head(folder, {}), usual)
+        self.assertEqual(run.version_of(self.ABOUT, run.variant_of(self.ABOUT, "b")), "1+b")
+        self.assertEqual(run.version_of(self.ABOUT, run.variant_of(self.ABOUT, None)), "1")
+        with self.assertRaises(run.Refused):
+            run.variant_of(self.ABOUT, "c")
+
+    def test_its_setting_goes_into_the_container(self):
+        with unittest.mock.patch.object(run, "Program") as program:
+            run.container("image", None, self.ABOUT["variants"][0])()
+            run.container("image", None)()
+        changed, usual = (call.args[0] for call in program.call_args_list)
+        self.assertEqual(changed[-3:], ["--env", "SETTING=b", "image"])
+        self.assertNotIn("--env", usual)
+
+
+class TreesOnly(unittest.TestCase):
+    def test_who_makes_trees_only_is_asked_for_nothing_else(self):
+        for more in ([], ["--official", "all"], ["--cases", "uk"]):
+            with unittest.mock.patch.object(sys, "stderr", io.StringIO()) as told:
+                self.assertEqual(run.main(["mwparserfromhell", *more]), 2)
+            self.assertIn("--trees all", told.getvalue())
 
 
 if __name__ == "__main__":

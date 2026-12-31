@@ -15,7 +15,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
   * `parser-features`: `ours.jsonl` to the cases for names, `ours-languages.jsonl` to those for
   * languages, `saved.jsonl`, what the saved pages of our modules' tests tell of a name, and
   * `saved-others.jsonl`, how many of them tell of none, `saved-pages.jsonl`, which pages with an
-  * expanded text tell of which name, and `ours-probes.jsonl` to the probes of the short table.
+  * expanded text tell of which name, `ours-probes.jsonl` to the probes of the short table, and
+  * `ours-trees.jsonl` to the cases about trees.
   *
   * `official {asked} {out}`: writes our answers to MediaWiki's own tests ([[OfficialAnswers]]),
   * which `parser-features/official.py asked` wrote.
@@ -28,6 +29,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
 object Main:
 
   private val MediaWiki = "mediawiki-1.47.jsonl"
+  private val Trees = "trees-1.47.jsonl"
   private val Answered = "answers"
   private val Languages = "languages"
   private val Usage = 2
@@ -91,7 +93,8 @@ object Main:
         .filter(one => ExpandedText.contains(one.others.from))
         .flatMap(_.pages)
         .map(page => ujson.write(page.toJson)),
-      "ours-probes.jsonl" -> toProbes(folder, words)
+      "ours-probes.jsonl" -> toProbes(folder, words),
+      "ours-trees.jsonl" -> trees(answers.resolve(Trees))
     )
 
   /** Each probe is asked on the wiki of its language, of which MediaWiki answered the cases too. */
@@ -105,6 +108,12 @@ object Main:
         language -> OurAnswers(Answers.read(linesOf(file).take(1).iterator), words)
     val ours = ofLanguage.toMap
     probes.map(probe => ujson.write(ours(probe("language").str).ofProbe(probe)))
+
+  /** The cases about trees, which MediaWiki answered on a wiki of their own. */
+  private def trees(file: Path): Vector[String] =
+    val lines = linesOf(file)
+    val ours = OurTrees(Answers.read(lines.take(1).iterator).site.syntax)
+    lines.drop(1).map(line => ujson.write(ours.of(ujson.read(line))))
 
   private def inLanguage(file: Path, words: MarkupWords): Vector[String] =
     val language = file.getFileName.toString.stripSuffix(".jsonl")

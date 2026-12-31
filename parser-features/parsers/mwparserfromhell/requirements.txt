@@ -1,0 +1,2 @@
+mwparserfromhell==0.7.3 \
+    --hash=sha256:d3247feeffe9c92a27df1b6d528b84bc8f3c38fecc16ef20f68a2c9a3ba6cdad

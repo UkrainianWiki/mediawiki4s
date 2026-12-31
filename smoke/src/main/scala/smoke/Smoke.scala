@@ -31,13 +31,16 @@ import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
 import ua.org.wikimedia.mediawiki4s.wikitext.java.Wiki as JavaWiki
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
+
+/** A class that parameters are read into. */
+final case class SmokeSite(id: Int, name: Option[String])
 
 /** A consumer's view of the published artifacts: public API only. */
 @main def smoke(): Unit =
@@ -199,6 +202,16 @@ import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
     .parse("{{Box|{{Example_name|a=1}}}}", WikiSyntax.wikimedia(TitleCodec(Vector.empty)))
     .templates("Example name")
   require(calls.flatMap(_.value("a")) == Vector("1"), s"wikitext: $calls")
+
+  // the same module: its code that is compiled here, a parameter and a table's row as a class and a named tuple
+  val siteNames = FieldNames("id" -> "a")
+  require(calls.map(_.to[SmokeSite](siteNames)) == Vector(Right(SmokeSite(1, None))), "wikitext: to")
+  require(calls.map(_.over(SmokeSite(0, Some("b")), siteNames)) == Vector(Right(SmokeSite(1, Some("b")))), "wikitext: over")
+  val tableRows = Wikitext
+    .parse("{|\n! id !! name\n|-\n| 5 || c\n|}", WikiSyntax.wikimedia(TitleCodec(Vector.empty)))
+    .tables.flatMap(_.records).flatten
+  require(tableRows.map(_.to[SmokeSite]) == Vector(Right(SmokeSite(5, Some("c")))), "wikitext: a row")
+  require(tableRows.map(_.as[(name: String)].map(_.name)) == Vector(Right("c")), "wikitext: as")
 
   // mediawiki4s-wikitext-java: the same, by the parser for Java
   val forJava = JavaWiki.english().parse("{{Box|{{Example_name|a=1}}}}").templates("Example name")

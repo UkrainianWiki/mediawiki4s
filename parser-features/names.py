@@ -28,7 +28,7 @@ TIMEOUT_SECONDS = 60
 WIKISOURCES = "Wikisources"
 OTHER = "Other"
 
-# What is kept of a wiki's answer: the names, their words, and what our parser needs to read a page.
+# What is kept of a wiki's answer: the names, their words, and what mediawiki4s needs to read a page.
 SECTIONS = [
     "general", "namespaces", "namespacealiases", "magicwords", "extensiontags", "functionhooks",
     "variables", "doubleunderscores", "protocols",

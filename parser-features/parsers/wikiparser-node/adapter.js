@@ -104,6 +104,73 @@ const isOurs = error => {
 	return Boolean(first?.includes(`${__filename}:`));
 };
 
+/** The places of a text in characters: the parser counts units of UTF-16. */
+const characters = text => {
+	const places = [];
+	let at = 0;
+	for (const one of text) {
+		places.push(...new Array(one.length).fill(at++));
+	}
+	return unit => places[unit] ?? at;
+};
+
+/** The parser's tokens as elements of the cases about trees. */
+const ELEMENTS = {
+	template: token => ({
+		kind: 'template', name: String(token.firstChild),
+		args: token.getAllArgs().map(arg => ({
+			name: arg.anon ? arg.name : String(arg.firstChild), value: String(arg.lastChild),
+			place: arg.anon,
+		})),
+	}),
+	arg: ({childNodes: [name, value]}) =>
+		({kind: 'parameter', name: String(name), default: value ? String(value) : null}),
+	ext: token => ({
+		kind: 'tag', name: token.name, content: token.selfClosing ? null : String(token.lastChild),
+	}),
+	comment: () => ({kind: 'comment'}),
+	heading: token => ({kind: 'heading', level: token.level, title: String(token.firstChild)}),
+	include: () => ({kind: 'includeonly'}),
+	link: token => ({kind: 'link', target: String(token.firstChild)}),
+	file: token => ({kind: 'file', target: String(token.firstChild)}),
+	category: token => ({kind: 'category', target: String(token.firstChild)}),
+};
+/** What other pages do not get, and what they get alone, stand in the page as they read it. */
+const TRANSCLUDED = {
+	include: token => token.name === 'noinclude' ? {kind: 'noinclude'} : undefined,
+	onlyinclude: () => ({kind: 'onlyinclude'}),
+};
+
+/** The elements of a page that `kinds` make of its tokens. */
+const elements = (page, kinds, place) => {
+	const found = [];
+	const walk = token => {
+		for (const child of token.childNodes) {
+			if (child.type !== 'text') {
+				const element = Object.hasOwn(kinds, child.type) ? kinds[child.type](child) : undefined;
+				if (element) {
+					const start = child.getAbsoluteIndex();
+					found.push({...element, at: [place(start), place(start + String(child).length)]});
+				}
+				walk(child);
+			}
+		}
+	};
+	walk(page);
+	return found;
+};
+
+/** The answer to a case about trees. The parser has a link to another language as any other link. */
+const tree = (Parser, config, {id, text, title}) => {
+	const [viewed, transcluded] = [false, true]
+		.map(include => Parser.parse(text, include, undefined, config, title));
+	const place = characters(text);
+	return {
+		id, back: String(viewed) === text, lacks: ['language'],
+		tree: [...elements(viewed, ELEMENTS, place), ...elements(transcluded, TRANSCLUDED, place)],
+	};
+};
+
 const answer = async lines => {
 	const Parser = require('wikiparser-node');
 	const {version} = require('wikiparser-node/package.json');
@@ -132,6 +199,10 @@ const answer = async lines => {
 				if (first?.type === 'redirect') {
 					Parser.redirects.set(title, first.lastChild.getTitle().getTitle());
 				}
+			}
+			if (asked.want === 'tree') {
+				say(tree(Parser, config, asked));
+				continue;
 			}
 			const page = Parser.parse(asked.text, false, undefined, config, asked.title);
 			if (asked.want === 'html') {

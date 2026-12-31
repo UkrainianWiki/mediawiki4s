@@ -6,7 +6,7 @@ import json
 import re
 
 from common import (COUNTED, FEWEST_CASES, NO, NOT_MEASURED, ONLY_NOTHING, OWN, PARTLY, SAYS_SO,
-                    YES, Refused, cell, code, compared, table)
+                    VARIANT, YES, Refused, cell, code, compared, makes_pages, table)
 from run import (ADAPTER, CANNOT, FAILED, OTHER, SAME, SLOW, digest, is_probe, our_answers, state_of)
 
 NOT_AIM = "not its aim"
@@ -82,11 +82,15 @@ def parsers(folder, results, cases, head_of):
     """The parsers of `folder` with the state and "lacks" of each case, by its id, or None for one
     without a result. A result that is not one to the cases as they are now is refused, and one
     whose head is not `head_of` the parser's folder."""
-    # Those to the official tests are read by official.py.
-    files = {path.name for path in results.glob("*.tsv") if not path.name.startswith("official-")}
+    # Those to the official tests are read by official.py, those about trees by trees.py, and those
+    # of a parser with another setting by variants.py.
+    files = {path.name for path in results.glob("*.tsv")
+             if not path.name.startswith(("official-", "trees-")) and VARIANT not in path.name}
     found = []
     for path in sorted(folder.glob("*/parser.json")):
         about = json.loads(path.read_text(encoding="utf-8"))
+        if not makes_pages(about):
+            continue
         name = path.parent.name
         for aim in about["not_aim"]:
             if not re.match(r"https://\S+$", aim.get("url", "")):
