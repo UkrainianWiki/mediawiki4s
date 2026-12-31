@@ -73,16 +73,10 @@
       "note": "a program gives it the pages, from where it likes"
     },
     {
-      "row": "change, add, remove a value of a template call",
-      "answer": "no",
-      "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L95-L141",
-      "note": "it changes the text on the way to HTML only"
-    },
-    {
-      "row": "the rest stays as it was when a call is changed",
-      "answer": "no",
-      "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L95-L141",
-      "note": "it changes the text on the way to HTML only"
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/TrueBrain/wikitexthtml/blob/f6621beea1c41ace59064b46b043a321ff41f422/wikitexthtml/page.py#L70",
+      "note": "by `plain_text` of the tree that `prepare` gives"
     }
   ],
   "remarks": [
@@ -91,6 +85,25 @@
         "pictures and galleries"
       ],
       "note": "it knows pictures as `File:` only, not by a wiki's own name of the namespace; the picture of the English probe is there with its caption, but the sign 🔍 beside it is one word too many"
+    },
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "`prepare`, the first half of its way to HTML, gives a tree of wikitextparser, the library that it is built on. It leaves out comments, reads `<nowiki>` as a mark of its own and puts in the default of a parameter"
+    },
+    {
+      "rows": [
+        "read a value of a template call",
+        "change, add, remove a value of a template call"
+      ],
+      "note": "`prepare` leaves a call in its tree when the wiki has no such template, so our program tells it of no templates"
+    },
+    {
+      "rows": [
+        "the rest stays as it was when a call is changed"
+      ],
+      "note": "`prepare` takes comments out, puts in functions and variables, and writes `<nowiki>` and lines that begin with a blank otherwise"
     }
   ]
 }

@@ -6,7 +6,7 @@ import json
 import pathlib
 import re
 
-from common import NO, OWN, PARTLY, YES, Refused, hashed, lines, makes_pages, once, percent, table
+from common import OWN, Refused, hashed, lines, makes_pages, once, percent, table
 
 HERE = pathlib.Path(__file__).resolve().parent
 ASKED = HERE / "cases" / "trees.jsonl"
@@ -367,7 +367,6 @@ def read(path, first, some):
 # The page.
 
 HEADING = "Trees"
-ELEMENT = "element"
 YES_BACK = BACK[True]
 SORTS = {"usual": "usual", "nested": "one in another", "broken": "broken or odd"}
 # A kind that the parser has not apart from others.
@@ -417,23 +416,6 @@ def of_rows(some):
     return {row: [case for case in some if case["row"] == row] for row in ROWS}
 
 
-def states_of(parser, some):
-    """The state of each row for the first tables: right in every case, in some or in none, or not
-    told apart."""
-    found = {}
-    for row, mine in of_rows(some).items():
-        right = share(mine, parser)
-        if right is not None:
-            found[ELEMENT, row] = NOT_TOLD if right == CANNOT else \
-                NO if right == 0 else YES if right == 1 else PARTLY
-    return found
-
-
-def names():
-    """The rows as names of the first tables."""
-    return [{"kind": ELEMENT, "name": row, "group": HEADING, "wikis": []} for row in ROWS]
-
-
 def made(found, some):
     """The figures, as the JSON has them."""
     def shares(mine):
@@ -459,10 +441,9 @@ INTRODUCTION = (
     "seldom have: what a parser has right of the usual ones stands in the last table. "
     "mediawiki4s was built to give the trees of this very preprocessor and is tested against it "
     "with other texts, which the others are not, so its shares are what was to be expected.\n\n"
-    "**XOWA, Bliki, wikitextprocessor and mwlib have trees too, and we did not ask them.** We "
-    "began with the parsers whose main product is a tree. Each of the other four needs an adapter that reads "
-    "its own kinds of nodes, and we have not written these yet. That is our lack and says "
-    "nothing of their trees.")
+    "**Parsoid, XOWA, Bliki, wikitextprocessor and mwlib have trees too, and were not asked these "
+    "texts.** We began with the parsers whose main product is a tree. The others were asked for "
+    "the trees of a few [small pages](#the-probes) only.")
 
 HOW = "\n".join([
     "- **n %**: of the texts of the row, those in which every element of the kind is as "

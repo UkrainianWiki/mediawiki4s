@@ -94,7 +94,8 @@ object Main:
         .flatMap(_.pages)
         .map(page => ujson.write(page.toJson)),
       "ours-probes.jsonl" -> toProbes(folder, words),
-      "ours-trees.jsonl" -> trees(answers.resolve(Trees))
+      "ours-trees.jsonl" -> trees(answers.resolve(Trees)),
+      "ours-runs.jsonl" -> runs(folder)
     )
 
   /** Each probe is asked on the wiki of its language, of which MediaWiki answered the cases too. */
@@ -108,6 +109,12 @@ object Main:
         language -> OurAnswers(Answers.read(linesOf(file).take(1).iterator), words)
     val ours = ofLanguage.toMap
     probes.map(probe => ujson.write(ours(probe("language").str).ofProbe(probe)))
+
+  /** What a program does with a page, on the Ukrainian wiki. */
+  private def runs(folder: Path): Vector[String] =
+    val file = folder.resolve(Answered).resolve(Languages).resolve("uk.jsonl")
+    val ours = OurRuns(Answers.read(linesOf(file).take(1).iterator))
+    linesOf(folder.resolve("cases/runs.jsonl")).map(line => ujson.write(ours.of(ujson.read(line))))
 
   /** The cases about trees, which MediaWiki answered on a wiki of their own. */
   private def trees(file: Path): Vector[String] =

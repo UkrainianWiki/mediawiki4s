@@ -400,20 +400,6 @@ class Section(unittest.TestCase):
                          "partly, 0 of 3 (1 in part, 1 not measured)")
         self.assertEqual(cell({A: "no"}, "other"), "no (2 not measured)")
 
-    def test_what_is_not_told_apart_stands_beside_the_count(self):
-        names = [("element", name) for name in ("calls", "links", "files")]
-        def cell(*states):
-            found, = overview.made([row("tree", names)], [
-                parser("P", dict(zip(names, states)))], set(names))
-            return found["cells"]["P"]
-        apart = "not told apart"
-        self.assertEqual(overview.words(cell("yes", "yes", apart)), "yes (1 not told apart)")
-        self.assertEqual(overview.words(cell("yes", "partly", apart)),
-                         "partly, 1 of 2 (1 in part, 1 not told apart)")
-        self.assertEqual(overview.words(cell("yes", apart, apart)), "yes (2 not told apart)")
-        self.assertEqual(overview.share_of(cell("yes", "yes", apart)), 1)
-        self.assertEqual(cell(apart, apart, apart)["state"], "unknown")
-
     def test_a_row_tells_what_it_holds(self):
         names = [("tag", "ref"), ("call", "lc"), ("cases", "mw.title, all"), ("switch", "toc")]
         found, = self.section(
@@ -424,11 +410,6 @@ class Section(unittest.TestCase):
                       "`lua-10`. Of made-up pages.", found)
         self.assertNotIn("**a dump**", found)
         self.assertLess(found.index("What each row holds"), found.index("- **the language**"))
-
-    def test_a_row_of_the_trees_names_its_elements(self):
-        found, = self.section([row("tree", [("element", "calls")])],
-                              [parser("P", {("element", "calls"): "yes"})])
-        self.assertIn("- **tree**: calls of templates, and where they stand.", found)
 
     def test_names_of_two_kinds_always_stand_in_one_order(self):
         names = [(kind, name) for name in "abcdefgh" for kind in ("call", "tag")]
