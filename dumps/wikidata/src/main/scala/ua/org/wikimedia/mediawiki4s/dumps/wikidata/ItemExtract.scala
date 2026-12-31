@@ -39,7 +39,8 @@ final class ItemExtract(
     throw IllegalArgumentException(
       s"${wikis.size} wikis with the names ${names.mkString(", ")}: each needs one of its own"
     )
-  for (wiki, name) <- wikis.zip(names) ++ merged.map(_ -> Wikidata) do requireOf(wiki, name)
+  for (wiki, name) <- wikis.zip(names) do requireOf(wiki, name)
+  merged.foreach(requireWikidata)
 
   /** Makes the store `folder`, which must not be there yet, and gives what [[ItemStore.about]] of
     * it is. When it fails or is interrupted, nothing is left of it; a process that is killed leaves
@@ -74,14 +75,14 @@ final class ItemExtract(
       val used = EntityNumbers()
       for (wiki, name) <- wikis.zip(names) do
         told(Progress.Used(name, readUsed(wiki, threads, used)))
-      val tables = merged.map(MergedEntities.read(_, threads))
-      if tables.exists(_.last.isNone) then
-        throw IllegalArgumentException("the tables of the merged entities have no entity at all")
+      val tables = merged.map(MergedEntities.ofWikidata(_, threads))
       tables.foreach(found => told(Progress.Merged(found.pairs.size)))
       val wanted = withTargets(used, tables.fold(EntityPairs.Empty)(_.pairs))
 
       val numbers = EntityNumbers()
-      val progress = Reading(writer, told)
+      val size = Files.size(dump.file)
+      val progress =
+        BytesRead(bytes => told(Progress.Reading(bytes, size, writer.count)))
       val read = dump.read(threads, progress.seen(_))(0L)(
         (count, line) =>
           val code = EntityCode.of(line.id)
@@ -144,22 +145,6 @@ final class ItemExtract(
     val codes = used.without(numbers).filter(code => tables.flatMap(_.pairs.get(code)).isEmpty)
     Progress.Lacking(codes.length, codes.count(code => tables.exists(!_.last.reach(code))))
 
-  /** Tells how far the reading of the dump is, now and then. The caller's thread alone uses it. */
-  private final class Reading(writer: ItemStoreWriter, told: Progress => Unit):
-    private val size = Files.size(dump.file)
-    // scalafix:off DisableSyntax.var
-    private var bytes = 0L
-    private var next = Step
-    // scalafix:on DisableSyntax.var
-
-    def seen(more: Int): Unit =
-      bytes += more
-      if bytes >= next then
-        next = bytes + Step
-        tell()
-
-    def tell(): Unit = told(Progress.Reading(bytes, size, writer.count))
-
 object ItemExtract:
 
   /** How far a store is. */
@@ -187,10 +172,10 @@ object ItemExtract:
       */
     case Lacking(entities: Int, newer: Int)
 
-  /** How many bytes of the dump are read before it is told again. */
-  private val Step = 1L << 28
-
   private val Wikidata = "wikidatawiki"
+
+  /** Fails when `tables` say that they are not Wikidata's. */
+  private[wikidata] def requireWikidata(tables: TableReader): Unit = requireOf(tables, Wikidata)
 
   /** Fails when `tables` say that they are of another wiki than the one with this name. */
   private def requireOf(tables: TableReader, name: String): Unit = tables match
@@ -215,7 +200,15 @@ private[wikidata] object MergedEntities:
   /** The namespace of the properties on Wikidata; the items are in the main one. */
   private val Property = Namespace(120)
 
-  def read(tables: TableReader, threads: Int): MergedEntities =
+  /** What `tables` tell; without any entity they are not Wikidata's, an `IllegalArgumentException`.
+    */
+  def ofWikidata(tables: TableReader, threads: Int): MergedEntities =
+    val found = read(tables, threads)
+    if found.last.isNone then
+      throw IllegalArgumentException("the tables of the merged entities have no entity at all")
+    found
+
+  private def read(tables: TableReader, threads: Int): MergedEntities =
     val targets = readTargets(tables)
     val others = EntityNumbers()
     val pages =

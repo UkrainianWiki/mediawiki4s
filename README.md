@@ -53,7 +53,7 @@ One of them beside `core`, for streams in the type of the library that your prog
 | [`mediawiki4s-dumps-categories`](dumps/categories) | the category graph of a wiki, read from a run of its database dumps |
 | [`mediawiki4s-dumps-history`](dumps/history) | every edit of a wiki without its text, read from Wikimedia's monthly edit history files |
 | [`mediawiki4s-dumps-pages`](dumps/pages) | the text of every page of a wiki with its newest revision, read from Wikimedia's content file exports |
-| [`mediawiki4s-dumps-wikidata`](dumps/wikidata) | the items of Wikidata that chosen wikis use, taken from its dump into a store on the disk |
+| [`mediawiki4s-dumps-wikidata`](dumps/wikidata) | the items of Wikidata that chosen wikis use, taken from its dump into a store on the disk, or any item, found in the dump by an index |
 | [`mediawiki4s-pageviews`](dumps/pageviews) | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 | [`mediawiki4s-replicas`](database) | the live copies of Wikimedia wikis' databases, read by typed columns or asked for pages, revisions, accounts, the members of a category, the pages with a template and the uploads of files, and a tool's own database on Toolforge |
 
@@ -80,8 +80,19 @@ One of them beside `core`, for streams in the type of the library that your prog
 
 ### In a build
 
+**No version is published yet.** Until the first release, publish the artifacts on your own computer with `sbt 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal`, and take `0.0.0-SMOKE` for `{version}`.
+
+With sbt:
+
 ```
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"
+```
+
+With [Scala CLI](https://scala-cli.virtuslab.org/), at the top of a file ([an example](smoke/scala-cli/values.scala)):
+
+```
+//> using scala 3.9.0
+//> using dep ua.org.wikimedia::mediawiki4s-core:{version}
 ```
 
 Every mediawiki4s artifact of a build must have the same version; mixing versions is not supported. Keep it in one value:
