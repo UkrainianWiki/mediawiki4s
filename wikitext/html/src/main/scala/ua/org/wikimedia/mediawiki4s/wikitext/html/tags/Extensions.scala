@@ -1,15 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.ExpansionSite
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{ExpansionSite, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.Attributes
-import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags
+import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, PageTags}
 
 /** The extensions whose tags the renderer knows only by [[TagExtension]]. */
 private[html] object Extensions:
 
-  /** Those of the wiki `site`. */
-  def of(site: ExpansionSite): Vector[TagExtension] =
-    Vector(Poems(site.syntax.words.protocols))
+  /** Those of the wiki `site`, whose pages `source` knows. A new one is a line here. */
+  def of(site: ExpansionSite, rules: PageRules, source: PageSource): Vector[TagExtension] =
+    val protocols = site.syntax.words.protocols
+    Vector(Poems(protocols), TimelineTags(source, rules.files, protocols))
 
   /** `all`, when each name is in lower case and of one of them alone, and of no tag that the
     * renderer reads itself.

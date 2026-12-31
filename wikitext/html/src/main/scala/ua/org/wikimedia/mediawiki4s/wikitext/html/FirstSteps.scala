@@ -75,8 +75,6 @@ final private[html] class FirstSteps(
   private val imageMaps =
     ImageMapHtml(pictures, titles, site.general, links, holders, web, aside.all)
 
-  private val timelines = Timelines(source, rules.files, site.syntax.words.protocols)
-
   private val maps = rules.maps.map(MapHtml(_, site.general, title, revision))
   private val idsOfMaps = MapIds()
 
@@ -90,13 +88,12 @@ final private[html] class FirstSteps(
     */
   def askForFiles(text: String, made: Vector[Made]): Unit =
     val ofTags = made.flatMap:
-      case passage: Passage         => internal.filesIn(passage.expanded.text)
-      case gallery: Gallery         => gallery.files
-      case map: ImageMap            => imageMaps.filesOf(map)
-      case own: OwnMade             => own.files(writing)
-      case _: Timeline | _: PageMap => Vector.empty
+      case passage: Passage => internal.filesIn(passage.expanded.text)
+      case gallery: Gallery => gallery.files
+      case map: ImageMap    => imageMaps.filesOf(map)
+      case own: OwnMade     => own.files(writing)
+      case _: PageMap       => Vector.empty
     files.ask(internal.filesIn(text) ++ ofTags)
-    timelines.ask(made.collect { case timeline: Timeline => timeline })
     tags.ask()
 
   /** `used` and what the links and the files of the texts read so far were asked for. */
@@ -161,11 +158,6 @@ final private[html] class FirstSteps(
           htmlOfMade.put(map, html.getOrElse(CoreTags.unsupported(map.written))): Unit
           val unknown = Option.when(html.isEmpty)(Problem.Kind.NoFile(map.file))
           problemsOfMade.put(map, unknown.toVector ++ holders.takeNotListed()): Unit
-          before
-        case timeline: Timeline =>
-          val (html, problem) = timelines.html(timeline)
-          htmlOfMade.put(timeline, html): Unit
-          problemsOfMade.put(timeline, problem.toVector): Unit
           before
         case own: OwnMade =>
           val MadeHtml(html, problems) = own.html(writing)

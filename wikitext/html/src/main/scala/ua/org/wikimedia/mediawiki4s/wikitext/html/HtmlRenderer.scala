@@ -37,7 +37,7 @@ final class HtmlRenderer private[html] (
       source: PageSource,
       limits: Limits,
       scripting: Scripting
-  ) = this(site, rules, source, limits, scripting, Extensions.of(site))
+  ) = this(site, rules, source, limits, scripting, Extensions.of(site, rules, source))
 
   /** One without modules. */
   def this(site: ExpansionSite, rules: PageRules, source: PageSource, limits: Limits) =

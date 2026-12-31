@@ -55,6 +55,9 @@ final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
   /** As [[TagPage.item]]. */
   def item(html: String): String = open.item(html)
 
+  /** As [[TagPage.source]]: `tag` as a page writes it. */
+  def source(tag: Tag): String = open.source(tag)
+
   /** Gives what sets the cells back to what they have now. */
   def undo(): () => Unit =
     val back = cells.toVector.map(_.undo())
