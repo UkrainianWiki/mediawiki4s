@@ -42,14 +42,13 @@ fn attributes(html: &str) -> Vec<(std::ops::Range<usize>, Value)> {
         .collect()
 }
 
-/// The part that is the call of a template with this name.
+/// The part that is the call of a template with this name, which its link tells.
 fn part_of<'a>(said: &'a mut Value, call: &str) -> Option<&'a mut Value> {
+    let link: String = call.bytes()
+        .map(|one| if one.is_ascii() { char::from(one).into() } else { format!("%{one:02X}") })
+        .collect();
     said["parts"].as_array_mut()?.iter_mut().find(|part| {
-        part["template"]["target"]["wt"].as_str().is_some_and(|name| {
-            let mut letters = name.trim().chars();
-            letters.next().map(|first| first.to_uppercase().collect::<String>() + letters.as_str())
-                .is_some_and(|name| name == call)
-        })
+        part["template"]["target"]["href"].as_str() == Some(&format!("./Template:{link}"))
     })
 }
 

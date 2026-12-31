@@ -15,11 +15,14 @@ import gplx.xowa.parsers.hdrs.Xop_hdr_tkn;
 import gplx.xowa.parsers.lists.Xop_list_tkn;
 import gplx.xowa.parsers.lnkis.Xop_lnki_tkn;
 import gplx.xowa.parsers.miscs.Xop_ignore_tkn;
+import gplx.xowa.parsers.amps.Xop_amp_tkn_ent;
 import gplx.xowa.parsers.tmpls.Arg_itm_tkn;
 import gplx.xowa.parsers.tmpls.Arg_nde_tkn;
+import gplx.xowa.parsers.tmpls.Xot_fmtr;
 import gplx.xowa.parsers.tmpls.Xot_invk_tkn;
 import gplx.xowa.parsers.tmpls.Xot_prm_tkn;
 import gplx.xowa.parsers.xndes.Xop_xnde_tkn;
+import gplx.xowa.xtns.cites.Ref_nde;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -76,7 +79,7 @@ public final class Program {
       case "lists":
         Xop_root_tkn whole = second(asked);
         List<Object> lists = new ArrayList<>();
-        lists(children(whole), whole.Root_src(), lists);
+        lists(children(whole), whole.Root_src(), 0, "ul", lists);
         answer.put("lists", lists);
         return true;
       default:
@@ -117,6 +120,11 @@ public final class Program {
 
   private static List<Xop_tkn_itm> children(Xop_tkn_itm token) {
     List<Xop_tkn_itm> found = new ArrayList<>();
+    if (token instanceof Xop_xnde_tkn && ((Xop_xnde_tkn) token).Xnde_xtn() instanceof Ref_nde) {
+      Xop_root_tkn body = ((Ref_nde) ((Xop_xnde_tkn) token).Xnde_xtn()).Body();
+      if (body != null) found.add(body);
+      return found;
+    }
     if (token instanceof Xot_invk_tkn) {
       Xot_invk_tkn call = (Xot_invk_tkn) token;
       found.add(call.Name_tkn());
@@ -127,13 +135,37 @@ public final class Program {
     } else if (token instanceof Xot_prm_tkn) {
       Xot_prm_tkn parameter = (Xot_prm_tkn) token;
       if (parameter.Find_tkn() != null) found.add(parameter.Find_tkn());
-      if (parameter.Dflt_tkn() != null) found.add(parameter.Dflt_tkn());
+      // It hands its default to who writes it, and to nobody else.
+      parameter.Tmpl_fmt(null, null, new Xot_fmtr() {
+        @Override
+        public void Reg_prm(Xop_ctx context, byte[] src, Xot_prm_tkn self, int number, byte[] key,
+            Xop_tkn_itm other) {
+          if (other != null) found.add(other);
+        }
+
+        @Override
+        public void Reg_ary(Xop_ctx context, byte[] src, boolean isStatic, int from, int until,
+            int count, Xop_tkn_itm[] some) {}
+
+        @Override
+        public void Reg_tmpl(Xop_ctx context, byte[] src, Xop_tkn_itm name, int count,
+            Arg_nde_tkn[] arguments) {}
+
+        @Override
+        public void Reg_arg(Xop_ctx context, byte[] src, int place, Arg_nde_tkn self) {}
+      });
     } else if (token instanceof Xop_lnki_tkn) {
       found.add(((Xop_lnki_tkn) token).Caption_tkn());
     } else {
       for (int at = 0; at < token.Subs_len(); at++) found.add(token.Subs_get(at));
     }
     return found;
+  }
+
+  /** What a call is called stands where an argument has its name. */
+  private static String name(Xot_invk_tkn call, byte[] src) {
+    Arg_nde_tkn name = call.Name_tkn();
+    return written(name.KeyTkn_exists() ? name.Key_tkn() : name.Val_tkn(), src);
   }
 
   private static String written(Arg_itm_tkn part, byte[] src) {
@@ -159,7 +191,7 @@ public final class Program {
 
   private static Xot_invk_tkn call(Xop_tkn_itm token, byte[] src, String name) {
     if (token instanceof Xot_invk_tkn) {
-      String own = written(((Xot_invk_tkn) token).Name_tkn().Val_tkn(), src);
+      String own = name((Xot_invk_tkn) token, src);
       if (!own.isEmpty() && (own.substring(0, 1).toUpperCase() + own.substring(1)).equals(name))
         return (Xot_invk_tkn) token;
     }
@@ -198,7 +230,7 @@ public final class Program {
   private static Object element(Xop_tkn_itm token, byte[] src, List<Object> inside) {
     if (token instanceof Xot_invk_tkn)
       return Protocol.element(
-          "template", written(((Xot_invk_tkn) token).Name_tkn().Val_tkn(), src), inside);
+          "template", name((Xot_invk_tkn) token, src), inside);
     if (token instanceof Xot_prm_tkn)
       return Protocol.element("parameter", written(((Xot_prm_tkn) token).Find_tkn(), src), inside);
     if (token instanceof Xop_ignore_tkn
@@ -208,7 +240,7 @@ public final class Program {
       return Protocol.element("heading", ((Xop_hdr_tkn) token).Num(), inside);
     if (token instanceof Xop_lnki_tkn)
       return Protocol.element("link", ((Xop_lnki_tkn) token).Ttl() == null ? null
-          : String_.new_u8(((Xop_lnki_tkn) token).Ttl().Full_txt_w_ttl_case()), inside);
+          : String_.new_u8(((Xop_lnki_tkn) token).Ttl().Full_txt()), inside);
     if (token.Tkn_tid() == Xop_tkn_itm_.Tid_tblw_tb) return Protocol.element("table", null, inside);
     if (token instanceof Xop_xnde_tkn) {
       String name = tag(token);
@@ -227,10 +259,20 @@ public final class Program {
   private static String own(
       List<Xop_tkn_itm> tokens, byte[] src, java.util.function.Predicate<Xop_tkn_itm> left) {
     StringBuilder all = new StringBuilder();
-    for (Xop_tkn_itm token : tokens)
-      if (!left.test(token) && !(token instanceof Xop_ignore_tkn))
-        all.append(text(src, token.Src_bgn_grp(token.Tkn_grp(), token.Tkn_sub_idx()),
-            token.Src_end_grp(token.Tkn_grp(), token.Tkn_sub_idx())));
+    // A line end between two tokens has no token with a place of its own.
+    int at = -1;
+    for (Xop_tkn_itm token : tokens) {
+      int from = token.Src_bgn_grp(token.Tkn_grp(), token.Tkn_sub_idx());
+      int until = token.Src_end_grp(token.Tkn_grp(), token.Tkn_sub_idx());
+      if (from < 0 || until < from) continue;
+      String between = text(src, at, from);
+      if (between.trim().isEmpty()) all.append(between);
+      if (token instanceof Xop_amp_tkn_ent)
+        all.appendCodePoint(((Xop_amp_tkn_ent) token).Char_int());
+      else if (!left.test(token) && !(token instanceof Xop_ignore_tkn))
+        all.append(text(src, Math.max(from, at), until));
+      at = Math.max(at, until);
+    }
     return all.toString();
   }
 
@@ -275,7 +317,8 @@ public final class Program {
   }
 
   /** An item is what stands between its token and the next one of a list. */
-  private static void lists(List<Xop_tkn_itm> tokens, byte[] src, List<Object> found) {
+  private static void lists(
+      List<Xop_tkn_itm> tokens, byte[] src, int level, String kind, List<Object> found) {
     for (int at = 0; at < tokens.size(); at++) {
       Xop_tkn_itm token = tokens.get(at);
       if (token instanceof Xop_list_tkn && ((Xop_list_tkn) token).List_bgn() == 1) {
@@ -285,7 +328,11 @@ public final class Program {
             ((Xop_list_tkn) token).List_path().length,
             own(tokens.subList(at + 1, until), src, one -> false)));
       }
-      lists(children(token), src, found);
+      boolean isList = tag(token).matches("[uo]l");
+      if (tag(token).equals("li"))
+        found.add(Arrays.asList(
+            kind, level, own(children(token), src, one -> tag(one).matches("[uo]l"))));
+      lists(children(token), src, isList ? level + 1 : level, isList ? tag(token) : kind, found);
     }
   }
 }

@@ -20,7 +20,14 @@ const callOf = (page, {call}) => {
 const change = asked => {
 	const page = Parser.parse(asked.text), call = callOf(page, asked);
 	for (const [name, value] of Object.entries(asked.set ?? {})) {
-		call.setValue(name, value);
+		const argument = call.getArg(name);
+		if (argument) {
+			// The value in the tree has the blanks around it, so the new one gets them too.
+			const [, before, after] = /^(\s*)[^]*?(\s*)$/u.exec(String(argument.lastChild));
+			argument.setValue(before + value + after);
+		} else {
+			call.setValue(name, value);
+		}
 	}
 	for (const name of asked.remove ?? []) {
 		call.removeArg(name);
@@ -78,11 +85,47 @@ const tree = ({text}) => {
 	return top;
 };
 
-const tables = ({text}) => Parser.parse(text).querySelectorAll('table').map(
-	table => table.getAllRows().map(row => row.childNodes
-		.filter(cell => cell.type === 'td' && cell.subtype !== 'caption')
-		.map(cell => cell.innerText)),
-);
+/** The pairs of HTML's tags with one of these names, each with the range between them. */
+const pairs = (page, ...names) => page.querySelectorAll('html')
+	.filter(tag => !tag.closing && names.includes(tag.name))
+	.flatMap(tag => {
+		const range = tag.getRange();
+		return range ? [{
+			name: tag.name, nodes: range.childNodes,
+			start: range.getStartIndex(), end: range.getEndIndex(),
+		}] : [];
+	});
+
+const isIn = (one, other) => one !== other && other.start <= one.start && one.end <= other.end;
+
+/** The innermost of these pairs that one stands in. */
+const around = (one, some) => some.findLast(other => isIn(one, other));
+
+/** The text of a pair without what stands in pairs inside of it. */
+const own = (one, inside) => one.nodes.filter(node => {
+	const start = node.getAbsoluteIndex();
+	return !inside.some(other => isIn(other, one) && other.start - `<${other.name}>`.length <= start
+		&& start <= other.end);
+}).map(node => node.type === 'text' ? String(node) : node.text()).join('');
+
+const tables = ({text}) => {
+	const page = Parser.parse(text), ofHtml = pairs(page, 'table');
+	const rows = pairs(page, 'tr'), cells = pairs(page, 'td', 'th');
+	return [
+		...page.querySelectorAll('table').map(table => ({
+			start: table.getAbsoluteIndex(),
+			rows: table.getAllRows().map(row => row.childNodes
+				.filter(cell => cell.type === 'td' && cell.subtype !== 'caption')
+				.map(cell => cell.innerText)),
+		})),
+		...ofHtml.map(table => ({
+			start: table.start,
+			rows: rows.filter(row => around(row, ofHtml) === table).map(
+				row => cells.filter(cell => around(cell, rows) === row).map(cell => own(cell, ofHtml)),
+			),
+		})),
+	].sort((one, other) => one.start - other.start).map(table => table.rows);
+};
 
 const KINDS = {'*': 'ul', '#': 'ol', ';': 'dt', ':': 'dd'};
 
@@ -90,12 +133,22 @@ const KINDS = {'*': 'ul', '#': 'ol', ';': 'dt', ':': 'dd'};
  * the level of that one. */
 const lists = ({text}) => {
 	let level = 0;
-	return Parser.parse(text).querySelectorAll('list, dd').map(marks => {
+	const page = Parser.parse(text), ofHtml = pairs(page, 'ul', 'ol');
+	const items = pairs(page, 'li').map(item => ({
+		start: item.start, item: [
+			around(item, ofHtml)?.name ?? 'ul', ofHtml.filter(list => isIn(item, list)).length,
+			own(item, ofHtml),
+		],
+	}));
+	return [...items, ...page.querySelectorAll('list, dd').map(marks => {
 		const written = String(marks).trim(), after = marks.type === 'dd' && marks.previousSibling
 			&& !String(marks.previousSibling).endsWith('\n');
 		level = after ? level : written.length;
-		return [KINDS[written.at(-1)], level, marks.getRange().text()];
-	});
+		return {
+			start: marks.getAbsoluteIndex(),
+			item: [KINDS[written.at(-1)], level, marks.getRange().text()],
+		};
+	})].sort((one, other) => one.start - other.start).map(({item}) => item);
 };
 
 const ROWS = {

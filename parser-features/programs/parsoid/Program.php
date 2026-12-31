@@ -102,9 +102,7 @@ class Program extends Maintenance {
         foreach (DOMCompat::querySelectorAll($body, '[data-mw]') as $element) {
             $said = json_decode($element->getAttribute('data-mw'));
             foreach ($said->parts ?? [] as $at => $part) {
-                $own = trim($part->template->target->wt ?? '');
-                if ($own !== '' && MediaWikiServices::getInstance()->getContentLanguage()
-                    ->ucfirst($own) === $name) {
+                if (($part->template->target->href ?? null) === "./Template:$name") {
                     return [$element, $said, $at];
                 }
             }
@@ -224,7 +222,11 @@ class Program extends Maintenance {
 
     private function lists($body) {
         $found = [];
-        foreach (DOMCompat::querySelectorAll($body, 'li, dt, dd') as $item) {
+        // Asked for the three names at once, it gives them name by name.
+        foreach (DOMCompat::querySelectorAll($body, '*') as $item) {
+            if (!in_array(strtolower($item->nodeName), ['li', 'dt', 'dd'], true)) {
+                continue;
+            }
             $list = $this->around($item, self::LISTS);
             if ($list === null || str_contains($list->getAttribute('class') ?? '', 'mw-references')) {
                 continue;

@@ -30,11 +30,14 @@ import org.sweble.wikitext.parser.nodes.WtUnorderedList;
 import org.sweble.wikitext.parser.nodes.WtValue;
 import org.sweble.wikitext.parser.nodes.WtXmlComment;
 import org.sweble.wikitext.parser.nodes.WtXmlElement;
+import org.sweble.wikitext.parser.utils.StringConversionException;
 import org.sweble.wikitext.parser.utils.WtRtDataPrettyPrinter;
 
 /** The probes of runs.py with Sweble: see ../README.md. */
 public final class Program {
   private static final WikiConfig CONFIG = DefaultConfigEnWp.generate();
+  /** What its first step tells apart, with the comments, which the later ones take away. */
+  private static final List<String> OF_FIRST = List.of("template", "parameter", "tag", "comment");
   private static final WtEngineImpl ENGINE = new WtEngineImpl(CONFIG);
 
   public static void main(String[] args) throws Exception {
@@ -56,7 +59,12 @@ public final class Program {
         change(call(page, asked), asked);
         answer.put("text", print(page));
       }
-      case "tree" -> answer.put("tree", tree(parsed(id, text)));
+      case "tree" -> {
+        List<String> kinds = new ArrayList<>();
+        asked.getAsJsonArray("kinds").forEach(kind -> kinds.add(kind.getAsString()));
+        answer.put("tree", tree(OF_FIRST.containsAll(kinds)
+            ? ENGINE.preprocess(id, text, false, null).getPage() : parsed(id, text)));
+      }
       case "tables" -> {
         List<Object> found = new ArrayList<>();
         tables(parsed(id, text), found);
@@ -83,8 +91,13 @@ public final class Program {
     return WtRtDataPrettyPrinter.print(node);
   }
 
+  /** A name without its comments, as the parser's own class for texts gives it, else as written. */
   private static String name(WtNode node) {
-    return print(node).strip();
+    try {
+      return CONFIG.getAstTextUtils().astToText(node).strip();
+    } catch (StringConversionException notOnlyText) {
+      return print(node).strip();
+    }
   }
 
   // Template calls: the parser's first step has them, before anything else is read.
