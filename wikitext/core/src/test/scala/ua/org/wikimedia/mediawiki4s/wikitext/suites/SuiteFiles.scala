@@ -104,6 +104,15 @@ object SuiteFiles:
     sha256 = "8b42fc4bfd18b4ace240b4fe5ccf92401ab0eea2b51c23787a2d474930058018"
   )
 
+  /** The formulas of the extension Math, at the commit of `scripts/extension-source.sh`. */
+  val Math: Suite = Suite.gitHub(
+    name = "math",
+    repository = "wikimedia/mediawiki-extensions-Math",
+    commit = "f2a0a12962950c1e1978239006b6690fbb8da1e7",
+    folder = "tests/phpunit/integration/WikiTexVC",
+    sha256 = "b0cd5899ea9c2fef66c89d28a088028c2852fd1f8c2086d7bcf5a4129be78cbd"
+  )
+
   /** The tests of its extension Cite, at the last commit of the branch REL1_47: the same files as
     * in MediaWiki 1.47.1.
     */

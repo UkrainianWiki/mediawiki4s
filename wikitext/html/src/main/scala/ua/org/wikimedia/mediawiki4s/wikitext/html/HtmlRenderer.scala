@@ -86,7 +86,15 @@ final class HtmlRenderer(
         at,
         state,
         Purpose.Html,
-        PageTags(_, expander.site, rules.references, rules.maps, languageOf(name), sheets)
+        PageTags(
+          _,
+          expander.site,
+          rules.references,
+          rules.maps,
+          rules.formulas,
+          languageOf(name),
+          sheets
+        )
       )
     val revision = state.collect { case saved: PageState.Saved => saved.revision }
     val page = PageRun(
