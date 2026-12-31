@@ -119,6 +119,15 @@ scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/
   wikitext/language-names/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/languagenames/names   # the names of languages, those in English and Ukrainian beside the table too
 ```
 
+Formulas are compared one by one with what the extension Math of the image writes, about 1,000 a second. A new case goes into
+`wikitext/math/src/test/resources/formulas/formulas.jsonl` (made-up formulas only), a line `{"id","tex","attributes"}`; `commands.jsonl`
+beside it has one for each command. The answers are written again, never by hand. `"mathMode":"native"` in a line has the mode of a plain MediaWiki,
+`"tag":"chem"` the tag `<chem>`:
+
+```bash
+F=wikitext/math/src/test/resources/formulas/formulas.jsonl; scripts/wikitext-truth.sh formulas $F $F   # and commands.jsonl
+```
+
 What modules take from Wikidata is compared with a wiki that has Wikibase, at the commit of `scripts/wikibase-files.sh`, and items of its own.
 The decisions and gaps are in [wikitext/wikidata/DECISIONS.md](wikidata/DECISIONS.md). A new case, or an item, goes into
 `wikitext/wikidata/src/test/resources/wikidata/cases.jsonl` (made-up ones only; its first line has the items), and the answers beside it are written again,

@@ -54,6 +54,11 @@
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
+//   formulas  {"id","tex","attributes","tag","html","categories"}: a formula as the extension Math
+//            writes it, asked of its code alone, and the names of the categories that it puts the page
+//            into; "attributes" of a line has those of its tag, whose name is "math" unless "tag" tells
+//            another; "thrown" of the answer has the error that ends the page. The wiki's mode is
+//            Wikimedia's, `mathjax`; "mathMode":"native" in a line (`html` too) takes a plain wiki's
 //   official  {"id","expanded","html"}: a case of parser-features/official.py on the wiki SITE,
 //            whose pages are saved too; "html", the page's HTML, only for a case that has it
 //   official-pages  saves the pages of that wiki, from the number 1 on, and says nothing
@@ -75,6 +80,7 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\JsonConfig\JCContentHandler;
 use MediaWiki\Extension\JsonConfig\JCSingleton;
+use MediaWiki\Extension\Math\HookHandlers\ParserHooksHandler;
 use MediaWiki\Extension\TemplateStyles\Hooks as TemplateStylesHooks;
 use MediaWiki\Extension\TemplateStyles\TemplateStylesContent;
 use MediaWiki\FileRepo\File\LocalFile;
@@ -306,6 +312,7 @@ class Truth extends Maintenance {
     private $parser;
     private $preprocessor;
     private $build;
+    private $formulas;
     private $shared;
     // Whether the wiki counts what the last case said, and not what it has.
     private $hasNumbers = false;
@@ -321,7 +328,7 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'extracts', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
+            'passes', 'html', 'extracts', 'formulas', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
         } elseif ($mode === 'official') {
@@ -465,6 +472,12 @@ class Truth extends Maintenance {
                 $given = $this->html($case, $mode === 'wikidata');
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'formulas') {
+                $case['attributes'] = (object)($case['attributes'] ?? []);
+                unset($case['thrown']);
+                $this->write($this->json(array_replace($case, $this->formula($case))));
                 continue;
             }
             if ($mode === 'extracts') {
@@ -745,6 +758,9 @@ class Truth extends Maintenance {
         foreach (['magicISBNLinks', 'magicPMIDLinks', 'magicRFCLinks'] as $kind) {
             $options->setOption($kind, $case['magicLinks'] ?? false);
         }
+        if ($case['math'] ?? false) {
+            $options->setOption('math', $case['mathMode'] ?? 'mathjax');
+        }
         $GLOBALS['wgCiteResponsiveReferences'] = !($case['wikimedia'] ?? false);
         $this->useStyleUrls($case['wikimedia'] ?? false);
         // Each page has a wiki of its own, whose revisions have the same numbers.
@@ -770,6 +786,34 @@ class Truth extends Maintenance {
             + ['indicators' => $this->indicators($viewed)]
             + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
             + $this->coordinates($output) + $extracts;
+    }
+
+    // A formula by the hooks of the extension Math, without a page around it.
+    private function formula($case) {
+        $services = MediaWikiServices::getInstance();
+        $this->formulas ??= new ParserHooksHandler($services->get('Math.RendererFactory'),
+            $services->getUserOptionsLookup(), $services->getHookContainer(),
+            $services->getRevisionStore());
+        $options = ParserOptions::newFromAnon();
+        $options->setOption('math', $case['mathMode'] ?? 'mathjax');
+        $this->parser->startExternalParse($this->page(), $options, Parser::OT_HTML);
+        $hook = ($case['tag'] ?? 'math') === 'math' ? 'mathTagHook' : 'chemTagHook';
+        $attributes = (array)$case['attributes'];
+        try {
+            $html = (new ReflectionMethod($this->formulas, $hook))
+                ->invoke($this->formulas, $case['tex'], $attributes, $this->parser);
+            $html = is_array($html) ? $html[0] : $html;
+            $this->formulas->onParserAfterTidy($this->parser, $html);
+        } catch (Throwable $thrown) {
+            // What was not finished would come up again in the next formula.
+            $this->formulas = null;
+            return ['html' => null, 'categories' => [],
+                'thrown' => get_class($thrown) . ': ' . $thrown->getMessage()];
+        }
+        return ['html' => $html, 'categories' => array_map(
+            static fn($name) => str_replace('_', ' ', $name),
+            $this->parser->getOutput()->getCategoryNames()
+        )];
     }
 
     // The text of a page's HTML, by the extension's own code.

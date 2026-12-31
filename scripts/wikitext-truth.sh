@@ -37,6 +37,8 @@
 #                                 {{SHORTDESC:}}, for which it has Wikibase too
 #                                 "messages" of a line, which expand takes too, has texts of the
 #                                 interface by their keys, null for one that the wiki lacks
+#                                 With "math":true in every line, which html and wikidata take, it has
+#                                 formulas (Math), in Wikimedia's mode unless a line has "mathMode"
 #                                 With "imagemap":true in every line, which html and wikidata take, it
 #                                 has the image's own ImageMap
 #                                 With "extracts":true in every line it has the image's own TextExtracts
@@ -61,6 +63,10 @@
 #                                 has to be there: a page shows an error for one that is not, and
 #                                 stderr tells which are not. "usage" has every property of an item that
 #                                 a page read, where Wikimedia's tables have at most ten and then `C`
+#   formulas {in.jsonl} {out.jsonl}
+#                                 from lines {"id","tex","attributes"} to the same with "html", the
+#                                 formula as the extension Math writes it in an English wiki, and
+#                                 "categories": Truth.php. About 1,000 formulas a second
 #   names {in.jsonl} {out.jsonl} [{language}]
 #                                 from lines {"id","kind","name","as","title","text","pages"}, cases of
 #                                 parser-features/, to the same with "judged", whether this wiki has
@@ -153,7 +159,7 @@ NOT_STARTED=3
 usage() {
   echo "usage: scripts/wikitext-truth.sh trees|transcluded|links|tidy|filter|passes|css|extracts {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh expand|html|boxes|api|wikidata {in.jsonl} {out.jsonl} [en]" >&2
-  echo "       scripts/wikitext-truth.sh languages {in.jsonl} {out.jsonl}" >&2
+  echo "       scripts/wikitext-truth.sh languages|formulas {in.jsonl} {out.jsonl}" >&2
   echo "       scripts/wikitext-truth.sh names {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} [{language}]" >&2
   echo "       scripts/wikitext-truth.sh official {in.jsonl} {out.jsonl}" >&2
@@ -185,7 +191,7 @@ readable() {
   if [ ! -r "$1" ] || [ -d "$1" ]; then fail "cannot read $1" "$NOT_STARTED"; fi
 }
 
-COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" EXTRACTS=""
+COMMAND="${1:-}" SEED="" IN="" MORE="" WIKI=uk BY_BOTH="" MAPS="" GROUPS_OF_MAPS="" COORDINATES="" SILENT="" IMAGE_MAPS="" EXTRACTS="" FORMULAS=""
 # The wiki of the mode names, where each page is shown by both parsers.
 if [ "$COMMAND" = parsers ]; then
   COMMAND=names BY_BOTH=1
@@ -206,7 +212,7 @@ case "$COMMAND" in
     ;;
 esac
 case "$COMMAND" in
-  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | extracts | wikidata | languages | official)
+  trees | transcluded | links | tidy | filter | passes | expand | html | boxes | names | api | css | extracts | formulas | wikidata | languages | official)
     if [ "$#" -ne 3 ]; then usage; fi
     IN="$(absolute "$2")"
     OUT="$(absolute "$3")"
@@ -275,7 +281,8 @@ all_with() {
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }
-# Cases with maps, coordinates, image maps, silent functions or extracts have a wiki of their own, so that the
+if [ "$COMMAND" = formulas ]; then WIKI=en FORMULAS=1; fi
+# Cases with maps, coordinates, image maps, formulas, silent functions or extracts have a wiki of their own, so that the
 # answers to all others stay as they are.
 case "$COMMAND" in
   html | wikidata)
@@ -283,6 +290,7 @@ case "$COMMAND" in
     if all_with groups; then GROUPS_OF_MAPS=1; fi
     if all_with coordinates; then COORDINATES=1; fi
     if all_with imagemap; then IMAGE_MAPS=1; fi
+    if all_with math; then FORMULAS=1; fi
     ;;
   expand) if all_with coordinates; then COORDINATES=1; fi ;;
 esac
@@ -371,6 +379,10 @@ start() {
   fi
   if [ -n "$IMAGE_MAPS" ]; then
     docker exec "$NAME" sh -c "echo \"wfLoadExtension('ImageMap');\" >> LocalSettings.php" ||
+      fail "the wiki could not be set up"
+  fi
+  if [ -n "$FORMULAS" ]; then
+    docker exec "$NAME" sh -c "echo \"wfLoadExtension('Math');\" >> LocalSettings.php" ||
       fail "the wiki could not be set up"
   fi
   if [ -n "$EXTRACTS" ]; then with_extracts; fi
