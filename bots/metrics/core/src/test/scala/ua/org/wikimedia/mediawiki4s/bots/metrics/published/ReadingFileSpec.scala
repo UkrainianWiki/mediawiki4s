@@ -5,6 +5,7 @@ import java.time.Instant
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.{PublishedMoney, PublishedSpent}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 

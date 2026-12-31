@@ -4,6 +4,8 @@ import java.time.Instant
 
 import scala.concurrent.duration.*
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.{FundReport, PublishedMoney}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.Sheet
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 

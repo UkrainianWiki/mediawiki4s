@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.ListedSizes
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
 
 /** How far a count has got. `stage` is one of `stages`, the ids of those that this count has, in
   * order; of it `done` of `of` are done, in `unit`: activities, or a percentage (the constants of

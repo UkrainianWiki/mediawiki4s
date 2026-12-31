@@ -5,7 +5,6 @@ import java.time.LocalDate
 
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
   Entered,
   Note,
@@ -13,6 +12,17 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
   ResolvedTopic,
   Rulebook
 }
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decider, EntryCount, Lacking}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  DumpStatements,
+  Facts,
+  Property,
+  StatementAnswers,
+  Statements
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.{Comparison, Explain, Part, TopicList}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
@@ -27,6 +37,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   PagePropsTable,
   PageTable
 }
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource}
 import ua.org.wikimedia.mediawiki4s.replicas.Access
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
@@ -78,10 +89,12 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val book = rulebook(common)
     Files.createDirectories(kept.folder): Unit
     Outputs.writable(kept.folder)
+    val links = asked.wikidata.map(folder => DumpStatements(ItemLinks.open(existing(folder))))
+    if links.exists(!_.isWhole) then wiring.tell(Warnings.CutLinks)
     val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
     online match
-      case Left(folder) => prepareIn(common, book, existing(folder), preparation)
-      case Right(from)  => prepareFrom(common, book, from, preparation)
+      case Left(folder) => prepareIn(common, book, existing(folder), links, preparation)
+      case Right(from)  => prepareFrom(common, book, from, links, preparation)
 
   /** Where the dumps are read from by the environment. */
   private def chosen(): DumpSource =
@@ -97,42 +110,66 @@ private[cli] final class Commands(wiring: Main.Wiring):
         identity
       )
 
-  /** Makes the graph of the run in `--folder`. */
+  /** Makes the graph of the run in `--folder`, and takes the statements from `links` when there are
+    * some.
+    */
   private def prepareIn(
       common: Common,
       book: Rulebook,
       folder: Path,
+      links: Option[DumpStatements],
       preparation: Preparation
   ): Unit =
     val run = inFolder(common)(preparation.graph(common.wiki, common.run, Runs.in(folder)))
     book.ratings.foreach(preparation.ratings(common.wiki, run, Runs.in(folder), _))
+    links match
+      case Some(from) => take(common, book, run, from, preparation)
+      case None       => leave(common, run)
+    if besides(book).nonEmpty then wiring.tell("projects of other wikis left as they are too")
+
+  /** Tells that the kept statements stay as they are. */
+  private def leave(common: Common, run: LocalDate): Unit =
     val held = kept.statements(common.wiki).headOption
     val those = held.fold(s"none are kept, so run: ${command(common, None)}") { day =>
       s"those of ${Kept.stamp(day)}"
     }
     wiring.tell(s"statements left as they are, since --folder asks nothing of the network: $those")
     held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
-    if besides(book).nonEmpty then wiring.tell("projects of other wikis left as they are too")
 
-  /** Makes the graph of the run in the dumps of `from` and fetches the statements. */
+  /** Keeps the statements that the rulebook needs from `source`, and warns when they are far from
+    * the `run`.
+    */
+  private def take(
+      common: Common,
+      book: Rulebook,
+      run: LocalDate,
+      source: StatementAnswers,
+      preparation: Preparation
+  ): Unit =
+    val today = wiring.today()
+    preparation.statements(common.wiki, named(book), source, today)
+    Warnings.apart(run, source.day(today)).foreach(wiring.tell)
+
+  /** Makes the graph of the run in the dumps of `from` and takes the statements, from `links` when
+    * there are some, else from the service.
+    */
   private def prepareFrom(
       common: Common,
       book: Rulebook,
       from: Asked,
+      links: Option[DumpStatements],
       preparation: Preparation
   ): Unit =
     val userAgent = BotConfig.userAgent("topics", wiring.env)
     // As the other bots do for a Wikimedia host.
     if !userAgent.hasContact then
       throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
-    val today = wiring.today()
     Using.resource(wiring.network(userAgent, from.dumps, from.access)) { network =>
       wiring.tell(s"looking for the run; source: ${from.dumps.line}${downloads(from.dumps)}")
       val run = preparation.graph(common.wiki, common.run, network.runs)
       book.ratings.foreach(preparation.ratings(common.wiki, run, network.runs, _))
-      preparation.projects(besides(book), network.projects, today)
-      preparation.statements(common.wiki, named(book), network.statements, today)
-      Warnings.apart(run, today).foreach(wiring.tell)
+      preparation.projects(besides(book), network.projects, wiring.today())
+      take(common, book, run, links.getOrElse(network.statements), preparation)
     }
 
   private def downloads(source: DumpSource): String = source match
@@ -142,9 +179,10 @@ private[cli] final class Commands(wiring: Main.Wiring):
   /** The projects of other wikis that the topics' files name. */
   private def besides(book: Rulebook): Vector[ProjectName] = book.topics.flatMap(_.beside)
 
-  /** The properties that the topics' files name. */
+  /** The properties that the topics' files and the rules name. */
   private def named(book: Rulebook): Set[Property] =
-    book.topics.flatMap(file => file.inside ++ file.outside).map(_.property).toSet
+    book.topics.flatMap(file => file.inside ++ file.outside).map(_.property).toSet ++
+      book.rules.flatMap(_.properties).flatMap(Property.parse)
 
   private def existing(folder: Path): Path =
     if !Files.isDirectory(folder) then throw UsageError(s"no such folder: ${folder.toString}")

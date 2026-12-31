@@ -5,7 +5,9 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Labels
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.ExpenseRow
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
 
 /** What made-up payments were for. */
 class CategorySpec extends AnyFlatSpec with Matchers with PaymentTables:

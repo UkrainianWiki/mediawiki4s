@@ -6,7 +6,7 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicReference
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle

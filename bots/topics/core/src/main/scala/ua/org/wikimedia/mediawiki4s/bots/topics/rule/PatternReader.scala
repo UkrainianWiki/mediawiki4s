@@ -10,7 +10,7 @@ import org.apache.jena.sparql.core.{TriplePath, Var}
 import org.apache.jena.sparql.expr.{Expr as JenaExpr, ExprFunction}
 import org.apache.jena.sparql.path.{Path as JenaPath, *}
 import org.apache.jena.sparql.syntax.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 /** Reads Jena's syntax tree of a pattern into [[Clause]]s: triples, and filters
@@ -147,7 +147,7 @@ private[rule] final class PatternReader(source: RuleSource):
     else if iri.startsWith(RuleVocabulary.Wdt) then
       Property
         .parse(iri.stripPrefix(RuleVocabulary.Wdt))
-        .filter(Property.Rules.contains)
+        .filter(Property.InRules.contains)
         .map(Predicate.Direct(_))
         .toRight(unknown("is not a property a rule may use"))
     else Left(unknown("is not a predicate of a rule"))

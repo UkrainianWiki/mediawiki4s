@@ -4,6 +4,7 @@ import java.time.Instant
 
 import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.{PublishedMoney, PublishedSpent}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.PageTitle
 

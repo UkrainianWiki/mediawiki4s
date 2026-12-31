@@ -1,7 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.Labels
-import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.Category
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{
+  CategorySum,
+  CategoryTotals,
+  SpendingFiles
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
 import upickle.default.ReadWriter
 
 import BudgetJson.given

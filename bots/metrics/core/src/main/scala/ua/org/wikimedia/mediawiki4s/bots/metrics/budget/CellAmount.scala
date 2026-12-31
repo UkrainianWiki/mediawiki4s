@@ -2,12 +2,9 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import scala.util.matching.Regex
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{
-  CellRef,
-  PublishedText,
-  Reason,
-  SheetView
-}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.sheet.SheetView
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.CellRef
+import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PublishedText, Reason}
 
 /** What a cell says of a sum of money. */
 private[budget] enum CellAmount:

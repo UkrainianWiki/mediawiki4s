@@ -4,8 +4,20 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 
 | Project | Package | What it is |
 |---|---|---|
-| `botsTopics` (`core/`) | `bots.topics` | the engine, with no `Main`, argument reading or console; on `botsCommon`, `dumpsCategories`, `extWikimedia`, `tablesCore` and `jena-arq`, which only this unpublished tool has |
+| `botsTopics` (`core/`) | packages under `bots.topics` | the engine, with no `Main`, argument reading or console; on `botsCommon`, `dumpsCategories`, `dumpsWikidata`, `extWikimedia`, `tablesCore` and `jena-arq`, which only this unpublished tool has |
 | `botsTopicsCli` (`cli/`) | `bots.topics.cli` | the commands, over a `Main.Wiring` that a spec fills |
+
+## The packages
+
+- `facts`: what the rules are asked about, and where Wikidata's part comes from.
+- `rule`: one rule, read and run.
+- `project`: the projects of other wikis.
+- `book`: the rulebook's files.
+- `decide`: from the rulebook to the links.
+- `list`: from the links to a topic's articles.
+- `prepare`: what a run needs, made and kept.
+
+A new file goes in the package of its job, never in `topics` itself, where only the fixtures of specs are. No two packages refer to each other: each uses only those above it in this list, and `prepare` only `facts` and `project`.
 
 ## Deciding the links
 
@@ -25,6 +37,7 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 - **What is known of a graph's files** is an empty file beside it: `.checked`, or `.mounted` for a mounted copy of the site, whose SHA-1s are not compared. Without either every command says so, and `prepare` without `--folder` makes the graph again, unless the site no longer has the run. For a mounted one only `prepare` and `status` say so; it is kept while `prepare` reads a mounted copy, and made again when it reads the site.
 - **The ratings of a run** are kept beside its graph and removed when that graph is made anew. `prepare` never fails for them (`RatingsNotMade`), and a list without them says why (`NoRatings`).
 - **`StatementSource`** counts each set first and asks again when it does not come whole, since the service cuts long answers. A file of another wiki is refused. `prepare` fetches again unless today's file has every set that the rulebook needs.
+- **`StatementAnswers`** is what statements are taken from: the service (`StatementSource`) or the links of a dump (`DumpStatements`, `--wikidata`), whose day is the dump's. `Kept` has one file a day; one of the other source is put aside (`Kept.putAside`), one of a cut dump always made again.
 - **`ProjectSource`** is where the projects of other wikis are read from: `ReplicaProjects` first when `Access.found` finds a way to the replicas, then the API. Both give the same articles of a project. The next is asked when one fails or has none (`ProjectElsewhere`); `prepare` never fails for a project (`ProjectNotMade`), and then the older file stays. Only a tunnel that does not read or has no account stops it.
 - A User-Agent set without a contact is refused; with `--folder` none is needed.
 - A command warns when the statements are over 45 days from the run (`Prepared.Near`).

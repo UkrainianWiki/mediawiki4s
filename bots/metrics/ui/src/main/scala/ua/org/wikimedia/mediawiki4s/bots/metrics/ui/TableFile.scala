@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import scala.jdk.CollectionConverters.*
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.InputFile
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile
 
 /** A row of a table: its line in the file, from 1, and a cell for each of the table's columns, as
   * it stands there.

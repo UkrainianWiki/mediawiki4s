@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Facts
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Facts
 
 /** Puts the clauses of a rule in the order in which they are searched, and makes them ready to run.
   *

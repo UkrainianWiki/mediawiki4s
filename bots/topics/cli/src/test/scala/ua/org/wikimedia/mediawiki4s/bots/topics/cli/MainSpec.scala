@@ -17,9 +17,12 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 
-import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.{MadeLinks, MadeRun}
+import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
@@ -251,7 +254,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.write(Map("topics/science.tsv" -> "topic\tCategory:Science\ninside\tP106\tQ1\ta job\n"))
       fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
       fx.told should contain(
-        "the statements of today lack P106, the wiki's pages: fetching all of them again"
+        "the kept statements lack P106, the wiki's pages: fetching all of them again"
       )
       online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
   }
@@ -384,6 +387,84 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "statements left as they are, since --folder asks nothing of the network: those of 20260101"
     )
     fx.told.last should include("the statements are 334 days from the run")
+  }
+
+  /** A network whose dumps can be asked, but not Wikidata's service. */
+  private def withoutService(online: Online): UserAgent => Network = userAgent =>
+    val asked = online.network(userAgent)
+    new Network:
+      export asked.{close, projects, runs}
+      def statements = fail("the service was asked")
+
+  it should "take the statements from a folder of links, and ask the service nothing" in fresh {
+    fx =>
+      val links = MadeLinks.in(fx.folder).toString
+      val online = withoutService(Online("20261201"))
+      fx.run(online, "prepare", "--wiki", Wiki, "--wikidata", links) shouldBe ExitStatus.Ok
+      fx.kept.statements(Wiki) shouldBe Vector(MadeLinks.Day)
+      fx.told.last should startWith("statements kept in ")
+      fx.run(online, "prepare", "--wiki", Wiki, "--wikidata", links) shouldBe ExitStatus.Ok
+      fx.told.last should startWith("statements of the dump of 20261221 kept already: ")
+      fx.offline("status") shouldBe ExitStatus.Ok
+      fx.stdout.toString should include("statements  20261221, from a dump of Wikidata\n")
+  }
+
+  it should "take them with --folder too, and warn of a cut dump and of far days" in fresh { fx =>
+    MadeRun.write(fx.folder, "20261001", MadeRun.whole)
+    val links = MadeLinks.in(fx.folder, cut = true).toString
+    fx.offline("prepare", "--folder", fx.folder.toString, "--wikidata", links) shouldBe
+      ExitStatus.Ok
+    fx.kept.statements(Wiki) shouldBe Vector(MadeLinks.Day)
+    fx.told should contain(
+      "warning: the links are of a dump that was cut short: statements after the cut are missing"
+    )
+    fx.told.last should include("the statements are 81 days from the run")
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.stdout.toString should include(
+      "statements  20261221, from a dump of Wikidata that was cut short\n"
+    )
+  }
+
+  it should "say when the commands take newer statements than the dump's" in fresh { fx =>
+    fx.keep(Today)
+    val links = MadeLinks.in(fx.folder).toString
+    fx.run(
+      withoutService(Online("20261201")),
+      "prepare",
+      "--wiki",
+      Wiki,
+      "--wikidata",
+      links
+    ) shouldBe ExitStatus.Ok
+    val file = fx.kept.statementsFile(Wiki, MadeLinks.Day).toString
+    fx.told.last shouldBe "the other commands take the newer statements of 20261224; to have " +
+      s"them take these, give each: --statements $file"
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.stdout.toString should include("statements  20261224, from Wikidata's query service\n")
+    fx.offline("status", "--statements", file) shouldBe ExitStatus.Ok
+    fx.stdout.toString should include("statements  20261221, from a dump of Wikidata\n")
+  }
+
+  it should "take P361 when a rule names it" in fresh { fx =>
+    val rule = """# follow
+                 |# reason: a part of what its parent is about
+                 |?child mediawiki:isInCategory ?parent .
+                 |?parent schema:about ?whole .
+                 |?child schema:about/wdt:P361 ?whole .
+                 |""".stripMargin
+    fx.write(Map("rules/part-follow.rq" -> rule))
+    val links = MadeLinks.in(fx.folder).toString
+    val online = withoutService(Online("20261201"))
+    fx.run(online, "prepare", "--wiki", Wiki, "--wikidata", links) shouldBe ExitStatus.Ok
+    val made = Statements.read(fx.kept.statementsFile(Wiki, MadeLinks.Day)).toOption.get
+    made.size(Property.PartOf) shouldBe 2
+    fx.offline("status") shouldBe ExitStatus.Ok
+    fx.stdout.toString should not include "P361"
+  }
+
+  it should "refuse a folder of links that is not there" in fresh { fx =>
+    fx.offline("prepare", "--wikidata", fx.path("none")) shouldBe ExitStatus.Usage
+    fx.told.last should include("no such folder")
   }
 
   it should "make a graph again that was not checked, when it uses the network" in fixture { fx =>
@@ -708,7 +789,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     text shouldBe
       s"""wiki        xx.wikipedia
          |run         20261201: 6 categories, 7 articles, 4 links
-         |statements  20261224
+         |statements  20261224, from Wikidata's query service
          |rulebook    $version
          |
          |links                count   share
@@ -781,7 +862,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     Vector(
       "topic       Physics\n",
       "run         20261201 of xx.wikipedia\n",
-      "statements  20261224\n",
+      "statements  20261224, from Wikidata's query service\n",
       "articles    3 certain, 1 undecided (0 of them contradictory), 1 left out by outside\n",
       "categories  2 over followed links, 3 over all that are not stopped\n",
       "links       1 followed, 1 stopped, 1 undecided, of those from these categories\n",
