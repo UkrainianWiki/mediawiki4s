@@ -496,7 +496,7 @@ lazy val extWikimedia = project
     integrationSettings,
     styleChecks,
     name := "mediawiki4s-ext-wikimedia",
-    description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
+    description := "Wikimedia extension modules for mediawiki4s, generated from snapshots of commons.wikimedia.org and en.wikipedia.org",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 

@@ -51,8 +51,8 @@
 ### Task 1: The generated set
 
 **Files:**
-- Create: `snapshots/assessments/` (`set.json` by hand, the rest by the crawl), `api/ext-wikimedia/{P}/wikimedia/assessments/generated/` and its test folder, `docs.json` of `apidocs/assessments`, `AssessmentsExamples.scala`
-- Modify: `ApiDocs.Sets`, `ExamplesSpec`, `ExplainSpec`; the name files or `NameFilesSpec`'s lists where a parameter asks for it; `codegen/CLAUDE.md` (the sets and their wikis), `api/apidocs/CLAUDE.md`, `api/ext-wikimedia/{CLAUDE,README}.md`; `docs/coverage.md` by its script; `docs/superpowers/plans/2026-12-31-title-fields.md`
+- Create: `snapshots/assessments/` (`set.json` by hand, the rest by the crawl), `api/ext-wikimedia/{P}/wikimedia/assessments/generated/` and its test folder with `AssessmentsGeneratedSpec`, `docs.json` of `apidocs/assessments`, `AssessmentsExamples.scala`
+- Modify: `ApiDocs.Sets`, `ExamplesSpec`, `ExplainSpec`; the name files or `NameFilesSpec`'s lists where a parameter asks for it; `codegen/CLAUDE.md` (the sets and their wikis), `api/apidocs/CLAUDE.md`, `api/ext-wikimedia/CLAUDE.md`; `docs/coverage.md` by its script; `docs/superpowers/plans/2026-12-31-title-fields.md`
 
 **Interfaces:**
 - Produces, in `ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated`: `ProjectPagesParams` (`assessments`, `projects`, `limit`, `limitMax`, `continue`), `PageAssessmentsParams`, `ProjectsParams`
@@ -67,7 +67,7 @@
 
 **Files:**
 - Create: `api/ext-wikimedia/{P}/wikimedia/assessments/ProjectPages.scala`, `api/core/{P}/modules/PageProps.scala`, a spec of each
-- Modify: `api/ext-wikimedia/{CLAUDE,README}.md`, `api/core/README.md` if it lists the prop modules; `docs/coverage.md` by its script
+- Modify: `WikimediaBindingsSpec`, whose style checks and oracle see only the folder `wikimedia/` and the set `wikimedia`: they take the folder `assessments/` and `SetSnapshot("assessments")` too, or the new binding goes unchecked without a word; for core's binding the hand-kept tables of "Adding a New API Action" of `api/core/CLAUDE.md` (`BindingsOracleSpec`, `BindingStyleSpec`, `OracleModules`, `OracleCoverageSpec`, `TypedBindings`, `RawOnly`), then `sbt generateModules` for `CoreTypedExamples.scala`; `api/ext-wikimedia/CLAUDE.md`, `api/core/README.md` if it lists the prop modules; `docs/coverage.md` by its script
 
 **Interfaces:**
 - Consumes: `ProjectPagesParams` (task 1), core's `PagePropsParams`
@@ -164,7 +164,7 @@ it should "say that a project gives no importance" in …  // only "" → hasImp
 - [ ] **Step 1: write the tests.** `--beside` is a file of its own, as `--undecided`; it is written with the list, whole or not at all; its rows are those of `Comparison.columns`. Without the option no file is written and the list is the same to the byte. The summary has, after its other lines:
 
 ```text
-beside      Chess of en.wikipedia, 20261231: 8,018 articles, 12 of them without an item
+beside      Chess of en.wikipedia, 20261231: 8,030 articles, 12 of them without an item
   1,798 certain, 60 undecided, 0 contradictory, 700 elsewhere, 5,460 missing
 ```
 

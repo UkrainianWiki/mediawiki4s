@@ -79,7 +79,7 @@ it should "tell the image of a page, the better one of two" in:
 
 **Files:**
 - Create: `snapshots/assessments/` (`set.json` by hand, the rest by the crawl), `api/ext-wikimedia/{P}/wikimedia/assessments/generated/`, its test folder, `docs.json` of `apidocs/assessments`, `AssessmentsExamples.scala`
-- Modify: `ApiDocs.Sets`, `ExamplesSpec`, `ExplainSpec`, `NameFilesSpec` or the name files where a parameter asks for it, `api/apidocs/CLAUDE.md`, `api/ext-wikimedia/{CLAUDE,README}.md`, `docs/coverage.md` by its script
+- Modify: `ApiDocs.Sets`, `ExamplesSpec`, `ExplainSpec`, `NameFilesSpec` or the name files where a parameter asks for it, `api/apidocs/CLAUDE.md`, `api/ext-wikimedia/CLAUDE.md`, `docs/coverage.md` by its script
 
 **Interfaces:**
 - Produces: `PageAssessmentsParams` with `limit`, `limitMax`, `subprojects`, `continue`, in `ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated`; also `ProjectsParams`
@@ -98,8 +98,8 @@ it should "tell the image of a page, the better one of two" in:
 **Interfaces:**
 - Consumes: `PageAssessmentsParams` (task 2)
 - Produces:
-  - `final case class Assessment(project: String, quality: String, importance: String)` in the pack's `model`; `quality` is the key `class`
-  - `PageAssessments(): PropModule` with fixed rows: the label `pageassessments`, a `Vector[Assessment]`, `pasubprojects=1`, `palimit=max`
+  - `final case class ProjectAssessment(project: String, quality: String, importance: String)` in the pack's `model` (`Assessment` is that of `ProjectPages`); `quality` is the key `class`
+  - `PageAssessments(): PropModule` with fixed rows: the label `pageassessments`, a `Vector[ProjectAssessment]`, `pasubprojects=1`, `palimit=max`
   - `PageSource.assessments(titles: Vector[PageTitle]): Map[PageTitle, Vector[PageAssessment]]`, default `Map.empty`, empty for a page that is not there; `PageAssessment(project, quality, importance)` is `expand`'s own, which has no API client
   - `ExpansionSite.hasAssessments: Boolean`, whether the wiki has the function `assessment`
   - `PageCase.assessments`, from `"assessments":{"{title}":[["{project}","{class}","{importance}"]]}`

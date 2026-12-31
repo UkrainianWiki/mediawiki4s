@@ -286,7 +286,11 @@ pull request as its first `docs.json`:
    compile;
 3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
    examples in `ExplainSpec`;
-4. run `sbt generateModules` and commit the new examples file with the rest.
+4. add its registry to `Facts.default` of `mwx` (`api/cli`), and its name to the sets of
+   `IdKeyCheckSpec` and `SnapshotSpec`;
+5. write its `{Set}GeneratedSpec`, a `GeneratedSetBehaviours` with the actions that write: nothing
+   else checks the generated classes against the snapshot;
+6. run `sbt generateModules` and commit the new examples file with the rest.
 
 ### The dump tables
 

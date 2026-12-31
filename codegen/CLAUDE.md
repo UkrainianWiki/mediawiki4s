@@ -54,7 +54,7 @@ sbt snapshotTables                                    # Record the dump tables' 
 sbt coverageReport                                    # Write docs/coverage.md
 ```
 
-- `core` comes from the container, `wikibase` from `www.wikidata.org`, `wikimedia` from `commons.wikimedia.org` `wikisource` from `en.wikisource.org` and `assessments` from `en.wikipedia.org`. `wikibase` and `wikimedia` have no help yet.
+- `core` comes from the container, `wikibase` from `www.wikidata.org`, `wikimedia` from `commons.wikimedia.org`, `wikisource` from `en.wikisource.org` and `assessments` from `en.wikipedia.org`. `wikibase` and `wikimedia` have no help yet.
 - CI's `generated` job runs `generateModules` and `coverageReport` and fails on any difference: commit what both write.
 - The container's crawl reads `MEDIAWIKI4S_CONTAINER_URL` (default `http://localhost:8080/api.php`) and refuses a host that is not loopback. It needs no credentials, so do not `eval` the container's `env` for it.
 - When `snapshotTables` was cut while it wrote, restore `snapshots/tables/` from git before you run it again. After a refresh read its diff for names, licences and `published.tsv`.

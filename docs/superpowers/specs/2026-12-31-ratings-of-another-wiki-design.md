@@ -73,7 +73,7 @@ Not goals: writing ratings to a wiki; one scale for two wikis; saying how good a
 
 - Their importance is for readers of English, and of that project. It says little of subjects of Ukraine.
 - A good English article is a source to translate or to compare with, not a statement about ours.
-- `missing` means that no Ukrainian article has that item. An article without an item, or with a wrong one, is counted as missing.
+- `missing` means that no Ukrainian article has that item. A Ukrainian article without an item, or with a wrong one, has its subject counted as missing. Of their articles, those without an item are only counted, in no part.
 
 ## Checks
 
