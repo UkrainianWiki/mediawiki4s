@@ -63,6 +63,7 @@ The 57 that were not run, sorted by the wiki's description and by whether their 
    | `uses` | it reads wikitext by a parser that is compared: which, and where its source says so |
    | `other-input` | it does not read wikitext: what it reads |
    | `one-purpose` | it takes a few fields of one kind of page or one wiki: which |
+   | `below-the-bar` | its source shows, whatever its age, that it cannot reach the bar of either table: the place for each of the two (added by the owner after the look of Task 3) |
    | `does-not-start` | it was tried and did not build or start: what was tried, the error in our words |
 
    **No reason:** a licence, few users, that nobody asked, or what the authors say of their aims.

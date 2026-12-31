@@ -56,6 +56,13 @@ class TheLines(unittest.TestCase):
         with self.assertRaisesRegex(Refused, "Old: the facts tell of no web archive"):
             read(line(reason="gone", facts="404"))
 
+    def test_below_the_bar_tells_of_both_tables_whatever_the_age(self):
+        told = "For a page: puts no templates in. For a change: writes no wikitext"
+        read(line(reason="below-the-bar", facts=told, changed="2026-12-01"))
+        for one in told.split(". "):
+            with self.assertRaisesRegex(Refused, "Old: the facts do not tell of both tables"):
+                read(line(reason="below-the-bar", facts=one))
+
     def test_a_date_is_a_day(self):
         with self.assertRaisesRegex(Refused, "Old needs the day"):
             read(line(looked="December"))

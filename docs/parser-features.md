@@ -69,7 +69,7 @@ No feature that decides of a table is "yes" or "partly" for these, so they have 
 
 - **wikrs** has: plain text, a dump; in part: rows and cells of tables (5 of 13), items of lists (2 of 13), tree (2 of 15).
 
-**Candidates**, not run yet: JAMWiki, libmwparser, LuaWiki, mediawiki2latex, MwParserFromScratch, Mylyn WikiText, Pandoc, ParseWiki, react-wikitext, scatter-wikitext, smc.mw, tree-sitter-wikitext, WikiCloth, WikiExtractor, wikiparser-java, wikitext-parser, wtf_wikipedia, YaCy. [The archive](parser-archive.md) says why these, and why 44 others are not compared.
+**Candidates**, not run yet: JAMWiki, libmwparser, mediawiki2latex, MwParserFromScratch, Mylyn WikiText, ParseWiki, react-wikitext, smc.mw, WikiCloth, WikiExtractor, wikiparser-java, wtf_wikipedia. [The archive](parser-archive.md) says why these, and why 50 others are not compared.
 
 ### The features and their counts
 

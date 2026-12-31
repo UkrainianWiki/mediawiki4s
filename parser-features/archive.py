@@ -13,6 +13,9 @@ UNKNOWN = "unknown"
 YEARS = 3
 
 CANDIDATE, UNMAINTAINED, GONE, USES = "candidate", "unmaintained", "gone", "uses"
+BELOW = "below-the-bar"
+# What the facts of BELOW tell, one for the bar of each table.
+BOTH_BARS = ("For a page: ", "For a change: ")
 # The reasons, in the order of the page: a heading and what it means.
 REASONS = {
     USES: ("They read wikitext by a parser that is compared",
@@ -20,6 +23,10 @@ REASONS = {
     "other-input": ("They do not read wikitext", "The table says what they read."),
     "one-purpose": ("They take a few fields",
                     "Of one kind of page or of one wiki, or a few parts of a page and no more."),
+    BELOW: ("They cannot reach the bar of either table",
+            "Their source shows it, whatever their age: they put no templates of a MediaWiki wiki "
+            "into a page, and they do not write a changed page back as wikitext. A run could show "
+            "only what else they do, which may be much."),
     UNMAINTAINED: ("No change for three years, and short of the bar",
                    "Neither the source was changed nor a release made for three years, and by the "
                    "documentation or the source something is missing that a table of the "
@@ -57,6 +64,8 @@ def check(entry, compared):
                       "years before it was looked at")
     if entry.reason == USES and not any(one in entry.facts for one in compared):
         raise Refused(f"archive.tsv: {name}: no parser that is compared stands in the facts")
+    if entry.reason == BELOW and not all(one in entry.facts for one in BOTH_BARS):
+        raise Refused(f"archive.tsv: {name}: the facts do not tell of both tables")
     if entry.reason == GONE and "web archive" not in entry.facts:
         raise Refused(f"archive.tsv: {name}: the facts tell of no web archive")
 
@@ -125,7 +134,8 @@ def page(entries, revision):
             "look."])]
     if waiting:
         parts += ["## Candidates, not run yet",
-                  "No reason below holds for them. Their tier follows from a run.",
+                  "No reason below holds for them. Their tier follows from a run. Where a run needs more "
+                  "than a small program of ours, the table says what.",
                   shown(waiting, "What its source or documentation shows")]
     for reason, (heading, meaning) in REASONS.items():
         some = having(entries, reason)

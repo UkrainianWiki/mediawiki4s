@@ -10,28 +10,22 @@ Written by `parser-features/make.py`: change `parser-features/archive.tsv`, not 
 
 ## Candidates, not run yet
 
-No reason below holds for them. Their tier follows from a run.
+No reason below holds for them. Their tier follows from a run. Where a run needs more than a small program of ours, the table says what.
 
 | Parser | What it gives | Written in | Last change | What its source or documentation shows | Looked at |
 | --- | --- | --- | --- | --- | --- |
-| [JAMWiki](https://sourceforge.net/projects/jamwiki/) | HTML, as a wiki of its own | Java | 2016-10 | Old, but it puts templates in, with `#if`, `#ifeq`, `#switch`, `#expr` and others (`ParserFunctionUtil.java`) | 2026-12-31 |
-| [libmwparser](https://archive.softwareheritage.org/browse/origin/directory/?origin_url=https://gitorious.org/wikiparser/wikiparser.git) | expanded text and HTML | C | 2011-12 | Old, and gone from its own address, but Software Heritage has the source; its README names templates, parser functions, magic words and `<gallery>` | 2026-12-31 |
-| [LuaWiki](https://github.com/LuaWiki/LuaWiki) | HTML, as a wiki of its own | Lua | 2024-04 | Its templates are in a language of its own (`luawiki/core/preprocessor.lua`), not in that of MediaWiki, so it can be narrower at best | 2026-12-31 |
-| [mediawiki2latex](https://packages.debian.org/sid/mediawiki2latex) | LaTeX, PDF, EPUB, ODT and HTML | Haskell | 2026-12 | Lets the wiki put the templates in, or turns those of a list into commands of LaTeX (`latex/templates.user`); it takes a page by its address, so a run needs a wiki beside it. On the wiki's list it is called wb2pdf | 2026-12-31 |
+| [JAMWiki](https://sourceforge.net/projects/jamwiki/) | HTML, as a wiki of its own | Java | 2016-10 | Old, but it puts templates in, with `#if`, `#ifeq`, `#switch`, `#expr` and others (`ParserFunctionUtil.java`). A run needs the whole application of 2016 built with the Java and the libraries of its time, and a database, since its templates come from there | 2026-12-31 |
+| [libmwparser](https://archive.softwareheritage.org/browse/origin/directory/?origin_url=https://gitorious.org/wikiparser/wikiparser.git) | expanded text and HTML | C | 2011-12 | Old, and gone from its own address, but Software Heritage has the source; its README names templates, parser functions, magic words and `<gallery>`. A run needs its C code of 2011 built with the libraries of that time | 2026-12-31 |
+| [mediawiki2latex](https://packages.debian.org/sid/mediawiki2latex) | LaTeX, PDF, EPUB, ODT and HTML | Haskell | 2026-12 | Lets the wiki put the templates in, or turns those of a list into commands of LaTeX (`latex/templates.user`); it takes a page by its address, so a run needs a wiki beside it. On the wiki's list it is called wb2pdf. A run needs a wiki beside it, from which it loads the page, and a whole LaTeX | 2026-12-31 |
 | [MwParserFromScratch](https://github.com/CXuesong/MwParserFromScratch) | a tree, and wikitext from it | C# | 2025-01 | The arguments of a call can be set, and the tree is written back as wikitext, both in its README | 2026-12-31 |
-| [Mylyn WikiText](https://github.com/eclipse-mylyn/org.eclipse.mylyn) | HTML and other formats | Java | 2026-12 | Puts templates in that the caller hands over, with parameters and dates, but without parser functions (`TemplateProcessor.java` of `mylyn.docs`) | 2026-12-31 |
-| [Pandoc](https://pandoc.org/) | HTML, plain text, wikitext and many other formats | Haskell | 2026-12 | Keeps a template call as raw text (`src/Text/Pandoc/Readers/MediaWiki.hs`), so of the two tables it can reach that of narrower parsers at best, unless it changes a call | 2026-12-31 |
+| [Mylyn WikiText](https://github.com/eclipse-mylyn/org.eclipse.mylyn) | HTML and other formats | Java | 2026-12 | Puts templates in that the caller hands over, with parameters and dates, but without parser functions (`TemplateProcessor.java` of `mylyn.docs`). A run needs a Java program of ours that hands its library the templates; its newest packages at Maven Central are of 2023, its source is of 2026 | 2026-12-31 |
 | [ParseWiki](https://github.com/wiki-connect/ParseWiki) | templates, links, citations and categories as objects, and wikitext from them | PHP | 2025-07 | Changes the parameters of a call and writes it back (`src/DataModel/Template.php`) | 2026-12-31 |
 | [react-wikitext](https://www.npmjs.com/package/react-wikitext) | components of React, and HTML by React | TypeScript | 2026-12 | Puts templates in that the caller hands over, with parser functions (`src/expand`) | 2026-12-31 |
-| [scatter-wikitext](https://crates.io/crates/scatter-wikitext) | HTML, links, categories and sections | Rust | 2026-12 | Puts no templates in, as its README says, so it can be narrower at best. Its sister scatter-wikitext-expand, which does, was run | 2026-12-31 |
-| [smc.mw](https://github.com/lambdafu/smc.mw) | HTML | Python | 2018-03 | Old, but it puts templates in, with `#if`, `#ifeq`, `#switch`, `lc` and `uc` (`smc/mw/preprocessor.py`) | 2026-12-31 |
-| [tree-sitter-wikitext](https://crates.io/crates/tree-sitter-wikitext) | a tree with the place of each node, for editors of code | C | 2026-06 | A grammar: it puts no templates in and has nothing to write a changed tree, so it can be narrower at best | 2026-12-31 |
+| [smc.mw](https://github.com/lambdafu/smc.mw) | HTML | Python | 2018-03 | Old, but it puts templates in, with `#if`, `#ifeq`, `#switch`, `lc` and `uc` (`smc/mw/preprocessor.py`). A run needs Python 2.7 or 3.3, for which it was written, and a grako of that time | 2026-12-31 |
 | [WikiCloth](https://github.com/nricciar/wikicloth) | HTML | Ruby | 2026-12 | Puts templates in that the caller hands over, with variables, `#if`, `#ifeq`, `#switch` and `#expr` (`lib/wikicloth/wiki_buffer/var.rb`); footnotes, `<poem>` and `<math>` | 2026-12-31 |
 | [WikiExtractor](https://github.com/attardi/wikiextractor) | plain text of the pages of a dump, or simple HTML | Python | 2026-10 | Puts templates in, with parser functions and an entry for `#invoke` (`wikiextractor/extract.py`) | 2026-12-31 |
 | [wikiparser-java](https://github.com/javalc6/wikiparser-java) | expanded text and HTML | Java | 2026-12 | Puts templates in, with parser functions and Lua modules (`TemplateParser`); its classes for Lua are partly copies of those of Bliki, which is compared | 2026-12-31 |
-| [wikitext-parser](https://crates.io/crates/wikitext-parser) | a tree, in part | Rust | 2023-08 | A line with its template calls can be changed and written back (`Display` in `src/wikitext.rs`), a whole page cannot | 2026-12-31 |
 | [wtf_wikipedia](https://github.com/spencermountain/wtf_wikipedia) | plain text, and the parts of a page as data; HTML by a plugin | JavaScript | 2026-12 | Works out `#if`, `#ifeq`, `#expr` and many known templates by rules of its own (`src/world/templates`); it does not take the text of a template from its page | 2026-12-31 |
-| [YaCy](https://yacy.net) | HTML for the index of its search engine | Java | 2026-12 | Has a parser of its own (`net/yacy/data/wiki/WikiCode.java`), which drops template calls and writes no wikitext, so it can be narrower at best | 2026-12-31 |
 
 ## They read wikitext by a parser that is compared
 
@@ -68,6 +62,19 @@ Of one kind of page or of one wiki, or a few parts of a page and no more.
 | [PHP-Wikipedia-Syntax-Parser](https://github.com/donwilson/PHP-Wikipedia-Syntax-Parser) | some parts of an article as an array | PHP | 2017-04 | Takes the infobox, sections, links, categories and citations of articles of the English Wikipedia, by patterns (`wiki_parser.php`) | 2026-12-31 |
 | [Wiki-infobox-parser](https://github.com/0x333333/wiki-infobox-parser) | the infobox of a page as JSON | JavaScript | 2015-11 | Takes the values of the infobox of an article of Wikipedia, nothing else, by its README | 2026-12-31 |
 | [wiki-tools](https://github.com/sanskrit-coders/wiki-tools) | the sections of a page | Scala | 2017-06 | Finds the headings and divides the page there (`Section.scala`), nothing else | 2026-12-31 |
+
+## They cannot reach the bar of either table
+
+Their source shows it, whatever their age: they put no templates of a MediaWiki wiki into a page, and they do not write a changed page back as wikitext. A run could show only what else they do, which may be much.
+
+| Parser | What it gives | Written in | Last change | Facts | Looked at |
+| --- | --- | --- | --- | --- | --- |
+| [LuaWiki](https://github.com/LuaWiki/LuaWiki) | HTML, as a wiki of its own | Lua | 2024-04 | For a page: its templates are in a language of its own, with `$name` for a parameter (`luawiki/core/preprocessor.lua`), so it cannot put in those of a MediaWiki wiki. For a change: writes HTML, and no wikitext from what it read | 2026-12-31 |
+| [Pandoc](https://pandoc.org/) | HTML, plain text, wikitext and many other formats | Haskell | 2026-12 | For a page: keeps a template call as raw text, as written (`template` in `src/Text/Pandoc/Readers/MediaWiki.hs`), so the HTML it writes is without the template. For a change: writes a document as wikitext (`Writers/MediaWiki.hs`), with a call as that same raw text, so a value of a call cannot be reached. It was not run: how well it converts pages without templates is not judged here | 2026-12-31 |
+| [scatter-wikitext](https://crates.io/crates/scatter-wikitext) | HTML, links, categories and sections | Rust | 2026-12 | For a page: puts no templates in, as its README says; a call becomes a box with its source. Its sister scatter-wikitext-expand, which puts them in, was run. For a change: its tree has the place of each element, and nothing writes wikitext (`src/html.rs` writes HTML) | 2026-12-31 |
+| [tree-sitter-wikitext](https://crates.io/crates/tree-sitter-wikitext) | a tree with the place of each node, for editors of code | C | 2026-06 | For a page: a grammar, which makes a tree and puts no templates in (`grammar.js`, README). For a change: its tree has the place of each node, and nothing writes a changed tree as wikitext | 2026-12-31 |
+| [wikitext-parser](https://crates.io/crates/wikitext-parser) | a tree, in part | Rust | 2023-08 | For a page: a call is a node, and nothing puts a template in or writes HTML (`src/wikitext.rs`). For a change: a piece of text with its calls can be written as wikitext (`Display` in the same file), but not a section nor a page | 2026-12-31 |
+| [YaCy](https://yacy.net) | HTML for the index of its search engine | Java | 2026-12 | For a page: takes the marks of a call away and leaves the words inside, but for coordinates (`net/yacy/data/wiki/WikiCode.java`); no template is put in. For a change: its interface has one method, from wikitext to HTML (`WikiParser.java`) | 2026-12-31 |
 
 ## No change for three years, and short of the bar
 
