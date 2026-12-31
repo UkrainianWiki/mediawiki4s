@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Joins the names of wikitext, MediaWiki's answers and those of mediawiki4s into docs/parser-features.{md,json}.
+"""Joins the names of wikitext, MediaWiki's answers and those of mediawiki4s into docs/parser-features.{md,json},
+and the parsers that are not compared into docs/parser-archive.md.
 
-make.py           writes both documents
+make.py           writes the documents
 make.py --check   says whether they are up to date, and fails if not
 
 Run it with python3 -I. It needs no package and no network.
@@ -15,6 +16,7 @@ import sys
 from html import escape
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import archive  # noqa: E402
 import columns  # noqa: E402
 import expansion  # noqa: E402
 import official  # noqa: E402
@@ -24,6 +26,7 @@ import summary  # noqa: E402
 import trees  # noqa: E402
 import use  # noqa: E402
 import variants  # noqa: E402
+import wiki_list  # noqa: E402
 from common import (  # noqa: E402
     COUNTED, FEWEST_CASES, LACKS, MEDIAWIKI, NO, NOT_MEASURED, PARTLY, PROBES, SAYS_SO, YES,
     OWN, Refused, cell, code, compared, expands, is_lacked, is_left, lines, makes_pages, once,
@@ -744,7 +747,9 @@ def documents():
         [*pages_only,
          *(one.about for one in with_trees if one.about and not makes_pages(one.about))])
     judges = {columns.CLASSIC, columns.PARSOID}
-    looked_at, without_run = overview.not_run(table_of(HERE / "not-run.tsv"))
+    names_compared = [one["name"] for one in compared_parsers]
+    not_compared = archive.read(table_of(HERE / "archive.tsv"), names_compared)
+    archive.check_all_there(not_compared, wiki_list.read(HERE / "wiki-list.tsv"), names_compared)
     for one in compared_parsers:
         overview.check_purpose(one)
     of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
@@ -762,6 +767,7 @@ def documents():
     told = {**about, "glance": [group for one in first for group in one.groups],
             "tables": {one.kind: {"parsers": one.parsers, "every": one.every} for one in first},
             "tiers": overview.tiers(first, compared_parsers),
+            "not_compared": [one._asdict() for one in not_compared],
             "overview": in_rows, "names": rows, "libraries": of_lua,
             "languages": by_language, "other_pages": others,
             "use": {wiki: {**count, "names": [
@@ -781,9 +787,9 @@ def documents():
                                    [expansion.OPENING, *summary.section(*summed),
                                     *expansion.how_to_read(of_a_name),
                                     *expansion.section(expanded, parsers, pages_only),
-                                    *without_run, *trees.section(with_trees, of_trees)],
+                                    *trees.section(with_trees, of_trees)],
                                    [*overview.first_tables(first, compared_parsers, in_rows),
-                                    looked_at, *overview.ROWS,
+                                    archive.short(not_compared), *overview.ROWS,
                                     *overview.section(in_rows, first, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(
@@ -796,6 +802,8 @@ def documents():
                                    + overview.runs_section(
                                        runs.cases(), runs.WANTED, compared_parsers)),
         "parser-features.json": one_a_line(told),
+        "parser-archive.md": archive.page(
+            not_compared, f"revision {wiki_list.revision(HERE / 'wiki-list.tsv')}"),
         **overview.pictures(),
     }
 

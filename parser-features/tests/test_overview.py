@@ -706,19 +706,6 @@ class Tables(unittest.TestCase):
         text = "\n".join(overview.first_tables(self.tables(*some), some, found))
         self.assertNotIn("**Q** has", text)
 
-    def test_who_was_not_run_is_told_with_the_reason(self):
-        lines = [["Pan", "https://a.org", "3.1, 2026-12-17", "text", "nobody asked", "2026-12-31"],
-                 ["Old", "https://b.org", "0.1, 2013-11-22", "a tree", "no release", "2026-12-31"]]
-        short, section = overview.not_run(lines)
-        self.assertEqual(short, "Looked at and not run: Pan, Old "
-                                "([why](#parsers-that-were-not-run)).")
-        self.assertIn("| [Pan](https://a.org) | 3.1, 2026-12-17 | text | nobody asked | "
-                      "2026-12-31 |", section[-1])
-        with self.assertRaisesRegex(Refused, "Old"):
-            overview.not_run([lines[0], [*lines[1][:4], "", "2026-12-31"]])
-        with self.assertRaisesRegex(Refused, "an empty line"):
-            overview.not_run([lines[0], []])
-
     def test_what_a_parser_is_needs_a_sentence(self):
         overview.check_purpose(parser("P"))
         for purpose in ("", None):

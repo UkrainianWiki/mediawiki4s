@@ -952,24 +952,6 @@ def what_it_has(found, name):
                                    f"in part: {', '.join(in_part)}" if in_part else ""]))
 
 
-NOT_RUN = "Parsers that were not run"
-
-
-def not_run(lines):
-    """Who was looked at and not run, by `not-run.tsv`: a line for the first tables, and a section
-    with the reasons."""
-    for line in lines:
-        if len(line) != 6 or not all(line):
-            name = next(filter(None, line), "an empty line")
-            raise Refused(f"not-run.tsv: {name} needs an address, its newest release, what it "
-                          "gives, a reason and a date")
-    short = f"Looked at and not run: {', '.join(name for name, *_ in lines)} " \
-            f"([why]({anchor(NOT_RUN)}))."
-    return short, [f"### {NOT_RUN}", table(
-        ["Parser", "Newest release", "What it gives, by its own words", "Why not", "Looked at"],
-        [[f"[{name}]({url})", *rest] for name, url, *rest in lines])]
-
-
 NARROWER = "Narrower parsers"
 SHOWN = (OUTPUT, TEMPLATES, EDITING)
 

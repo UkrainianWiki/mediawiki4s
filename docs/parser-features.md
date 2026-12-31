@@ -61,7 +61,7 @@ No row that decides of a table is "yes" or "partly" for these, so they have no c
 
 - **wikrs** has: plain text, a dump; in part: rows and cells of tables (5 of 13), items of lists (2 of 13), tree (2 of 15).
 
-Looked at and not run: wtf_wikipedia, Pandoc, scatter-wikitext, react-wikitext, tree-sitter-wikitext, wikitext-parser, parse_wiki_text, smc.mw, parsoid of npm ([why](#parsers-that-were-not-run)).
+**Candidates**, not run yet: JAMWiki, libmwparser, LuaWiki, mediawiki2latex, MwParserFromScratch, Mylyn WikiText, Pandoc, ParseWiki, react-wikitext, scatter-wikitext, smc.mw, tree-sitter-wikitext, WikiCloth, WikiExtractor, wikiparser-java, wikitext-parser, wtf_wikipedia, YaCy. [The archive](parser-archive.md) says why these, and why 44 others are not compared.
 
 ### The rows and their counts
 
@@ -1253,20 +1253,6 @@ Without a row, since fewer than 3 cases count: `tag`, `wbreponame`.
 - **[wikrs 0.4.0](https://github.com/SFARL/wikrs)**, of July 2026, from crates.io.
   - It was told nothing of the wiki: it takes the text of a page alone, and knows files and categories by their English names.
   - It drops templates and functions with a warning, and gives neither expanded text nor HTML, so it was asked only the probes, each for its plain text, whose words were compared.
-
-### Parsers that were not run
-
-| Parser | Newest release | What it gives, by its own words | Why not | Looked at |
-| --- | --- | --- | --- | --- |
-| [wtf_wikipedia](https://www.npmjs.com/package/wtf_wikipedia) | 10.4.2, 2026-05-27 (JavaScript) | plain text, and the parts of a page as data; HTML by a plugin | not done yet | 2026-12-31 |
-| [Pandoc](https://pandoc.org/MANUAL.html) | 3.15, 2026-12-17 (Haskell) | HTML, plain text and many other formats | not done yet; it keeps a template as raw text | 2026-12-31 |
-| [scatter-wikitext](https://crates.io/crates/scatter-wikitext) | 0.2.0, 2026-12-17 (Rust) | HTML, links, categories and sections | not done yet; its sister scatter-wikitext-expand, which puts templates in, was run | 2026-12-31 |
-| [react-wikitext](https://www.npmjs.com/package/react-wikitext) | 0.12.0, 2026-12-30 (TypeScript) | wikitext as components of React | not done yet | 2026-12-31 |
-| [tree-sitter-wikitext](https://crates.io/crates/tree-sitter-wikitext) | 0.1.3, 2026-06-24 (C) | a grammar for editors of code | not done yet | 2026-12-31 |
-| [wikitext-parser](https://crates.io/crates/wikitext-parser) | 0.3.3, 2023-08-05 (Rust) | a tree, in part | not done yet: parsers with a release or a commit within two years came first, and of the older ones Bliki and XOWA, by a wish | 2026-12-31 |
-| [parse_wiki_text](https://crates.io/crates/parse_wiki_text) | 0.1.5, 2019-02-12 (Rust) | a tree | not done yet: parsers with a release or a commit within two years came first, and of the older ones Bliki and XOWA, by a wish | 2026-12-31 |
-| [smc.mw](https://pypi.org/project/smc.mw/) | 0.3, 2013-11-22 (Python) | a "MediaWiki-compatible parser" | not done yet: parsers with a release or a commit within two years came first, and of the older ones Bliki and XOWA, by a wish | 2026-12-31 |
-| [parsoid of npm](https://www.npmjs.com/package/parsoid) | 0.11.1, 2021-04-08 (JavaScript) | HTML, and wikitext from it | MediaWiki's own Parsoid, which is in PHP now, is asked | 2026-12-31 |
 
 ### Trees
 

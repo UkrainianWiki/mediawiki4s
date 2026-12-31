@@ -1,6 +1,6 @@
 # What mediawiki4s and other parsers of wikitext support
 
-This folder makes [docs/parser-features.md](../docs/parser-features.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether mediawiki4s and other parsers have it. It is outside the sbt build.
+This folder makes [docs/parser-features.md](../docs/parser-features.md) and [docs/parser-archive.md](../docs/parser-archive.md): every tag, parser function, variable and switch that Wikimedia's wikis have, and whether mediawiki4s and other parsers have it. It is outside the sbt build.
 The [design](../docs/superpowers/specs/2026-12-29-parser-features-design.md) says why, and the [plan](../docs/superpowers/plans/2026-12-29-parser-features-gaps.md) what comes next.
 
 MediaWiki decides. Nothing here is written by hand but the list of wikis, the made-up cases, the notes and the scripts.
@@ -44,7 +44,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `results/runs-{parser}-{version}.tsv` | what became of each page in it | `run.py {parser} --runs all` |
 | `parsers/said.json` | what the documentation of MediaWiki's two parsers and of mediawiki4s says, for the rows that nobody ran | hand |
 | `wiki-list.tsv` | the entries of the wiki's page [Alternative parsers](https://www.mediawiki.org/wiki/Alternative_parsers) at one revision, and the name of each on our pages (`ours`) | `wiki_list.py`, `ours` by hand |
-| `not-run.tsv` | the parsers that were looked at and not run: the newest release, what they give, the reason and the date | hand |
+| `archive.tsv` | the parsers that were looked at and not run, for [docs/parser-archive.md](../docs/parser-archive.md): `candidate`, or a `reason` of `archive.py` with its facts and the day of the look. Age alone is no reason: an old parser whose source puts templates in with functions, or writes wikitext back, is a candidate. `make.py` refuses an entry of `wiki-list.tsv` that is neither here nor compared | hand |
 | `groups.tsv` | the rows of `#invoke` and `mw.wikibase` in the table of other parsers, by the beginnings of the cases' ids | hand |
 | `checked.tsv` | how many pages have a name by MediaWiki's own table `page_props`, beside our count, on ten wikis | hand, once |
 | `use/{wiki}-{date}.tsv` | how many pages of the wiki use each name, and which libraries of Lua (`library`): `own` in their own text, `all` also by what they transclude, `scans` a Wikisource's scanned pages by themselves | `wikitextTools` |
@@ -56,7 +56,7 @@ The scripts need Python 3.9 or newer and no package. `-I` keeps Python from load
 ```bash
 python3 -I parser-features/names.py            # asks the wikis, 5 s apart: new names
 python3 -I parser-features/names.py --check    # no network: is names.json that of siteinfo/?
-python3 -I parser-features/make.py             # writes docs/parser-features.md and .json
+python3 -I parser-features/make.py             # writes docs/parser-features.md, .json and docs/parser-archive.md
 python3 -I parser-features/make.py --check     # are they up to date?
 python3 -I -m unittest discover parser-features/tests
 ```
