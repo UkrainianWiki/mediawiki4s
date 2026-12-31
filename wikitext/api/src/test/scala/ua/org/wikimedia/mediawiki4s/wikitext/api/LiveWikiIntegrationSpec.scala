@@ -30,6 +30,7 @@ class LiveWikiIntegrationSpec extends AnyFlatSpec with Matchers:
         "prop" -> "text|templates|links",
         "disablelimitreport" -> "1",
         "text" -> ("{{convert|5|km|mi}} by [[Kilometre]] and [[No such page 7001]], " +
+          "[[Mercury]], [[Mercury (disambiguation)]], " +
           "{{#property:P31|from=Q2}}")
       )
       val ours = api.answer(asked :+ "formatversion" -> "2")
@@ -37,6 +38,7 @@ class LiveWikiIntegrationSpec extends AnyFlatSpec with Matchers:
       val theirs = wiki.request(ApiRequest("parse", sent)).body("parse")
       ours.problems shouldBe empty
       ours.json("parse")("text") shouldBe theirs("text")
+      theirs("text").str should include("mw-disambig")
       def titles(answer: ujson.Value) = answer.arr.map(_("title").str).toSet
       titles(ours.json("parse")("templates")) shouldBe titles(theirs("templates"))
       titles(ours.json("parse")("links")) shouldBe titles(theirs("links"))

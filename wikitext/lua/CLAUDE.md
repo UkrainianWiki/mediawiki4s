@@ -11,7 +11,7 @@ Its packages are private, and each uses only those before it:
 5. `lua.scribunto`: what Scribunto's libraries ask of PHP (`Host`, `Frames`); `ScriptRun` runs a page's modules on one machine.
 
 - **Scribunto's own Lua files run as they are**: a function of `mw.…` is mended in `lua.scribunto`, never in a file of the resources' folder `scribunto`.
-- **What is not here is not `nil` in silence**: a library (`mw.wikibase` without its `LuaExtension`) leaves the call as it is written with the problem `NoLuaLibrary`, a function with `NoLuaFunction`. For a wiki that lacks the library too, `LuaModules.without` makes it `nil`. What extensions add to a title is a [known gap](DECISIONS.md#mwtitle-and-mwsite).
+- **What is not here is not `nil` in silence**: a library (`mw.wikibase` without its `LuaExtension`) leaves the call as it is written with the problem `NoLuaLibrary`, a function with `NoLuaFunction`. For a wiki that lacks the library too, `LuaModules.without` makes it `nil`. Of what extensions add to a title only `isDisambiguationPage` is here ([gaps](DECISIONS.md#mwtitle-and-mwsite)).
 - `mw.ustring` matches as PCRE 10.42 does, with its mistakes (`UstringPattern`, `UstringMatcher`).
 - An image of `mw.svg` is a mark in the page without a `Tag`.
 - **What modules ask of the wiki** comes from `PageSource` and `ExpansionSite` through `ScriptPage`: the tables of Commons for `mw.ext.data` (`data`), the facts of a file (`files`, once a page, together with the pictures), the prefixes of `mw.site.interwikiMap` (`interwiki`) and others. A question that MediaWiki calls expensive counts towards `Limits.expensive`, apart from the work.

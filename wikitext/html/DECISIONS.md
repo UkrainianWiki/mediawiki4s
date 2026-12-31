@@ -50,7 +50,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A link to a special page** has the wiki's own name for it, as MediaWiki writes it (`ExpansionSite.specialPages`). One that the list does not have gets a plain
   link under the name that the page writes, and the problem `SpecialPage`; MediaWiki links it in red. It is not red here, since a list from another day or
   another wiki would make a good link red without a word.
-- **The class `mw-disambig`** of links to pages of disambiguation is not there: an extension adds it.
+- **The class `mw-disambig`** of links to pages of disambiguation is there in a wiki that lists the switch `disambiguation`, thus has the extension Disambiguator, when the source tells (`PageSource.disambiguations`), for a redirect to such a page too. Their texts do not tell: of 87,777 such pages of the Ukrainian Wikipedia 13 have the switch in their own text (dump of 2026-12-01), the others from a template. When the source does not know, the page gets **one** problem, `DisambiguationNotKnown`, at the first such link, not one a link. The links of the box of categories and of summaries have no such class in MediaWiki either.
 - **A sort key has none of MediaWiki's marks.** MediaWiki leaves its own in the key of a category whose text holds a `<nowiki>`, a `<pre>` or a heading.
 - **A `<nowiki>` in a `<pre>` in the words of a link** is put back. MediaWiki shows its mark there.
 - **The line of a heading in the contents box** may close and open a `<b>` or `<i>` once more than MediaWiki's when a tag in the heading was never closed: 4 of
