@@ -265,8 +265,8 @@ jobs:
       - name: Run the smoke project
         working-directory: smoke
         run: sbt -Dsbt.color=false -Dsmoke.scala="$SMOKE_SCALA" -Dsmoke.version=0.0.0-SMOKE run
-      # smoke/java: a program in Java and one in Kotlin, by Maven, on the artifact for them
-      - name: Publish for Maven
+      # smoke/java: a program in Java and one in Kotlin, by Gradle, on the artifact for them
+      - name: Publish for Gradle
         if: matrix.scala == 'build'
         run: |
           sbt -Dsbt.color=false 'set ThisBuild / version := "0.0.0-SMOKE"' \
@@ -275,7 +275,7 @@ jobs:
       - name: Run the programs in Java and Kotlin
         if: matrix.scala == 'build'
         working-directory: smoke/java
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: gradle --no-daemon --console=plain run runKotlin
 
   generated:
     name: generated

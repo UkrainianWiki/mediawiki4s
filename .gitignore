@@ -58,3 +58,7 @@ bots/metrics/web/dist/
 
 ### The monument lists editor ###
 apps/monument-lists/dist/
+
+### Gradle ###
+.gradle/
+.kotlin/

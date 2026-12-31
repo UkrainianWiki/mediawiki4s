@@ -25,7 +25,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
   private val Guide = Paths.get("docs/migration-from-legacy.md")
 
   /** A language of the blocks, by the word after their fence, and the folder of its compiled code:
-    * that of Kotlin is compiled by Maven, in CI's `smoke` job.
+    * that of Kotlin is compiled by Gradle, in CI's `smoke` job.
     */
   private enum Language(val fence: String, val sources: String, val extension: String):
     case Scala extends Language("```scala", "examples/src/main/scala", ".scala")
