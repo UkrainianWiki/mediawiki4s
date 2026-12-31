@@ -36,7 +36,7 @@ An "unknown value" is no part of this comparison. The service writes one as an a
 The causes were found by making the lists from the service's statements again without single rows of them:
 
 - **Біологія:** on 24 December "organ system" (Q188193) became a subclass of "biological system" (Q30336093). By that `class-follow` follows the link from "Біологічні системи" to "Системи органів", which is undecided from the dump. Without this one row the list has 8,774 articles, so the edit explains 573 of the 582. The other 9 stand under "Палеонтологія у Франції" > "Скам'янілості Франції" and have the cause that follows.
-- **Музика:** from 22 December on, categories about France and the Netherlands were given the country (Q142, Q55) among the topics they combine (P971); 1,092 of the statements that only the service has are of this kind. By them `topics-follow` follows links to 8 articles under "Музика Франції" (4 under "Дискографії французьких виконавців", 2 under "Франція на пісенному конкурсі Євробачення", 1 each under "Музичні журнали Франції" and "Музичні нагороди Франції") and to 4 under "Нідерланди на пісенному конкурсі Євробачення".
+- **Музика:** between the two days categories about France and the Netherlands were given the country (Q142, Q55) among the topics they combine (P971); 1,092 of the statements that only the service has are of this kind. By them `topics-follow` follows links to 8 articles under "Музика Франції" (4 under "Дискографії французьких виконавців", 2 under "Франція на пісенному конкурсі Євробачення", 1 each under "Музичні журнали Франції" and "Музичні нагороди Франції") and to 4 under "Нідерланди на пісенному конкурсі Євробачення".
 
 Without these rows the lists of both topics have exactly the articles of the dump's.
 
