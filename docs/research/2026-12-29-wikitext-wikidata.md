@@ -138,7 +138,23 @@ compared by address, tooltip and class.
     - 524 of the 2,000 wait for the rules of the Crimean Tatar language, which the renderer does not have.
     - The median page takes 42 ms, the slowest 3.7 s.
 
-What a store of the whole dump lacks, its size and its time are **not measured yet**.
+**From a store of the whole dump, on 2026-12-31**, for the same two wikis, by the classes of that time. The dump had been packed anew with zstd, level 9 (97.8 GB), as a program for bzip2 needs some nine hours of one core
+to unpack it. `zstd -dc` unpacked it into a pipe, which `ItemDump` reads as a dump that is not packed. There was some other work on the computer again.
+
+| Making the store | |
+| --- | ---: |
+| entities of the dump, read to its end | 122,907,078 |
+| entities kept, all properties among them | 2,706,320 |
+| entities that the tables name, and that neither the dump has nor the tables tell as merged | 544 |
+| size | 10.27 GB (118 MB of it the index) |
+| time, 6 threads | 26 minutes, 97 s of it the wikis' tables and the merged entities |
+| largest memory of the process | 1.8 GB |
+
+- **So the time was that of bzip2.** The part of the dump above took 71 minutes; the whole, five times as long, took 26.
+- **The entities are the dump's to the byte**: 200 random ones of the whole store, compared by our reader.
+- **The 200 articles by the store alone**, without a saved item: 132 have no problem, 129 of them with MediaWiki's words. One less than above has none, since an item that it uses is not in the store. The three others are
+  among the four above: the two with `#coordinates` and the one that is not linked to its item.
+- **2,000 random articles of the Crimean Tatar Wikipedia**: none lacks anything of Wikidata. The own item of 1,991 is known, 9 have none. The median page takes 18 ms, the slowest 1.2 s.
 
 ## What follows
 
