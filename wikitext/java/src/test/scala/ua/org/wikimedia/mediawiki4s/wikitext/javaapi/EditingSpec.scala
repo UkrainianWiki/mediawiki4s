@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.javaapi
 
-import java.util.List as JavaList
-
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
 import scala.util.{Failure, Random, Success, Try}
@@ -20,7 +18,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{
 }
 
 /** A change of a page gives the same text to a program in Java as to one in Scala, or is refused
-  * with the same words.
+  * with the same words. In Scala, since each case asks the Scala classes too; what a program sees
+  * by itself is in `EditingTest`, in Java.
   */
 class EditingSpec extends AnyFlatSpec with Matchers:
 
@@ -179,22 +178,10 @@ class EditingSpec extends AnyFlatSpec with Matchers:
     made.sum should be >= 1_000
   }
 
-  "Page.edited" should "take several edits, one after another or in a list, in any order" in {
-    val page = wiki.parse("{{Card|name=Castle|year=1650}} {{card|year=1651|note=x}}")
-    val cards = page.templates("Card")
-    val edits = cards.asScala.map(_.set("year", "1652")).toVector :+ cards.get(1).remove("note")
-    val changed = "{{Card|name=Castle|year=1652}} {{card|year=1652}}"
-    page.edited(edits*) shouldBe changed
-    page.edited(edits.reverse.asJava) shouldBe changed
-    page.edited(edits.toSet.asJava) shouldBe changed
-    page.edited() shouldBe page.source
-    page.edited(JavaList.of()) shouldBe page.source
-  }
-
   private def refusal(call: => Any): String =
     intercept[IllegalArgumentException](call).getMessage
 
-  it should "refuse an edit of another page as Scala does" in {
+  "Page.edited" should "refuse an edit of another page as Scala does" in {
     val source = "{{t|a=1}}"
     val (page, again) = (wiki.parse(source), wiki.parse(source))
     val (document, other) =
@@ -220,53 +207,6 @@ class EditingSpec extends AnyFlatSpec with Matchers:
     refusal(call.remove("a")) shouldBe refusal(theirs.remove("a"))
   }
 
-  it should "tell why without words of the library's inside" in {
-    val page = wiki.parse("{{t|a|b|c=1}}")
-    val call = page.templates.get(0)
-    val transcluded = wiki.parseTranscluded("{{t|a=1}}").templates.get(0)
-    val messages = Vector(
-      refusal(page.edited(call.remove("1"), call.remove("2"))),
-      refusal(page.edited(call.set("n", "1"), call.set("n", "2"))),
-      refusal(page.edited(wiki.parse("{{t|a=1}}").templates.get(0).remove("a"))),
-      refusal(call.set("c", "a|b")),
-      refusal(transcluded.set("a", "2"))
-    )
-    messages.foreach: message =>
-      message should not include "requirement"
-      message.toLowerCase should not include "document"
-      message should not include "Wikitext"
-  }
-
-  it should "add parameters in the order of the edits" in {
-    val page = wiki.parse("{{t|a=1}}")
-    val call = page.templates.get(0)
-    val (x, y) = (call.set("x", "1"), call.set("y", "2"))
-    page.edited(x, y) shouldBe "{{t|a=1|x=1|y=2}}"
-    page.edited(y, x) shouldBe "{{t|a=1|y=2|x=1}}"
-  }
-
   "an empty name" should "be taken as Scala takes it" in
     Vector("{{t|=1}}", "{{t|a=1}}", "{{t}}").foreach: source =>
       same(source, Vector(Some("2"), None).map(Change(0, "", _, false)))
-
-  "an edit" should "print nothing of the page or of the new value" in {
-    val call = wiki.parse("{{t|a=1}}").templates.get(0)
-    call.set("a", "2").toString shouldBe "Edit(1 change)"
-    call.remove("b").toString shouldBe "Edit(0 changes)"
-  }
-
-  "null" should "be refused by the name of the argument" in {
-    def named(name: String)(call: => Any) =
-      intercept[NullPointerException](call).getMessage shouldBe name
-    val none: String = Option.empty[String].orNull
-    val page = wiki.parse("{{t|a=1}}")
-    val call = page.templates.get(0)
-    val swallowed = Option.empty[Swallowed].orNull
-    named("name")(call.set(none, "a"))
-    named("value")(call.set("a", none))
-    named("name")(call.remove(none))
-    named("swallowed")(call.set("a", "b", swallowed))
-    named("swallowed")(call.remove("a", swallowed))
-    named("edits")(page.edited(Option.empty[JavaList[Edit]].orNull))
-    named("edits")(page.edited(Option.empty[Edit].orNull))
-  }

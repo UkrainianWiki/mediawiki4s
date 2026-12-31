@@ -35,7 +35,7 @@ MEDIAWIKI4S_INTEGRATION=1 sbt test   # Also run the live-API tests (tagged Integ
 
 The metrics bot's page and the monument lists editor are npm projects (Node 26, only for them and for `botsMetricsCli`'s `assembly` and `run`); CI's `web` job runs their checks and tests. The commands are in [bots/metrics/ui/CLAUDE.md](bots/metrics/ui/CLAUDE.md) and [apps/monument-lists/CLAUDE.md](apps/monument-lists/CLAUDE.md).
 
-- Tests are `scalatest`, FlatSpec style.
+- Tests are `scalatest`, FlatSpec style; JUnit in Java for what a user of `wikitext/java` sees.
 - A spec that must see only the public API lives in package `ua.org.wikimedia.caller` (as `HandDrivenUploadSpec`), outside the library's packages.
 - Concurrency tests hold replies and use observable gates, never sleeps, and pass on a one-thread pool.
 - Live tests are tagged `Integration` and run only with `MEDIAWIKI4S_INTEGRATION=1` (the `*IntegrationSpec` classes; `ListModulesIntegrationSpec` reads `allusers`, `users`, `links`, `allpages`, `backlinks`, `userinfo`, `logevents`, `recentchanges` and `search`). Specs that need a wiki session or a write are scripted or tagged `Container` (`MEDIAWIKI4S_CONTAINER=1`).
