@@ -28,8 +28,9 @@ final private[html] class PageTags(
     sheets: StyleSheets
 ) extends TagsOfPage:
 
+  private val filter = AttributeFilter(site.syntax.words.protocols)
   private val core = CoreTags(
-    AttributeFilter(site.syntax.words.protocols),
+    filter,
     page.unmarked(_)(_ => Some("")),
     page.source
   )
@@ -122,6 +123,9 @@ final private[html] class PageTags(
     case Beside =>
       results.put(tag, orWritten(tag)(beside(tag, place)))
       false
+    case InLines =>
+      results.put(tag, orWritten(tag)(poem(tag, place)))
+      false
     case name if MapTags.Names(name) =>
       maps.foreach(reader => results.put(tag, orWritten(tag)(map(tag, place, reader))))
       false
@@ -169,6 +173,15 @@ final private[html] class PageTags(
     val text = tag.content.getOrElse("")
     page.holdBeside(text.length.toLong)
     val one = Timelines.of(text, page.source(tag))
+    state = state.copy(made = state.made :+ one)
+    Vector(Part.Of(one))
+
+  private def poem(tag: Tag, place: TagPlace): Vector[Part] =
+    val lineBreak = page.item("<br />")
+    val inside = inPlace(tag, place, Poem.lines(tag.content.getOrElse(""), lineBreak))
+    val attributes = Attributes.of(tag.copy(attributes = place.attributes))
+    val isCompact = attributes.exists(_.name == Poem.Compact)
+    val one = Poem(inside, filter.allowed(attributes, "div"), isCompact, lineBreak)
     state = state.copy(made = state.made :+ one)
     Vector(Part.Of(one))
 
@@ -405,15 +418,16 @@ private[html] object PageTags:
   private val Drawn = Timelines.Tag
   private val Styles = "templatestyles"
   private val Beside = "indicator"
+  private val InLines = "poem"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside)
+  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside, InLines)
 
   /** The tags that are read whatever the wiki has. */
   private val Always = BySource ++ Set(Ref, List)
 
   /** What a tag has made, read after what was made before it. */
-  type Made = Passage | Gallery | ImageMap | Timeline | PageMap
+  type Made = Passage | Gallery | ImageMap | Timeline | PageMap | Poem
 
   /** A text. One that is not shown still counts for its links, and one that is not of the page, a
     * message, does not.
