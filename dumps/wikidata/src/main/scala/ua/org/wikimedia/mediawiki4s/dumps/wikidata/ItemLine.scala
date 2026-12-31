@@ -35,6 +35,16 @@ final class ItemLine private (text: Array[Byte], from: Int, until: Int, val id: 
 
   private def pagesInJson: Option[ujson.Value] = valueAfter(pages, EntityNames.Pages)
 
+  /** The statements, to be gone over; `None` when it has no such field. */
+  private[wikidata] def claims: Option[JsonWalk] =
+    walkAfter(indexOf(text, Claims, from, until), Claims)
+
+  /** The pages, to be gone over; `None` when it has no such field, as a property. */
+  private[wikidata] def sitelinks: Option[JsonWalk] = walkAfter(pages, Pages)
+
+  private def walkAfter(at: Int, name: Array[Byte]): Option[JsonWalk] =
+    Option.when(at != NotThere)(JsonWalk(text, at + name.length, until))
+
   /** The object that stands after the name `field` at `at`. */
   private def valueAfter(at: Int, field: String): Option[ujson.Value] =
     val start = at + field.length + QuotesAndColon
@@ -62,6 +72,7 @@ private[wikidata] object ItemLine:
   private val Id = bytes(""""id":"""")
   private val AnyEntity = bytes("""{"type":"""")
   private val Pages = bytes(""""sitelinks":""")
+  private val Claims = bytes(""""claims":""")
 
   /** Far more than an id, or what a type of values is called, has. */
   private val LongestWord = 100
