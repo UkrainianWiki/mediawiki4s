@@ -66,5 +66,13 @@
       "url": "https://github.com/earwig/mwparserfromhell/blob/be5ea8be9e56bf0b034e2003af49f3b6896ef9b3/src/mwparserfromhell/utils.py#L36-L79",
       "note": "it reads the text or the file that a program gives it, as wikitext"
     }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "items of lists"
+      ],
+      "note": "it has the mark of an item (`*`, `#`) as a tag of its own, without what stands behind it; only a list written in HTML has its items"
+    }
   ]
 }

@@ -79,6 +79,17 @@
       "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/src/lib.rs#L92-L138"
+    },
+    {
+      "row": "read a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/src/lib.rs#L92-L138",
+      "note": "it tells where the calls stand and what they are called"
+    },
+    {
+      "row": "items of lists",
+      "answer": "no",
+      "url": "https://github.com/scatterbase/triplespace/blob/bcba2e614df7ac3c656db954ab6262d7eb10206e/crates/scatter-wikitext-expand/src/lib.rs#L92-L138"
     }
   ]
 }

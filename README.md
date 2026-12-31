@@ -11,7 +11,7 @@ Each part is used alone or with the others, and all share the same types for ids
 
 ## Install
 
-Thirty-one artifacts, all under the organization `ua.org.wikimedia` and all at one version, in six groups:
+Thirty-two artifacts, all under the organization `ua.org.wikimedia` and all at one version, in six groups:
 
 ### The API client
 
@@ -67,6 +67,7 @@ One of them beside `core`, for streams in the type of the library that your prog
 | [`mediawiki4s-wikitext-lua`](wikitext/lua) | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
 | [`mediawiki4s-wikitext-language-names`](wikitext/language-names) | what languages are called in each language, as on Wikimedia's wikis, for `{{#language:…}}` and Lua modules |
 | [`mediawiki4s-wikitext-wikidata`](wikitext/wikidata) | what a page and its Lua modules take from Wikidata, from entities that you give or, with `mediawiki4s-wikitext-api`, that it asks Wikidata for |
+| [`mediawiki4s-wikitext-math`](wikitext/math) | a formula in TeX as the MathML that MediaWiki writes for `<math>` |
 | [`mediawiki4s-wikitext-html`](wikitext/html) | the HTML of a page as MediaWiki makes it, without asking the wiki, with its footnotes, pictures and galleries |
 | [`mediawiki4s-wikitext-api`](wikitext/api) | answers to `action=parse` and `action=expandtemplates` in the form of MediaWiki's API, without asking a wiki |
 

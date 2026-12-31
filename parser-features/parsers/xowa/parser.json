@@ -37,6 +37,18 @@
         "items in modules"
       ],
       "note": "39 of the 84 tests that it does not pass ask for the text of an error, and all that it has otherwise there is the line before it and the list of calls behind it"
+    },
+    {
+      "rows": [
+        "tree"
+      ],
+      "note": "it reads a page in two steps, first the calls and then the page that they were expanded in, so a page that asks for calls and links at once has no right tree"
+    },
+    {
+      "rows": [
+        "the rest stays as it was when a call is changed"
+      ],
+      "note": "it writes the tree of its first step, without comments and blanks around values, and some tags. Its tokens know their places in the page, so a program could put a value in there by itself, which we count for nobody"
     }
   ],
   "says": [

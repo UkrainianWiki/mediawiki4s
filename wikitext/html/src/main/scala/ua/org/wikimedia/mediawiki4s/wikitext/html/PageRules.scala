@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** What a wiki decides about its pages.
   *
@@ -14,18 +15,21 @@ import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules}
   *   what the style sheets of its templates may ask for
   * @param maps
   *   how it shows maps, `None` for a wiki without them
+  * @param formulas
+  *   the mode of its extension Math (`$wgDefaultUserOptions['math']`), which differs in a class
   */
 final case class PageRules(
     links: LinkRules,
     references: ReferenceRules,
     files: FileRules,
     styles: StyleRules,
-    maps: Option[MapRules]
+    maps: Option[MapRules],
+    formulas: Formula.Mode = Formula.Mode.MathJax
 )
 
 object PageRules:
 
-  /** Those of a wiki without maps. */
+  /** Those of a wiki without maps, whose formulas are as on Wikimedia's wikis. */
   def apply(
       links: LinkRules,
       references: ReferenceRules,

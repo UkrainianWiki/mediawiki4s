@@ -4,11 +4,6 @@
     "purpose": "MediaWiki's older parser, which makes the HTML of a page",
     "says": [
       {
-        "row": "tree",
-        "answer": "yes",
-        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L431"
-      },
-      {
         "row": "plain text",
         "answer": "yes",
         "url": "https://www.mediawiki.org/w/index.php?oldid=8341926",
@@ -18,7 +13,7 @@
         "row": "rows and cells of tables",
         "answer": "no",
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L1285",
-        "note": "the function that cuts tables is private and writes HTML as one text"
+        "note": "the function that cuts tables is private and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
       },
       {
         "row": "music",
@@ -65,16 +60,24 @@
         "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Api/i18n/en.json#L440"
       },
       {
-        "row": "change, add, remove a value of a template call",
+        "row": "items of lists",
         "answer": "no",
-        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
-        "note": "a program can ask the nodes of a call and not change them"
+        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/BlockLevelPass.php#L189",
+        "note": "the class that makes lists is internal and writes HTML as one text. The right answers of these pages were confirmed with that HTML, so a mark for reading it there would be near to a given"
+      }
+    ],
+    "remarks": [
+      {
+        "rows": [
+          "tree"
+        ],
+        "note": "the tree of its preprocessor has calls, parameters, tags, comments and headings; links are a list beside the page, and bold text and tables are only in its HTML"
       },
       {
-        "row": "the rest stays as it was when a call is changed",
-        "answer": "no",
-        "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/PPNode.php#L22-L100",
-        "note": "the rows of Editing are of a template call, so that it can put a new text in the place of a whole section and leave the others (`replaceSection`) is not in them"
+        "rows": [
+          "change, add, remove a value of a template call"
+        ],
+        "note": "the nodes of a page cannot be changed; our program gives a frame (`PPFrame`) the parts of the call with the new one among them, and the frame writes it"
       }
     ]
   },
@@ -116,6 +119,12 @@
           "expanded text"
         ],
         "note": "it gives no expanded text, so the words of its page were compared"
+      },
+      {
+        "rows": [
+          "tree"
+        ],
+        "note": "a call in a value of another call, and a comment there, are only text in its HTML (`data-mw`); a program can have that text read again"
       }
     ]
   },
@@ -177,6 +186,19 @@
           "items in modules"
         ],
         "note": "the 6 tests that it does not pass are those of a wiki whose pages may use no items but their own: it has no such switch, and answers where MediaWiki refuses"
+      },
+      {
+        "rows": [
+          "tree"
+        ],
+        "note": "bold text and tables are no elements of its tree; tables and lists have functions of their own"
+      },
+      {
+        "rows": [
+          "rows and cells of tables",
+          "items of lists"
+        ],
+        "note": "those written in HTML (`<table>`, `<ul>`) are not found"
       }
     ]
   }

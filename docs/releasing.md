@@ -41,7 +41,7 @@ Everything here is the owner's; no task, script or workflow does it.
    formatting, runs the tests and `compatCheck`, regenerates the generated sources and the coverage
    report and fails if the tree changes, and runs `ci-release` with `CI_SONATYPE_RELEASE=sonaUpload`:
    it signs and uploads the artifacts as a deployment.
-4. Inspect the deployment in the Central Portal (the thirty-one artifacts' coordinates and versions, the
+4. Inspect the deployment in the Central Portal (the thirty-two artifacts' coordinates and versions, the
    POM, the signatures and the sources and documentation jars), then publish it or drop it. Nothing
    is released until it is published there; a published version cannot be taken back.
 5. Raise the compatibility baseline in a pull request on a branch such as `compat-baseline-{version}`:
@@ -49,7 +49,7 @@ Everything here is the owner's; no task, script or workflow does it.
    `.orElse(Some("{version}"))` and keep the rest of the line, so the system property
    `mediawiki4s.compat.baseline` still overrides it (the baseline is `None` until the first release,
    and then nothing is promised about that release). Run `sbt compatCheck`: it now compares all
-   thirty-one artifacts (the model, `apidocs`, `pageviews`, `cache`, the eight `wikitext` modules, `replicas`, the five `dumps` modules and the three `tables` modules included) with that version, with MiMa and TASTy-MiMa (the one in Java with MiMa alone)
+   thirty-two artifacts (the model, `apidocs`, `pageviews`, `cache`, the nine `wikitext` modules, `replicas`, the five `dumps` modules and the three `tables` modules included) with that version, with MiMa and TASTy-MiMa (the one in Java with MiMa alone)
    ([compatibility.md](compatibility.md)). Then open the pull request. Do this once `{version}` is
    on Maven Central.
 6. Write the change notes. For a version that breaks compatibility they list every removed or
