@@ -127,11 +127,12 @@ def with_programs():
     """What became of the probes of the programs in each parser by its name."""
     some = runs.cases()
     runs.check(some, lines(runs.ANSWERED))
+    abouts = {name: about_of(name) for name in runs.programs()}
+    files = {f"{name}-{about['version']}": runs_head(name) for name, about in abouts.items()}
+    states = runs.results(RESULTS, files, some)
     found = {columns.OWN: runs.own_states(some, lines(runs.OURS))}
-    for name in runs.programs():
-        about = about_of(name)
-        path = RESULTS / f"runs-{name}-{about['version']}.tsv"
-        found[about["name"]] = runs.read(path, runs_head(name), some)
+    for name, about in abouts.items():
+        found[about["name"]] = states[f"{name}-{about['version']}"]
     return {name: runs.by_probe(states) for name, states in found.items()}
 
 

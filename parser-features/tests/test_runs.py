@@ -2,6 +2,7 @@
 
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -96,6 +97,21 @@ class OfTheTables(unittest.TestCase):
                          {"run/read-1": trees.SAME})
         with self.assertRaisesRegex(Refused, "write our answers again"):
             runs.own_states(some, [])
+
+
+class Results(unittest.TestCase):
+    def test_each_program_has_one_and_there_is_no_other(self):
+        some = [case("read", ["5"])]
+        written = "\n".join(runs.result(some, {"run/read-1": {"value": "5"}}, "# program 1")) + "\n"
+        with tempfile.TemporaryDirectory() as folder:
+            folder = pathlib.Path(folder)
+            (folder / "runs-a-1.tsv").write_text(written, encoding="utf-8")
+            self.assertEqual(runs.results(folder, {"a-1": "# program 1"}, some),
+                             {"a-1": {"run/read-1": trees.SAME}})
+            for heads, why in (({}, "of no program"), ({"a-1": "# program 2"}, "another program"),
+                               ({"a-1": "# program 1", "b-1": "# program 1"}, "not there")):
+                with self.assertRaisesRegex(Refused, why):
+                    runs.results(folder, heads, some)
 
 
 class Probes(unittest.TestCase):

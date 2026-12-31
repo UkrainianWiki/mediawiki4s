@@ -182,6 +182,18 @@ def read(path, first, some):
     return {id_: state for id_, _, state in found}
 
 
+def results(folder, heads, some):
+    """The states of each result by the parser and version in its name, of which `heads` has the
+    first lines. One that is missing, or of no program, is refused."""
+    files = {path.name for path in folder.glob("runs-*.tsv")}
+    wanted = {f"runs-{name}.tsv": name for name in heads}
+    if files != wanted.keys():
+        file = min(files ^ wanted.keys())
+        raise Refused(f"results/{file} is of no program, or of another version of its parser"
+                      if file in files else f"results/{file} is not there: run run.py --runs all")
+    return {name: read(folder / file, heads[name], some) for file, name in wanted.items()}
+
+
 def programs():
     """The parsers that have a program, by the names of its folder."""
     return sorted(folder.name for folder in PROGRAMS.iterdir() if folder.is_dir()
