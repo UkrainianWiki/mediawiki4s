@@ -43,9 +43,9 @@ A block of 4 MB is unpacked in 3.4 ms by [zstd-jni](https://github.com/luben/zst
 
 ## The design
 
-**The file** `wikidata-{day}-all.json.zst`: the dump's text, byte for byte, in frames of whole lines, each ended by the line that brings it to the size of a block. `zstd -dc` gives the dump back.
+**The file** `wikidata-{day}-all.blocks.json.zst`: the dump's text, byte for byte, in frames of whole lines, each ended by the line that brings it to the size of a block. `zstd -dc` gives the dump back.
 
-**The index** `wikidata-{day}-all.json.zst.index`, a folder beside it, read through the system's file cache and not held in the memory of the process:
+**The index** `wikidata-{day}-all.blocks.json.zst.index`, a folder beside it, read through the system's file cache and not held in the memory of the process:
 
 | Part | Holds | Size |
 | --- | --- | ---: |

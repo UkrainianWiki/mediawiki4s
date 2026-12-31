@@ -175,6 +175,8 @@ not always the same, so the time of a clock says little here. The time of the pr
 - **The whole dump takes some 9 hours of one core to pack**, by this part. The size of a block makes no difference to that.
 - **Six threads read four times as fast as one** with blocks of 256 KiB. With the others at most twice as fast, but then the computer had no more free cores: these are to be measured again on a quiet one.
 - The index of this part has 153 MB, 93 MB of it titles. The process that packed took 1.0 to 1.4 GB.
+- **The index alone was made again** from the packed part (blocks of 1 MiB, in the system's cache) in 13.6 s on 3 threads and 29.7 s on one, 44 s and 38 s of the processor, with at most 1 GB of heap; it was the same to the byte. By
+  that the whole dump takes some 20 to 25 minutes on 3 threads, if the disk reads 85 MB a second. Packing the part took 76 s on 3 threads this time, 263 s of the processor, so some 2 hours for the whole.
 
 **The same HTML**: 200 articles of the Ukrainian Wikipedia and 2,000 random ones of the Crimean Tatar one were rendered by the store alone, by the store before the part, and by the part before the store. All have the same HTML, the
 same problems and the same record of what they use.

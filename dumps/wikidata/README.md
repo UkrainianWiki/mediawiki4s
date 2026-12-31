@@ -73,7 +73,7 @@ A store has what some wikis use. `IndexedDump` keeps **the whole dump** on your 
 import java.nio.file.Path
 import ua.org.wikimedia.mediawiki4s.dumps.wikidata.IndexedDump
 
-val packed = Path.of("wikidata-20261221-all.json.zst")
+val packed = Path.of("wikidata-20261221-all.blocks.json.zst")
 // dump and wikidata as above; the index is made beside the packed file
 println(IndexedDump.make(dump.file, packed, Some(wikidata), threads = 8, println(_)))
 
@@ -108,6 +108,23 @@ val items = store.of("ukwiki").orElse(all.of("ukwiki"))
 
 - **All items of a wiki** are `all.itemsOn("ukwiki")`. To read every item of the dump use `ItemDump.fold`, which unpacks nothing twice.
 - `all.check()` reads the whole index and compares its checksums, such as after it was copied. Blocks are compared whenever they are read.
+
+### An index made again
+
+An index that is damaged, lost, or of an older version of this library, as `open` or `check` tells, is made again from the packed file alone, which stays as it is:
+
+```scala
+println(IndexedDump.index(packed, Some(wikidata), threads = 8, println(_)))
+```
+
+That is some 20 to 25 minutes for the whole dump on 3 threads, by a part of it, where packing takes some 2 hours; the disk must read 109 GB for it. The old index stays until the new one is whole. A file that `make` did not pack, such as the published one or one that the program `zstd` packed, is
+refused: `make` a packed dump of it. Without the tables of merged entities (`None`) the index says less of what the dump lacks, as with `make`.
+
+### What it needs
+
+- **Memory:** 4 bytes for each number up to the highest of an item, some 600 MB for the whole dump, and besides some blocks for each thread; blocks of 256 MiB on many threads
+  take gigabytes. `-Xmx2g` should do for 3 threads and blocks of 1 MiB, by a part of the dump. With the tables of merged entities, memory that is too small for the numbers is told before the dump is read.
+- **Disk:** beside the packed file its index, and until that is done the titles once more, some 1.6 GB. The published dump is read meanwhile, so both files need room.
 
 ### The size of a block
 

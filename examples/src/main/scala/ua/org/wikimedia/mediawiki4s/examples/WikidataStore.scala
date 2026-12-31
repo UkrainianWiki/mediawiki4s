@@ -36,13 +36,16 @@ object WikidataStore:
     import java.nio.file.Path
     import ua.org.wikimedia.mediawiki4s.dumps.wikidata.IndexedDump
 
-    val packed = Path.of("wikidata-20261221-all.json.zst")
+    val packed = Path.of("wikidata-20261221-all.blocks.json.zst")
     // dump and wikidata as above; the index is made beside the packed file
     println(IndexedDump.make(dump.file, packed, Some(wikidata), threads = 8, println(_)))
 
     val all = IndexedDump.open(packed)
     val items = all.of("trwiki") // any wiki, an EntitySource as that of a store
     items
+
+  def again(packed: Path, wikidata: TableReader): Unit =
+    println(IndexedDump.index(packed, Some(wikidata), threads = 8, println(_)))
 
   def together(folder: Path, packed: Path): EntitySource =
     import ua.org.wikimedia.mediawiki4s.dumps.wikidata.{IndexedDump, ItemStore}

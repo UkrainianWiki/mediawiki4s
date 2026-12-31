@@ -77,9 +77,16 @@ Why it is made so is in [its design](../../docs/superpowers/specs/2026-12-31-wik
 - **What was read is kept item by item**, not block by block: what a page asks for is spread over the whole file. Names are kept apart from whole items, in the languages and
   wikis that were asked for. What was merged in between, or is left out, is told as a store tells it.
 - **What several threads ask for at once is read by one**, and the others wait. If it fails or is interrupted, they read by themselves.
-- **The index gets its place before the dump**: a dump that is there has its index. Neither is ever written over. A process that is killed leaves a folder
-  `.mediawiki4s-*`, or, between the two, the index alone, which is then in the way: delete it.
-- An entity that the dump has twice is found at its first line.
+- **The dump gets its place before the index**, and is packed to its end when it is there. `make` writes over neither. A process that is killed leaves a folder `.mediawiki4s-*`,
+  which may be deleted, and between the two a dump without an index, which `IndexedDump.index` makes.
+- **An index is made again from the packed file alone**, by the code that makes the first one, and is the same to the byte. Only a file of frames that tell their length and
+  end with a line is taken: others are the published dump or somebody's copy, whose frames cannot be read apart. The old index is set aside only when the new one is whole; a
+  process that is killed between the two leaves none. A file or folder of that name which is no index is not touched.
+- **The size of the blocks is found by their lengths** then, since the packed file does not say it: the power of two that fits, else some bytes more than it was. Only `about` tells
+  it, nothing is read by it.
+- **Too little memory is refused at the start** where the tables of merged entities tell the numbers, by the pages of numbers and a quarter more. Too large blocks for the memory
+  fail in the first minutes, without a check of their own.
+- An entity that the dump has twice is found at its first line, also when one block has both; the titles and labels of the second are passed over.
 - Packing reads the published file and writes the new one at the same time, so both need room.
 
 ## Known gaps
