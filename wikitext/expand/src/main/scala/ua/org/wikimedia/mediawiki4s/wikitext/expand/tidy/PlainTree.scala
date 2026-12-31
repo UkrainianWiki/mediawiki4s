@@ -25,7 +25,8 @@ private[wikitext] object PlainTree:
 
   /** The attribute `name` of `element`, its codes read. */
   def attribute(element: Element, name: String): Option[String] =
-    attributes(element).collectFirst { case Attribute(`name`, value) => value }
+    element.attributes.collectFirst:
+      case Attribute(`name`, value) => CharacterReferences.decoded(value)
 
   /** Those of `element`, their codes read. */
   def attributes(element: Element): Vector[Attribute] =
@@ -37,6 +38,33 @@ private[wikitext] object PlainTree:
     for case text: Text <- nodes(root) if !isStyle(text) do
       out.append(CharacterReferences.decoded(text.text))
     out.toString
+
+  /** Is told of what a tree has, in the order of the page. */
+  trait Reader:
+
+    /** An element begins. Unless it is to be read, nothing in it is told, nor its end. */
+    def opened(element: Element): Boolean
+    def closed(element: Element): Unit
+
+    /** A text, its codes read. */
+    def read(text: String): Unit
+
+  /** Tells `reader` of what `root` has, without taking stack. */
+  def read(root: Element, reader: Reader): Unit =
+    @tailrec def from(node: Node): Unit =
+      val inside = node match
+        case element: Element =>
+          val isRead = reader.opened(element)
+          if isRead && element.first.isEmpty then reader.closed(element)
+          element.first.filter(_ => isRead)
+        case text: Text =>
+          reader.read(CharacterReferences.decoded(text.text))
+          None
+        case _: Comment => None
+      inside.orElse(following(node, root)(reader.closed)) match
+        case Some(next) => from(next)
+        case None       => ()
+    root.first.foreach(from)
 
   /** The HTML of what `root` has. An element for which `instead` gives something is written so, and
     * the others have the attributes that `attributesOf` gives.
