@@ -6,7 +6,6 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## What a page comes with (`HtmlRenderer`)
 
-- **There is no plain text of a page**: the answer is HTML, and nothing here makes text without tags of it, but of titles and of the words for a picture.
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
   tag that only an extension reads (`<poem>`, `<math>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
@@ -190,6 +189,40 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
   (`data-mw-anchor`, `<mw:editsection>`, `<meta property="mw:PageProp/toc">`). Three saved cases (`text-31`, `text-32`, `text-34`) and 12 of 2,000 random pages differ by this alone.
 - **The styles of templates** stand once in the page and its indicators together, those of the page first.
 - **An indicator whose name comes again** is still read, and counts for the limit of the texts beside a page: its links, its categories and the numbers of its links to the web are the page's, as in MediaWiki.
+
+## The text of an article (`text`)
+
+- **`TextRules.Extract` is the text of TextExtracts**, `prop=extracts&explaintext=1` of 1.47 with Wikimedia's settings: `SavedExtractsSpec` compares it with saved answers, of the whole text with
+  both forms of headings and of the introduction. What looks odd there is the extension's: items of lists have no marks, all that stands in a `<div>` is gone, and what follows a heading on its line is a
+  part of the heading.
+- **TextExtracts reads the page before the skin puts a `<div class="mw-heading …">` around each heading**; our HTML has it. So that `<div>`, directly around a heading, is not a `<div>` for the rules.
+  A page that writes the same by itself keeps the heading that the wiki would leave out.
+- **The introduction and the texts of the sections have no blanks at their ends.** The answer of `exintro=1` may end in empty lines.
+  In the text for reading a first line keeps the blanks that it stands to the right, as any other line. A wiki asked for `exintro=1` alone may cut the page at a heading that stands in a table, before the table is
+  left out (`ApiQueryExtracts.parse`; read in its source, not run); our introduction goes on to the first heading of the text.
+- **An id that stands twice** (`#coordinates`) is left out each time. TextExtracts leaves out only the first element that has it.
+- **What is not supported is never in the text**, whatever the rules: neither the call as it is written nor a sign that something is missing. `problems` tells it.
+- **`TextRules.Reading` has no judge.** Its form is that of a page in a browser: paragraphs, lists, quotations and tables have an empty line between them, a `<div>`, an item and a `<br>` begin a line,
+  a nested list and what stands under a word that is explained have two blanks more. After 20 steps nothing goes further to the right, or the blanks of a hostile page would grow with the square of its length.
+- **A box is known by its class** (`not-text.txt`, with the wikis where each was found, 13 in all) or because the page hides it by itself (`display:none`, `visibility:hidden` in its `style`). A box
+  without a class of its own is read, such as the notice of the Dutch disambiguation pages; the style sheets of templates are not asked, but the classes that they hide most often are in the list. In the Polish
+  citations, which hide one of two forms of a name by the place where they stand, the text has the form of a list of footnotes everywhere.
+- **`.noexcerpt` and `.nomobile` are read**, though TextExtracts leaves them out: wikis put them on parts of the article that only a short extract does without, such as how a word is spoken or the legend of a
+  chart. The notices that have them are in the list by their own classes.
+- **`navigation-not-searchable` counts only on `<div>`, `<p>` and `<ul>`**: the German Wikipedia has it on the pronunciation of a word in a sentence, too.
+- **A heading with nothing under it goes** with what was left out, such as "References" with only footnotes. One over other sections stays.
+- **A table that is asked for** has a line for each row and tabs between its cells; a cell has one line, and a table in it is read as its words. A cell over several
+  columns or rows is written in the first place and leaves the others empty, as a browser lays the table out, and so does a cell that is left out. Cells of a page may cover 100,000 places, and cover nothing more after them; the most on 465 real pages is 53. A table that only sets columns is left out as any other, with the text in it: `withTables` has it.
+- **A power has raised characters** (`10⁶`, `m²`, `10⁻³`) where a `<sup>` has only digits and signs, a footnote mark written by hand too. Any other `<sup>`, one with another in it, and every `<sub>`
+  stand on the line (`XIXe`, `H2O`). `Extract` has `106`, as the wiki does.
+- **How a word is read** (`<rt>`) stands in brackets after it where the page has none of its own (`<rp>`).
+- **A caption is asked for as a reader sees it** (`withCaptions`): that of a picture with a frame or a thumbnail, `mw:File/Thumb` and `mw:File/Frame`. MediaWiki's styles show no other (`content.media-common.less`).
+- **`keeping` refuses what is not left out**, with an error; `leftOut` shows the list.
+- **Gaps:** a list of letters or Roman numerals has numbers, a soft hyphen and a character of no width stay as they are. What is made visible again inside an element with `visibility:hidden` is left out with it: wikis have
+  that style on signs that only keep a place.
+- **Formulas wait** for the module to have them (`<math>` is not supported yet): in the text for reading they are to stand as `$…$`, so far they are left out.
+- **What a selector may be**: a tag, a class, an id, or a tag with a class. Another one is refused with an error that names it. `keeping` takes one selector away: with `keeping("div")` a `<div class="noprint">` is still left out, by its class.
+- **Real pages** were compared too: [the note](../../docs/research/2026-12-30-plain-text.md).
 
 ## MediaWiki's own tests of its parser
 

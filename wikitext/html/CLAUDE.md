@@ -25,6 +25,7 @@ All are private.
 - `files`: pictures, galleries and image maps, by what the source knows of the files (`record.FileFacts`).
 - `styles`: the style sheets of templates. `StyleSheetFilter` lets through what MediaWiki's css-sanitizer does, by the table `grammar.tsv`; `StyleSheets` keeps those read.
 - `maps`: `<mapframe>` and `<maplink>` as Kartographer has them, a picture and a link; nothing is asked of the map server.
+- `text`: `Rendered.plainText(rules)`, the text of the article. `TextRules.Extract` gives it as TextExtracts does (`SavedExtractsSpec` compares with saved answers), `Reading` has no judge; `not-text.txt` has the boxes that are no text, counted on 13 wikis.
 - `Timelines` shows the picture that the wiki has drawn, as Wikimedia's wikis do and not 1.47.
 
 ## Tests
