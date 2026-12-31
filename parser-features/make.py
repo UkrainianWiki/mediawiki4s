@@ -616,7 +616,7 @@ def page(rows, of_lua, by_language, about, others, notes, counts, beside, glance
         f"right in every case. A \"yes\" stands for its cases, at least {FEWEST_CASES}, asked on a "
         "Ukrainian and partly on an English wiki. A case in which MediaWiki does not run the name "
         "and leaves its call in the text is a control: it counts only when mediawiki4s differs. "
-        "The numbers of a wiki (`numberofedits`) were asked of an empty one.",
+        "The numbers of a wiki (`numberofedits`) are made up, and mediawiki4s is told them.",
         "Of a switch, \"yes\" means that it is taken out of the text, that the page looks the "
         "same, and that `Rendered.switches` tells of it. Some change nothing in the page itself "
         "(`noindex`, `hiddencat`, `nogallery`, `newsectionlink`): what the wiki does with them is "
@@ -744,6 +744,7 @@ def documents():
         [*pages_only,
          *(one.about for one in with_trees if one.about and not makes_pages(one.about))])
     judges = {columns.CLASSIC, columns.PARSOID}
+    looked_at, without_run = overview.not_run(table_of(HERE / "not-run.tsv"))
     for one in compared_parsers:
         overview.check_purpose(one)
     of_rows = overview.made(overview.rows(), compared_parsers, columns.judged(rows, of_cases))
@@ -779,8 +780,9 @@ def documents():
                                    [expansion.OPENING, *summary.section(*summed),
                                     *expansion.how_to_read(of_a_name),
                                     *expansion.section(expanded, parsers, pages_only),
-                                    *trees.section(with_trees, of_trees)],
-                                   [*overview.first_tables(first, compared_parsers), *overview.ROWS,
+                                    *without_run, *trees.section(with_trees, of_trees)],
+                                   [*overview.first_tables(first, compared_parsers, in_rows),
+                                    looked_at, *overview.ROWS,
                                     *overview.section(in_rows, first, places),
                                     f"### {overview.TESTS_HEADING}",
                                     *overview.official_section(

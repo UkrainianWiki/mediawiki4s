@@ -31,6 +31,7 @@ Run it with python3 -I. It needs Docker; the parser runs without network.
 import collections
 import contextlib
 import hashlib
+import html
 import json
 import os
 import pathlib
@@ -47,8 +48,8 @@ import official  # noqa: E402
 import runs  # noqa: E402
 import trees  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, expands, hashed, is_lacked, is_left,
-    lines, makes_pages, once)
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, VARIANT, Refused, expands, gives_words, hashed, is_lacked,
+    is_left, lines, makes_pages, once)
 from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -191,7 +192,7 @@ def begun(start, site, limits, version):
 
 
 def wanted(case):
-    """What a case asks for: `text`, or of some probes `html`."""
+    """What a case asks for: `text`, or of some probes `html` or `plain`."""
     return case.get("as", "text")
 
 
@@ -201,7 +202,8 @@ def question(case):
     `#ifexist:Media:…` among the pages."""
     return {"id": case["id"], "title": case["title"], "text": case["text"],
             "pages": {**case["pages"], **{f"Media:{name}": "" for name in case.get("files", {})}},
-            "want": wanted(case)}
+            "want": wanted(case),
+            **({"statistics": case["statistics"]} if "statistics" in case else {})}
 
 
 def is_answer(case, answer):
@@ -437,8 +439,11 @@ def state_of(case, answer):
         return ADAPTER if answer.get("by") == ADAPTER else FAILED
     if "cannot" in answer:
         return CANNOT
-    right = shows(case["expected"], answer["html"], case["elements"]) \
-        if wanted(case) == "html" else is_right(case, answer["text"])
+    if wanted(case) == "text":
+        right = is_right(case, answer["text"])
+    else:
+        page = html.escape(answer["plain"]) if wanted(case) == "plain" else answer["html"]
+        right = shows(case["expected"], page, case["elements"])
     return SAME if right else OTHER
 
 
@@ -448,6 +453,8 @@ def digest(case):
              case.get("items", "")]
     if is_probe(case):
         asked += [wanted(case), case.get("elements", [])]
+    if "statistics" in case:
+        asked.append(case["statistics"])
     return hashed(asked)
 
 
@@ -525,7 +532,7 @@ def result(cases, answers, first):
 
 
 # What a parser is asked with. The rest of a case is for the judging.
-ASKED = ("title", "text", "pages", "as", "language")
+ASKED = ("title", "text", "pages", "as", "language", "statistics")
 
 
 def save_answers(path, first, some):
@@ -592,13 +599,21 @@ def language_of(site):
     return site["query"]["general"]["lang"]
 
 
+def statistics_of(numbers):
+    """The numbers of a wiki by the names that MediaWiki's API gives them (`siprop=statistics`)."""
+    return {**{name: numbers[name] for name in ("pages", "articles", "edits", "users")},
+            "images": numbers["files"], "activeusers": numbers["activeUsers"],
+            "admins": numbers["inGroups"]["sysop"]}
+
+
 def made_up(file, prefix):
     """The cases for a function or a variable that MediaWiki answered with a text."""
     site, *answers = lines(file)
     return Cases(site, [], [
         {"id": f"{prefix}/{one['id']}", "kind": one["kind"], "name": one["name"],
          "title": title_of(one["title"], site), "text": one["text"], "pages": one["pages"],
-         "expected": one["given"]["text"], "control": is_left(one), "language": language_of(site)}
+         "expected": one["given"]["text"], "control": is_left(one), "language": language_of(site),
+         **({"statistics": statistics_of(one["numbers"])} if "numbers" in one else {})}
         for one in answers if one["judged"] and one["kind"] == "call" and one["as"] == "text"])
 
 
@@ -660,16 +675,18 @@ def case_sets():
     }
 
 
-def by_its_page(case):
-    """A probe as it is asked of a parser that gives no expanded text: its page has to show the words
-    of MediaWiki's, as Parsoid's is compared."""
+def by_its_page(case, about):
+    """A probe as it is asked of a parser that gives no expanded text: its page has to show the
+    words of MediaWiki's, as Parsoid's is compared. Who writes no HTML gives the words alone."""
     return case if wanted(case) == "html" else \
-        {**case, "as": "html", "elements": [], "expected": case["page"]}
+        {**case, "as": "plain" if gives_words(about) else "html", "elements": [],
+         "expected": case["page"]}
 
 
 def asked_of(about, cases):
     """The cases that a parser is asked, by its parser.json."""
-    return cases if expands(about) else [by_its_page(case) for case in cases if is_probe(case)]
+    return cases if expands(about) else \
+        [by_its_page(case, about) for case in cases if is_probe(case)]
 
 
 def our_answers():

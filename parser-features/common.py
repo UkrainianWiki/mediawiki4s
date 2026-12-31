@@ -70,6 +70,12 @@ def expands(about):
     return "text" in about.get("makes", ["text", "html", "tree"])
 
 
+def gives_words(about):
+    """Whether a parser, by its parser.json, gives a page as words without markup, and in no other
+    form: neither its expanded text nor its HTML."""
+    return "plain" in about.get("makes", [])
+
+
 def hashed(value):
     """What tells that a value is another now."""
     return hashlib.sha256(json.dumps(value).encode("ascii")).hexdigest()[:8]

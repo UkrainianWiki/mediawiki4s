@@ -2,6 +2,7 @@
   "classic": {
     "url": "https://github.com/wikimedia/mediawiki/blob/1.47.1/includes/Parser/Parser.php#L102-L106",
     "purpose": "MediaWiki's older parser, which makes the HTML of a page",
+    "language": "PHP",
     "says": [
       {
         "row": "plain text",
@@ -84,6 +85,7 @@
   "parsoid": {
     "url": "https://www.mediawiki.org/w/index.php?oldid=8784388",
     "purpose": "MediaWiki's newer parser, which turns wikitext into HTML and back",
+    "language": "PHP",
     "says": [
       {
         "row": "tree",
@@ -133,6 +135,7 @@
     "about": "its wikitext modules, as they are at the commit of this page",
     "url": "https://github.com/UkrainianWiki/mediawiki4s",
     "purpose": "Scala modules that read and change wikitext, expand templates and Lua modules and write HTML",
+    "language": "Scala",
     "told": [
       "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), its own texts of some messages and the rules of its links",
       "the pages of the case, and its files, through its `PageSource`",
