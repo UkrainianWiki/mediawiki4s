@@ -171,8 +171,8 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
 
   "every block of a module's README.md" should "be compiled example code" in {
     moduleReadmes should not be empty
-    val java = moduleReadmes.flatMap(blocks(_, Language.Java))
-    java.size should be >= 3
+    val inJava = moduleReadmes.flatMap(blocks(_, Language.Java))
+    inJava.size should be >= 3
     moduleReadmes.flatMap(blocks(_, Language.Kotlin)) should not be empty
     moduleReadmes.foreach { path =>
       withClue(s"$path, first uncovered block starts with: ") {
