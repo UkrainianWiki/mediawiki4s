@@ -1286,7 +1286,11 @@ lazy val botsPublicDomainCli = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.publicdomain.cli.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    libraryDependencies ++= Seq(
+      // sttp's libraries may log through slf4j: nothing is logged, and no line says so.
+      "org.slf4j" % "slf4j-nop" % Slf4jVersion % Runtime,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
     botJar,
     assembly / assemblyJarName := "mediawiki4s-public-domain.jar"
   )
