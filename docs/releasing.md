@@ -31,7 +31,8 @@ Everything here is the owner's; no task, script or workflow does it.
 ## Each release
 
 1. See these checks green on the head of `main`: `build`, `generated`, `smoke`, `compat` and
-   `private-strings`.
+   `private-strings`. CI builds `smoke/java` by Gradle only: run `mvn verify` there by hand
+   ([CONTRIBUTING.md](../CONTRIBUTING.md#ci)).
 2. Push the tag `v{major}.{minor}.{patch}` on a commit of `main` (`git tag v{version} {commit}`,
    `git push origin v{version}`). Only a tag of that form starts the workflow; the first step fails
    when the tagged commit is not on `main`.
