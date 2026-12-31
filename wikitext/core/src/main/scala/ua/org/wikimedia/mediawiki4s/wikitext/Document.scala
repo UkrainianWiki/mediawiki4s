@@ -122,6 +122,15 @@ final class Document private[wikitext] (
     */
   lazy val tables: Vector[Table] = TableReader.read(this)
 
+  /** The lists that lines with `*`, `#`, `:` and `;` make, those in no other list, in the order of
+    * the text, as MediaWiki makes them. They are read when they are first asked for.
+    *
+    * What only a call could tell is not here: a list that a template makes, or one in an argument
+    * of a call. The text of the page with its templates expanded has these lists too, and is read
+    * in the same way. Lists written as HTML are not read, and a `:` before a table makes none.
+    */
+  lazy val lists: Vector[WikiList] = ListReader.read(this)
+
   /** What `link`, one of this page's, leads to, as MediaWiki reads it: without comments, and with
     * its characters that are written as codes decoded ([[CharacterReferences.decodedInTarget]]).
     * Blanks, a `:` at its beginning and a part after `#` stay, and so does a call in it, as it is

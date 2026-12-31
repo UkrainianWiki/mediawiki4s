@@ -8,12 +8,18 @@ private[wikitext] object HtmlTags:
   /** Whether the `<` of `text` at `at` begins one: a known name follows it, or a `/` and the name,
     * and a `>` closes the tag before the next `<`.
     */
-  def beginsAt(text: String, at: Int): Boolean =
+  def beginsAt(text: String, at: Int): Boolean = nameAt(text, at).isDefined
+
+  /** The name of that tag in lower case. */
+  def nameAt(text: String, at: Int): Option[String] =
     val afterOpening = at + 1
     val name = if text.startsWith("/", afterOpening) then afterOpening + 1 else afterOpening
     val end = text.indexWhere(endsTag, name)
-    end >= 0 && text.charAt(end) == '>' &&
-    Names(Stretch.lowerCase(text.substring(name, end).takeWhile(!endsName(_))))
+    Option
+      .when(end >= 0 && text.charAt(end) == '>')(
+        Stretch.lowerCase(text.substring(name, end).takeWhile(!endsName(_)))
+      )
+      .filter(Names)
 
   private def endsTag(char: Char): Boolean = char == '<' || char == '>'
 
