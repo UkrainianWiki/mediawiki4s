@@ -19,10 +19,12 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
   * the wiki's run of that day, with an empty `graph-{wiki}-{yyyyMMdd}.checked` beside it when the
   * run's files were checked, or `graph-{wiki}-{yyyyMMdd}.mounted` when they lay in a mounted copy
   * of the site with their run's status, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on
-  * that day. Beside a graph are the ratings of its articles, `ratings-{wiki}-{yyyyMMdd}.tsv.gz`,
-  * when the rulebook names their categories. The projects of other wikis that topics are compared
-  * with are `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their names percent-encoded. Nothing is ever
-  * removed but what belongs to a graph that is kept anew: its mark and its ratings.
+  * that day, or `statements-{wiki}-{yyyyMMdd}.service.tsv.gz` and `….dump.tsv.gz` when those of the
+  * other origin took their place. Beside a graph are the ratings of its articles,
+  * `ratings-{wiki}-{yyyyMMdd}.tsv.gz`, when the rulebook names their categories. The projects of
+  * other wikis that topics are compared with are `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their
+  * names percent-encoded. Nothing is ever removed but what belongs to a graph that is kept anew:
+  * its mark and its ratings.
   */
 final class Kept(val folder: Path):
   import Kept.*
@@ -32,6 +34,15 @@ final class Kept(val folder: Path):
 
   def statementsFile(wiki: String, day: LocalDate): Path =
     folder.resolve(s"$OfStatements-$wiki-${stamp(day)}$StatementsEnding")
+
+  /** Where the statements of `origin` go when those of the other one for the same day take their
+    * place: no command takes them by itself, but `--statements` does.
+    */
+  def asideFile(wiki: String, day: LocalDate, origin: StatementOrigin): Path =
+    val word = origin match
+      case StatementOrigin.Service => "service"
+      case StatementOrigin.Dump    => "dump"
+    folder.resolve(s"$OfStatements-$wiki-${stamp(day)}.$word$StatementsEnding")
 
   /** The ratings of the articles of the graph of `run`. */
   def ratingsFile(wiki: String, run: LocalDate): Path =

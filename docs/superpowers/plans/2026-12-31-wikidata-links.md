@@ -83,15 +83,15 @@ final class ItemNumbers: def contains(item: Int): Boolean; def size: Int
 - Modify: `Prepared.scala`, `StatementsFile.scala`, `CommandLine.scala`, `Main.scala`, `Texts.scala`, `build.sbt` (`botsTopics` depends on `dumpsWikidata`)
 - Test: `DumpStatementsSpec`, `StatementsSpec`, `PreparedSpec`, `CommandLineSpec`, `MainSpec`
 
-- [ ] `DumpStatements` answers the three scopes: every item; items with a page on the wiki (`uk.wikipedia` to `ukwiki` as `DatabaseDumps` does it); items that the wiki's categories name by P301, P971 or P4224. Its day is the dump's
-- [ ] The first line of a statements' file tells the source and its version is 3; one of version 2 is read as the service's; one of the other source is not taken as kept
-- [ ] `prepare --wikidata {folder}`, which asks nothing of the service (checked by a wiring whose service throws); a folder of a cut dump, or one more than 45 days from the run, is warned of as today
-- [ ] One rule for which statements a command takes: the file that `--statements` names, else the one of the newest day, whatever its source; `prepare` keeps one file a day and does not take one of the other source for its own. When `prepare --wikidata` keeps a file that is older than another, it says that commands will take the newer one, and gives the `--statements` option that takes its own. Spec: a file of the service of a newer day is kept, an older dump is prepared, a command without `--statements` takes the service's, and one with it the dump's
-- [ ] `status` tells the source and the day of the one that commands take; write; commit
+- [x] `DumpStatements` answers the three scopes: every item; items with a page on the wiki (`uk.wikipedia` to `ukwiki` as `DatabaseDumps` does it); items that the wiki's categories name by P301, P971 or P4224. Its day is the dump's
+- [x] The first line of a statements' file tells the source and its version is 3; one of version 2 is read as the service's; one of the other source is not taken as kept
+- [x] `prepare --wikidata {folder}`, which asks nothing of the service (checked by a wiring whose service throws); a folder of a cut dump, or one more than 45 days from the run, is warned of as today
+- [x] One rule for which statements a command takes: the file that `--statements` names, else the one of the newest day, whatever its source; `prepare` keeps one file a day and does not take one of the other source for its own. When `prepare --wikidata` keeps a file that is older than another, it says that commands will take the newer one, and gives the `--statements` option that takes its own. Spec: a file of the service of a newer day is kept, an older dump is prepared, a command without `--statements` takes the service's, and one with it the dump's
+- [x] `status` tells the source and the day of the one that commands take; write; commit
 
 ### Task 5: The same lists from both
 
-- [ ] The statements of `uk.wikipedia` from the folder against the kept file of 2026-12-24: for each set the share that both have; 50 differences drawn by a seed and looked up in the items' histories, each explained by an edit after the dump or written down as a fault
+- [ ] The statements of `uk.wikipedia` from the folder against the kept file of 2026-12-24: for each set the share that both have; 50 differences drawn by a seed and looked up in the items' histories, each explained by an edit after the dump or written down as a fault. The query service gives a node of its own for an unknown value (`somevalue`), where the folder has only a count: such rows of the service are no difference
 - [ ] The lists of "Фізика" and two other topics from both: articles in one and not in the other, with the links that caused it
 - [ ] P361 in a rulebook of a test
 - [ ] README ("Statements can only be fetched as they are today" and "P361 is not fetched" change), `DECISIONS.md`; all checks; independent review; pull request

@@ -19,6 +19,9 @@ object Property:
   /** P301, a category's main topic. */
   val MainTopic: Property = 301
 
+  /** P361. */
+  val PartOf: Property = 361
+
   /** P425. */
   val FieldOfOccupation: Property = 425
 
@@ -28,9 +31,14 @@ object Property:
   /** P4224, what a category contains. */
   val Contains: Property = 4224
 
-  /** What a rule may use. */
+  /** What is always there for the rules. */
   val Rules: Set[Property] =
     Set(InstanceOf, SubclassOf, MainTopic, FieldOfOccupation, CombinesTopics, Contains)
+
+  /** What a rule may use: beside [[Rules]] what is only had when a rule names it, and then of the
+    * wiki's pages alone.
+    */
+  val InRules: Set[Property] = Rules + PartOf
 
   /** The property `text` names: `P` and a number without a leading zero that fits an `Int`; `None`
     * for anything else, another kind of entity (`Q42`) included.
