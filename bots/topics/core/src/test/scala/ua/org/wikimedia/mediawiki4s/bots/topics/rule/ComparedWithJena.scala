@@ -15,7 +15,13 @@ import org.apache.jena.sparql.graph.GraphFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.{Outcome, TestSuite}
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.{
+  SmallCategory,
+  SmallLink,
+  SmallStatement,
+  SmallWiki
+}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, CategoryNode}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 

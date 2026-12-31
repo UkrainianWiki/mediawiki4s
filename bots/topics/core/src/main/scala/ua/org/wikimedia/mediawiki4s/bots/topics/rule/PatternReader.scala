@@ -10,7 +10,7 @@ import org.apache.jena.sparql.core.{TriplePath, Var}
 import org.apache.jena.sparql.expr.{Expr as JenaExpr, ExprFunction}
 import org.apache.jena.sparql.path.{Path as JenaPath, *}
 import org.apache.jena.sparql.syntax.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 /** Reads Jena's syntax tree of a pattern into [[Clause]]s: triples, and filters

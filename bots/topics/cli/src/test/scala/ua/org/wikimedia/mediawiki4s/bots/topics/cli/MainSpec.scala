@@ -17,9 +17,12 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 
-import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.{MadeLinks, MadeRun}
+import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{

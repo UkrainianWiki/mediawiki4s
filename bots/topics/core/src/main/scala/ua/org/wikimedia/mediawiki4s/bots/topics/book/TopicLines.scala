@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ProjectName, StatementSource}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.StatementSource
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
