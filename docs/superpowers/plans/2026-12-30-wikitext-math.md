@@ -127,7 +127,7 @@
 - [x] `<chem>`, `<ce>` and `qid` are told as `NoTag("chem")`, `NoFormulaLinks` until tasks 7 to 9
 - [x] All formulas of the Ukrainian and Crimean Tatar Wikipedias' articles from the dumps, and 5,000 of the German one, drawn before anything is run on them, each asked of the judge: the shares that are the same go into the note, with the kinds of what differs; fix what is ours. The German ones are looked at once, then fixed for good
 - [x] 30 articles with formulas as whole pages; time and memory of the page with the most formulas
-- [x] All tests under `wikitext/`, scalafmt, scalafix, `compatCheck`, private strings; independent review; pull request
+- [ ] All tests under `wikitext/`, scalafmt, scalafix, `compatCheck`, private strings; independent review; pull request
 
 ### Task 7: The tables of chemistry
 
