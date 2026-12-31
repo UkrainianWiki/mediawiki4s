@@ -10,7 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import official  # noqa: E402
 import run  # noqa: E402
 import words  # noqa: E402
-from common import NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, YES, Refused  # noqa: E402
+from common import NO, NOT_MEASURED, TELLS_NOTHING, PARTLY, YES, Refused  # noqa: E402
 
 def case(number, name="pagename", expected="А", text="{{PAGENAME}}", control=False):
     return {"id": f"names/call-{name}-{number}", "kind": "call", "name": name, "title": "А",

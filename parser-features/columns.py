@@ -7,7 +7,7 @@ import re
 
 import overview
 from common import (
-    NO, NOT_MEASURED, ONLY_NOTHING, OWN, PARTLY, SAYS_SO, YES, Refused, gives_words, makes_pages)
+    NO, NOT_MEASURED, TELLS_NOTHING, OWN, PARTLY, SAYS_SO, YES, Refused, gives_words, makes_pages)
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -64,25 +64,13 @@ def counts_of(expanded, place, calls):
     found = {}
     for row in expanded:
         name, state = row["name"].replace("`", ""), row["states"][place]
-        if "counted" not in state or state["without_controls"] in (NOT_MEASURED, ONLY_NOTHING):
+        if "counted" not in state or state["without_controls"] in (NOT_MEASURED, TELLS_NOTHING):
             continue
         key = ("call" if row["name"] in calls else "cases", name)
         same, cases = found.get(key, (0, 0))
         right = 0 if state["without_controls"] in (NO, SAYS_SO) else state["counted"][0]
         found[key] = same + right, cases + state["counted"][1]
     return found
-
-
-def not_firm(expanded, place, calls):
-    """The names that a parser has, whole or in part, only by answers that are empty or leave a call
-    as it is written, in every language."""
-    found = {}
-    for row in expanded:
-        state = row["states"][place]
-        key = ("call" if row["name"] in calls else "cases", row["name"].replace("`", ""))
-        telling, firm = found.get(key, (0, 0))
-        found[key] = telling + state.get("telling", 0), firm + state.get("firm", 0)
-    return {key for key, (telling, firm) in found.items() if telling and not firm}
 
 
 def own_counts(rows, expanded, place, calls):
@@ -151,7 +139,6 @@ def made(rows, expanded, parsers, probes, programs, cases, docs, readers=()):
             names = own_names(rows, expanded, place, calls)
             counts = own_counts(rows, expanded, place, calls)
         others.append({**about(one), "names": names, "cases": counts, "probes": given,
-                       "not_firm": not_firm(expanded, place, calls),
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
     others += [{**about(one), "names": {},
                 "probes": of_probes(one.get("cells") or {}),
