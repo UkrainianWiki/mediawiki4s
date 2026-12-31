@@ -20,20 +20,25 @@ trait ProbeWiki:
   * First the required parameters are sent, adding one that an error names as missing until the wiki
   * accepts them; an error that a parameter of a group is missing records the group as `only` or
   * `least`. Then every parameter with a sample value is sent, and each clash is explored with each
-  * of its members kept in turn, until no new set of dropped parameters is left or the budget is
-  * spent. Two parameters that clashed may not both be sent: the largest sets of which every two
-  * clashed are the `max` groups (parse's three overlapping checks are found as pairs), but for one
-  * that is an `only` group. A conflict with a trigger is a `conflict` group of everything that
-  * conflicted with that trigger.
+  * of its members kept in turn, until no new set of dropped parameters is left. Two parameters that
+  * clashed may not both be sent: the largest sets of which every two clashed are the `max` groups
+  * (parse's three overlapping checks are found as pairs), but for one that is an `only` group. A
+  * conflict with a trigger is a `conflict` group of everything that conflicted with that trigger.
   */
 object GroupProbe:
 
-  /** The most requests of one module's second step. */
-  val Budget: Int = 150
+  /** The most requests of one module's second step: a guard against an exploration that runs away,
+    * not a bound of the recording. Reaching it fails the probe; nothing is recorded in part.
+    */
+  val Guard: Int = 10000
 
   private val RequiredRounds = 10
   private val LargeInteger = 999999L
-  private val Never = Set("token", "continue")
+
+  /** Never sent: the token and the continuation, which the session and no group own, and
+    * `exportnowrap`, which makes `query`'s answer the export's XML.
+    */
+  private val Never = Set("token", "continue", "exportnowrap")
   private val Template = "\\{[a-z]+\\}".r
   private val Slot = "main"
   private val ClashKey = "apierror-invalidparammix"
@@ -41,6 +46,7 @@ object GroupProbe:
   private val OneOfKey = "apierror-missingparam-one-of"
   private val AtLeastOneKey = "apierror-missingparam-at-least-one-of"
   private val MissingKeys = Set("apierror-missingparam", "paramvalidator-missingparam")
+  private val Generator = "generator"
   private val Required = "required"
   private val Optional = "optional"
 
@@ -149,8 +155,10 @@ object GroupProbe:
       queue.dequeueOption match
         case None                                   => found
         case Some((dropped, rest)) if seen(dropped) => explore(rest, seen, spent, found)
-        case Some(_) if spent == Budget             =>
-          found.copy(unreached = found.unreached :+ Unreached(Optional, "budget", ""))
+        case Some(_) if spent == Guard              =>
+          throw CrawlError(
+            s"${module.path}: the probe spent $Guard requests and was not done; nothing recorded"
+          )
         case Some((dropped, rest)) =>
           val sent = full -- dropped
           val now = seen + dropped
@@ -181,7 +189,10 @@ object GroupProbe:
                 val lost = Unreached(Optional, error.code, error.key)
                 explore(rest, now, spent + 1, found.copy(unreached = found.unreached :+ lost))
 
-    val found = explore(Queue(Set.empty), Set.empty, 0, first)
+    // with a generator the page set takes its other parameters as the generator's input and skips
+    // its own checks (ApiPageSet::executeInternal), so the set without it is explored too
+    val withoutGenerator = Option.when(full.contains(Generator))(Set(Generator))
+    val found = explore(Queue(Set.empty[String]) ++ withoutGenerator, Set.empty, 0, first)
     val only = found.only.distinct
     val max = cliques(found.clashes).filterNot(c => only.exists(c.subsetOf))
     val conflicts = found.conflicts.groupMapReduce(_.trigger)(_.members)(_ ++ _)

@@ -119,14 +119,31 @@ class GroupProbeSpec extends AnyFlatSpec with Matchers:
       Vector(Unreached("optional", "nosuchrevid", "apierror-nosuchrevid"))
   }
 
-  it should "stop after its budget of requests, saying so" in {
+  it should "fail, rather than record a part, when its exploration runs away" in {
     val names = (0 until 30).map(i => f"p$i%02d")
+    // a clash of two names that depend on the whole set sent, so that the sets explored multiply
     val pairs: Rule = params =>
-      Option.when(params.size > 1)(mix(params.keys.toVector.sorted.take(2).map(_.drop(2))))
+      val keys = params.keys.toVector.sorted
+      Option.when(params.size > 1)(
+        mix(keys.sortBy(k => (k + keys.mkString).hashCode).take(2).map(_.drop(2)))
+      )
     val wiki = FakeWiki(pairs)
-    val found = GroupProbe.probe(module(names*), wiki)
-    wiki.sent.size shouldBe 1 + GroupProbe.Budget
-    found.unreached should contain(Unreached("optional", "budget", ""))
+    val thrown = the[CrawlError] thrownBy GroupProbe.probe(module(names*), wiki)
+    thrown.getMessage should include("query+example")
+    wiki.sent.size shouldBe 1 + GroupProbe.Guard
+  }
+
+  it should "also probe without the generator, which hides the page set's checks" in {
+    val pageSet: Rule =
+      params => if params.contains("xxgenerator") then None else max("titles", "pageids")(params)
+    val m = listModule(
+      "example",
+      param(0, "titles"),
+      param(1, "pageids", "integer"),
+      param(2, "generator", "enum", Vector("allpages"))
+    )
+    GroupProbe.probe(m, FakeWiki(pageSet)).groups shouldBe
+      Vector(RecordedGroup(GroupCheck.Max, Vector("pageids", "titles"), None))
   }
 
   it should "send a templated parameter with the slot main" in {
@@ -137,7 +154,7 @@ class GroupProbeSpec extends AnyFlatSpec with Matchers:
 
   it should "never send the token or the continuation" in {
     val wiki = FakeWiki()
-    GroupProbe.probe(module("token", "continue", "a"), wiki)
+    GroupProbe.probe(module("token", "continue", "exportnowrap", "a"), wiki)
     wiki.sent.flatMap(_.keys).toSet shouldBe Set("xxa")
   }
 

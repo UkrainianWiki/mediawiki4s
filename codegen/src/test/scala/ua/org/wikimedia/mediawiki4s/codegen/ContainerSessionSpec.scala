@@ -154,9 +154,16 @@ class ContainerSessionSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
       Some(ProbeError("http-400", "", Vector.empty))
   }
 
-  it should "take an answer of 200 in a module's own format (a feed) as no error" in {
+  it should "take an answer of 200 in a feed's own format as no error" in {
     val wiki = FakeWiki(probeBody = Some("<?xml version=\"1.0\"?><rss/>"))
-    session(wiki).send(listModule("example"), Map.empty) shouldBe None
+    val feed = listModule("example", param(0, "feedformat", "enum", Vector("rss", "atom")))
+    session(wiki).send(feed, Map.empty) shouldBe None
+  }
+
+  it should "give another module's answer of 200 that is not JSON as an error" in {
+    val wiki = FakeWiki(probeBody = Some("<mediawiki/>"))
+    session(wiki).send(listModule("example"), Map.empty) shouldBe
+      Some(ProbeError("not-json", "", Vector.empty))
   }
 
   it should "be none for an answer without errors" in {

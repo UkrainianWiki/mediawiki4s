@@ -321,6 +321,11 @@
           "code": "badmodule",
           "key": "apierror-badmodule-badsubmodule",
           "step": "optional"
+        },
+        {
+          "code": "not-json",
+          "key": "",
+          "step": "required"
         }
       ]
     },
@@ -591,7 +596,25 @@
         }
       ]
     },
-    "query": {},
+    "query": {
+      "groups": [
+        {
+          "check": "conflict",
+          "members": [
+            "pageids",
+            "revids"
+          ],
+          "trigger": "titles"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "revids"
+          ],
+          "trigger": "pageids"
+        }
+      ]
+    },
     "query+allcategories": {},
     "query+alldeletedrevisions": {
       "groups": [
@@ -952,13 +975,6 @@
           ],
           "trigger": "slots"
         }
-      ],
-      "unreached": [
-        {
-          "code": "budget",
-          "key": "",
-          "step": "optional"
-        }
       ]
     },
     "query+search": {},
@@ -1105,7 +1121,20 @@
         }
       ]
     },
-    "rsd": {},
+    "rsd": {
+      "unreached": [
+        {
+          "code": "not-json",
+          "key": "",
+          "step": "optional"
+        },
+        {
+          "code": "not-json",
+          "key": "",
+          "step": "required"
+        }
+      ]
+    },
     "setnotificationtimestamp": {
       "groups": [
         {

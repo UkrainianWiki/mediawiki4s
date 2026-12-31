@@ -24,7 +24,7 @@ object GroupCheck:
 final case class RecordedGroup(check: GroupCheck, members: Vector[String], trigger: Option[String])
 
 /** What the probe of a module could not get past: the step (`required` or `optional`) and the
-  * error's code and key, or the code `budget` with no key when its requests were spent.
+  * error's code and key.
   */
 final case class Unreached(step: String, code: String, key: String)
 

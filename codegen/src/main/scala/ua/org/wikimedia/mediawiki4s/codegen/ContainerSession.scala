@@ -65,7 +65,10 @@ final class ContainerSession(endpoint: Uri, agent: String, backend: SyncBackend)
       .find(_.name == "token")
       .map(p => "token" -> this.token(p.tokenType.getOrElse("csrf")))
     answer(action ++ params.toSeq.sorted ++ token) match
-      case Right(json) => json.flatMap(ContainerSession.firstError)
+      case Right(Some(json)) => ContainerSession.firstError(json)
+      // a feed answers in its own format; another module's answer that is not JSON is unread
+      case Right(None) if module.parameters.exists(_.name == ContainerSession.FeedFormat) => None
+      case Right(None) => Some(ProbeError("not-json", "", Vector.empty))
       case Left(code)  => Some(ProbeError(s"http-$code", "", Vector.empty))
 
   private def token(kind: String): String =
@@ -131,6 +134,7 @@ final class ContainerSession(endpoint: Uri, agent: String, backend: SyncBackend)
 object ContainerSession:
   private val Format = Seq("format" -> "json", "formatversion" -> "2", "errorformat" -> "raw")
   private val ReturnUrl = "http://localhost/"
+  private val FeedFormat = "feedformat"
   private val QueryPrefix = "query+"
   private val Page = "Main Page"
   private val Var = "</?var>".r
