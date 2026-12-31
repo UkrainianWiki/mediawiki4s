@@ -136,8 +136,9 @@ def section(cases, area_of, parsers, counts, projects, parsoid):
         return f"{percent(same / pages)} of {pages} pages"
     parts = [INTRODUCTION, COLUMNS, "### Cases right, by area",
              "Of the cases of an area, how many a parser has right to the character. Left out are "
-             "cases that a parser may have right without the name: those in which each call stays as "
-             "it is written, or gives nothing, 0 or a word like `nil`. An area "
+             "cases that a parser may have right without the name: those in which MediaWiki does "
+             "not run the name, and those in which a call at most gives nothing, 0 or a word like "
+             "`nil`, or stays as it is written. An area "
              "counts what we chose to ask, a rare function as much as a common one."]
     few = []
     for language, every in found["by_area"].items():
