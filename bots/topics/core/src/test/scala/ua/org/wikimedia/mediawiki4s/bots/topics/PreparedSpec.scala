@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, Path}
+import java.net.ConnectException
+import java.nio.file.{AccessDeniedException, Files, Path}
 import java.time.LocalDate
 
 import scala.collection.mutable.ArrayBuffer
@@ -389,6 +390,38 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
           case other                              => fail(other.toString)
       case other => fail(other.toString)
     ratings(fx).left.toOption shouldBe Some(NoRatings.NotKept)
+  }
+
+  they should "be told as not made, and stop nothing, when the site or a file fails" in prepared {
+    fx =>
+      val whole = siteOf("20261201" -> MadeRun.whole)
+      fx.preparation.graph(Wiki, None, whole)
+      def failing(error: => Exception): Runs = new Runs:
+        def dates(wiki: String) = whole.dates(wiki)
+        def open(wiki: String, date: LocalDate) = throw error
+        def newest(wiki: String) = whole.newest(wiki)
+        val remade = false
+        val mounted = false
+      val request = basicRequest.get(uri"https://example.org")
+      val broken = MadeRun.whole.map: job =>
+        if job.table == "linktarget" then
+          job.copy(body = Some(() => throw AccessDeniedException("/dumps/linktarget")))
+        else job
+      def why(runs: Runs): String =
+        fx.told.clear()
+        fx.preparation.ratings(Wiki, Day, runs, Names)
+        fx.told.toVector match
+          case Vector(Preparing.RatingsNotMade(Day, told)) => told
+          case other                                       => fail(other.toString)
+      why(failing(DumpError.Http(503, "https://example.org"))) shouldBe
+        "HTTP 503 from https://example.org"
+      why(
+        failing(SttpClientException.ConnectException(request, ConnectException("a detail")))
+      ) should
+        include("ConnectException")
+      why(siteOf("20261201" -> broken)) should not be empty
+      an[InterruptedException] should be thrownBy
+        fx.preparation.ratings(Wiki, Day, failing(InterruptedException()), Names)
   }
 
   they should "be read from a folder's run, and be none without names" in temporary { folder =>

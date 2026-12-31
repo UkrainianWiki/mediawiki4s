@@ -151,7 +151,12 @@ private[cli] object RatingText:
     case NoRatings.NotForWiki => None
 
   def warning(why: String, command: String): String =
-    s"warning: quality and importance are left empty: $why; run: $command"
+    s"warning: quality and importance are left empty: $why; " +
+      s"while the dumps have that run, this reads them: $command"
+
+  /** Of a topic without a project beside ratings that are there. */
+  val NoProject: String =
+    "importance is left empty: no file of topics/ names the wiki's project for this topic"
 
   /** The line of `status`. */
   def counts(run: LocalDate, ratings: Either[NoRatings, ArticleRatings]): Option[String] =

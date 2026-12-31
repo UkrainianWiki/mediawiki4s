@@ -1,9 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
+import java.io.{IOException, UncheckedIOException}
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
 
+import sttp.client4.SttpClientException
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, RatingNames}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun}
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
@@ -150,7 +153,8 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     whole
 
   /** Reads the ratings of the articles of the kept graph of `run`, by `names`, unless they are kept
-    * already. A run that is gone or broken is told and no error: a list needs no ratings.
+    * already. A run that is gone, broken or cannot be reached is told and no error: a list needs no
+    * ratings.
     */
   def ratings(wiki: String, run: LocalDate, runs: Runs, names: RatingNames): Unit =
     val file = kept.ratingsFile(wiki, run)
@@ -158,9 +162,8 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
     else
       val read =
         for
-          of <- runs.open(wiki, run).toRight("it is not there")
           graph <- CategoryGraph.load(kept.graphFile(wiki, run)).toRight("its graph is not kept")
-          ratings <- Prepared.ratingsOf(of, graph, names)
+          ratings <- Prepared.ratingsOf(runs, graph, names)
         yield ratings
       read match
         case Left(why)      => tell(Preparing.RatingsNotMade(run, why))
@@ -260,11 +263,7 @@ object Prepared:
       folder match
         case None       => keptRatings(kept.ratingsFile(graph.wiki, graph.date), wanted)
         case Some(runs) =>
-          Runs
-            .in(runs)
-            .open(graph.wiki, graph.date)
-            .flatMap(ratingsOf(_, graph, wanted).toOption)
-            .toRight(NoRatings.NotKept)
+          ratingsOf(Runs.in(runs), graph, wanted).left.map(_ => NoRatings.NotKept)
     }
 
   private[topics] def keptRatings(
@@ -277,14 +276,21 @@ object Prepared:
       .toRight(NoRatings.NotKept)
       .filterOrElse(_.names == names, NoRatings.OtherNames)
 
-  /** The ratings that `run` gives, or why it gives none. */
+  /** The ratings that the run of `graph` gives, or why it gives none. */
   private[topics] def ratingsOf(
-      run: DumpRun,
+      runs: Runs,
       graph: CategoryGraph,
       names: RatingNames
   ): Either[String, ArticleRatings] =
-    try Right(ArticleRatings.read(run, graph, names))
-    catch case Broken(why) => Left(why)
+    try
+      runs
+        .open(graph.wiki, graph.date)
+        .map(ArticleRatings.read(_, graph, names))
+        .toRight("it is not there")
+    catch
+      case error: DumpError => Left(error.getMessage)
+      case error: (IOException | UncheckedIOException | SttpClientException) =>
+        Left(SafeError.describe(error))
 
   /** What a run is found to be when a table of it is missing or cannot be read. */
   private object Broken:

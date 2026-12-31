@@ -1,7 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.dumps.categories
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, NoSuchFileException, Path}
 import java.time.LocalDate
+import java.util.zip.{GZIPInputStream, GZIPOutputStream}
+
+import scala.util.Using
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -152,6 +156,19 @@ class ArticleRatingsSpec extends AnyFlatSpec with Matchers:
       withClue(length)(ArticleRatings.load(file) shouldBe None)
     Files.writeString(file, "ratings")
     ArticleRatings.load(file) shouldBe None
+  }
+
+  they should "be none of another version" in inFile { file =>
+    def rewrite(version: String): Unit =
+      val text = Using.resource(GZIPInputStream(Files.newInputStream(file)))(_.readAllBytes())
+      val changed = String(text, UTF_8).replaceFirst("ratings\t\\d+", s"ratings\t$version")
+      Using.resource(GZIPOutputStream(Files.newOutputStream(file)))(
+        _.write(changed.getBytes(UTF_8))
+      )
+    rewrite("2")
+    ArticleRatings.load(file) shouldBe None
+    rewrite("1")
+    ArticleRatings.load(file).map(contents) shouldBe Some(contents(ratings))
   }
 
   they should "be told as missing by the file's name" in temporary { folder =>

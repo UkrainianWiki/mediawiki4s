@@ -196,11 +196,17 @@ private[cli] final class Commands(wiring: Main.Wiring):
     def ratings: Either[NoRatings, ArticleRatings] =
       Prepared.ratings(graph, book.ratings, common.folder, kept)
 
-    /** Why the columns of the ratings are empty, and what fills them. */
-    def warningOf(none: NoRatings): Option[String] =
-      RatingText
-        .why(graph.date, none)
-        .map(why => RatingText.warning(why, command(common, Some(graph.date))))
+    /** Why columns of the ratings are empty for the topic of `file`, and what fills them. */
+    def noticeOf(
+        ratings: Either[NoRatings, ArticleRatings],
+        file: Option[ResolvedTopic]
+    ): Option[String] =
+      ratings match
+        case Left(none) =>
+          RatingText
+            .why(graph.date, none)
+            .map(why => RatingText.warning(why, command(common, Some(graph.date))))
+        case Right(_) => Option.when(file.flatMap(_.project).isEmpty)(RatingText.NoProject)
 
     /** That the project of `topic` has rated nothing. */
     def noteOfProject(
@@ -263,7 +269,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       list,
       LinkText(work.graph, decisions).name,
       work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),
-      ratings.left.toOption.flatMap(work.warningOf)
+      work.noticeOf(ratings, file)
     )
     def rows(wanted: Part => Boolean) = list.rows.filter(row => wanted(row.part))
     def table(file: Path, wanted: Part => Boolean) =

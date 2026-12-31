@@ -844,7 +844,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     withRatings { fx =>
       def told(why: String): Unit =
         val line = s"warning: quality and importance are left empty: $why; " +
-          s"run: topics prepare --wiki $Wiki --run 20261201"
+          s"while the dumps have that run, this reads them: topics prepare --wiki $Wiki --run 20261201"
         listed(fx).head should endWith("\t\t\t")
         fx.told should contain(line)
         Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(line)
@@ -859,6 +859,18 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.offline("explain", "--topic", "Physics", "--article", "Atom") shouldBe ExitStatus.Ok
       fx.told.filter(_.contains("importance")) shouldBe empty
     }
+
+  they should "say why importance is empty when the topic names no project" in withRatings { fx =>
+    val line =
+      "importance is left empty: no file of topics/ names the wiki's project for this topic"
+    keepRatings(fx, "Фізика")
+    listed(fx): Unit
+    fx.told should not contain line
+    fx.write(book)
+    listed(fx).head should endWith("\tIII\t\tФізика: III, висока")
+    fx.told should contain(line)
+    Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(line)
+  }
 
   they should "tell a topic's project that has rated nothing" in withRatings { fx =>
     keepRatings(fx, "Київ")
