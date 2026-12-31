@@ -121,7 +121,7 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind) shouldBe Vector(Kind.OverLimit("formula-depth"))
   }
 
-  "A formula with qid" should "tell that it has no links" in {
+  "A formula with qid" should "tell that it has no links where nothing is known of items" in {
     val page = render("<math qid=\"Q1\">x</math>")
     page.html shouldBe s"<p>${formula("x")}\n</p>"
     page.problems.map(_.kind) shouldBe Vector(Kind.NoFormulaLinks)
