@@ -1,0 +1,19 @@
+{
+  "classname": "MediaWiki\\Extension\\PageAssessments\\Api\\ApiQueryProjects",
+  "group": "list",
+  "name": "projects",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "subprojects",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
+  "path": "query+projects",
+  "prefix": "pj",
+  "readrights": true,
+  "source": "PageAssessments",
+  "templatedparameters": []
+}

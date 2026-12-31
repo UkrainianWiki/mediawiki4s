@@ -1,0 +1,566 @@
+{"generatedBy": "sbt generateModules from snapshots/assessments/manifest.json",
+ "mediawiki": "1.48.0-wmf.9",
+ "modules": [
+  {
+   "className": "PageAssessmentsParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "Return associated projects and assessments for the given pages."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get project and assessment data for pages "
+        },
+        {
+         "c": "Apple"
+        },
+        {
+         "t": " and "
+        },
+        {
+         "c": "Pear"
+        },
+        {
+         "t": ", using the newer API result format."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&prop=pageassessments&titles=Apple|Pear&formatversion=2"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get project and assessment data for page "
+        },
+        {
+         "c": "Apple"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&prop=pageassessments&titles=Apple"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get project and assessment data (including for subprojects) for page "
+        },
+        {
+         "c": "Apple"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&prop=pageassessments&titles=Apple&pasubprojects=true"
+    }
+   ],
+   "generator": false,
+   "group": "prop",
+   "helpUrls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
+   ],
+   "licenseLink": "//en.wikipedia.org/wiki/Special:Version/License/PageAssessments",
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "pageassessments",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "When more results are available, use this to continue. More detailed information on how to continue queries "
+        },
+        {
+         "l": "can be found on mediawiki.org",
+         "u": "mw:Special:MyLanguage/API:Continue"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "continue",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "pacontinue"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "10",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Limit for total number of projects returned (total for all pages)."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": 5000,
+     "idType": null,
+     "info": [],
+     "kind": "limit",
+     "lowLimit": null,
+     "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": "limitMax",
+     "min": 1,
+     "multi": false,
+     "name": "limit",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "palimit"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Also return assessments by subprojects."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "subprojects",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "subprojects",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "pasubprojects"
+    }
+   ],
+   "path": "query+pageassessments",
+   "prefix": "pa"
+  },
+  {
+   "className": "ProjectPagesParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "List all pages associated with one or more projects."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get first 10 pages associated with WikiProject "
+        },
+        {
+         "c": "Medicine"
+        },
+        {
+         "t": " or WikiProject "
+        },
+        {
+         "c": "Anatomy"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=projectpages&wppprojects=Medicine|Anatomy"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get first 10 pages associated with WikiProject "
+        },
+        {
+         "c": "Medicine"
+        },
+        {
+         "t": ", including assessment data."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=projectpages&wppprojects=Medicine&wppassessments=true"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get page info for first 10 pages associated with WikiProject "
+        },
+        {
+         "c": "Textile Arts"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&generator=projectpages&prop=info&gwppprojects=Textile%20Arts"
+    }
+   ],
+   "generator": true,
+   "group": "list",
+   "helpUrls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
+   ],
+   "licenseLink": "//en.wikipedia.org/wiki/Special:Version/License/PageAssessments",
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "projectpages",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Also return assessments for the pages returned."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "assessments",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "assessments",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "wppassessments"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": 0,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "The projects to list pages for. If this parameter is omitted, all projects will be included."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": 500,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "projects",
+     "required": true,
+     "role": "argument",
+     "sensitive": false,
+     "setter": "projects",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "wppprojects"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "10",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "The maximum number of pages to return."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": 5000,
+     "idType": null,
+     "info": [],
+     "kind": "limit",
+     "lowLimit": null,
+     "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": "limitMax",
+     "min": 1,
+     "multi": false,
+     "name": "limit",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "wpplimit"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "When more results are available, use this to continue. More detailed information on how to continue queries "
+        },
+        {
+         "l": "can be found on mediawiki.org",
+         "u": "mw:Special:MyLanguage/API:Continue"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "continue",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "wppcontinue"
+    }
+   ],
+   "path": "query+projectpages",
+   "prefix": "wpp"
+  },
+  {
+   "className": "ProjectsParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "List all the projects."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get a list of all the projects."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=projects"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get a list of all the projects and subprojects."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=projects&pjsubprojects=true"
+    }
+   ],
+   "generator": false,
+   "group": "list",
+   "helpUrls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
+   ],
+   "licenseLink": "//en.wikipedia.org/wiki/Special:Version/License/PageAssessments",
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "projects",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Also include subprojects."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "idType": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "subprojects",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "subprojects",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "titleForm": null,
+     "userTypes": [],
+     "wireName": "pjsubprojects"
+    }
+   ],
+   "path": "query+projects",
+   "prefix": "pj"
+  }
+ ],
+ "package": "ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated",
+ "set": "assessments"
+}

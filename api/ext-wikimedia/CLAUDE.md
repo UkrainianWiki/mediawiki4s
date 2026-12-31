@@ -12,6 +12,8 @@ The bindings of the extensions on Wikimedia's wikis, package `wikimedia`. What h
 | `AbuseLog` | AbuseFilter, `list=abuselog` | a list module of a selection, not a generator; `byUser` |
 | `SiteMatrix` | `action=sitematrix` | a paged call of a selection |
 
+The parameters of PageAssessments' three modules are in a set of their own, `assessments`, recorded from the English Wikipedia, since Commons does not have the extension; package `wikimedia.assessments.generated`. No binding uses them yet.
+
 On a wiki without the extension each fails with `ModuleUnavailable`, but `SetGlobalAccountStatus`, whose token cannot be fetched there ([DECISIONS.md](DECISIONS.md)). A decoder of a `meta` or a `list` module calls `ModuleUnavailable.check` first.
 
 ## Traps

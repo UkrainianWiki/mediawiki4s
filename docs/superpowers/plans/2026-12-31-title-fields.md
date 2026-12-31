@@ -75,17 +75,19 @@ it should "tell the image of a page, the better one of two" in:
 
 ### Task 2: The generated set
 
+**Done** by task 1 of [the ratings of another wiki](2026-12-31-ratings-of-another-wiki.md). The set has three modules, not two: `query+projectpages` too.
+
 **Files:**
 - Create: `snapshots/assessments/` (`set.json` by hand, the rest by the crawl), `api/ext-wikimedia/{P}/wikimedia/assessments/generated/`, its test folder, `docs.json` of `apidocs/assessments`, `AssessmentsExamples.scala`
-- Modify: `ApiDocs.Sets`, `ExamplesSpec`, `ExplainSpec`, `NameFilesSpec` or the name files where a parameter asks for it, `api/apidocs/CLAUDE.md`, `api/ext-wikimedia/{CLAUDE,README}.md`, `docs/coverage.md` by its script
+- Modify: `ApiDocs.Sets`, `ExamplesSpec`, `ExplainSpec`, `NameFilesSpec` or the name files where a parameter asks for it, `api/apidocs/CLAUDE.md`, `api/ext-wikimedia/CLAUDE.md`, `docs/coverage.md` by its script
 
 **Interfaces:**
 - Produces: `PageAssessmentsParams` with `limit`, `limitMax`, `subprojects`, `continue`, in `ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated`; also `ProjectsParams`
 
-- [ ] **Step 1: write `set.json`:** `source` `en.wikipedia.org`, `moduleSources` `["PageAssessments"]`, `registry` `AssessmentsRegistry`, `package`, `output`, `testOutput` and `docsOutput` as above, `enumsAsString` `[]`.
-- [ ] **Step 2: record it, once:** `sbt "snapshotParamInfo assessments https://en.wikipedia.org/w/api.php"`. Expected: two modules, `query+pageassessments` and `query+projects`. Read the manifest and the diff for names, as `codegen/CLAUDE.md` tells.
-- [ ] **Step 3: generate and register the set** as "a new set" of `codegen/CONTRIBUTING.md` tells, then `sbt generateModules coverageReport`. Expected: only new files and the lists that name the sets change.
-- [ ] **Step 4: check, commit** `feat: the parameters of PageAssessments' modules`: `sbt codegen/test apidocs/test extWikimedia/test` and the checks of task 1; the pull request.
+- [x] **Step 1: write `set.json`:** `source` `en.wikipedia.org`, `moduleSources` `["PageAssessments"]`, `registry` `AssessmentsRegistry`, `package`, `output`, `testOutput` and `docsOutput` as above, `enumsAsString` `[]`.
+- [x] **Step 2: record it, once:** `sbt "snapshotParamInfo assessments https://en.wikipedia.org/w/api.php"`. Expected: three modules, `query+pageassessments`, `query+projectpages` and `query+projects`. Read the manifest and the diff for names, as `codegen/CLAUDE.md` tells.
+- [x] **Step 3: generate and register the set** as "a new set" of `codegen/CONTRIBUTING.md` tells, then `sbt generateModules coverageReport`. Expected: only new files and the lists that name the sets change.
+- [x] **Step 4: check, commit** `feat: the parameters of PageAssessments' modules`: `sbt codegen/test apidocs/test extWikimedia/test` and the checks of task 1; the pull request.
 
 ### Task 3: `pageAssessments`
 
@@ -96,8 +98,8 @@ it should "tell the image of a page, the better one of two" in:
 **Interfaces:**
 - Consumes: `PageAssessmentsParams` (task 2)
 - Produces:
-  - `final case class Assessment(project: String, quality: String, importance: String)` in the pack's `model`; `quality` is the key `class`
-  - `PageAssessments(): PropModule` with fixed rows: the label `pageassessments`, a `Vector[Assessment]`, `pasubprojects=1`, `palimit=max`
+  - `final case class ProjectAssessment(project: String, quality: String, importance: String)` in the pack's `model` (`Assessment` is that of `ProjectPages`); `quality` is the key `class`
+  - `PageAssessments(): PropModule` with fixed rows: the label `pageassessments`, a `Vector[ProjectAssessment]`, `pasubprojects=1`, `palimit=max`
   - `PageSource.assessments(titles: Vector[PageTitle]): Map[PageTitle, Vector[PageAssessment]]`, default `Map.empty`, empty for a page that is not there; `PageAssessment(project, quality, importance)` is `expand`'s own, which has no API client
   - `ExpansionSite.hasAssessments: Boolean`, whether the wiki has the function `assessment`
   - `PageCase.assessments`, from `"assessments":{"{title}":[["{project}","{class}","{importance}"]]}`
