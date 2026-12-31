@@ -23,6 +23,19 @@ final private[html] class FormulaTags(
 
   // In no cell: those of a call that is given up were made, so they count too.
   private val steps = StepsOfPage()
+  private val needed = page.cell(Vector.empty[String])
+
+  /** The modules of scripts that MediaWiki loads for the formulas read so far, in its order
+    * (`ParserHooksHandler::addModules`). A formula needs them also when it shows its source or an
+    * error, which nobody can tell from the HTML.
+    */
+  def scripts: Vector[String] = needed.value
+
+  private def need(mode: Formula.Mode, hasItem: Boolean): Unit =
+    val more = Vector("ext.math.polyfills") ++
+      Option.when(hasItem)("ext.math.popup") ++
+      Option.when(mode == Formula.Mode.MathJax)("ext.math.mathjax")
+    needed.set((needed.value ++ more).distinct)
 
   /** What stands for `tag` in the page until it is whole. */
   def read(tag: Tag): String =
@@ -42,7 +55,7 @@ final private[html] class FormulaTags(
       isChemistry = isChemistry || value("type").contains(Chemistry),
       mode = value("forcemathmode").fold(mode)(modeOf(_, mode))
     )
-    page.formulas.tell(options.mode, value("qid").isDefined)
+    need(options.mode, value("qid").isDefined)
     if value("forcemathmode").contains("source") && !isChemistry then
       // The TeX stands in the style that it has itself, and `type` tells nothing here.
       val written = options.copy(

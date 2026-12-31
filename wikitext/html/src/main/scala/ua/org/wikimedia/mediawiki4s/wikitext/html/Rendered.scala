@@ -49,8 +49,10 @@ final class Rendered private[html] (
       * the last of them in the place of the first.
       */
     val indicators: Vector[Indicator],
-    /** The modules of scripts that MediaWiki loads for the page's formulas, none without any. */
-    private[wikitext] val scriptsOfFormulas: Vector[String]
+    /** The modules of scripts that MediaWiki loads for tags of the page and the HTML does not show:
+      * those of its formulas.
+      */
+    private[wikitext] val scripts: Vector[String]
 ):
 
   /** What stands in the page's `<div class="mw-parser-output">`, without that. It has no contents

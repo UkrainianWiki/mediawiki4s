@@ -5,7 +5,6 @@ import scala.collection.mutable
 import scala.util.Random
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, Notices}
-import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula.Mode
 
 /** The formulas of one page. MediaWiki puts them into it when its HTML is whole, so that nothing
   * changes them (`ParserHooksHandler::onParserAfterTidy`): until then something else stands for
@@ -19,20 +18,6 @@ final private[html] class Formulas(most: Long, notices: Notices):
 
   private val made = mutable.ArrayBuffer.empty[Formula]
   private val numbers = mutable.HashMap.empty[Formula, Int]
-  private val needed = mutable.LinkedHashSet.empty[String]
-
-  /** The modules of MediaWiki's scripts that the formulas read so far need, in its order
-    * (`ParserHooksHandler::addModules`); empty when there is no formula.
-    */
-  def scripts: Vector[String] = needed.toVector
-
-  /** A tag was read in `mode`, with an attribute `qid` or without one. Its scripts are needed also
-    * when it shows its source or an error, which nobody can tell from the HTML.
-    */
-  def tell(mode: Mode, hasItem: Boolean): Unit =
-    needed ++= Vector("ext.math.polyfills") ++
-      Option.when(hasItem)("ext.math.popup") ++
-      Option.when(mode == Mode.MathJax)("ext.math.mathjax")
 
   /** Marks the places of this page: a page can have any text, so also what looks like one. */
   private val opening = s"${Mark}formula${Vector.fill(OwnDigits)(Random.nextInt(Base)).mkString}-"
