@@ -111,9 +111,17 @@ object SavedCases:
       withModules("coordinates in English", Answers.savedCoordinatesInEnglish),
       of("silent functions", Answers.savedSilent),
       of("messages", Answers.savedMessages),
+      of("addresses of files", Answers.savedFileAddresses),
+      of("dates in another order", Answers.savedDateForms),
+      of("protections", Answers.savedProtections),
+      of("last revisions", Answers.savedRevisions),
+      of("numbers of the wiki", Answers.savedNumbers),
       withModules("modules", SavedModules.answers),
       withModules("messages of modules", Answers.savedIn("/modules/messages.jsonl")),
       withModules("pages of data", Answers.savedIn("/modules/json.jsonl")),
+      withModules("styles by modules", SavedModules.styles),
+      withModules("facts by modules", SavedModules.facts),
+      withModules("functions called by modules", SavedModules.calls),
       items
     ) ++ Vector(
       "pages" -> HtmlCases.saved,

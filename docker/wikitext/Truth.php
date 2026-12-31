@@ -30,7 +30,12 @@
 //            the page uses
 //            With "messages" in a line (`expand`, `html`) the wiki has these texts of its interface,
 //            {"key": "text"}; one that is null it lacks, as our source is to tell. "models" has the
-//            content models of pages that have another than their titles tell, {"title": "json"}
+//            content models of pages that have another than their titles tell, {"title": "json"}.
+//            "protections" has those of pages, there or not, {"title": [{"action","level","expiry"}]},
+//            without "expiry" for one that has no end; "revisions" when the pages were saved and by
+//            whom, {"title": {"time","user"}}, null for a user that is hidden; and "numbers" what the
+//            wiki counts, {"pages","articles","edits","files","users","activeUsers","inGroups"}.
+//            "saved":true makes the page the revision that "pages" has by its title
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -78,6 +83,7 @@ use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Language\Language;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\CacheKeyHelper;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\BlockLevelPass;
 use MediaWiki\Parser\Parser;
@@ -88,12 +94,17 @@ use MediaWiki\Parser\Sanitizer;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Revision\MutableRevisionRecord;
+use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\SlotRecord;
+use MediaWiki\SiteStats\SiteStats;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentityValue;
 use Wikimedia\HtmlArmor\HtmlArmor;
 use Wikimedia\Message\MessageParam;
+use Wikimedia\ObjectCache\HashBagOStuff;
 use Wikimedia\ObjectCache\MapCacheLRU;
+use Wikimedia\ObjectCache\WANObjectCache;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
 
@@ -296,6 +307,8 @@ class Truth extends Maintenance {
     private $preprocessor;
     private $build;
     private $shared;
+    // Whether the wiki counts what the last case said, and not what it has.
+    private $hasNumbers = false;
     // The names that this wiki truly has, by their kinds.
     private $names;
 
@@ -704,7 +717,9 @@ class Truth extends Maintenance {
     // The wiki holds no page but those of the case: its text store is never asked.
     private function expanded($case) {
         [$title, $options] = $this->wikiOf($case);
-        $text = $this->parser->preprocess($case['text'], $title, $options);
+        $own = ($case['saved'] ?? false)
+            ? 1 + array_search($case['title'], array_keys($case['pages']), true) : null;
+        $text = $this->parser->preprocess($case['text'], $title, $options, $own);
         $output = $this->parser->getOutput();
         return [
             'expanded' => $text,
@@ -951,8 +966,9 @@ class Truth extends Maintenance {
     }
 
     private function saved($pages) {
-        $user = User::newSystemUser('Maintenance script', ['steal' => true]);
+        $database = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
         foreach ($pages as $n => $one) {
+            $user = User::newSystemUser($one['user'] ?? 'Maintenance script', ['steal' => true]);
             $title = Title::newFromTextThrow($one['title']);
             $page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle($title);
             $updater = $page->newPageUpdater($user);
@@ -964,6 +980,11 @@ class Truth extends Maintenance {
                 throw new Exception("not saved: {$one['title']}");
             }
             DeferredUpdates::doUpdates();
+            if (isset($one['time'])) {
+                $database->newUpdateQueryBuilder()->update('revision')
+                    ->set(['rev_timestamp' => $database->timestamp($one['time'])])
+                    ->where(['rev_id' => $record->getId()])->caller(__METHOD__)->execute();
+            }
             $pages[$n]['pageid'] = $record->getPageId();
             $pages[$n]['revid'] = $record->getId();
         }
@@ -1055,12 +1076,20 @@ class Truth extends Maintenance {
             $content = ContentHandler::makeContent($text, $title, $model);
             $record->setContent(SlotRecord::MAIN, $content);
             $record->setId(count($pages) + 1);
+            if (isset($case['revisions'][$name])) {
+                $made = $case['revisions'][$name];
+                $record->setTimestamp($made['time']);
+                $record->setUser(new UserIdentityValue(1, $made['user'] ?? 'Hidden'));
+                $record->setVisibility($made['user'] === null ? RevisionRecord::DELETED_USER : 0);
+            }
             $pages[$title->getPrefixedDBkey()] = $record;
             // It has looked for the page when it was asked about the model.
             $title->resetArticleID(count($pages));
             $links->addGoodLinkObjFromRow($title, $this->row($content, count($pages)));
         }
         $this->makeFiles($case['files'] ?? []);
+        $this->protect($case['protections'] ?? []);
+        $this->count($case['numbers'] ?? null);
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
         $options->setTimestamp(self::TIME);
@@ -1073,6 +1102,51 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Makes the protections of the case those of the wiki, where the store of them looks first.
+    private function protect($protections) {
+        $store = MediaWikiServices::getInstance()->getRestrictionStore();
+        $kept = [];
+        $rows = new WANObjectCache(['cache' => new HashBagOStuff()]);
+        foreach ($protections as $name => $all) {
+            $title = Title::newFromTextThrow($name);
+            $id = $title->getArticleID();
+            if ($id) {
+                $rows->set($rows->makeKey('page-restrictions', 'v1', $id, $id), array_map(
+                    fn($one) => (object)['pr_type' => $one['action'], 'pr_level' => $one['level'],
+                        'pr_expiry' => $one['expiry'] ?? 'infinity', 'pr_cascade' => 0], $all));
+            } else {
+                $kept[CacheKeyHelper::getKeyForPage($title)] = ['create_protection' => [
+                    'user' => 1, 'expiry' => $all[0]['expiry'] ?? 'infinity',
+                    'permission' => $all[0]['level'], 'reason' => '',
+                ]];
+            }
+        }
+        (new ReflectionProperty($store, 'cache'))->setValue($store, $kept);
+        (new ReflectionProperty($store, 'wanCache'))->setValue($store, $rows);
+    }
+
+    // Makes the numbers of the case those of the wiki, whose own a case without them has. A group
+    // without one is empty.
+    private function count($numbers) {
+        if ($numbers === null && !$this->hasNumbers) {
+            return;
+        }
+        $this->hasNumbers = $numbers !== null;
+        $row = $numbers === null ? null : (object)[
+            'ss_total_pages' => $numbers['pages'], 'ss_good_articles' => $numbers['articles'],
+            'ss_total_edits' => $numbers['edits'], 'ss_images' => $numbers['files'],
+            'ss_users' => $numbers['users'], 'ss_active_users' => $numbers['activeUsers'],
+        ];
+        (new ReflectionProperty(SiteStats::class, 'row'))->setValue(null, $row);
+        $cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
+        (new ReflectionProperty(WANObjectCache::class, 'cache'))
+            ->setValue($cache, new HashBagOStuff());
+        (new ReflectionProperty(WANObjectCache::class, 'processCaches'))->setValue($cache, []);
+        foreach ($numbers['inGroups'] ?? [] as $group => $count) {
+            $cache->set($cache->makeKey('SiteStats', 'groupcounts', $group), $count);
+        }
     }
 
     // Gives the wiki the messages of the case, and forgets those of the case before.

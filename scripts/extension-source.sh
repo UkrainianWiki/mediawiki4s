@@ -9,6 +9,8 @@
 #   geocrumbs, insider, relatedarticles, wikidatapagebanner, pageassessments
 #               functions that a page calls and that write nothing in it, as {{#isin:}}
 #   disambiguator  a switch of an extension, __DISAMBIG__
+#   templatestyles  the Lua library of styles of templates (scripts/scribunto-files.sh); the wiki that
+#               the tests are compared with has the extension of the image itself
 #   wikibase    what pages take from Wikidata; it needs libraries too: scripts/wikibase-source.sh
 # The wiki that mediawiki4s-wikitext-lua is compared with (scripts/wikitext-truth.sh) has the
 # first three, Kartographer only for cases with maps, GeoData only for those with coordinates,
@@ -75,6 +77,11 @@ case "$NAME" in
     COMMIT=b5b25b1611be34238906ff085206f17e2c97fd07
     SHA256=cdd4f861eb0a7b45b0652ce9674048adc3bc9c8d0a3111814f4d46ae7664ad1f
     ;;
+  templatestyles)
+    REPOSITORY=mediawiki-extensions-TemplateStyles
+    COMMIT=a2dafa101708785838ab1654110816ec138546ec
+    SHA256=b453af1c2b0951bcf0d43563d3ea70d2707243e4e92172fa8fa9599b17d8db6d
+    ;;
   wikibase)
     REPOSITORY=mediawiki-extensions-Wikibase
     COMMIT=551f71f0ea5a44eb83663fe24cb13761ca9db330
@@ -83,7 +90,7 @@ case "$NAME" in
   *) NAME="" ;;
 esac
 if [ "$#" -ne 1 ] || [ -z "$NAME" ]; then
-  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|wikibase" >&2
+  echo "usage: scripts/extension-source.sh scribunto|cldr|jsonconfig|kartographer|geodata|geocrumbs|insider|relatedarticles|wikidatapagebanner|pageassessments|disambiguator|templatestyles|wikibase" >&2
   exit 2
 fi
 SOURCE="https://github.com/wikimedia/$REPOSITORY"

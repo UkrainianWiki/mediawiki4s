@@ -99,4 +99,5 @@ object Compared:
   def of(answer: Answer, wiki: Answers, scripting: Scripting): Compared =
     val page = answer.page
     val expander = Expander(wiki.site, page.source, Limits.Default, scripting)
-    Compared(answer, expander.expand(PageTitle(page.title), page.text, wiki.at), identity)
+    val made = expander.expand(PageTitle(page.title), page.text, wiki.at, page.state)
+    Compared(answer, made, identity)

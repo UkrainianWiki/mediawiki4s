@@ -57,6 +57,11 @@ and `mediawiki-1.47-en.jsonl`, for which the script takes a last word `en`:
 E=ua.org.wikimedia.mediawiki4s.wikitext.expand
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47.jsonl
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
+T=wikitext/expand/src/test/resources/expansions/date-forms.jsonl; scripts/wikitext-truth.sh expand $T $T   # dates in another order, in the same way; date-forms-en.jsonl with `en`
+T=wikitext/expand/src/test/resources/expansions/file-paths.jsonl; scripts/wikitext-truth.sh expand $T $T   # addresses of files, in the same way; a page `not-yet` is a problem here
+T=wikitext/expand/src/test/resources/expansions/protection.jsonl; scripts/wikitext-truth.sh expand $T $T   # protections, a case's in "protections"
+T=wikitext/expand/src/test/resources/expansions/revisions.jsonl; scripts/wikitext-truth.sh expand $T $T    # when pages were saved and by whom, a case's in "revisions"; "saved":true for a page that is
+T=wikitext/expand/src/test/resources/expansions/numbers-of-wiki.jsonl; scripts/wikitext-truth.sh expand $T $T   # what the wiki counts, a case's in "numbers"; for modules all three in wikitext/lua/src/test/resources/modules/facts.jsonl, and functions called with blanks around the arguments in calls.jsonl beside it
 T=wikitext/expand/src/test/resources/expansions/display-titles.jsonl; scripts/wikitext-truth.sh expand $T $T   # titles that pages give themselves; a new case goes at its end
 T=wikitext/expand/src/test/resources/expansions/coordinates.jsonl; scripts/wikitext-truth.sh expand $T $T      # {{#coordinates:}}, each case with "coordinates":true; coordinates-en.jsonl with en at the end
 T=wikitext/expand/src/test/resources/expansions/silent.jsonl; scripts/wikitext-truth.sh expand $T $T           # functions that write nothing, each case with "silent":true
@@ -108,7 +113,8 @@ never edited by hand. The names of languages come from the extension `cldr`, and
 scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
 F=wikitext/lua/src/test/resources/modules/files.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask of files; a new case goes at its end
 F=wikitext/lua/src/test/resources/modules/titles.jsonl; scripts/wikitext-truth.sh expand $F $F  # modules that ask of titles, in the same way
-scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
+F=wikitext/lua/src/test/resources/modules/template-styles.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask for styles; their pages as HTML are html/module-styles.jsonl (mode html)
+scripts/scribunto-files.sh                                     # writes the Lua files again, that of TemplateStyles too, after a new pin
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv \
   wikitext/language-names/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/languagenames/names   # the names of languages, those in English and Ukrainian beside the table too
 ```

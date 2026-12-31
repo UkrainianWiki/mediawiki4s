@@ -29,12 +29,10 @@ magicLinks	Magic links: ISBN using parser function syntax (T413375)	calls
 magicWords	Magic Word: {{NUMBEROFFILES}}	calls
 magicWords	Magic Word: {{PAGELANGUAGE}} on a page with no explicitly set language	calls
 magicWords	Magic Word: {{PAGENAME}} with metacharacters (T28781)	magic links
-magicWords	Magic Word: {{REVISIONTIMESTAMP:...}}} on non-existing non-current page	calls
 magicWords	Magic Word: {{REVISIONTIMESTAMP:{{PAGENAME}}}} on latest revision	calls
 magicWords	Magic Word: {{REVISIONTIMESTAMP:{{PAGENAME}}}} on not-yet-existing current page	calls
 magicWords	Magic Word: {{REVISIONTIMESTAMP}} on latest revision	calls
 magicWords	Magic Word: {{REVISIONTIMESTAMP}} on not-yet-existing current page	calls
-magicWords	Magic Word: {{REVISIONUSER:...}} on non-existing non-current page	calls
 magicWords	Magic Word: {{REVISIONUSER:{{PAGENAME}}}} on not-yet-existing current page	calls
 magicWords	Magic Word: {{REVISIONUSER}} on latest revision	calls
 magicWords	Magic Word: {{REVISIONUSER}} on non-latest revision	calls
@@ -91,7 +89,6 @@ parserTests	Parser hook: static parser hook inside a comment	tags
 parserTests	Parser hook: static parser hook not inside a comment	tags
 parserTests	ParserTest <spantag> tag, using data-mw.body serialization shortcut	tags
 parserTests	ParserTest <spantag> tag, without data-mw.body serialization shortcut	tags
-parserTests	Spacing of numbers in formatted dates	calls
 parserTests	Special page transclusion	calls
 parserTests	Special page transclusion twice (T7021)	calls
 parserTests	Special parser function	calls
@@ -102,11 +99,6 @@ parserTests	Transclusion of MediaWiki message with underscore	calls
 parserTests	Transclusion of default MediaWiki message	calls
 parserTests	Transclusion of nonexistent MediaWiki message	calls
 parserTests	aside tag in extension HTML is not p-wrapped (T278565)	tags
-parserTests	formatdate formats ISO year 0 as 1 BC	calls
-parserTests	formatdate parser function	calls
-parserTests	formatdate parser function, with default format	calls
-parserTests	formatdate uses correct capitalisation in English	calls
-parserTests	formatdate with invalid month	calls
 parserTests	int keyword	calls
 parserTests	int keyword - non-existing message	calls
 parserTests	{{#contentmodel}} parser function	calls

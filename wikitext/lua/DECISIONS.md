@@ -82,10 +82,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `mw.loadData` looks through the data by a function of the host too (`DataCheck`), for the work that Scribunto's own `validateData` costs. What it finds wrong,
   a table with a metatable, or one more than a hundred tables deep goes to Scribunto's own, which tells what is wrong. It is found by its name, a local
   variable of `mw.lua`; when a new version of the file has none, no module runs and the tests fail.
-- **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
+- **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions`, `data` and, where the wiki has the tag, `TemplateStyles`, or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
   `nil`, and `pairs(mw)` does not have the libraries that are missing.
+- **The blanks around the first argument of `frame:callParserFunction`** do not count for the functions of MediaWiki and its small extensions, and do for `#property` and `#statements`, which find no such
+  property, as in MediaWiki.
 - `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.
 - **An error of a module is MediaWiki's notice and no problem**, since the page of the wiki has it too. A passed limit of work or memory is a notice and a
   problem. Where the computer's stack ends, the call stays as it is written, with the problem `luaDepth`.
@@ -131,7 +133,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
   Each title costs one of the page's expensive questions, once, as there.
-- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), categories and protection of a page and `mw.site.stats`. A special page exists when the wiki lists its
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), the categories of a page, what protects it from another page (`cascadingProtection`) and `mw.site.stats.pagesInCategory` and `pagesInNamespace`. Its own protections (`protectionLevels`) are those of `PageSource.protections`, and the numbers of `mw.site.stats` those of
+  `PageSource.numbers`, asked for when a module first reads one. A special page exists when the wiki lists its
   name (`ExpansionSite.specialPages`); whether another does is the problem `SpecialPage`. The address of a page by a prefix that `ExpansionSite.interwiki` lacks is the problem `OtherWiki`.
 - **What a module asks of a file** (`mw.title.new('File:…').file`) is what `PageSource.files` tells: `exists`, `width`, `height`, `mimeType`, `size` and
   `length`. When that does not know the file, `filesExist` is asked: a file that is missing by either is missing. Any other is the problem

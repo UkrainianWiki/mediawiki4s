@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.api
 
-import java.time.Instant
+import java.time.{Duration, Instant}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -10,13 +10,9 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
-  FileAnswer,
-  LinkedPage,
-  MessageAnswer,
-  PageAnswer
-}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
+import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 
 class LiveWikiSpec extends AnyFlatSpec with Matchers:
 
@@ -86,7 +82,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       textsOf("Template:None", "Template:Hidden")(
         """{"ns":10,"title":"Template:None","missing":true}""",
         """{"pageid":102,"ns":10,"title":"Template:Hidden","revisions":[{"revid":7102,"parentid":0,
-          |"slots":{"main":{"texthidden":true}}}]}""".stripMargin
+          |"timestamp":"2025-07-03T21:30:05Z","user":"ExampleUser","slots":{"main":{"texthidden":true}}}]}""".stripMargin
       )
     )
     asked.live.source.pages(Vector("Template:None", "Template:Hidden").map(PageTitle(_))) shouldBe
@@ -305,7 +301,14 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     val step = textsOf("Example")(page(101, 0, "Example", "text"))
     val asked = Asked(step, step)
     val expected =
-      SavedPage(PageId(101), RevisionId(7101), PageTitle("Example"), "wikitext", "text")
+      SavedPage(
+        PageId(101),
+        RevisionId(7101),
+        PageTitle("Example"),
+        "wikitext",
+        "text",
+        made = Some(Made)
+      )
     asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
     asked.live.saved(PageAsked.Title(PageTitle("Example"))) shouldBe Some(expected)
     asked.isWhole()
@@ -337,7 +340,99 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       Map(title -> PageAnswer.Found("new", Some(RevisionId(7101))))
     asked.isWhole()
 
+  it should "tell when a page was saved and by whom together with its text" in:
+    val asked = Asked(
+      textsOf("Example|None")(
+        page(101, 0, "Example", "text").replace("\"user\":\"ExampleUser\"", "\"userhidden\":true"),
+        """{"ns":0,"title":"None","missing":true}"""
+      )
+    )
+    val names = Vector(PageTitle("Example"), PageTitle("None"))
+    asked.live.source.pages(names).keySet shouldBe names.toSet
+    asked.live.source.revisions(names) shouldBe Map(names.head -> Made.copy(user = None))
+    asked.live.source.exist(names) shouldBe Map(names.head -> true, names.last -> false)
+    asked.isWhole()
+
+  it should "tell the protections of a page, but not those that it has from another" in:
+    val asked = Asked(
+      protectionOf("Example")(
+        known(
+          101,
+          "Example",
+          """"redirect":false,"protection":[{"type":"edit","level":"sysop","expiry":"infinity"},
+            |{"type":"move","level":"autoconfirmed","expiry":"2099-01-02T03:04:05Z"},
+            |{"type":"edit","level":"sysop","expiry":"infinity","source":"Other"}],
+            |"restrictiontypes":["edit","move"]""".stripMargin
+        )
+      )
+    )
+    val name = PageTitle("Example")
+    val expected = Vector(
+      OwnProtection("edit", "sysop", None),
+      OwnProtection("move", "autoconfirmed", Some(Instant.parse("2099-01-02T03:04:05Z")))
+    )
+    asked.live.source.protections(Vector(name)) shouldBe Map(name -> expected)
+    asked.live.source.protections(Vector(name)) shouldBe Map(name -> expected)
+    asked.live.source.exist(Vector(name)) shouldBe Map(name -> true)
+    asked.isWhole()
+
+  it should "tell the protection of a page that is not there" in:
+    val gone = """{"ns":0,"title":"None","missing":true,"contentmodel":"wikitext",
+      |"pagelanguage":"en","protection":[{"type":"create","level":"sysop","expiry":"infinity"}],
+      |"restrictiontypes":["create"]}""".stripMargin
+    val asked = Asked(
+      protectionOf("None")(gone),
+      protectionOf("None")(gone)
+    )
+    val name = PageTitle("None")
+    asked.live.source.protections(Vector(name)) shouldBe
+      Map(name -> Vector(OwnProtection("create", "sysop", None)))
+    asked.live.source.exist(Vector(name)) shouldBe Map(name -> false)
+    asked.isWhole()
+
+  it should "tell that a file of another repository is not protected here" in:
+    val file = """{"ns":6,"title":"File:A.jpg","missing":true,"known":true,
+      |"contentmodel":"wikitext","pagelanguage":"en","protection":[],
+      |"restrictiontypes":["create","upload"]}""".stripMargin
+    val asked = Asked(protectionOf("File:A.jpg")(file), protectionOf("File:A.jpg")(file))
+    val name = PageTitle("File:A.jpg")
+    asked.live.source.protections(Vector(name)) shouldBe Map(name -> Vector.empty)
+    asked.live.source.linked(Vector(name)) shouldBe Map(name -> LinkedPage.Page)
+    asked.live.source.exist(Vector(name)) shouldBe Map(name -> false)
+    asked.isWhole()
+
+  it should "ask what the wiki counts for a page that needs it, and again after an hour" in:
+    def counted(articles: Int) = Step.api(
+      "action" -> "query",
+      "meta" -> "siteinfo",
+      "siprop" -> "statistics|usergroups",
+      "sinumberingroup" -> ""
+    )(
+      Reply.json(
+        s"""{"query":{"statistics":{"pages":10,"articles":$articles,"edits":30,"images":4,
+      |"users":5,"activeusers":6,"admins":7},"usergroups":[{"name":"*"},{"name":"user","number":5},
+      |{"name":"autoconfirmed"},{"name":"named","number":0},{"name":"bot","number":8}]}}""".stripMargin
+      )
+    )
+    val asked = Asked(counted(2), counted(3))
+    val first =
+      SiteInfo.Numbers(10, 2, 30, 4, 5, 6, 7, Map("user" -> 5L, "named" -> 0L, "bot" -> 8L))
+    asked.live.source.numbers shouldBe Some(first)
+    asked.now = Start.plus(Duration.ofMinutes(59))
+    asked.live.source.numbers shouldBe Some(first)
+    asked.now = Start.plus(Duration.ofMinutes(61))
+    asked.live.source.numbers.map(_.articles) shouldBe Some(3)
+    asked.isWhole()
+
 private object LiveWikiSpec:
+
+  def protectionOf(title: String)(all: String*): Step =
+    Step.api(
+      "action" -> "query",
+      "titles" -> title,
+      "prop" -> "info",
+      "inprop" -> "protection"
+    )(pages(all*))
 
   val Start: Instant = Instant.parse("2026-01-01T00:00:00Z")
 
@@ -378,7 +473,7 @@ private object LiveWikiSpec:
 
   def page(id: Int, ns: Int, title: String, text: String): String =
     s"""{"pageid":$id,"ns":$ns,"title":"$title","revisions":[{"revid":${7000 + id},"parentid":0,
-       |"slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",
+       |"timestamp":"2025-07-03T21:30:05Z","user":"ExampleUser","slots":{"main":{"contentmodel":"wikitext","contentformat":"text/x-wiki",
        |"content":"$text"}}}]}""".stripMargin
 
   def known(id: Int, title: String, more: String): String =
@@ -386,8 +481,15 @@ private object LiveWikiSpec:
        |"pagelanguagehtmlcode":"en","pagelanguagedir":"ltr","touched":"2026-01-01T00:00:00Z",
        |"lastrevid":7001,"length":1,$more}""".stripMargin
 
+  /** When the revision of each [[page]] was made, and by whom. */
+  val Made: LastRevision =
+    LastRevision(
+      Instant.parse("2025-07-03T21:30:05Z"),
+      Some(UserTarget.Name(UserName("ExampleUser")))
+    )
+
   val Texts: Vector[(String, String)] =
-    Vector("prop" -> "revisions", "rvprop" -> "content|ids", "rvslots" -> "main")
+    Vector("prop" -> "revisions", "rvprop" -> "content|ids|timestamp|user", "rvslots" -> "main")
 
   def textsOf(titles: String*)(all: String*): Step =
     Step.api(("action" -> "query") +: ("titles" -> titles.mkString("|")) +: Texts*)(pages(all*))

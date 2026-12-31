@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.ZoneOffset
+
 import ua.org.wikimedia.mediawiki4s.id.{EntityId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.{CategoryLink, Span, WikiSyntax, Wikitext}
@@ -51,8 +53,16 @@ final case class Tag(
   * @param entities
   *   what the page took of Wikidata
   * @param sized
-  *   the pages whose sizes the page tells and that are not among `pages`, whether they are there or
-  *   not: MediaWiki counts them among its templates
+  *   the pages of which the page tells the size, or when and by whom they were saved, and that are
+  *   not among `pages`, whether they are there or not: MediaWiki counts them among its templates
+  * @param guarded
+  *   the pages whose protection the page asked for, whether they are there or not
+  * @param readsNumbers
+  *   whether the page asked for what the wiki counts
+  * @param clockOffset
+  *   how far the wiki's clocks were from UTC, when the page tells the time at which a page was
+  *   saved: that is written by the clocks as they are set at the expansion, so it changes with
+  *   summer time
   */
 final case class Used(
     pages: Map[PageTitle, Option[RevisionId]],
@@ -64,7 +74,10 @@ final case class Used(
     missingTables: Set[TitleText],
     readsItself: Boolean,
     entities: Set[EntityUse],
-    sized: Set[PageTitle]
+    sized: Set[PageTitle],
+    guarded: Set[PageTitle],
+    readsNumbers: Boolean,
+    clockOffset: Option[ZoneOffset]
 )
 
 /** What a page took of an item or a property of Wikidata, as Wikibase records it.
@@ -76,6 +89,14 @@ final case class Used(
   *   or a property, all of them
   */
 final case class EntityUse(entity: EntityId, aspect: String)
+
+/** What was told of a file while a page was expanded.
+  *
+  * @param isOfPage
+  *   whether it counts among the files of the page when it is there: a module asked about it, and
+  *   not only `{{filepath:…}}`
+  */
+private[wikitext] final case class ToldFile(name: FileName, answer: FileAnswer, isOfPage: Boolean)
 
 /** An outermost call or parameter of a page: `call` where it stands in the page, `result` where the
   * text that it gave stands in [[Expansion.marked]]. One that is not `isExpanded` stands there as
@@ -118,8 +139,8 @@ final class Expansion private[expand] (
     val pieces: Vector[Piece],
     /** What the marks in [[marked]] stand for. */
     private[wikitext] val marks: Marks,
-    /** The files that modules asked about, by the names they asked by, in that order. */
-    private[wikitext] val files: Vector[(FileName, FileAnswer)],
+    /** The files that calls asked about, by the names they asked by, in that order. */
+    private[wikitext] val files: Vector[ToldFile],
     /** Where the sections of the page begin in its own text. */
     private[wikitext] val sections: SectionStarts
 ):

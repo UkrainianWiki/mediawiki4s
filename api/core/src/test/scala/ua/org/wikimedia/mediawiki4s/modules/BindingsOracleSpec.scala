@@ -501,6 +501,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       SiteInfo.markupWords().request,
       SiteInfo.linkRules().request,
       SiteInfo.specialPages().request,
+      SiteInfo.numbers().request,
       SiteInfo(
         SiteInfoParams().prop(SiteInfoParams.Prop.General, SiteInfoParams.Prop.Statistics)
       ).request

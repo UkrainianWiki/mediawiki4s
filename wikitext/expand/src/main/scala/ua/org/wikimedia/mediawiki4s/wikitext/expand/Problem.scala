@@ -67,7 +67,8 @@ object Problem:
     case OtherWiki(name: String)
 
     /** A file that the page shows, or whose address it gives (`[[Media:…]]`), when the source does
-      * not know about it or it is no picture (sound, video, a book).
+      * not know about it or it is no picture (sound, video, a book); of `{{filepath:…}}` one that
+      * is no picture, or has no size, and is asked for in one.
       */
     case NoFile(name: FileName)
 

@@ -106,7 +106,8 @@
 #                                 wiki tells of itself, and behind them lines {"id","code","given"}: what
 #                                 each call gives in each language that MediaWiki knows; `$code` in a call
 #                                 is the language's code, "numerals":false writes the digits 0 to 9 alone.
-#                                 The file that it wrote may be given again
+#                                 "codes" names the languages to ask in, not all; "numbers" as for expand
+#                                 (Truth.php). The file that it wrote may be given again
 #   save-expansions {seed} {out.jsonl} [en]
 #                                 writes the file of SavedExpansionsSpec: the wiki's line, the cases
 #                                 of cases.jsonl beside it and as many of 1,000 random pages of

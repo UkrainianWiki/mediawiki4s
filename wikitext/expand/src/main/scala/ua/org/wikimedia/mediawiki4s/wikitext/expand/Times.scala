@@ -87,7 +87,7 @@ private[expand] final class Times(run: Run):
     DateFormat.written(format, time, names(rules), run.numbersOf(rules).ungrouped)
 
   /** The names in the language of `rules`, those that the wiki gives them when it is its own. */
-  private def names(rules: LanguageRules): TimeNames =
+  def names(rules: LanguageRules): TimeNames =
     val isOwn = rules.code == run.site.general.lang
     def name(keys: Vector[String], names: Vector[String], index: Int) =
       if isOwn then run.word(keys(index), names(index)) else names(index)

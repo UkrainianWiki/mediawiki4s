@@ -71,14 +71,14 @@ private[expand] object PageFacts:
   /** What `title` is asked about by: another page is always one of the source. */
   private def own(run: Run, title: Title): OwnRevision =
     run.state match
-      case Some(PageState.Saved(_, _, own)) if run.isOfPage(title) => own
-      case _                                                       => OwnRevision.OfSource
+      case Some(saved: PageState.Saved) if run.isOfPage(title) => saved.own
+      case _                                                   => OwnRevision.OfSource
 
   private def ownRevision(run: Run): String =
     run.state match
-      case Some(PageState.Saved(revision, _, _)) => revision.value.toString
-      case Some(PageState.Unsaved)               => ""
-      case None => throw Unsupported(Problem.Kind.NoVariable("revisionid"))
+      case Some(saved: PageState.Saved) => saved.revision.value.toString
+      case Some(PageState.Unsaved)      => ""
+      case None                         => throw Unsupported(Problem.Kind.NoVariable("revisionid"))
 
   private def defaultSort(call: PlainCall): String =
     if call.first.isEmpty then ""

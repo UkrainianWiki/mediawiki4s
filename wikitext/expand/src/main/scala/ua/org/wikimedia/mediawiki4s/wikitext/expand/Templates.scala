@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
+import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.annotation.tailrec
@@ -7,7 +8,7 @@ import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.FileFacts
-import ua.org.wikimedia.mediawiki4s.title.{FileName, Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.{Document, Siblings, Stretch, WikiSyntax, Wikitext}
 
 import Problem.Kind
@@ -43,9 +44,14 @@ private[expand] final class Templates(
   private val asked = mutable.Map.empty[PageTitle, Boolean]
   private val pages = mutable.Map.empty[PageTitle, Option[RevisionId]]
   private val sizes = mutable.Map.empty[PageTitle, Long]
+  private val made = mutable.Map.empty[PageTitle, Option[LastRevision]]
+  private val guarded = mutable.Map.empty[PageTitle, Vector[OwnProtection]]
   private val ids = mutable.Map.empty[PageTitle, PageId]
   private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
+
+  /** Those of [[told]] that count among the files of the page. */
+  private val ofPage = mutable.Set.empty[FileName]
   private val missing = mutable.Set.empty[PageTitle]
   private val notKnown = mutable.Set.empty[PageTitle]
 
@@ -53,9 +59,19 @@ private[expand] final class Templates(
   private val tables = mutable.Map.empty[TitleText, Option[RevisionId]]
   private val missingTables = mutable.Set.empty[TitleText]
   private val entities = mutable.Set.empty[EntityUse]
-  private var readsItself = false // scalafix:ok DisableSyntax.var
 
-  def used(readsTime: Boolean): Used =
+  /** Those of [[guarded]] about which another question does not count. */
+  private val protectionRead = mutable.Set.empty[PageTitle]
+  // scalafix:off DisableSyntax.var
+  private var readsItself = false
+  private var counted: Option[Option[SiteInfo.Numbers]] = None
+
+  /** The files that the page asks about by itself, until the first of them is needed. */
+  private var expected = Vector.empty[FileName]
+  private var ahead = Map.empty[FileName, FileAnswer]
+  // scalafix:on DisableSyntax.var
+
+  def used(readsTime: Boolean, clockOffset: Option[ZoneOffset]): Used =
     Used(
       pages.toMap,
       missing.toSet,
@@ -66,7 +82,10 @@ private[expand] final class Templates(
       missingTables.toSet,
       readsItself,
       entities.toSet,
-      sizes.keySet.toSet
+      sizes.keySet.toSet ++ made.keySet,
+      guarded.keySet.toSet,
+      counted.isDefined,
+      clockOffset
     )
 
   /** Keeps that the page took this of Wikidata. */
@@ -110,8 +129,22 @@ private[expand] final class Templates(
       }
     )
 
+  /** Tells which files the page may ask about by [[fileOfAddress]]. */
+  def expect(files: Vector[FileName]): Unit = expected = files.distinct
+
   /** What is known of the file that `title` names, one of `Media:`; `None` when it is missing. */
   def file(title: Title): Option[FileFacts] =
+    ofPage += FileName(title.text.value)
+    factsOf(title)
+
+  /** The same for a page that only gives the address of the file. */
+  def fileOfAddress(title: Title): Option[FileFacts] =
+    if expected.nonEmpty then
+      ahead = source.files(expected.filterNot(told.contains))
+      expected = Vector.empty
+    factsOf(title)
+
+  private def factsOf(title: Title): Option[FileFacts] =
     val file = FileName(title.text.value)
     told.getOrElseUpdate(file, tellOf(title, file)) match
       case FileAnswer.Found(facts) => Some(facts)
@@ -123,14 +156,16 @@ private[expand] final class Templates(
     val answer =
       if asked.get(name).contains(false) then FileAnswer.Missing
       else
-        source
-          .files(Vector(file))
-          .getOrElse(file, if askForFile(title) then notKnownTo(name) else FileAnswer.Missing)
+        ahead
+          .get(file)
+          .orElse(source.files(Vector(file)).get(file))
+          .getOrElse(if askForFile(title) then notKnownTo(name) else FileAnswer.Missing)
     asked(name) = answer != FileAnswer.Missing
     answer
 
-  /** The files that [[file]] was asked about, in that order. */
-  def files: Vector[(FileName, FileAnswer)] = told.toVector
+  /** The files that were asked about, in that order. */
+  def files: Vector[ToldFile] =
+    told.iterator.map((name, answer) => ToldFile(name, answer, ofPage(name))).toVector
 
   /** The JSON of the table `title` of Commons, `None` when there is none. */
   def data(title: TitleText): Option[String] =
@@ -150,7 +185,7 @@ private[expand] final class Templates(
   /** Whether nothing is asked any more for the newest revision of `title`. */
   def isRead(title: Title): Boolean =
     val name = titles.pageTitle(title)
-    answers.contains(name) || sizes.contains(name)
+    answers.contains(name) || sizes.contains(name) || made.contains(name)
 
   /** The bytes of the newest text of `title`, 0 when there is no such page. */
   def size(title: Title): Long =
@@ -173,6 +208,40 @@ private[expand] final class Templates(
       case Some(PageAnswer.Found(_, Some(id))) => Some(id)
       case Some(PageAnswer.Missing)            => None
       case _                                   => notKnownTo(name)
+
+  /** When the newest revision of `title` was saved and by whom, `None` when there is no such page.
+    */
+  def lastRevision(title: Title): Option[LastRevision] =
+    val name = titles.pageTitle(title)
+    made.getOrElseUpdate(
+      name,
+      if title.ns.value < Namespace.Main.value || known(title).contains(false) then None
+      else
+        source
+          .revisions(Vector(name))
+          .get(name)
+          .orElse(if ask(title) then notKnownTo(name) else None)
+    )
+
+  /** Whether [[protections]] of `title` are known. */
+  def isProtectionRead(title: Title): Boolean = protectionRead(titles.pageTitle(title))
+
+  /** Keeps that MediaWiki would have read it by now. */
+  def readProtection(title: Title): Unit = protectionRead += titles.pageTitle(title)
+
+  /** The protections of `title`, which may be no page that is there. */
+  def protections(title: Title): Vector[OwnProtection] =
+    val name = titles.pageTitle(title)
+    guarded.getOrElseUpdate(
+      name,
+      source.protections(Vector(name)).getOrElse(name, notKnownTo(name))
+    )
+
+  /** What the wiki counts; asked for once. */
+  def numbers: Option[SiteInfo.Numbers] =
+    val told = counted.getOrElse(source.numbers)
+    counted = Some(told)
+    told
 
   /** What `{{title}}` puts in, a page called `name` (`Parser::getTemplateDom`). */
   def template(title: Title, name: PageTitle): Reached =
