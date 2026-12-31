@@ -10,7 +10,7 @@
 
 **Spec:** [the design](../specs/2026-12-31-wikitext-extension-interface-design.md).
 
-**When:** after two branches are on `main`: `wikitext-chemistry`, since it changes `FormulaTags`, and `wikitext-late-footnote-numbers` (task 0). Three pull requests: tasks 1 to 3; tasks 4 and 5; tasks 6 and 7. Each starts from `main` after the one before is merged, and each merge needs the owner's word.
+**When:** after two branches are on `main`: `wikitext-chemistry`, since it changes `FormulaTags`, and `wikitext-late-footnote-numbers` (task 0). Three pull requests: tasks 1 to 3; tasks 4 and 5; tasks 6 and 7. After the first of them the owner decides whether the others follow (the checkpoint after task 3). Each starts from `main` after the one before is merged, and each merge needs the owner's word.
 
 ## Global Constraints
 
@@ -153,6 +153,17 @@ object Extensions:
 - [ ] **Step 2: move them.** `FirstSteps` loses `timelines` and its `ask`. `Print.Source`.
 - [ ] **Step 3: check:** `sbt wikitextHtml/test wikitextApi/test wikitextServer/test`; `keep.sh one`, `run.sh one dump`, `cmp.py before one`: no difference but the order of timelines within a question, which `cmp.py` sorts and counts; `run.sh one time` against `before`, versions in turn.
 - [ ] **Step 4: commit** `refactor: timelines by the interface of extensions`; `sbt "scalafixAll --check" scalafmtCheckAll compatCheck`; one review of the branch; the pull request, with the comparison and the times in it.
+
+### Checkpoint: does the rest go ahead?
+
+After the first pull request the owner decides whether tasks 4 to 7 are built. Nothing of them is begun before that.
+
+- [ ] **Step 1: tell the owner**, with numbers:
+  - which members the interface needed beyond those of task 2 for poems and timelines (expected: none);
+  - the lines of `PageTags` and `FirstSteps` before and after, those of the new files, and the places that a new tag has to change, before and after;
+  - `cmp.py before one` (expected: 0 pages differ) and the times of `one` against `before`.
+- [ ] **Step 2: recommend** to go on only when the interface needed nothing more, the two shared classes are simpler and pages are the same and no slower.
+- [ ] **Step 3: if it stops here,** poems and timelines stay behind the interface, and image maps, maps and formulas stay in `PageTags`. Of task 7 only the documents are done, for what was built, with the reason in `DECISIONS.md`.
 
 ### Task 4: Image maps
 
