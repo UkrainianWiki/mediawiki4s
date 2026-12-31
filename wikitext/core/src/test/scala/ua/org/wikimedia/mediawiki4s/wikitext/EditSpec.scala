@@ -9,7 +9,8 @@ class EditSpec extends AnyFlatSpec with Matchers:
 
   private val syntax = WikiSyntax.wikimedia(TitleCodec(Vector.empty))
 
-  private def parse(source: String): Document = Wikitext.parse(source, syntax)
+  /** The spec of the Java module notes each `source`. */
+  protected def parse(source: String): Document = Wikitext.parse(source, syntax)
 
   /** `source` after `name` is set in its first call of `t`. */
   private def after(source: String, name: String, value: String): String =

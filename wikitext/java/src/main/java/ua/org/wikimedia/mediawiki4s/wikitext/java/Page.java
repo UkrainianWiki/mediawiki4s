@@ -2,6 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikitext.java;
 
 import static java.util.Objects.requireNonNull;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Spliterator;
 import java.util.Spliterators;
@@ -173,5 +176,34 @@ public final class Page {
       categories = made;
     }
     return made;
+  }
+
+  /**
+   * The source with changes made and nothing else changed. The page itself stays as it is: parse the
+   * new text to read it, and find the calls in it anew for more changes.
+   *
+   * @param edits changes of this page's own calls, in any order
+   * @return the new text
+   * @throws IllegalArgumentException for a change of another page, also of one with the same text,
+   *     and for changes that overlap: two of one parameter, or one of a call that stands in a
+   *     parameter which another sets or removes
+   */
+  public String edited(Collection<Edit> edits) {
+    List<ua.org.wikimedia.mediawiki4s.wikitext.Edit> all = new ArrayList<>();
+    for (Edit edit : requireNonNull(edits, "edits")) {
+      all.add(requireNonNull(edit, "edits").own());
+    }
+    return document.edited(Scala.vector(all));
+  }
+
+  /**
+   * The same for changes that are given one after another.
+   *
+   * @param edits changes of this page's own calls, in any order
+   * @return the new text
+   * @throws IllegalArgumentException as {@link #edited(Collection)} does
+   */
+  public String edited(Edit... edits) {
+    return edited(Arrays.asList(requireNonNull(edits, "edits")));
   }
 }

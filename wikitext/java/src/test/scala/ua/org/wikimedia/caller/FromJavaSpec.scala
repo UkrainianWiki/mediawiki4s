@@ -31,3 +31,8 @@ class FromJavaSpec extends AnyFlatSpec with Matchers:
       "ignored"
     )
   }
+
+  it should "change a page" in {
+    FromJava.dated("{{card|year = 1650}} {{Card}}", "1651") shouldBe
+      "{{card|year = 1651}} {{Card|year=1651}}"
+  }

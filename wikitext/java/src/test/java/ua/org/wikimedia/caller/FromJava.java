@@ -35,4 +35,11 @@ public final class FromJava {
                 })
         .toList();
   }
+
+  /** The page with this year in each card. */
+  public static String dated(String wikitext, String year) {
+    Page page = Wiki.english().parse(wikitext);
+    return page.edited(
+        page.templates("Card").stream().map(card -> card.set("year", year)).toList());
+  }
 }
