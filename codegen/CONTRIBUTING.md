@@ -205,8 +205,13 @@ described under [The dump tables](#the-dump-tables); the others are:
 ### MediaWiki added or changed a parameter
 
 1. When the container's version moved, set `mediawiki` in `snapshots/core/set.json` to it.
-   `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`,
-   then `scripts/mediawiki-container.sh down`. Read `git diff snapshots/`: it is the upstream
+   `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`.
+   On the same fresh wiki, before anything else writes to it, record which parameters exclude each
+   other: `eval "$(scripts/mediawiki-container.sh env)"` (never printed) and
+   `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotGroups core"`, which logs in as the container's admin and
+   writes `snapshots/core/groups.json`; its probe writes to the wiki, so a second run on the same
+   wiki may reach other errors (its `unreached`) while its groups stay the same. Then
+   `scripts/mediawiki-container.sh down`. Read `git diff snapshots/`: it is the upstream
    change, the help files' diff included. Read `unpairedHelp`, `droppedExamples` and
    `excludedValues` in the manifest (each entry of `excludedValues` must be a value the recording
    wiki defines for its own tests, such as the container's group `oracle`, never a stock one):

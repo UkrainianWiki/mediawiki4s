@@ -1,0 +1,130 @@
+package ua.org.wikimedia.mediawiki4s.wikibase.model
+
+import org.scalatest.OptionValues
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.wikibase.model.Statements.year
+
+class StatementsSpec extends AnyFlatSpec with Matchers with OptionValues:
+
+  private val Gregorian = "http://www.wikidata.org/entity/Q1985727"
+
+  private def id(text: String): EntityId = EntityId.parse(text).value
+
+  private def read(claims: String): Either[StatementsError, Map[EntityId, Vector[Statement]]] =
+    Statements.read(ujson.read(claims))
+
+  private def snak(property: String, datatype: String, value: String): String =
+    s"""{"snaktype":"value","property":"$property",
+       |"datavalue":{"type":"$datatype","value":$value}}""".stripMargin
+
+  private def time(text: String, precision: Int): String =
+    s"""{"time":"$text","precision":$precision,"calendarmodel":"$Gregorian"}"""
+
+  private def claim(property: String, mainsnak: String, rank: String = "normal"): String =
+    s"""{"$property":[{"mainsnak":$mainsnak,"rank":"$rank"}]}"""
+
+  private def only(claims: String): Statement =
+    read(claims).map(_.values.flatten.toVector) match
+      case Right(Vector(statement)) => statement
+      case other                    => fail(s"not one statement: ${other.toString}")
+
+  private def timeOf(statement: Statement): StatementValue.Time = statement.value match
+    case value: StatementValue.Time => value
+    case other                      => fail(s"not a time: ${other.toString}")
+
+  private def timed(text: String, precision: Int): StatementValue.Time =
+    timeOf(only(claim("P570", snak("P570", "time", time(text, precision)))))
+
+  "Statements.read" should "read an item value" in {
+    val claims = claim("P106", snak("P106", "wikibase-entityid", """{"id":"Q101"}"""))
+    read(claims) shouldBe Right(
+      Map(
+        id("P106") -> Vector(
+          Statement(id("P106"), StatementValue.Item(id("Q101")), Rank.Normal, Map.empty)
+        )
+      )
+    )
+  }
+
+  it should "read a time with its precision" in {
+    val value = timed("+1956-11-25T00:00:00Z", TimePrecision.Day)
+    value shouldBe StatementValue.Time("+1956-11-25T00:00:00Z", 11, Gregorian)
+    value.year shouldBe Some(1956)
+  }
+
+  it should "give no year for a decade" in {
+    timed("+1950-00-00T00:00:00Z", TimePrecision.Decade).year shouldBe None
+    timed("+1950-00-00T00:00:00Z", TimePrecision.Year).year shouldBe Some(1950)
+  }
+
+  it should "read a BCE year" in {
+    timed("-0044-03-15T00:00:00Z", TimePrecision.Day).year shouldBe Some(-44)
+  }
+
+  it should "give no year for a time it cannot read" in {
+    timed("soon", TimePrecision.Day).year shouldBe None
+  }
+
+  it should "read a string value as text" in {
+    val claims = claim("P214", snak("P214", "string", "\"101\""))
+    only(claims).value shouldBe StatementValue.Text("101")
+  }
+
+  it should "name the type of a value it has no case for" in {
+    val quantity = claim("P1104", snak("P1104", "quantity", """{"amount":"+1","unit":"1"}"""))
+    only(quantity).value shouldBe StatementValue.Other("quantity")
+    val lexeme = claim("P5137", snak("P5137", "wikibase-entityid", """{"id":"L101"}"""))
+    only(lexeme).value shouldBe StatementValue.Other("wikibase-entityid")
+  }
+
+  it should "read novalue and somevalue" in {
+    val none = claim("P570", """{"snaktype":"novalue","property":"P570"}""")
+    val some = claim("P570", """{"snaktype":"somevalue","property":"P570"}""")
+    only(none).value shouldBe StatementValue.NoValue
+    only(some).value shouldBe StatementValue.SomeValue
+  }
+
+  it should "read qualifiers" in {
+    val mainsnak = snak("P793", "wikibase-entityid", """{"id":"Q102"}""")
+    val when = snak("P585", "time", time("+1937-00-00T00:00:00Z", TimePrecision.Year))
+    val claims =
+      s"""{"P793":[{"mainsnak":$mainsnak,"rank":"preferred","qualifiers":{"P585":[$when]}}]}"""
+    val statement = only(claims)
+    statement.rank shouldBe Rank.Preferred
+    statement.qualifiers shouldBe Map(
+      id("P585") -> Vector(StatementValue.Time("+1937-00-00T00:00:00Z", 9, Gregorian))
+    )
+  }
+
+  it should "read no claims from an empty object or array" in {
+    read("{}") shouldBe Right(Map.empty)
+    read("[]") shouldBe Right(Map.empty)
+  }
+
+  it should "refuse a statement without a mainsnak" in {
+    read("""{"P570":[{"rank":"normal"}]}""") shouldBe
+      Left(StatementsError("P570", "no mainsnak"))
+  }
+
+  it should "refuse what is not statements" in {
+    val value = snak("P570", "time", """{"precision":11}""")
+    read(claim("P570", value)).left.map(_.property) shouldBe Left("P570")
+    read(claim("P570", """{"snaktype":"other"}""")).isLeft shouldBe true
+    read(claim("P570", """{"snaktype":"novalue"}""", "best")).isLeft shouldBe true
+    read("""{"name":[]}""").left.map(_.property) shouldBe Left("name")
+    read("""{"P570":{}}""").isLeft shouldBe true
+    read("1").isLeft shouldBe true
+  }
+
+  "Statements.best" should "keep the preferred statements" in {
+    def of(rank: Rank): Statement =
+      Statement(id("P570"), StatementValue.SomeValue, rank, Map.empty)
+    val preferred = of(Rank.Preferred)
+    val normal = of(Rank.Normal)
+    val deprecated = of(Rank.Deprecated)
+    Statements.best(Vector(normal, preferred, deprecated)) shouldBe Vector(preferred)
+    Statements.best(Vector(normal, deprecated)) shouldBe Vector(normal)
+    Statements.best(Vector(deprecated)) shouldBe empty
+  }
