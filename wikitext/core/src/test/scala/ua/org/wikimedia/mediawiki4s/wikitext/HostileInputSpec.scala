@@ -406,6 +406,48 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     nanos should be < TimeUnit.SECONDS.toNanos(1)
   }
 
+  private val lists = Vector(
+    "one line of marks" -> "*" * 1_000_000,
+    "one line of terms" -> (";" * 1_000_000 + " : a" * 1000),
+    "terms with as many ends" -> (";" * Times + ":a" * Times),
+    "terms in a tag that does not end" -> (";" * Times + " <b>" + ":a" * Times),
+    "lines that go one deeper each" -> (1 to 3000).map("*" * _ + " a\n").mkString,
+    "deep lines and short ones" -> ("*" * 1000 + " a\n* b\n") * 1000,
+    "many items" -> times("* a\n"),
+    "many lists" -> times("* a\n\n"),
+    "terms on every line" -> times("; a : b\n"),
+    "a term with links that do not end" -> ("; " + times("[http://a ") + ": b"),
+    "a term with addresses" -> ("; " + times("http://a:: ") + ": b"),
+    "a term with a long address" -> ("; http://" + "a:" * 1_000_000 + " : b"),
+    "a term with tags that do not end" -> ("; " + times("<b <i ") + ": b"),
+    "a term with quotes" -> ("; " + times("''a'''''") + ": b"),
+    "colons in one term" -> ("; <b>" + times(":")),
+    "categories after blanks" -> ("* a\n" + times("[[Category:A]] \n")),
+    "blanks before categories" -> ("* a" + times(" ") + times("[[Category:A]]")),
+    "links over lines" -> times("* [[a|\n]]\n"),
+    "tags on one line" -> ("* " + times("<ref name=a/>")),
+    "tags for text as it is" -> times("<pre>* a\n"),
+    "lists in tags" -> times("<ref>\n* a</ref>")
+  )
+
+  behavior of "Document.lists"
+
+  lists.foreach: (what, text) =>
+    it should s"read $what without looking at the rest again and again" in {
+      val nanos = SmallStack:
+        val threads = ManagementFactory.getThreadMXBean
+        val before = threads.getCurrentThreadCpuTime
+        val page = Wikitext.parse(text, syntax)
+        Iterator
+          .iterate(page.lists)(_.flatMap(_.items).flatMap(_.lists))
+          .takeWhile(_.nonEmpty)
+          .foreach(_.foreach(_.items.foreach(_.words: Unit)))
+        threads.getCurrentThreadCpuTime - before
+      info(s"${nanos / 1_000_000} ms")
+      withClue(s"${nanos / 1_000_000} ms of CPU time for ${text.length} characters: "):
+        nanos should be < TimeUnit.SECONDS.toNanos(MostSeconds)
+    }
+
   behavior of "TreeReader"
 
   it should "read many small parts of a long text without looking at the rest" in {

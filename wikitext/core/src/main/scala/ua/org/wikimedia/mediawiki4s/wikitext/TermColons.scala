@@ -41,7 +41,8 @@ private[wikitext] final class TermColons(protocols: Vector[String]):
         .map((_, number) => number)
       if numbers.isEmpty then Vector.empty
       else
-        val places = masked.indices.iterator.filter(masked.charAt(_) == ':').take(numbers.last).toVector
+        val places =
+          masked.indices.iterator.filter(masked.charAt(_) == ':').take(numbers.last).toVector
         numbers.map(number => places(number - 1))
 
   /** `line` with a [[Hidden]] for each `:` in a link to the web. */

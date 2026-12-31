@@ -5,7 +5,7 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
 
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.Answers
-import ua.org.wikimedia.mediawiki4s.wikitext.{Document, ListItem, ListKind, WikiList, Wikitext}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Document, ListKind, WikiList, Wikitext}
 
 import Outline.Block
 
@@ -38,30 +38,24 @@ object ListShape:
 
   private val Kinds = Set("ul", "ol", "dl")
 
-  /** The outermost lists of `page`, `words` telling those of an item. */
-  def of(page: Document, words: ListItem => String): Vector[ListShape] =
-    page.lists.map(ofList(_, words))
+  /** The outermost lists of `page`. */
+  def of(page: Document): Vector[ListShape] = page.lists.map(ofList)
 
-  def of(page: Document): Vector[ListShape] = of(page, _.words)
-
-  private def ofList(list: WikiList, words: ListItem => String): ListShape =
+  private def ofList(list: WikiList): ListShape =
     val kind = list.kind match
       case ListKind.Bullets     => "ul"
       case ListKind.Numbers     => "ol"
       case ListKind.Definitions => "dl"
-    shaped(
-      kind,
-      list.items.map(item =>
-        Item(item.isTerm, sorted(words(item)), item.lists.map(ofList(_, words)))
-      )
-    )
-
-  /** Without the items of `*` and `#` that have nothing in them, which MediaWiki does not show. */
-  private def shaped(kind: String, items: Vector[Item]): ListShape =
     ListShape(
       kind,
-      items.filterNot(item => kind != "dl" && item.words.isEmpty && item.lists.isEmpty)
+      list.items
+        .map(item => Item(item.isTerm, sorted(item.words), item.lists.map(ofList)))
+        .filterNot(item => isDropped(kind, item.words, item.lists))
     )
+
+  /** Whether an item has nothing in it, so that MediaWiki does not show it. */
+  private def isDropped(kind: String, words: String, inside: Vector[?]): Boolean =
+    kind != "dl" && words.isEmpty && inside.isEmpty
 
   /** The outermost lists of `html`, also those in tables and footnotes. */
   def ofHtml(html: String): Vector[ListShape] = Outline.ofHtml(html).flatMap(outermost)
@@ -82,10 +76,11 @@ object ListShape:
         item.children.forall(one => one.kind == "table" || isBeforeTable(one))
 
   private def ofBlock(list: Block): ListShape =
-    shaped(
+    ListShape(
       list.kind,
       list
         .of("li", "dt", "dd")
+        .filterNot(item => isDropped(list.kind, item.words, item.children))
         .map(item =>
           Item(item.kind == "dt", sorted(item.words), item.children.filter(isList).map(ofBlock))
         )
