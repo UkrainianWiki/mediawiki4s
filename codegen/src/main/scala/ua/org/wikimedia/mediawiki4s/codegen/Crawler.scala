@@ -259,7 +259,7 @@ object Crawler:
       .fold("")(w => s" (warnings: ${Shown(ujson.write(w), Shown.ListLength)})")
 
   /** The version in `siteinfo`'s generator string, or why there is none. */
-  private def versionOf(general: ujson.Value): Either[String, String] =
+  private[codegen] def versionOf(general: ujson.Value): Either[String, String] =
     val generator = general.objOpt
       .flatMap(_.get("query"))
       .flatMap(_.objOpt)
