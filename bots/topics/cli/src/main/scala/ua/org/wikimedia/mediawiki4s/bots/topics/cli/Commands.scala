@@ -6,10 +6,15 @@ import java.time.LocalDate
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entered, Note, ResolvedTopic, Rulebook}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleNode, CategoryGraph, CategoryNode}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{
+  ArticleNode,
+  ArticleRatings,
+  CategoryGraph,
+  CategoryNode
+}
 import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   CategoryLinksTable,
   LinkTargetTable,
@@ -60,7 +65,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     Outputs.writable(kept.folder)
     val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
     dumps match
-      case Left(folder)  => prepareIn(common, existing(folder), preparation)
+      case Left(folder)  => prepareIn(common, book, existing(folder), preparation)
       case Right(source) => prepareFrom(common, book, source, preparation)
 
   /** Where the dumps are read from by the environment. */
@@ -69,8 +74,14 @@ private[cli] final class Commands(wiring: Main.Wiring):
     catch case e: IllegalArgumentException => throw UsageError(e.getMessage)
 
   /** Makes the graph of the run in `--folder`. */
-  private def prepareIn(common: Common, folder: Path, preparation: Preparation): Unit =
+  private def prepareIn(
+      common: Common,
+      book: Rulebook,
+      folder: Path,
+      preparation: Preparation
+  ): Unit =
     val run = inFolder(common)(preparation.graph(common.wiki, common.run, Runs.in(folder)))
+    book.ratings.foreach(preparation.ratings(common.wiki, run, Runs.in(folder), _))
     val held = kept.statements(common.wiki).headOption
     val those = held.fold(s"none are kept, so run: ${command(common, None)}") { day =>
       s"those of ${Kept.stamp(day)}"
@@ -93,6 +104,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     Using.resource(wiring.network(userAgent, source)) { network =>
       wiring.tell(s"looking for the run; source: ${source.line}${downloads(source)}")
       val run = preparation.graph(common.wiki, common.run, network.runs)
+      book.ratings.foreach(preparation.ratings(common.wiki, run, network.runs, _))
       preparation.statements(common.wiki, named(book), network.statements, today)
       Warnings.apart(run, today).foreach(wiring.tell)
     }
@@ -180,6 +192,33 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
     def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
 
+    /** The ratings of the graph's articles; only `list` and `status` take the time to read them. */
+    def ratings: Either[NoRatings, ArticleRatings] =
+      Prepared.ratings(graph, book.ratings, common.folder, kept)
+
+    /** Why columns of the ratings are empty for the topic of `file`, and what fills them. */
+    def noticeOf(
+        ratings: Either[NoRatings, ArticleRatings],
+        file: Option[ResolvedTopic]
+    ): Option[String] =
+      ratings match
+        case Left(none) =>
+          RatingText
+            .why(graph.date, none)
+            .map(why => RatingText.warning(why, command(common, Some(graph.date))))
+        case Right(_) => Option.when(file.flatMap(_.project).isEmpty)(RatingText.NoProject)
+
+    /** That the project of `topic` has rated nothing. */
+    def noteOfProject(
+        topic: ResolvedTopic,
+        ratings: Either[NoRatings, ArticleRatings]
+    ): Option[Note] =
+      for
+        project <- topic.project
+        message <- RatingText.ofProject(project, ratings)
+        place <- book.places.get(Entered.OfProject(graph.name(topic.topic)))
+      yield Note(place.file, place.line, message)
+
     def name(topic: CategoryNode): String = Words.name(graph.name(topic))
 
     /** The notes of a list: the rulebook's, and what the statements lack for it. */
@@ -193,6 +232,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     wiring.stdout(
       StatusText(
         work.prepared,
+        RatingText.counts(work.graph.date, work.ratings),
         work.book.version,
         work.decider.wiki,
         EntryCount.all(work.graph, work.decider),
@@ -218,15 +258,18 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val work = Work(asked.common, book, asked.statements)
     val topic = work.topic(asked.topic)
     val decisions = work.decider.topic(topic)
+    val file = work.file(topic)
+    val ratings = work.ratings
     val list =
-      TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
+      TopicList.of(work.graph, work.statements, decisions, topic, file, ratings.toOption)
     val about = ListText(
       work.prepared,
       work.book.version,
       work.name(topic),
       list,
       LinkText(work.graph, decisions).name,
-      work.notes(list)
+      work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),
+      work.noticeOf(ratings, file)
     )
     def rows(wanted: Part => Boolean) = list.rows.filter(row => wanted(row.part))
     def table(file: Path, wanted: Part => Boolean) =
@@ -250,7 +293,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val article = found(work, asked.article)
     val decisions = work.decider.topic(topic)
     val list =
-      TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic))
+      TopicList.of(work.graph, work.statements, decisions, topic, work.file(topic), None)
     work.warn(Warnings.of)
     Words.notes(work.notes(list)).filter(_.nonEmpty).foreach(wiring.tell)
     val explained =

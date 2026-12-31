@@ -89,6 +89,7 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
       Vector.empty,
       Vector.empty,
       Set.empty,
+      None,
       "version",
       Map.empty
     )
@@ -103,7 +104,8 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
       except.map(Except(_, "made up")),
       Vector.empty,
       Vector.empty,
-      marks
+      marks,
+      None
     )
 
   private def linkMark(direction: Direction, parent: String, child: String): Mark =

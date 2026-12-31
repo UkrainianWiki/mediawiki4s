@@ -9,3 +9,4 @@ A new decision or gap goes here.
 ## Known gaps
 
 - `categorylinks.cl_to`, the parent's title in older runs, has no typed column: today's schema lacks it, so it is read with `raw`.
+- An older spelling in the names of the Ukrainian Wikipedia (`проекту` for `проєкту`) is not read as a rating: one page was in such a category on 2026-12-01.

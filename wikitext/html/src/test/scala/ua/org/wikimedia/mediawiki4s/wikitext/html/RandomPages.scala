@@ -216,6 +216,55 @@ object RandomPages:
     pages(seed, count, templates, Pieces ++ ofMaps ++ OfFootnotes ++ OfPictures)
       .map(_.copy(files = Files))
 
+  /** Pages of which about half the pieces are poems, their lines and what stands in them. */
+  def poems(seed: Long, count: Int): Vector[PageCase] =
+    val ofPoems = Vector.fill(5)(OfPoems).flatten
+    pages(seed, count, WithFootnotes + PoemTemplate, Pieces ++ ofPoems ++ OfFootnotes ++ OfPictures)
+      .map(_.copy(files = Files))
+
+  private val PoemTemplate =
+    "Шаблон:Poem" -> "<poem class=\"{{{2|}}}\">\n{{{1}}}\n:{{{2|b}}}\n</poem>"
+
+  private val OfPoems = Vector(
+    "<poem>",
+    "<poem>\n",
+    "</poem>",
+    "\n</poem>",
+    "\n</poem>\n",
+    "<poem/>",
+    "<poem></poem>",
+    "<poem compact>",
+    "<poem compact=\"\">\n",
+    "<poem class=\"b c\">",
+    "<poem class=\"poem b b\" id=\"a b\">\n",
+    "<poem style=\"color:red\" title=\"a\" onclick=\"b\">",
+    "<poem>\na\nb\n</poem>",
+    "<poem>:a\n::b\n:::c</poem>",
+    "{{Poem|a}}",
+    "{{Poem|a\n\n  b|c}}",
+    "{{Poem|",
+    "{{#tag:poem|a\n:b}}",
+    "{{#tag:poem|a\n----\nb|compact=1|class=c}}",
+    "{{#tag:poem|",
+    "}}",
+    "}}",
+    "\n:a",
+    "\n::b\n",
+    "\n:::",
+    "\n  a",
+    "\n    b",
+    "\n----\n",
+    "\n-----\n",
+    "\n--------",
+    "----",
+    "\n",
+    "\n",
+    "\n\n",
+    "\t",
+    "<hr />",
+    "<br />"
+  )
+
   private val Nested = "Шаблон:Map"
   private val NestedMap =
     "{{#tag:imagemap|Файл:Small.jpg{{!}}{{{2|thumb}}}{{!}}{{{1|a}}}\nrect 1 1 20 20 [[Є]]}}"

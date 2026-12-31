@@ -4,18 +4,14 @@ import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException, Random
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Path
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.{CRC32, Deflater, DeflaterOutputStream, Inflater, InflaterInputStream}
 
 import scala.util.{Try, Using}
 
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, FolderFiles}
+import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 import ua.org.wikimedia.mediawiki4s.item.Summary
 
-/** The file `items.bin` of a store, which many threads may read at once: each reads through a file
-  * of its own, so that none waits for another, and an interrupt of one closes no other's.
-  */
+/** The file `items.bin` of a store, which many threads may read at once. */
 private[wikidata] final class ItemsFile(file: Path, opened: () => RandomAccessFile)
     extends AutoCloseable:
 
@@ -23,9 +19,7 @@ private[wikidata] final class ItemsFile(file: Path, opened: () => RandomAccessFi
 
   def this(file: Path) = this(file, () => RandomAccessFile(file.toFile, "r"))
 
-  /** The files that are open and not in use. */
-  private val idle = ConcurrentLinkedQueue[RandomAccessFile]()
-  private val closed = AtomicBoolean()
+  private val files = SharedFile(file, opened)
 
   /** What stands apart of the entity `code` at `place`. */
   def summary(place: Long, code: Int): Summary =
@@ -39,16 +33,11 @@ private[wikidata] final class ItemsFile(file: Path, opened: () => RandomAccessFi
       read(place, code, header => header.summaryLength.toLong + header.jsonLength)
     unpacked(bytes, HeaderLength + record.summaryLength, record.jsonLength)
 
-  def close(): Unit =
-    closed.set(true)
-    closeIdle()
-
-  private def closeIdle(): Unit =
-    Iterator.continually(Option(idle.poll())).takeWhile(_.isDefined).flatten.foreach(_.close())
+  def close(): Unit = files.close()
 
   /** The header at `place`, and as much from there on as `length` says is wanted after it. */
   private def read(place: Long, code: Int, length: Header => Long): (Header, Array[Byte]) =
-    withFile: open =>
+    files.use: open =>
       val size = open.length
       def bytes(from: Long, count: Long): Array[Byte] =
         if count < 0 || from + count > size || count > Int.MaxValue then throw damaged()
@@ -63,16 +52,6 @@ private[wikidata] final class ItemsFile(file: Path, opened: () => RandomAccessFi
       val wanted = HeaderLength + length(header)
       val rest = bytes(place + start.length, (wanted - start.length).max(0))
       header -> (if rest.isEmpty then start else start ++ rest)
-
-  private def withFile[A](use: RandomAccessFile => A): A =
-    if closed.get then throw IllegalStateException(s"the store of $file is closed")
-    FolderFiles.naming(file):
-      val open = Option(idle.poll()).getOrElse(opened())
-      try use(open)
-      finally
-        idle.add(open): Unit
-        // Closed in the meantime, by another thread
-        if closed.get then closeIdle()
 
   private def unpacked(bytes: Array[Byte], from: Int, length: Int): Array[Byte] =
     val inflater = Inflater()
