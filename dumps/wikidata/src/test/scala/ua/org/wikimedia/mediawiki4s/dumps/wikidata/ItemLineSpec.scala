@@ -75,3 +75,32 @@ class ItemLineSpec extends AnyFlatSpec with Matchers:
     line(text).get.hasPageOn("ukwiki") shouldBe true
     line(text).get.hasPageOn("dewiki") shouldBe false
   }
+
+  "The names of a line" should "be those of the whole JSON" in {
+    val texts = Vector(
+      """a "quoted" \\ text with { and } and [ ]""",
+      """"labels":{"uk":{"language":"uk","value":"x"}}""",
+      """"sitelinks":{"ukwiki":{"title":"x"}}""",
+      "Кав'ярня 😀",
+      "\\"
+    )
+    val made = texts.map: text =>
+      item("Q2", Map("uk" -> text, "en" -> "x"), Map("ukwiki" -> text, "enwiki" -> "}"))
+    val others = Vector(
+      item("Q3"),
+      property("P31", "wikibase-item", Map("uk" -> "це", "de" -> "ist")),
+      // An empty object as PHP may write it, and what follows the pages in a dump
+      """{"type":"item","id":"Q4","labels":[],"descriptions":[],"claims":[],"sitelinks":[]}""",
+      """{"type":"item","id":"Q4","sitelinks":{"xwiki":{"title":"X"}},"pageid":7,"title":"Q4"}""",
+      """{"type":"item","id":"Q5"}""",
+      item("Q2", Map("uk" -> "HALF")).replace("HALF", "\\ud83d!")
+    )
+    for text <- made ++ others do
+      withClue(s"$text: "):
+        val whole = EntityNames.read(text.getBytes(UTF_8))
+        for end <- Vector("", ",") do
+          line(text + end).get.names shouldBe whole
+          line(text + end).get.pagesOn shouldBe whole.pages
+          line(text + end).get.alone.names shouldBe whole
+          textOf(line(text + end).get.alone) shouldBe text
+  }

@@ -67,8 +67,8 @@ private[wikidata] final class ItemStoreWriter(
   // What the records that are written tell, all under the lock of this writer.
   private val codes = ArrayBuilder.ofInt()
   private val places = ArrayBuilder.ofLong()
-  private val titles = wikis.map(_ => Names())
-  private val labels = Names()
+  private val titles = wikis.map(_ => FoundNames())
+  private val labels = FoundNames()
   private var end = 0L // scalafix:ok DisableSyntax.var
 
   /** How many entities are written. */
@@ -176,19 +176,6 @@ private[wikidata] object ItemStoreWriter:
       unsettled: Array[Int]
   )
 
-  /** The hashes of names, and the entities that have them. */
-  private final class Names:
-    private val hashes = ArrayBuilder.ofLong()
-    private val codes = ArrayBuilder.ofInt()
-
-    def add(hash: Long, code: Int): Unit =
-      hashes += hash
-      codes += code
-
-    def size: Int = codes.length
-
-    def sorted: KeyedCodes = KeyedCodes.of(hashes.result(), codes.result())
-
 /** The names of an entity in every language and its pages, as its JSON has them. */
 private[wikidata] final case class EntityNames(
     labels: Map[String, String],
@@ -201,17 +188,27 @@ private[wikidata] object EntityNames:
   /** Fails when `json` is no object. */
   def read(json: Array[Byte]): EntityNames =
     // Of bytes ujson would refuse, or drop, half of a character that takes two
-    val entity = ujson.read(String(json, UTF_8)).obj
+    of(ujson.read(String(json, UTF_8)).obj.get)
 
-    // An empty object may be written as a list
-    def texts(field: String, name: String): Map[String, String] =
-      (for
-        all <- entity.get(field).flatMap(_.objOpt).toVector
-        (key, value) <- all
-        text <- value.objOpt.flatMap(_.get(name)).flatMap(_.strOpt)
-      yield key -> text).toMap
+  private val Labels = "labels"
+  private val Descriptions = "descriptions"
+  val Pages: String = "sitelinks"
+
+  /** Those of the entity whose JSON has `field` for each name of a field. */
+  def of(field: String => Option[ujson.Value]): EntityNames =
     EntityNames(
-      texts("labels", "value"),
-      texts("descriptions", "value"),
-      texts("sitelinks", "title")
+      texts(field(Labels), "value"),
+      texts(field(Descriptions), "value"),
+      pages(field(Pages))
     )
+
+  /** The titles by their wikis that the field [[Pages]] has. */
+  def pages(field: Option[ujson.Value]): Map[String, String] = texts(field, "title")
+
+  /** What `name` is in each part of a field. An empty object may be written as a list. */
+  private def texts(field: Option[ujson.Value], name: String): Map[String, String] =
+    (for
+      all <- field.flatMap(_.objOpt).toVector
+      (key, value) <- all
+      text <- value.objOpt.flatMap(_.get(name)).flatMap(_.strOpt)
+    yield key -> text).toMap

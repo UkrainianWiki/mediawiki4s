@@ -7,7 +7,6 @@ import scala.collection.mutable.ArrayBuilder
 import scala.util.Using
 
 import com.github.luben.zstd.{Zstd, ZstdCompressCtx, ZstdException}
-
 import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 
 /** A block of text as a frame of zstd, which any program for it unpacks. */

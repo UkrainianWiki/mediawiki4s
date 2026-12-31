@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
-import java.nio.charset.StandardCharsets.US_ASCII
+import java.nio.charset.StandardCharsets.{US_ASCII, UTF_8}
 import java.util.Arrays
 
 import scala.annotation.tailrec
@@ -17,14 +17,39 @@ final class ItemLine private (text: Array[Byte], from: Int, until: Int, val id: 
   /** The entity in JSON, as `wbgetentities` writes it. */
   def json: Array[Byte] = Arrays.copyOfRange(text, from, until)
 
+  /** How many bytes [[json]] has. */
+  private[wikidata] def length: Int = until - from
+
+  /** The same line that does not hold what stands around it. */
+  private[wikidata] def alone: ItemLine = ItemLine(json, 0, length, id)
+
+  /** The names of the entity in every language and its pages, for which its statements are not
+    * parsed. It fails when they are no JSON.
+    */
+  private[wikidata] def names: EntityNames = EntityNames.of:
+    case EntityNames.Pages => pagesInJson
+    case field             => valueAfter(indexOf(text, bytes(s""""$field":"""), from, until), field)
+
+  /** The titles of the item's pages by their wikis, found without the rest of the line. */
+  private[wikidata] def pagesOn: Map[String, String] = EntityNames.pages(pagesInJson)
+
+  private def pagesInJson: Option[ujson.Value] = valueAfter(pages, EntityNames.Pages)
+
+  /** The object that stands after the name `field` at `at`. */
+  private def valueAfter(at: Int, field: String): Option[ujson.Value] =
+    val start = at + field.length + QuotesAndColon
+    if at == NotThere || !isObjectAt(text, start) then None
+    // Of bytes ujson would refuse, or drop, half of a character that takes two
+    else Some(ujson.read(String(text, start, endOfValue(text, start, until) - start, UTF_8)))
+
   /** Whether the item has a page on the wiki that Wikidata calls `site` (`ukwiki`). */
   def hasPageOn(site: String): Boolean =
-    indexOf(text, bytes(s""""site":"$site""""), pages, until) != NotThere
+    pages != NotThere && indexOf(text, bytes(s""""site":"$site""""), pages, until) != NotThere
 
   /** Where the pages begin, near the end of the line, the whole of which is looked through when it
     * has none. A `"` inside a text is written `\"`, so what is looked for is never in one.
     */
-  private lazy val pages: Int = lastIndexOf(text, Pages, from, until).max(from)
+  private lazy val pages: Int = lastIndexOf(text, Pages, from, until)
 
 private[wikidata] object ItemLine:
 
@@ -97,6 +122,30 @@ private[wikidata] object ItemLine:
       else if startsLike(text, what, at) && isAt(text, what, at, until) then at
       else go(at - 1)
     go(until - what.length)
+
+  /** Both quotes of a name and the colon after it. */
+  private val QuotesAndColon = 3
+
+  /** A backslash and what it stands before. */
+  private val EscapeLength = 2
+
+  /** Whether an object with anything in it begins at `at`: PHP writes an empty one as a list. */
+  private def isObjectAt(text: Array[Byte], at: Int): Boolean =
+    at + 1 < text.length && text(at) == '{' && text(at + 1) != '}'
+
+  /** Where the object ends that begins at `from`; `until` when it does not end. */
+  private def endOfValue(text: Array[Byte], from: Int, until: Int): Int =
+    @tailrec
+    def go(at: Int, depth: Int, inText: Boolean): Int =
+      if at >= until then until
+      else
+        text(at) match
+          case '\\' if inText => go(at + EscapeLength, depth, inText)
+          case '"'            => go(at + 1, depth, !inText)
+          case '{' if !inText => go(at + 1, depth + 1, inText)
+          case '}' if !inText => if depth == 1 then at + 1 else go(at + 1, depth - 1, inText)
+          case _              => go(at + 1, depth, inText)
+    go(from, 0, inText = false)
 
   /** Two bytes that are compared first: a quote alone is too common. */
   private def startsLike(text: Array[Byte], what: Array[Byte], at: Int): Boolean =

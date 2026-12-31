@@ -2,12 +2,11 @@ package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
 import java.io.InputStream
 import java.nio.ByteBuffer
-import java.util.NoSuchElementException
+import java.util.{HexFormat, NoSuchElementException}
 
 import scala.annotation.tailrec
 
 import com.github.luben.zstd.{Zstd, ZstdDecompressCtx, ZstdException}
-
 import ua.org.wikimedia.mediawiki4s.dumps.*
 
 /** The text of a file packed with zstd, https://www.rfc-editor.org/rfc/rfc8878: one frame or many
@@ -21,8 +20,8 @@ private[wikidata] object ZstdText:
     * before each other.
     */
   val packings: Vector[Packing] =
-    Vector(Array(0x28, 0xb5, 0x2f, 0xfd), Array(0x50, 0x2a, 0x4d, 0x18))
-      .map(start => Packing(start.map(_.toByte), OfFile(_, _, _)))
+    Vector("28b52ffd", "502a4d18")
+      .map(start => Packing(HexFormat.of.parseHex(start), OfFile(_, _, _)))
 
   /** How many frames, or parts of one, are held for each thread. */
   private val HeldPerThread = 2L
