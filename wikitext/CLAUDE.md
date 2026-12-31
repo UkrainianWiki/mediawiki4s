@@ -1,6 +1,6 @@
 # wikitext
 
-A page's text read, expanded and rendered as MediaWiki 1.47 does it, without a wiki. `wikitext` is an unpublished aggregate of the modules here, which build on each other: `core`, `expand`, `lua` (with `language-names`), `wikidata`, and beside these two `html`; then `api`. `server` and `tools` are not published.
+A page's text read, expanded and rendered as MediaWiki 1.47 does it, without a wiki. `wikitext` is an unpublished aggregate of the modules here, which build on each other: `core`, `expand`, `lua` (with `language-names`), `wikidata`, and beside these two `html`; then `api`; `java` is `core` for programs in Java and Kotlin. `server` and `tools` are not published.
 
 ## What holds for all
 
