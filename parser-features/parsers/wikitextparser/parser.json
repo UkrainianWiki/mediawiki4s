@@ -6,10 +6,64 @@
   ],
   "about": "of December 2026",
   "url": "https://github.com/5j9/wikitextparser",
+  "purpose": "a Python parser that finds and changes the templates, tables, links and lists of a page",
   "told": [
     "nothing of the wiki: it reads a text by itself and has its own list of tags"
   ],
   "notes": [],
-  "not_aim": [],
-  "says": []
+  "says": [
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L665-L681",
+      "note": "`plain_text`; templates are left out unless the caller has a text for them"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/README.rst?plain=1#L186-L236",
+      "note": "merged cells too"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "yes",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/README.rst?plain=1#L36-L48"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "yes",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L363-L375",
+      "note": "a change puts a new part into the text itself"
+    },
+    {
+      "row": "without a network",
+      "answer": "yes",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L221-L242",
+      "note": "it reads the text that it is given"
+    },
+    {
+      "row": "expanded text",
+      "answer": "no",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33",
+      "note": "none of what it offers writes HTML"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L221-L242",
+      "note": "it reads the text that a program gives it"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/_wikitext.py#L221-L242",
+      "note": "it reads the text that a program gives it"
+    }
+  ]
 }

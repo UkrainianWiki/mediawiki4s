@@ -1,9 +1,11 @@
-"""The first table of docs/parser-features.md: ten groups of things a parser may do, and whether
-each parser does them. overview.tsv has the rows; make.py calls this."""
+"""The first tables of docs/parser-features.md: ten groups of things a parser may do, and whether
+each parser does them, in a table for each of two kinds of parsers. overview.tsv has the rows;
+make.py calls this."""
 
 import collections
 import csv
 import json
+import math
 import pathlib
 import re
 from fractions import Fraction
@@ -16,20 +18,25 @@ from shown import HIDDEN, VOID, Shown
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-NOT_AIM = "not its aim"
 # What a cell comes from.
-RUN, SAYS, AIM, TESTS = "run", "says", "not_aim", "tests"
+RUN, SAYS, TESTS = "run", "says", "tests"
 # An address of a program's source, where nobody says it but we read it so.
-SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|py|scala|ts)(?:#.*)?")
+SOURCE = re.compile(r"[^?#]+\.(?:java|js|php|pyx?|rs|scala|toml|ts)(?:#.*)?")
 
 KINDS = ("tag", "call", "switch", "cases", trees.ELEMENT)
 # The group whose names may stand in another group too.
 FAMILIES = "Families of wikis"
 
-# A row of overview.tsv: `names` are pairs of a kind and a name, `probes` is the beginning of the ids
-# of its probes or nothing, `suite` the official tests that speak for the row in the place of them
-# (a suite, or some of its tests, see `official.part_of`), or nothing, `note` what a reader has to know of the row.
-Row = collections.namedtuple("Row", "group name names probes suite note")
+# What the parsers are for, each a table of its own: they make a page, or read and change wikitext.
+PAGE, TEXT = "page", "text"
+# The tables that a row stands in, by its cell in overview.tsv.
+TABLES = {PAGE: (PAGE,), TEXT: (TEXT,), "both": (PAGE, TEXT)}
+
+# A row of overview.tsv: `tables` are the kinds of parsers that it is asked of, `names` are pairs of
+# a kind and a name, `probes` is the beginning of the ids of its probes, `ANY` or nothing, `suite`
+# the official tests that speak for the row in the place of them (a suite, or some of its tests, see
+# `official.part_of`), or nothing, `note` what a reader has to know of the row.
+Row = collections.namedtuple("Row", "group name tables names probes suite note")
 
 
 def tsv(path):
@@ -52,9 +59,13 @@ def rows_of(path, names):
     for line in lines:
         if len(line) != len(Row._fields):
             raise Refused(f"overview.tsv: {' '.join(line)} has not {len(Row._fields)} cells")
-    entries = [(group, row, re.split(r", (?=[a-z]+:)", some) if some else [], probes, suite, note)
-               for group, row, some, probes, suite, note in lines]
-    of_families = {key for _, _, some, *_ in entries for entry in some
+    for _, row, kind, *_ in lines:
+        if kind not in TABLES:
+            raise Refused(f"overview.tsv: {row} is in no table: {kind or 'nothing'} is none of "
+                          f"{', '.join(TABLES)}")
+    entries = [(group, row, TABLES[kind], re.split(r", (?=[a-z]+:)", some) if some else [], probes,
+                suite, note) for group, row, kind, some, probes, suite, note in lines]
+    of_families = {key for _, _, _, some, *_ in entries for entry in some
                    if entry.startswith("only:") for key in of_project[entry[len("only:"):]]}
 
     def taken(entry):
@@ -69,8 +80,8 @@ def rows_of(path, names):
         if not found:
             raise Refused(f"overview.tsv: nothing is called {entry}")
         return found
-    rows = [Row(group, row, frozenset(key for entry in some for key in taken(entry)), probes,
-                suite, note) for group, row, some, probes, suite, note in entries]
+    rows = [Row(group, row, tables, frozenset(key for entry in some for key in taken(entry)),
+                probes, suite, note) for group, row, tables, some, probes, suite, note in entries]
     seen, by_name = set(), {}
     for row in rows:
         if row.name in seen:
@@ -83,7 +94,8 @@ def rows_of(path, names):
             by_name[key] = row.name
     left = known.keys() - {key for row in rows for key in row.names}
     if left:
-        raise Refused(f"overview.tsv: no row takes {', '.join(':'.join(key) for key in sorted(left))}")
+        raise Refused("overview.tsv: no row takes "
+                      + ", ".join(":".join(key) for key in sorted(left)))
     return rows
 
 
@@ -131,6 +143,10 @@ NOT_THERE = re.compile(r"\?action=edit&redlink=1$")
 STEP = re.compile(r"(\w+)(?:\[(\w+)(=\*)?\])?")
 
 
+# Elements that show their letters as another does.
+SAME_LETTERS = {"strong": "b", "em": "i"}
+
+
 def found_at(path, parts):
     """The elements at the end of a `path`, from outside to inside (`table tr td`), that a page of
     `parts` has, and how often: each as its words and the attribute that has to be as expected."""
@@ -141,7 +157,8 @@ def found_at(path, parts):
 
     def is_step(element, step):
         name, key, filled = step
-        return element["tag"] == name and not (filled and not element["attributes"].get(key))
+        tag = SAME_LETTERS.get(element["tag"], element["tag"])
+        return tag == name and not (filled and not element["attributes"].get(key))
     opened, found = [], []
     for part in parts:
         if isinstance(part, str):
@@ -166,8 +183,8 @@ def found_at(path, parts):
 
 def shows(expected, html, elements):
     """Whether a page has the text of the `expected` one for a reader, and at each path of
-    `elements` the elements that the expected one has there, with the same words in them. Other
-    elements, attributes and spaces do not count."""
+    `elements` the elements that the expected one has there, with the same words in them, `strong`
+    and `em` for `b` and `i` too. Other elements, attributes and spaces do not count."""
     one, other = Shown(expected, set()), Shown(html, set())
     text = "".join(other.words)
     if not text or text != "".join(one.words):
@@ -189,11 +206,30 @@ def probes_of(row, states):
 OF_PROBE = {"same": YES, "other": NO, "failed": NO, "slow": NO}
 
 
+# In the place of a row's probes: any right answer that a parser gave in a run speaks for the row.
+ANY = "any"
+
+
+def by_any_run(parser):
+    """The state of a row that asks for no more than that a parser gave some right answer in a run,
+    with one such answer: a probe, else a name that is right at least in part."""
+    probe = next(({id_: state} for id_, state in parser["probes"].items()
+                  if OF_PROBE.get(state) == YES), None)
+    name = next(([[*key, state]] for key, state in sorted(parser["names"].items())
+                 if state in (YES, PARTLY)), None)
+    if not (probe or name):
+        return None, {}
+    return YES, {"right": 1, "in_part": 0, "of": 1, "left": 0,
+                 **({"probes": probe} if probe else {"names": name})}
+
+
 def by_run(row, parser, judged):
     """What the runs of a parser say of a row: its state, or None, with how many names and probes
-    are right, right in part, asked, left out and not told apart from others, and with them all. `judged` are the names of which
-    MediaWiki's answer is known. A few of them do not speak for the row: without a probe a parser
-    has to be asked for half."""
+    are right, right in part, asked, left out and not told apart from others, and with them all.
+    `judged` are the names of which MediaWiki's answer is known. A few of them do not speak for the
+    row: without a probe a parser has to be asked for half."""
+    if row.probes == ANY:
+        return by_any_run(parser)
     given = probes_of(row, parser["probes"])
     probes = {id_: state for id_, state in given.items() if state in OF_PROBE}
     names = {key: parser["names"][key] for key in sorted(row.names) if key in parser["names"]}
@@ -219,14 +255,11 @@ def by_run(row, parser, judged):
 ADDRESS = re.compile(r"(?:https://|\.\./)\S+")
 
 
-def check_says(parser, rows, others):
+def check_says(parser, rows):
     """Refuses what a parser's documentation is told to say without an address, of a row that is not
-    there or twice of one row. `others` are the rows of the other tables, which may be not its aim
-    too."""
+    there or twice of one row."""
     known, seen = {row.name for row in rows}, set()
     entries = [(entry["row"], entry) for entry in parser["says"]]
-    entries += [(row, aim) for aim in parser["not_aim"] for row in aim["rows"]
-                if row not in others - known]
     remarks = [(row, None) for one in parser["remarks"] for row in one["rows"]]
     for row, entry in [*entries, *remarks]:
         where = f"{parser['name']}: what is said of {row}"
@@ -241,6 +274,13 @@ def check_says(parser, rows, others):
         if entry.get("answer", YES) not in (YES, PARTLY, NO):
             raise Refused(f"{where} is neither yes, partly nor no")
         seen.add(row)
+
+
+def check_purpose(parser):
+    """Refuses a parser of which nobody told in a sentence what it is. That is for the reader and
+    decides nothing."""
+    if not parser.get("purpose"):
+        raise Refused(f"{parser['name']}: `purpose` needs a sentence of what it is")
 
 
 def of_said(entry):
@@ -264,41 +304,39 @@ def of_tests(share, behind):
 
 
 def cell_of(row, parser, judged):
-    """The state of a row for a parser and what it comes from: a run, then what is not its aim, then
-    what its documentation says. What a run overrules stays beside it."""
+    """The state of a row for a parser and what it comes from: a run, then what its documentation
+    says or its source shows. What a run overrules stays beside it."""
     state, behind = by_run(row, parser, judged)
     said = next((entry for entry in parser["says"] if entry["row"] == row.name), None)
-    aim = next((one for one in parser["not_aim"] if row.name in one["rows"]), None)
     remark = next((one["note"] for one in parser["remarks"] if row.name in one["rows"]), None)
     if row.suite and "parts" in parser:
         return of_tests(parser["parts"][row.suite], {
             **behind, **({"remark": remark} if remark else {})})
     found = {**behind,
              **({"says": said["answer"]} if said else {}),
-             **({"url": (aim or said)["url"]} if aim or said else {}),
-             **({"note": (aim or said)["note"]} if "note" in (aim or said or {}) else {}),
+             **({"url": said["url"]} if said else {}),
+             **({"note": said["note"]} if "note" in (said or {}) else {}),
              **({"remark": remark} if remark else {})}
     if state:
         return {"state": state, "from": RUN, **found}
-    if aim:
-        return {"state": NOT_AIM, "from": AIM, **found}
     if said:
         return {"state": of_said(said), "from": SAYS, **found}
     return {"state": UNKNOWN, **found}
 
 
-def made(rows, parsers, judged, others=frozenset()):
+def made(rows, parsers, judged):
     """The rows with what each holds and a cell for each parser, `parsers` in the order of the
-    columns. `others` are the names of the rows of the other tables."""
+    columns."""
     for parser in parsers:
-        check_says(parser, rows, others)
+        check_says(parser, rows)
 
     def probes(row):
         ids = {id_ for parser in parsers for id_ in probes_of(row, parser["probes"])}
         return sorted((id_.removeprefix("probe/") for id_ in ids),
                       key=lambda id_: [int(part) if part.isdigit() else part
                                        for part in re.split(r"(\d+)", id_)])
-    return [{"group": row.group, "row": row.name, "note": row.note, "suite": row.suite,
+    return [{"group": row.group, "row": row.name, "tables": list(row.tables), "note": row.note,
+             "suite": row.suite,
              "names": [list(key) for key in sorted(
                  row.names, key=lambda key: (key[1].lower(), key))],
              "probes": probes(row),
@@ -337,19 +375,20 @@ def link_of(cell, parser, places):
 
 def of_languages(states):
     """One state of a name that has a row for each language."""
-    state = of_names(NO if one == NOT_AIM else one for one in states)
+    state = of_names(states)
     return NOT_MEASURED if state == UNKNOWN else state
 
 
 HOW_TO_READ = "\n".join([
     "- One word for each group of things a parser may do: it does **all**, **most**, "
-    "**some**, **few** or **none** of them. **not its aim**: it leaves them to others.",
+    "**some**, **few** or **none** of them.",
     "- `*`: some of it by the parser's documentation or source, not by a run. `?`: some of it is "
     "unknown and counts as not there. **unknown**: not run, and we found no word of it. \"All\" "
     "has to be run wherever any parser was.",
-    "- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. [The "
-    "others](#what-the-parsers-were-told) stand by the mean of their shares of [four suites of "
-    "official tests](#the-official-tests), which mediawiki4s was built with.",
+    "- Classic and Parsoid are MediaWiki's two parsers; Classic is the judge. Every "
+    "[parser](#what-the-parsers-were-told) is judged by what it does, not by what its authors say "
+    "of their aims: what it does not do is \"no\", for all alike, and what it does puts it into "
+    "one table or both.",
     "- mediawiki4s's authors write this page and chose the names and cases where there are no "
     "official tests. A group's name leads to its rows and [their "
     "counts](#the-rows-and-their-counts).",
@@ -361,13 +400,14 @@ ROWS = [
     "\n".join([
         "- **tests n %**: the share of [the official tests](#the-official-tests) of the row that "
         "the parser passes, or their number where they are fewer than ten. Our own cases do not "
-        "count there; they are [below](#cases-right-by-area). Parsoid was not asked these tests.",
+        "count there; they are [below](#cases-right-by-area). Who gives no expanded text, as "
+        "Parsoid, was not asked these tests.",
         "- **yes**, **partly, n of m**, **no**: we ran it, mostly as a Ukrainian wiki. A row "
         "stands for some names (tags, functions, variables, areas of Lua) and probes (small pages "
-        "made for this table). Of the m that were measured n are right in every case. One that is right in "
-        "some cases only is not among the n; it counts as \"in part\". So \"0 of 7 (6 in part)\" "
-        "works for many pages: [the share of cases](#cases-right-by-area) tells how many, for an "
-        "English wiki too. \"Yes\" is all m, \"no\" is none, not even in part.",
+        "made for these tables). Of the m that were measured n are right in every case. One that "
+        "is right in some cases only is not among the n; it counts as \"in part\". So \"0 of 7 "
+        "(6 in part)\" works for many pages: [the share of cases](#cases-right-by-area) tells how "
+        "many, for an English wiki too. \"Yes\" is all m, \"no\" is none, not even in part.",
         "- **not measured**: so many names and probes of the row are not in m. MediaWiki or the "
         "parser was not asked for them, or for too few cases, or all that was right was 0 or "
         "nothing, which a parser may always say. A \"yes\" does not speak for them.",
@@ -375,17 +415,19 @@ ROWS = [
         "the m, as in the [table of trees](#trees).",
         "- **says yes**, **says partly**, **says no**: nobody ran it here; the parser's own "
         "documentation says so, at the link. **yes**, **partly** or **no, by its source**: its "
-        "authors do not say it, we read it in its code, at the link.",
+        "authors do not say it, we read it in its code, at the link. Where we tried something, a "
+        "note below the table tells it.",
         "- **unknown** does not mean \"no\". **only … was run**: the others were not asked, so "
         "they had no chance to show it.",
         "- Classic's \"yes\" is so by definition; Parsoid is compared by what a reader sees.",
         "- **The word of a group** is the mean of its rows, each row counting the same: a row "
-        "gives its share of official tests, else n of m, and half for what is right in part; a \"yes\" that nobody ran gives 1, such a "
-        "\"partly\" a half, \"no\", \"unknown\" and \"not measured\" nothing. What is not its "
-        "aim is left out, and so is the row of Wiktionary, which nobody measured yet. \"All\" is every row whole, and needs "
-        "a run of each row that any parser was run for: resting on documentation or source there, it "
-        "is \"most\" at best. \"Most\" is two thirds and more, \"some\" one "
-        "third and more, \"few\" less than that, \"none\" nothing at all.",
+        "gives its share of official tests, else n of m, and half for what is right in part; a "
+        "\"yes\" that nobody ran gives 1, such a \"partly\" a half, \"no\", \"unknown\" and "
+        "\"not measured\" nothing. The row of Wiktionary, which nobody measured yet, "
+        "is left out. \"All\" is every row whole, and needs a "
+        "run of each row that any parser was run for: resting on documentation or source there, "
+        "it is \"most\" at best. \"Most\" is two thirds and "
+        "more, \"some\" one third and more, \"few\" less than that, \"none\" nothing at all.",
     ]),
 ]
 
@@ -396,12 +438,15 @@ def probes_section(cases, parsers):
              "cannot": "cannot be asked", "adapter": "our adapter failed"}
     asked = {"text": "expanded text", "html": "HTML", "edit": "a change of a call"}
     return [
-        "Small pages made for the first table, for what no name stands for. Expanded text has to be "
-        "MediaWiki's to the character. Parsoid gives none, so there its page is compared as HTML "
-        "is, which tells less (\"by its page\"). HTML has to show the same words as the classic parser's and "
-        "to have the elements named here; other elements, attributes and spaces do not count. The "
-        "texts are in [probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were "
-        "not asked for a change yet.",
+        "Small pages made for the first tables, for what no name stands for. Expanded text has to "
+        "be MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as "
+        "HTML is, which tells less (\"by its page\"). HTML has to show the same words as the "
+        "classic parser's and to have the elements named here, `strong` and `em` being as good "
+        "as `b` and `i`; other elements, attributes and spaces do not count. The pages of "
+        "`html-1` and "
+        "`html-2` need templates. The texts are in "
+        "[probes.jsonl](../parser-features/cases/probes.jsonl). The other parsers were not asked "
+        "for a change yet.",
         table(["Probe", "Wiki", "Asked for", *(parser["name"] for parser in parsers)], [
             [f"`{case['id'].removeprefix('probe/')}`", case["language"],
              asked[case["as"]] + (f" with {', '.join(f'`{one}`' for one in case['elements'])}"
@@ -416,6 +461,12 @@ SUITES = {"lua": "Lua 5.1", "scribunto": "Scribunto", "wikibase": "Wikibase",
           "parserfunctions": "ParserFunctions"}
 
 
+def not_asked(parsers):
+    """Who gives no expanded text, and so was not asked the official tests."""
+    return [parser["name"] for parser in parsers
+            if parser.get("by_page") and "suites" not in parser and parser["name"] != "Parsoid"]
+
+
 def order_of_columns(parsers):
     """How the parsers' order is made, with what each suite weighs in it."""
     asked = [parser for parser in parsers if "suites" in parser]
@@ -424,11 +475,15 @@ def order_of_columns(parsers):
         of.update({suite: share.of for suite, share in parser["suites"].items()
                    if isinstance(share, official.Share)})
     least, most = min(of, key=of.get), max(of, key=of.get)
-    return (f"**The order of the parsers**, here and in every table, goes by each one's "
-            f"plain mean of its percentages in these {len(of)} suites, the highest first. A suite that "
-            f"a parser cannot run counts 0. Every suite weighs "
+    pages = not_asked(parsers)
+    left = (f" Not asked, and so with 0: {', '.join(pages)}, which give no expanded text to "
+            "compare." if pages else "")
+    return (f"**The order of the parsers**, here and in every table but that of [parsers that read "
+            f"or change wikitext]({anchor(HEADINGS[TEXT])}), goes by each one's "
+            f"plain mean of its percentages in these {len(of)} suites, the highest first. A suite "
+            f"that a parser cannot run counts 0. Every suite weighs "
             f"the same, whatever its size: {SUITES[least]}'s {of[least]} tests weigh as much as "
-            f"{SUITES[most]}'s {of[most]}.")
+            f"{SUITES[most]}'s {of[most]}.{left}")
 
 
 # Files of Scribunto's tests whose names are not those of a library `mw.…`.
@@ -505,15 +560,15 @@ def official_section(suites, rows, parsers, reasons, not_run):
         return f"{SUITES[suite]}, `{name}`"
     return [
         "Lua's authors and MediaWiki's developers wrote these tests, for their own programs. We "
-        "took them as they are, each at one commit, and ask every parser the same pages: those that "
-        "MediaWiki 1.47 passes in our container, and no others.",
+        "took them as they are, each at one commit, and ask every parser the same pages: those "
+        "that MediaWiki 1.47 passes in our container, and no others.",
         official_table(suites, of_suites, parsers),
         order_of_columns(parsers),
         folded("Scribunto's tests by library", libraries_table(parsers)),
         "\n".join([
-            "- **mediawiki4s was built with these tests at hand**, and mended where it failed them. "
-            "Whether another parser's authors used them is not known. So its share says more of "
-            "that work than of pages that nobody has tried.",
+            "- **mediawiki4s was built with these tests at hand**, and mended where it failed "
+            "them. Whether another parser's authors used them is not known. So its share says more "
+            "of that work than of pages that nobody has tried.",
             "- A test counts when its whole answer is right. Lua's own tests are few and long: one "
             "mistake fails a whole file.",
             "- **runs no Lua**: such a parser was not asked further; its cell is \"no\". **not "
@@ -558,14 +613,14 @@ SAID = re.compile("yes|partly|no")
 
 
 def share_of(cell):
-    """How much of a row a parser does, from 0 to 1; None for what is not its aim. What is unknown
-    gives nothing, so that nobody gains by it."""
+    """How much of a row a parser does, from 0 to 1. What is unknown gives nothing, so that nobody
+    gains by it."""
     if cell.get("from") == RUN:
         return (cell["right"] + HALF * cell["in_part"]) / cell["of"]
     if "tests" in cell:
         return Fraction(cell["tests"]["passed"], cell["tests"]["of"])
-    if cell["state"] in (UNKNOWN, NOT_MEASURED, NOT_AIM):
-        return None if cell["state"] == NOT_AIM else Fraction(0)
+    if cell["state"] in (UNKNOWN, NOT_MEASURED):
+        return Fraction(0)
     return OF_SAID[SAID.search(cell["state"])[0]]
 
 
@@ -577,25 +632,41 @@ def in_short(cells, others_run=()):
     """The cells of a group's rows in one word, with the share that it goes by, and whether some row
     was `said` and not run, or is `unknown`. `others_run` tells of each cell whether any parser was
     run for its row: without a run of its own there a parser has not "all"."""
-    shares = [share for share in map(share_of, cells) if share is not None]
+    shares = list(map(share_of, cells))
     unknown = [cell for cell in cells if cell["state"] in (UNKNOWN, NOT_MEASURED)]
-    if not shares or len(unknown) == len(shares):
-        return {"word": UNKNOWN if unknown else NOT_AIM, "said": False, "unknown": False}
+    if len(unknown) == len(shares):
+        return {"word": UNKNOWN, "said": False, "unknown": False}
     mean = Fraction(sum(shares)) / len(shares)
     word = next((word for word, least in SHARES if mean >= least), FEW if mean else NONE)
-    if word == ALL and any(run and not is_run(cell) and cell["state"] != NOT_AIM
-                           for cell, run in zip(cells, others_run)):
+    if word == ALL and any(run and not is_run(cell) for cell, run in zip(cells, others_run)):
         word = MOST
     return {"word": word, "share": round(float(mean), 2),
             "said": any(cell.get("from") == SAYS for cell in cells), "unknown": bool(unknown)}
 
 
-def by_support(found, judges):
+# What a parser has to do, at least in part, to stand in a table: put templates in or write HTML, or
+# change wikitext.
+MAKES_A_PAGE = ("expanded text", "HTML")
+EDITING = "Editing"
+
+
+def kinds_of(found):
+    """For each parser the tables that it stands in, by what the rows of `made` have of it. Whether a
+    run shows it, or its documentation or source, is the same."""
+    asked = {PAGE: [one for one in found if one["row"] in MAKES_A_PAGE],
+             TEXT: [one for one in found if one["group"] == EDITING]}
+    return {name: {kind for kind, rows in asked.items()
+                   if any(share_of(one["cells"][name]) for one in rows)}
+            for name in found[0]["cells"]}
+
+
+def by_support(found, kinds, judges):
     """The rows of each group by how widely they are supported, the most widely first: by the mean
-    share over the parsers but the `judges`. Rows with the same keep their order."""
+    share over the parsers but the `judges`, that stand in a table with the row by `kinds`. Rows with
+    the same keep their order."""
     def support(one):
-        shares = [share for name, cell in one["cells"].items() if name not in judges
-                  for share in [share_of(cell)] if share is not None]
+        shares = [share_of(cell) for name, cell in one["cells"].items()
+                  if name not in judges and not kinds[name].isdisjoint(one["tables"])]
         return Fraction(sum(shares)) / len(shares) if shares else Fraction(0)
     return [one for mine in by_group(found).values() for one in sorted(
         mine, key=lambda one: (one["row"] == WIKTIONARY, -support(one)))]
@@ -611,14 +682,13 @@ COLOURS = {
     FEW: ("#ee8a2f", DARK, "#ee8a2f"),
     NONE: ("#d73027", WHITE, "#d73027"),
     UNKNOWN: ("#c4cad1", DARK, "#c4cad1"),
-    NOT_AIM: ("#ffffff", "#57606a", "#8c959f"),
 }
 # Beside the page, whose links to them are relative.
 FOLDER = "parser-features"
 
 
 def address(word):
-    return f"{FOLDER}/{word.replace(' ', '-')}.svg"
+    return f"{FOLDER}/{word}.svg"
 
 
 def pictures():
@@ -627,9 +697,8 @@ def pictures():
         '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20" viewBox="0 0 60 20" '
         f'role="img">\n<title>{word}</title>\n'
         f'<rect x="0.5" y="0.5" width="59" height="19" rx="4" fill="{ground}" stroke="{edge}"/>\n'
-        f'<text x="30" y="14" text-anchor="middle" font-family="sans-serif" font-size="11"'
-        + (' textLength="52" lengthAdjust="spacingAndGlyphs"' if word == NOT_AIM else "")
-        + f' fill="{letters}">{word}</text>\n</svg>\n')
+        f'<text x="30" y="14" text-anchor="middle" font-family="sans-serif" font-size="11" '
+        f'fill="{letters}">{word}</text>\n</svg>\n')
         for word, (ground, letters, edge) in COLOURS.items()}
 
 
@@ -661,13 +730,64 @@ def glance(found, parsers):
             for group, mine in by_group(found).items()]
 
 
+# One of the first tables: its `kind`, the `groups` of `glance` with a cell for each parser of the
+# kind, the names of the `parsers` that have a column, and of those that stand `below` it.
+Table = collections.namedtuple("Table", "kind groups parsers below")
+# The group that says nothing of how well a parser reads or changes wikitext.
+SOURCES = "Where the data comes from"
+# With more parsers those that have next to nothing stand below the table.
+WIDEST = 9
+
+
+def is_low(cells):
+    """Whether a parser has nothing but "no" and "few" in a table, or what tells as little. The word
+    decides, since the share beside it is a rounded one."""
+    return all(cell["word"] in (FEW, NONE, UNKNOWN) for cell in cells)
+
+
+def support_of(cells):
+    """How much of the groups of a table a parser has: the mean of their shares. What is unknown
+    gives nothing."""
+    return math.fsum(cell.get("share", 0) for cell in cells) / len(cells) if cells else 0
+
+
+def mean_of_tests(parser):
+    """The mean of a parser's shares of the official tests. A suite without a share gives nothing,
+    so that nobody gains by it, and so do all when it was not asked."""
+    shares = [Fraction(share.passed, share.of) if isinstance(share, official.Share) else Fraction(0)
+              for share in parser.get("suites", {}).values()]
+    return sum(shares, Fraction(0)) / len(shares) if shares else Fraction(0)
+
+
+def tables(found, parsers, kinds, judges=()):
+    """The first tables: for each kind of parsers its groups, and who has a column by `kinds`. MediaWiki's own
+    (`judges`) stand first. The others that make a page stand by their official tests, and those
+    with the same by their shares in the table; no such tests are of reading and changing, so there
+    the shares alone decide, but for where the data comes from."""
+    made = []
+    for kind in (PAGE, TEXT):
+        some = [parser for parser in parsers if kind in kinds[parser["name"]]]
+        groups = [{"kind": kind, **one} for one in glance(
+            [one for one in found if kind in one["tables"]], some)]
+        cells = {one["name"]: [group["cells"][one["name"]] for group in groups] for one in some}
+        ordering = {one["name"]: [group["cells"][one["name"]] for group in groups
+                                  if kind == PAGE or group["group"] != SOURCES] for one in some}
+        tests = {one["name"]: mean_of_tests(one) if kind == PAGE else 0 for one in some}
+        names = sorted(cells, key=lambda name: (name not in judges, *(
+            () if name in judges else (-tests[name], -support_of(ordering[name]), name.lower()))))
+        low = [name for name in names if len(names) > WIDEST and is_low(cells[name])]
+        made.append(Table(kind, groups, [name for name in names if name not in low],
+                          sorted(low, key=str.lower)))
+    return made
+
+
 def picture(cell):
     marks = ("\\*" if cell["said"] else "") + ("?" if cell["unknown"] else "")
     return f"![{cell['word']}]({address(cell['word'])})" + (f"&nbsp;{marks}" if marks else "")
 
 
-# GitHub makes a picture as narrow as the column's words let it, so each column has words of at least
-# so many letters.
+# GitHub makes a picture as narrow as the column's words let it, so each column has words of at
+# least so many letters.
 LETTERS = 9
 
 
@@ -683,11 +803,59 @@ def head(name):
     return room + broken(name) + room
 
 
-def groups_table(groups):
-    """The first table: a line for each group of `glance`, whose name leads to its rows."""
-    return table(["", *map(head, groups[0]["cells"])], [
-        [f"[{one['group']}](#{group_anchor(one['group'])})", *map(picture, one["cells"].values())]
-        for one in groups])
+def groups_table(one):
+    """A line for each group of a table of `tables`, whose name leads to its rows."""
+    return table(["", *map(head, one.parsers)], [
+        [f"[{group['group']}](#{group_anchor(group['group'])})",
+         *(picture(group["cells"][name]) for name in one.parsers)] for group in one.groups])
+
+
+HEADINGS = {PAGE: "Parsers that make a page", TEXT: "Parsers that read or change wikitext"}
+INTRODUCTIONS = {
+    PAGE: "They put templates in, or write HTML, at least in part, by the rows of Output. Behind MediaWiki's two they stand by the "
+          "mean of their shares of [four suites of official tests](#the-official-tests), which "
+          "mediawiki4s was built with, and those with the same mean by their shares in this table.",
+    TEXT: "They change wikitext, at least in part, by the rows of Editing. No official tests are "
+          "of that, so "
+          "behind Parsoid they stand by the mean of their shares in this table, without the group "
+          "of where the data comes from, which says nothing of reading. Much of these is by their "
+          "documentation, and what was run is by cases of mediawiki4s's authors. For Editing only "
+          "mediawiki4s was run, so \"most\" is the highest that the others can have there."}
+
+
+def introduction(one, parsers):
+    """What stands above a table of `tables`, with who could not be asked what makes its order."""
+    left = [name for name in not_asked(parsers) if name in one.parsers] if one.kind == PAGE else []
+    if not left:
+        return INTRODUCTIONS[one.kind]
+    were = "was not asked these tests, since it gives" if len(left) == 1 else \
+        "were not asked these tests, since they give"
+    stands = "it stands" if len(left) == 1 else "they stand"
+    return (f"{INTRODUCTIONS[one.kind]} {' and '.join(left)} {were} no expanded text, and so "
+            f"{stands} last, whatever the table shows.")
+
+
+def first_tables(made, parsers):
+    """The first tables in Markdown, with who stands below."""
+    by_name = {parser["name"]: parser for parser in parsers}
+
+    def told(name):
+        one = by_name[name]
+        return f"- **[{name}]({one['url']})**: {one['purpose']}."
+    placed = {name for one in made for name in [*one.parsers, *one.below]}
+    nowhere = [name for name in by_name if name not in placed]
+    return [*(part for one in made for part in (
+        f"### {HEADINGS[one.kind]}", introduction(one, parsers), groups_table(one),
+        *(["Every group is \"few\" or less for these, so they have no column. The counts of their "
+           "cases stand [below](#cases-right-by-area), what became of their probes "
+           "[there](#the-probes), all else in [parser-features.json](parser-features.json):\n\n"
+           + "\n".join(map(told, one.below))]
+          if one.below else []))),
+        *(["In neither table, since no row that decides it is \"yes\" or \"partly\" for these. "
+           "What became of their probes stands [below](#the-probes), all "
+           "else in [parser-features.json](parser-features.json):\n\n"
+           + "\n".join(map(told, sorted(nowhere, key=str.lower)))]
+          if nowhere else [])]
 
 
 def tests_of(suite):
@@ -716,12 +884,16 @@ def holds(one):
     return f"- **{one['row']}**: {text}" if text else None
 
 
-def section(found, parsers, places):
-    """The groups, each a line that opens to a table of its rows. The place that its name leads to
-    is outside of what is closed, since a browser may not go to what it does not show."""
-    columns = [parser["name"] for parser in parsers]
+def section(found, made, places):
+    """The groups, each a line that opens to a table of its rows, for the parsers that have a column
+    in a table of `made` with the group. The place that its name leads to is outside of what is
+    closed, since a browser may not go to what it does not show."""
     parts = []
     for group, mine in by_group(found).items():
+        columns = list(dict.fromkeys(
+            name for one in made if group in {some["group"] for some in one.groups}
+            for name in one.parsers))
+
         def shown(one, name):
             if one["row"] == WIKTIONARY:
                 return NOT_YET

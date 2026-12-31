@@ -11,7 +11,7 @@ Each part is used alone or with the others, and all share the same types for ids
 
 ## Install
 
-Thirty-one artifacts, all under the organization `ua.org.wikimedia` and all at one version, in six groups:
+Thirty-two artifacts, all under the organization `ua.org.wikimedia` and all at one version, in six groups:
 
 ### The API client
 
@@ -62,6 +62,7 @@ One of them beside `core`, for streams in the type of the library that your prog
 | Artifact | What it is |
 |---|---|
 | [`mediawiki4s-wikitext`](wikitext/core) | the templates and links of a wikitext, read as MediaWiki reads them, and changes of a template's parameters |
+| [`mediawiki4s-wikitext-java`](wikitext/java) | the same parser for programs in Java and Kotlin, which see no type of Scala |
 | [`mediawiki4s-wikitext-expand`](wikitext/expand) | a page's templates filled in as MediaWiki does it, without asking the wiki, from pages that you give |
 | [`mediawiki4s-wikitext-lua`](wikitext/lua) | the Lua modules of a page run as MediaWiki does it with Scribunto, without a wiki: Lua 5.1 and the libraries of `mw` but Wikidata's |
 | [`mediawiki4s-wikitext-language-names`](wikitext/language-names) | what languages are called in each language, as on Wikimedia's wikis, for `{{#language:…}}` and Lua modules |
@@ -92,6 +93,16 @@ libraryDependencies ++= Seq(
   "ua.org.wikimedia" %% "mediawiki4s-core" % mediawiki4sVersion,
   "ua.org.wikimedia" %% "mediawiki4s-ext-wikibase" % mediawiki4sVersion
 )
+```
+
+A program in Java or Kotlin takes the one artifact that is made for it, whose name has no Scala version ([its README](wikitext/java/README.md)):
+
+```xml
+<dependency>
+  <groupId>ua.org.wikimedia</groupId>
+  <artifactId>mediawiki4s-wikitext-java</artifactId>
+  <version>{version}</version>
+</dependency>
 ```
 
 It needs Scala 3.9 or a newer minor and Java 21 or newer. A project on an older Scala 3 minor cannot read the library's compiled signatures, and its compiler stops with a message such as:

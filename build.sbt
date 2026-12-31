@@ -30,6 +30,8 @@ val FastCsvVersion = "4.4.1"
 val JenaVersion = "6.4.0"
 // Only the core of Jetty, without servlets: the server of the wikitext API and of the bots' pages.
 val JettyVersion = "12.1.16"
+// The annotations that tell Kotlin what is never null: javac alone needs them.
+val JSpecifyVersion = "1.0.0"
 val MariadbVersion = "3.5.3"
 // The slf4j API that jena-arq brings; the replicas' tests take its silent logger.
 val Slf4jVersion = "2.0.18"
@@ -72,6 +74,23 @@ lazy val wikitextCore = project
     libraryDependencies ++= Seq(
       "com.lihaoyi" %% "ujson" % "4.4.1" % Test,
       "org.apache.commons" % "commons-compress" % CommonsCompressVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// The parser for programs in Java and Kotlin: Java's own types over `wikitextCore`, in Java. Its specs
+// compare the two, and read what wikis say of themselves with core.
+lazy val wikitextJava = project
+  .in(file("wikitext/java"))
+  .dependsOn(wikitextCore % "compile->compile;test->test", core % Test)
+  .settings(
+    compatSettings,
+    styleChecks,
+    javaArtifact,
+    name := "mediawiki4s-wikitext-java",
+    description := "The parser of wikitext of mediawiki4s for programs in Java and Kotlin",
+    libraryDependencies ++= Seq(
+      "org.jspecify" % "jspecify" % JSpecifyVersion % CompileOnly,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )
@@ -248,6 +267,7 @@ lazy val wikitext = project
   .in(file("wikitext"))
   .aggregate(
     wikitextCore,
+    wikitextJava,
     wikitextExpand,
     wikitextLanguageNames,
     wikitextLua,
@@ -322,6 +342,28 @@ lazy val compatSettings = Seq(
   tastyMiMaConfig ~= (_.withMoreArtifactPrivatePackages(
     java.util.Arrays.asList("ua.org.wikimedia.mediawiki4s")
   ))
+)
+
+// Libraries that a project is compiled with and that its POM does not name.
+lazy val CompileOnly = config("compile-only").hide
+
+// An artifact written in Java, after `compatSettings`: its name has no Scala version, MiMa asks for it
+// so, and it has no TASTy. javac and javadoc take no warning.
+lazy val javaArtifact = Seq(
+  crossPaths := false,
+  ivyConfigurations += CompileOnly,
+  Compile / unmanagedClasspath ++=
+    update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
+  // A spec that reads the annotations sees none without their classes.
+  Test / unmanagedClasspath ++=
+    update.value.select(configurationFilter(CompileOnly.name)).map(Attributed.blank),
+  Compile / javacOptions := Seq("--release", "21", "-Xlint:all", "-Werror"),
+  Compile / doc / javacOptions := Seq("--release", "21", "-Xdoclint:all", "-Werror", "-quiet"),
+  mimaPreviousArtifacts := {
+    val (org, module) = (organization.value, moduleName.value)
+    CompatBaseline.map(version => org % module % version).toSet
+  },
+  tastyMiMaPreviousArtifacts := Set.empty
 )
 
 // Unpublished projects have no baseline: both gates pass on them without analysing.
@@ -563,7 +605,8 @@ lazy val apidocsGen = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// Unpublished: the snippets of the READMEs and the migration guide, compiled and never run.
+// Unpublished: the snippets of the READMEs and the migration guide, compiled and never run, those of
+// Java too.
 lazy val examples = project
   .in(file("examples"))
   .dependsOn(
@@ -574,6 +617,7 @@ lazy val examples = project
     pageviews,
     cache,
     wikitextCore,
+    wikitextJava,
     wikitextExpand,
     wikitextLanguageNames,
     wikitextLua,

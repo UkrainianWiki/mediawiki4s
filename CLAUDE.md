@@ -50,7 +50,7 @@ sbt scalafmtCheckAll scalafmtSbtCheck  # Check formatting (must pass; CI's build
 ```
 
 ```bash
-sbt compatCheck   # MiMa and TASTy-MiMa of the thirty-one published artifacts against CompatBaseline (empty until the first release; -Dmediawiki4s.compat.baseline={version} probes one); CI's compat job runs it
+sbt compatCheck   # MiMa and TASTy-MiMa of the thirty-two published artifacts against CompatBaseline (empty until the first release; -Dmediawiki4s.compat.baseline={version} probes one); CI's compat job runs it
 ```
 The policy (scheme, what "typed" promises, what a snapshot refresh may change) is in [docs/compatibility.md](docs/compatibility.md).
 
@@ -95,6 +95,7 @@ A new sentence goes in the lowest folder that holds all it is about: how to use 
 | `dumps/pageviews` | page views, from the dumps and from the API | [CLAUDE.md](dumps/pageviews/CLAUDE.md) |
 | `wikitext` | wikitext read and rendered without a wiki | [CLAUDE.md](wikitext/CLAUDE.md) |
 | `wikitext/core` | the parser and its edits | [CLAUDE.md](wikitext/core/CLAUDE.md) |
+| `wikitext/java` | the parser for Java and Kotlin | [CLAUDE.md](wikitext/java/CLAUDE.md) |
 | `wikitext/expand` | templates and parser functions | [CLAUDE.md](wikitext/expand/CLAUDE.md) |
 | `wikitext/lua` | Lua modules | [CLAUDE.md](wikitext/lua/CLAUDE.md) |
 | `wikitext/language-names` | what languages are called in each language | [CLAUDE.md](wikitext/language-names/CLAUDE.md) |
