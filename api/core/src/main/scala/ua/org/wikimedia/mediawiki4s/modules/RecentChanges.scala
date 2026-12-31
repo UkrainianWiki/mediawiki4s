@@ -6,15 +6,8 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RecentChangeId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.query.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, keyed, optional, optionalId, required}
-import ua.org.wikimedia.mediawiki4s.query.{
-  FieldReader,
-  Fields,
-  Gate,
-  GeneratorModule,
-  ListModule,
-  RowOf
-}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
