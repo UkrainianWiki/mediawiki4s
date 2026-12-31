@@ -57,7 +57,10 @@ private[lua] final class TitleFunctions(
         titleOf("getPageLangCode", call).fold[Value](Nil)(title => text(page.languageOf(title)))
       )
     ),
-    "getAttributeValue" -> (_ => Array(Nil))
+    "getAttributeValue" -> (call =>
+      val field = read(exchange.string("getAttributeValue", call, Second))
+      Array(titleOf("getAttributeValue", call).fold[Value](Nil)(fieldOfExtension(_, field)))
+    )
   )
 
   def options: LuaTable =
@@ -167,6 +170,19 @@ private[lua] final class TitleFunctions(
     case "contentModel" =>
       ask(title)
       LuaString.of(modelOf(title))
+    case _ => Nil
+
+  /** The field `name` that an extension gives a title, `nil` where none does. Each question counts,
+    * apart from those of [[ask]].
+    */
+  private def fieldOfExtension(title: Title, name: String): Value = name match
+    case "isDisambiguationPage" if !page.site.hasDisambiguation => Nil
+    case "isDisambiguationPage" if !isOfPages(title)            => Bool.False
+    case "isDisambiguationPage"                                 =>
+      countExpensive()
+      Bool(page.isDisambiguation(title))
+    case "pageImage" | "pageAssessments" =>
+      throw Unsupported(Kind.NoLuaFunction(s"mw.title.$name"))
     case _ => Nil
 
   /** Counts the first question about `title`, unless it is the page itself. */

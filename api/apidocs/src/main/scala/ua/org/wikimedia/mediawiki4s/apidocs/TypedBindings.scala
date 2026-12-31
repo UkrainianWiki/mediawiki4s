@@ -282,6 +282,7 @@ private[apidocs] object TypedBindings:
         Selection.of("default", Info.default),
         Selection.of("url", Info.url),
         Selection.of("protection", Info.protection),
+        Selection.of("linkclasses", Info.linkclasses),
         Selection.of("talkid", Info.talkid),
         Selection.of("displaytitle", Info.displaytitle)
       ),

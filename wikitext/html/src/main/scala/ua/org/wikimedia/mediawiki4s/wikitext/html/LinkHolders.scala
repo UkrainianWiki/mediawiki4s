@@ -123,7 +123,8 @@ final private[html] class LinkHolders(
       def written(link: Held): String =
         link.title.interwiki match
           case Some(prefix) => html.toWiki(prefix, link.title, link.inside)
-          case None         => html.toPage(link.title, link.inside, known.look(link))
+          case None         =>
+            html.toPage(link.title, link.inside, known.look(link), known.isDisambiguation(link))
       val whole = replaced(putBack(replaced(text)(written))): link =>
         if link.isApart then written(link) else ""
       (openings(whole)(link => openingOf(written(link))), problems.toVector)
@@ -169,8 +170,21 @@ final private[html] class LinkHolders(
   final private class Known(
       linked: Map[PageTitle, LinkedPage],
       files: Map[FileName, Boolean],
-      messages: Map[String, MessageAnswer]
+      messages: Map[String, MessageAnswer],
+      mayBeDisambiguations: Set[PageTitle],
+      disambiguations: Map[PageTitle, Boolean]
   ):
+
+    /** That nobody knows it is told once: it may be so of all links of a page. */
+    def isDisambiguation(link: Held): Boolean =
+      val name = titles.pageTitle(link.title)
+      mayBeDisambiguations(name) && disambiguations.getOrElse(
+        name, {
+          if !problems.exists(_.kind == Kind.DisambiguationNotKnown) then
+            problems += Met(Kind.DisambiguationNotKnown, link.number)
+          false
+        }
+      )
 
     /** A page that nobody knows about is never shown as a missing one. */
     def look(link: Held): Look =
@@ -215,6 +229,8 @@ final private[html] class LinkHolders(
       problems += Met(problem, link.number)
       Look.Plain
 
+  private def isThere(page: LinkedPage): Boolean = page != LinkedPage.Missing
+
   private lazy val known: Known = Known.ask()
 
   private object Known:
@@ -238,10 +254,25 @@ final private[html] class LinkHolders(
         .filterNot(site.messages.contains)
         .toVector
         .distinct
+      val filesThere = if files.isEmpty then Map.empty else source.filesExist(files)
+      // MediaWiki asks nothing about a file or a message that it has (`Title::isAlwaysKnown`).
+      val hasClasses = held.iterator
+        .map(_.title)
+        .filter(title => site.hasDisambiguation && isHere(title))
+        .filterNot: title =>
+          title.ns == Namespace.File && filesThere.getOrElse(FileName(title.text.value), false) ||
+            title.ns == Namespace.MediaWiki &&
+            site.messages.contains(Messages.keyOf(title.text.value))
+        .map(titles.pageTitle)
+        .filter(shown.get(_).exists(isThere))
+        .toVector
+        .distinct
       Known(
         shown,
-        if files.isEmpty then Map.empty else source.filesExist(files),
-        if keys.isEmpty then Map.empty else source.messages(keys)
+        filesThere,
+        if keys.isEmpty then Map.empty else source.messages(keys),
+        hasClasses.toSet,
+        if hasClasses.isEmpty then Map.empty else source.disambiguations(hasClasses)
       )
 
 private[html] object LinkHolders:

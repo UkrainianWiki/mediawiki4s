@@ -70,6 +70,7 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
           ReferenceRules,
           StyleRules,
           Option[MapRules],
+          Set[PageTitle],
           Formula.Mode
       ),
       HtmlRenderer
@@ -101,7 +102,17 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
       formulas: Formula.Mode = Formula.Mode.MathJax
   ): Rendered =
     val renderer = renderers.getOrElseUpdate(
-      (page.pages, page.files, page.messages, hasMagicLinks, references, styles, maps, formulas), {
+      (
+        page.pages,
+        page.files,
+        page.messages,
+        hasMagicLinks,
+        references,
+        styles,
+        maps,
+        page.disambiguations,
+        formulas
+      ), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
@@ -248,6 +259,9 @@ object HtmlCases:
 
   /** Pages of poems with formulas. */
   lazy val poemsWithFormulas: HtmlCases = savedIn("html/poems-math.jsonl")
+
+  /** Pages with links to pages of disambiguation. */
+  lazy val disambiguation: HtmlCases = savedIn("html/disambiguation.jsonl")
 
   /** Pages whose text is known too. */
   lazy val extracts: HtmlCases = savedIn("html/extracts.jsonl")

@@ -46,6 +46,7 @@ private[expand] final class Templates(
   private val sizes = mutable.Map.empty[PageTitle, Long]
   private val made = mutable.Map.empty[PageTitle, Option[LastRevision]]
   private val guarded = mutable.Map.empty[PageTitle, Vector[OwnProtection]]
+  private val disambiguations = mutable.Map.empty[PageTitle, Boolean]
   private val ids = mutable.Map.empty[PageTitle, PageId]
   private val models = mutable.Map.empty[PageTitle, String]
   private val told = mutable.LinkedHashMap.empty[FileName, FileAnswer]
@@ -85,6 +86,7 @@ private[expand] final class Templates(
       sizes.keySet.toSet ++ made.keySet,
       guarded.keySet.toSet,
       counted.isDefined,
+      disambiguations.keySet.toSet,
       clockOffset
     )
 
@@ -235,6 +237,14 @@ private[expand] final class Templates(
     guarded.getOrElseUpdate(
       name,
       source.protections(Vector(name)).getOrElse(name, notKnownTo(name))
+    )
+
+  /** Whether `title` is a page of disambiguation, or leads to one. */
+  def isDisambiguation(title: Title): Boolean =
+    val name = titles.pageTitle(title)
+    disambiguations.getOrElseUpdate(
+      name,
+      source.disambiguations(Vector(name)).getOrElse(name, notKnownTo(name))
     )
 
   /** What the wiki counts; asked for once. */

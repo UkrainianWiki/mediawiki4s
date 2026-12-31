@@ -67,6 +67,7 @@ T=wikitext/expand/src/test/resources/expansions/coordinates.jsonl; scripts/wikit
 T=wikitext/expand/src/test/resources/expansions/silent.jsonl; scripts/wikitext-truth.sh expand $T $T           # functions that write nothing, each case with "silent":true
 T=wikitext/expand/src/test/resources/expansions/messages.jsonl; scripts/wikitext-truth.sh expand $T $T         # messages that pages name, the wiki's in "messages" of each case; for modules wikitext/lua/src/test/resources/modules/messages.jsonl, and json.jsonl there for pages of data, their content models in "models"
 T=wikitext/expand/src/test/resources/expansions/sizes.jsonl; scripts/wikitext-truth.sh expand $T $T            # {{PAGESIZE:}} and {{REVISIONSIZE}}; sizes-en.jsonl with en at the end
+T=wikitext/lua/src/test/resources/modules/disambiguation.jsonl; scripts/wikitext-truth.sh expand $T $T   # pages of disambiguation, a case's in "disambiguations", each case with "silent":true; for links wikitext/html/src/test/resources/html/disambiguation.jsonl, with html
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
