@@ -1,0 +1,82 @@
+package ua.org.wikimedia.mediawiki4s.wikitext.html.tags
+
+import scala.collection.mutable
+
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Tag, TagPage}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.TagText
+
+/** What an extension may ask of a page while it is expanded. Afterwards all but the cells refuses:
+  * limits and problems would no longer be counted at the right call.
+  *
+  * @param take
+  *   keeps what a tag has made, in the order in which it was made
+  */
+final private[html] class PageOfTags(page: TagPage, take: Made => Unit):
+  import PageOfTags.*
+
+  // One thread expands one page.
+  // scalafix:off DisableSyntax.var
+  private var isExpanded = false
+  // scalafix:on DisableSyntax.var
+
+  private val cells = mutable.ArrayBuffer.empty[Cell[?]]
+
+  private def open: TagPage =
+    if isExpanded then throw IllegalStateException("the page is expanded already") else page
+
+  /** A cell with `first` in it. Only [[TagExtension.onPage]] may make one: a later one would have
+    * nothing to go back to.
+    */
+  def cell[A](first: A): Cell[A] =
+    val made = Cell(first)
+    cells += made
+    made
+
+  /** `text` of `tag`, expanded as if it stood in no template. */
+  def text(tag: Tag, text: String): Passage =
+    val whole = TagText.of(tag, text)
+    keep(open.expanded(whole.text, whole.tagAt))
+
+  /** A text of the page that a tag has expanded itself, by its place. */
+  def keep(expanded: TagPage.Expanded): Passage =
+    val one = Passage(expanded, isShown = true, isOfPage = true)
+    take(one)
+    one
+
+  /** What stands for `made` in the page. */
+  def keep(made: OwnMade): Part =
+    take(made)
+    Part.Of(made)
+
+  /** As [[TagPage.holdBeside]]. */
+  def holdBeside(length: Long): Unit = open.holdBeside(length)
+
+  /** As [[TagPage.item]]. */
+  def item(html: String): String = open.item(html)
+
+  /** As [[TagPage.source]]: `tag` as a page writes it. */
+  def source(tag: Tag): String = open.source(tag)
+
+  /** Gives what sets the cells back to what they have now. */
+  def undo(): () => Unit =
+    val back = cells.toVector.map(_.undo())
+    () => back.foreach(_())
+
+  /** The page is expanded to its end. */
+  def ended(): Unit = isExpanded = true
+
+private[html] object PageOfTags:
+
+  /** Something that an extension remembers of a page. */
+  final class Cell[A] private[PageOfTags] (first: A):
+
+    private var now = first // scalafix:ok DisableSyntax.var
+
+    def value: A = now
+
+    def set(value: A): Unit = now = value
+
+    private[PageOfTags] def undo(): () => Unit =
+      val before = now
+      () => now = before

@@ -5,6 +5,9 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.SpanSugar.*
 
+import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Limits, PageSource, Problem}
+
 class PoemSpec extends AnyFlatSpec with Matchers with TimeLimits:
 
   "The lines of a poem" should "end at a newline alone" in {
@@ -32,4 +35,18 @@ class PoemSpec extends AnyFlatSpec with Matchers with TimeLimits:
   it should "be read in linear time" in {
     for one <- Vector("\n", ":", " ", ":a\n", "----\n") do
       failAfter(5.seconds)(Poem.lines(one * 100_000, "|").length should be > 0)
+  }
+
+  "A poem" should "be held once in the room of its page" in {
+    val wiki = HtmlCases.saved.wiki
+    val rules = PageRules(wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default)
+    val limits = Limits.Default.copy(includeBytes = 50)
+    def problems(letters: Int): Vector[Problem.Kind] =
+      val text = s"<poem>${"a" * letters}</poem>"
+      HtmlRenderer(wiki.site, rules, PageSource.of(Map.empty), limits)
+        .render(PageTitle("Приклад"), text, wiki.at)
+        .problems
+        .map(_.kind)
+    problems(letters = 1_000) shouldBe empty
+    problems(letters = 1_001) shouldBe Vector(Problem.Kind.OverLimit("includeBytes"))
   }
