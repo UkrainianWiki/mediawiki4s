@@ -6,8 +6,8 @@ import java.nio.file.{Files, Path}
 
 import scala.util.Using
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Replacement
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Replacement
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpFolder, FolderFiles, SiteLayout}
 
