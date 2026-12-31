@@ -209,7 +209,9 @@ def row(name="a dump", names=(), probes="", group="Lua", note="", tables=("page"
 
 
 def parser(name="Other", names=None, probes=None, says=(), remarks=(), kinds=("page",)):
-    return {"name": name, "kinds": set(kinds), "url": "https://example.org/a", "purpose": f"what {name} is for", "names": names or {}, "probes": probes or {}, "says": list(says),
+    return {"name": name, "kinds": set(kinds), "url": "https://example.org/a",
+            "purpose": f"what {name} is for", "language": f"{name}-tongue",
+            "names": names or {}, "probes": probes or {}, "says": list(says),
             "remarks": list(remarks)}
 
 
@@ -543,8 +545,9 @@ class Glance(unittest.TestCase):
                            for name in ("P", "Other", "Third"))
         first, _ = overview.tables(overview.made(rows, parsers, {A, B}), parsers,
                                    kinds_in(parsers))
-        self.assertEqual(overview.groups_table(first), "\n".join([
+        self.assertEqual(overview.groups_table(first, parsers), "\n".join([
             f"|  | {heads} |", "| --- | --- | --- | --- |",
+            "| Written in | P-tongue | Other-tongue | Third-tongue |",
             f"| [Lua](#group-lua) | {picture('most')} | {picture('some')}&nbsp;? | "
             f"{picture('few')}&nbsp;\\*? |",
             f"| [F](#group-f) | {picture('all')} | {picture('all')} | {picture('unknown')} |",
@@ -639,6 +642,7 @@ class Tables(unittest.TestCase):
                       "stands last", page)
         self.assertNotIn("H was", text)
         self.assertIn("H and I were not asked", above("H", "I")[0])
+        self.assertIn("H, I and J were not asked", above("H", "I", "J")[0])
         self.assertNotIn("asked these tests", above()[0])
 
     def test_where_the_data_comes_from_makes_no_order_of_readers(self):
@@ -654,24 +658,47 @@ class Tables(unittest.TestCase):
     def test_who_stands_below_is_told_with_what_it_is_for(self):
         many = [parser(f"P{at}", {A: "yes"}) for at in range(9)]
         made = self.tables(*many, parser("Q"))
-        text = "\n".join(overview.first_tables(made, [*many, parser("Q")]))
+        text = "\n".join(overview.first_tables(made, [*many, parser("Q")], []))
         self.assertIn(f"- **[Q]({URL})**: what Q is for.", text)
         self.assertLess(text.index("### Parsers that make a page"), text.index("**[Q]"))
         self.assertLess(text.index("**[Q]"), text.index("### Parsers that read or change wikitext"))
 
     def test_who_stands_in_no_table_is_told_too(self):
-        some = [parser("P", {A: "yes"}), parser("Q", kinds=())]
-        text = "\n".join(overview.first_tables(self.tables(*some), some))
+        some = [parser("P", {A: "yes"}), parser("Q", {A: "partly", B: "yes", C: "no"}, kinds=())]
+        found = overview.made(self.ROWS, some, {A, B, C})
+        text = "\n".join(overview.first_tables(self.tables(*some), some, found))
         self.assertIn(f"In neither table", text)
         self.assertLess(text.index("In neither table"), text.index(f"- **[Q]({URL})**: what Q is for."))
+        # The tables would have shown what it can do, so the line tells it.
+        self.assertIn("what Q is for. It has: a call; in part: HTML (0 of 1).", text)
         some = [parser("P", {A: "yes"})]
-        self.assertNotIn("In neither", "\n".join(overview.first_tables(self.tables(*some), some)))
+        self.assertNotIn("In neither",
+                         "\n".join(overview.first_tables(self.tables(*some), some, [])))
+
+    def test_who_has_nothing_and_stands_in_no_table(self):
+        some = [parser("P", {A: "yes"}), parser("Q", {A: "no"}, kinds=())]
+        found = overview.made(self.ROWS, some, {A, B, C})
+        text = "\n".join(overview.first_tables(self.tables(*some), some, found))
+        self.assertTrue(text.endswith("what Q is for."), text)
+
+    def test_who_was_not_run_is_told_with_the_reason(self):
+        lines = [["Pan", "https://a.org", "3.1, 2026-12-17", "text", "nobody asked", "2026-12-31"],
+                 ["Old", "https://b.org", "0.1, 2013-11-22", "a tree", "no release", "2026-12-31"]]
+        short, section = overview.not_run(lines)
+        self.assertEqual(short, "Looked at and not run: Pan, Old "
+                                "([why](#parsers-that-were-not-run)).")
+        self.assertIn("| [Pan](https://a.org) | 3.1, 2026-12-17 | text | nobody asked | "
+                      "2026-12-31 |", section[-1])
+        with self.assertRaisesRegex(Refused, "Old"):
+            overview.not_run([lines[0], [*lines[1][:4], "", "2026-12-31"]])
 
     def test_what_a_parser_is_needs_a_sentence(self):
         overview.check_purpose(parser("P"))
         for purpose in ("", None):
             with self.assertRaisesRegex(Refused, "purpose"):
                 overview.check_purpose({**parser("P"), "purpose": purpose})
+        with self.assertRaisesRegex(Refused, "language"):
+            overview.check_purpose({**parser("P"), "language": ""})
 
 
 class Kinds(unittest.TestCase):

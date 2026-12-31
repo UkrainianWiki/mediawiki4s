@@ -7,28 +7,34 @@ use std::io::{stdin, stdout, BufRead, Write};
 use wikrs::ast::Node;
 
 const VERSION: &str = "0.4.0";
-/// All but links: headings and tables are in its tree without their places in the text, and the
-/// others are not.
+/// All but links and headings: its tree does not have the others.
 const LACKS: &[&str] = &[
-    "template", "parameter", "tag", "comment", "heading", "includeonly", "noinclude",
-    "onlyinclude", "file", "category", "language",
+    "template", "parameter", "tag", "comment", "includeonly", "noinclude", "onlyinclude", "file",
+    "category", "language",
 ];
 
-/// The targets of the links to pages. One to an address on the web is the same node.
-fn links_of(nodes: &[Node]) -> Vec<Value> {
+/// The links to pages and the headings, of which it tells no places. A link to an address on the
+/// web is the same node, and the title of a heading is there as nodes only, so its words are given.
+fn elements_of(nodes: &[Node]) -> Vec<Value> {
     nodes.iter()
         .flat_map(|node| match node {
             Node::Link { target, label } => {
                 let own = (!target.contains("://"))
                     .then(|| json!({"kind": "link", "target": target}));
-                own.into_iter().chain(links_of(label)).collect()
+                own.into_iter().chain(elements_of(label)).collect()
             }
-            Node::Bold(inner) | Node::Italic(inner) | Node::Paragraph(inner)
-            | Node::Heading { content: inner, .. } => links_of(inner),
+            Node::Heading { level, content } => {
+                let title = wikrs::render::plain(content);
+                let own = json!({"kind": "heading", "level": level, "title": title.trim()});
+                std::iter::once(own).chain(elements_of(content)).collect()
+            }
+            Node::Bold(inner) | Node::Italic(inner) | Node::Paragraph(inner) => elements_of(inner),
             Node::List { items: some, .. } | Node::Preformatted(some) => {
-                some.iter().flat_map(|one| links_of(one)).collect()
+                some.iter().flat_map(|one| elements_of(one)).collect()
             }
-            Node::Table { rows } => rows.iter().flatten().flat_map(|one| links_of(one)).collect(),
+            Node::Table { rows } => {
+                rows.iter().flatten().flat_map(|one| elements_of(one)).collect()
+            }
             Node::Text(_) | Node::Unsupported(_) => vec![],
         })
         .collect()
@@ -53,7 +59,7 @@ fn main() {
                 json!({"id": id, "plain": wikrs::render::plain(&parsed.nodes), "told": told})
             }
             "tree" => {
-                json!({"id": id, "tree": links_of(&parsed.nodes), "back": null, "lacks": LACKS})
+                json!({"id": id, "tree": elements_of(&parsed.nodes), "back": null, "lacks": LACKS})
             }
             other => json!({"id": id, "cannot": other}),
         });

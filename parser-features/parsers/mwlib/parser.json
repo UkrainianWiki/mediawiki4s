@@ -5,6 +5,7 @@
   "url": "https://github.com/pediapress/mwlib",
   "host": "en.wikipedia.org",
   "purpose": "the Python library behind the books that Wikipedia printed: it makes PDF and OpenDocument files of articles",
+  "language": "Python",
   "told": [
     "the wiki's siteinfo, in the form of the API that it takes from a wiki, and the pages of the case, by an object with the methods of its own `NuWiki`",
     "the time and its zone, as those of the computer, and the wiki's language for its numbers, as its program `mw-render` sets it"

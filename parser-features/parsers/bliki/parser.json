@@ -4,6 +4,7 @@
   "about": "of 2026-01, the newest commit after the release 3.1.0 of 2016",
   "url": "https://github.com/axkr/info.bliki.wikipedia_parser",
   "purpose": "a Java library that turns wikitext into HTML",
+  "language": "Java",
   "told": [
     "the wiki's language, address and prefixes of other wikis",
     "the wiki's names of namespaces, functions and variables, for those that it knows by any name",

@@ -4,6 +4,7 @@
   "about": "of 2026-12, from npm",
   "url": "https://github.com/bhsd-harry/wikiparser-node",
   "purpose": "a JavaScript parser whose tree can be asked and changed, and written back as wikitext; it writes HTML too",
+  "language": "JavaScript",
   "told": [
     "the wiki's siteinfo, from which its own code makes its settings (names of namespaces, words of functions and variables, tags, protocols, addresses); beside them the wiki's own names of namespaces, for which its code keeps the English ones, and the prefixes of other wikis",
     "the pages of the case, as `Parser.templates` and `Parser.redirects`, and the wiki's own texts of some messages, as pages of the namespace MediaWiki",

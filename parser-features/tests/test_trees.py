@@ -160,6 +160,11 @@ class Compared(unittest.TestCase):
         link = {"kind": "link", "target": "A"}
         self.assertEqual(state("links", [link], [link]), "same")
         self.assertEqual(state("links", [link], [{**link, "at": None}]), "adapter")
+        heading = {"kind": "heading", "level": 2, "title": "A"}
+        other = {**heading, "title": "0"}
+        both = [{**heading, "at": [0, 7]}, {**other, "at": [8, 9]}]
+        self.assertEqual(state("headings", both, [heading, other]), "same")
+        self.assertEqual(state("headings", both, [other, heading]), "other")
         comment = {"kind": "comment"}
         self.assertEqual(state("comments", [{**comment, "at": [0, 9]}], [comment]), "adapter")
 
@@ -243,8 +248,17 @@ class Page(unittest.TestCase):
             "A", lambda row, at: "same" if at == 1 else "adapter")), 1)
         self.assertEqual(trees.share(calls, parser(
             "A", lambda row, at: "same" if at == 1 else "slow")), 0.5)
-        self.assertEqual(trees.share(calls, parser("A", lambda row, at: "cannot")), "cannot")
+        files = [case for case in self.SOME if case["row"] == "files"]
+        self.assertEqual(trees.share(files, parser("A", lambda row, at: "cannot")), "cannot")
         self.assertIsNone(trees.share(calls, parser("A", lambda row, at: "adapter")))
+
+    def test_a_kind_that_a_tree_does_not_have_is_not_right(self):
+        # A file is among its links; a call is nowhere.
+        only_links = parser("A", lambda row, at: "same" if row == "links" else "cannot")
+        self.assertEqual(trees.share(self.SOME[:2], only_links), 0)
+        usual = [case for case in self.SOME if case["sort"] == "usual"]
+        links = [case for case in usual if trees.ROWS[case["row"]].kind in trees.LINKS.values()]
+        self.assertEqual(trees.share(usual, only_links), 1 / (len(usual) - len(links) + 1))
 
     def test_a_comment_may_have_the_blanks_and_the_end_of_its_line(self):
         one = {"id": "tree/comments-1", "row": "comments", "text": "a\n <!-- b -->\nc",

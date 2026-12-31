@@ -90,7 +90,7 @@ def by_tests(parsers):
 
 def about(one):
     """What a parser tells of itself, by its parser.json."""
-    return {**{key: one[key] for key in ("name", "purpose", "url", "says") if key in one},
+    return {**{key: one[key] for key in ("name", "purpose", "language", "url", "says") if key in one},
             "remarks": one.get("remarks", [])}
 
 

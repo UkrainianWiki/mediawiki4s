@@ -264,7 +264,7 @@ def kind_of(one, lacks, site):
 
 def of_row(row, elements, lacks, site):
     """What a row compares of some elements: in the order of the text, or, of links, each target
-    once, since MediaWiki tells no more of them."""
+    once, since MediaWiki tells no more of them. Those without places stand as they were given."""
     kind, fields = ROWS[row].kind, ROWS[row].fields
     tags = {tag.strip("<>") for tag in site["query"]["extensiontags"]}
     some = [one for one in elements if kind_of(one, lacks, site) == kind
@@ -272,7 +272,7 @@ def of_row(row, elements, lacks, site):
     if fields == ("target",):
         return sorted({compared(one, "target", site) for one in some})
     return [tuple(compared(one, field, site) for field in fields)
-            for one in sorted(some, key=lambda one: one["at"])]
+            for one in sorted(some, key=lambda one: one.get("at", []))]
 
 
 def without_blanks(one, text):
@@ -310,13 +310,17 @@ FIELDS = {
 }
 
 
+PLACELESS = {row.kind for row in ROWS.values()} - {
+    row.kind for row in ROWS.values() if "at" in row.fields}
+
+
 def is_element(one, text):
     """Whether an adapter gave an element in the form of parsers/README.md, within the text. Some
     writers of JSON leave out what is null."""
     if not isinstance(one, dict) or not is_text(one.get("kind")) or one["kind"] not in FIELDS:
         return False
-    if one["kind"] in LINKS.values() and "at" not in one:
-        # Of links only the targets are compared, so a parser that tells no places loses nothing.
+    if one["kind"] in PLACELESS and "at" not in one:
+        # The places of these are not compared, so a parser that tells none loses nothing.
         at = [0, 0]
     else:
         at = one.get("at")
@@ -408,8 +412,10 @@ def parsers(folder, results, head_of):
 
 def share(some, parser):
     """The share of right cases, without those at which the adapter failed; `CANNOT` when the parser
-    does not tell the kind apart, None when there is nothing."""
-    states = [parser.found[case["id"]][0] for case in some]
+    does not tell the kind apart from links, None when there is nothing. A kind of anything else
+    that its tree does not have is not right."""
+    states = [state if state != CANNOT or ROWS[case["row"]].kind in LINKS.values() else OTHER
+              for case in some for state in [parser.found[case["id"]][0]]]
     known = [state for state in states if state not in (ADAPTER, CANNOT)]
     if known:
         return states.count(SAME) / len(known)
@@ -453,6 +459,7 @@ HOW = "\n".join([
     "- **n %**: of the texts of the row, those in which every element of the kind is as "
     "MediaWiki has it, with no more and no fewer. Of links only the pages are compared, since "
     "MediaWiki tells no more. Comments and blanks around names do not count.",
+    "- **0 %** has also who finds none of the kind at all.",
     f"- **{NOT_TOLD}**: the parser gives such links as links of one kind; who uses it has to look "
     "at the name of the page. They are not counted against it among the links to pages.",
     "- **Where the page has something else than the preprocessor**, the page decides. We looked at "

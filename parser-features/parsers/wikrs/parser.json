@@ -7,6 +7,7 @@
   "about": "of July 2026, from crates.io",
   "url": "https://github.com/SFARL/wikrs",
   "purpose": "a Rust library and program that make plain text, Markdown and a tree of the pages of a dump",
+  "language": "Rust",
   "told": [
     "nothing of the wiki: it takes the text of a page alone, and knows files and categories by their English names"
   ],

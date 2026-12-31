@@ -4,6 +4,7 @@
   "about": "of December 2026, from PyPI",
   "url": "https://github.com/TrueBrain/wikitexthtml",
   "purpose": "a Python library that writes a page as HTML, for programs that keep the pages themselves",
+  "language": "Python",
   "told": [
     "the pages of the case and the one picture of the probes, by the methods that it asks a program to write (`template_exists`, `template_load`, `page_exists`, `file_exists` and those for addresses); these read a title with the wiki's own names of namespaces",
     "the time and its zone, as those of the computer. It has no place for the wiki's language, its names of functions or its messages"

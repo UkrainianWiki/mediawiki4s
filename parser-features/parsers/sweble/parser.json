@@ -4,6 +4,7 @@
   "about": "of 2026-09, from Maven Central",
   "url": "https://github.com/rzo1/sweble-wikitext",
   "purpose": "a Java parser that gives a tree, and an engine beside it that expands templates and writes HTML",
+  "language": "Java",
   "told": [
     "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), read by its own `LanguageConfigGenerator`",
     "the pages of the case, and the addresses of its file, through its `ExpansionCallback`"

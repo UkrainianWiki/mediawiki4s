@@ -7,6 +7,7 @@
   "about": "of November 2026, from crates.io",
   "url": "https://github.com/Newmcpe/WikiOxide",
   "purpose": "a Rust library that puts templates in and lists a page's calls, links, categories and sections",
+  "language": "Rust",
   "told": [
     "the wiki by its own `SiteConfig`: namespaces, words, tags, addresses, letters after a link and months. It has no place for the wiki's messages, but for the months",
     "the pages of the case, by its own `TemplateSource` and `ExistenceProvider`, the title and the time"
