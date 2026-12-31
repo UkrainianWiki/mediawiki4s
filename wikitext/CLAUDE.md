@@ -1,6 +1,6 @@
 # wikitext
 
-A page's text read, expanded and rendered as MediaWiki 1.47 does it, without a wiki. `wikitext` is an unpublished aggregate of the modules here, which build on each other: `core`, `expand`, `lua` (with `language-names`), `wikidata`, and beside these two `html`; then `api`; `java` is `core` for programs in Java and Kotlin. `server` and `tools` are not published.
+A page's text read, expanded and rendered as MediaWiki 1.47 does it, without a wiki. `wikitext` is an unpublished aggregate of the modules here, which build on each other: `core`, `expand`, `lua` (with `language-names`), `wikidata`, and beside these two `html`, which takes formulas from `math`, on none of them; then `api`; `java` is `core` for programs in Java and Kotlin. `server` and `tools` are not published.
 
 ## What holds for all
 
@@ -12,7 +12,7 @@ A page's text read, expanded and rendered as MediaWiki 1.47 does it, without a w
 
 ## Recorded files
 
-Their scripts alone write the answers and the tables. A new case, a made-up one, is added by hand, often to the very file that has the answers, and the script then writes its answer. An extension that the script's wiki does not load has to be loaded by a flag in each case of the file, as `"imagemap":true`: without it a tag gives an empty answer and no error ([CONTRIBUTING.md](CONTRIBUTING.md#the-wikitext-parser) has the commands).
+Their scripts alone write the answers and the tables. A new case, a made-up one, is added by hand, often to the very file that has the answers, and the script then writes its answer. An extension that the script's wiki does not load has to be loaded by a flag in each case of the file, as `"imagemap":true` or `"math":true`: without it a tag gives an empty answer and no error ([CONTRIBUTING.md](CONTRIBUTING.md#the-wikitext-parser) has the commands).
 
 | Script | What it writes |
 |---|---|
@@ -20,6 +20,7 @@ Their scripts alone write the answers and the tables. A new case, a made-up one,
 | `scripts/lua-truth.sh` | the answers of LuaSandbox |
 | `scripts/php-dates.sh` | how PHP reads dates, and `zones.tsv` (expand) |
 | `scripts/live-timelines.py` | uk.wikipedia's answers to timelines |
+| `scripts/math-files.sh` | the tables of the extension Math (math) |
 | `scripts/scribunto-files.sh`, `scripts/wikibase-files.sh` | the Lua files of Scribunto, TemplateStyles and Wikibase |
 
 No script writes `named-characters.tsv` (core, MediaWiki's own table) and `maps/languages.txt` (html, held by `MapArgumentsSpec`).

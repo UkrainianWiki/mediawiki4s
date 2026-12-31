@@ -22,12 +22,15 @@ final private[html] case class Anchored(text: String, headings: Vector[AnchoredH
   *   the mark that a text begins with, and its length
   * @param unmarked
   *   puts back what was set aside
+  * @param named
+  *   puts the words of formulas in the places of these
   */
 final private[html] class HeadingAnchors(
     switches: Set[String],
     links: Option[EditLinks.Places],
     markAt: String => Option[(HeadingMark, Int)],
-    unmarked: String => String
+    unmarked: String => String,
+    named: String => String
 ):
 
   import HeadingAnchors.*
@@ -47,13 +50,15 @@ final private[html] class HeadingAnchors(
           val inside = marked.fold(one.inside): (_, length) =>
             one.inside.substring(length).dropWhile(Blanks.isBlank)
           val line = ContentsLine.of(unmarked(inside))
-          val own = Attributes.read(one.attributes).find(_.name == "id").map(_.value)
-          val id = own.filter(_.nonEmpty).getOrElse(Anchors.section(line.text))
+          val words = named(line.text)
+          val own =
+            Attributes.read(one.attributes).find(_.name == "id").map(one => named(one.value))
+          val id = own.filter(_.nonEmpty).getOrElse(Anchors.section(words))
           val (anchor, inAddress, old) = names.of(id)
           val places = Attribute(Anchor, anchor) +: old.map(Attribute(OldAnchor, _)).toVector
           out ++= s"<h${one.level}${HtmlAttributes.written(places)}${one.attributes}>"
           val mark = marked.map((mark, _) => mark)
-          val link = links.zip(mark).fold("")(_.of(_, line.text))
+          val link = links.zip(mark).fold("")(_.of(_, words))
           out ++= s"$inside$link</h${one.level}>${text.substring(one.end, next)}"
           AnchoredHeading(Heading(one.level, line.html, anchor), inAddress, mark)
       Anchored(out.toString, headings)

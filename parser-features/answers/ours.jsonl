@@ -28,10 +28,10 @@
 {"id":"tag-languages-1","problems":["NoTag:languages"]}
 {"id":"tag-mapframe-1","problems":["MessageNotKnown:kartographer-static-mapframe-alt"]}
 {"id":"tag-maplink-1","problems":["MessageNotKnown:kartographer-coord-lat-pos-lon-pos"]}
-{"id":"tag-math-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;math&gt;x^2+\\frac{1}{2}&lt;/math&gt;</span>\n</p>"},"problems":["NoTag:math"]}
-{"id":"tag-math-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;math&gt;&lt;/math&gt;</span>\n</p>"},"problems":["NoTag:math"]}
-{"id":"tag-math-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;math display=\"block\"&gt;\\sum_{i=0}^n i&lt;/math&gt;</span>\n</p>"},"problems":["NoTag:math"]}
-{"id":"tag-math-4","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;math&gt;\\немає&lt;/math&gt;</span>\n</p>"},"problems":["NoTag:math"]}
+{"id":"tag-math-1","same":true,"problems":[]}
+{"id":"tag-math-2","same":true,"problems":[]}
+{"id":"tag-math-3","same":true,"problems":[]}
+{"id":"tag-math-4","same":true,"problems":[]}
 {"id":"tag-page-collection-1","problems":["NoTag:page-collection"]}
 {"id":"tag-pagelist-1","problems":["NoTag:pagelist"]}
 {"id":"tag-pagequality-1","problems":["NoTag:pagequality"]}

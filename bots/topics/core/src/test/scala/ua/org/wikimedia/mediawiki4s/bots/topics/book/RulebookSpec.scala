@@ -195,7 +195,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
             "a made-up link"
           )
         ),
-        Some("Історія")
+        Some(OwnProject.Named("Історія"))
       )
     )
     read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво").map(CategoryName(_))
@@ -559,9 +559,16 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     val lines = Cossacks ++ Vector("project\tФізика", "project")
     errors(Full + ("topics/kozatstvo.tsv" -> lines)) shouldBe Vector(
       "topics/kozatstvo.tsv:8: a second project line",
-      "topics/kozatstvo.tsv:9: a line is: project, its name on the wiki",
+      "topics/kozatstvo.tsv:9: a line is: project, its name on the wiki or -",
       "topics/kozatstvo.tsv:9: a second project line"
     )
+  }
+
+  it should "be told to be none by a dash" in {
+    val files = Full + ("topics/kozatstvo.tsv" -> (Cossacks.filterNot(
+      _.startsWith("project")
+    ) :+ "project\t-"))
+    book(files).topics.head.project shouldBe Some(OwnProject.NoProject)
   }
 
   "Resolving" should "put nodes in the place of titles" in {
@@ -590,7 +597,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     topic.links.keySet shouldBe Set(link("Козацтво", "Фізика"))
     topic.inside shouldBe read.topics.head.inside
     topic.outside shouldBe read.topics.head.outside
-    topic.project shouldBe Some("Історія")
+    topic.project shouldBe Some(OwnProject.Named("Історія"))
   }
 
   it should "note what is gone and keep the rest" in {

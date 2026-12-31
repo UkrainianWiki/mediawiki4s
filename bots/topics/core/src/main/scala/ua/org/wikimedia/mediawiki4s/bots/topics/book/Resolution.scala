@@ -27,7 +27,7 @@ final case class ResolvedTopic(
     links: Map[LinkId, Mark.Link],
     inside: Vector[Statement],
     outside: Vector[Statement],
-    project: Option[String]
+    project: Option[OwnProject]
 )
 
 /** A [[Rulebook]] with the nodes and links of one graph in the place of titles.

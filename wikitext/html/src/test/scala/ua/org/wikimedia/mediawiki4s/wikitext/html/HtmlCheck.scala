@@ -13,6 +13,16 @@ object HtmlCheck:
       "figcaption figure font h1 h2 h3 h4 h5 h6 hr i img ins kbd li link map mark meta ol p pre q rb rp rt rtc ruby s samp " +
       "small span strike strong sub sup table tbody td th time tr tt u ul var wbr").split(' ').toSet
 
+  /** Those of a formula. Its attributes are names, lengths, colours and one address of its kind. */
+  private val OfFormulas =
+    ("math menclose merror mfrac mi mmultiscripts mn mo mover mpadded mphantom mprescripts mroot mrow mspace " +
+      "msqrt mstyle msub msubsup msup mtable mtd mtext mtr munder munderover").split(' ').toSet
+
+  private val InFormulas =
+    ("accent accentunder class columnalign depth display displaystyle fence form height id largeop linebreak " +
+      "linethickness lspace mathbackground mathcolor mathsize mathvariant maxsize minsize movablelimits " +
+      "rspace scriptlevel separator stretchy style symmetric voffset width xmlns").split(' ').toSet
+
   private val Void = Set("area", "br", "hr", "img", "wbr", "link", "meta")
 
   private val Attributes =
@@ -87,8 +97,14 @@ object HtmlCheck:
       Vector("<", ">", "\u007f", "\u0000").filter(outside.contains).map(one => s"loose $one")
     val inTags = tags.flatMap: tag =>
       val name = tag.group(2)
-      Option.unless(Elements(name))(s"<$name>").toVector ++
-        Attribute.findAllMatchIn(tag.group(3)).flatMap(one => attribute(one.group(1), one.group(2)))
+      val isOfFormula = OfFormulas(name)
+      Option.unless(Elements(name) || isOfFormula)(s"<$name>").toVector ++
+        Attribute
+          .findAllMatchIn(tag.group(3))
+          .flatMap: one =>
+            if isOfFormula && InFormulas(one.group(1)) then
+              Option.when(Bad.findFirstIn(unescaped(decoded(one.group(2)))).isDefined)(one.group(0))
+            else attribute(one.group(1), one.group(2))
     loose ++ inTags ++ nesting(
       tags.toList.map(tag =>
         (tag.group(1) == "/", tag.group(2), tag.group(4) != null)

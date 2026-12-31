@@ -8,8 +8,8 @@ import ua.org.wikimedia.mediawiki4s.title.PageTitle
 import ua.org.wikimedia.mediawiki4s.wikitext.api.LiveWiki
 import ua.org.wikimedia.mediawiki4s.wikitext.html.Rendered
 
-/** The snippets of the READMEs of `wikitext/expand`, `lua`, `language-names`, `html` and `api`.
-  * Compiled, never run.
+/** The snippets of the READMEs of `wikitext/expand`, `lua`, `language-names`, `math`, `html` and
+  * `api`. Compiled, never run.
   */
 object ExpandingWikitext:
 
@@ -54,6 +54,17 @@ object ExpandingWikitext:
     val named = LuaModules().naming(AllLanguageNames)
     println(named)
 
+  def formulas(): Unit =
+    import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError}
+
+    Formula.mathMl("E = mc^2") match
+      case Right(html)                              => println(html) // <math class="…
+      case Left(FormulaError.UnknownFunction(name)) => println(s"no $name in formulas")
+      case Left(error)                              => println(error)
+
+    val onItsOwnLine = Formula.Options(layout = Formula.Layout.Block, id = Some("energy"))
+    println(Formula.mathMl("\\frac{a}{b}", onItsOwnLine))
+
   def withItems(
       live: LiveWiki,
       title: PageTitle,
@@ -84,7 +95,7 @@ object ExpandingWikitext:
     val state = saved.fold(PageState.Unsaved)(page => PageState.Saved(page.revId))
     val shown = renderer.render(title, saved.fold("")(_.content), Instant.now(), state)
     println(shown.html)
-    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(math)
+    println(shown.problems.map(_.kind)) // what is shown as it is written, as NoTag(score)
 
   def plainText(shown: Rendered): Unit =
     import ua.org.wikimedia.mediawiki4s.wikitext.html.text.TextRules

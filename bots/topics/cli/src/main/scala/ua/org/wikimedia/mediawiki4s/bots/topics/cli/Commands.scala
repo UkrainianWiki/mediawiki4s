@@ -6,7 +6,13 @@ import java.time.LocalDate
 import scala.util.Using
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Entered, Note, ResolvedTopic, Rulebook}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{
+  Entered,
+  Note,
+  OwnProject,
+  ResolvedTopic,
+  Rulebook
+}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{
@@ -196,17 +202,17 @@ private[cli] final class Commands(wiring: Main.Wiring):
     def ratings: Either[NoRatings, ArticleRatings] =
       Prepared.ratings(graph, book.ratings, common.folder, kept)
 
-    /** Why columns of the ratings are empty for the topic of `file`, and what fills them. */
+    /** Why columns of the ratings are empty in `list`, and what fills them. */
     def noticeOf(
         ratings: Either[NoRatings, ArticleRatings],
-        file: Option[ResolvedTopic]
+        list: TopicList
     ): Option[String] =
       ratings match
         case Left(none) =>
           RatingText
             .why(graph.date, none)
             .map(why => RatingText.warning(why, command(common, Some(graph.date))))
-        case Right(_) => Option.when(file.flatMap(_.project).isEmpty)(RatingText.NoProject)
+        case Right(_) => RatingText.noProject(list.project)
 
     /** That the project of `topic` has rated nothing. */
     def noteOfProject(
@@ -214,7 +220,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         ratings: Either[NoRatings, ArticleRatings]
     ): Option[Note] =
       for
-        project <- topic.project
+        project <- topic.project.collect { case OwnProject.Named(name) => name }
         message <- RatingText.ofProject(project, ratings)
         place <- book.places.get(Entered.OfProject(graph.name(topic.topic)))
       yield Note(place.file, place.line, message)
@@ -269,7 +275,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
       list,
       LinkText(work.graph, decisions).name,
       work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),
-      work.noticeOf(ratings, file)
+      work.noticeOf(ratings, list)
     )
     def rows(wanted: Part => Boolean) = list.rows.filter(row => wanted(row.part))
     def table(file: Path, wanted: Part => Boolean) =

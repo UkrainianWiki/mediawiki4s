@@ -88,6 +88,7 @@ object ExpansionSite:
   val MessageKeys: Vector[String] =
     (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
       ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys ++ ImageMapMessages.Keys
+      ++ MathMessages.Keys
       :+ "blanknamespace").sorted
 
   /** Whether the wiki `wikiId` of Wikimedia (`wikiid` among the general facts of `meta=siteinfo`,

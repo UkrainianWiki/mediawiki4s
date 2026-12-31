@@ -23,6 +23,11 @@ wikitext/lua/src/main/resources/**/languages/languages.tsv linguist-generated
 wikitext/lua/src/main/resources/**/languages/names/** linguist-generated
 wikitext/language-names/src/main/resources/**/names/** linguist-generated
 
+wikitext/math/src/test/resources/formulas/** linguist-generated
+
+# Written by `scripts/math-files.sh` alone: the tables of the extension Math, unchanged.
+wikitext/math/src/main/resources/**/tables/** linguist-vendored text eol=lf
+
 # Written by `scripts/scribunto-files.sh` alone: the Lua files of Scribunto, unchanged.
 wikitext/lua/src/main/resources/**/scribunto/** linguist-vendored text eol=lf
 

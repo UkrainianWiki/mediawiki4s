@@ -14,7 +14,7 @@ The topics tool: which articles of a wiki belong to a topic ([README](README.md)
 - **A rule** (package `rule`) is a closed part of SPARQL 1.1. `RuleParser` refuses the rest with its line. `RuleEngine` runs it link by link, 30 s at most; `Repetitions` refuses a pattern that would escape that limit. Our engine must answer as Jena does: `JenaAgreesSpec` and `RandomRulesSpec` compare the two, so a new form of a rule goes there too.
 - **`Decider`:** a `link` wins over a `lock`, a lock over the rules, a rule over one of the other direction whose conditions it has and more (`Specificity`). Else stop wins, and the link is `contested`. The order of files and lines never matters.
 - **`TopicList`** gives a topic's certain and undecided articles, never mixed. `Explain` gives the ways to one article, `EntryCount` what each entry decides.
-- **Ratings** (`ratings.tsv`, `ArticleRatings`) are kept as the wiki has them, every project's. Only `TopicList` chooses: the topic's project first, for `importance` it alone. `list` and `status` read them (`Prepared.ratings`), `explain` does not.
+- **Ratings** (`ratings.tsv`, `ArticleRatings`) are kept as the wiki has them, every project's. Only `TopicList` chooses: the topic's project (`TopicProject`: named by its file, else of its name) first, for `importance` it alone. `list` and `status` read them (`Prepared.ratings`), `explain` does not.
 
 ## Preparing
 

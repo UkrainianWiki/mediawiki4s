@@ -860,17 +860,33 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.told.filter(_.contains("importance")) shouldBe empty
     }
 
-  they should "say why importance is empty when the topic names no project" in withRatings { fx =>
+  they should "say why importance is empty when the topic has no project" in withRatings { fx =>
     val line =
-      "importance is left empty: no file of topics/ names the wiki's project for this topic"
+      "importance is left empty: the wiki has no project of the topic's name, and no file " +
+        "of topics/ names another; Фізика may be it, which has rated 1 of these 3 articles, and 1 in all"
     keepRatings(fx, "Фізика")
     listed(fx): Unit
     fx.told should not contain line
+    fx.told should contain("project     Фізика, as the topic's file says")
     fx.write(book)
     listed(fx).head should endWith("\tIII\t\tФізика: III, висока")
     fx.told should contain(line)
     Files.readString(fx.folder.resolve("f.tsv.about.txt")) should include(line)
   }
+
+  they should "be the topic's own by its name, which is told, unless its file has a dash" in
+    withRatings { fx =>
+      keepRatings(fx, "Physics")
+      fx.write(book)
+      listed(fx).head should endWith("\tIII\tвисока\tPhysics: III, висока")
+      fx.told should contain("project     Physics, by the topic's name")
+      fx.told.filter(_.contains("importance")) shouldBe empty
+      fx.write(Map("topics/physics.tsv" -> (book("topics/physics.tsv") + "project\t-\n")))
+      listed(fx).head should endWith("\tIII\t\tPhysics: III, висока")
+      fx.told.filter(line =>
+        line.contains("importance") || line.startsWith("project")
+      ) shouldBe empty
+    }
 
   they should "tell a topic's project that has rated nothing" in withRatings { fx =>
     keepRatings(fx, "Київ")

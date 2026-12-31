@@ -17,6 +17,13 @@ final case class Except(what: Excepted, reason: String)
   */
 final case class Statement(property: Property, item: ItemId, subclasses: Boolean, reason: String)
 
+/** A `project` line: the project of the wiki whose ratings of the articles are the topic's own. */
+enum OwnProject:
+  case Named(project: String)
+
+  /** `-`: no project of the wiki is the topic's, also not one that has its name. */
+  case NoProject
+
 /** A file of `topics/`: what holds for one topic only.
   *
   * @param topic
@@ -24,7 +31,7 @@ final case class Statement(property: Property, item: ItemId, subclasses: Boolean
   * @param marks
   *   its own `link` lines, each a [[Mark.Link]]
   * @param project
-  *   the project of the wiki whose ratings of the articles count first
+  *   its `project` line
   */
 final case class TopicFile(
     topic: CategoryName,
@@ -32,5 +39,5 @@ final case class TopicFile(
     inside: Vector[Statement],
     outside: Vector[Statement],
     marks: Vector[Mark],
-    project: Option[String]
+    project: Option[OwnProject]
 )

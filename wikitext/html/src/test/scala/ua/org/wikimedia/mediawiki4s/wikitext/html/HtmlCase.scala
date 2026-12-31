@@ -19,6 +19,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.{
   SavedCoordinates
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.LuaModules
+import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** A page, and its HTML and its headings as MediaWiki gives them. */
 final case class HtmlCase(
@@ -30,6 +31,7 @@ final case class HtmlCase(
     references: ReferenceRules,
     styles: StyleRules,
     maps: Option[MapRules],
+    formulas: Formula.Mode,
     revision: Option[RevisionId],
     beside: Beside
 )
@@ -68,7 +70,8 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
           ReferenceRules,
           StyleRules,
           Option[MapRules],
-          Set[PageTitle]
+          Set[PageTitle],
+          Formula.Mode
       ),
       HtmlRenderer
     ]
@@ -95,7 +98,8 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
       references: ReferenceRules,
       styles: StyleRules,
       maps: Option[MapRules],
-      revision: Option[RevisionId]
+      revision: Option[RevisionId],
+      formulas: Formula.Mode = Formula.Mode.MathJax
   ): Rendered =
     val renderer = renderers.getOrElseUpdate(
       (
@@ -106,13 +110,14 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
         references,
         styles,
         maps,
-        page.disambiguations
+        page.disambiguations,
+        formulas
       ), {
         val magic = if hasMagicLinks then Set("ISBN", "PMID", "RFC") else Set.empty[String]
         val rules = wiki.links.copy(magicLinks = magic)
         HtmlRenderer(
           wiki.site,
-          PageRules(rules, references, files, styles, maps),
+          PageRules(rules, references, files, styles, maps, formulas),
           page.source(wiki.site.syntax),
           Limits.Default,
           LuaModules()
@@ -125,7 +130,15 @@ final case class HtmlCases(wiki: Answers, pages: Vector[HtmlCase]):
         renderer.render(PageTitle(page.title), page.text, wiki.at, PageState.Saved(revision))
 
   def ours(one: HtmlCase): Rendered =
-    ours(one.page, one.hasMagicLinks, one.references, one.styles, one.maps, one.revision)
+    ours(
+      one.page,
+      one.hasMagicLinks,
+      one.references,
+      one.styles,
+      one.maps,
+      one.revision,
+      one.formulas
+    )
 
   def difference(one: HtmlCase): Option[String] =
     val run = ours(one)
@@ -173,7 +186,7 @@ object HtmlCases:
     * in footnotes, scripts and templates.
     */
   private val OfTracking =
-    "Сторінки з петлями шаблонів|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|WikidataPageBanner з невідомими параметрами|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
+    "Сторінки з петлями шаблонів|Сторінки з математичними помилками|Сторінки з помилками відтворення математичних формул|Сторінки з некоректно вказаними координатами|Сторінки з помилками скриптів|Сторінки зі зламаними мапами|Сторінки, що використовують розширення Kartographer|Pages with broken maps|Pages using the Kartographer extension|Сторінки з помилками TemplateStyles|Pages with TemplateStyles errors|Сторінки, що посилаються на неіснуючі файли|Сторінки, де розмір зображення містить зайві літери px|Сторінки з помилками посилань|Pages with reference errors|WikidataPageBanner з невідомими параметрами|Сторінки, що використовують магічні посилання.*|Pages using (ISBN|PMID|RFC) magic links".r
 
   /** Stands before the text of a heading in MediaWiki. */
   private val HeadingMark = "\u007f?'\"`UNIQ--h-[0-9]+--QINU`\"'\u007f?".r
@@ -238,8 +251,14 @@ object HtmlCases:
   /** Pages with pictures whose parts are links. */
   lazy val imageMaps: HtmlCases = savedIn("html/image-maps.jsonl")
 
+  /** Pages with formulas. */
+  lazy val formulas: HtmlCases = savedIn("html/math.jsonl")
+
   /** Pages of poems. */
   lazy val poems: HtmlCases = savedIn("html/poems.jsonl")
+
+  /** Pages of poems with formulas. */
+  lazy val poemsWithFormulas: HtmlCases = savedIn("html/poems-math.jsonl")
 
   /** Pages with links to pages of disambiguation. */
   lazy val disambiguation: HtmlCases = savedIn("html/disambiguation.jsonl")
@@ -290,6 +309,8 @@ object HtmlCases:
         val hasGroups = json.obj.contains("groups")
         Maps.copy(specialPage = specialMap, groups = hasGroups, markerColours = hasGroups)
       ,
+      if json.obj.get("mathMode").exists(_.str == "native") then Formula.Mode.Native
+      else Formula.Mode.MathJax,
       json.obj.get("revision").map(one => RevisionId(one.num.toLong)),
       Beside(
         json.obj
