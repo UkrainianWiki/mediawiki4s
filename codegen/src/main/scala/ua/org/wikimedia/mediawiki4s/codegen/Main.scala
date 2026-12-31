@@ -11,14 +11,16 @@ import scala.util.control.NonFatal
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 
-/** The generator's commands: `snapshot {set} [{endpoint}]`, `snapshot-tables`, `generate`,
-  * `coverage` and the version scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`,
-  * `scan-report [{date}]` and `scan-shapes`.
+/** The generator's commands: `snapshot {set} [{endpoint}]`, `snapshot-groups {set} [{endpoint}]`,
+  * `snapshot-tables`, `generate`, `coverage` and the version scan's
+  * `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`, `scan-report [{date}]` and
+  * `scan-shapes`.
   */
 object Main:
 
   private val Usage =
-    "usage: snapshot {set} [{endpoint}] | snapshot-tables | generate | coverage" +
+    "usage: snapshot {set} [{endpoint}] | snapshot-groups {set} [{endpoint}] | snapshot-tables" +
+      " | generate | coverage" +
       " | scan-crawl {version} [{endpoint}] | scan-diff {version} | scan-report [{date}]" +
       " | scan-shapes"
 
@@ -56,16 +58,27 @@ object Main:
       try scanCrawl(root, version, endpoint, sys.env, backend, LocalDate.now())
       finally backend.close()
     }
+    def groups(set: String, endpoint: Option[String]) = failing {
+      val backend = DefaultSyncBackend()
+      try
+        // the recording's one line of output, at the command line's edge
+        err.println(
+          snapshotGroups(root, set, endpoint, sys.env, backend)
+        ) // scalafix:ok DisableSyntax.println
+      finally backend.close()
+    }
     def tables() = failing {
       val backend = DefaultSyncBackend()
       try snapshotTables(root, sys.env, backend)
       finally backend.close()
     }
     args match
-      case List("snapshot-tables")         => tables()
-      case List("snapshot", set)           => crawl(set, None)
-      case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
-      case List("generate")                =>
+      case List("snapshot-tables")                => tables()
+      case List("snapshot-groups", set)           => groups(set, None)
+      case List("snapshot-groups", set, endpoint) => groups(set, Some(endpoint))
+      case List("snapshot", set)                  => crawl(set, None)
+      case List("snapshot", set, endpoint)        => crawl(set, Some(endpoint))
+      case List("generate")                       =>
         failing(
           generator(root).foreach { w =>
             err.println(s"warning: ${oneLine(w)}") // scalafix:ok DisableSyntax.println
@@ -185,6 +198,87 @@ object Main:
       "dropped keys: " +
       s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
       (if changed then "changed" else "unchanged")
+
+  /** Records which parameters of each module of `set` exclude each other, as
+    * `snapshots/{set}/groups.json` ([[GroupProbe]]), from the container the set is recorded from:
+    * only a set of source `stock-container`, only with `MEDIAWIKI4S_CONTAINER=1`, only on a
+    * loopback host. It logs in as the container's admin (`MEDIAWIKI4S_CONTAINER_ADMIN_USER` and
+    * `MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD`, of `scripts/mediawiki-container.sh env`) and probes
+    * the authentication modules in a session of their own, anonymously; `main`, `logout` and the
+    * formats are not probed. Its requests write to the wiki. Gives the line to print.
+    */
+  def snapshotGroups(
+      root: Path,
+      set: String,
+      endpoint: Option[String],
+      env: Map[String, String],
+      backend: SyncBackend
+  ): String =
+    if !SetName.matches(set) then throw CrawlError(s"not a set name: $set")
+    val directory = root.resolve("snapshots").resolve(set)
+    if !Files.isRegularFile(directory.resolve("set.json")) then
+      throw CrawlError(s"no snapshots/$set/set.json")
+    val config = Snapshot.readConfig(directory)
+    if config.source != "stock-container" then
+      throw CrawlError(
+        s"set $set has source ${config.source}: only a stock-container set is probed"
+      )
+    if !env.get("MEDIAWIKI4S_CONTAINER").contains("1") then
+      throw CrawlError(s"set $set is probed in the local container: set MEDIAWIKI4S_CONTAINER=1")
+    val target = parse(
+      endpoint.orElse(env.get("MEDIAWIKI4S_CONTAINER_URL")).getOrElse(DefaultContainerEndpoint)
+    )
+    if !target.host.exists(loopback) then
+      throw CrawlError(s"the probe writes to the wiki, but $target is not on a loopback host")
+    def variable(name: String): String =
+      env.get(name).filter(_.nonEmpty).getOrElse(throw CrawlError(s"$name is not set"))
+    val user = variable("MEDIAWIKI4S_CONTAINER_ADMIN_USER")
+    val password = variable("MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD")
+    val agent = env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent)
+
+    val admin = ContainerSession(target, agent, backend)
+    val version = admin.version
+    config.mediawiki.foreach { expected =>
+      if !version.startsWith(s"$expected.") then
+        throw CrawlError(s"set $set is MediaWiki $expected, but the wiki reports $version")
+    }
+    admin.login(user, password)
+    val anonymous = ContainerSession(target, agent, backend)
+    val modules = Snapshot
+      .read(directory)
+      .modules
+      .filterNot(m => NotProbed(m.path) || m.group.contains(FormatGroup))
+      .sortBy(_.path)
+    val probed = modules.map { module =>
+      val alone = Anonymous(module.path)
+      val found = GroupProbe.probe(module, if alone then anonymous else admin)
+      if !alone && !admin.loggedIn then admin.login(user, password)
+      found
+    }
+    val file = GroupsFile(version, probed)
+    val changed = Snapshot.writeIfChanged(directory.resolve(Groups.FileName), Groups.render(file))
+    s"snapshots/$set/${Groups.FileName}: ${probed.size} modules of MediaWiki $version; " +
+      s"${probed.map(_.groups.size).sum} groups, ${probed.map(_.unreached.size).sum} unreached; " +
+      (if changed then "changed" else "unchanged")
+
+  /** The modules the group probe leaves out: the entry point, and one that would end its session.
+    */
+  private val NotProbed = Set("main", "logout")
+
+  /** The group of the output formats, which take no parameters of a module's own. */
+  private val FormatGroup = "format"
+
+  /** The modules of logging in and of accounts, probed anonymously: logged in, they refuse. */
+  private val Anonymous = Set(
+    "login",
+    "clientlogin",
+    "createaccount",
+    "linkaccount",
+    "unlinkaccount",
+    "changeauthenticationdata",
+    "removeauthenticationdata",
+    "resetpassword"
+  )
 
   /** Records the schemas of the published dump tables in `snapshots/tables/`
     * ([[TableCrawl.record]]).
