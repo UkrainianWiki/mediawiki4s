@@ -2,6 +2,7 @@
 that run.py wrote. make.py calls it."""
 
 import collections
+import functools
 import json
 import re
 
@@ -91,7 +92,8 @@ def parsers(folder, results, cases, head_of):
     # Those to the official tests are read by official.py, those about trees by trees.py, those of
     # the programs by runs.py, and those of a parser with another setting by variants.py.
     files = {path.name for path in results.glob("*.tsv")
-             if not path.name.startswith(("official-", "trees-", "runs-")) and VARIANT not in path.name}
+             if not path.name.startswith(("official-", "trees-", "runs-", "words-"))
+             and VARIANT not in path.name}
     found = []
     for path in sorted(folder.glob("*/parser.json")):
         about = json.loads(path.read_text(encoding="utf-8"))
@@ -174,7 +176,8 @@ def rows(cases, names, groups, some):
         raise Refused(f"groups.tsv: no case begins with {idle[0]}")
     return [{"group": group, "name": name, "language": language, "cases": len(mine),
              "states": [{**state(name, mine, parser),
-                         "without_controls": without_controls(name, mine, parser)}
+                         "without_controls": without_controls(name, mine, parser),
+                         "counted": counted(name, mine, parser)}
                         for parser in some]}
             for (group, name), all_ in of_row.items() for language, mine in languages_of(all_)]
 
@@ -185,15 +188,45 @@ PLAIN = r"(?:0|nil|true|false|\{\}|\(\))"
 SAYS_NOTHING = rf"(?:{PLAIN})?(?:[\s|;,]+{PLAIN})*[\s|;,]*"
 
 
+# Each case is asked about for every parser.
+@functools.cache
+def is_answered_by(text, expected, answer_of):
+    """Whether the expected text is that of a case with an answer for each call that stands in no
+    other: `answer_of` gives its pattern from the call as it is written."""
+    before, calls = None, []
+
+    def written(text):
+        return re.sub("\0(\\d+)\0", lambda mark: calls[int(mark[1])], text)
+
+    def kept(call):
+        calls.append(written(call[0]))
+        return f"\0{len(calls) - 1}\0"
+    while before != text:
+        before, text = text, CALL.sub(kept, text)
+    parts = re.split("\0(\\d+)\0", text)
+    return re.fullmatch("".join(answer_of(calls[int(part)]) if place % 2 else re.escape(part)
+                                for place, part in enumerate(parts)), expected) is not None
+
+
+def of_nothing(_):
+    return SAYS_NOTHING
+
+
+def of_nothing_or_itself(call):
+    return f"(?:{SAYS_NOTHING}|{re.escape(call)})"
+
+
 def is_telling(case):
     """Whether a right answer shows that a parser has the name: not where MediaWiki leaves the call,
     nor where the calls give nothing, 0 or one such word, which a parser may always say."""
-    if case["control"]:
-        return False
-    text, before = case["text"], None
-    while before != text:
-        before, text = text, CALL.sub("\0", text)
-    return not re.fullmatch(SAYS_NOTHING.join(map(re.escape, text.split("\0"))), case["expected"])
+    return not case["control"] and not is_answered_by(case["text"], case["expected"],
+                                                   of_nothing)
+
+
+def is_empty_or_left(case):
+    """Whether each call gives nothing, or stays as it is written: a parser without the name may
+    give the same, though `is_telling` lets it count."""
+    return is_answered_by(case["text"], case["expected"], of_nothing_or_itself)
 
 
 def state(name, cases, parser):
@@ -202,12 +235,16 @@ def state(name, cases, parser):
     the name is no right one. A case at which the adapter failed tells nothing, and where all right
     answers are 0 or nothing while others are wrong, the parser does not have the name."""
     if parser["cells"] is None:
-        return {"state": NOT_MEASURED, "same": 0, "cases": 0, "telling": 0, "failed": 0, "slow": 0}
-    telling = sum(parser["cells"][case["id"]] == (SAME, "") and is_telling(case) for case in cases)
+        return {"state": NOT_MEASURED, "same": 0, "cases": 0, "telling": 0, "firm": 0,
+                "failed": 0, "slow": 0}
+    tells = [case for case in cases
+             if parser["cells"][case["id"]] == (SAME, "") and is_telling(case)]
+    telling = len(tells)
     judged = [found for case in cases for found in [parser["cells"][case["id"]]]
               if found[0] != ADAPTER and not (case["control"] and found[0] == SAME)]
     same = sum(found == (SAME, "") for found in judged)
     told = {"same": same, "cases": len(judged), "telling": telling,
+            "firm": sum(not is_empty_or_left(case) for case in tells),
             "failed": sum(how == FAILED for how, _ in judged),
             "slow": sum(how == SLOW for how, _ in judged)}
     if len(judged) < FEWEST_CASES:
@@ -222,6 +259,12 @@ def without_controls(name, cases, parser):
     with a call that is written wrongly does not take the name from it."""
     found = state(name, [case for case in cases if not case["control"]], parser)
     return ONLY_NOTHING if found["state"] == YES and not found["telling"] else found["state"]
+
+
+def counted(name, cases, parser):
+    """How many of the cases in which MediaWiki runs the name are right, and how many there are."""
+    found = state(name, [case for case in cases if not case["control"]], parser)
+    return [found["same"], found["cases"]]
 
 
 def short(found):
