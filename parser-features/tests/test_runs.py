@@ -107,9 +107,9 @@ class OfTheTables(unittest.TestCase):
             {f"run/{id_}": state for id_, state in states.items()})}
         other = {"name": "B", "probes": {"probe/html-1": "same"}}
         text = "\n".join(overview.runs_section(self.CASES, runs.WANTED, [one, other]))
-        for line in ("| a tree | 1 of 1 |", "| a value | – |", "| `run-tree-2` | our program failed |"):
+        for line in ("| Parser | a tree | a value |", "| A | 1 of 1 | – |", "| `run-tree-2` | our program failed |"):
             self.assertIn(line, text)
-        self.assertNotIn("B |", text)
+        self.assertNotIn("| B |", text)
 
     def test_the_answers_of_mediawiki4s_are_judged_by_the_same_code(self):
         some = [case("read", ["5"])]

@@ -372,23 +372,22 @@ class Section(unittest.TestCase):
             [overview.Table("page", [{"group": "G"}], [], ["A", "B"])], lambda *_: "G"))
         self.assertIn("- **A**, a dump: an example beside it.", text)
         self.assertNotIn("overruled", text)
-        self.assertLess(text.index("| a dump ("), text.index("- **A**"))
+        self.assertLess(text.index("| Parser | a dump |"), text.index("- **A**"))
 
     def test_a_group_opens_to_its_rows(self):
         rows = [row("the language", [A], "lua"), row("libraries", [B]), row("a dump", group="Data")]
         first, second = self.section(rows, [
             parser("mediawiki4s", {A: "yes", B: "partly"}, {"probe/lua-1": "same"}),
             parser("Other", says=[{"row": "libraries", "answer": "yes", "url": URL}])])
-        self.assertIn("<summary><b>Lua</b></summary>\n\n|  | mediawiki4s | Other |", first)
-        self.assertIn("| the language (only mediawiki4s was run) | [yes](#the-probes) | unknown |",
-                      first)
-        self.assertIn("| libraries (only mediawiki4s was run) | "
-                      "[partly, 0 of 1 (1 in part)](#expansion-b-by-mediawiki4s) | "
-                      f"[says yes]({URL}) |",
-                      first)
+        self.assertIn("<summary><b>Lua</b></summary>\n\n| Parser | the language | libraries |", first)
+        self.assertIn("| mediawiki4s | [yes](#the-probes) | "
+                      "[partly, 0 of 1 (1 in part)](#expansion-b-by-mediawiki4s) |", first)
+        self.assertIn(f"| Other | unknown | [says yes]({URL}) |", first)
+        self.assertIn("- **Only mediawiki4s was run** for: the language; libraries.", first)
         self.assertTrue(first.startswith('<a name="group-lua"></a>\n\n<details>'))
         self.assertTrue(first.endswith("</details>"))
-        self.assertIn("| a dump | unknown | unknown |", second)
+        self.assertIn("| Parser | a dump |\n| --- | --- |\n| mediawiki4s | unknown |\n"
+                      "| Other | unknown |", second)
 
     def test_a_cell_tells_how_many_are_right_and_how_many_were_not_measured(self):
         rows = [row("the language", [A, B, C], "lua")]
@@ -412,7 +411,7 @@ class Section(unittest.TestCase):
         self.assertIn("- **the language**: `lc`; mw.title, all; `<ref>`; `toc`; probes `lua-2`, "
                       "`lua-10`. Of made-up pages.", found)
         self.assertNotIn("**a dump**", found)
-        self.assertLess(found.index("What each row holds"), found.index("- **the language**"))
+        self.assertLess(found.index("What each feature holds"), found.index("- **the language**"))
 
     def test_names_of_two_kinds_always_stand_in_one_order(self):
         names = [(kind, name) for name in "abcdefgh" for kind in ("call", "tag")]
@@ -441,7 +440,8 @@ class Section(unittest.TestCase):
     def test_wiktionary_has_no_names(self):
         found, = self.section([row("Wiktionary", group="Families of wikis"), row("Commons", [A])],
                               [parser("P", {A: "yes"})])[:1]
-        self.assertIn("| Wiktionary (no names of its own) | not measured yet |", found)
+        self.assertIn("| Parser | Wiktionary |\n| --- | --- |\n| P | not measured yet |", found)
+        self.assertIn("- **Wiktionary** has no names of its own.", found)
         self.assertNotIn("unknown", found)
 
     def test_the_address_of_a_heading(self):
@@ -533,7 +533,7 @@ class Glance(unittest.TestCase):
         self.assertEqual(self.word(ran(1, 1), said("says yes")), "all *")
         self.assertEqual(self.word(said("says no"), UNKNOWN), "none * ?")
 
-    def test_the_table_has_a_line_for_each_group(self):
+    def test_the_table_has_a_line_for_each_parser(self):
         rows = [row("the language", [A]), row("libraries", [B]), row("Commons", [A], group="F"),
                 row("Wiktionary", group="F"), row("a dump", group="Data")]
         parsers = [parser("P", {A: "yes", B: "partly"}), parser("Other", {A: "yes"}),
@@ -542,23 +542,32 @@ class Glance(unittest.TestCase):
 
         def picture(word):
             return f"![{word}](parser-features/{word}.svg)"
-        heads = " | ".join("&nbsp;" * (9 - len(name)) + name + "&nbsp;" * (9 - len(name))
-                           for name in ("P", "Other", "Third"))
+
+        def wide(name):
+            space = "&nbsp;" * (5 - len(name))
+            return f"{space}{name}{space}"
         first, _ = overview.tables(overview.made(rows, parsers, {A, B}), parsers,
                                    kinds_in(parsers), {"P", "Other", "Third"})
         self.assertEqual(overview.groups_table(first, parsers), "\n".join([
-            f"|  | {heads} |", "| --- | --- | --- | --- |",
-            "| Written in | P-tongue | Other-tongue | Third-tongue |",
-            "| Last change | 2026-07 | 2026-07 | 2026-07 |",
-            f"| [Lua](#group-lua) | {picture('most')} | {picture('some')}&nbsp;? | "
-            f"{picture('few')}&nbsp;\\*? |",
-            f"| [F](#group-f) | {picture('all')} | {picture('all')} | {picture('unknown')} |",
-            f"| [Data](#group-data) | {picture('unknown')} | {picture('unknown')} | "
-            f"{picture('all')}&nbsp;\\* |"]))
+            f"| Parser | [{wide('Lua')}](#group-lua) | [{wide('F')}](#group-f) | "
+            f"[{wide('Data')}](#group-data) |", "| --- | --- | --- | --- |",
+            f"| [P]({URL})<br>P-tongue, 2026&#8209;07 | {picture('most')} | {picture('all')} | "
+            f"{picture('unknown')} |",
+            f"| [Other]({URL})<br>Other-tongue, 2026&#8209;07 | {picture('some')}&nbsp;? | "
+            f"{picture('all')} | {picture('unknown')} |",
+            f"| [Third]({URL})<br>Third-tongue, 2026&#8209;07 | {picture('few')}&nbsp;\\*? | "
+            f"{picture('unknown')} | {picture('all')}&nbsp;\\* |"]))
 
-    def test_a_long_name_may_stand_in_two_lines(self):
-        self.assertEqual(overview.head("wikitextprocessor"), "wikitext&#8203;processor")
-        self.assertEqual(overview.head("mediawiki4s"), "mediawiki4s")
+    def test_a_short_head_is_told_below(self):
+        one = overview.Table("page", [{"group": "Lua"}, {"group": "Tags of extensions"},
+                                      {"group": "Where the data comes from"}], [], [])
+        self.assertEqual("*Tags*: tags of extensions; *Data*: where the data comes from",
+                         overview.shortened(one))
+
+    def test_a_column_of_pictures_is_not_narrower_than_they_are(self):
+        self.assertEqual(overview.wide("Templates"), "Templates")
+        self.assertEqual(overview.wide("Families of wikis"), "Families of wikis")
+        self.assertEqual(overview.wide("Data of it"), "&nbsp;" + "Data of it" + "&nbsp;")
 
     def test_the_rows_of_a_group_stand_by_how_widely_they_are_supported(self):
         rows = [row("a", [A]), row("b", [B]), row("c", [C]), row("z", group="G"),
@@ -655,9 +664,9 @@ class Tables(unittest.TestCase):
         found = overview.made(self.ROWS, some, {A, B, C})
         text = "\n".join(overview.first_tables(self.tables(*some), some, found))
         self.assertIn("### Narrower parsers", text)
-        self.assertIn(f"| [low]({URL}) | what low is for | low-tongue | 2026-07 | ", text)
-        self.assertIn(f"| [Out]({URL}) | ", text)
-        self.assertNotIn(f"| [P]({URL})", text)
+        self.assertIn(f"| [low]({URL})<br>low-tongue, 2026&#8209;07 | what low is for | ", text)
+        self.assertIn(f"| [Out]({URL})<br>", text)
+        self.assertNotIn(f"| [P]({URL})", text.split("### Narrower parsers")[1])
         self.assertIn("Below the bar here: low ([narrower](#narrower-parsers)).", text)
 
     def test_who_was_not_asked_the_tests_is_told_above_the_table(self):
@@ -819,9 +828,9 @@ class OfficialTests(unittest.TestCase):
         def cells(**some):
             return [{"cells": {"Classic": {"state": "yes", "from": overview.RUN}, **some}}]
         tested = self.cell(share(0, 9))
-        self.assertEqual(overview.alone(cells(P=tested)), "")
+        self.assertEqual(overview.alone(cells(P=tested)), None)
         for found in ("no Lua", "not measured"):
-            self.assertEqual(overview.alone(cells(P=self.cell(found))), " (only Classic was run)")
+            self.assertEqual(overview.alone(cells(P=self.cell(found))), "Classic")
 
     def test_the_table_of_the_suites(self):
         suites = [official.Suite("scribunto", "1", "", "", "", "modules",
@@ -829,10 +838,10 @@ class OfficialTests(unittest.TestCase):
         parsers = [{"name": "P", "suites": {"scribunto": share(93, 100, ["Site"])}},
                    {"name": "Q", "suites": {"scribunto": "no Lua"}}, {"name": "Parsoid"}]
         table = overview.official_table(suites, {"scribunto": ["libraries", "dates"]}, parsers)
-        self.assertEqual(table.splitlines()[0], "| Tests | Rows | How many | Left out | P | Q |")
-        self.assertEqual(table.splitlines()[2],
-                         "| [Scribunto](https://example.org/s) | libraries, dates | 100 | 1 | "
-                         "93 %, 93 of 100 | runs no Lua |")
+        self.assertEqual(table.splitlines(), [
+            "| Parser | [Scribunto](https://example.org/s) |", "| --- | --- |",
+            "| *Features* | libraries, dates |", "| *How many* | 100 |", "| *Left out* | 1 |",
+            "| P | 93 %, 93 of 100 |", "| Q | runs no Lua |"])
         self.assertEqual(overview.not_loaded(parsers), "P: `Site`")
 
 
@@ -841,7 +850,7 @@ class OfficialTests(unittest.TestCase):
         rows = overview.made([row("a", [A])], parsers, {A})
         found, = overview.section(
             rows, overview.tables(rows, parsers, kinds_in(parsers)), lambda *_: "G")
-        self.assertIn("|  | P | wikitext&#8203;processor |", found)
+        self.assertIn("| P | [yes](#g) |\n| wikitext&#8203;processor | [yes](#g) |", found)
 
     def test_the_libraries_stand_by_their_numbers_of_tests(self):
         parsers = [{"name": "P", "files": {"scribunto": {

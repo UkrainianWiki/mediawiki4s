@@ -26,7 +26,7 @@ ONLY_NOTHING = "only 0 or nothing"
 OWN = "mediawiki4s"
 
 
-# What stands between the version of a parser and the key of a variant of it in the name of a result:
+# What stands between the version of a parser and the key of a variant in the name of a result:
 # the parser with a setting of its own changed (variants.py).
 VARIANT = "+"
 
@@ -117,3 +117,31 @@ def table(heads, rows):
     def line(cells):
         return "| " + " | ".join(cells) + " |"
     return "\n".join([line(heads), line(["---"] * len(heads)), *map(line, rows)])
+
+
+# MediaWiki's own parsers, by all the names that the tables have for them.
+MEASURE = ("Classic", "Parsoid", "MediaWiki, classic")
+
+
+def marked(name, address=None):
+    """A parser's name at the beginning of its row: MediaWiki's own, which are the measure, in
+    bold."""
+    text = f"**{name}**" if name in MEASURE else broken(name)
+    return f"[{text}]({address})" if address else text
+
+
+def broken(name):
+    """A long name that may stand in two lines."""
+    return re.sub(r"^wikitext(?=\w)", "wikitext&#8203;", name)
+
+
+def by_parser(about, parsers, features):
+    """A table of a few features for many parsers, with a row for each parser in the order of
+    `parsers`. That is for the kinds of tables that have fewer features than parsers; one with many
+    names or pages has a row for each of these, by `table`. `about` are the names of what is told of
+    a feature itself, as its number of cases, in rows of their own above the parsers. A feature is
+    its short name, what is told of it, and a cell for each parser."""
+    heads = [name for name, *_ in features]
+    told = [[f"*{one}*", *(of[at] for _, of, _ in features)] for at, one in enumerate(about)]
+    rows = [[parser, *(cells[at] for *_, cells in features)] for at, parser in enumerate(parsers)]
+    return table(["Parser", *heads], [*told, *rows])
