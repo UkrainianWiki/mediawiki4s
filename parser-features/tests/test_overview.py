@@ -876,6 +876,9 @@ class Probes(unittest.TestCase):
             "probe/a-0": "same", "probe/a-1": "same"}}])[1].splitlines()
         self.assertTrue(found[-2].endswith("| expanded text | yes, by its page |"), found[-2])
         self.assertTrue(found[-1].endswith("| HTML | yes |"), found[-1])
+        found = overview.probes_section(cases, [
+            {"name": "P", "by_page": True, "by_words": True, "probes": {"probe/a-0": "same"}}])
+        self.assertIn("| expanded text | yes, by its words |", found[1])
 
 
 if __name__ == "__main__":

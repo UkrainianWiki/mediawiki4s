@@ -1208,7 +1208,7 @@ Only asked for trees:
 
 ## The probes
 
-Small pages made for the first tables, for what no name stands for. Expanded text has to be MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as HTML is, which tells less ("by its page"). HTML has to show the same words as the classic parser's and to have the elements named here, `strong` and `em` being as good as `b` and `i`; other elements, attributes and spaces do not count. The pages of `html-1` and `html-2` need templates. The texts are in [probes.jsonl](../parser-features/cases/probes.jsonl).
+Small pages made for the first tables, for what no name stands for. Expanded text has to be MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as HTML is, which tells less ("by its page"). Who writes no HTML either, but gives a page as words without markup, has these compared ("by its words"). HTML has to show the same words as the classic parser's and to have the elements named here, `strong` and `em` being as good as `b` and `i`; other elements, attributes and spaces do not count. The pages of `html-1` and `html-2` need templates. The texts are in [probes.jsonl](../parser-features/cases/probes.jsonl).
 
 | Probe | Wiki | Asked for | Classic | Parsoid | mediawiki4s | XOWA | wikitextprocessor | Bliki | Sweble | wikiparser-node | mwlib | wikitexthtml | scatter-wikitext-expand | rWikiText | wikitext2html | mwparserfromhell | wikitextparser |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -639,12 +639,25 @@ class PagesOnly(unittest.TestCase):
     def test_a_text_is_compared_by_the_words_of_its_page(self):
         text = {"id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
                 "expected": "b", "control": False, "page": "<p><b>b</b></p>"}
-        case = run.by_its_page(text)
+        case = run.by_its_page(text, self.ABOUT)
         self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<div>b</div>"}), "same")
         self.assertEqual(run.state_of(case, {"id": "probe/a-1", "html": "<p>{{A}}</p>"}), "other")
         self.assertNotEqual(run.digest(case), run.digest(text))
         html = {**text, "as": "html", "elements": ["p b"]}
-        self.assertIs(run.by_its_page(html), html)
+        self.assertIs(run.by_its_page(html, self.ABOUT), html)
+
+    def test_who_writes_no_html_either_is_compared_by_the_words_that_it_gives(self):
+        about = {"name": "P", "makes": ["plain", "tree"]}
+        text = {"id": "probe/a-1", "title": "Zz", "text": "{{A}}", "pages": {}, "as": "text",
+                "expected": "'''b''' &lt; c", "control": False, "page": "<p><b>b</b> &lt; c</p>"}
+        html = {**text, "as": "html", "elements": ["b"], "expected": "<p><b>b</b> &lt; c</p>"}
+        [case, page] = run.asked_of(about, [text, {"name": "uc", "id": "names/1"}, html])
+        self.assertEqual(run.question(case)["want"], "plain")
+        for answer, state in (("b < c\n", "same"), ("<b>b</b> < c", "other"), ("", "other")):
+            self.assertTrue(run.is_answer(case, {"plain": answer}))
+            self.assertEqual(run.state_of(case, {"plain": answer}), state)
+        self.assertIs(page, html)
+        self.assertEqual(run.state_of(page, {"cannot": "html"}), "cannot")
 
 
 class Variants(unittest.TestCase):

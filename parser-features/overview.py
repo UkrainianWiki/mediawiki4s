@@ -435,11 +435,17 @@ def probes_section(cases, parsers):
     words = {"same": YES, "other": NO, "failed": "no, failed", "slow": "no, too slow",
              "cannot": "cannot be asked", "adapter": "our adapter failed"}
     asked = {"text": "expanded text", "html": "HTML"}
+
+    def by_what(parser):
+        """What was compared in the place of an expanded text."""
+        return ", by its words" if parser.get("by_words") else \
+            ", by its page" if parser.get("by_page") else ""
     return [
         "Small pages made for the first tables, for what no name stands for. Expanded text has to "
         "be MediaWiki's to the character. Who gives none, as Parsoid, has its page compared as "
-        "HTML is, which tells less (\"by its page\"). HTML has to show the same words as the "
-        "classic parser's and to have the elements named here, `strong` and `em` being as good "
+        "HTML is, which tells less (\"by its page\"). Who writes no HTML either, but gives a page "
+        "as words without markup, has these compared (\"by its words\"). HTML has to show the "
+        "same words as the classic parser's and to have the elements named here, `strong` and `em` being as good "
         "as `b` and `i`; other elements, attributes and spaces do not count. The pages of "
         "`html-1` and "
         "`html-2` need templates. The texts are in "
@@ -449,7 +455,7 @@ def probes_section(cases, parsers):
              asked[case["as"]] + (f" with {', '.join(f'`{one}`' for one in case['elements'])}"
                                   if case.get("elements") else ""),
              *(words.get(parser["probes"].get(case["id"]), "not asked")
-               + (", by its page" if case["as"] == "text" and parser.get("by_page") else "")
+               + (by_what(parser) if case["as"] == "text" else "")
                for parser in parsers)]
             for case in cases])]
 
