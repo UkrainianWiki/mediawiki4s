@@ -237,7 +237,7 @@ final private[api] class ShownPage(
         Option.when(html.contains("class=\"gallery mw-gallery-"))(
           "mediawiki.page.gallery.styles"
         ) ++
-        Option.when(page.scripts.nonEmpty)("ext.math.styles")
+        Option.when(page.scripts.exists(_.startsWith("ext.math.")))("ext.math.styles")
     Loaded.modules(scripts.toVector, styles.toVector)
 
   private def propertiesOf(page: Rendered): Told =
