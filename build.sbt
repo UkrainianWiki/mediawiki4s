@@ -496,7 +496,7 @@ lazy val extWikimedia = project
     integrationSettings,
     styleChecks,
     name := "mediawiki4s-ext-wikimedia",
-    description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
+    description := "Wikimedia extension modules for mediawiki4s, generated from snapshots of commons.wikimedia.org and en.wikipedia.org",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
@@ -832,7 +832,12 @@ lazy val dumps = project
 // Wikimedia's wiki replicas and a tool's own database on Toolforge, over plain JDBC, in direct style.
 lazy val replicas = project
   .in(file("database/replicas"))
-  .dependsOn(core % "compile->compile;test->test", dumpsCore)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    dumpsCore,
+    // The API's answers that the live spec compares with.
+    extWikimedia % "test->compile"
+  )
   .settings(
     compatSettings,
     styleChecks,
@@ -1191,6 +1196,8 @@ lazy val botsTopics = project
   .dependsOn(
     botsCommon % "compile->compile;test->test",
     dumpsCategories % "compile->compile;test->test",
+    extWikimedia,
+    replicas,
     tablesCore
   )
   .settings(

@@ -1,0 +1,47 @@
+{
+  "classname": "MediaWiki\\Extension\\PageAssessments\\Api\\ApiQueryProjectPages",
+  "generator": true,
+  "group": "list",
+  "name": "projectpages",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "assessments",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "projects",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": 10,
+      "highmax": 5000,
+      "index": 3,
+      "max": 500,
+      "min": 1,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "query+projectpages",
+  "prefix": "wpp",
+  "readrights": true,
+  "source": "PageAssessments",
+  "templatedparameters": []
+}

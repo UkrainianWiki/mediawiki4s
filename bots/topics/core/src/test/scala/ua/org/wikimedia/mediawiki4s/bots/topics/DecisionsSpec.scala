@@ -105,6 +105,7 @@ class DecisionsSpec extends AnyFlatSpec with Matchers with Eventually:
       Vector.empty,
       Vector.empty,
       marks,
+      None,
       None
     )
 

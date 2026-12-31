@@ -30,7 +30,7 @@ file there without its header, on a symbolic link and on file names that differ 
 same snapshot, name files and generator give byte-identical files.
 
 `apidocsGen` then reads the fresh `docs.json` of the built-in sets, those of `ApiDocs.Sets`
-(`core`, `wikibase`, `wikimedia` and `wikisource`; not every set with a `docsOutput`), and writes each one's
+(`core`, `wikibase`, `wikimedia`, `wikisource` and `assessments`; not every set with a `docsOutput`), and writes each one's
 examples (those of its help, without the ones `droppedExamples` lists or `excludedExamples` names)
 as code: `{Set}Examples.scala` under `api/apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
 one entry per example, its query and a function that builds it through `Snippet`. It rewrites a file
@@ -286,7 +286,11 @@ pull request as its first `docs.json`:
    compile;
 3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
    examples in `ExplainSpec`;
-4. run `sbt generateModules` and commit the new examples file with the rest.
+4. add its registry to `Facts.default` of `mwx` (`api/cli`), and its name to the sets of
+   `IdKeyCheckSpec` and `SnapshotSpec`;
+5. write its `{Set}GeneratedSpec`, a `GeneratedSetBehaviours` with the actions that write: nothing
+   else checks the generated classes against the snapshot;
+6. run `sbt generateModules` and commit the new examples file with the rest.
 
 ### The dump tables
 
@@ -374,10 +378,11 @@ module's generated metadata lists, or the binding refuses it.
 
 ## Extension packs
 
-`snapshots/` holds four sets: `core` (the stock container), `wikibase` (recorded from
-`www.wikidata.org`), `wikimedia` (recorded from `commons.wikimedia.org`) and `wikisource`
-(recorded from `en.wikisource.org`); the packs `ext-wikibase`, `ext-wikimedia` and
-`ext-wikisource` generate their request sides from the last three. What a set's
+`snapshots/` holds five sets: `core` (the stock container), `wikibase` (recorded from
+`www.wikidata.org`), `wikimedia` (recorded from `commons.wikimedia.org`), `wikisource`
+(recorded from `en.wikisource.org`) and `assessments` (PageAssessments, which Commons does not have,
+recorded from `en.wikipedia.org`); the packs `ext-wikibase`, `ext-wikimedia` (from `wikimedia` and
+`assessments`) and `ext-wikisource` generate their request sides from the last four. What a set's
 `set.json` holds (`moduleSources`, `enumsAsString`, `excludedExamples`, `excludedValues`,
 `docsOutput`) is under
 [A second snapshot set](#a-second-snapshot-set).

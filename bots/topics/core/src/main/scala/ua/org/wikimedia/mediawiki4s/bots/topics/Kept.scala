@@ -1,8 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
+import java.util.HexFormat
 import java.util.regex.Pattern
 
 import scala.jdk.CollectionConverters.*
@@ -16,8 +20,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
   * run's files were checked, or `graph-{wiki}-{yyyyMMdd}.mounted` when they lay in a mounted copy
   * of the site with their run's status, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on
   * that day. Beside a graph are the ratings of its articles, `ratings-{wiki}-{yyyyMMdd}.tsv.gz`,
-  * when the rulebook names their categories. Nothing is ever removed but what belongs to a graph
-  * that is kept anew: its mark and its ratings.
+  * when the rulebook names their categories. The projects of other wikis that topics are compared
+  * with are `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, their names percent-encoded. Nothing is ever
+  * removed but what belongs to a graph that is kept anew: its mark and its ratings.
   */
 final class Kept(val folder: Path):
   import Kept.*
@@ -31,6 +36,10 @@ final class Kept(val folder: Path):
   /** The ratings of the articles of the graph of `run`. */
   def ratingsFile(wiki: String, run: LocalDate): Path =
     folder.resolve(s"$OfRatings-$wiki-${stamp(run)}$RatingsEnding")
+
+  /** The project of another wiki as it was on `day`. */
+  def projectFile(name: ProjectName, day: LocalDate): Path =
+    folder.resolve(s"${projectStart(name)}${stamp(day)}$ProjectEnding")
 
   /** Keeps `graph` in its [[graphFile]], which it gives.
     *
@@ -68,6 +77,9 @@ final class Kept(val folder: Path):
   def statements(wiki: String): Vector[LocalDate] =
     days(s"$OfStatements-$wiki-", StatementsEnding)
 
+  /** The days on which the project `name` was kept, the newest first. */
+  def projects(name: ProjectName): Vector[LocalDate] = days(projectStart(name), ProjectEnding)
+
   private def days(start: String, ending: String): Vector[LocalDate] =
     val name = (Pattern.quote(start) + """(\d{8})""" + Pattern.quote(ending)).r
     if !Files.isDirectory(folder) then Vector.empty
@@ -91,6 +103,26 @@ object Kept:
 
   private val OfRatings = "ratings"
   private val RatingsEnding = ".tsv.gz"
+
+  private val OfProject = "project"
+  private val ProjectEnding = ".tsv.gz"
+
+  /** The most characters of a project's name in a file's; a file's name has at most 255. */
+  private val LongestName = 150
+
+  private def projectStart(name: ProjectName): String =
+    s"$OfProject-${name.wiki}-${encoded(name.project)}-"
+
+  /** `name` in letters that every file system takes, one form for each name; of a long one its
+    * start and its SHA-1.
+    */
+  private def encoded(name: String): String =
+    val whole = URLEncoder.encode(name, UTF_8).replace("*", "%2A")
+    if whole.length <= LongestName then whole
+    else
+      val sum = MessageDigest.getInstance("SHA-1").digest(name.getBytes(UTF_8))
+      val hash = HexFormat.of.formatHex(sum)
+      s"${whole.take(LongestName - hash.length)}$hash"
 
   /** `$XDG_CACHE_HOME/mediawiki4s/topics` of `env`, or `~/.cache/mediawiki4s/topics`. */
   def folder(env: Map[String, String]): Path = CacheFolder.of("topics", env)

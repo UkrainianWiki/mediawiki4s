@@ -4,7 +4,7 @@
 
 ## API help and request checks
 
-`mediawiki4s-apidocs` holds the facts and code names of every generated module of the four sets, and the API's own help for the modules of `core` and `wikisource`, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
+`mediawiki4s-apidocs` holds the facts and code names of every generated module of the five sets, and the API's own help for the modules of `core`, `wikisource` and `assessments`, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}

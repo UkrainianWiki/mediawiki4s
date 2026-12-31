@@ -25,9 +25,15 @@ sql() { mariadb --protocol=socket --user=root --default-character-set=utf8mb4 --
 for db in ukwiki commonswiki; do
   sql -e "CREATE DATABASE $db; CREATE DATABASE ${db}_p"
   sql "$db" < /replicas/tables.sql
+  sql "$db" < /replicas/pageassessments-tables.sql
   sed "s/{db}/$db/g" /replicas/views.sql | sql
 done
 sql < /replicas/rows.sql
+
+# Commons has no PageAssessments, so neither its tables nor their views.
+for table in page_assessments page_assessments_projects; do
+  sql -e "DROP VIEW commonswiki_p.$table; DROP TABLE commonswiki.$table"
+done
 
 # heartbeat_p tells how far the copy is behind. Each server has its own lag here, so that a test can
 # tell which one it asked, and main has two sources, of which the greater counts.

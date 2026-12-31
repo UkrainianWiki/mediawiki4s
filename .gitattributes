@@ -5,7 +5,9 @@ api/core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** lingui
 api/ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
 api/ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
 api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/assessments/generated/** linguist-generated
 api/ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+api/ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/assessments/generated/** linguist-generated
 api/ext-wikisource/src/main/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
 api/ext-wikisource/src/test/scala/ua/org/wikimedia/mediawiki4s/wikisource/generated/** linguist-generated
 dumps/core/src/main/scala/ua/org/wikimedia/mediawiki4s/dumps/tables/** linguist-generated

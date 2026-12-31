@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, ResolvedTopic, Statement}
+import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, OwnProject, ResolvedTopic, Statement}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.record.Rating
@@ -91,6 +91,8 @@ final case class TopicSummary(
   *   the articles that an `inside` and an `outside` line speak of, which are in neither part
   * @param notes
   *   what the topic's file asks for and the statements lack
+  * @param project
+  *   whose ratings are the topic's own: `quality` and `importance` of a [[TopicList.Row]]
   */
 final class TopicList private (
     val certain: IndexedSeq[Listed],
@@ -98,6 +100,7 @@ final class TopicList private (
     val contradictory: Vector[ArticleNode],
     val summary: TopicSummary,
     val notes: Vector[Note],
+    val project: TopicProject,
     rowsOf: () => Iterator[TopicList.Row],
     placedOf: ArticleNode => Placed
 ):
@@ -160,8 +163,8 @@ object TopicList:
     * @param decisions
     *   the links as decided for the topic ([[Decider.topic]])
     * @param file
-    *   the topic's file, whose `inside` and `outside` lines are applied here, and whose project's
-    *   ratings come first
+    *   the topic's file, whose `inside` and `outside` lines are applied here, and whose `project`
+    *   line goes before what [[TopicProject]] finds by itself
     * @param ratings
     *   what the projects of the wiki say of its articles
     */
@@ -180,7 +183,7 @@ object TopicList:
       topic,
       file.fold(Vector.empty)(_.inside),
       file.fold(Vector.empty)(_.outside),
-      article => ratings.fold(Vector.empty)(_.of(article)),
+      ratings,
       file.flatMap(_.project)
     ).result()
 
@@ -195,8 +198,8 @@ object TopicList:
       topic: CategoryNode,
       insideLines: Vector[Statement],
       outsideLines: Vector[Statement],
-      ratingsOf: PageId => Vector[Rating],
-      project: Option[String]
+      ratings: Option[ArticleRatings],
+      projectLine: Option[OwnProject]
   ):
 
     private val walk = Walk(graph, decisions, topic)
@@ -232,6 +235,12 @@ object TopicList:
       val sure = certain.result()
       val open = undecided.result()
       val both = contradictory.result()
+      val project = TopicProject.of(
+        named(topic),
+        projectLine,
+        sure.iterator.map(article => graph.articleId(ArticleNode(article))),
+        ratings
+      )
       TopicList(
         part(sure),
         part(open),
@@ -242,7 +251,8 @@ object TopicList:
           statements,
           insideLines ++ outsideLines
         ),
-        () => rows(sure, open, both),
+        project,
+        () => rows(sure, open, both, project.used),
         article => placed(article.value)
       )
 
@@ -301,7 +311,8 @@ object TopicList:
     private def rows(
         certain: Array[Int],
         undecided: Array[Int],
-        contradictory: Array[Int]
+        contradictory: Array[Int],
+        project: Option[String]
     ): Iterator[Row] =
       // Many articles share a category, and many ways a link: each is put together once.
       val entries = mutable.HashMap.empty[LinkId, String]
@@ -326,9 +337,8 @@ object TopicList:
         val lines =
           Option.when(isInside(article))(text("inside", insideLines(inside(article)))) ++
             Option.when(isOutside(article))(text("outside", outsideLines(outside(article))))
-        val ratings = ratingsOf(graph.articleId(node))
-        val own = project.flatMap(Rating.of(ratings, _))
-        val quality = own.flatMap(_.quality).orElse(Rating.bestQuality(ratings))
+        val rated = ratings.fold(Vector.empty)(_.of(graph.articleId(node)))
+        val grades = Grades.of(rated, project)
         Row(
           graph.articleId(node),
           graph.articleTitle(node),
@@ -336,16 +346,16 @@ object TopicList:
           part,
           found.fold("")(_.categories),
           (found.fold(Vector.empty)(_.entries) ++ lines).mkString(EntrySeparator),
-          quality.map(_.word),
-          own.flatMap(_.importance).map(_.word),
-          ratings.map(rated).mkString(EntrySeparator)
+          grades.quality,
+          grades.importance,
+          rated.map(ratingText).mkString(EntrySeparator)
         )
 
       certain.iterator.map(row(_, Part.Certain)) ++
         undecided.iterator.map(row(_, Part.Undecided)) ++
         contradictory.iterator.map(row(_, Part.Contradictory))
 
-    private def rated(rating: Rating): String =
+    private def ratingText(rating: Rating): String =
       val quality = rating.quality.fold(Unknown)(_.word)
       s"${rating.project}: $quality, ${rating.importance.fold(Unknown)(_.word)}"
 

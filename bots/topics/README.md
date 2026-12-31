@@ -54,9 +54,11 @@ A User-Agent set without a contact is refused.
 | `--rules DIR` | all | the rulebook's folder (`bots/topics/rules/{wiki}` below the current folder) |
 | `--folder DIR` | all | read the run's files from this folder ([Without the network](#without-the-network)) |
 | `--statements FILE` | all but `prepare` | the statements' file (the newest that is kept) |
+| `--no-replicas` | `prepare` | read the projects of other wikis from their API alone ([From the replicas](#from-the-replicas)) |
 | `--topic CATEGORY` | `list`, `explain` | any category of the wiki, with or without `Категорія:`, with spaces or underscores |
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
+| `--beside FILE` | `list` | write where the articles of a project of another wiki stand in the topic ([Beside another wiki](#beside-another-wiki)) |
 | `--article TITLE` | `explain` | the article |
 | `--most N` | `explain` | at most so many ways (10) |
 
@@ -67,7 +69,7 @@ in the file about a list, as escapes such as `\u202e`; a list itself keeps title
 Exit statuses:
 
 - 0: done;
-- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a mistake in the rulebook, a topic, article or run that is not there, a wiki
+- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a `MEDIAWIKI4S_REPLICA_TUNNEL` that does not read or has no account, a mistake in the rulebook, a topic, article or run that is not there, a wiki
   without a complete run, a graph or statements that must be prepared first, or a statements' file that
   is damaged, of an older form or another wiki's;
 - 1: a dump, the service's answer or the reading or writing of a file failed (the line names the file
@@ -104,12 +106,41 @@ graph, and made again when `ratings.tsv` changes. Categories whose names almost 
 told: the wiki may have a new grade. A graph that was kept before has no ratings until `prepare` runs
 again; when the site has its run no more, `prepare` says so and goes on without them.
 
+When a topic's file names a [project of another wiki](#beside-another-wiki), `prepare` reads that project
+from [the wiki's replica](#from-the-replicas) or its API, once a day. One that cannot be read, or that has no articles, is told, and
+`prepare` goes on:
+
+```text
+project Chess of en.wikipedia, read from the wiki's API: 8,105 articles, 86 of them without an item, kept in {file}
+```
+
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, and the statements with every other property that a topic's file names. The service sometimes
 cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
 come whole. A graph or a statements' file of today that is kept already is not made again. The file
 says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
+
+#### From the replicas
+
+The [wiki replicas](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas), Wikimedia's copies of the
+wikis' databases, give such a project in one question, where the API takes many. `prepare` reads them
+when it can reach them, and the line then says `read from the replicas`:
+
+- on [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Toolforge), by itself, with the account that
+  Toolforge gives (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`);
+- elsewhere with such an account through an SSH tunnel, which you open and describe in
+  `MEDIAWIKI4S_REPLICA_TUNNEL`, as `enwiki=3310`
+  ([how to open it](../../database/README.md#the-wiki-replicas)).
+
+When a replica does not give the project, `prepare` tells why and asks the API:
+
+```text
+project Chess of en.wikipedia is not read from the replicas: cannot reach {host}
+```
+
+`--no-replicas` asks the API alone. Only these projects are read from the replicas; the graph is always
+made of the dumps.
 
 ### status
 
@@ -147,6 +178,7 @@ topic       Музика
 run         20261201 of uk.wikipedia
 statements  20261224
 rulebook    f5ccb50ebb5e
+project     Музика, by the topic's name
 articles    39,130 certain, 7,827 undecided (0 of them contradictory), 0 left out by outside
 categories  6,548 over followed links, 10,522 over all that are not stopped
 links       14,273 followed, 554 stopped, 5,570 undecided, of those from these categories
@@ -164,21 +196,69 @@ categories from the topic to the article), `entries` (what decided each link of 
 `importance` and `ratings`:
 
 ```text
-1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow	III		Музика: III, середня
+1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow	III	середня	Музика: III, середня
 ```
 
 `ratings` has what every project of the wiki says of the article, its quality and then its
 importance: `Київ: II, низька | Фізика: III, ?`, where `?` is a grade that the project says is
 unknown. Of these, `quality` is that of the topic's own project, and when it has none the best that
 any project gives. `importance` is that of the topic's own project alone, since what matters to
-another says nothing of this topic. So it is empty, and `list` says so, until the topic's file
-names the [project](#a-rulebook). An article that nobody has rated has three empty cells; when all are empty
+another says nothing of this topic. The topic's own
+project is the one that its file [names](#a-rulebook), else the one with exactly the name of the
+topic's category; the summary's line `project` says which it is and why. When there is neither,
+`importance` is empty and `list` says so. It then also tells the project that has rated much of the
+topic and little else, if there is one, but does not use it: a wider project's importance is not
+the topic's. An article that nobody has rated has three empty cells; when all are empty
 because no ratings are kept, `list` says so.
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
 output may not be a file that the tool reads, nor stand in the rulebook's folder or in that of the
 kept files.
+
+### Beside another wiki
+
+A project of another wiki, such as WikiProject Chess of the English Wikipedia, has its own view of
+what belongs to a subject, how good each article is and how much it matters. `--beside FILE` writes its
+articles to a file of their own, each with its place in the topic here. The project is named by a line
+of the [topic's file](#a-rulebook), and `prepare` reads it:
+
+```bash
+java -jar "$JAR" list --wiki uk.wikipedia --topic Шахи --out shakhy.tsv --beside chess.tsv
+```
+
+The articles are matched by their Wikidata items. The columns are `part`, `page_id`, `title`, `item`,
+`their_title`, `their_quality`, `their_importance`, `quality` and `importance`. The words of the other
+wiki are in the columns `their_…` alone; `quality` and `importance` are this wiki's, as in the list. The
+rows are in the order of their importance, then of their quality: what matters most there comes first.
+
+| `part` | Meaning |
+|---|---|
+| `certain`, `undecided`, `contradictory` | the article is in that part of the topic's list |
+| `elsewhere` | the article is here, but the topic does not bring it, or an `outside` line leaves it out |
+| `missing` | no article here has that item |
+
+The summary counts them:
+
+```text
+beside      Chess of en.wikipedia, 20261231: 8,105 articles, 86 of them without an item
+  1,798 certain, 412 undecided, 0 contradictory, 58 elsewhere, 5,751 missing
+```
+
+What to know when reading it:
+
+- Their importance is for readers of that wiki, and for that project. The English one says little of
+  subjects of Ukraine.
+- A good article there is a source to translate or to compare with. It says nothing of ours.
+- An article here without an item, or with a wrong one, has its subject counted as `missing`. An
+  article there without an item is only counted, in no row.
+- "Here" is this wiki on the day of the run, while the project is as `prepare` read it. An article
+  written since the run is still `missing`: look before you write one.
+- Many projects give no importance. The summary then says so.
+- The order knows the words of the English Wikipedia (`Top`, `High`, `FA`, `GA`…). For a wiki that uses
+  others, the rows are in the order of the titles there.
+- Only wikis with the extension PageAssessments have such projects. The project's name is written as
+  that wiki writes it, capitals too.
 
 ### explain
 
@@ -263,10 +343,20 @@ outside	P31	Q5	people are not wanted in this list
 
 `with subclasses` is optional and takes the item's subclasses in too.
 
-One more line names the wiki's project for the topic, whose ratings the [list](#list) shows first:
+One more line names the wiki's project for the topic, whose ratings the [list](#list) shows first. It
+is needed only when the project has another name than the topic's category:
 
 ```text
-project	Фізика
+project	Залізниця
+```
+
+`project	-` says that the topic has no project, not even one with its name.
+
+A `project` line of three cells names a project of another wiki, to [compare the topic
+with](#beside-another-wiki). It may stand beside the line of the wiki's own:
+
+```text
+project	en.wikipedia	Chess
 ```
 
 ### Writing a rule
@@ -325,6 +415,7 @@ selects and decides.
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 32 MB |
+| the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
 

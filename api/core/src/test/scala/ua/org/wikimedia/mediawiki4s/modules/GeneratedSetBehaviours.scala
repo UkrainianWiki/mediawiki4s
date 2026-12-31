@@ -288,7 +288,9 @@ abstract class GeneratedSetBehaviours(
           .map(p => p.wireName -> p.values)
       }
     }
-    examples.flatMap(_.enums()).exists((_, values) => values.nonEmpty) shouldBe true
+    val recorded = generatedPaths.flatMap(path => parametersOf(snapshot.info(path)))
+    examples.flatMap(_.enums()).exists((_, values) => values.nonEmpty) shouldBe
+      recorded.exists(options(_).nonEmpty)
   }
 
   it should "build the request of an action module, and none for another group" in {

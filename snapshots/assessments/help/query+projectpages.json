@@ -1,0 +1,157 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+projectpages-summary",
+        "params": [
+          "wpp",
+          "projectpages",
+          "query+projectpages"
+        ]
+      },
+      {
+        "key": "apihelp-query+projectpages-extended-description",
+        "params": [
+          "wpp",
+          "projectpages",
+          "query+projectpages"
+        ]
+      }
+    ],
+    "text": "List all pages associated with one or more projects.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projectpages-example-simple-1",
+            "params": [
+              "wpp",
+              "projectpages",
+              "query+projectpages"
+            ]
+          }
+        ],
+        "text": "Get first 10 pages associated with WikiProject <kbd>Medicine</kbd> or WikiProject <kbd>Anatomy</kbd>."
+      },
+      "query": "action=query&list=projectpages&wppprojects=Medicine|Anatomy"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projectpages-example-simple-2",
+            "params": [
+              "wpp",
+              "projectpages",
+              "query+projectpages"
+            ]
+          }
+        ],
+        "text": "Get first 10 pages associated with WikiProject <kbd>Medicine</kbd>, including assessment data."
+      },
+      "query": "action=query&list=projectpages&wppprojects=Medicine&wppassessments=true"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projectpages-example-generator",
+            "params": [
+              "wpp",
+              "projectpages",
+              "query+projectpages"
+            ]
+          }
+        ],
+        "text": "Get page info for first 10 pages associated with WikiProject <kbd>Textile Arts</kbd>."
+      },
+      "query": "action=query&generator=projectpages&prop=info&gwppprojects=Textile%20Arts"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PageAssessments"
+  ],
+  "licenselink": "//en.wikipedia.org/wiki/Special:Version/License/PageAssessments",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projectpages-param-assessments",
+            "params": [
+              "wpp",
+              "assessments",
+              "projectpages",
+              "query+projectpages"
+            ]
+          }
+        ],
+        "text": "Also return assessments for the pages returned."
+      },
+      "info": [],
+      "name": "assessments",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projectpages-param-projects",
+            "params": [
+              "wpp",
+              "projects",
+              "projectpages",
+              "query+projectpages"
+            ]
+          }
+        ],
+        "text": "The projects to list pages for. If this parameter is omitted, all projects will be included."
+      },
+      "info": [],
+      "name": "projects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+projectpages-param-limit",
+            "params": [
+              "wpp",
+              "limit",
+              "projectpages",
+              "query+projectpages"
+            ]
+          }
+        ],
+        "text": "The maximum number of pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "wpp",
+              "continue",
+              "projectpages",
+              "query+projectpages"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+projectpages"
+}

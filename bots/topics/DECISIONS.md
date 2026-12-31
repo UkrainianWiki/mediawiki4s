@@ -6,7 +6,13 @@ A new decision or gap goes here.
 
 - The error of a second `share` of a pair names the two categories in the order of their names, whichever way the lines have them.
 - Every project's rating of an article is kept and listed, and the columns `quality` and `importance` are only the tool's choice among them: in the Ukrainian Wikipedia's run of 2026-12-01 projects that rated the same article disagreed on its importance in 39% of the cases, on its quality in 7% ([the design](../../docs/superpowers/specs/2026-12-31-article-ratings-design.md)).
+- **A topic's own project is found by its name, not by its articles.** Of 26 topics tried on the Ukrainian Wikipedia's run of 2026-12-01, 17 have a project of their name. The best score by shared articles (`LikelyProject.score`) found 12 of these: a project that has rated little of its subject (theatre: 1% of the list) falls behind a neighbour. So the score only makes a proposal for a person, above 0.2; the 9 topics without a project had at most 0.20. Most topics were chosen by the names of projects, and the limit was set on the same topics, so both figures flatter.
+- **A project of another wiki is matched by Wikidata's items and written to a file of its own** ([the design](../../docs/superpowers/specs/2026-12-31-ratings-of-another-wiki-design.md)). Its importance is for that wiki's readers, so it never fills an empty cell of ours. A person names the project in the topic's file: nothing guesses it.
+- **When a replica does not give a project, the API is asked,** unlike in the metrics bot, which stops, since its figures have to say where they came from. Here both sources give the same articles, and the file says which it was. A rating of which the wiki has noted only one word is given by the replicas alone: the API then leaves out both.
 
 ## Known gaps
+
+- `missing` of `list --beside` rests on the items: an article here without its item, or with a wrong one, is counted as missing, and so is one written after the run.
+- `prepare` has not been run against Wikimedia's own replicas, so nobody knows yet how long they take beside the API.
 
 Those of the tool are in its [README](README.md#known-gaps).

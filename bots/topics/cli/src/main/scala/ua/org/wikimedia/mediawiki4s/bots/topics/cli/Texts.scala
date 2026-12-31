@@ -29,6 +29,9 @@ private[cli] object Words:
   /** A category's name, fit for a terminal. */
   def name(name: CategoryName): String = Shown.line(name.value)
 
+  /** A project of another wiki, fit for a terminal: `Chess of en.wikipedia`. */
+  def project(name: ProjectName): String = Shown.line(name.text)
+
   /** An article's title, fit for a terminal. */
   def title(title: PageTitle): String = Shown.line(title.value)
 
@@ -64,6 +67,14 @@ private[cli] object Warnings:
     Prepared.apart(run, statements).map { days =>
       s"warning: the statements are ${days.toString} days from the run (${Kept.stamp(statements)}, " +
         s"${Kept.stamp(run)}): a rule may follow or stop a link by what Wikidata said at another time"
+    }
+
+  /** Of a project of another wiki that was read at another time. */
+  def apart(run: LocalDate, project: TheirProject): Option[String] =
+    Prepared.apart(run, project.date).map { days =>
+      s"warning: the project ${Words.project(project.name)} is ${days.toString} days from the run " +
+        s"(${Kept.stamp(project.date)}, ${Kept.stamp(run)}): an article made or rated between them " +
+        "stands wrongly"
     }
 
   /** Of a graph whose files were not checked, unless they were a mounted copy of the site: there
@@ -105,7 +116,18 @@ private[cli] object PrepareText:
         s"kept in ${file.toString}"
     case Preparing.RatingsNotMade(run, why) =>
       s"no ratings of the run ${Kept.stamp(run)} are made: $why"
-    case Preparing.StatementsKept(file) =>
+    case Preparing.ProjectKept(name, file) =>
+      s"project ${Words.project(name)} of today kept already: ${file.toString}"
+    case Preparing.ProjectReading(name, source) =>
+      s"project ${Words.project(name)}: reading it from $source"
+    case Preparing.ProjectMade(file, made) =>
+      val articles = Words.counted(made.articles.size, "article")
+      s"project ${Words.project(made.name)}, read from ${made.source}: $articles, " +
+        s"${Words.number(made.withoutItem)} of them without an item, kept in ${file.toString}"
+    case Preparing.ProjectElsewhere(name, source, why) =>
+      s"project ${Words.project(name)} is not read from $source: $why"
+    case Preparing.ProjectNotMade(name, why) => s"project ${Words.project(name)} is not read: $why"
+    case Preparing.StatementsKept(file)      =>
       s"statements of today kept already: ${file.toString}"
     case Preparing.StatementsLack(_, lacking) =>
       s"the statements of today lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
@@ -154,9 +176,28 @@ private[cli] object RatingText:
     s"warning: quality and importance are left empty: $why; " +
       s"while the dumps have that run, this reads them: $command"
 
-  /** Of a topic without a project beside ratings that are there. */
-  val NoProject: String =
-    "importance is left empty: no file of topics/ names the wiki's project for this topic"
+  /** Of a topic for which no project is known, beside ratings that are there. */
+  def noProject(project: TopicProject): Option[String] = project match
+    case TopicProject.Unknown(likely) =>
+      Some(NoProject + likely.fold("")(found => s"; ${like(found)}"))
+    case _ => None
+
+  private val NoProject =
+    "importance is left empty: the wiki has no project of the topic's name, and no file of topics/ " +
+      "names another"
+
+  private def like(found: LikelyProject): String =
+    val common = s"${Words.number(found.common)} of these ${Words.number(found.articles)}"
+    s"${found.project} may be it, which has rated $common articles, and " +
+      s"${Words.number(found.rated)} in all"
+
+  /** Whose ratings a list takes for the topic's own. */
+  def project(project: TopicProject): Option[String] =
+    val says = project match
+      case TopicProject.Named(name)     => Some(s"$name, as the topic's file says")
+      case TopicProject.OfItsName(name) => Some(s"$name, by the topic's name")
+      case _                            => None
+    says.map(Words.line("project", _))
 
   /** The line of `status`. */
   def counts(run: LocalDate, ratings: Either[NoRatings, ArticleRatings]): Option[String] =
@@ -245,11 +286,27 @@ private[cli] object StatusText:
 /** What `list` tells of a list, on the standard error and in the file beside it. */
 private[cli] object ListText:
 
+  /** The project of another wiki, and how many of its articles stand where in the topic. */
+  private def beside(compared: Compared): Vector[String] =
+    val project = compared.project
+    val articles = Words.counted(project.articles.size, "article")
+    val counts = compared.comparison.counts
+    val parts = Beside.values.map(part => s"${Words.number(counts(part))} ${part.word}")
+    Vector(
+      Words.line(
+        "beside",
+        s"${Words.project(project.name)}, ${Kept.stamp(project.date)}: $articles, " +
+          s"${Words.number(project.withoutItem)} of them without an item"
+      ),
+      s"  ${parts.mkString(", ")}"
+    ) ++ Option.unless(compared.comparison.hasImportance)("  their project gives no importance")
+
   def apply(
       prepared: Prepared,
       version: String,
       topic: String,
       list: TopicList,
+      compared: Option[Compared],
       name: LinkId => String,
       notes: Vector[Note],
       ofRatings: Option[String]
@@ -265,7 +322,8 @@ private[cli] object ListText:
       Words.line("topic", topic),
       Words.line("run", s"${Kept.stamp(prepared.graph.date)} of ${prepared.graph.wiki}"),
       Words.line("statements", Kept.stamp(prepared.statements.date)),
-      Words.line("rulebook", version),
+      Words.line("rulebook", version)
+    ) ++ RatingText.project(list.project) ++ Vector(
       Words.line(
         "articles",
         s"${number(summary.certain)} certain, ${number(summary.undecided)} undecided " +
@@ -283,13 +341,17 @@ private[cli] object ListText:
           s"${number(summary.linksUndecided)} undecided, of those from these categories"
       )
     ) ++
+      compared.fold(Vector.empty)(beside) ++
       (if settle.isEmpty then settle
        else Vector("", "undecided links that would settle the most articles:") ++ settle) ++
       Words.notes(notes) ++
-      warnings(prepared, ofRatings)
+      warnings(
+        prepared,
+        ofRatings ++ compared.flatMap(one => Warnings.apart(prepared.graph.date, one.project))
+      )
 
-  private def warnings(prepared: Prepared, ofRatings: Option[String]): Vector[String] =
-    val warnings = Warnings.of(prepared) ++ ofRatings
+  private def warnings(prepared: Prepared, others: Iterable[String]): Vector[String] =
+    val warnings = Warnings.of(prepared) ++ others
     if warnings.isEmpty then warnings else "" +: warnings
 
 /** What `explain` prints. */
