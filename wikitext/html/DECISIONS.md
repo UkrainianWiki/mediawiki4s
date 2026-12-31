@@ -111,7 +111,8 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## Poems (`<poem>`)
 
-- **They are as Poem of MediaWiki 1.47 makes them.** 105 of 106 saved cases are the same to the byte, and so was the HTML of 19,999 of 20,000 random pages, about half of whose pieces were poems, their lines and tags. Of 182 poems on 80 pages of the Ukrainian, Hebrew and English Wikipedias and the Ukrainian Wikisource (2026-12-31), 181 were as the wiki's classic parser has them; the other has a picture without `data-file-width`.
+- **They are as Poem of MediaWiki 1.47 makes them.** 114 of 115 saved cases are the same to the byte, and so was the HTML of 19,999 of 20,000 random pages, about half of whose pieces were poems, their lines and tags. Of 182 poems on 80 pages of the Ukrainian, Hebrew and English Wikipedias and the Ukrainian Wikisource (2026-12-31), 181 were as the wiki's classic parser has them; the other has a picture without `data-file-width`.
+- **How long its lines may become** is told before they are made, and counts with the other texts beside a page (`Limits.mostText`): one colon becomes a hundred characters.
 - **A mark that MediaWiki leaves in the page** is not the same here. For a `<nowiki>` in an attribute that `{{#tag:poem}}` gives, both write a mark, with another number (`poem-49`); for a link in the words of a link, around a poem, MediaWiki shows its own `<!--LINK'" …-->`, which is left out here.
 
 ## Timelines (`<timeline>`)
@@ -233,7 +234,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 - **`ParserTestsSpec` runs the 1,787 of 2,215** that show a page of an English wiki, those of its extensions Cite, Kartographer, ImageMap and Poem with them. The others are of another language, of something else than a page (a section, a
   summary, a text before it is saved) or have settings that no `siteinfo` tells.
-- **1,649 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 57 a call that
+- **1,670 pass.** Each of the others has its line with a reason in `suites/parser-tests.tsv`: 12 show a page of a book or a picture by one of the gaps above, 50 have a tag that only an extension reads, 49 a call that
   needs the wiki and is told as a problem, one has the list of a map's errors, and 5 have a reason of their own.
 - **The indicators of a page** are compared where a test shows them (`showindicators`).
 - **The tests' wiki writes one anchor for a heading**, the older one. Here there are two, as in Wikimedia's wikis, so the spec compares the older.

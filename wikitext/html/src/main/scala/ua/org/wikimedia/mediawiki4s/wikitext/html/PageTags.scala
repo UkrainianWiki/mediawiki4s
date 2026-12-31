@@ -178,7 +178,13 @@ final private[html] class PageTags(
 
   private def poem(tag: Tag, place: TagPlace): Vector[Part] =
     val lineBreak = page.item("<br />")
-    val inside = inPlace(tag, place, Poem.lines(tag.content.getOrElse(""), lineBreak))
+    val text = tag.content.getOrElse("")
+    // Before the lines are made: they may be many times as long as the text.
+    val length = Poem.mostLength(text, lineBreak)
+    page.holdBeside(length)
+    val expanded = place.expanded(Poem.lines(text, lineBreak), _ => Some(tag))
+    page.holdBeside((expanded.text.length - length).max(0L))
+    val inside = kept(Passage(expanded, isShown = true, isOfPage = true))
     val attributes = Attributes.of(tag.copy(attributes = place.attributes))
     val isCompact = attributes.exists(_.name == Poem.Compact)
     val one = Poem(inside, filter.allowed(attributes, "div"), isCompact, lineBreak)
@@ -366,21 +372,37 @@ final private[html] class PageTags(
     */
   private def printOf(text: TagText): TextPrint =
     // Kept in the text itself: one that stays may be compared in many calls that are given up.
-    text.printed:
-      page
-        .partsOf(text.text)
-        .foldLeft(TextPrint.Empty): (before, part) =>
-          before ++ part.fold(TextPrint.of, printOf(_, _))
+    text.printed(printOf(text.text))
+
+  private def printOf(text: String): TextPrint =
+    page
+      .partsOf(text)
+      .foldLeft(TextPrint.Empty): (before, part) =>
+        before ++ part.fold(TextPrint.of, printOf(_, _))
 
   private def printOf(mark: String, held: Marks.Held): TextPrint = held match
     case Marks.Held.OfItem(html, _) => kept(html)(TextPrint.of(html))
     case Marks.Held.OfHeading(_)    => TextPrint.Empty
+    case Marks.Held.OfTag(tag) if Attributes.lowered(tag.name) == InLines =>
+      kept(tag)(printOfPoem(tag))
     case Marks.Held.OfTag(tag) if BySource(Attributes.lowered(tag.name)) =>
       kept(tag)(TextPrint.of(page.source(tag)))
     case Marks.Held.OfTag(tag) if isMap(Attributes.lowered(tag.name)) =>
       kept(tag)(TextPrint.of(page.source(tag) + idsOf(tag)))
     case Marks.Held.OfTag(tag) if isRead(Attributes.lowered(tag.name)) => TextPrint.of(mark)
     case Marks.Held.OfTag(tag) => kept(tag)(TextPrint.of(core.html(tag).html))
+
+  /** A poem shows what its template was given, so its source does not tell it. */
+  private def printOfPoem(tag: Tag): TextPrint =
+    results
+      .get(tag)
+      .getOrElse(Vector.empty)
+      .foldLeft(TextPrint.Empty): (before, part) =>
+        before ++ (part match
+          case Part.Html(html)     => TextPrint.of(html)
+          case Part.Of(poem: Poem) =>
+            TextPrint.of(poem.html("")) ++ printOf(poem.inside.expanded.text)
+          case Part.Of(_) => TextPrint.Empty)
 
   /** Markers that are counted make two maps differ that are written the same. */
   private def idsOf(tag: Tag): String =
@@ -421,10 +443,10 @@ private[html] object PageTags:
   private val InLines = "poem"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside, InLines)
+  private val BySource = Set(Shown, Parted, Drawn, Styles, Beside)
 
   /** The tags that are read whatever the wiki has. */
-  private val Always = BySource ++ Set(Ref, List)
+  private val Always = BySource ++ Set(Ref, List, InLines)
 
   /** What a tag has made, read after what was made before it. */
   type Made = Passage | Gallery | ImageMap | Timeline | PageMap | Poem

@@ -39,6 +39,8 @@ private[html] object Poem:
   private val Rule = "<hr />"
   private val Class = "class"
   private val Name = "poem"
+  private val Closing = "</span>"
+  private val Blank = "&#160;"
 
   // Only `\n` ends a line.
   private val Indented = Pattern.compile("(?dm)^(?<colons>:++)(?<line>.+)$")
@@ -47,17 +49,33 @@ private[html] object Poem:
   private val Newline = Pattern.compile("(?dm)(?<!^----)\n")
   private val Blanks = Pattern.compile("(?dm)^ +")
 
+  /** What stands around a line that begins with so many `colons`. */
+  private def openingOf(colons: Int): String =
+    "<span class=\"mw-poem-indented\" style=\"display: inline-block; " +
+      s"margin-inline-start: ${colons.toString}em;\">"
+
+  /** At most how many characters [[lines]] gives, told without making them: each short line of
+    * `text` may become a hundred characters.
+    */
+  def mostLength(text: String, lineBreak: String): Long =
+    def sum(pattern: Pattern)(added: Matcher => Long): Long =
+      val found = pattern.matcher(text)
+      Iterator.continually(found).takeWhile(_.find()).map(added).sum
+    val indented = sum(Indented): line =>
+      openingOf(line.end("colons") - line.start("colons")).length.toLong + Closing.length
+    val blanks = sum(Blanks)(found => (found.end - found.start).toLong * Blank.length)
+    text.length + indented + blanks + text.count(_ == '\n').toLong * lineBreak.length
+
   /** The wikitext of a poem's `text`, with `lineBreak` at the end of each line but the last. */
   def lines(text: String, lineBreak: String): String =
     val indented = Indented
       .matcher(text)
       .replaceAll: line =>
-        val opening = "<span class=\"mw-poem-indented\" style=\"display: inline-block; " +
-          s"margin-inline-start: ${line.group("colons").length.toString}em;\">"
-        Matcher.quoteReplacement(s"$opening${line.group("line")}</span>")
+        val opening = openingOf(line.group("colons").length)
+        Matcher.quoteReplacement(s"$opening${line.group("line")}$Closing")
     val bare = LastNewline.matcher(FirstNewline.matcher(indented).replaceFirst("")).replaceFirst("")
     val broken = Newline.matcher(bare).replaceAll(Matcher.quoteReplacement(s"$lineBreak\n"))
-    Blanks.matcher(broken).replaceAll(blanks => "&#160;".repeat(blanks.group().length))
+    Blanks.matcher(broken).replaceAll(blanks => Blank.repeat(blanks.group().length))
 
   /** `attributes` with the class of a poem before their own ones. */
   private def named(attributes: Vector[Attribute]): Vector[Attribute] =

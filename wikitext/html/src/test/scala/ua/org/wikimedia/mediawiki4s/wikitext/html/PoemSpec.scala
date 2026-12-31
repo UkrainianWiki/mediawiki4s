@@ -21,6 +21,14 @@ class PoemSpec extends AnyFlatSpec with Matchers with TimeLimits:
       "margin-inline-start: 2em;\">a</span>"
   }
 
+  it should "be no longer than is told before" in {
+    val texts =
+      Vector("", "\n", "\n:a\n::b\n", ":::", "  a\n b", "a\n----\nb", "::".repeat(20) + "a\n\n")
+    for text <- texts do
+      val length = Poem.lines(text, "<br />").length.toLong
+      Poem.mostLength(text, "<br />") should (be >= length and be <= length + 20 + 2 * text.length)
+  }
+
   it should "be read in linear time" in {
     for one <- Vector("\n", ":", " ", ":a\n", "----\n") do
       failAfter(5.seconds)(Poem.lines(one * 100_000, "|").length should be > 0)

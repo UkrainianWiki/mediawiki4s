@@ -23,6 +23,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     "Шаблон:Links" -> "[[Y]] [[Є]] [[Файл:c.jpg]]",
     "Шаблон:Tag" -> "a<hiero>b</hiero>",
     "Шаблон:Nested" -> "{{#tag:pre|<hiero>a</hiero>}}",
+    "Шаблон:Long poem" -> s"<poem>${":a\n" * 350_000}</poem>",
     "Є" -> "a"
   ).map((name, text) => PageTitle(name) -> text)
 
@@ -284,6 +285,11 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     )
       .render(PageTitle("[<b>"), "{{PAGENAME}} [[/a]]", wiki.at)
       .html should startWith("<p>")
+  }
+
+  "Poems that would be too long" should "be told before they are made" in {
+    val page = Soon.within(20.seconds)(render("{{Long poem}}" * 40))
+    page.problems should have size 40
   }
 
   "Many problems" should "be told soon" in {
