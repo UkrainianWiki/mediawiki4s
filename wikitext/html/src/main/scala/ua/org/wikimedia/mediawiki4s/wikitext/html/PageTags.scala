@@ -12,20 +12,18 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.cite.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.files.Gallery
-import ua.org.wikimedia.mediawiki4s.wikitext.html.math.{FormulaTags, Formulas}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.math.Formulas
 import ua.org.wikimedia.mediawiki4s.wikitext.html.styles.{StyleSheets, TemplateStyles}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.tags.*
-import ua.org.wikimedia.mediawiki4s.wikitext.math.Formula
 
 /** Reads the footnotes of a page, `<ref>` and `<references>`, while it is expanded, as MediaWiki's
-  * extension Cite does, its galleries, its formulas, its indicators and the styles of its
-  * templates. What it makes is wikitext again, which [[PageRun]] turns into HTML.
+  * extension Cite does, its galleries, its indicators and the styles of its templates. What it
+  * makes is wikitext again, which [[PageRun]] turns into HTML.
   */
 final private[html] class PageTags(
     page: TagPage,
     site: ExpansionSite,
     rules: ReferenceRules,
-    formulaMode: Formula.Mode,
     facts: PageFacts,
     sheets: StyleSheets,
     extensions: Vector[TagExtension]
@@ -44,7 +42,6 @@ final private[html] class PageTags(
 
   /** Those that the page shows once it is whole. */
   val formulas: Formulas = Formulas(page.mostBeside, Notices(site.messages))
-  private val formulaTags = FormulaTags(page, formulaMode, filter, formulas)
 
   /** Whether the tag `name` is read here. */
   def isRead(name: String): Boolean = Always(name) || byName.contains(name)
@@ -65,7 +62,8 @@ final private[html] class PageTags(
   private var last = Vector.empty[Part]
   // scalafix:on DisableSyntax.var
 
-  private val open = PageOfTags(page, facts, one => state = state.copy(made = state.made :+ one))
+  private val open =
+    PageOfTags(page, facts, formulas, one => state = state.copy(made = state.made :+ one))
 
   /** The extensions as they read this page, and each by the names of its tags. */
   private val (reading, byName) =
@@ -134,9 +132,6 @@ final private[html] class PageTags(
       false
     case Beside =>
       results.put(tag, orWritten(tag)(beside(tag, place)))
-      false
-    case name if FormulaTags.Names(name) =>
-      results.put(tag, orWritten(tag)(Vector(Part.Html(formulaTags.read(tag)))))
       false
     case name =>
       byName.get(name).foreach(reader => results.put(tag, orWritten(tag)(read(tag, place, reader))))
@@ -375,7 +370,7 @@ private[html] object PageTags:
   private val Beside = "indicator"
 
   /** Tags that show the same when they are written so. */
-  private val BySource = Set(Shown, Styles, Beside) ++ FormulaTags.Names
+  private val BySource = Set(Shown, Styles, Beside)
 
   /** The tags that are read whatever the wiki has. */
   private val Always = BySource ++ Set(Ref, List)

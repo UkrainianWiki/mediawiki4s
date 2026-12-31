@@ -142,6 +142,11 @@ class MapsSpec extends AnyFlatSpec with Matchers:
     ids("x") shouldBe ids("x")
     ids("x") should not be ids("y")
 
+  "A formula in the words of a map" should "be shown" in:
+    val page = rendered("{{#tag:maplink||text=<math>x</math>|latitude=1|longitude=2}}")
+    page.html should (include("<math") and not include "\u007f")
+    page.problems shouldBe empty
+
   "What a page writes into a map" should "stay in its attribute" in:
     val bad = "&quot;&gt;&lt;script&gt;x&lt;/script&gt;&quot; onload=&quot;x"
     val page = rendered(

@@ -107,7 +107,8 @@ class ExtensionsSpec extends AnyFlatSpec with Matchers:
   }
 
   "What an extension may ask of a page" should "be refused once the page is expanded" in {
-    an[IllegalStateException] should be thrownBy render("<counted>a</counted>", Late)
+    for ask <- Vector[(PageOfTags, Tag) => Any](_.text(_, "a"), (page, _) => page.formulas) do
+      an[IllegalStateException] should be thrownBy render("<counted>a</counted>", Late(ask))
   }
 
   "A name" should "belong to one extension" in {
@@ -178,8 +179,8 @@ private object ExtensionsSpec:
 
       def ask(): Unit = askedAt += count.value: Unit
 
-  /** Asks for a text when its HTML is written. */
-  object Late extends TagExtension:
+  /** Asks for something when its HTML is written. */
+  final class Late(ask: (PageOfTags, Tag) => Any) extends TagExtension:
     def names: Set[String] = Set("counted")
 
     def onPage(page: PageOfTags): TagsOnPage = new TagsOnPage:
@@ -187,11 +188,11 @@ private object ExtensionsSpec:
         val made = new OwnMade:
           def files(writing: PageWriting): Vector[FileName] = Vector.empty
           def html(writing: PageWriting): MadeHtml =
-            page.text(tag, "a"): Unit
+            Late.this.ask(page, tag): Unit
             MadeHtml("", Vector.empty)
         ReadTag(Vector(page.keep(made)), Print.Source)
 
       def ask(): Unit = ()
 
   final class Named(val names: Set[String]) extends TagExtension:
-    def onPage(page: PageOfTags): TagsOnPage = Late.onPage(page)
+    def onPage(page: PageOfTags): TagsOnPage = Late((_, _) => ()).onPage(page)
