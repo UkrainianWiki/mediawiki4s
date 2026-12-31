@@ -109,6 +109,25 @@ class IndexedDumpSpec extends AnyFlatSpec with Matchers:
                 stores.summaries(asked, Languages, Wikis)
   }
 
+  it should "answer what a store before it does not know" in {
+    withDump(): (whole, root) =>
+      val uses = Map("wbc_entity_usage" -> Vector("'Q2'"))
+      ItemExtract(
+        ItemDump(root.resolve(Name)),
+        Vector(madeRun(root, "uk.wikipedia", "ukwiki", uses)),
+        Vector("ukwiki"),
+        None
+      ).write(root.resolve("small"), Languages, 1, _ => ()): Unit
+      Using.resource(ItemStore.open(root.resolve("small"))): store =>
+        val asked = lines.map(idOf) ++ ids("Q50", "Q60", "Q99", "P8")
+        val both = store.of("ukwiki").orElse(whole.of("ukwiki"))
+        store.of("ukwiki").entities(asked).size should be < whole.of("ukwiki").entities(asked).size
+        both.entities(asked) shouldBe whole.of("ukwiki").entities(asked)
+        both.summaries(asked, Languages, Wikis).keySet shouldBe
+          whole.of("ukwiki").summaries(asked, Languages, Wikis).keySet
+        both.itemsWith("enwiki", Vector("Last")) shouldBe Map("Last" -> Some(id("Q2147483647")))
+  }
+
   it should "answer for every language and every wiki that it names" in {
     withDump(): (dump, _) =>
       dump.about.wikis shouldBe Vector("crhwiki", "enwiki", "ukwiki")

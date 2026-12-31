@@ -86,3 +86,38 @@ trait EntitySource:
       @unused labels: Vector[String],
       @unused language: String
   ): Map[String, Option[EntityId]] = Map.empty
+
+  /** This source and, for what it does not know about, `other`: a small store before a whole dump.
+    * What this one answers stands, also that something is not there. `other` is asked once a
+    * question, and not at all when nothing is left.
+    */
+  def orElse(other: EntitySource): EntitySource = OneBeforeAnother(this, other)
+
+private final class OneBeforeAnother(first: EntitySource, second: EntitySource)
+    extends EntitySource:
+
+  def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] =
+    both(titles)(_.itemsOf(_))
+
+  def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] = both(ids)(_.entities(_))
+
+  override def summaries(
+      ids: Vector[EntityId],
+      languages: Vector[String],
+      sites: Vector[String]
+  ): Map[EntityId, Summary] = both(ids)(_.summaries(_, languages, sites))
+
+  override def itemsWith(site: String, titles: Vector[String]): Map[String, Option[EntityId]] =
+    both(titles)(_.itemsWith(site, _))
+
+  override def properties(
+      labels: Vector[String],
+      language: String
+  ): Map[String, Option[EntityId]] = both(labels)(_.properties(_, language))
+
+  private def both[A, B](asked: Vector[A])(
+      question: (EntitySource, Vector[A]) => Map[A, B]
+  ): Map[A, B] =
+    val known = question(first, asked)
+    val left = asked.filterNot(known.contains)
+    if left.isEmpty then known else question(second, left) ++ known
