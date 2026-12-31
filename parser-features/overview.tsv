@@ -38,5 +38,5 @@ Families of wikis	Wikivoyage	page	only:Wikivoyage, call:PAGEBANNER, call:assessm
 Families of wikis	Wiktionary	page				
 Where the data comes from	a live wiki	both				
 Where the data comes from	a dump	both				
-Where the data comes from	without a network	both		expanded-text		
+Where the data comes from	without a network	both		any		Every parser was run without one, so any right answer that it gave in a run is enough
 Where the data comes from	an API like MediaWiki's	both				

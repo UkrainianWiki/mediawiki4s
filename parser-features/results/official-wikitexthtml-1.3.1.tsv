@@ -1,4 +1,4 @@
-# tests 6cd7da8f, adapter 3ce3ff5b
+# tests 6cd7da8f, adapter 6d99b35e
 id	case	state	answer
 official/lua/calls	bc464796	no Lua	
 official/scribunto/Common/load	9500dd4c	no Lua	

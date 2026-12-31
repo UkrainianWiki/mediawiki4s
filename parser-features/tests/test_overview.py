@@ -228,6 +228,25 @@ class Cells(unittest.TestCase):
     def cell(self, one, other, judged=frozenset({A, B, C})):
         return overview.cell_of(one, other, judged)
 
+    def test_a_row_of_any_run_is_there_for_who_gave_one_right_answer(self):
+        mine = row(name="without a network", probes=overview.ANY)
+        for one, behind in (
+                (parser(probes={"probe/a-1": "other", "probe/html-3": "same"}),
+                 {"probes": {"probe/html-3": "same"}}),
+                (parser(names={A: "no", B: "partly"}), {"names": [[*B, "partly"]]})):
+            cell = self.cell(mine, one)
+            self.assertEqual((cell["state"], cell["from"], cell["right"], cell["of"]),
+                             ("yes", "run", 1, 1))
+            self.assertEqual({key: cell[key] for key in behind}, behind)
+            self.assertEqual(overview.words(cell), "yes")
+
+    def test_a_row_of_any_run_goes_by_the_documentation_without_a_right_answer(self):
+        mine = row(probes=overview.ANY)
+        says = [{"row": "a dump", "answer": "yes", "url": URL}]
+        wrong = {"probes": {"probe/a-1": "other"}, "names": {A: "only 0 or nothing", B: "no"}}
+        self.assertEqual(self.cell(mine, parser(**wrong, says=says))["from"], "says")
+        self.assertEqual(self.cell(mine, parser(**wrong))["state"], "unknown")
+
     def test_the_order_run_says_unknown(self):
         says = [{"row": "a dump", "answer": "yes", "url": URL}]
         mine = row(names=[A])

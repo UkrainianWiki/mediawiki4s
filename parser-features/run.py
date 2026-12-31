@@ -502,7 +502,26 @@ def result(cases, answers, first):
 
 
 # What a parser is asked with. The rest of a case is for the judging.
-ASKED = ("title", "text", "pages", "as")
+ASKED = ("title", "text", "pages", "as", "language")
+
+
+def save_answers(path, first, some):
+    """Writes the lines of a run behind what made them: the wikis and the adapter, by the head of its
+    result."""
+    with open(path, "w", encoding="utf-8") as file:
+        for line in ({"head": first}, *some):
+            file.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+
+def answers_in(path, first):
+    """The lines of a run, which has to be of the wikis and the adapter as they are now."""
+    head, *some = lines(path)
+    if "head" not in head:
+        raise Refused(f"the answers in {path.name} do not tell what made them: ask the parser anew")
+    if head["head"] != first:
+        raise Refused(f"the answers in {path.name} are of another adapter or wiki: "
+                      "ask the parser anew")
+    return some
 
 
 def is_asked(case, saved):
@@ -826,7 +845,7 @@ def main(arguments):
     answers = {}
     try:
         if "--judge" in asked or "--ask" in asked:
-            saved = lines(cache() / "answers" / f"{folder.name}-{called}.jsonl")
+            saved = answers_in(cache() / "answers" / f"{folder.name}-{called}.jsonl", first)
             new = {case["id"] for case in new_ones(cases, saved)} if "--ask" in asked else set()
             answers = saved_answers(
                 [case for case in cases if case["id"] not in new], saved,
@@ -855,12 +874,9 @@ def main(arguments):
         return 0
     report(sets, answers)
     part = f".{asked['--cases']}" if "--cases" in asked else ""
-    with open(cache() / "answers" / f"{folder.name}-{called}{part}.jsonl", "w",
-              encoding="utf-8") as file:
-        for case in cases:
-            answer = answers[case["id"]]
-            file.write(json.dumps({"state": state_of(case, answer), **case, "answer": answer},
-                                  ensure_ascii=False) + "\n")
+    save_answers(cache() / "answers" / f"{folder.name}-{called}{part}.jsonl", first, [
+        {"state": state_of(case, answer), **case, "answer": answer}
+        for case in cases for answer in [answers[case["id"]]]])
     if not part:
         RESULTS.mkdir(exist_ok=True)
         (RESULTS / f"{folder.name}-{called}.tsv").write_text(
