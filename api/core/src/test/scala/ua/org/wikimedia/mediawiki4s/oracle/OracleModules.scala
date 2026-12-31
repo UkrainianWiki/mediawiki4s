@@ -576,6 +576,7 @@ object OracleModules:
     fixedProp(TemplatesParams.meta, pageRows("templates"))(Templates()),
     fixedProp(ImagesParams.meta, pageRows("images"))(Images()),
     fixedProp(CategoryInfoParams.meta, Pages)(CategoryInfo()),
+    fixedProp(PagePropsParams.meta, Pages)(PageProps()),
     // list modules of a selection
     selected(
       UsersParams.meta,
