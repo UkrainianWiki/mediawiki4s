@@ -45,3 +45,6 @@ runs:
         path: ${{ steps.names.outputs.paths }}
         key: ${{ steps.names.outputs.key }}
         restore-keys: sbt-libraries-1-
+    - name: Trial marker
+      shell: bash
+      run: touch "$RUNNER_TEMP/marker"

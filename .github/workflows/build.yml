@@ -79,6 +79,13 @@ jobs:
           compression-level: 0
           retention-days: 3
           if-no-files-found: error
+      - name: Trial report
+        if: always()
+        run: |
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
+          grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
+
 
   style:
     name: style
@@ -100,6 +107,13 @@ jobs:
         run: sbt -Dsbt.color=false scalafmtCheckAll scalafmtSbtCheck
       - name: Code style
         run: sbt -Dsbt.color=false "scalafixAll --check"
+      - name: Trial report
+        if: always()
+        run: |
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
+          grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
+
 
   test:
     name: test (${{ matrix.part }})
@@ -143,6 +157,13 @@ jobs:
         env:
           TASK: ${{ matrix.task }}
         run: sbt -Dsbt.color=false "$TASK"
+      - name: Trial report
+        if: always()
+        run: |
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
+          grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
+
 
   jars:
     name: jars
@@ -184,6 +205,13 @@ jobs:
           curl --silent --show-error --fail --output /dev/null "${address}licences.txt"
           exec {BOT[1]}>&-
           wait "$bot"
+      - name: Trial report
+        if: always()
+        run: |
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
+          grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
+
 
   # The check that the ruleset of main requires. It runs also when one of the others failed, since a job
   # that is skipped counts as passed.
@@ -245,6 +273,13 @@ jobs:
       - uses: ./.github/actions/scala
       - name: Compatibility
         run: sbt -Dsbt.color=false compatCheck
+      - name: Trial report
+        if: always()
+        run: |
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
+          grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
+
 
   # The consumer smoke project (smoke/, its own build) compiles and runs against the artifacts as
   # published locally, on the Scala version of the build and on the newest Scala 3 release. No secret.
@@ -300,6 +335,13 @@ jobs:
         if: matrix.scala == 'build'
         working-directory: smoke/java
         run: gradle --no-daemon --console=plain run runKotlin
+      - name: Trial report
+        if: always()
+        run: |
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
+          grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
+
 
   generated:
     name: generated
@@ -326,3 +368,10 @@ jobs:
             echo "::error::Generated sources differ from the snapshot, or a source file is not formatted (sbt generateModules also formats). Run 'sbt generateModules' or 'sbt coverageReport' and commit the result; never edit a generated file."
             exit 1
           fi
+      - name: Trial report
+        if: always()
+        run: |
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
+          grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
+
