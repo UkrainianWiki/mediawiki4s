@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import java.util.Locale
-
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
@@ -85,17 +83,13 @@ object SiteInfo:
         w("name").str -> w("aliases").arr.toVector.map(a => MarkupWords.Word(a.str, caseSensitive))
       }
     }.toMap
-    val functions = strings("functionhooks")
-    val variables = strings("variables")
-    MarkupWords(
-      extensionTags = strings("extensiontags")
-        .map(_.stripPrefix("<").stripSuffix(">").toLowerCase(Locale.ROOT))
-        .toSet,
-      functions = functions.map(name => name -> functionWords(magicWords, name).toSet).toMap,
-      variables = variables.map(name => name -> wordsOf(magicWords, name).toSet).toMap,
-      others = (magicWords -- functions -- variables).view.mapValues(_.toSet).toMap,
+    MarkupWords.listed(
+      extensionTags = strings("extensiontags"),
+      functions = strings("functionhooks"),
+      variables = strings("variables"),
       protocols = strings("protocols"),
-      switches = strings("doubleunderscores").toSet
+      switches = strings("doubleunderscores"),
+      magicWords = magicWords
     )
 
   /** What the wiki decides about links (`siprop=general|interwikimap`). A wiki that does not tell
@@ -183,49 +177,6 @@ object SiteInfo:
     )
 
   private val MagicLinks = Set("ISBN", "PMID", "RFC")
-
-  private type MagicWords = Map[String, Vector[MarkupWords.Word]]
-
-  private def wordsOf(magicWords: MagicWords, name: String): Vector[MarkupWords.Word] =
-    magicWords.getOrElse(name, Vector(MarkupWords.Word(name, caseSensitive = false)))
-
-  /** The words of the function `name` as `Parser::setFunctionHook` registers them. */
-  private def functionWords(magicWords: MagicWords, name: String): Vector[MarkupWords.Word] =
-    for
-      word <- wordsOf(magicWords, name)
-      called = word.text.stripSuffix(":").stripSuffix("\uff1a")
-      text <-
-        if called.startsWith("#") || FunctionsWithoutHash(name) then Vector(called)
-        else if FunctionsWithHash(name) then Vector(s"#$called")
-        else Vector(s"#$called", called)
-    yield word.copy(text = text)
-
-  /** The functions that a page calls without a `#`, by their names in `functionhooks`. No wiki
-    * tells them, so this list and the next one are kept by hand: what ten of Wikimedia's wikis
-    * answered on 2026-12-26, and eleven on 2026-12-30, when every word was called in both ways.
-    * `MarkupWordsIntegrationSpec` asks two of them again. `pagesinnamespace` is from
-    * `CoreParserFunctions` of 1.47, since Wikimedia has it switched off.
-    */
-  private val FunctionsWithoutHash: Set[String] =
-    """anchorencode basepagename basepagenamee bidi canonicalurl canonicalurle cascadingsources
-      |categorysort defaultsort displaytitle filepath formatnum fullpagename fullpagenamee
-      |fullurl fullurle gender grammar int lc lcfirst localurl localurle namespace namespacee
-      |namespacenumber noexternallanglinks ns nse numberingroup numberofactiveusers
-      |numberofadmins numberofarticles numberofedits numberoffiles numberofpages numberofusers
-      |PAGEBANNER padleft padright pageid pagename pagenamee pagesincategory pagesinnamespace pagesize pendingchangelevel
-      |plural protectionexpiry protectionlevel revisionday revisionday2 revisionid
-      |revisionmonth revisionmonth1 revisiontimestamp revisionuser revisionyear rootpagename
-      |rootpagenamee shortdesc subjectpagename subjectpagenamee subjectspace subjectspacee
-      |subpagename subpagenamee talkpagename talkpagenamee talkspace talkspacee uc ucfirst
-      |urlencode""".stripMargin.split("\\s+").toSet
-
-  /** Those that need the `#`. */
-  private val FunctionsWithHash: Set[String] =
-    """assessment babel bcp47 calendar categorytree chart commaSeparatedList contentmodel
-      |coordinates dd2dms deg2dd dir expr formal formatdate geoLink if ifeq iferror ifexist ifexpr
-      |insider interlanguagelink interwikilink invoke isbn isin language lqtpagelimit lst lsth lstx
-      |mentor property rel2abs related special speciale statements switch tag target time timef timefl
-      |timel titleparts translation uic useliquidthreads""".stripMargin.split("\\s+").toSet
 
   /** `query` is the `query` object of a `meta=siteinfo` response. `general` is required (a missing
     * one is a `NoSuchElementException`); a section that was not requested is empty. A malformed

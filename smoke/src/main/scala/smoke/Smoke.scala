@@ -35,6 +35,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.{FieldNames, WikiSyntax, Wikitext}
 import ua.org.wikimedia.mediawiki4s.wikitext.api.{PageAsked, SavedPage, ServedWiki, WikitextApi}
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Expander, ExpansionSite, Limits, PageSource}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{HtmlRenderer, PageRules, ReferenceRules, StyleRules}
+import ua.org.wikimedia.mediawiki4s.wikitext.javaapi.Wiki as JavaWiki
 import ua.org.wikimedia.mediawiki4s.wikitext.languagenames.AllLanguageNames
 import ua.org.wikimedia.mediawiki4s.wikitext.lua.{LuaLimits, LuaModules}
 
@@ -211,6 +212,10 @@ final case class SmokeSite(id: Int, name: Option[String])
     .tables.flatMap(_.records).flatten
   require(tableRows.map(_.to[SmokeSite]) == Vector(Right(SmokeSite(5, Some("c")))), "wikitext: a row")
   require(tableRows.map(_.as[(name: String)].map(_.name)) == Vector(Right("c")), "wikitext: as")
+
+  // mediawiki4s-wikitext-java: the same, by the parser for Java
+  val forJava = JavaWiki.english().parse("{{Box|{{Example_name|a=1}}}}").templates("Example name")
+  require(forJava.get(0).value("a").get == "1", s"wikitext-java: $forJava")
 
   // mediawiki4s-wikitext-expand: a template filled in
   val example = SiteInfo.General(

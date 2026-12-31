@@ -61,5 +61,5 @@ class TranscludedSpec extends AnyFlatSpec with Matchers:
     )
     changes.foreach: change =>
       val refusal = intercept[IllegalArgumentException](change())
-      refusal.getMessage should include("Wikitext.parse")
+      refusal.getMessage should include("as it is viewed")
   }
