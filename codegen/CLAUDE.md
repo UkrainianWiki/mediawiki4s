@@ -37,7 +37,7 @@ The `.tsv` files are in `src/main/resources/`, sorted; the head of each has its 
 | `module-names.tsv` | a class name of several words | the class is the name capitalised |
 | `open-enums.tsv` | an enumeration whose values depend on the wiki | it is closed |
 | `id-params.tsv` | the id type of an `integer` parameter | `NameFilesSpec` fails for a name ending in `id` or `ids` |
-| `sum-params.tsv` | a recorded group's sum: its type, setter or argument and cases; a group MediaWiki checks in PHP that no probe finds; one left out, with its reason | the group's members stay setters of their own |
+| `sum-params.tsv` | for core's modules only, a recorded group's sum: its type, setter or argument and cases; a group MediaWiki checks in PHP that no probe finds; one left out, with its reason | the group's members stay setters of their own |
 | `title-params.tsv` | the title type of a `string` or `title` parameter | `NameFilesSpec` fails for a `title`, and for a `string` named like one |
 | `id-keys.tsv` | the kind of a key in an answer; for core's test `IdKeyCheck`, not for the generator | `IdKeyCheck` fails for a key named like an id or a title |
 | `table-names.tsv`, `table-columns.tsv`, `table-differences.tsv` | what the schemas of the dump tables leave open | the generation stops |

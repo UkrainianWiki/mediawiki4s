@@ -5,7 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 /** Parses content and returns parser output.
   *
@@ -45,46 +45,22 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   private def without(name: String): ParseParams =
     new ParseParams(ParamsSupport.drop(underlying, name))
 
-  /** Title of page the text belongs to. If omitted, `contentmodel` must be specified, and `API`
-    * will be used as the title.
-    *
-    * `title`: string; title form `page`.
+  /** Sets `page`, `pageid`, `oldid`, `text`, `title`, `revid`: the case given sends its own, and
+    * the others are taken out.
     */
-  def title[A](value: A)(using form: PageForm[A]): ParseParams =
-    withParam("title", ParamValue.Single(form.title(value).value))
-
-  /** Text to parse. Use `title` or `contentmodel` to control the content model.
-    *
-    * `text`: text.
-    */
-  def text(value: String): ParseParams = withParam("text", ParamValue.Single(value))
-
-  /** Revision ID, for `{{REVISIONID}}` and similar variables.
-    *
-    * `revid`: integer; a `RevisionId`.
-    */
-  def revid(value: RevisionId): ParseParams =
-    withParam("revid", ParamValue.Single(value.value.toString))
+  def source(value: ParseParams.Source): ParseParams =
+    new ParseParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("page", "pageid", "oldid", "text", "title", "revid")
+      ) ++ ParseParams.sourcePairs(value)
+    )
 
   /** Summary to parse.
     *
     * `summary`: string.
     */
   def summary(value: String): ParseParams = withParam("summary", ParamValue.Single(value))
-
-  /** Parse the content of this page. Cannot be used together with `text` and `title`.
-    *
-    * `page`: string; title form `page`.
-    */
-  def page[A](value: A)(using form: PageForm[A]): ParseParams =
-    withParam("page", ParamValue.Single(form.title(value).value))
-
-  /** Parse the content of this page. Overrides `page`.
-    *
-    * `pageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): ParseParams =
-    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** If `page` or `pageid` is set to a redirect, resolve it.
     *
@@ -95,13 +71,6 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   /** `redirects` when `on`, else left out. */
   def redirects(on: Boolean): ParseParams =
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
-
-  /** Parse the content of this revision. Overrides `page` and `pageid`.
-    *
-    * `oldid`: integer; a `RevisionId`.
-    */
-  def oldid(value: RevisionId): ParseParams =
-    withParam("oldid", ParamValue.Single(value.value.toString))
 
   /** Which pieces of information to get.
     *
@@ -731,3 +700,28 @@ object ParseParams:
       Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): Contentmodel =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `source` takes: each case sends its parameters. */
+  enum Source:
+    /** Sends `page`, `pageid`. */
+    case Page(page: PageRef[PageTitle])
+
+    /** Sends `oldid`. */
+    case Revision(oldid: RevisionId)
+
+    /** Sends `text`, `title`, `revid`. */
+    case Text(text: String, title: Option[PageTitle], revid: Option[RevisionId])
+
+  /** The parameters each case of `ParseParams.Source` sends. */
+  private def sourcePairs(value: ParseParams.Source): Vector[(String, ParamValue)] = value match
+    case c: Source.Page     => sourcePagePairs(c.page)
+    case c: Source.Revision => Vector("oldid" -> ParamValue.Single(c.oldid.value.toString))
+    case c: Source.Text     =>
+      Vector("text" -> ParamValue.Single(c.text)) ++ c.title
+        .map(x => "title" -> ParamValue.Single(x.value))
+        .toVector ++ c.revid.map(x => "revid" -> ParamValue.Single(x.value.toString)).toVector
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def sourcePagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("page" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("pageid" -> ParamValue.Single(id.value.toString))

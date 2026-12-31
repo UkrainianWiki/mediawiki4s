@@ -173,6 +173,13 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
       ".fromslots(\"x\").to(Compare.Side.Relative(Compare.Relative.Prev))"
   }
 
+  it should "give a case that holds a shared sum one example for each of that sum's cases" in {
+    render(TestModules.Sums.notification).extraExamples shouldBe Vector(
+      "SamplenotifyParams().pages(SamplenotifyParams.Pages.One(PageRef.Title(PageTitle(\"x\"))))",
+      "SamplenotifyParams().pages(SamplenotifyParams.Pages.One(PageRef.Id(PageId(7))))"
+    )
+  }
+
   it should "call a setter with its first case, then its last, and expect only the last" in {
     val revisions = render(TestModules.Sums.revisions)
     val diffto = revisions.sums.loneElement

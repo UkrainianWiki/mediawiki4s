@@ -5,7 +5,13 @@ import java.time.{Instant, LocalDateTime, ZoneOffset}
 
 import scala.util.Try
 
-import ua.org.wikimedia.mediawiki4s.modules.{Compare, DiffTo, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.modules.{
+  Compare,
+  DiffTo,
+  PageSelection,
+  ParamsSupport,
+  UserFilter
+}
 import ua.org.wikimedia.mediawiki4s.title.PageRef
 
 import Snippet.{Value, idImport, idText, identifier, literal}
@@ -23,6 +29,11 @@ private[apidocs] object SumSnippet:
   private val InstantKind = "Instant"
   private val PageRefType = "PageRef"
   private val CompareSideType = "Compare.Side"
+  private val PageSelectionType = "PageSelection"
+
+  /** The case of a `PageSelection` that sends each of its members. */
+  private val PageSelectionCases: Map[String, String] =
+    Map("titles" -> "Titles", "pageids" -> "Ids", "revids" -> "Revisions")
 
   /** `Compare.Relative`, the type of a compare side's relative revision, whose cases are named as
     * those of the generated enumeration of `torelative`.
@@ -33,7 +44,9 @@ private[apidocs] object SumSnippet:
   private val SharedImports: Map[String, String] = Map(
     PageRefType -> classOf[PageRef[?]].getName,
     "DiffTo" -> classOf[DiffTo].getName,
-    CompareSideType -> Compare.getClass.getName.stripSuffix("$")
+    CompareSideType -> Compare.getClass.getName.stripSuffix("$"),
+    "UserFilter" -> classOf[UserFilter[?]].getName,
+    PageSelectionType -> classOf[PageSelection].getName
   )
 
   /** The wire names (without a generator's prefix) that the cases of `sum` send. */
@@ -87,8 +100,8 @@ private[apidocs] object SumSnippet:
         Value(text, args.flatMap(_.imports).toSet ++ SharedImports.get(typeName))
       }
 
-  /** A shared sum held by a case: only a `PageRef`, by its one member the request sends, an id
-    * member as `PageRef.Id`, a title member as `PageRef.Title`.
+  /** A shared sum held by a case, by its one member the request sends: a `PageRef`'s id member as
+    * `PageRef.Id`, its title member as `PageRef.Title`; a `PageSelection`'s member as its case.
     */
   private def nestedValue(
       cls: String,
@@ -109,6 +122,16 @@ private[apidocs] object SumSnippet:
             case _                               => None
         yield Value(
           s"$PageRefType.$form(${value.text})",
+          value.imports ++ SharedImports.get(nested)
+        )
+      case Vector(wire) if nested == PageSelectionType =>
+        for
+          doc <- module.parameter(wire)
+          text <- sent.get(wire)
+          form <- PageSelectionCases.get(wire)
+          value <- fieldValue(cls, nested, doc, None, None, text)
+        yield Value(
+          s"$PageSelectionType.$form(${value.text})",
           value.imports ++ SharedImports.get(nested)
         )
       case _ => None

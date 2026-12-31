@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   CategoryMembers,
   CategoryMembersParams,
   Info,
+  PageSelection,
   Purge,
   PurgeParams
 }
@@ -47,7 +48,7 @@ class CategoryPagingContainerSpec extends AnyFlatSpec with Matchers:
     val titles = (1 to Members).map(i => PageTitle(f"Paging $run member $i%03d")).toVector
     titles.foreach(title => wiki.pages.save(title, s"[[${category.value}]]", "s"))
     // The members' category links now, not after the deferred updates of their saves.
-    wiki.call(Purge(PurgeParams().titles(titles*).forcelinkupdate()))
+    wiki.call(Purge(PurgeParams().pages(PageSelection.Titles(titles)).forcelinkupdate()))
     (category, titles)
 
   private def members(category: CategoryTitle) =

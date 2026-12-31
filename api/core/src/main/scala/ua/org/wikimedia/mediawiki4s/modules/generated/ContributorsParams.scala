@@ -2,8 +2,6 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
-import scala.annotation.varargs
-
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
@@ -28,41 +26,16 @@ final class ContributorsParams private (private val underlying: Vector[(String, 
   private def withParam(name: String, value: ParamValue): ContributorsParams =
     new ContributorsParams(ParamsSupport.put(underlying, name, value))
 
-  /** Only include users in the given groups. Does not include implicit or auto-promoted groups like
-    * &#42;, user, or autoconfirmed.
-    *
-    * `pcgroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+  /** Sets `pcgroup`, `pcexcludegroup`, `pcrights`, `pcexcluderights`: the case given sends its own,
+    * and the others are taken out.
     */
-  @varargs
-  def group(values: (String | ContributorsParams.Group)*): ContributorsParams =
-    withParam("pcgroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
-
-  /** Exclude users in the given groups. Does not include implicit or auto-promoted groups like
-    * &#42;, user, or autoconfirmed.
-    *
-    * `pcexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
-    */
-  @varargs
-  def excludegroup(values: (String | ContributorsParams.Excludegroup)*): ContributorsParams =
-    withParam("pcexcludegroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
-
-  /** Only include users having the given rights. Does not include rights granted by implicit or
-    * auto-promoted groups like &#42;, user, or autoconfirmed.
-    *
-    * `pcrights`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
-    */
-  @varargs
-  def rights(values: (String | ContributorsParams.Rights)*): ContributorsParams =
-    withParam("pcrights", ParamValue.Multi(values.map(ParamsSupport.wire)))
-
-  /** Exclude users having the given rights. Does not include rights granted by implicit or
-    * auto-promoted groups like &#42;, user, or autoconfirmed.
-    *
-    * `pcexcluderights`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
-    */
-  @varargs
-  def excluderights(values: (String | ContributorsParams.Excluderights)*): ContributorsParams =
-    withParam("pcexcluderights", ParamValue.Multi(values.map(ParamsSupport.wire)))
+  def limitTo(value: ContributorsParams.LimitTo): ContributorsParams =
+    new ContributorsParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("pcgroup", "pcexcludegroup", "pcrights", "pcexcluderights")
+      ) ++ ContributorsParams.limitToPairs(value)
+    )
 
   /** How many contributors to return.
     *
@@ -939,3 +912,31 @@ object ContributorsParams:
       )
     def of(value: String): Excluderights =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `limitTo` takes: each case sends its parameters. */
+  enum LimitTo:
+    /** Sends `pcrights`. */
+    case HasRights(rights: Seq[String | ContributorsParams.Rights])
+
+    /** Sends `pcgroup`. */
+    case InGroups(group: Seq[String | ContributorsParams.Group])
+
+    /** Sends `pcexcluderights`. */
+    case LacksRights(excluderights: Seq[String | ContributorsParams.Excluderights])
+
+    /** Sends `pcexcludegroup`. */
+    case NotInGroups(excludegroup: Seq[String | ContributorsParams.Excludegroup])
+
+  /** The parameters each case of `ContributorsParams.LimitTo` sends. */
+  private def limitToPairs(value: ContributorsParams.LimitTo): Vector[(String, ParamValue)] =
+    value match
+      case c: LimitTo.HasRights =>
+        Vector("pcrights" -> ParamValue.Multi(c.rights.map(v => ParamsSupport.wire(v))))
+      case c: LimitTo.InGroups =>
+        Vector("pcgroup" -> ParamValue.Multi(c.group.map(v => ParamsSupport.wire(v))))
+      case c: LimitTo.LacksRights =>
+        Vector(
+          "pcexcluderights" -> ParamValue.Multi(c.excluderights.map(v => ParamsSupport.wire(v)))
+        )
+      case c: LimitTo.NotInGroups =>
+        Vector("pcexcludegroup" -> ParamValue.Multi(c.excludegroup.map(v => ParamsSupport.wire(v))))

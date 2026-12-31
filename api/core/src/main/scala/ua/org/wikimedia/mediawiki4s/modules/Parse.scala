@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.*
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, keyed, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.{objectOf, propParameter, wireName}
 
@@ -217,7 +217,7 @@ object Parse:
     * `apply` to follow it).
     */
   def page[N <: Tuple, V <: Tuple](title: PageTitle, fields: Fields[N, V]): ApiCall[RowOf[N, V]] =
-    apply(fields, ParseParams().page(title))
+    apply(fields, ParseParams().source(ParseParams.Source.Page(PageRef.Title(title))))
 
   /** The wikitext `text` parsed as it would render at `title`, as wikitext whatever the title's
     * content model.
@@ -229,10 +229,12 @@ object Parse:
   ): ApiCall[RowOf[N, V]] =
     apply(
       fields,
-      ParseParams().text(text).title(title).contentmodel(ParseParams.Contentmodel.Wikitext)
+      ParseParams()
+        .source(ParseParams.Source.Text(text, Some(title), None))
+        .contentmodel(ParseParams.Contentmodel.Wikitext)
     )
 
-  /** `params` must name what to parse (`page`, `pageid`, `oldid`, or `text` with a `title`). */
+  /** `params` must name what to parse: its `source`, a page, a revision or a text. */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: ParseParams

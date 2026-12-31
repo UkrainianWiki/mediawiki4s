@@ -154,12 +154,13 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   def contentformat(value: String | AllRevisionsParams.Contentformat): AllRevisionsParams =
     withParam("arvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** Only list revisions by this user.
-    *
-    * `arvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+  /** Sets `arvuser`, `arvexcludeuser`: the case given sends its own, and the others are taken out.
     */
-  def user(value: UserName | UserTarget.Actor | UserTarget.Id): AllRevisionsParams =
-    withParam("arvuser", ParamValue.Single(UserTarget.wire(value)))
+  def users(value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]): AllRevisionsParams =
+    new AllRevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("arvuser", "arvexcludeuser")) ++ AllRevisionsParams
+        .usersPairs(value)
+    )
 
   /** Only list pages in this namespace.
     *
@@ -192,13 +193,6 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     */
   def dir(value: AllRevisionsParams.Dir): AllRevisionsParams =
     withParam("arvdir", ParamValue.Single(value.wire))
-
-  /** Don't list revisions by this user.
-    *
-    * `arvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
-    */
-  def excludeuser(value: UserName | UserTarget.Actor | UserTarget.Id): AllRevisionsParams =
-    withParam("arvexcludeuser", ParamValue.Single(UserTarget.wire(value)))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -578,3 +572,12 @@ object AllRevisionsParams:
     case DiffTo.Prev         => Vector("arvdiffto" -> ParamValue.Single("prev"))
     case DiffTo.Next         => Vector("arvdiffto" -> ParamValue.Single("next"))
     case DiffTo.Cur          => Vector("arvdiffto" -> ParamValue.Single("cur"))
+
+  /** The parameters each case of `UserFilter[UserName | UserTarget.Actor | UserTarget.Id]` sends.
+    */
+  private def usersPairs(
+      value: UserFilter[UserName | UserTarget.Actor | UserTarget.Id]
+  ): Vector[(String, ParamValue)] = value match
+    case UserFilter.Only(user)   => Vector("arvuser" -> ParamValue.Single(UserTarget.wire(user)))
+    case UserFilter.Except(user) =>
+      Vector("arvexcludeuser" -> ParamValue.Single(UserTarget.wire(user)))

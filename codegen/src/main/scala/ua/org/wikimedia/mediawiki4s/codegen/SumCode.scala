@@ -224,13 +224,18 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
 
   // The examples
 
-  /** The sample of the `i`th case. */
-  def sample(i: Int): CaseSample = sum.sum match
-    case SumType.Own            => ownSample(sum.cases(i))
-    case SumType.Shared(shared) => sharedSample(shared, sum.cases(i))
+  /** The samples of the sum: one for each case, and for a case that holds a shared sum one for each
+    * of that sum's cases, so that the examples send every member.
+    */
+  private lazy val samples: Vector[CaseSample] = sum.sum match
+    case SumType.Own            => sum.cases.flatMap(ownSamples)
+    case SumType.Shared(shared) => sum.cases.map(sharedSample(shared, _))
 
-  /** The number of cases. */
-  def caseCount: Int = sum.cases.size
+  /** The `i`th sample. */
+  def sample(i: Int): CaseSample = samples(i)
+
+  /** The number of samples. */
+  def caseCount: Int = samples.size
 
   /** The qualified names the samples are written with. */
   def sampleImports: Vector[String] =
@@ -260,7 +265,14 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
     */
   private def sent(p: ApiParam, wire: String): String = SumCode.literal(p, wire)
 
-  private def ownSample(c: ScalaCase): CaseSample =
+  /** The samples of an own case: one, or one for each case of the shared sum it holds. */
+  private def ownSamples(c: ScalaCase): Vector[CaseSample] =
+    val nestedCases = c.sends.collectFirst { case ScalaSend.Nested(shared, ps) =>
+      Sums.sharedCases(shared, ps, fail).size
+    }
+    (0 until nestedCases.getOrElse(1)).toVector.map(ownSample(c, _))
+
+  private def ownSample(c: ScalaCase, nestedCase: Int): CaseSample =
     val parts = c.sends.map {
       case ScalaSend.Field(p, _, optional, kind) =>
         val one = fieldSample(p, kind)
@@ -268,8 +280,7 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
         Some(if optional then s"Some($many)" else many) ->
           Vector(p.wireName -> sent(p, one.wire))
       case ScalaSend.Nested(shared, ps) =>
-        val first = Sums.sharedCases(shared, ps, fail).head
-        val inner = sharedSample(shared, first)
+        val inner = sharedSample(shared, Sums.sharedCases(shared, ps, fail)(nestedCase))
         Some(inner.code) -> inner.sends
       case ScalaSend.Fixed(p, fixed) => None -> Vector(p.wireName -> SumCode.literal(p, fixed))
       case ScalaSend.Flag(p)         => None -> Vector(p.wireName -> "ParamValue.Flag")

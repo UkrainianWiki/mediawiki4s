@@ -30,20 +30,6 @@ final class PatrolParams private (private val underlying: Vector[(String, ParamV
   private def withParam(name: String, value: ParamValue): PatrolParams =
     new PatrolParams(ParamsSupport.put(underlying, name, value))
 
-  /** Recentchanges ID to patrol.
-    *
-    * `rcid`: integer; a `RecentChangeId`.
-    */
-  def rcid(value: RecentChangeId): PatrolParams =
-    withParam("rcid", ParamValue.Single(value.value.toString))
-
-  /** Revision ID to patrol.
-    *
-    * `revid`: integer; a `RevisionId`.
-    */
-  def revid(value: RevisionId): PatrolParams =
-    withParam("revid", ParamValue.Single(value.value.toString))
-
   /** Change tags to apply to the entry in the patrol log.
     *
     * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
@@ -76,8 +62,15 @@ final class PatrolParams private (private val underlying: Vector[(String, ParamV
 
 object PatrolParams:
 
-  /** No parameter set yet. */
-  def apply(): PatrolParams = new PatrolParams(Vector.empty)
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param target
+    *   sets `rcid`, `revid`: the case given sends its own.
+    */
+  def apply(target: PatrolParams.Target): PatrolParams =
+    new PatrolParams(
+      targetPairs(target)
+    )
 
   /** What paraminfo says about `patrol`. */
   val meta: ModuleMeta = ModuleMeta(
@@ -112,3 +105,16 @@ object PatrolParams:
       Vector()
     def of(value: String): Tags =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** What `target` takes: each case sends its parameters. */
+  enum Target:
+    /** Sends `rcid`. */
+    case RecentChange(rcid: RecentChangeId)
+
+    /** Sends `revid`. */
+    case Revision(revid: RevisionId)
+
+  /** The parameters each case of `PatrolParams.Target` sends. */
+  private def targetPairs(value: PatrolParams.Target): Vector[(String, ParamValue)] = value match
+    case c: Target.RecentChange => Vector("rcid" -> ParamValue.Single(c.rcid.value.toString))
+    case c: Target.Revision     => Vector("revid" -> ParamValue.Single(c.revid.value.toString))

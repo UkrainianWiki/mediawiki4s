@@ -61,23 +61,11 @@ final class BlocksParams private (private val underlying: Vector[(String, ParamV
   def ids(values: BlockId*): BlocksParams =
     withParam("bkids", ParamValue.Multi(values.map(_.value.toString)))
 
-  /** List of users to search for (optional).
-    *
-    * `bkusers`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
-    * `ip`, `temp`, `cidr`.
-    */
-  @varargs
-  def users(
-      values: (UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range)*
-  ): BlocksParams =
-    withParam("bkusers", ParamValue.Multi(values.map(UserTarget.wire)))
-
-  /** Get all blocks applying to this IP address or CIDR range, including range blocks. Cannot be
-    * used together with `bkusers`. CIDR ranges broader than IPv4/16 or IPv6/19 are not accepted.
-    *
-    * `bkip`: string.
-    */
-  def ip(value: String): BlocksParams = withParam("bkip", ParamValue.Single(value))
+  /** Sets `bkusers`, `bkip`: the case given sends its own, and the others are taken out. */
+  def whose(value: BlocksParams.Whose): BlocksParams =
+    new BlocksParams(
+      ParamsSupport.dropAll(underlying, Vector("bkusers", "bkip")) ++ BlocksParams.whosePairs(value)
+    )
 
   /** The maximum number of blocks to list.
     *
@@ -269,3 +257,19 @@ object BlocksParams:
   object Show:
     private val wires: Array[String] =
       Array("!account", "!ip", "!range", "!temp", "account", "ip", "range", "temp")
+
+  /** What `whose` takes: each case sends its parameters. */
+  enum Whose:
+    /** Sends `bkip`. */
+    case Ip(ip: String)
+
+    /** Sends `bkusers`. */
+    case Users(
+        users: Seq[UserName | UserTarget.Name | UserTarget.Ip | UserTarget.Temp | UserTarget.Range]
+    )
+
+  /** The parameters each case of `BlocksParams.Whose` sends. */
+  private def whosePairs(value: BlocksParams.Whose): Vector[(String, ParamValue)] = value match
+    case c: Whose.Ip    => Vector("bkip" -> ParamValue.Single(c.ip))
+    case c: Whose.Users =>
+      Vector("bkusers" -> ParamValue.Multi(c.users.map(v => UserTarget.wire(v))))
