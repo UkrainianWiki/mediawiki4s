@@ -57,8 +57,16 @@ and `mediawiki-1.47-en.jsonl`, for which the script takes a last word `en`:
 E=ua.org.wikimedia.mediawiki4s.wikitext.expand
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47.jsonl
 scripts/wikitext-truth.sh save-expansions 20261227 wikitext/expand/src/test/resources/expansions/mediawiki-1.47-en.jsonl en
+T=wikitext/expand/src/test/resources/expansions/date-forms.jsonl; scripts/wikitext-truth.sh expand $T $T   # dates in another order, in the same way; date-forms-en.jsonl with `en`
+T=wikitext/expand/src/test/resources/expansions/file-paths.jsonl; scripts/wikitext-truth.sh expand $T $T   # addresses of files, in the same way; a page `not-yet` is a problem here
+T=wikitext/expand/src/test/resources/expansions/protection.jsonl; scripts/wikitext-truth.sh expand $T $T   # protections, a case's in "protections"
+T=wikitext/expand/src/test/resources/expansions/revisions.jsonl; scripts/wikitext-truth.sh expand $T $T    # when pages were saved and by whom, a case's in "revisions"; "saved":true for a page that is
+T=wikitext/expand/src/test/resources/expansions/numbers-of-wiki.jsonl; scripts/wikitext-truth.sh expand $T $T   # what the wiki counts, a case's in "numbers"; for modules all three in wikitext/lua/src/test/resources/modules/facts.jsonl, and functions called with blanks around the arguments in calls.jsonl beside it
 T=wikitext/expand/src/test/resources/expansions/display-titles.jsonl; scripts/wikitext-truth.sh expand $T $T   # titles that pages give themselves; a new case goes at its end
 T=wikitext/expand/src/test/resources/expansions/coordinates.jsonl; scripts/wikitext-truth.sh expand $T $T      # {{#coordinates:}}, each case with "coordinates":true; coordinates-en.jsonl with en at the end
+T=wikitext/expand/src/test/resources/expansions/silent.jsonl; scripts/wikitext-truth.sh expand $T $T           # functions that write nothing, each case with "silent":true
+T=wikitext/expand/src/test/resources/expansions/messages.jsonl; scripts/wikitext-truth.sh expand $T $T         # messages that pages name, the wiki's in "messages" of each case; for modules wikitext/lua/src/test/resources/modules/messages.jsonl, and json.jsonl there for pages of data, their content models in "models"
+T=wikitext/expand/src/test/resources/expansions/sizes.jsonl; scripts/wikitext-truth.sh expand $T $T            # {{PAGESIZE:}} and {{REVISIONSIZE}}; sizes-en.jsonl with en at the end
 sbt "wikitextExpand/Test/runMain $E.WritePages {seed} 30000 $PWD/target/pages.jsonl"                  # made-up pages with templates; take a new seed
 scripts/wikitext-truth.sh expand target/pages.jsonl target/expanded.jsonl
 sbt "wikitextExpand/Test/runMain $E.CompareExpansions $PWD/target/expanded.jsonl $PWD/target/differences.txt"   # expects 0 wait, 0 differ
@@ -105,7 +113,8 @@ never edited by hand. The names of languages come from the extension `cldr`, and
 scripts/wikitext-truth.sh save-modules wikitext/lua/src/test/resources/modules/mediawiki-1.47.jsonl
 F=wikitext/lua/src/test/resources/modules/files.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask of files; a new case goes at its end
 F=wikitext/lua/src/test/resources/modules/titles.jsonl; scripts/wikitext-truth.sh expand $F $F  # modules that ask of titles, in the same way
-scripts/scribunto-files.sh                                     # writes the Lua files again, after a new pin
+F=wikitext/lua/src/test/resources/modules/template-styles.jsonl; scripts/wikitext-truth.sh expand $F $F   # modules that ask for styles; their pages as HTML are html/module-styles.jsonl (mode html)
+scripts/scribunto-files.sh                                     # writes the Lua files again, that of TemplateStyles too, after a new pin
 scripts/wikitext-truth.sh save-languages wikitext/lua/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/lua/languages/languages.tsv \
   wikitext/language-names/src/main/resources/ua/org/wikimedia/mediawiki4s/wikitext/languagenames/names   # the names of languages, those in English and Ukrainian beside the table too
 ```
@@ -173,7 +182,7 @@ scripts/wikitext-truth.sh passes target/steps.jsonl target/passed.jsonl
 sbt "wikitextHtml/Test/runMain $H.ComparePasses $PWD/target/passed.jsonl $PWD/target/differences.txt"         # expects 0 differ
 sbt "wikitextHtml/Test/runMain $H.WritePages {seed} 50000 $PWD/target/pages.jsonl"           # take a new seed
 scripts/wikitext-truth.sh html target/pages.jsonl target/rendered.jsonl
-sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes`, `pictures` or `galleries` after WritePages' file gives pages of those
+sbt "wikitextHtml/Test/runMain $H.ComparePages $PWD/target/rendered.jsonl $PWD/target/differences.txt"        # about 1 in 5,000 differs, by the headings of DECISIONS.md; `footnotes`, `pictures`, `galleries` or `imagemaps` after WritePages' file gives pages of those
 ```
 
 What a skin adds to a page, the contents box and the links for editing, and the sections are compared by `PageViewSpec` with `html/boxes.jsonl`, which the
@@ -183,6 +192,14 @@ script's mode `boxes` writes in the same way (`"wrapper"` beside a page is the c
 scripts/wikitext-truth.sh boxes wikitext/html/src/test/resources/html/boxes.jsonl wikitext/html/src/test/resources/html/boxes.jsonl
 scripts/wikitext-truth.sh boxes target/pages.jsonl target/boxes.jsonl
 sbt "wikitextHtml/Test/runMain $H.CompareViews $PWD/target/boxes.jsonl $PWD/target/differences.txt"           # about 1 in 1,000 differs, by DECISIONS.md
+```
+
+The text of a page (`Rendered.plainText`) is compared by `SavedExtractsSpec` with what MediaWiki's own TextExtracts makes of the page, with the settings of Wikimedia's wikis. The mode
+`extracts` asks it for the text of HTML that is there already, lines `{"id","html"}` as the mode `html` gives them:
+
+```bash
+E=wikitext/html/src/test/resources/html/extracts.jsonl; scripts/wikitext-truth.sh html $E $E
+scripts/wikitext-truth.sh extracts {html}.jsonl target/extracts.jsonl
 ```
 
 The table of the digits of footnotes (`cite/numbers.tsv`) is MediaWiki's too:
@@ -220,11 +237,13 @@ are asked about in one run. To take another commit of Wikibase, change its lines
 `LinkRulesSpec` (in `core`) holds the rules of links of MediaWiki's own languages against its answers, which only
 `scripts/wikitext-truth.sh save-link-rules api/core/src/test/resources/siteinfo/link-rules.jsonl` writes.
 
-A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/files.jsonl` (pictures and galleries) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
+A new case goes at the end of `tidy/tidy.jsonl` or `filter/filter.jsonl` (both of `wikitextExpand`), `html/passes.jsonl`, `html/pages.jsonl`, `html/references.jsonl` (footnotes), `html/group-labels.jsonl` (groups of footnotes with labels of the wiki, in "messages" of each case), `html/tables.jsonl` and `html/lists.jsonl` (which the readers of tables and lists are held against too, by `Outline`), `html/special-pages.jsonl` (links to special pages), `html/indicators.jsonl` (what stands beside the title), `html/silent.jsonl` (functions that write nothing), `html/maps-groups.jsonl` and `html/maps-no-groups.jsonl` (maps with `"maps":true` in each case, the first with `"groups":true` too, for a wiki that has groups of maps and coloured numbers), `html/files.jsonl` (pictures and galleries), `html/image-maps.jsonl` (image maps, each case with `"imagemap":true`), `html/extracts.jsonl` (the text of a page by TextExtracts, each case with `"extracts":true`, `"maps":true` and `"imagemap":true`) or `html/module-files.jsonl` (modules that place pictures by their sizes) in the test resources, as
 `{"id","html"}`, `{"id","text"}`, `{"id","pass","text"}` or `{"id","title","text","pages"}`, with `"wikimedia":true` for footnotes with the settings of Wikimedia's wikis and `"files"` for the wiki's files (`width`, `height`, `mime`, `repository`, and for modules `size` and `length`); give
 the file to the script as its input and its output, and it writes MediaWiki's answer for every case.
 
-`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite and Kartographer, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
+Timelines alone are held against uk.wikipedia, whose extension is newer than that of 1.47: `scripts/live-timelines.py {cases.jsonl} wikitext/html/src/test/resources/html/timelines.jsonl` asks it for lines `{"id","text"}`, one request a second. Give it made-up texts only, all cases at once.
+
+`ParserTestsSpec` runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer and ImageMap, those that show a page of an English wiki, downloaded once at the commits of 1.47 and
 kept as the suites below are. A test that does not pass has a line with its reason in `wikitext/html/src/test/resources/suites/parser-tests.tsv`, and a line
 that is not needed fails. `sbt "wikitextHtml/Test/runMain ua.org.wikimedia.mediawiki4s.wikitext.html.suites.CompareParserTests {file}"` writes the differences to a file.
 

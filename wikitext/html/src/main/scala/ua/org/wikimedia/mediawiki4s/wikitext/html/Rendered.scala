@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.html
 
 import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.PlainTree
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Coordinates, Problem, Used}
+import ua.org.wikimedia.mediawiki4s.wikitext.html.text.{ArticleText, TextRules, TextWriter}
 
 /** The HTML of a page and what the page tells beside it; an [[HtmlRenderer]] makes it. */
 final class Rendered private[html] (
@@ -58,3 +60,19 @@ final class Rendered private[html] (
   private[wikitext] def hasContents: Boolean = withPlaces.contains(Switches.PlaceOfContents)
 
   def headings: Vector[Heading] = sections.map(one => Heading(one.level, one.line, one.anchor))
+
+  private lazy val extract = written(TextRules.Extract)
+
+  /** The text of the page as the wiki's `prop=extracts` gives it ([[text.TextRules.Extract]]). It
+    * is made when it is first asked for.
+    */
+  def plainText: ArticleText = extract
+
+  /** The text of the page by `rules`, made anew at each call. It is text and not HTML: `&lt;` of
+    * the page is `<` in it, so it has to be escaped before it is put into a page. What could not be
+    * expanded is not in it, by any rules, and [[problems]] tells of it.
+    */
+  def plainText(rules: TextRules): ArticleText = written(rules)
+
+  private def written(rules: TextRules): ArticleText =
+    TextWriter.written(PlainTree.of(html), rules)

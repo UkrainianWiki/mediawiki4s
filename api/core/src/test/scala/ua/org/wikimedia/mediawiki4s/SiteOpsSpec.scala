@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageTitle, SiteInfo}
 import ua.org.wikimedia.mediawiki4s.user.{TemporaryNames, UserName}
 
 class SiteOpsSpec extends AnyFlatSpec with Matchers:
@@ -121,6 +121,30 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  "site.numbers" should "be asked at each call" in {
+    val asked = Step.api(
+      "action" -> "query",
+      "meta" -> "siteinfo",
+      "siprop" -> "statistics|usergroups",
+      "sinumberingroup" -> ""
+    )
+    def answer(pages: Int) = Reply.json(s"""{"query":{"statistics":{"pages":$pages,"articles":2,
+      |"edits":30,"images":4,"users":5,"activeusers":6,"admins":7,"jobs":0},"usergroups":[
+      |{"name":"*","rights":[]},{"name":"sysop","rights":[],"number":7},
+      |{"name":"bot","rights":[],"number":0}]}}""".stripMargin)
+    val backend = ScriptedBackend.sync(
+      asked(answer(10)),
+      asked(answer(11)),
+      asked(Reply.json("""{"query":{"statistics":{"pages":1},"usergroups":[]}}"""))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    val groups = Map("sysop" -> 7L, "bot" -> 0L)
+    wiki.site.numbers shouldBe SiteInfo.Numbers(10, 2, 30, 4, 5, 6, 7, groups)
+    wiki.site.numbers.pages shouldBe 11
+    a[DecodeError] should be thrownBy wiki.site.numbers
+    backend.assertExhausted()
+  }
+
   "site.fileRules" should "be asked once per Wiki, again after a failed answer" in {
     val fileRules = Step.api(
       "action" -> "query",
@@ -143,7 +167,7 @@ class SiteOpsSpec extends AnyFlatSpec with Matchers:
   private val markupWords = Step.api(
     "action" -> "query",
     "meta" -> "siteinfo",
-    "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords"
+    "siprop" -> "extensiontags|functionhooks|variables|protocols|magicwords|doubleunderscores"
   )
 
   "site.markupWords" should "be asked once per Wiki, again after a failed answer" in {

@@ -82,10 +82,12 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `mw.loadData` looks through the data by a function of the host too (`DataCheck`), for the work that Scribunto's own `validateData` costs. What it finds wrong,
   a table with a metatable, or one more than a hundred tables deep goes to Scribunto's own, which tells what is wrong. It is found by its name, a local
   variable of `mw.lua`; when a new version of the file has none, no module runs and the tests fail.
-- **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions` or a library that
+- **What is not here is never `nil` in silence.** A module that looks for `mw.wikibase`, `mw.smw`, a `mw.ext.…` but `ParserFunctions`, `data` and, where the wiki has the tag, `TemplateStyles`, or a library that
   is still to come leaves its call as it is written, with the problem `NoLuaLibrary`, and no `pcall` hides that. For a wiki that does not have the library
   either, `LuaModules.without` makes it `nil`. An unknown name (`mw.other`) is `nil`, as there. Two ways past this are open: `rawget(mw, 'wikibase')` is
   `nil`, and `pairs(mw)` does not have the libraries that are missing.
+- **The blanks around the first argument of `frame:callParserFunction`** do not count for the functions of MediaWiki and its small extensions, and do for `#property` and `#statements`, which find no such
+  property, as in MediaWiki.
 - `getmetatable(mw)` and `getmetatable(mw.ext)` give the tables that do this, where MediaWiki has none.
 - **An error of a module is MediaWiki's notice and no problem**, since the page of the wiki has it too. A passed limit of work or memory is a notice and a
   problem. Where the computer's stack ends, the call stays as it is written, with the problem `luaDepth`.
@@ -111,7 +113,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   such only for a first letter (`ucfirst`).
 - `require('ustring')` gives the functions of `mw.ustring`. In Scribunto it is a version in Lua, with some other errors; its other files
   (`ustring/upper` and so on) are not there.
-- `mw.text.unstrip` gives a `<nowiki>` with its tags, as `action=expandtemplates` does; in a page as it is viewed only the text is left.
+- `mw.text.unstrip` gives a `<nowiki>` with its tags where only calls are expanded, as `action=expandtemplates` does, and in a page as it is viewed (`HtmlRenderer`)
+  its text alone. So the hidden data of a citation has no tag. Where they are too deep in one another or too long, the call stays as it is written.
 - `mw.text.jsonEncode` writes a number as PHP does.
 - Scribunto's own tests of these libraries run in `ScribuntoSuiteSpec`; those that need what LuaSandbox 4.1.4 does not have are listed with the reason in
   `src/test/resources/suites/scribunto.tsv`.
@@ -130,7 +133,8 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 
 - **What a module asks of a page is what the `PageSource` tells**: `exists`, `id` (from `PageSource.ids`), `isRedirect`, `redirectTarget`, `getContent`.
   Each title costs one of the page's expensive questions, once, as there.
-- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), categories and protection of a page and `mw.site.stats`. A special page exists when the wiki lists its
+- **What only a wiki can tell is the problem `NoLuaFunction`**: a page asked for by its number (`mw.title.new(5)`), the categories of a page, what protects it from another page (`cascadingProtection`) and `mw.site.stats.pagesInCategory` and `pagesInNamespace`. Its own protections (`protectionLevels`) are those of `PageSource.protections`, and the numbers of `mw.site.stats` those of
+  `PageSource.numbers`, asked for when a module first reads one. A special page exists when the wiki lists its
   name (`ExpansionSite.specialPages`); whether another does is the problem `SpecialPage`. The address of a page by a prefix that `ExpansionSite.interwiki` lacks is the problem `OtherWiki`.
 - **What a module asks of a file** (`mw.title.new('File:…').file`) is what `PageSource.files` tells: `exists`, `width`, `height`, `mimeType`, `size` and
   `length`. When that does not know the file, `filesExist` is asked: a file that is missing by either is missing. Any other is the problem
@@ -148,13 +152,19 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
 - `mw.site.stylePath` is `{scriptPath}/skins`, MediaWiki's default, since `meta=siteinfo` does not tell it. The `aliases` of a namespace stand in the
   order of `meta=siteinfo`, which sorts them.
 
+## `mw.loadJsonData`
+
+- **A page whose title tells that it is JSON** (`Module:….json`, and such pages of `MediaWiki:` and of users) is read without a question about its content model. Of any other page that is there `PageSource.models` is asked: `json` is read, another model is Lua's
+  error, as in MediaWiki, and one that the source does not know is the problem `PageNotKnown`. A page with such a title but another content model is read as JSON here, while MediaWiki refuses it.
+- `mw.title`'s `contentModel` goes by the title alone.
+
 ## `mw.ext.data`
 
 - **The tables of Commons** (the extension JsonConfig, as every wiki of Wikimedia has it) come from `PageSource.data`. One that the source does not know
   about is the problem `PageNotKnown` with the name `Data:…`, and one that is not there is `false`, as in MediaWiki. A table is asked for once a page and
   then counts as one expensive question; MediaWiki forgets the oldest of over 10 and counts it again.
 - **Only tables** (`….tab`): a map or a chart is the problem `NoLuaFunction`. Any other name is Lua's error, as there.
-- **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` may have for the wiki's
+- **The name and the address of a licence** are messages of the wiki in the language asked for, which `ExpansionSite.messages` or `PageSource.messages` may have for the wiki's
   own language (`jsonconfig-license-name-CC0-1.0`, `jsonconfig-license-url-CC0-1.0`). One that is not known stops only a module that reads it, with the
   problem `MessageNotKnown`; `pairs` over the licence passes it by. `mw.clone` keeps that but where a table in the copy has a metamethod for
   it (`__newindex`, `__pairs`, `__metatable`): there a licence that is not known reads as `nil`. `getmetatable` does not tell that the licence is watched so, since `mw.loadData` takes no table
@@ -184,7 +194,7 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   The first language of the chain whose names are not known decides: in Crimean Tatar, whose own file is `crh-latn`, with 4 names, Java has none, so it is a problem
   although Java has Turkish ones. With the module, or with `LanguageNames.None`, Java is never asked.
 - `formatDuration` is the problem `NoLuaFunction`; `getDurationIntervals` is here.
-- **A message is known when the site has its text** (`ExpansionSite.messages`), in the wiki's own language. Any other is the problem `MessageNotKnown`,
-  also where a module only asks whether there is one, and in another language `NoLanguage`.
+- **A message is known when the site has its text or the source tells of it** (`ExpansionSite.messages`, `PageSource.messages`), in the wiki's own language. Any
+  other is the problem `MessageNotKnown`, also where a module only asks whether there is one, and in another language `NoLanguage`.
   So is every message by its key with `useDatabase(false)`, which asks for the software's own text: only the wiki's is known.
 - `gender` knows nothing of accounts: for a name that may be one it is a problem, as `{{gender:}}` is.

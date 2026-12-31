@@ -124,6 +124,28 @@ object SuiteFiles:
     sha256 = "d5371341d66f99bfad5551a480f2439dd104d99b2d1bed109c4bddd959eb9a68"
   )
 
+  /** The tests of its extension ParserFunctions, at the last commit of the branch REL1_47: the same
+    * files as in MediaWiki 1.47.
+    */
+  val ParserFunctions: Suite = Suite.gitHub(
+    name = "parserfunctions",
+    repository = "wikimedia/mediawiki-extensions-ParserFunctions",
+    commit = "4564102029dd6a58d3cd3f4e036cde83ddced40b",
+    folder = "tests/parser",
+    sha256 = "4456568171c0333bb49ff7d349f69d82ea11584eff353ad6d72745b3a9980afc"
+  )
+
+  /** The tests of its extension ImageMap, at a commit of the branch REL1_47: the same file as in
+    * MediaWiki 1.47.1.
+    */
+  val ImageMap: Suite = Suite.gitHub(
+    name = "imagemap",
+    repository = "wikimedia/mediawiki-extensions-ImageMap",
+    commit = "87bf6e54bb3368926ed3e3eb7a0137ba29d6ffa9",
+    folder = "tests/parser",
+    sha256 = "d6f51f4fe37787d27789ce3236a95c91dadbc10517f3ede36ae6a86e114c539b"
+  )
+
   /** That of `core`'s `UserAgent.Default`: this module does not depend on `core`. */
   val UserAgent: String = "mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)"
 

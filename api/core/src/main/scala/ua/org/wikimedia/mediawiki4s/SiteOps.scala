@@ -54,6 +54,11 @@ final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     */
   def specialPages: F[SpecialPages] = keptIn(special, modules.SiteInfo.specialPages())
 
+  /** What this wiki counts: its articles, edits, accounts. It changes all the time, so it is asked
+    * for at each call and not kept.
+    */
+  def numbers: F[SiteInfo.Numbers] = wiki.call(modules.SiteInfo.numbers())
+
   /** What `cell` holds, else the answer of `call`, kept there. */
   private def keptIn[A](cell: Cell[F, Option[A]], call: => ApiCall[A]): F[A] =
     val monad = wiki.monad

@@ -23,9 +23,9 @@ final class SavedLanguages(wiki: Answers, asked: Vector[ujson.Value], answers: V
   /** What the calls `id` give in each language, there and here. */
   def compared(id: String, scripting: Scripting): Vector[Given] =
     val calls = asked.find(_("id").str == id).get
-    val page = PageCase.of(
-      ujson.Obj("id" -> id, "title" -> "x", "text" -> "", "pages" -> calls("pages"))
-    )
+    val one = ujson.Obj("id" -> id, "title" -> "x", "text" -> "", "pages" -> calls("pages"))
+    calls.obj.get("numbers").foreach(numbers => one("numbers") = numbers)
+    val page = PageCase.of(one)
     val site = wiki.site.copy(ownDigits = calls.obj.get("numerals").forall(_.bool))
     val expander = Expander(site, page.source, Limits.Default, scripting)
     for

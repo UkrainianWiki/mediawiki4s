@@ -5,6 +5,9 @@ run.py {parser}                  builds its image, asks it all cases and writes
                                  results/{parser}-{version}.tsv
 run.py {parser} --cases {set}    asks one set of cases alone, and writes no result
 run.py {parser} --only {id}      asks one case, and prints its answer beside MediaWiki's
+run.py {parser} --official all   asks it MediaWiki's own tests (official.py) and writes
+                                 results/official-{parser}.tsv
+run.py {parser} --official {suite}    asks one suite alone, and writes no result
 
 The parser is a folder of parsers/, whose README has the protocol. The answers go to
 $XDG_CACHE_HOME/mediawiki4s/perf/2026-12-30-parser-overview/ (else ~/.cache/...), never here.
@@ -26,8 +29,9 @@ import time
 import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import official  # noqa: E402
 from common import (  # noqa: E402
-    COUNTED, MEDIAWIKI, PROBES, Refused, is_lacked, is_left, lines, once)
+    COUNTED, MEDIAWIKI, PROBES, UNKNOWN, Refused, is_lacked, is_left, lines, once)
 from overview import shows  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -175,8 +179,12 @@ def wanted(case):
 
 
 def question(case):
+    """What an adapter is told. The files of the wiki, which only MediaWiki's own tests have, are
+    pages of the namespace Media there: these parsers have no other place for them, and look for
+    `#ifexist:Media:…` among the pages."""
     return {"id": case["id"], "title": case["title"], "text": case["text"],
-            "pages": case["pages"], "want": wanted(case)}
+            "pages": {**case["pages"], **{f"Media:{name}": "" for name in case.get("files", {})}},
+            "want": wanted(case)}
 
 
 def answered(program, case, seconds):
@@ -441,6 +449,11 @@ def head(folder, sets):
     return f"# wiki {wiki}, adapter {hashed([about['version'], about.get('host'), files])}"
 
 
+def official_head(folder):
+    """The same of a result of the official tests."""
+    return f"{official.first_line()}, {head(folder, {}).partition(', ')[2]}"
+
+
 def result(cases, answers, first):
     """The lines of results/{parser}-{version}.tsv: `first`, its head, and for each case no
     answer, only what became of it."""
@@ -565,6 +578,47 @@ def our_answers():
     return found
 
 
+def official_of(start, wikis, cases, judge, limits, version):
+    """What became of the cases of one suite, and the answers. The first case tells of a parser that
+    runs no Lua, which is not asked the others; nor is one whose adapter fails."""
+    first, *rest = cases
+    answers = answers_of(start, wikis[first["site"]], [first], limits, version)
+    if is_told_lacked("invoke", answers[first["id"]]):
+        return {first["id"]: official.State(official.digest(first), official.NO_LUA, "")}, answers
+    if answers[first["id"]].get("by") != ADAPTER:
+        for site in dict.fromkeys(case["site"] for case in rest):
+            answers.update(answers_of(start, wikis[site], [
+                case for case in rest if case["site"] == site], limits, version))
+    states = {case["id"]: official.State(official.digest(case), official.state_of(
+                  case, answers[case["id"]], judge[case["id"]].answer), "")
+              for case in cases if case["id"] in answers}
+    unknown = [id_ for id_, one in states.items() if one.state == UNKNOWN]
+    return ({unknown[0]: states[unknown[0]]} if unknown else states), answers
+
+
+def run_official(folder, about, suite):
+    """Asks the parser the official tests: all, which makes its result, or a suite."""
+    version, judge = about["version"], official.judge_states()
+    found, wikis = official.asked_of_all(judge), official.wikis()
+    if suite != "all":
+        found = {suite: found[suite]}
+    states = {}
+    with open(cache() / "logs" / f"{folder.name}-{version}-official.log", "wb") as log, \
+            open(cache() / "answers" / f"official-{folder.name}-{version}.{suite}.jsonl", "w",
+                 encoding="utf-8") as file:
+        start = container(built(folder, version, log), log)
+        for name, cases in found.items():
+            of_suite, answers = official_of(start, wikis, cases, judge, LIMITS, version)
+            states.update(of_suite)
+            for id_, one in of_suite.items():
+                file.write(json.dumps({"state": one.state, **answers[id_]}, ensure_ascii=False)
+                           + "\n")
+            print(f"{name}: {official.share(name, judge, states)}", flush=True)
+    if suite == "all":
+        (RESULTS / f"official-{folder.name}-{version}.tsv").write_text(
+            official.written(official_head(folder), states), encoding="utf-8")
+
+
 def cache():
     root = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
     return pathlib.Path(root) / "mediawiki4s" / "perf" / "2026-12-30-parser-overview"
@@ -605,12 +659,21 @@ def report(sets, answers):
 
 def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
-    if len(arguments) % 2 == 0 or not asked.keys() <= {"--cases", "--only"}:
+    if len(arguments) % 2 == 0 or not asked.keys() <= {"--cases", "--only", "--official"}:
         print(__doc__, file=sys.stderr)
         return 2
     folder = PARSERS / arguments[0]
     about = json.loads((folder / "parser.json").read_text(encoding="utf-8"))
     version = about["version"]
+    for part in ("logs", "answers"):
+        (cache() / part).mkdir(parents=True, exist_ok=True)
+    if "--official" in asked:
+        try:
+            run_official(folder, about, asked["--official"])
+        except Broken as broken:
+            print(f"run.py: {folder.name} is not measured: {broken}", file=sys.stderr)
+            return 1
+        return 0
     sets = case_sets()
     first = head(folder, sets)
     if "--cases" in asked:
@@ -620,8 +683,6 @@ def main(arguments):
                     cases=[one for one in some.cases if one["id"] == asked["--only"]])
                 for name, some in sets.items()}
         sets = {name: some for name, some in sets.items() if some.cases}
-    for part in ("logs", "answers"):
-        (cache() / part).mkdir(parents=True, exist_ok=True)
     answers = {}
     try:
         with open(cache() / "logs" / f"{folder.name}-{version}.log", "wb") as log:

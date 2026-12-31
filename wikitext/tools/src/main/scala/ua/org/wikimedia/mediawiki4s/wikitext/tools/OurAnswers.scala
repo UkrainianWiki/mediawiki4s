@@ -104,7 +104,8 @@ final class OurAnswers(wiki: Answers, elsewhere: MarkupWords):
       as: String,
       ofWiki: ExpansionSite
   ): (ujson.Obj, Vector[Problem]) =
-    val site = ofWiki.copy(messages = ofWiki.messages ++ messagesOf(page))
+    val site = ofWiki
+      .copy(messages = ofWiki.messages ++ messagesOf(page), files = Some(HtmlCases.Files))
     val source = page.source(site.syntax)
     val title = PageTitle(page.title)
     def renderer = HtmlRenderer(site, rules, source, Limits.Default, OurAnswers.Modules)

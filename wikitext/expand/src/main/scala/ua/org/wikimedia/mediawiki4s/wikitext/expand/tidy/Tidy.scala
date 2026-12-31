@@ -20,8 +20,11 @@ private[wikitext] object Tidy:
   /** The tree of `html`, in an element of its own. */
   def tree(html: String): Element = tree(html, Copies(MostCopies))
 
-  private def tree(html: String, copies: Copies): Element =
-    val builder = TreeBuilder(copies)
+  /** The same without paragraphs for loose text. */
+  def plainTree(html: String): Element = tree(html, Copies(MostCopies), wrapsText = false)
+
+  private def tree(html: String, copies: Copies, wrapsText: Boolean = true): Element =
+    val builder = TreeBuilder(copies, wrapsText)
     val reader = Tables(builder, BodyTags(builder))
     HtmlTokens(html, reader).read()
     reader.finished()

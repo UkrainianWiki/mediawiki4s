@@ -28,12 +28,23 @@
 //            bytes, "length" the seconds that it plays, "name" that of the file to which a redirect
 //            of this name leads; "shown" of the answer has the files that
 //            the page uses
+//            With "messages" in a line (`expand`, `html`) the wiki has these texts of its interface,
+//            {"key": "text"}; one that is null it lacks, as our source is to tell. "models" has the
+//            content models of pages that have another than their titles tell, {"title": "json"}.
+//            "protections" has those of pages, there or not, {"title": [{"action","level","expiry"}]},
+//            without "expiry" for one that has no end; "revisions" when the pages were saved and by
+//            whom, {"title": {"time","user"}}, null for a user that is hidden; and "numbers" what the
+//            wiki counts, {"pages","articles","edits","files","users","activeUsers","inGroups"}.
+//            "saved":true makes the page the revision that "pages" has by its title
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
 //            the page, the primary ones before the others, and "allCoordinates", how many it has
 //            With maps (`html`, `wikidata`) also "maps": the modules, the styles and the data that a
 //            browser is given for them
+//            With "extracts" in a line (`html`) also "extract", "plain" and "intro": the page's text by
+//            TextExtracts, with headings as in wikitext and with plain ones, and that before the first
+//   extracts  {"id","html","extract","plain","intro"}: the same of HTML that `html` gave
 //   api      {"id","query","answer","error"}: what the wiki's API answers to a query string, as an
 //            anonymous reader of a GET gets it, and the code in its header `MediaWiki-API-Error`,
 //            null without one. The report of limits is left out of the HTML: it has times. A line
@@ -43,6 +54,10 @@
 //   css      {"id","css","filtered","errors"}: a style sheet as TemplateStyles lets it through, null
 //            for one that it refuses whole, and what it finds wrong, each the key of its message
 //            and the message's values; "wikimedia":true in a line has Wikimedia's own addresses
+//   official  {"id","expanded","html"}: a case of parser-features/official.py on the wiki SITE,
+//            whose pages are saved too; "html", the page's HTML, only for a case that has it
+//   official-pages  saves the pages of that wiki, from the number 1 on, and says nothing
+//   official-site  the line of expand-site for that wiki, with its name as "site"
 //   languages  {"id","code","given"}: what each of the "calls" of {"id","calls","pages"} gives in the
 //            language of each code that MediaWiki knows, on a text of the interface in it; `$code` in a
 //            call is that code; "codes" in a line names the only ones to ask. "numerals":false in a line writes no digits but 0 to 9
@@ -51,6 +66,8 @@
 // PART and OF let several processes share the texts: each takes every OF-th one from PART on.
 
 use GeoData\CoordinatesOutput;
+use MediaWiki\Extension\TextExtracts\ApiQueryExtracts;
+use MediaWiki\Extension\TextExtracts\ExtractFormatter;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
@@ -66,6 +83,7 @@ use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Language\Language;
 use MediaWiki\Languages\LanguageNameUtils;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\CacheKeyHelper;
 use MediaWiki\Page\LinkCache;
 use MediaWiki\Parser\BlockLevelPass;
 use MediaWiki\Parser\Parser;
@@ -76,12 +94,17 @@ use MediaWiki\Parser\Sanitizer;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Revision\MutableRevisionRecord;
+use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\SlotRecord;
+use MediaWiki\SiteStats\SiteStats;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentityValue;
 use Wikimedia\HtmlArmor\HtmlArmor;
 use Wikimedia\Message\MessageParam;
+use Wikimedia\ObjectCache\HashBagOStuff;
 use Wikimedia\ObjectCache\MapCacheLRU;
+use Wikimedia\ObjectCache\WANObjectCache;
 
 require_once '/var/www/html/maintenance/Maintenance.php';
 
@@ -109,7 +132,8 @@ class TimedFile extends LocalFile {
 }
 
 class Truth extends Maintenance {
-    // The pages of the namespace MediaWiki that the case has, by their names there.
+    // Texts of the interface that the case has, of its own or as pages of the namespace MediaWiki, by the
+    // names of these pages.
     private $messages = [];
 
     // The extension tags of WikiSyntax.wikimedia, which SavedTreesSpec compares with this list.
@@ -244,6 +268,11 @@ class Truth extends Maintenance {
         'kartographer-coord-lat-pos-lon-neg', 'kartographer-coord-lat-neg-lon-pos',
         'kartographer-coord-lat-neg-lon-neg', 'json-error-invalid-property-name',
     ];
+    private const OF_IMAGE_MAPS = [
+        'imagemap_no_image', 'imagemap_invalid_image', 'imagemap_no_link', 'imagemap_invalid_title',
+        'imagemap_missing_coord', 'imagemap_unrecognised_shape', 'imagemap_invalid_coord',
+        'imagemap_invalid_desc', 'imagemap_desc_types', 'imagemap_poly_odd',
+    ];
 
     // How many coordinates of a page are written out.
     private const COORDINATES = 10;
@@ -264,6 +293,8 @@ class Truth extends Maintenance {
         'svg' => ['<^(?:https:)?//upload\\.wikimedia\\.org/wikipedia/commons/[a-f0-9]/[a-f0-9][a-f0-9]/(?\'filename\'[^/?#]*\\.svg)(?:[?#]|$)>'],
         'namespace' => ['<.>'],
     ];
+    private const HEADING_IN_DIV = '#<div class="mw-heading mw-heading([1-6])">'
+        . '(<h\1(?![^>]*\bmw-html-heading\b)[^>]*+>.*?</h\1>)</div>#s';
     private const TIME = '20260102030405';
     // The default of $wgMaxArticleSize, which the script raises for the other modes.
     private const INCLUDE_BYTES = 2048 * 1024;
@@ -276,6 +307,8 @@ class Truth extends Maintenance {
     private $preprocessor;
     private $build;
     private $shared;
+    // Whether the wiki counts what the last case said, and not what it has.
+    private $hasNumbers = false;
     // The names that this wiki truly has, by their kinds.
     private $names;
 
@@ -288,9 +321,17 @@ class Truth extends Maintenance {
         } elseif ($mode === 'site') {
             $this->write($this->json(['site' => $this->site()]));
         } elseif (in_array($mode, ['trees', 'transcluded', 'links', 'expand', 'tidy', 'filter',
-            'passes', 'html', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
+            'passes', 'html', 'extracts', 'wikidata', 'boxes', 'api', 'save', 'names'])) {
             $this->prepare($mode);
             $this->read($mode);
+        } elseif ($mode === 'official') {
+            $this->prepare($mode);
+            $this->read($mode);
+        } elseif ($mode === 'official-pages') {
+            $this->savePages();
+        } elseif ($mode === 'official-site') {
+            $this->write($this->json(['site' => getenv('SITE')]
+                + $this->expandSite($this->officialSite()['messages'] ?? [])));
         } elseif ($mode === 'languages') {
             $this->prepare($mode);
             $this->inLanguages();
@@ -426,10 +467,25 @@ class Truth extends Maintenance {
                 $this->write($this->json(array_replace($case, $given)));
                 continue;
             }
+            if ($mode === 'extracts') {
+                // Without what was put around the headings after the parser.
+                $html = preg_replace(self::HEADING_IN_DIV, '$2', $case['html'])
+                    ?? throw new Exception(preg_last_error_msg());
+                $this->write($this->json(array_replace($case, $this->extracts($html))));
+                continue;
+            }
             if ($mode === 'boxes') {
                 $given = $this->boxes($case);
                 $case['pages'] = (object)$case['pages'];
                 $this->write($this->json(array_replace($case, $given)));
+                continue;
+            }
+            if ($mode === 'official') {
+                $answer = ['id' => $case['id'], 'expanded' => $this->expanded($case)['expanded']];
+                if (isset($case['html'])) {
+                    $answer['html'] = $this->withoutReport($this->html($case)['html']);
+                }
+                $this->write($this->json($answer));
                 continue;
             }
             if ($mode === 'expand') {
@@ -661,7 +717,9 @@ class Truth extends Maintenance {
     // The wiki holds no page but those of the case: its text store is never asked.
     private function expanded($case) {
         [$title, $options] = $this->wikiOf($case);
-        $text = $this->parser->preprocess($case['text'], $title, $options);
+        $own = ($case['saved'] ?? false)
+            ? 1 + array_search($case['title'], array_keys($case['pages']), true) : null;
+        $text = $this->parser->preprocess($case['text'], $title, $options, $own);
         $output = $this->parser->getOutput();
         return [
             'expanded' => $text,
@@ -695,6 +753,9 @@ class Truth extends Maintenance {
         $output = $this->parser->parse(
             $case['text'], $title, $options, true, true, $case['revision'] ?? null
         );
+        // The extension takes the page before a skin has added to it.
+        $extracts = ($case['extracts'] ?? false)
+            ? $this->extracts($output->getContentHolderText()) : [];
         $headings = [];
         foreach ($output->getTOCData()?->getSections() ?? [] as $one) {
             $headings[] = [$one->hLevel, $one->line, $one->anchor];
@@ -708,7 +769,24 @@ class Truth extends Maintenance {
             + ($hasItems ? ['usage' => $this->usage($output)] : [])
             + ['indicators' => $this->indicators($viewed)]
             + ($this->hasMaps() ? ['maps' => $this->maps($viewed)] : [])
-            + $this->coordinates($output);
+            + $this->coordinates($output) + $extracts;
+    }
+
+    // The text of a page's HTML, by the extension's own code.
+    private function extracts($html) {
+        $formatter = new ExtractFormatter($html);
+        $formatter->remove(
+            MediaWikiServices::getInstance()->getMainConfig()->get('ExtractsRemoveClasses')
+        );
+        $marked = $formatter->getText();
+        $api = new ReflectionClass(ApiQueryExtracts::class);
+        $query = $api->newInstanceWithoutConstructor();
+        $written = static function ($form) use ($api, $query, $marked) {
+            $api->getProperty('params')->setValue($query, ['sectionformat' => $form]);
+            return $api->getMethod('doSections')->invoke($query, $marked);
+        };
+        return ['extract' => $written('wiki'), 'plain' => $written('plain'),
+            'intro' => $api->getMethod('getFirstSection')->invoke($query, $marked, true)];
     }
 
     // Pairs of names and HTML: a name may be a number, which PHP would take for a place in a list.
@@ -718,6 +796,10 @@ class Truth extends Maintenance {
             $pairs[] = [(string)$name, $html];
         }
         return $pairs;
+    }
+
+    private function hasImageMaps() {
+        return ExtensionRegistry::getInstance()->isLoaded('ImageMap');
     }
 
     private function hasCoordinates() {
@@ -884,8 +966,9 @@ class Truth extends Maintenance {
     }
 
     private function saved($pages) {
-        $user = User::newSystemUser('Maintenance script', ['steal' => true]);
+        $database = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
         foreach ($pages as $n => $one) {
+            $user = User::newSystemUser($one['user'] ?? 'Maintenance script', ['steal' => true]);
             $title = Title::newFromTextThrow($one['title']);
             $page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle($title);
             $updater = $page->newPageUpdater($user);
@@ -897,10 +980,38 @@ class Truth extends Maintenance {
                 throw new Exception("not saved: {$one['title']}");
             }
             DeferredUpdates::doUpdates();
+            if (isset($one['time'])) {
+                $database->newUpdateQueryBuilder()->update('revision')
+                    ->set(['rev_timestamp' => $database->timestamp($one['time'])])
+                    ->where(['rev_id' => $record->getId()])->caller(__METHOD__)->execute();
+            }
             $pages[$n]['pageid'] = $record->getPageId();
             $pages[$n]['revid'] = $record->getId();
         }
         return $pages;
+    }
+
+    // The wiki SITE of the official tests.
+    private function officialSite() {
+        $sites = json_decode(file_get_contents('/tmp/official/site.json'), true);
+        $site = $sites[getenv('SITE')];
+        return $site + (isset($site['like']) ? $sites[$site['like']] : []);
+    }
+
+    // Saves the pages of the site as the first ones of its database.
+    private function savePages() {
+        $database = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+        $database->newDeleteQueryBuilder()->deleteFrom('page')->where('*')->execute();
+        $database->query("DELETE FROM sqlite_sequence WHERE name = 'page'");
+        $pages = [];
+        foreach ($this->officialSite()['pages'] as $title => $text) {
+            $pages[] = ['title' => $title, 'text' => $text];
+        }
+        foreach ($this->saved($pages) as $n => $page) {
+            if ($page['pageid'] !== $n + 1) {
+                throw new Exception("{$page['title']} has the number {$page['pageid']}");
+            }
+        }
     }
 
     // Asks the API as over HTTP, with its form of errors.
@@ -937,6 +1048,7 @@ class Truth extends Maintenance {
 
     // Makes the pages of the case those of the wiki, and gives its title and the options.
     private function wikiOf($case) {
+        $this->haveMessages($case['messages'] ?? []);
         $links = MediaWikiServices::getInstance()->getLinkCache();
         $links->clear();
         Title::clearCaches();
@@ -944,7 +1056,6 @@ class Truth extends Maintenance {
         $roles = MediaWikiServices::getInstance()->getSlotRoleRegistry();
         $tables = new ReflectionProperty(JCSingleton::class, 'mapCacheLru');
         $tables->setValue(null, [NS_DATA => new TablesOfCase(self::TABLES)]);
-        $this->messages = [];
         foreach ($case['pages'] as $name => $text) {
             if (str_starts_with($name, 'Data:')) {
                 // A table, for which JsonConfig would ask another wiki.
@@ -959,17 +1070,26 @@ class Truth extends Maintenance {
             if ($title->getNamespace() === NS_MEDIAWIKI) {
                 $this->messages[$title->getDBkey()] = $text;
             }
-            $model = $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
+            $model = $case['models'][$name]
+                ?? $roles->getRoleHandler(SlotRecord::MAIN)->getDefaultModel($title);
             $record = new MutableRevisionRecord($title);
             $content = ContentHandler::makeContent($text, $title, $model);
             $record->setContent(SlotRecord::MAIN, $content);
             $record->setId(count($pages) + 1);
+            if (isset($case['revisions'][$name])) {
+                $made = $case['revisions'][$name];
+                $record->setTimestamp($made['time']);
+                $record->setUser(new UserIdentityValue(1, $made['user'] ?? 'Hidden'));
+                $record->setVisibility($made['user'] === null ? RevisionRecord::DELETED_USER : 0);
+            }
             $pages[$title->getPrefixedDBkey()] = $record;
             // It has looked for the page when it was asked about the model.
             $title->resetArticleID(count($pages));
             $links->addGoodLinkObjFromRow($title, $this->row($content, count($pages)));
         }
         $this->makeFiles($case['files'] ?? []);
+        $this->protect($case['protections'] ?? []);
+        $this->count($case['numbers'] ?? null);
         $options = ParserOptions::newFromAnon();
         $options->setRemoveComments(true);
         $options->setTimestamp(self::TIME);
@@ -982,6 +1102,63 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Makes the protections of the case those of the wiki, where the store of them looks first.
+    private function protect($protections) {
+        $store = MediaWikiServices::getInstance()->getRestrictionStore();
+        $kept = [];
+        $rows = new WANObjectCache(['cache' => new HashBagOStuff()]);
+        foreach ($protections as $name => $all) {
+            $title = Title::newFromTextThrow($name);
+            $id = $title->getArticleID();
+            if ($id) {
+                $rows->set($rows->makeKey('page-restrictions', 'v1', $id, $id), array_map(
+                    fn($one) => (object)['pr_type' => $one['action'], 'pr_level' => $one['level'],
+                        'pr_expiry' => $one['expiry'] ?? 'infinity', 'pr_cascade' => 0], $all));
+            } else {
+                $kept[CacheKeyHelper::getKeyForPage($title)] = ['create_protection' => [
+                    'user' => 1, 'expiry' => $all[0]['expiry'] ?? 'infinity',
+                    'permission' => $all[0]['level'], 'reason' => '',
+                ]];
+            }
+        }
+        (new ReflectionProperty($store, 'cache'))->setValue($store, $kept);
+        (new ReflectionProperty($store, 'wanCache'))->setValue($store, $rows);
+    }
+
+    // Makes the numbers of the case those of the wiki, whose own a case without them has. A group
+    // without one is empty.
+    private function count($numbers) {
+        if ($numbers === null && !$this->hasNumbers) {
+            return;
+        }
+        $this->hasNumbers = $numbers !== null;
+        $row = $numbers === null ? null : (object)[
+            'ss_total_pages' => $numbers['pages'], 'ss_good_articles' => $numbers['articles'],
+            'ss_total_edits' => $numbers['edits'], 'ss_images' => $numbers['files'],
+            'ss_users' => $numbers['users'], 'ss_active_users' => $numbers['activeUsers'],
+        ];
+        (new ReflectionProperty(SiteStats::class, 'row'))->setValue(null, $row);
+        $cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
+        (new ReflectionProperty(WANObjectCache::class, 'cache'))
+            ->setValue($cache, new HashBagOStuff());
+        (new ReflectionProperty(WANObjectCache::class, 'processCaches'))->setValue($cache, []);
+        foreach ($numbers['inGroups'] ?? [] as $group => $count) {
+            $cache->set($cache->makeKey('SiteStats', 'groupcounts', $group), $count);
+        }
+    }
+
+    // Gives the wiki the messages of the case, and forgets those of the case before.
+    private function haveMessages($messages) {
+        $isOther = $messages || $this->messages;
+        $this->messages = [];
+        foreach ($messages as $key => $text) {
+            $this->messages[mb_strtoupper(mb_substr($key, 0, 1)) . mb_substr($key, 1)] = $text;
+        }
+        if ($isOther) {
+            MediaWikiServices::getInstance()->getMessageCache()->clear();
+        }
     }
 
     // Makes the files of the case those of the wiki, which looks for a file in this store first.
@@ -1043,9 +1220,9 @@ class Truth extends Maintenance {
             'page_touched' => self::TIME] + $row);
     }
 
-    private function expandSite() {
+    private function expandSite($more = []) {
         $parts = ['general', 'namespaces', 'namespacealiases', 'interwikimap', 'functionhooks',
-            'variables', 'protocols', 'magicwords', 'specialpagealiases'];
+            'variables', 'protocols', 'magicwords', 'doubleunderscores', 'specialpagealiases'];
         $api = new ApiMain(new FauxRequest([
             'action' => 'query', 'meta' => 'siteinfo', 'siprop' => implode('|', $parts),
         ]));
@@ -1058,7 +1235,8 @@ class Truth extends Maintenance {
         $messages = [];
         $keys = array_merge(self::MESSAGES, $this->hasItems() ? self::OF_ITEMS : [],
             $this->hasMaps() ? self::OF_MAPS : [],
-            $this->hasCoordinates() ? self::OF_COORDINATES : []);
+            $this->hasCoordinates() ? self::OF_COORDINATES : [],
+            $this->hasImageMaps() ? self::OF_IMAGE_MAPS : [], $more);
         foreach ($keys as $key) {
             $messages[$key] = wfMessage($key)->inContentLanguage()->plain();
         }

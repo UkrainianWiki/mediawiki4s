@@ -103,49 +103,26 @@ integration/incomplete_comment_in_link_title_4	exception	comments:1	a comment th
 integration/incomplete_comment_in_link_title_6	exception	comments:1	a comment that is never closed	the comment goes to the end of the text
 integration/wikilink_to_external_link_fallback	stage 2		a web link	
 integration/wikilink_to_external_link_fallback_2	stage 2		a web link	
-integration/tables_in_templates	exception	templates:4	a table in a template's value	the table's | divide the values
+integration/tables_in_templates	exception	tables:1 templates:4	a table in a template's value	the table's | divide the values, so no table stands in the page's own text
 integration/nested_templates_and_style_tags	exception	templates:5	bold and italic text over several templates	the quotes are text, and every template is read
-tables/empty_table	stage 3		a table	
-tables/leading_whitespace_table	stage 3		a table	
-tables/whitespace_after_table	stage 3		a table	
-tables/different_whitespace_after_table	stage 3		a table	
-tables/characters_after_table	stage 3		a table	
-tables/table_row_simple	stage 3		a table	
-tables/table_row_multiple	stage 3		a table	
-tables/table_cell_simple	stage 3		a table	
-tables/table_cell_inline	stage 3		a table	
-tables/table_cell_multiple	stage 3		a table	
-tables/table_header_simple	stage 3		a table	
-tables/table_header_inline	stage 3		a table	
-tables/table_header_multiple	stage 3		a table	
-tables/nested_cells_and_rows	stage 3		a table	
-tables/table_cell_fake_close	stage 3		a table	
-tables/table_cell_more_fake_close	stage 3		a table	
-tables/table_cell_extra_close	stage 3		a table	
-tables/nowiki_inside_table	stage 3		a table	
-tables/table_text_outside_cell	stage 3		a table	
-tables/no_table_cell_with_leading_characters	stage 3		a table	
-tables/no_table_row_with_leading_characters	stage 3		a table	
-tables/template_inside_table_cell	stage 3		a table	
-tables/table_cell_attributes	stage 3		a table	
-tables/table_cell_empty_attributes	stage 3		a table	
-tables/table_cell_with_dash	stage 3		a table	
-tables/table_cell_attributes_quote_with_pipe	stage 3		a table	
-tables/table_cell_attributes_name_with_pipe	stage 3		a table	
-tables/table_cell_attributes_pipe_after_equals	stage 3		a table	
-tables/table_cell_attributes_templates	stage 3		a table	
-tables/header_cell_attributes	stage 3		a table	
-tables/inline_cell_attributes	stage 3		a table	
-tables/table_row_attributes	stage 3		a table	
-tables/table_row_attributes_crazy_whitespace	stage 3		a table	
-tables/table_attributes	stage 3		a table	
-tables/table_incorrect_attributes	stage 3		a table	
-tables/templates_in_table_attribute	stage 3		a table	
-tables/templates_in_table_attribute_2	stage 3		a table	
-tables/fake_close_near_start	stage 3		a table	
-tables/fake_close_near_start_2	stage 3		a table	
-tables/junk_after_table_start	stage 3		a table	
-tables/junk_after_table_row	stage 3		a table	
+tables/inline_table	exception	tables:1	a |} behind the {| on its line	the |} is in the table's attributes, and the table goes to the end of the text
+tables/no_table_close_simple	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_newline	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_inside_cell	exception	tables:3	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_inside_cell_after_newline	exception	tables:3	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_inside_cell_with_attributes	exception	tables:3	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_inside_row	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_inside_row_after_newline	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_row_and_cell	exception	tables:4	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_attributes	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_unclosed_attributes	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_row_attributes	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/no_table_close_cell	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/characters_after_inline_table	exception	tables:1	a |} behind the {| on its line	the |} is in the table's attributes, and the table goes to the end of the text
+tables/inline_table_attributes	exception	tables:1	a |} behind the {| on its line	the |} is in the table's attributes, and the table goes to the end of the text
+tables/inappropriate_marker_at_line_start	exception	tables:1	a table that is never closed	a table that goes to the end of the text
+tables/incomplete_nested_open_only	exception	tables:32	tables that are never closed	each is a table
+tables/incomplete_nested_open_and_row	exception	tables:24	tables that are never closed	each is a table
 tags/attribute	stage 2		a tag with attributes	
 tags/attribute_value	stage 2		a tag with attributes	
 tags/attribute_quoted	stage 2		a tag with attributes	

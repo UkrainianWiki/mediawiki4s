@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import java.time.ZoneId
 
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, SiteInfo, SpecialPages, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.*
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 
 /** What an expansion needs to know about the wiki.
@@ -13,9 +13,10 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   its namespaces and its words, with those of its own language (`WikiSyntax.of`)
   * @param messages
   *   texts of its interface by their keys, with `$1` still in them, as `meta=allmessages` gives
-  *   them: those that a page asks for by `{{int:…}}`, and the [[ExpansionSite.MessageKeys]]. Of the
-  *   latter one that is not here is written as MediaWiki has it for the language, a notice of an
-  *   error in English, and a [[Problem]] tells so.
+  *   them: the [[ExpansionSite.MessageKeys]], and any that pages often ask for by `{{int:…}}`; of
+  *   others [[PageSource.messages]] is asked. Of the former one that is not here is written as
+  *   MediaWiki has it for the language, a notice of an error in English, and a [[Problem]] tells
+  *   so.
   * @param zone
   *   its time zone (`$wgLocaltimezone`), for `{{LOCALTIME}}`, `{{#timel:}}` and their like
   * @param interwiki
@@ -29,6 +30,9 @@ import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
   *   whether numbers have the digits of the language where it has its own (`$wgTranslateNumerals`).
   *   A wiki does not tell it in its `siteinfo`; `{{formatnum:1}}` shows it, and
   *   [[ExpansionSite.ownDigitsOn]] knows it of Wikimedia's wikis
+  * @param files
+  *   where its files are and in which sizes it shows them (`wiki.site.fileRules`), for
+  *   `{{filepath:…}}`; without them such a call is left as written, with a [[Problem]]
   */
 final case class ExpansionSite(
     general: SiteInfo.General,
@@ -37,7 +41,8 @@ final case class ExpansionSite(
     zone: ZoneId,
     interwiki: Option[Vector[SiteInfo.Interwiki]],
     specialPages: Option[SpecialPages],
-    ownDigits: Boolean
+    ownDigits: Boolean,
+    files: Option[FileRules] = None
 ):
 
   /** The rules of the language `code` as this wiki has them, `None` for one that MediaWiki does not
@@ -75,7 +80,8 @@ object ExpansionSite:
     */
   val MessageKeys: Vector[String] =
     (Notices.Keys ++ Times.Keys ++ CiteMessages.Keys ++ StyleMessages.Keys ++ MapMessages.Keys
-      ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys :+ "blanknamespace").sorted
+      ++ CoordinateMessages.Keys ++ IndicatorMessages.Keys ++ ImageMapMessages.Keys
+      :+ "blanknamespace").sorted
 
   /** Whether the wiki `wikiId` of Wikimedia (`wikiid` among the general facts of `meta=siteinfo`,
     * `arwiki`) writes numbers with the digits of its language.

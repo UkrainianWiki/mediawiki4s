@@ -65,6 +65,16 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
     page.html should not include "UNIQ"
   }
 
+  "The address of a file" should "be written by the rules of the page, when the site has none" in {
+    val cases = HtmlCases.fileAddresses
+    val one = cases.pages.head
+    HtmlRenderer(
+      cases.wiki.site.copy(files = None),
+      PageRules(cases.wiki.links, ReferenceRules.Default, HtmlCases.Files, StyleRules.Default),
+      one.page.source
+    ).render(PageTitle(one.page.title), one.page.text, cases.wiki.at).html shouldBe one.html
+  }
+
   "A problem of a link" should "have the call that gave the link" in {
     told("{{A}} {{Links}} {{A}}") shouldBe Vector(
       PageNotKnown(PageTitle("Y")) -> "{{Links}}",

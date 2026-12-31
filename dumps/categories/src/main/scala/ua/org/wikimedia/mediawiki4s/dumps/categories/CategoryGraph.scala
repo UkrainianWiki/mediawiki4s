@@ -65,8 +65,9 @@ object LinkId:
 
 /** The categories of one wiki as one run of its database dumps has them: each category's
   * subcategories and articles, and the Wikidata items of both. Hidden categories are not in it, nor
-  * is a category without a page. An article that is in no category is in it all the same. A title
-  * is written as the tables keep it, with underscores and without the namespace's prefix.
+  * is a category without a page. An article that is in no category is in it all the same, and so is
+  * a category whose page is a redirect. A title is written as the tables keep it, with underscores
+  * and without the namespace's prefix.
   *
   * It is held as plain arrays, and its categories, articles and links are numbered, so that a
   * program can walk it many times and keep its own arrays by those numbers. The same rows give the

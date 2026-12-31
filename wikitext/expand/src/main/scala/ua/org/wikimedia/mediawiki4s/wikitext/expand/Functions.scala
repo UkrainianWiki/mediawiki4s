@@ -11,6 +11,9 @@ private[expand] enum Result:
   /** A text that is read as a page's, with the arguments of the call. */
   case Wikitext(text: String)
 
+  /** The same of a message, with `values` in its places. */
+  case Message(text: MessageText, values: Vector[String])
+
   /** Nothing: the name is taken for a page's. */
   case NotFound
 
@@ -111,7 +114,13 @@ private[expand] object Functions:
         Texts.ById,
         Urls.ById,
         Words.ById,
-        PageFacts.ById
+        PageFacts.ById,
+        FileAddress.ById,
+        FormattedDates.ById,
+        Protection.ById,
+        RevisionFacts.ById,
+        NumberFunctions.ById,
+        Silent.ById
       )
         .reduce(_ ++ _)
         .map((id, function) => id -> withAllExpanded(function))
@@ -130,7 +139,8 @@ private[expand] object Variables:
 
   private val ById: Map[String, Run => String] =
     PageNames.Variables ++ Texts.Variables ++ Urls.Variables ++ Clock.Variables ++
-      Times.Variables ++ PageFacts.Variables
+      Times.Variables ++ PageFacts.Variables ++ RevisionFacts.Variables ++
+      NumberFunctions.Variables ++ Silent.Variables
 
   def text(id: String, run: Run): String =
     ById.get(id) match

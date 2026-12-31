@@ -5,8 +5,8 @@ import ua.org.wikimedia.mediawiki4s.wikitext.*
 import Constructs.*
 import Differences.Piece
 
-/** What the parser reads of a text from its first stage on, as pieces of the wikitext, each kind in
-  * the order of the text. The tokens of a suite are told in the same form, so that the two compare.
+/** What the parser reads of a text, as pieces of the wikitext, each kind in the order of the text.
+  * The tokens of a suite are told in the same form, so that the two compare.
   */
 final case class Constructs(
     templates: Vector[Call],
@@ -14,7 +14,8 @@ final case class Constructs(
     comments: Vector[String],
     headings: Vector[Heading],
     links: Vector[Link],
-    tags: Vector[Tag]
+    tags: Vector[Tag],
+    tables: Vector[TablePart]
 ):
 
   /** The same as pieces, to be compared one by one. */
@@ -36,6 +37,9 @@ final case class Constructs(
     ),
     "tags" -> tags.flatMap(it =>
       Piece("tag", it.name) +: it.content.map(Piece("content", _)).toVector
+    ),
+    "tables" -> tables.flatMap(it =>
+      Piece(it.name, it.attributes) +: it.text.map(Piece("text", _)).toVector
     )
   )
 
@@ -55,6 +59,11 @@ object Constructs:
   /** An extension's tag; `content` is `None` for `<ref />`. */
   final case class Tag(name: String, content: Option[String])
 
+  /** A table, a row or a cell by the `name` of its element in HTML, and the `text` of a cell; both
+    * without the blanks at their ends.
+    */
+  final case class TablePart(name: String, attributes: String, text: Option[String])
+
   /** What the parser reads. A call that no page can be the target of is left out, since the wiki
     * shows it as text: [[TemplateCall.isCallable]] tells which.
     */
@@ -69,8 +78,25 @@ object Constructs:
         Link(page.text(link.target.span), over(page, link.parts.map(_.span)))
       ),
       tags = nodes.collect:
-        case Node.Extension(_, tag, content, _) => Tag(tag, content.map(page.text))
+        case Node.Extension(_, tag, content, _) => Tag(tag, content.map(page.text)),
+      tables = tablesIn(page)
     )
+
+  /** The parts of all tables in the order of the text. A row that no `|-` begins is not one of its
+    * own here.
+    */
+  private def tablesIn(page: Document): Vector[TablePart] =
+    def part(name: String, attributes: Span, text: Option[Span]) =
+      TablePart(name, page.text(attributes).trim, text.map(page.text(_).trim))
+    val parts = page.tables.flatMap: table =>
+      val rows = table.rows.filter(row => page.text(row.span).startsWith("|-"))
+      val cells = table.rows.flatMap(_.cells)
+      (table.span.start -> part("table", table.attributes, None)) +:
+        (rows.map(row => row.span.start -> part("tr", row.attributes, None)) ++
+          cells.map: cell =>
+            val name = if cell.isHeader then "th" else "td"
+            cell.span.start -> part(name, cell.attributes, Some(cell.content)))
+    parts.sortBy((start, _) => start).map((_, part) => part)
 
   private def callIn(page: Document, node: Node.Template): Call =
     val values = node.arguments.map(argument =>
