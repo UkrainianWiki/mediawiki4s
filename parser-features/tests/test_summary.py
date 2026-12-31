@@ -156,6 +156,10 @@ class Lua(unittest.TestCase):
         self.assertEqual(lacking, [None])
 
 
+LUA = ("| Parser | Wikipedias |\n| --- | --- |\n| *Wikis* | 1 |\n| **MediaWiki, classic** | – |\n"
+       "| **Parsoid** | – |\n| O 1 | {0} |\n| P 1 | {0} |")
+
+
 class Page(unittest.TestCase):
     CASES = [*some("lc", 12), *some("time", 12), *some("invoke", 12), *some("lc", 9, language="en")]
 
@@ -167,34 +171,40 @@ class Page(unittest.TestCase):
             counts or {"a": used(100, lc=30, invoke=90)}, {"a": "Wikipedias"}, {"Text": (10, 9)}))
 
     def test_the_columns(self):
-        self.assertIn("| MediaWiki, classic | Parsoid | O 1 | P 1 |", self.text())
+        self.assertEqual(["Parser", "*Cases*", "**MediaWiki, classic**", "**Parsoid**", "O 1",
+                          "P 1"],
+                         [line.split(" | ")[0].removeprefix("| ") for line in
+                          self.text().split("| Parser |")[1].join(["| Parser |", ""]).splitlines()
+                          if line.startswith("| ") and "---" not in line][:6])
 
     def test_what_is_measured_of_parsoid_and_what_follows_from_its_design(self):
         page = self.text()
-        self.assertIn(
-            "| Text | 12 | 100 % | 90 % of 10 pages | 100 % | 100 % |", page)
-        self.assertIn("| Dates | 12 | 100 % | by design | 25 % | 25 % |", page)
+        self.assertIn("\n".join([
+            "| Parser | Text | Dates | Lua modules |", "| --- | --- | --- | --- |",
+            "| *Cases* | 12 | 12 | 12 |"]), page)
+        self.assertIn("| **Parsoid** | 90 % of 10 pages | by design | by design |", page)
+        self.assertIn("| O 1 | 100 % | 25 % | ", page)
 
     def test_our_advantage_stands_above_the_figures(self):
         page = self.text()
-        self.assertLess(page.index("written for mediawiki4s"), page.index("| Text |"))
+        self.assertLess(page.index("written for mediawiki4s"), page.index("| Parser |"))
 
     def test_who_lacks_lua(self):
-        self.assertIn("| Wikipedias | 1 | – | – | 90 % | 90 % |", self.text())
+        self.assertIn(LUA.format("90 %"), self.text())
 
     def test_a_parser_without_a_result_is_not_said_to_run_modules(self):
-        self.assertIn("| Wikipedias | 1 | – | – | not measured | not measured |",
+        self.assertIn(LUA.format("not measured"),
                       self.text(cells=None))
 
     def test_an_area_with_few_cases_has_no_share(self):
         page = self.text()
-        self.assertNotIn("| Text | 9 |", page)
+        self.assertNotIn("| *Cases* | 9 |", page)
         self.assertIn("fewer than 10 cases: on the English wiki Text (9)", page)
 
     def test_a_table_of_few_uses_is_left_out(self):
-        self.assertIn("| Wikipedias | 1 | 100 % |", self.text())
+        self.assertIn("| *Covered* | 100 % |", self.text())
         page = self.text({"a": used(100, lc=1, other=9)})
-        self.assertNotIn("| Wikipedias | 1 | 10 % |", page)
+        self.assertNotIn("| *Covered* |", page)
         self.assertIn("Ukrainian wiki there is no such table", page)
 
 

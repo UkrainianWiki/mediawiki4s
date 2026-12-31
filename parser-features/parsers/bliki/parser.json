@@ -5,6 +5,7 @@
   "url": "https://github.com/axkr/info.bliki.wikipedia_parser",
   "purpose": "a Java library that turns wikitext into HTML",
   "language": "Java",
+  "changed": "2026-01-28",
   "told": [
     "the wiki's language, address and prefixes of other wikis",
     "the wiki's names of namespaces, functions and variables, for those that it knows by any name",
