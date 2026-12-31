@@ -81,7 +81,8 @@ lazy val wikitextCore = project
   )
 
 // The parser for programs in Java and Kotlin: Java's own types over `wikitextCore`, in Java. Its specs
-// compare the two, and read what wikis say of themselves with core.
+// compare the two, and read what wikis say of themselves with core; its JUnit tests, in Java too, use
+// it as a program does. The plugin sets the version of JUnit that it was built with.
 lazy val wikitextJava = project
   .in(file("wikitext/java"))
   .dependsOn(wikitextCore % "compile->compile;test->test", core % Test)
@@ -93,7 +94,9 @@ lazy val wikitextJava = project
     description := "The parser of wikitext of mediawiki4s for programs in Java and Kotlin",
     libraryDependencies ++= Seq(
       "org.jspecify" % "jspecify" % JSpecifyVersion % CompileOnly,
-      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+      "com.github.sbt.junit" % "jupiter-interface" % JupiterKeys.jupiterVersion.value % Test,
+      "org.junit.jupiter" % "junit-jupiter" % JupiterKeys.junitJupiterVersion.value % Test
     )
   )
 
