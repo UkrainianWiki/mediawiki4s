@@ -1,6 +1,6 @@
 # The links between Wikidata's items, from the dump
 
-Status: design, awaits approval. To be built after [the whole dump with an index](2026-12-31-wikidata-dump-index-design.md).
+Status: approved 2026-12-31; [the plan](../plans/2026-12-31-wikidata-links.md). To be built after [the whole dump with an index](2026-12-31-wikidata-dump-index-design.md).
 
 ## Why
 
@@ -38,7 +38,7 @@ links.of(property, items: EntityNumbers) // only of these items
 links.count(property)
 ```
 
-**The topics tool** gets `prepare --wikidata {folder}`. `StatementSource` becomes a port with two answers, the service and the links, and all behind it stays: the same `Statements`, the same file, whose first line then also tells the source. The items with a page on a wiki come from the dump's index (`itemsOn`). P361 (part of) can be taken then without asking anybody.
+**The topics tool** gets `prepare --wikidata {folder}`. `StatementSource` becomes a port with two answers, the service and the links, and all behind it stays: the same `Statements`, the same file, whose first line then also tells the source. The items with a page on a wiki are in the folder too, a file for each wiki, so that it needs neither the index nor the dump (changed when the plan was written: it was to come from the index's `itemsOn`). P361 (part of) can be taken then without asking anybody.
 
 **The pass**: `ItemLinks.make(dump, folder, threads, told)` reads any `ItemDump`. It is a pass of its own, some half an hour, so that a mistake in one file does not cost the other.
 
