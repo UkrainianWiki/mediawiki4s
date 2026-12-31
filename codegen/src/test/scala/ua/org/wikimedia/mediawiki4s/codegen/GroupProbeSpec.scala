@@ -152,6 +152,7 @@ class GroupProbeSpec extends AnyFlatSpec with Matchers:
     GroupProbe.sample(param(0, "n", "integer").copy(max = Some(500L))) shouldBe Some("500")
     GroupProbe.sample(param(0, "n", "integer").copy(min = Some(1000000L))) shouldBe Some("1000000")
     GroupProbe.sample(param(0, "prop", "enum", Vector("ids", "user"))) shouldBe Some("ids")
+    GroupProbe.sample(param(0, "tags", "enum", Vector.empty)) shouldBe None
     GroupProbe.sample(param(0, "file", "upload")) shouldBe None
     GroupProbe.sample(param(0, "password", "password")) shouldBe None
   }

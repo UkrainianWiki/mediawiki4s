@@ -64,7 +64,9 @@ final class ContainerSession(endpoint: Uri, agent: String, backend: SyncBackend)
     val token = module.parameters
       .find(_.name == "token")
       .map(p => "token" -> this.token(p.tokenType.getOrElse("csrf")))
-    ContainerSession.firstError(post(action ++ params.toSeq.sorted ++ token))
+    answer(action ++ params.toSeq.sorted ++ token) match
+      case Right(json) => json.flatMap(ContainerSession.firstError)
+      case Left(code)  => Some(ProbeError(s"http-$code", "", Vector.empty))
 
   private def token(kind: String): String =
     tokens.getOrElseUpdate(
@@ -79,7 +81,25 @@ final class ContainerSession(endpoint: Uri, agent: String, backend: SyncBackend)
       }
     )
 
+  /** The answer to a request of the session's own (a token, the login, the version): one that is
+    * not a success fails.
+    */
   private def post(params: Seq[(String, String)]): ujson.Value =
+    answer(params).fold(
+      code =>
+        // the action and the module only: the other values may be the password
+        val asked =
+          params.collect { case (k @ ("action" | "list" | "prop" | "meta"), v) => s"$k=$v" }
+        throw CrawlError(s"HTTP $code for ${asked.mkString("&")}")
+      ,
+      _.getOrElse(throw CrawlError("the reply is not JSON"))
+    )
+
+  /** The answer's JSON, also of a status other than a success when it holds errors (a module may
+    * answer a bad value with 400, as `cspreport` does); none for a success in a module's own format
+    * (a feed); the status otherwise.
+    */
+  private def answer(params: Seq[(String, String)]): Either[Int, Option[ujson.Value]] =
     val form = params ++ ContainerSession.Format
     val response =
       try
@@ -93,9 +113,14 @@ final class ContainerSession(endpoint: Uri, agent: String, backend: SyncBackend)
           .send(backend)
       catch case e: SttpClientException => throw CrawlError(Crawler.unreachable(endpoint, e))
     keep(response)
-    if !response.code.isSuccess then throw CrawlError(s"HTTP ${response.code.code}")
-    try ujson.read(response.body)
-    catch case _: Exception => throw CrawlError("the reply is not JSON")
+    val json =
+      try Some(ujson.read(response.body))
+      catch case _: Exception => None
+    json match
+      case Some(value) if response.code.isSuccess                      => Right(Some(value))
+      case Some(value) if ContainerSession.firstError(value).isDefined => Right(Some(value))
+      case _ if response.code.isSuccess                                => Right(None)
+      case _                                                           => Left(response.code.code)
 
   private def keep(response: Response[?]): Unit =
     response.cookies.foreach {

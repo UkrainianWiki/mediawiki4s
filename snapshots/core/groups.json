@@ -1,0 +1,1379 @@
+{
+  "mediawiki": "1.47.1",
+  "modules": {
+    "acquiretempusername": {
+      "unreached": [
+        {
+          "code": "tempuserdisabled",
+          "key": "apierror-tempuserdisabled",
+          "step": "optional"
+        },
+        {
+          "code": "tempuserdisabled",
+          "key": "apierror-tempuserdisabled",
+          "step": "required"
+        }
+      ]
+    },
+    "block": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "id",
+            "user",
+            "userid"
+          ]
+        },
+        {
+          "check": "max",
+          "members": [
+            "newblock",
+            "reblock"
+          ]
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "newblock",
+            "reblock"
+          ],
+          "trigger": "id"
+        }
+      ],
+      "unreached": [
+        {
+          "code": "missingparam",
+          "key": "apierror-missingparam-one-of",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchblockid",
+          "key": "apierror-nosuchblockid",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchuser",
+          "key": "nosuchusershort",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchuserid",
+          "key": "apierror-nosuchuserid",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchblockid",
+          "key": "apierror-nosuchblockid",
+          "step": "required"
+        }
+      ]
+    },
+    "changeauthenticationdata": {
+      "unreached": [
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "optional"
+        },
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "required"
+        }
+      ]
+    },
+    "changecontentmodel": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "changecontentmodel-missingtitle",
+          "key": "apierror-changecontentmodel-missingtitle",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "changecontentmodel-missingtitle",
+          "key": "apierror-changecontentmodel-missingtitle",
+          "step": "required"
+        }
+      ]
+    },
+    "checktoken": {},
+    "clearhasmsg": {},
+    "clientlogin": {
+      "unreached": [
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "optional"
+        },
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "required"
+        }
+      ]
+    },
+    "compare": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "fromsection",
+            "fromslots"
+          ]
+        },
+        {
+          "check": "max",
+          "members": [
+            "fromslots",
+            "fromtext"
+          ]
+        },
+        {
+          "check": "least",
+          "members": [
+            "fromid",
+            "fromrev",
+            "fromslots",
+            "fromtext",
+            "fromtitle"
+          ]
+        },
+        {
+          "check": "least",
+          "members": [
+            "toid",
+            "torelative",
+            "torev",
+            "toslots",
+            "totext",
+            "totitle"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchrevid",
+          "key": "apierror-nosuchrevid",
+          "step": "optional"
+        },
+        {
+          "code": "missingtitle",
+          "key": "apierror-missingtitle-byname",
+          "step": "required"
+        }
+      ]
+    },
+    "createaccount": {
+      "unreached": [
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "optional"
+        },
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "required"
+        }
+      ]
+    },
+    "cspreport": {
+      "unreached": [
+        {
+          "code": "cspreport-wrongformat",
+          "key": "apierror-csp-report",
+          "step": "optional"
+        },
+        {
+          "code": "cspreport-wrongformat",
+          "key": "apierror-csp-report",
+          "step": "required"
+        }
+      ]
+    },
+    "delete": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "missingtitle",
+          "key": "apierror-missingtitle",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "missingtitle",
+          "key": "apierror-missingtitle",
+          "step": "required"
+        }
+      ]
+    },
+    "edit": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        },
+        {
+          "check": "least",
+          "members": [
+            "appendtext",
+            "prependtext",
+            "text",
+            "undo"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "articleexists",
+          "key": "apierror-articleexists",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        }
+      ]
+    },
+    "emailuser": {
+      "unreached": [
+        {
+          "code": "emailnotarget",
+          "key": "emailnotarget",
+          "step": "optional"
+        },
+        {
+          "code": "emailnotarget",
+          "key": "emailnotarget",
+          "step": "required"
+        }
+      ]
+    },
+    "expandtemplates": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "generatexml",
+            "prop"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchrevid",
+          "key": "apierror-nosuchrevid",
+          "step": "optional"
+        }
+      ]
+    },
+    "feedcontributions": {},
+    "feedrecentchanges": {},
+    "feedwatchlist": {},
+    "filerevert": {
+      "unreached": [
+        {
+          "code": "missingtitle",
+          "key": "apierror-missingtitle",
+          "step": "optional"
+        },
+        {
+          "code": "missingtitle",
+          "key": "apierror-missingtitle",
+          "step": "required"
+        }
+      ]
+    },
+    "help": {
+      "unreached": [
+        {
+          "code": "badmodule",
+          "key": "apierror-badmodule-badsubmodule",
+          "step": "optional"
+        }
+      ]
+    },
+    "imagerotate": {
+      "groups": [
+        {
+          "check": "conflict",
+          "members": [
+            "pageids",
+            "revids"
+          ],
+          "trigger": "titles"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "revids"
+          ],
+          "trigger": "pageids"
+        }
+      ]
+    },
+    "import": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "namespace",
+            "rootpage"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nofile",
+          "key": "importnofile",
+          "step": "optional"
+        },
+        {
+          "code": "nofile",
+          "key": "importnofile",
+          "step": "required"
+        }
+      ]
+    },
+    "languagesearch": {},
+    "linkaccount": {
+      "unreached": [
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "optional"
+        },
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "required"
+        }
+      ]
+    },
+    "login": {},
+    "managetags": {
+      "unreached": [
+        {
+          "code": "tags-activate-not-found",
+          "key": "tags-activate-not-found",
+          "step": "optional"
+        },
+        {
+          "code": "tags-activate-not-found",
+          "key": "tags-activate-not-found",
+          "step": "required"
+        }
+      ]
+    },
+    "mergehistory": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "from",
+            "fromid"
+          ]
+        },
+        {
+          "check": "only",
+          "members": [
+            "to",
+            "toid"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "mergehistory-fail-self-merge",
+          "key": "mergehistory-fail-self-merge",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "mergehistory-fail-self-merge",
+          "key": "mergehistory-fail-self-merge",
+          "step": "required"
+        }
+      ]
+    },
+    "move": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "from",
+            "fromid"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "selfmove",
+          "key": "selfmove",
+          "step": "optional"
+        },
+        {
+          "code": "selfmove",
+          "key": "selfmove",
+          "step": "required"
+        }
+      ]
+    },
+    "opensearch": {
+      "unreached": [
+        {
+          "code": "warnings",
+          "key": "apierror-opensearch-json-warnings",
+          "step": "optional"
+        }
+      ]
+    },
+    "options": {
+      "unreached": [
+        {
+          "code": "nochanges",
+          "key": "apierror-nochanges",
+          "step": "required"
+        }
+      ]
+    },
+    "paraminfo": {},
+    "parse": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "oldid",
+            "page",
+            "pageid",
+            "revid"
+          ]
+        },
+        {
+          "check": "max",
+          "members": [
+            "oldid",
+            "page",
+            "pageid",
+            "text"
+          ]
+        },
+        {
+          "check": "max",
+          "members": [
+            "oldid",
+            "page",
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "invalidsection",
+          "key": "apierror-invalidsection",
+          "step": "optional"
+        }
+      ]
+    },
+    "patrol": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "rcid",
+            "revid"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchrcid",
+          "key": "apierror-nosuchrcid",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchrevid",
+          "key": "apierror-nosuchrevid",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchrcid",
+          "key": "apierror-nosuchrcid",
+          "step": "required"
+        }
+      ]
+    },
+    "protect": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "protect-invalidaction",
+          "key": "apierror-protect-invalidaction",
+          "step": "optional"
+        },
+        {
+          "code": "protect-invalidaction",
+          "key": "apierror-protect-invalidaction",
+          "step": "required"
+        }
+      ]
+    },
+    "purge": {
+      "groups": [
+        {
+          "check": "conflict",
+          "members": [
+            "pageids",
+            "revids"
+          ],
+          "trigger": "titles"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "revids"
+          ],
+          "trigger": "pageids"
+        }
+      ]
+    },
+    "query": {},
+    "query+allcategories": {},
+    "query+alldeletedrevisions": {
+      "groups": [
+        {
+          "check": "conflict",
+          "members": [
+            "contentformat",
+            "diffto",
+            "difftotext",
+            "difftotextpst",
+            "expandtemplates",
+            "generatexml",
+            "parse"
+          ],
+          "trigger": "slots"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "excludeuser",
+            "from",
+            "prefix",
+            "to"
+          ],
+          "trigger": "user"
+        }
+      ]
+    },
+    "query+allfileusages": {},
+    "query+allimages": {
+      "unreached": [
+        {
+          "code": "invalidsha1hash",
+          "key": "apierror-invalidsha1hash",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+alllinks": {},
+    "query+allmessages": {},
+    "query+allpages": {},
+    "query+allredirects": {},
+    "query+allrevisions": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "excludeuser",
+            "user"
+          ]
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "contentformat",
+            "diffto",
+            "difftotext",
+            "difftotextpst",
+            "expandtemplates",
+            "generatexml",
+            "parse"
+          ],
+          "trigger": "slots"
+        }
+      ]
+    },
+    "query+alltransclusions": {},
+    "query+allusers": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "excludegroup",
+            "group"
+          ]
+        }
+      ]
+    },
+    "query+authmanagerinfo": {},
+    "query+backlinks": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+blocks": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "ip",
+            "users"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "param_ip",
+          "key": "apierror-badip",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+categories": {},
+    "query+categoryinfo": {},
+    "query+categorymembers": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "invalidcategory",
+          "key": "apierror-invalidcategory",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "invalidcategory",
+          "key": "apierror-invalidcategory",
+          "step": "required"
+        }
+      ]
+    },
+    "query+codexicons": {},
+    "query+contributors": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "excludegroup",
+            "excluderights",
+            "group",
+            "rights"
+          ]
+        }
+      ]
+    },
+    "query+deletedrevisions": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "excludeuser",
+            "user"
+          ]
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "contentformat",
+            "diffto",
+            "difftotext",
+            "difftotextpst",
+            "expandtemplates",
+            "generatexml",
+            "parse"
+          ],
+          "trigger": "slots"
+        }
+      ]
+    },
+    "query+deletedrevs": {
+      "unreached": [
+        {
+          "code": "badparams",
+          "key": "user and excludeuser cannot be used together",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+duplicatefiles": {},
+    "query+embeddedin": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+extlinks": {},
+    "query+exturlusage": {},
+    "query+filearchive": {
+      "unreached": [
+        {
+          "code": "invalidsha1hash",
+          "key": "apierror-invalidsha1hash",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+filerepoinfo": {},
+    "query+fileusage": {},
+    "query+imageinfo": {},
+    "query+images": {},
+    "query+imageusage": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "bad_image_title",
+          "key": "apierror-imageusage-badtitle",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "bad_image_title",
+          "key": "apierror-imageusage-badtitle",
+          "step": "required"
+        }
+      ]
+    },
+    "query+info": {},
+    "query+iwbacklinks": {},
+    "query+iwlinks": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "prop",
+            "url"
+          ]
+        }
+      ]
+    },
+    "query+langbacklinks": {},
+    "query+langlinks": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "prop",
+            "url"
+          ]
+        }
+      ]
+    },
+    "query+languageinfo": {},
+    "query+links": {},
+    "query+linkshere": {},
+    "query+logevents": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "namespace",
+            "prefix",
+            "title"
+          ]
+        }
+      ]
+    },
+    "query+mystashedfiles": {},
+    "query+pagepropnames": {},
+    "query+pageprops": {},
+    "query+pageswithprop": {},
+    "query+prefixsearch": {},
+    "query+protectedtitles": {},
+    "query+querypage": {},
+    "query+random": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "filterredir",
+            "redirect"
+          ]
+        }
+      ]
+    },
+    "query+recentchanges": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "excludeuser",
+            "user"
+          ]
+        }
+      ]
+    },
+    "query+redirects": {},
+    "query+revisions": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "end",
+            "endid"
+          ]
+        },
+        {
+          "check": "max",
+          "members": [
+            "excludeuser",
+            "user"
+          ]
+        },
+        {
+          "check": "max",
+          "members": [
+            "start",
+            "startid"
+          ]
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "contentformat",
+            "diffto",
+            "difftotext",
+            "difftotextpst",
+            "expandtemplates",
+            "generatexml",
+            "parse"
+          ],
+          "trigger": "slots"
+        }
+      ],
+      "unreached": [
+        {
+          "code": "budget",
+          "key": "",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+search": {},
+    "query+siteinfo": {},
+    "query+stashimageinfo": {
+      "groups": [
+        {
+          "check": "least",
+          "members": [
+            "filekey",
+            "sessionkey"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "uploadstash-bad-path-bad-format",
+          "key": "uploadstash-bad-path-bad-format",
+          "step": "optional"
+        },
+        {
+          "code": "uploadstash-bad-path-bad-format",
+          "key": "uploadstash-bad-path-bad-format",
+          "step": "required"
+        }
+      ]
+    },
+    "query+tags": {},
+    "query+templates": {},
+    "query+tokens": {},
+    "query+trackingcategories": {},
+    "query+transcludedin": {},
+    "query+usercontribs": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "iprange",
+            "user",
+            "userids",
+            "userprefix"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "invalidiprange",
+          "key": "apierror-invalidiprange",
+          "step": "optional"
+        }
+      ]
+    },
+    "query+userinfo": {},
+    "query+users": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "userids",
+            "users"
+          ]
+        }
+      ]
+    },
+    "query+watchlist": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "excludeuser",
+            "user"
+          ]
+        }
+      ]
+    },
+    "query+watchlistraw": {},
+    "removeauthenticationdata": {
+      "unreached": [
+        {
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-removeauth",
+          "step": "optional"
+        },
+        {
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-removeauth",
+          "step": "required"
+        }
+      ]
+    },
+    "resetpassword": {
+      "unreached": [
+        {
+          "code": "passwordreset-invalidemail",
+          "key": "passwordreset-invalidemail",
+          "step": "optional"
+        },
+        {
+          "code": "passwordreset-nodata",
+          "key": "passwordreset-nodata",
+          "step": "required"
+        }
+      ]
+    },
+    "revisiondelete": {
+      "unreached": [
+        {
+          "code": "badparams",
+          "key": "apierror-revdel-mutuallyexclusive",
+          "step": "optional"
+        },
+        {
+          "code": "badparams",
+          "key": "apierror-revdel-paramneeded",
+          "step": "required"
+        }
+      ]
+    },
+    "rollback": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "pageid",
+            "title"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "alreadyrolled",
+          "key": "alreadyrolled",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchpageid",
+          "key": "apierror-nosuchpageid",
+          "step": "optional"
+        },
+        {
+          "code": "alreadyrolled",
+          "key": "alreadyrolled",
+          "step": "required"
+        }
+      ]
+    },
+    "rsd": {},
+    "setnotificationtimestamp": {
+      "groups": [
+        {
+          "check": "max",
+          "members": [
+            "newerthanrevid",
+            "timestamp",
+            "torevid"
+          ]
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "entirewatchlist"
+          ],
+          "trigger": "generator"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "entirewatchlist"
+          ],
+          "trigger": "revids"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "entirewatchlist",
+            "pageids",
+            "revids"
+          ],
+          "trigger": "titles"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "entirewatchlist",
+            "revids"
+          ],
+          "trigger": "pageids"
+        }
+      ]
+    },
+    "setpagelanguage": {
+      "unreached": [
+        {
+          "code": "pagelang-disabled",
+          "key": "apierror-pagelang-disabled",
+          "step": "optional"
+        },
+        {
+          "code": "pagelang-disabled",
+          "key": "apierror-pagelang-disabled",
+          "step": "required"
+        }
+      ]
+    },
+    "stashedit": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "stashedtexthash",
+            "text"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "missingtext",
+          "key": "apierror-stashedit-missingtext",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchrevid",
+          "key": "apierror-nosuchrevid",
+          "step": "optional"
+        },
+        {
+          "code": "missingtext",
+          "key": "apierror-stashedit-missingtext",
+          "step": "required"
+        }
+      ]
+    },
+    "tag": {
+      "groups": [
+        {
+          "check": "least",
+          "members": [
+            "logid",
+            "rcid",
+            "revid"
+          ]
+        }
+      ]
+    },
+    "unblock": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "id",
+            "user",
+            "userid"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "cantunblock",
+          "key": "ipb_cant_unblock",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchblockid",
+          "key": "apierror-nosuchblockid",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchuserid",
+          "key": "apierror-nosuchuserid",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchblockid",
+          "key": "apierror-nosuchblockid",
+          "step": "required"
+        }
+      ]
+    },
+    "undelete": {
+      "unreached": [
+        {
+          "code": "undelete-no-results",
+          "key": "undelete-no-results",
+          "step": "optional"
+        },
+        {
+          "code": "undelete-no-results",
+          "key": "undelete-no-results",
+          "step": "required"
+        }
+      ]
+    },
+    "unlinkaccount": {
+      "unreached": [
+        {
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-removeauth",
+          "step": "optional"
+        },
+        {
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-removeauth",
+          "step": "required"
+        }
+      ]
+    },
+    "upload": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "file",
+            "filekey",
+            "url"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "missingresult",
+          "key": "apierror-upload-missingresult",
+          "step": "optional"
+        },
+        {
+          "code": "invalid-file-key",
+          "key": "apierror-invalid-file-key",
+          "step": "required"
+        }
+      ]
+    },
+    "userrights": {
+      "groups": [
+        {
+          "check": "only",
+          "members": [
+            "user",
+            "userid"
+          ]
+        }
+      ],
+      "unreached": [
+        {
+          "code": "nosuchuser",
+          "key": "nosuchusershort",
+          "step": "optional"
+        },
+        {
+          "code": "nosuchuser",
+          "key": "nosuchusershort",
+          "step": "required"
+        }
+      ]
+    },
+    "validatepassword": {
+      "unreached": [
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "optional"
+        },
+        {
+          "code": "missingparam",
+          "key": "paramvalidator-missingparam",
+          "step": "required"
+        }
+      ]
+    },
+    "watch": {
+      "groups": [
+        {
+          "check": "conflict",
+          "members": [
+            "pageids",
+            "revids",
+            "title"
+          ],
+          "trigger": "titles"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "revids",
+            "title"
+          ],
+          "trigger": "pageids"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "title"
+          ],
+          "trigger": "converttitles"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "title"
+          ],
+          "trigger": "generator"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "title"
+          ],
+          "trigger": "redirects"
+        },
+        {
+          "check": "conflict",
+          "members": [
+            "title"
+          ],
+          "trigger": "revids"
+        }
+      ]
+    }
+  }
+}

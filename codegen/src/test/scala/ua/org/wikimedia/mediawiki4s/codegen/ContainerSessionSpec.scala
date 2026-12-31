@@ -53,7 +53,9 @@ class ContainerSessionSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
       status: String = "PASS",
       generator: String = "MediaWiki 1.47.1",
       userIds: Iterator[Int] = Iterator.continually(1),
-      error: ujson.Value = ujson.Obj()
+      error: ujson.Value = ujson.Obj(),
+      probeStatus: StatusCode = StatusCode.Ok,
+      probeBody: Option[String] = None
   ):
     val requests: ArrayBuffer[Map[String, String]] = ArrayBuffer.empty
     val cookieHeaders: ArrayBuffer[Option[String]] = ArrayBuffer.empty
@@ -78,7 +80,8 @@ class ContainerSessionSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
           json(ujson.Obj("query" -> ujson.Obj("userinfo" -> ujson.Obj("id" -> userIds.next()))))
         case (Some("query"), Some("siteinfo")) =>
           json(ujson.Obj("query" -> ujson.Obj("general" -> ujson.Obj("generator" -> generator))))
-        case _ => json(error)
+        case _ =>
+          ResponseStub.adjust(probeBody.getOrElse(ujson.write(error)), probeStatus)
     }
 
   private def session(wiki: FakeWiki) = ContainerSession(endpoint, "agent", wiki.backend)
@@ -133,6 +136,27 @@ class ContainerSessionSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
         Vector(Vector("rvexpandtemplates"), Vector("rvslots"))
       )
     )
+  }
+
+  it should "read the error of an answer of another status than 200" in {
+    val wiki = FakeWiki(
+      probeStatus = StatusCode.BadRequest,
+      error =
+        ujson.read("""{"errors":[{"code":"badvalue","key":"apierror-badvalue","params":[]}]}""")
+    )
+    session(wiki).send(listModule("example"), Map.empty) shouldBe
+      Some(ProbeError("badvalue", "apierror-badvalue", Vector.empty))
+  }
+
+  it should "give an answer of another status without errors as an error of that status" in {
+    val wiki = FakeWiki(probeStatus = StatusCode.BadRequest, probeBody = Some("bad report"))
+    session(wiki).send(listModule("example"), Map.empty) shouldBe
+      Some(ProbeError("http-400", "", Vector.empty))
+  }
+
+  it should "take an answer of 200 in a module's own format (a feed) as no error" in {
+    val wiki = FakeWiki(probeBody = Some("<?xml version=\"1.0\"?><rss/>"))
+    session(wiki).send(listModule("example"), Map.empty) shouldBe None
   }
 
   it should "be none for an answer without errors" in {

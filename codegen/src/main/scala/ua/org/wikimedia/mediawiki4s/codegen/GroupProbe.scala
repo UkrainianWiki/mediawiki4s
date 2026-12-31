@@ -57,9 +57,11 @@ object GroupProbe:
     "raw" -> "x"
   )
   private val NoSample = Set("upload", "password")
+  private val Enumeration = "enum"
 
-  /** A value `param` accepts that changes nothing the probe looks at, or none for a file and a
-    * password.
+  /** A value `param` accepts that changes nothing the probe looks at, or none for a file, a
+    * password and an enumeration recorded without its values (the wiki's own tags: any other value
+    * fails as `badtags` and hides the checks after it).
     */
   def sample(param: SnapshotParam): Option[String] =
     val name = param.name
@@ -67,7 +69,7 @@ object GroupProbe:
     else if name.endsWith("contentformat") then Some("text/x-wiki")
     else if name.endsWith("expiry") then Some("infinite")
     else if NoSample(param.typeName) then None
-    else if param.values.nonEmpty then param.values.headOption
+    else if param.typeName == Enumeration || param.values.nonEmpty then param.values.headOption
     else if param.typeName == "integer" then
       val high = param.max.fold(LargeInteger)(math.min(_, LargeInteger))
       Some(param.min.fold(high)(math.max(_, high)).toString)
