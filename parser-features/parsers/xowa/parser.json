@@ -25,6 +25,12 @@
   "remarks": [
     {
       "rows": [
+        "variables of page and wiki"
+      ],
+      "note": "it runs `NAMESPACEE`, `ROOTPAGENAMEE`, `SUBJECTSPACEE` and `TALKSPACEE`, but gives their names without the codes of an address (`%D0%91`), so they count as a \"no\""
+    },
+    {
+      "rows": [
         "pictures and galleries"
       ],
       "note": "captions and frames are there, but its pictures have an empty address: it takes them from databases of pictures of its own, and we found no way to tell it of a file"
