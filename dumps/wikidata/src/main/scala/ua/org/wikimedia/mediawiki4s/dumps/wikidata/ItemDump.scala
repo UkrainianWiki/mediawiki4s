@@ -22,8 +22,8 @@ final case class DumpRead[+A](value: A, entities: Long, isWhole: Boolean)
 
 /** Wikidata's dump in JSON at `file`: every item and property, each in a line, in no order of their
   * numbers (https://www.wikidata.org/wiki/Wikidata:Database_download). It is packed with bzip2 or
-  * not at all, as its first bytes tell. It has no merged entities, and those of other kinds are
-  * passed over.
+  * zstd or not at all, as its first bytes tell. It has no merged entities, and those of other kinds
+  * are passed over.
   *
   * The file is only read, and no checksum of it is compared. One that is not there is
   * [[DumpError.NoFile]] when it is read; one that is corrupt before its end, or no such dump,
@@ -63,7 +63,7 @@ final class ItemDump(val file: Path, val date: LocalDate):
       join: (A, A) => A
   ): DumpRead[A] =
     Using.resource(ReadThreads(threads, ThreadName)): workers =>
-      val parts = TextParts.ofFile(Seen(open(), seen), name, workers)
+      val parts = TextParts.ofFile(Seen(open(), seen), name, workers, ZstdText.packings)
       Using.resource(LinePieces(parts, name)): pieces =>
         val folded = WorkInOrder(
           pieces.map(piece => () => linesOf(piece)(zero)(add)),

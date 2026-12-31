@@ -27,6 +27,8 @@ val OxVersion = "1.1.3"
 val DeclineVersion = "2.6.2"
 val CommonsCompressVersion = "1.28.0"
 val FastCsvVersion = "4.4.1"
+// BSD-2, with native code for the common systems and no dependency of its own.
+val ZstdJniVersion = "1.6.0-3"
 val JenaVersion = "6.4.0"
 // Only the core of Jetty, without servlets: the server of the wikitext API and of the bots' pages.
 val JettyVersion = "12.1.16"
@@ -753,7 +755,10 @@ lazy val dumpsWikidata = project
     styleChecks,
     name := "mediawiki4s-dumps-wikidata",
     description := "The items of Wikidata's dump, and a store of those that chosen wikis use, for mediawiki4s",
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies ++= Seq(
+      "com.github.luben" % "zstd-jni" % ZstdJniVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
   )
 
 lazy val dumps = project

@@ -16,11 +16,16 @@ import ua.org.wikimedia.mediawiki4s.dumps.DumpError
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.{bzip2, temporary}
 
 import MadeItems.*
+import ZstdTesting.*
 
 class ItemDumpSpec extends AnyFlatSpec with Matchers:
 
   private val TimeoutSeconds = 30L
   private val Name = "wikidata-20260102-all.json.bz2"
+  private val ZstdName = "wikidata-20260102-all.json.zst"
+
+  /** A frame of zstd that holds something else than text, as `pzstd` writes before each other. */
+  private val Skipped = Array[Byte](0x50, 0x2a, 0x4d, 0x18, 4, 0, 0, 0, 1, 2, 3, 4)
 
   /** Text that compresses badly. */
   private def noise(seed: Int, length: Int): String =
@@ -185,6 +190,67 @@ class ItemDumpSpec extends AnyFlatSpec with Matchers:
       catch case e: Throwable => result.set(Some(e))
       Thread.interrupted(): Unit
       result.get.map(_.getClass) shouldBe Some(classOf[InterruptedException])
+  }
+
+  "A dump packed with zstd" should "give what the same dump unpacked gives" in {
+    val packed = Vector(
+      "one frame" -> zstd(text),
+      "one that does not tell its size" -> zstdStream(text),
+      "small frames" -> text.grouped(70001).map(zstd).reduce(_ ++ _),
+      "frames of both kinds" -> text
+        .grouped(900001)
+        .zipWithIndex
+        .map((part, number) => if number % 2 == 0 then zstd(part) else zstdStream(part))
+        .reduce(_ ++ _),
+      "frames that are passed over" -> (Skipped ++ zstd(text) ++ Skipped)
+    )
+    for
+      (what, bytes) <- packed
+      threads <- Vector(1, 4)
+    do
+      withClue(s"$what, $threads threads: "):
+        withFile(bytes, ZstdName)(textsOf(_, threads) == whole(lines) shouldBe true)
+  }
+
+  it should "give what is whole of a file that is cut, and say so" in {
+    val files = Vector(
+      zstd(text),
+      zstdStream(text),
+      text.grouped(70001).map(zstd).reduce(_ ++ _)
+    )
+    for
+      packed <- files
+      cut <- Vector(4, 5, 5000) ++ (1 to 9).map(_ * packed.length / 10) :+ (packed.length - 1)
+    do
+      withClue(s"cut at $cut of ${packed.length}: "):
+        withFile(packed.take(cut), ZstdName): file =>
+          val read = textsOf(file, 3)
+          read.isWhole shouldBe false
+          read.entities shouldBe read.value.size.toLong
+          lines.startsWith(read.value) shouldBe true
+  }
+
+  it should "say so of one cut between two frames" in {
+    withFile(zstd(text.take(text.length / 2)), ZstdName): file =>
+      val read = textsOf(file, 2)
+      read.isWhole shouldBe false
+      lines.startsWith(read.value) shouldBe true
+      read.value should not be empty
+  }
+
+  it should "tell bytes in the middle that do not unpack, and never take them for the end" in {
+    val files =
+      Vector(zstd(text), zstdStream(text), text.grouped(70001).map(zstd).reduce(_ ++ _))
+    for
+      packed <- files
+      at <- Vector(packed.length / 5, packed.length / 2)
+    do
+      val broken = packed.patch(at, Array.fill[Byte](200)(0x55), 200)
+      withFile(broken, ZstdName): read =>
+        the[DumpError.Damaged] thrownBy textsOf(read, 2) shouldBe
+          DumpError.Damaged(s"$ZstdName: cut short or corrupt")
+    withFile(zstd(text) ++ "no frame".getBytes, ZstdName): read =>
+      a[DumpError.Damaged] should be thrownBy textsOf(read, 2)
   }
 
   "The day of a dump" should "be that of its name, or the one it is given" in {
