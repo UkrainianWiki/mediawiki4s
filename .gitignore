@@ -62,3 +62,6 @@ apps/monument-lists/dist/
 ### Gradle ###
 .gradle/
 .kotlin/
+
+### Scala CLI ###
+.scala-build/

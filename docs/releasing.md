@@ -27,6 +27,7 @@ Everything here is the owner's; no task, script or workflow does it.
 6. Add a tag ruleset that lets only maintainers create tags matching `v*`.
 7. Add `smoke`, `compat` and `generated` to the required checks of the branch ruleset, beside
    `build` and `private-strings`.
+8. With the first release, take "No version is published yet" out of `README.md`.
 
 ## Each release
 
