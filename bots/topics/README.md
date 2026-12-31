@@ -98,6 +98,12 @@ Its first line says where it reads the dumps:
 looking for the run; source: the dumps' site; a table that is not kept yet is downloaded
 ```
 
+When the rulebook has a [`ratings.tsv`](#a-rulebook), it also reads from the same run what the wiki's
+projects say of the articles, which takes about as long as the graph. They are kept beside the
+graph, and made again when `ratings.tsv` changes. Categories whose names almost fit that file are
+told: the wiki may have a new grade. A graph that was kept before has no ratings until `prepare` runs
+again; when the site has its run no more, `prepare` says so and goes on without them.
+
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, and the statements with every other property that a topic's file names. The service sometimes
 cuts a long answer, so each set is counted first and asked again, three times in all, when it did not
@@ -110,6 +116,7 @@ day, `prepare` says so and fetches all of it again. Another wiki's file is refus
 ```text
 wiki        uk.wikipedia
 run         20261201: 425,493 categories, 1,445,165 articles, 1,062,849 links
+ratings     829,431 articles, by 150 projects
 statements  20261224
 rulebook    9343e5f69de0
 
@@ -153,11 +160,20 @@ undecided links that would settle the most articles:
 
 The same text is in `muzyka.tsv.about.txt`. The ten links are where a new entry helps this topic
 most. The list is tab-separated: `page_id`, `title`, `item` (Wikidata's), `part`, `way` (the
-categories from the topic to the article) and `entries` (what decided each link of the way):
+categories from the topic to the article), `entries` (what decided each link of the way), `quality`,
+`importance` and `ratings`:
 
 ```text
 1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow
 ```
+
+`ratings` has what every project of the wiki says of the article, its quality and then its
+importance: `Київ: II, низька | Фізика: III, ?`, where `?` is a grade that the project says is
+unknown. Of these, `quality` is that of the topic's own project, and when it has none the best that
+any project gives. `importance` is that of the topic's own project alone, since what matters to
+another says nothing of this topic. So it is empty until the topic's file names the
+[project](#a-rulebook). An article that nobody has rated has three empty cells; when all are empty
+because no ratings are kept, `list` says so.
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
@@ -223,6 +239,7 @@ tables and the first of each rule file, and nothing else is done until they are 
 | `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for later checks. `avoid`, property, reason: no rule may use it |
 | `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on |
 | `topics/{name}.tsv` | what holds for one topic only |
+| `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
 | `foreign.tsv` | subject, category plainly not of it: for later checks |
 
 A lock is for a vague category, one whose members have nothing in common, such as "Час". A sound
@@ -245,6 +262,12 @@ outside	P31	Q5	people are not wanted in this list
 ```
 
 `with subclasses` is optional and takes the item's subclasses in too.
+
+One more line names the wiki's project for the topic, whose ratings the [list](#list) shows first:
+
+```text
+project	Фізика
+```
 
 ### Writing a rule
 
