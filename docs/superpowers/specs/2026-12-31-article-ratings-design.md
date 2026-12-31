@@ -1,6 +1,6 @@
 # Ratings of articles: design
 
-Projects of a wiki rate its articles: how good one is (quality) and how much it matters to the project (importance). One reader gives these ratings whichever way the wiki keeps them. Its first use is two columns in the lists of the topics tool. Not approved yet.
+Projects of a wiki rate its articles: how good one is (quality) and how much it matters to the project (importance). One reader gives these ratings whichever way the wiki keeps them. Its first use is two columns in the lists of the topics tool. Approved on 2026-12-31.
 
 ## Why
 
@@ -11,10 +11,10 @@ Projects of a wiki rate its articles: how good one is (quality) and how much it 
 
 | Wikis | Where the ratings are |
 |---|---|
-| Ukrainian Wikipedia | categories of talk pages: `Статті проєкту {project} {I, II, III, IV, невідомого} рівня`, `… {найвищої, високої, середньої, низької, невідомої} важливості`, and `Добрі статті проєкту {project}` in the place of a level |
+| Ukrainian Wikipedia | categories of talk pages: `Статті проєкту {project} {I, II, III, IV, невідомого} рівня`, `… {найвищої, високої, середньої, низької, невідомої} важливості`, both in one name too, and `Вибрані статті`, `Вибрані списки`, `Добрі статті` or `Списки проєкту {project}` in the place of a level |
 | Wikipedias in English, French, Turkish, Arabic, Hungarian and Chinese, English Wikivoyage | the extension PageAssessments: `prop=pageassessments` of the API and two tables of the replicas. The dumps lack these tables. |
 
-On the Ukrainian Wikipedia, by its tables of 2026-12-01, in the forms above but for the good articles:
+On the Ukrainian Wikipedia, by its tables of 2026-12-01, in the forms with `Статті` alone:
 
 | | Quality | Importance |
 |---|---|---|
@@ -58,7 +58,7 @@ What follows is only how the topics tool fills its own two columns.
 ## Parts
 
 - **`Rating`, `Quality` and `Importance`** in `model`, with small helpers that a program may use or leave (the rating of one project, the best known quality): the wiki's own word and its place in the wiki's order, so a list can be sorted and nothing is translated from one scale to another.
-- **The names of a wiki's categories** in a file beside its rulebook, `rules/{wiki}/ratings.txt`: the forms, the words of each scale from the best to the worst, the words for "unknown". It is a file and not code, since the names are the community's.
+- **The names of a wiki's categories** in a file beside its rulebook, `rules/{wiki}/ratings.tsv`: the parts that a name is put together of, the words of each scale from the best to the worst, the words for "unknown". It is a file and not code, since the names are the community's.
 - **The reader** in `dumpsCategories`: from `linktarget` the categories that have such a form, from `categorylinks` their pages, from `page` the talk pages and their articles by title. The result is kept beside the graph in a file of its own, since `CategoryGraph` leaves talk pages out and its file stays as it is.
 - **The topics tool:** `prepare` makes the file, `list` has the columns (`ratings` as `Фізика: III, висока | Київ: II, низька`), `status` tells how many articles have ratings. A graph that was prepared before has none until `prepare` runs again; `list` then says so and leaves the columns empty.
 
@@ -68,7 +68,7 @@ Wikis with the extension are a second part. It needs a binding of `prop=pageasse
 
 - A rating is of the day on which somebody gave it. An article may have grown since.
 - Each project has its own rules, and few articles have a quality that is known.
-- A level is replaced when an article becomes a good one, so `Добра стаття` has a place in the order of quality.
+- A featured or a good article has that in the place of its level, so both stand in the order of quality before the levels. A list that is no featured one stands last: it is of another kind, not worse.
 
 ## Checks
 
@@ -78,4 +78,4 @@ Wikis with the extension are a second part. It needs a binding of `prop=pageasse
 
 ## Left to the builder
 
-The names of private classes, the syntax of `ratings.txt`, and the form of the kept file.
+The names of private classes, and the form of the kept file.
