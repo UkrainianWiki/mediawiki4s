@@ -1,0 +1,113 @@
+{
+  "name": "mwlib",
+  "version": "0.19.0",
+  "about": "of October 2026, from PyPI",
+  "url": "https://github.com/pediapress/mwlib",
+  "host": "en.wikipedia.org",
+  "for": {
+    "page": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/README.md?plain=1#L3-L4"
+  },
+  "purpose": "the Python library behind the books that Wikipedia printed: it makes PDF and OpenDocument files of articles",
+  "told": [
+    "the wiki's siteinfo, in the form of the API that it takes from a wiki, and the pages of the case, by an object with the methods of its own `NuWiki`",
+    "the time and its zone, as those of the computer, and the wiki's language for its numbers, as its program `mw-render` sets it"
+  ],
+  "notes": [
+    "It writes PDF and OpenDocument and no HTML, so it was asked for expanded text only.",
+    "`#time` gives nothing on a wiki of MediaWiki 1.47: `#timef` has an option there that is called `time` too, and this name takes the place of the function's in the parser's table of words. Without that option in the siteinfo `#time` works; it was asked with the siteinfo as the wiki gives it.",
+    "A function that it does not have leaves nothing in the text, nor does a template that is not there. It counts as said to be lacking when the parser looks for a template of that name and its own tables have no such function, or when it writes in its log that a word is a dummy.",
+    "The address of the wiki is that of the English Wikipedia, whatever wiki it is told of; it is read as our wiki's."
+  ],
+  "not_aim": [],
+  "says": [
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71",
+      "note": "it writes PDF and OpenDocument"
+    },
+    {
+      "row": "text and headings",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "links",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "lists and tables",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "pictures and galleries",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/pyproject.toml#L69-L71"
+    },
+    {
+      "row": "tree",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/refine/uparser.py#L56"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/nodes.py#L188-L198",
+      "note": "nodes of the tree; merged cells are left to the caller"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/nodes.py#L61-L66",
+      "note": "`as_text` of a node"
+    },
+    {
+      "row": "footnotes",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2102-L2126",
+      "note": "in a PDF"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/tagext.py#L96"
+    },
+    {
+      "row": "image maps",
+      "answer": "partly",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2180-L2184",
+      "note": "in a PDF, as a picture without its areas"
+    },
+    {
+      "row": "timelines",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2659-L2661",
+      "note": "in a PDF, by the program Ploticus"
+    },
+    {
+      "row": "formulas",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2592",
+      "note": "in a PDF"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2042",
+      "note": "in a PDF"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "yes",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/docs/commands.rst?plain=1#L18-L38"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/dumpparser.py#L9",
+      "note": "its reader of dumps knows an old form of them only (`export-0.3`)"
+    }
+  ]
+}
