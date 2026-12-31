@@ -2,7 +2,10 @@
 
 A new decision or gap goes here.
 
+## Decisions
+
+- A category is a `CategoryName` and an article a `PageTitle` ([the design](../../docs/superpowers/specs/2026-12-31-category-graph-titles-design.md)). The graph's file has the titles with underscores all the same, as the tables do: files kept before stay readable, and the bytes are changed where they become a `String` anyway.
+
 ## Known gaps
 
-- The titles of a `CategoryGraph` are `String`s with underscores, as the tables keep them, and not `CategoryName` and `TitleText`. The graph's file and what the topics tool makes of its rulebooks have that form too, so all three change together.
 - `categorylinks.cl_to`, the parent's title in older runs, has no typed column: today's schema lacks it, so it is read with `raw`.

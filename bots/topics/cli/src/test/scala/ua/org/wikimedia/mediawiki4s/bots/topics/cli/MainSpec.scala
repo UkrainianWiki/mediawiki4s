@@ -24,6 +24,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.temporary
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, ItemId}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class MainSpec extends AnyFlatSpec with Matchers:
 
@@ -46,8 +47,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
     )
     categories.zipWithIndex.foreach { case ((title, parent), at) =>
       val id = PageId(10L + at)
-      builder.category(id, title)
-      if parent.nonEmpty then builder.member(id, parent)
+      builder.category(id, CategoryName(title))
+      if parent.nonEmpty then builder.member(id, CategoryName(parent))
     }
     val articles = Vector(
       "Atom" -> "Physics",
@@ -60,8 +61,8 @@ class MainSpec extends AnyFlatSpec with Matchers:
     )
     articles.zipWithIndex.foreach { case ((title, parent), at) =>
       val id = PageId(101L + at)
-      builder.article(id, title)
-      builder.member(id, parent)
+      builder.article(id, PageTitle(title))
+      builder.member(id, CategoryName(parent))
     }
     builder.item(PageId(106), ItemId(6))
     builder.item(PageId(107), ItemId(7))
@@ -502,11 +503,11 @@ class MainSpec extends AnyFlatSpec with Matchers:
   it should "show the control and format characters of titles and reasons as escapes" in fixture {
     fx =>
       val builder = CategoryGraph.Builder(Wiki, Day)
-      builder.category(PageId(10), "Physics")
-      builder.category(PageId(11), "Optics\u001b[2J\nforged")
-      builder.member(PageId(11), "Physics")
-      builder.article(PageId(101), "Lens\u202e\u0007")
-      builder.member(PageId(101), "Optics\u001b[2J\nforged")
+      builder.category(PageId(10), CategoryName("Physics"))
+      builder.category(PageId(11), CategoryName("Optics\u001b[2J\nforged"))
+      builder.member(PageId(11), CategoryName("Physics"))
+      builder.article(PageId(101), PageTitle("Lens\u202e\u0007"))
+      builder.member(PageId(101), CategoryName("Optics\u001b[2J\nforged"))
       builder.item(PageId(101), ItemId(7))
       fx.kept.keep(builder.result(), Checking.Checked)
       fx.write(

@@ -26,7 +26,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.replicas.ToolsDb
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
-import ua.org.wikimedia.mediawiki4s.title.{FileRules, LinkRules, Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, FileRules, LinkRules, Namespace, NamespaceInfo, PageTitle, SiteInfo, TitleCodec}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
@@ -119,9 +119,9 @@ final case class SmokeSite(id: Int, name: Option[String])
 
   // mediawiki4s-dumps-categories: a graph of rows told by hand, offline
   val builder = CategoryGraph.Builder("uk.wikipedia", java.time.LocalDate.of(2026, 12, 1))
-  builder.category(PageId(10), "Science")
-  builder.article(PageId(101), "Atom")
-  builder.member(PageId(101), "Science")
+  builder.category(PageId(10), CategoryName("Science"))
+  builder.article(PageId(101), PageTitle("Atom"))
+  builder.member(PageId(101), CategoryName("Science"))
   builder.item(PageId(101), ItemId(101))
   val graph = builder.result()
   require(graph.categories == 1 && graph.articles == 1, "dumps-categories: the graph")

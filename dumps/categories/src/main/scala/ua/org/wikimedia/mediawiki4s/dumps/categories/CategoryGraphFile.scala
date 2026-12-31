@@ -20,7 +20,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.{BulkInput, BulkOutput}
   * text     the wiki: Int length, its UTF-8 bytes
   * Long     the run's day, as the days since 1970-01-01
   * pages    the categories: Int n; Long ids[n]; Long items[n] (0 for none);
-  *          Int offsets[n + 1]; the titles' UTF-8 bytes end to end
+  *          Int offsets[n + 1]; the titles' UTF-8 bytes end to end,
+  *          with underscores for spaces, as the dumps' tables have them
   * pages    the articles, the same
   * lists    the subcategories of each category: Int offsets[n + 1]; Int targets[offsets[n]]
   * lists    the links to each category, the same
@@ -39,6 +40,10 @@ private[dumps] object CategoryGraphFile:
 
   /** `mw4sCGph` in ASCII. */
   private val EndMark = 0x6d77347343477068L
+
+  /** A space and an underscore in a title's bytes: no longer letter of UTF-8 has either in it. */
+  private val Space = ' '.toByte
+  private val Underscore = '_'.toByte
 
   private val PartialPrefix = ".mediawiki4s-"
   private val PartialSuffix = ".part"
@@ -76,7 +81,7 @@ private[dumps] object CategoryGraphFile:
     out.int(pages.size)
     out.longs(pages.ids)
     out.longs(pages.items)
-    val titles = pages.titles.map(_.getBytes(UTF_8))
+    val titles = pages.titles.map(title => replaced(title.getBytes(UTF_8), Space, Underscore))
     out.ints(titles.scanLeft(0)((end, title) => Math.addExact(end, title.length)))
     titles.foreach(out.bytes)
 
@@ -107,11 +112,16 @@ private[dumps] object CategoryGraphFile:
     val ids = in.longs(size)
     val items = in.longs(size)
     val offsets = ascending(in.ints(size + 1L))
-    val text = in.bytes(offsets(size))
+    val text = replaced(in.bytes(offsets(size)), Underscore, Space)
     val titles = Array.tabulate(size) { number =>
       String(text, offsets(number), offsets(number + 1) - offsets(number), UTF_8)
     }
     CategoryGraph.Pages(ids, titles, items)
+
+  /** `bytes` themselves, every `from` in them now `to`. */
+  private def replaced(bytes: Array[Byte], from: Byte, to: Byte): Array[Byte] =
+    bytes.indices.foreach(at => if bytes(at) == from then bytes(at) = to)
+    bytes
 
   /** The lists of `sources` sources, whose targets are numbers below `targets`. */
   private def lists(in: BulkInput, sources: Int, targets: Int): CategoryGraph.Adjacency =
