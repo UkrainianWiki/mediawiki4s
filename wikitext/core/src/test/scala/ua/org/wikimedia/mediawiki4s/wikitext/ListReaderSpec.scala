@@ -181,6 +181,7 @@ class ListReaderSpec extends AnyFlatSpec with Matchers:
     shown("<poem>\n: a\n* b\n:* c\n; d\n</poem>") shouldBe Vector("*[b]", ":[;d]")
     shown("<poem>\n:\n</poem>") shouldBe Vector(":[]")
     shown("<poem>* a\n* b</poem>") shouldBe Vector("*[a, b]")
+    shown("<poem>[[Category:A]]:c</poem>") shouldBe Vector(":[c]")
   }
 
   "A poem in an item" should "end the list but when it is compact and one line" in {

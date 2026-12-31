@@ -4,7 +4,7 @@ Measured 2026-12-31 with MediaWiki 1.47 in the test container, Scala 3.9.0 and J
 
 ## Made-up cases
 
-- 237 pages with lists, 22 of them with poems: the lists, items, terms and words are MediaWiki's in 214. The other 23 stand in `ListsAsMediaWikiSpec` with their reasons; 5 of them have the text of a poem that MediaWiki puts behind the list.
+- 238 pages with lists, 23 of them with poems: the lists, items, terms and words are MediaWiki's in 215. The other 23 stand in `ListsAsMediaWikiSpec` with their reasons; 5 of them have the text of a poem that MediaWiki puts behind the list.
 - In all of them `text` and the places agree with the words: an item begins with its mark and ends with its last character that the page shows, never with a blank or a category, and a list goes from its first item to its last. Where an item has nothing but text, links and bold or italic text, its `text` without these marks is its words.
 - 3,000 random texts have the lists that our renderer makes, compared by the characters of each item. Their places are checked in the same way. Left out are texts with `;:` and those with a `</div>` after a `<div>`, where the repair of the tags ends another item than the marks do.
 - mwparserfromhell's 35 test cases of lists: 34 have MediaWiki's lists and items. In the other a term holds a definition (`;:#*`), a known gap. In 8 of the 34 other words stand for a template that the test wiki does not have.

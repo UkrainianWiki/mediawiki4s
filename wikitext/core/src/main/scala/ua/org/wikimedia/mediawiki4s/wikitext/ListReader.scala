@@ -230,12 +230,9 @@ private final class ListReader(
       * gone there: the categories of the page stand behind its last item.
       */
     def text(from: Int, until: Int): Unit =
-      val last = ListReader.this.text.lastIndexWhere(
-        char => char != Gone && !Blanks.isBlank(char),
-        until - 1
-      )
-      val start = lines.after(from - 1)
-      content = Span(start, if last < from then start else lines.after(last))
+      // A mark or the `:` of a term stands before `from`, and what is gone is a blank for `Blanks`.
+      val last = ListReader.this.text.lastIndexWhere(!Blanks.isBlank(_), until - 1)
+      content = Span(lines.after(from - 1), lines.after(last))
       end = content.end
 
     def add(list: WikiList): Unit =
