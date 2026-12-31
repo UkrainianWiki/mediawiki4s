@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.form.BudgetRow
+
 /** The number of a budget's line: as `written`, and its `parts` as they are compared. `isSure` is
   * `false` for a whole number before a name, which may be a part of it, as in "10 workshops".
   */

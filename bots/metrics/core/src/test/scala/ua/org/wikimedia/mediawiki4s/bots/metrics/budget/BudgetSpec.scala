@@ -7,6 +7,7 @@ import java.time.LocalDate
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{LinePair, PaymentChoice}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{
   Activity,
   Affiliate,

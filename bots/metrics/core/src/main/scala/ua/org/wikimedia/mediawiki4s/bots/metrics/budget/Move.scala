@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.budget
 import java.nio.file.Path
 import java.time.LocalDate
 
+import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{LineAt, Unshown}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.InputFile.{
   cell,
   filled,

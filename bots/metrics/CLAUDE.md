@@ -105,7 +105,7 @@ Only the page gives a `RunControl`. By it a person skips an activity, puts it of
 
 ## The published report
 
-The package `published` ([design](../../docs/superpowers/specs/2026-12-26-metrics-published-design.md)) reads what an affiliate published for a year and compares it with the count, for the page alone. No count reads any of it.
+The package `published` ([design](../../docs/superpowers/specs/2026-12-26-metrics-published-design.md)) reads what an affiliate published for a year and compares it with the count, for the page alone. No count reads any of it. Under it, `workbook` has an .xlsx file's cells, `sheet` a programme's sheet, `fund` the tables of a wiki page, and `findings` the pairs and the checks.
 
 - What is not certain is told (`NotRead`, with a `Reason`), never guessed. A `PublishedForm` finds tables, rows and columns by their names, and only the one form that fits reads.
 - Its files are listed [in the README](README.md#the-files): `PublishedTable`, `ReadingFile` (which tells a table that a person edited), `Pairs` and `Explained`, whose reasons hold while both figures stay the same.
@@ -114,7 +114,7 @@ The package `published` ([design](../../docs/superpowers/specs/2026-12-26-metric
 
 ## The budget
 
-The package `budget` ([design](../../docs/superpowers/specs/2026-12-26-metrics-budget-design.md)) has an affiliate's budget by line and year, pure, for the page alone. No count reads any of it.
+The package `budget` ([design](../../docs/superpowers/specs/2026-12-26-metrics-budget-design.md)) has an affiliate's budget by line and year, pure, for the page alone. No count reads any of it. Under it, `form` reads a workbook that is a budget, `statement` tables of payments, and `spending` puts the payments on lines and tells what is left.
 
 - `BudgetForms.read` finds the one sheet that is a budget, in one of three forms; what is not certain is told, never guessed. A line is known by its `LineKey`, never by its number.
 - `Merge.of` puts a workbook into the lines kept, for the one column that it `Fills`. A report's budgeted sums fill `granted` only where neither a workbook of the grant nor a person gave any. A public source takes the place of a file or of what was typed where the sum is the same, never the other way.
