@@ -1,6 +1,6 @@
 # One interface for the renderer's extensions: a short design
 
-Waits for the owner's approval. Changed on 2026-12-31 after two reviews by another session.
+Approved by the owner on 2026-12-31. Changed on 2026-12-31 after two reviews by another session.
 
 ## Why
 
