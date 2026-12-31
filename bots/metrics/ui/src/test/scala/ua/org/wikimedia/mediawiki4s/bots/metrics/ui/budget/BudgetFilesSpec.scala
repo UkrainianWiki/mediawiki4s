@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
@@ -17,6 +17,8 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.PageText
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Outcome
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.BudgetFixture
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.Workspace
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Response}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 

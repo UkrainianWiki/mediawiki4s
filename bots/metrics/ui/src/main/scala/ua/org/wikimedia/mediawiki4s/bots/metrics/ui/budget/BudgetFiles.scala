@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Path
@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Affiliate, Checked, Inpu
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.PublishedMoney
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.Sheet
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.*
 import ua.org.wikimedia.mediawiki4s.cache.KeptFile
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 

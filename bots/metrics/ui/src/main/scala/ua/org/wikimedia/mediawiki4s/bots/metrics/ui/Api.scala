@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.ListedSizes
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.ReportCodecs.given
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.ReportData
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.FailureKind
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.*
 import upickle.default.{ReadWriter, Writer, macroRW, readwriter}
 
 /** Why a request was not done. It never holds a path. */

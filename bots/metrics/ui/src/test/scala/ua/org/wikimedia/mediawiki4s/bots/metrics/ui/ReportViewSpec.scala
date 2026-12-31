@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.PartView
 
 class ReportViewSpec extends AnyFlatSpec with Matchers:
 

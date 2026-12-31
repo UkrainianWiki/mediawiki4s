@@ -18,7 +18,8 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{
   RunControl,
   RunEvent
 }
-import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{AskPublished, ReadPublished}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ReadPublished
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.AskPublished
 import ua.org.wikimedia.mediawiki4s.cache.AnswerCache
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.dumps.history.HistoryFiles

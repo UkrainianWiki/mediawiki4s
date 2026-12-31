@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import java.time.LocalDate
 
@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Checked, Register}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.fund.PublishedMoney
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.{PlainNumber, Reason}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{NotReadView, OursView, ProblemView}
 import upickle.default.{ReadWriter, readwriter}
 
 /** How the budget's sums and days are written: a sum is a text, as `1234.50`, since a number of

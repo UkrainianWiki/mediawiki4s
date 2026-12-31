@@ -10,6 +10,13 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.published.workbook.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.Outcome
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget.{
+  AskPublished,
+  BudgetFiles,
+  ColumnsView,
+  ExpenseTableAsked
+}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run.Workspace
 import ua.org.wikimedia.mediawiki4s.bots.ui.{Method, Request, Response}
 
 /** A project in `dir` with a made-up budget to be read, and nothing asked of the network. */

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.run
 
 import java.nio.file.{Files, Path}
 import java.time.Instant
@@ -12,6 +12,7 @@ import org.scalatest.time.{Seconds, Span}
 import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
 import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.ProjectFolder
 import ua.org.wikimedia.mediawiki4s.bots.metrics.{
   ControlledRun,
   FakeReads,

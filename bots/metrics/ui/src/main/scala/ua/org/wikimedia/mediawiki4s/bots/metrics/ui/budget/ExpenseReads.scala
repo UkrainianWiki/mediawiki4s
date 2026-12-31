@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import java.util.concurrent.atomic.AtomicReference
 
@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.statement.{
   ExpenseTable,
   ExpensesRead
 }
+import ua.org.wikimedia.mediawiki4s.bots.metrics.ui.{FileStamp, ProjectFolder}
 
 /** A table that a person chose with what it gave, or why it gives nothing. */
 private[ui] final case class TableGave(

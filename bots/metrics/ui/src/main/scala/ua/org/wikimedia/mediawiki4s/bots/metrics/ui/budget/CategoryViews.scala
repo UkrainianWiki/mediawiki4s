@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
+package ua.org.wikimedia.mediawiki4s.bots.metrics.ui.budget
 
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.Category
 import ua.org.wikimedia.mediawiki4s.bots.metrics.budget.spending.{
