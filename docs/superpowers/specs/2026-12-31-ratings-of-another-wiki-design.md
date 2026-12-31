@@ -1,6 +1,6 @@
 # The ratings of another wiki beside a topic
 
-A topic of the Ukrainian Wikipedia is compared with the project of the English Wikipedia on the same subject. It shows which important articles are missing here, what the English project thinks of the articles that are here, and where the topic's rules leave a gap. It goes on from [article ratings](2026-12-31-article-ratings-design.md), whose second part (wikis with the extension PageAssessments) it needs. Awaits approval.
+A topic of the Ukrainian Wikipedia is compared with the project of the English Wikipedia on the same subject. It shows which important articles are missing here, what the English project thinks of the articles that are here, and where the topic's rules leave a gap. It goes on from [article ratings](2026-12-31-article-ratings-design.md), whose second part (wikis with the extension PageAssessments) it needs. Approved on 2026-12-31.
 
 ## Measured
 
@@ -63,11 +63,11 @@ Not goals: writing ratings to a wiki; one scale for two wikis; saying how good a
 
 ## Parts
 
-- **Bindings:** `list=projectpages` and `prop=pageassessments`, in a generated set of their own recorded from the English Wikipedia, since Commons does not have the extension. The plan of the [title fields](2026-12-31-title-fields-design.md) needs the same set for `pageAssessments` of `mw.title`. By the rule for generated code this is a pull request of its own.
+- **Bindings:** `list=projectpages`, from a generated set of its own recorded from the English Wikipedia, since Commons does not have the extension, and core's `prop=pageprops`, which has the item. The plan of the [title fields](2026-12-31-title-fields-design.md) needs the same set for `pageAssessments` of `mw.title`. By the rule for generated code this is a pull request of its own.
 - **A lookup of `WikiReplica`:** the articles of a project with their ratings and items. It comes with what every new lookup needs: the views and rows in the container, and its comparison with the API, which a person runs.
-- **`prepare`** fetches the projects that the topics' files name and keeps them with their day, as the statements. It says which of the two sources it read: only `prepare` uses the network. When it cannot, it says so and goes on.
-- **`list --beside FILE`** writes the comparison: `part` (`both`, `elsewhere`, `missing`), `page_id`, `title`, `item`, `their_title`, `their_quality`, `their_importance`, and our own `quality` and `importance`. It is ordered by their importance, then their quality. `elsewhere` tells apart the undecided from those that nothing brings.
-- **The summary** has the counts of the three parts and the day of the ratings, and says when the project gives no importance.
+- **`prepare`** fetches the projects that the topics' files name and keeps them with their day, as the statements: only `prepare` uses the network. It says which of the two sources it read. When it cannot, it says so and goes on.
+- **`list --beside FILE`** writes the comparison: `part`, `page_id`, `title`, `item`, `their_title`, `their_quality`, `their_importance`, and our own `quality` and `importance`. It is ordered by their importance, then their quality. `part` is `certain`, `undecided` or `contradictory` as in the list, `elsewhere` for an article that is here but not of the topic, and `missing`.
+- **The summary** has the counts of the parts and the day of the ratings, and says when the project gives no importance.
 
 ## What to know when reading it
 
@@ -83,6 +83,6 @@ Not goals: writing ratings to a wiki; one scale for two wikis; saying how good a
 
 ## Pull requests
 
-1. The generated set and its bindings.
-2. The line, `prepare` over the API and `--beside`, with the documents.
+1. The generated set.
+2. The bindings, the line, `prepare` over the API and `--beside`, with the documents.
 3. The replicas as the second source.
