@@ -8,7 +8,8 @@ import ua.org.wikimedia.mediawiki4s.dumps.DumpSite
 import ua.org.wikimedia.mediawiki4s.dumps.DumpTesting.sha1
 
 /** A made-up run of `xx.wikipedia` in today's form: the category `Наука` holds `Фізика`, which
-  * holds the article `Атом`.
+  * holds the article `Атом`. The project of physics has rated it III, and in a category whose name
+  * only almost has the form of those.
   */
 object MadeRun:
 
@@ -19,15 +20,25 @@ object MadeRun:
 
   private val pages: DumpSite.Job = DumpSite.done(
     "page",
-    Vector(page(10, 14, "Наука"), page(20, 14, "Фізика"), page(101, 0, "Атом")).mkString(",")
+    Vector(
+      page(10, 14, "Наука"),
+      page(20, 14, "Фізика"),
+      page(101, 0, "Атом"),
+      page(201, 1, "Атом")
+    ).mkString(",")
   )
   private val properties: DumpSite.Job =
     DumpSite.done("page_props", "(101,'wikibase_item','Q103',NULL)")
   private val targets: DumpSite.Job =
-    DumpSite.done("linktarget", "(1,14,'Наука'),(2,14,'Фізика')")
+    DumpSite.done(
+      "linktarget",
+      "(1,14,'Наука'),(2,14,'Фізика')," +
+        "(3,14,'Статті_проєкту_Фізика_III_рівня'),(4,14,'Статті_проєкту_Фізика_V_рівня')"
+    )
   private val memberships: DumpSite.Job = DumpSite.done(
     "categorylinks",
-    "(20,'K','2026-01-01 00:00:00','','subcat',1,1),(101,'K','2026-01-01 00:00:00','','page',1,2)"
+    "(20,'K','2026-01-01 00:00:00','','subcat',1,1),(101,'K','2026-01-01 00:00:00','','page',1,2)," +
+      "(201,'K','2026-01-01 00:00:00','','page',1,3),(201,'K','2026-01-01 00:00:00','','page',1,4)"
   )
 
   /** The four tables, done. */

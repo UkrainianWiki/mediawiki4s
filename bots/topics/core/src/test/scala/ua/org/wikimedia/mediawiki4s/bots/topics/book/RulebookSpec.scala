@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, SmallCategory, SmallLink, SmallWiki}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
 import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
@@ -513,6 +513,11 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
+  }
+
+  they should "be those of the Ukrainian Wikipedia in the rulebook that comes with the tool" in {
+    val folder = Path.of("bots/topics/rules/uk.wikipedia")
+    Rulebook.read(folder).toOption.get.ratings shouldBe Some(Ukrainian.Names)
   }
 
   they should "be a part of the version" in {

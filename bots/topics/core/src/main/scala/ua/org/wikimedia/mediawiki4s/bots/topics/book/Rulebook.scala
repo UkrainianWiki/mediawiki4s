@@ -89,6 +89,7 @@ enum Entered:
   case OfMark(mark: Mark)
   case OfTopic(topic: CategoryName)
   case OfTopicMark(topic: CategoryName, mark: Mark)
+  case OfProject(topic: CategoryName)
   case OfExcept(topic: CategoryName, except: Except)
   case OfSubject(category: CategoryName)
   case OfForeign(pair: ForeignPair)

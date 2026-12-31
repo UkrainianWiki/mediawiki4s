@@ -4,8 +4,9 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
 
-import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, RatingNames}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun}
+import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Why there is no graph or there are no statements to work on. The message says what is missing,
   * not what to do about it.
@@ -74,6 +75,17 @@ enum Preparing:
   case GraphKept(run: LocalDate, file: Path, checking: Checking)
   case GraphMade(file: Path, categories: Int, articles: Int, links: Int)
 
+  /** The ratings of the graph's articles are kept already. */
+  case RatingsKept(file: Path)
+
+  /** @param almost
+    *   the categories that [[RatingNames.isAlmost almost]] have a name of `ratings.tsv`
+    */
+  case RatingsMade(file: Path, articles: Int, projects: Int, almost: Vector[CategoryName])
+
+  /** The run of the kept graph gives no ratings, for the reason `why`. */
+  case RatingsNotMade(run: LocalDate, why: String)
+
   /** The statements of this day are kept already. */
   case StatementsKept(file: Path)
 
@@ -83,6 +95,18 @@ enum Preparing:
   case StatementsLack(file: Path, lacking: Vector[Wanted])
   case Fetching(progress: Progress)
   case StatementsMade(file: Path)
+
+/** Why there are no ratings to show. */
+enum NoRatings:
+
+  /** None are kept, or they cannot be read. */
+  case NotKept
+
+  /** The kept ones were read by other names than the rulebook's. */
+  case OtherNames
+
+  /** The rulebook names no categories of ratings. */
+  case NotForWiki
 
 /** Makes the graph of a run and the statements, once, and keeps them in `kept`. `tell` is given
   * each step.
@@ -124,6 +148,26 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
       CategoryGraph.load(file).isDefined
     if whole then tell(Preparing.GraphKept(day, file, checking))
     whole
+
+  /** Reads the ratings of the articles of the kept graph of `run`, by `names`, unless they are kept
+    * already. A run that is gone or broken is told and no error: a list needs no ratings.
+    */
+  def ratings(wiki: String, run: LocalDate, runs: Runs, names: RatingNames): Unit =
+    val file = kept.ratingsFile(wiki, run)
+    if Prepared.keptRatings(file, names).isRight then tell(Preparing.RatingsKept(file))
+    else
+      val read =
+        for
+          of <- runs.open(wiki, run).toRight("it is not there")
+          graph <- CategoryGraph.load(kept.graphFile(wiki, run)).toRight("its graph is not kept")
+          ratings <- Prepared.ratingsOf(of, graph, names)
+        yield ratings
+      read match
+        case Left(why)      => tell(Preparing.RatingsNotMade(run, why))
+        case Right(ratings) =>
+          ArticleRatings.save(ratings, file)
+          val projects = ratings.projects.size
+          tell(Preparing.RatingsMade(file, ratings.rated, projects, ratings.almost))
 
   /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
     * topics' files name, unless a file of `today` that has them all is kept. One that lacks some is
@@ -203,6 +247,53 @@ object Prepared:
         val graph = keptGraph(wiki, run, kept)
         Prepared(graph, facts, kept.checking(wiki, graph.date))
 
+  /** The ratings of the articles of `graph`, by `names`, the rulebook's: those that are kept, or
+    * with a `folder` those of its run.
+    */
+  def ratings(
+      graph: CategoryGraph,
+      names: Option[RatingNames],
+      folder: Option[Path],
+      kept: Kept
+  ): Either[NoRatings, ArticleRatings] =
+    names.toRight(NoRatings.NotForWiki).flatMap { wanted =>
+      folder match
+        case None       => keptRatings(kept.ratingsFile(graph.wiki, graph.date), wanted)
+        case Some(runs) =>
+          Runs
+            .in(runs)
+            .open(graph.wiki, graph.date)
+            .flatMap(ratingsOf(_, graph, wanted).toOption)
+            .toRight(NoRatings.NotKept)
+    }
+
+  private[topics] def keptRatings(
+      file: Path,
+      names: RatingNames
+  ): Either[NoRatings, ArticleRatings] =
+    Option
+      .when(Files.isRegularFile(file))(file)
+      .flatMap(ArticleRatings.load)
+      .toRight(NoRatings.NotKept)
+      .filterOrElse(_.names == names, NoRatings.OtherNames)
+
+  /** The ratings that `run` gives, or why it gives none. */
+  private[topics] def ratingsOf(
+      run: DumpRun,
+      graph: CategoryGraph,
+      names: RatingNames
+  ): Either[String, ArticleRatings] =
+    try Right(ArticleRatings.read(run, graph, names))
+    catch case Broken(why) => Left(why)
+
+  /** What a run is found to be when a table of it is missing or cannot be read. */
+  private object Broken:
+    def unapply(error: DumpError): Option[String] = error match
+      case _: (DumpError.NoTable | DumpError.NoFile | DumpError.NoColumn | DumpError.Damaged |
+            DumpError.Mismatch) =>
+        Some(error.getMessage)
+      case _ => None
+
   private def asked(wiki: String, file: Path): Statements =
     if !Files.isRegularFile(file) then throw PrepareError.NoFile(file)
     val statements =
@@ -244,10 +335,7 @@ object Prepared:
   /** The graph of `run`; a run that turns out broken is named with the ones nearest to it. */
   private[topics] def read(runs: Runs, run: DumpRun): CategoryGraph =
     try CategoryGraph.read(run)
-    catch
-      case error: (DumpError.NoTable | DumpError.NoFile | DumpError.NoColumn | DumpError.Damaged |
-            DumpError.Mismatch) =>
-        throw unusable(runs, run.wiki, run.date, error.getMessage)
+    catch case Broken(why) => throw unusable(runs, run.wiki, run.date, why)
 
   private def unusable(runs: Runs, wiki: String, day: LocalDate, why: String): PrepareError =
     val dates = runs.dates(wiki)

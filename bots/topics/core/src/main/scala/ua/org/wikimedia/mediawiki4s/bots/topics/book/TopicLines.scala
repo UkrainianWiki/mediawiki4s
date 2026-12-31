@@ -82,6 +82,7 @@ private[book] object TopicLines:
         )
         val places = entries.collect {
           case (at, Own.Excepting(except)) => Entered.OfExcept(name, except) -> at.place
+          case (at, Own.OfProject(_))      => Entered.OfProject(name) -> at.place
           case (at, Own.Linking(link))     => Entered.OfTopicMark(name, link) -> at.place
         }
         TopicRead(Some(file), errors, (Entered.OfTopic(name) -> line.place) +: places, Some(line))

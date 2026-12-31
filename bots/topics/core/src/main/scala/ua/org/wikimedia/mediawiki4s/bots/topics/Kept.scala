@@ -15,7 +15,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
   * the wiki's run of that day, with an empty `graph-{wiki}-{yyyyMMdd}.checked` beside it when the
   * run's files were checked, or `graph-{wiki}-{yyyyMMdd}.mounted` when they lay in a mounted copy
   * of the site with their run's status, and `statements-{wiki}-{yyyyMMdd}.tsv.gz` as they were on
-  * that day. Nothing is ever removed.
+  * that day. Beside a graph are the ratings of its articles, `ratings-{wiki}-{yyyyMMdd}.tsv.gz`,
+  * when the rulebook names their categories. Nothing is ever removed but what belongs to a graph
+  * that is kept anew: its mark and its ratings.
   */
 final class Kept(val folder: Path):
   import Kept.*
@@ -26,6 +28,10 @@ final class Kept(val folder: Path):
   def statementsFile(wiki: String, day: LocalDate): Path =
     folder.resolve(s"$OfStatements-$wiki-${stamp(day)}$StatementsEnding")
 
+  /** The ratings of the articles of the graph of `run`. */
+  def ratingsFile(wiki: String, run: LocalDate): Path =
+    folder.resolve(s"$OfRatings-$wiki-${stamp(run)}$RatingsEnding")
+
   /** Keeps `graph` in its [[graphFile]], which it gives.
     *
     * @param checking
@@ -35,6 +41,8 @@ final class Kept(val folder: Path):
     val file = graphFile(graph.wiki, graph.date)
     // Without a mark nothing is known of a graph, so whatever ends this between two steps is safe.
     Marks.values.foreach(mark => Files.deleteIfExists(markFile(graph.wiki, graph.date, mark)))
+    // The ratings were read for the graph that was there.
+    Files.deleteIfExists(ratingsFile(graph.wiki, graph.date))
     CategoryGraph.save(graph, file)
     Marks
       .get(checking)
@@ -80,6 +88,9 @@ object Kept:
 
   private val OfStatements = "statements"
   private val StatementsEnding = ".tsv.gz"
+
+  private val OfRatings = "ratings"
+  private val RatingsEnding = ".tsv.gz"
 
   /** `$XDG_CACHE_HOME/mediawiki4s/topics` of `env`, or `~/.cache/mediawiki4s/topics`. */
   def folder(env: Map[String, String]): Path = CacheFolder.of("topics", env)
