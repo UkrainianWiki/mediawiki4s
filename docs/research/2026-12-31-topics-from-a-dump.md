@@ -34,7 +34,7 @@ P31 is asked for the pages of the wiki and for the topics of its categories; the
 Two causes were followed to their edits:
 
 - **Біологія:** on 24 December "organ system" (Q188193) became a subclass of "biological system" (Q30336093). By that `class-follow` follows the link from "Біологічні системи" to "Системи органів". From the dump the link is undecided.
-- **Музика:** on 22 December categories about France were given "France" (Q142) among the topics they combine (P971); 659 of the statements that only the service has are of this kind. The two categories looked up, "Музика Франції" and "Франція на пісенному конкурсі Євробачення", are on the way to most of the 12 articles. Which rule each of the 12 needs was not followed.
+- **Музика:** 7 of the 12 articles stand under "Музика Франції", 5 under "Музика Нідерландів". On 22 December categories about France were given "France" (Q142) among the topics they combine (P971): 659 of the statements that only the service has are of this kind, and 433 more have "Netherlands" (Q55). Two of the categories were looked up in their histories, "Музика Франції" and "Франція на пісенному конкурсі Євробачення"; which rule each of the 12 articles needs was not followed.
 
 So one edit of a general class can move hundreds of articles from certain to undecided, whichever the source is. It is a reason to compare lists of the same day only.
 
