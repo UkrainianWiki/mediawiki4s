@@ -110,12 +110,26 @@ class StatementsSpec extends AnyFlatSpec with Matchers with OptionValues:
 
   it should "refuse what is not statements" in {
     val value = snak("P570", "time", """{"precision":11}""")
-    read(claim("P570", value)).left.map(_.property) shouldBe Left("P570")
-    read(claim("P570", """{"snaktype":"other"}""")).isLeft shouldBe true
-    read(claim("P570", """{"snaktype":"novalue"}""", "best")).isLeft shouldBe true
-    read("""{"name":[]}""").left.map(_.property) shouldBe Left("name")
-    read("""{"P570":{}}""").isLeft shouldBe true
-    read("1").isLeft shouldBe true
+    read(claim("P570", value)) shouldBe
+      Left(StatementsError("P570", "a snak that cannot be read"))
+    read(claim("P570", """{"snaktype":"other"}""")) shouldBe
+      Left(StatementsError("P570", "a snak that cannot be read"))
+    read(claim("P570", """{"snaktype":"novalue"}""", "best")) shouldBe
+      Left(StatementsError("P570", "no known rank"))
+    read("""{"name":[]}""") shouldBe Left(StatementsError("name", "not a property id"))
+    read("""{"P570":{}}""") shouldBe Left(StatementsError("P570", "not an array"))
+    read("1") shouldBe Left(StatementsError("", "claims are not an object"))
+  }
+
+  it should "name the claim's property when its qualifiers cannot be read" in {
+    val mainsnak = snak("P793", "wikibase-entityid", """{"id":"Q102"}""")
+    def claimWith(qualifiers: String): String =
+      s"""{"P793":[{"mainsnak":$mainsnak,"rank":"normal","qualifiers":$qualifiers}]}"""
+    read(claimWith("1")) shouldBe
+      Left(StatementsError("P793", "qualifiers are not an object"))
+    read(claimWith("""{"P585":[{"snaktype":"other"}]}""")) shouldBe
+      Left(StatementsError("P793", "qualifier P585: a snak that cannot be read"))
+    only(claimWith("[]")).qualifiers shouldBe empty
   }
 
   "Statements.best" should "keep the preferred statements" in {
