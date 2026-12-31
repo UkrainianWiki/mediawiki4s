@@ -59,6 +59,14 @@ class ImageMapsSpec extends AnyFlatSpec with Matchers:
       withClue(page.html)(Names.findAllIn(page.html) should have size 1)
   }
 
+  "A map in a poem" should "be there" in {
+    // On one line: the poem puts a line break into each other one.
+    val page = render("<poem>\nа\n<imagemap>Файл:Example.jpg|300px</imagemap>\n</poem>")
+    page.html should (include("<div class=\"poem\">") and include("<img"))
+    page.html should not include "class=\"error\""
+    page.problems shouldBe empty
+  }
+
   "A wiki without the extension" should "show the tag as text" in {
     val words = wiki.site.syntax.words
     val without = words.copy(extensionTags = words.extensionTags - "imagemap")
@@ -79,6 +87,19 @@ class ImageMapsSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind) shouldBe
       Vector(Problem.Kind.NoFile(FileName("Example.jpg")))
     page.problems.map(_.call.in(text)) shouldBe Vector(text)
+  }
+
+  it should "be told before the special page that its picture leads to" in {
+    val text = "<imagemap>\nФайл:Example.jpg|thumb=Nobody.jpg|link=Special:Nosuch page\n</imagemap>"
+    val known = source(text)
+    val unknown = new PageSource:
+      export known.{exist, pages}
+      override def files(names: Vector[FileName]): Map[FileName, FileAnswer] =
+        known.files(names).removed(FileName("Nobody.jpg"))
+    render(unknown, text, Limits.Default, wiki.site).problems.map(_.kind) shouldBe Vector(
+      Problem.Kind.NoFile(FileName("Example.jpg")),
+      Problem.Kind.SpecialPage("Nosuch page")
+    )
   }
 
   "The message for a file that is not there" should "be no question and no problem of a map" in {
