@@ -168,8 +168,8 @@ for instanceOf <- EntityId.parse("P31") do
 
 - **The dump** may be the published one or a packed one. With zstd it is far faster to read.
 - **Which values:** the best ones, as the query service gives them for `wdt:P31`: the preferred ones, or the normal ones where none is preferred. `others = true` gives the
-  normal ones beside a preferred one instead, of which there are few. Deprecated ones, "unknown value" and "no value" are left out, and `links.about.leftOut` counts them.
+  normal ones beside a preferred one instead, of which there are few. Deprecated ones, "unknown value" and "no value" are left out, and `links.about.leftOut` counts them: the query service gives a node of its own for an unknown value.
 - **In which order:** by the item, then by the value, each link once.
 - **What it takes:** the whole dump of 21 December 2026, packed in blocks, took 31 minutes on 3 threads with `-Xmx4g` (the process had 2.4 GB at most). Its folder has 2.1 GB for 888 million links of
-  1,718 properties and the items of 960 wikis; until the end the links are on that disk once more, packed less tightly. All 126 million values of P31 are then read in 2.5 seconds, the 5 million of P279 in 0.1.
+  1,718 properties and the items of 960 wikis; until the end the links wait beside it in runs, which take about twice as much as the folder, by a small part of the dump, so there must be room for some three times the folder. All 126 million values of P31 are then read in 2.5 seconds, the 5 million of P279 in 0.1.
 - `links.properties`, `links.count(property)` and `links.sites` tell what there is, and `links.check()` compares every file with its checksum.

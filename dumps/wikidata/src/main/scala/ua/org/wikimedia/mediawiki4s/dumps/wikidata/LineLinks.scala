@@ -15,16 +15,19 @@ private[wikidata] object LineLinks:
     * is one of the best, those that the query service calls `wdt:`: the preferred ones, or where
     * nothing is preferred, also no value that is no item, the normal ones. A value of both ranks is
     * one of the best. What it gives back is how many statements were left out.
+    *
+    * Every item of a dump has a field for its statements and one for its pages, also with nothing
+    * in it. A line without them, or that is written otherwise, is a [[DamagedLine]].
     */
   def of(line: ItemLine)(use: (Int, Int, Boolean) => Unit): LeftOut =
-    line.claims.fold(LeftOut())(Statements(_, use).read())
+    Statements(line.claims.getOrElse(throw JsonWalk.noJson()), use).read()
 
   /** Gives `use` what Wikidata calls each wiki on which the item has a page. */
   def sites(line: ItemLine)(use: String => Unit): Unit =
-    line.sitelinks.foreach: pages =>
-      pages.fields: () =>
-        use(pages.word)
-        pages.skip()
+    val pages = line.sitelinks.getOrElse(throw JsonWalk.noJson())
+    pages.fields: () =>
+      use(pages.word)
+      pages.skip()
 
   /** The statements of one entity, which `walk` goes over. */
   private final class Statements(walk: JsonWalk, use: (Int, Int, Boolean) => Unit):
@@ -107,30 +110,31 @@ private[wikidata] object LineLinks:
 
     private def readValue(): Unit =
       isItem = false
+      // The type, which mostly comes after the value, tells how to read it
+      var value = Option.empty[JsonWalk] // scalafix:ok DisableSyntax.var
       walk.fields: () =>
-        if walk.isWord(Value) && walk.isObject then readEntity()
+        if walk.isWord(Value) then value = Some(walk.later())
         else if walk.isWord(Type) then
           walk.readWord()
           isEntity = walk.isWord(EntityType)
         else walk.skip()
+      if isEntity then readEntity(value.getOrElse(throw JsonWalk.noJson()))
 
-    /** A value with fields, which are those of an entity when its type says so. The id goes before
-      * the number, which not every kind of entities has.
-      */
-    private def readEntity(): Unit =
+    /** The id goes before the number, which not every kind of entities has. */
+    private def readEntity(value: JsonWalk): Unit =
       var byId = Option.empty[Int] // scalafix:ok DisableSyntax.var
       var byNumber = Option.empty[Int] // scalafix:ok DisableSyntax.var
       var hasId, isOfItems = false // scalafix:ok DisableSyntax.var
-      walk.fields: () =>
-        if walk.isWord(Id) && walk.isText then
-          walk.readWord()
+      value.fields: () =>
+        if value.isWord(Id) && value.isText then
+          value.readWord()
           hasId = true
-          byId = walk.numberAfter('Q')
-        else if walk.isWord(NumericId) then byNumber = Some(walk.readNumber())
-        else if walk.isWord(EntityKind) then
-          walk.readWord()
-          isOfItems = walk.isWord(Item)
-        else walk.skip()
+          byId = value.numberAfter('Q')
+        else if value.isWord(NumericId) then byNumber = Some(value.readNumber())
+        else if value.isWord(EntityKind) then
+          value.readWord()
+          isOfItems = value.isWord(Item)
+        else value.skip()
       val found = if hasId then byId else byNumber.filter(_ => isOfItems)
       isItem = found.isDefined
       item = found.getOrElse(0)

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps.wikidata
 
+import java.io.IOException
 import java.nio.file.{FileAlreadyExistsException, Files, Path}
 import java.time.LocalDate
 
@@ -120,7 +121,8 @@ class ItemLinksSpec extends AnyFlatSpec with Matchers:
         items.size shouldBe all.size
         (0 to 2001).filter(items.contains) shouldBe all
       links.itemsOn("ukwiki").contains(-31) shouldBe false
-      an[IllegalArgumentException] should be thrownBy links.itemsOn("dewiki")
+      links.itemsOn("dewiki").size shouldBe 0
+      links.itemsOn("dewiki").contains(2) shouldBe false
   }
 
   "A property without links" should "have none, and an item be no property" in {
@@ -130,6 +132,16 @@ class ItemLinksSpec extends AnyFlatSpec with Matchers:
       pairs(links, "P5") shouldBe Vector.empty
       an[IllegalArgumentException] should be thrownBy links.count(id("Q5"))
       an[IllegalArgumentException] should be thrownBy pairs(links, "Q5")
+  }
+
+  "A failure of the caller" should "stay what it is" in {
+    temporary: root =>
+      val links = ItemLinks.open(make(root, whole)(0))
+      val mine = IOException("no room")
+      the[IOException] thrownBy links.of(id("P31"))((_, _) =>
+        throw mine
+      ) should be theSameInstanceAs
+        mine
   }
 
   "Links of a property's page" should "not be among those of the items" in {
@@ -202,6 +214,7 @@ class ItemLinksSpec extends AnyFlatSpec with Matchers:
     val broken = Vector(
       lines(0).replace(""""rank":"normal"""", """"rank":"no"""") -> "in JSON",
       withClaims(1, Vector(31 -> Seq(link(5))), Vector("../x")) -> "wiki",
+      withClaims(1, Vector.empty).replace(""""claims":{},""", "") -> "in JSON",
       "x" -> "no entity"
     )
     for (line, what) <- broken do
@@ -209,6 +222,8 @@ class ItemLinksSpec extends AnyFlatSpec with Matchers:
         val failure = the[DumpError.Damaged] thrownBy make(root, dump(lines :+ line))
         failure.what should startWith(s"$Name: ")
         failure.what should include(what)
+        // The bracket is the first line
+        failure.what should endWith(s", line ${lines.size + 2}")
         listed(root) shouldBe Set(Name)
     temporary: root =>
       a[DumpError.NoFile] should be thrownBy

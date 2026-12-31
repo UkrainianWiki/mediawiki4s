@@ -7,7 +7,7 @@ import java.nio.file.Path
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.dumps.BulkInput.{NotWhole, require}
-import ua.org.wikimedia.mediawiki4s.dumps.{BulkOutput, DumpError}
+import ua.org.wikimedia.mediawiki4s.dumps.{BulkOutput, DumpError, FolderFiles}
 
 /** An item and a value of it, each a number that is not below 0, as one number. So they are sorted
   * by the item and then by the value.
@@ -96,10 +96,12 @@ private[wikidata] final class PairReader(
     if Thread.interrupted() then throw InterruptedException()
     if left == 0 then Array.emptyLongArray
     else
-      try nextBlock()
+      try FolderFiles.naming(file)(nextBlock())
       catch
         case _: NotWhole =>
-          throw DumpError.Damaged(s"$file: a block of it is not as it was written: make it again")
+          throw DumpError.Damaged(
+            s"$file: the block at the byte $place is not as it was written: make it again"
+          )
 
   private def nextBlock(): Array[Long] =
     val head = read(HeadLength)

@@ -5,10 +5,8 @@ import java.util.Arrays
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.dumps.DumpError
-
 /** Goes over the bytes of a value of JSON once and in their order, and makes nothing of what is
-  * passed over. What is not written as a dump writes it, without spaces, is [[DumpError.Damaged]],
+  * passed over. What is not written as a dump writes it, without spaces, is a [[DamagedLine]],
   * where it is looked at; inside of what is passed over only the brackets and the texts are.
   *
   * @param from
@@ -77,7 +75,11 @@ private[wikidata] final class JsonWalk(text: Array[Byte], from: Int, until: Int)
     skipPlain()
     numberIn(start, at)
 
-  def isObject: Boolean = peek() == '{'
+  /** The value that is next, to be gone over later; it is passed over now. */
+  def later(): JsonWalk =
+    val value = JsonWalk(text, at, until)
+    skip()
+    value
 
   def isText: Boolean = peek() == '"'
 
@@ -144,7 +146,7 @@ private[wikidata] final class JsonWalk(text: Array[Byte], from: Int, until: Int)
 private[wikidata] object JsonWalk:
 
   /** The failure of a line that is not written as a dump writes it; it tells nothing of it. */
-  def noJson(): DumpError = DumpError.Damaged(ItemDump.NoJson)
+  def noJson(): DamagedLine = DamagedLine(ItemDump.NoJson)
 
   private val Ends = ",}]"
   private val EscapeLength = 2

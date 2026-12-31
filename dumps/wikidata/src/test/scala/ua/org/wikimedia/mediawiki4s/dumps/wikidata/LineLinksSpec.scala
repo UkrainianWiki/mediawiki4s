@@ -7,11 +7,9 @@ import scala.util.Random
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.dumps.DumpError
-
 import ItemLinks.LeftOut
 import MadeClaims.*
-import MadeItems.{item, property}
+import MadeItems.item
 
 class LineLinksSpec extends AnyFlatSpec with Matchers:
 
@@ -88,6 +86,28 @@ class LineLinksSpec extends AnyFlatSpec with Matchers:
         linksOf(31 -> Seq(statement(entity(value)))) shouldBe Vector((31, 5, true))
       )
     linksOf(31 -> Seq(link(Int.MaxValue))) shouldBe Vector((31, Int.MaxValue, true))
+  }
+
+  it should "be passed over when it is of a kind that is not known, whatever is in it" in {
+    val values = Vector(
+      """{"id":7,"numeric-id":"x","entity-type":[]}""",
+      """{"id":"Q5","numeric-id":5,"entity-type":"item"}""",
+      """["Q5"]"""
+    )
+    for value <- values do
+      val snak = s"""{"snaktype":"value","datavalue":{"value":$value,"type":"new"}}"""
+      withClue(s"$value: ")(
+        linksOf(31 -> Seq(statement(snak), link(6))) shouldBe Vector((31, 6, true))
+      )
+    // The type may come first
+    linksOf(
+      31 -> Seq(
+        statement(
+          """{"snaktype":"value","datavalue":{"type":"wikibase-entityid",""" +
+            """"value":{"id":"Q5"}}}"""
+        )
+      )
+    ) shouldBe Vector((31, 5, true))
   }
 
   "A rank" should "not be one in a text, a qualifier or a reference" in {
@@ -171,7 +191,7 @@ class LineLinksSpec extends AnyFlatSpec with Matchers:
     ) ++ (from + 2 until until by 7).map(cut => whole.take(cut) + "}")
     for made <- broken do
       withClue(s"$made: "):
-        the[DumpError.Damaged].thrownBy(read(made)).what shouldBe ItemDump.NoJson
+        the[DamagedLine].thrownBy(read(made)).what shouldBe ItemDump.NoJson
   }
 
   private def sitesOf(text: String): Vector[String] =
@@ -179,12 +199,18 @@ class LineLinksSpec extends AnyFlatSpec with Matchers:
     LineLinks.sites(line(text))(found += _)
     found.result()
 
+  "An item without statements or pages" should "say so, else it is damaged" in {
+    val whole = withClaims(1, Vector.empty)
+    read(whole)(0) shouldBe Vector.empty
+    a[DamagedLine] should be thrownBy read(whole.replace(""""claims":{},""", ""))
+    a[DamagedLine] should be thrownBy sitesOf(whole.replace(""","sitelinks":{}""", ""))
+  }
+
   "The wikis of an item" should "be those on which it has a page" in {
     sitesOf(withClaims(1, Vector.empty, Vector("ukwiki", "enwikiquote"))).toSet shouldBe
       Set("ukwiki", "enwikiquote")
     sitesOf(item("Q1")) shouldBe Vector.empty
     sitesOf(item("Q1").replace(""""sitelinks":{}""", """"sitelinks":[]""")) shouldBe Vector.empty
-    sitesOf(property("P1", "string")) shouldBe Vector.empty
-    a[DumpError.Damaged] should be thrownBy
+    a[DamagedLine] should be thrownBy
       sitesOf(withClaims(1, Vector.empty, Vector("ukwiki")).replace("[]}}}", "[]}"))
   }

@@ -7,7 +7,7 @@ import java.time.LocalDate
 
 import scala.collection.mutable
 
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, Interruptible}
+import ua.org.wikimedia.mediawiki4s.dumps.Interruptible
 
 import ItemLinks.{About, LeftOut}
 
@@ -65,7 +65,7 @@ private[wikidata] object LinksOfPart:
   /** `site`, which files are named by. */
   private def named(site: String): String =
     if site.nonEmpty && site.forall(NameLetters.contains(_)) then site
-    else throw DumpError.Damaged(NoWiki)
+    else throw DamagedLine(NoWiki)
 
   private val NameLetters = (('a' to 'z') ++ ('0' to '9') ++ "_-").toSet
 

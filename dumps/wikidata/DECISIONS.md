@@ -104,11 +104,13 @@ Why there is such a folder is in [its design](../../docs/superpowers/specs/2026-
 - **The best links are those of `wdt:`**, so that an answer is that of the query service. A preferred value that is unknown, none or no item still makes the normal ones others, and
   leaves no best link at all.
 - **A line is walked, not parsed**, since a pass goes over the whole text: what is not looked at is only skipped by its brackets and texts. Where it is looked at and is not as
-  Wikidata writes it, a link that nobody misses would be lost, so the dump is `Damaged` and nothing is made.
+  Wikidata writes it, a link that nobody misses would be lost, so the dump is `Damaged` and nothing is made. So it is
+  where an item lacks its field for statements or pages, which each has, also with nothing in it. The number of the line is told, and nothing of the item.
+- **A value of a kind that is not known is no link**, whatever is in it: only that of an entity is read.
 - **Only the links that items have.** Those on the page of a property would mix the numbers of properties with those of items.
 - **What is left out is counted** where the property takes items as values. Values that are properties, lexemes and the like are counted by themselves (`otherEntities`).
 - **Links are sorted in runs on the disk** and then joined, so memory does not grow with the dump: some 32 million wait in it at a time. Until the end the runs are on the
-  disk beside the folder, packed less tightly.
+  disk beside the folder, packed less tightly: about twice its size, by a small part of the dump (3.70 MB for 1.77).
 - **A file for each property**, the best links first and after them the others, in blocks of 65,536 that are packed with zstd and have its checksum; a file with the items of each
   wiki; and `links.bin` with the counts and the checksum of each. A property has a kind of its values there, so that others than items could follow. Opening looks at the length of
   each file; `check()` reads all.

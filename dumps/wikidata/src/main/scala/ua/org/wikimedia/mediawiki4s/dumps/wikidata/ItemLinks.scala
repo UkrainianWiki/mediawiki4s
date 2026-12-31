@@ -55,16 +55,16 @@ final class ItemLinks private (folder: Path, private val head: LinksHead):
   /** What Wikidata calls the wikis on which an item has a page, sorted. */
   def sites: Vector[String] = head.sites.map(_.name)
 
-  /** The items with a page on the wiki `site` (`ukwiki`), read into memory, a bit for each number.
-    * One on which no item has a page is an `IllegalArgumentException`.
+  /** The items with a page on the wiki `site` (`ukwiki`), read into memory, a bit for each number;
+    * none for a wiki that the dump does not name.
     */
   def itemsOn(site: String): ItemNumbers =
-    val one = head.sites
-      .find(_.name == site)
-      .getOrElse(throw IllegalArgumentException(s"no item of the dump has a page on $site"))
     val numbers = EntityNumbers()
-    pairs(one.part, 0, one.part.length, one.items)(pair => numbers.add(ItemPairs.item(pair)): Unit)
-    ItemNumbers(numbers, one.items)
+    val found = head.sites.find(_.name == site)
+    for one <- found do
+      pairs(one.part, 0, one.part.length, one.items): pair =>
+        numbers.add(ItemPairs.item(pair)): Unit
+    ItemNumbers(numbers, found.fold(0)(_.items))
 
   /** Reads all files, and fails when a byte of one is another than when it was made. */
   def check(): Unit =
@@ -81,18 +81,18 @@ final class ItemLinks private (folder: Path, private val head: LinksHead):
       use: Long => Unit
   ): Unit =
     val file = fileOf(part)
-    FolderFiles.naming(file):
-      Using.resource(RandomAccessFile(file.toFile, "r")): open =>
-        val reader = PairReader(file, open, from, count)
+    // What `use` fails with is no failure of the file
+    Using.resource(FolderFiles.naming(file)(RandomAccessFile(file.toFile, "r"))): open =>
+      val reader = PairReader(file, open, from, count)
 
-        @tailrec
-        def go(): Unit =
-          val some = reader.next()
-          if some.nonEmpty then
-            some.foreach(use)
-            go()
-        go()
-        if reader.end != until then throw LinksHead.damaged(file)
+      @tailrec
+      def go(): Unit =
+        val some = reader.next()
+        if some.nonEmpty then
+          some.foreach(use)
+          go()
+      go()
+      if reader.end != until then throw LinksHead.damaged(file)
 
   /** The file `part`, which must be as long as it was. */
   private def fileOf(part: IndexHead.Part): Path =
@@ -165,7 +165,12 @@ object ItemLinks:
     *
     * A dump that is cut short gives those of what is there of it, which [[About.isWhole]] tells.
     * Only the links of items are taken, not those that properties have. An item that the dump has
-    * twice counts by its first line.
+    * twice counts by its first line. A line that is not as Wikidata writes it is
+    * [[DumpError.Damaged]], which tells the number of the line.
+    *
+    * On 3 threads `-Xmx4g` was enough for the whole dump, whose folder has 2.1 GB. The runs, which
+    * are beside it until the end, take about twice as much as the folder, by a small part of the
+    * dump. So there must be room for some three times the folder.
     *
     * @param threads
     *   how many unpack the dump and read its lines
@@ -191,17 +196,13 @@ object ItemLinks:
       val progress =
         BytesRead(bytes => told(Progress.Reading(bytes, size, writer.entities, writer.links)))
       val read =
-        try
-          // A part is added when the next one is there, in their order and on this thread
-          dump.read(threads, progress.seen(_))(LinksOfPart())(
-            _.add(_),
-            (before, next) =>
-              writer.add(before)
-              next
-          )
-        catch
-          case DumpError.Damaged(what) if what == ItemDump.NoJson || what == LinksOfPart.NoWiki =>
-            throw dump.damaged(what)
+        // A part is added when the next one is there, in their order and on this thread
+        dump.read(threads, progress.seen(_))(LinksOfPart())(
+          _.add(_),
+          (before, next) =>
+            writer.add(before)
+            next
+        )
       writer.add(read.value)
       progress.tell()
       told(Progress.Joining)
