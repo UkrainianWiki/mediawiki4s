@@ -82,7 +82,7 @@ jobs:
       - name: Trial report
         if: always()
         run: |
-          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -cnewer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
           echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
           grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
 
@@ -110,7 +110,7 @@ jobs:
       - name: Trial report
         if: always()
         run: |
-          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -cnewer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
           echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
           grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
 
@@ -160,7 +160,7 @@ jobs:
       - name: Trial report
         if: always()
         run: |
-          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -cnewer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
           echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
           grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
 
@@ -208,7 +208,7 @@ jobs:
       - name: Trial report
         if: always()
         run: |
-          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -cnewer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
           echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
           grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
 
@@ -276,7 +276,7 @@ jobs:
       - name: Trial report
         if: always()
         run: |
-          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -cnewer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
           echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
           grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
 
@@ -338,7 +338,7 @@ jobs:
       - name: Trial report
         if: always()
         run: |
-          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -cnewer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
           echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
           grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
 
@@ -371,7 +371,7 @@ jobs:
       - name: Trial report
         if: always()
         run: |
-          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -newer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
+          find ~/.cache/coursier/v1 ~/.ivy2/cache ~/.sbt -type f -cnewer "$RUNNER_TEMP/marker" 2>/dev/null > "$RUNNER_TEMP/new" || true
           echo "LOADED $(grep -cE '[.](jar|pom)$' "$RUNNER_TEMP/new" || true) of $(find ~/.cache/coursier/v1 -name '*.jar' | wc -l) jars there"
           grep -E '[.](jar|pom)$' "$RUNNER_TEMP/new" | sed 's/^/LOADED /' | head -150 || true
 
