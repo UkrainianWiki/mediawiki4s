@@ -11,6 +11,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
+- **The category of pages with a template argument given twice** (`duplicate-args-category`), which MediaWiki adds, is not among the `categories`. The HTML is the same.
 - **Characters of number 0 are taken out of the page first**, as MediaWiki does. A template's stay.
 - **`cite="javascript:…"`** on a quotation is let through, as in MediaWiki. No browser follows it.
 - **Every page of random and hostile text is checked by `HtmlCheck`**, which knows nothing of the module: only tags, attributes and addresses of its own lists, all tags
@@ -111,7 +112,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## Poems (`<poem>`)
 
-- **They are as Poem of MediaWiki 1.47 makes them.** 114 of 115 saved cases are the same to the byte, and so was the HTML of 19,999 of 20,000 random pages, about half of whose pieces were poems, their lines and tags. Of 182 poems on 80 pages of the Ukrainian, Hebrew and English Wikipedias and the Ukrainian Wikisource (2026-12-31), 181 were as the wiki's classic parser has them; the other has a picture without `data-file-width`.
+- **They are as Poem of MediaWiki 1.47 makes them.** 114 of 115 saved cases are the same to the byte, and so was the HTML of 39,998 of 40,000 random pages, about half of whose pieces were poems, their lines and tags. Of 182 poems on 80 pages of the Ukrainian, Hebrew and English Wikipedias and the Ukrainian Wikisource (2026-12-31), 181 were as the wiki's classic parser has them; the other has a picture without `data-file-width`.
 - **How long its lines may become** is told before they are made, and counts with the other texts beside a page (`Limits.mostText`): one colon becomes a hundred characters.
 - **A mark that MediaWiki leaves in the page** is not the same here. For a `<nowiki>` in an attribute that `{{#tag:poem}}` gives, both write a mark, with another number (`poem-49`); for a link in the words of a link, around a poem, MediaWiki shows its own `<!--LINK'" …-->`, which is left out here.
 
