@@ -43,19 +43,19 @@
       "row": "conditions and calculation",
       "answer": "partly",
       "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/parser-functions.ts#L175-L276",
-      "note": "no `#ifexist`. Asked for the pages of the feature's 18 official tests, it showed 6 right"
+      "note": "no `#ifexist`"
     },
     {
       "row": "text functions",
       "answer": "partly",
       "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/functions.ts#L630-L654",
-      "note": "`lc`, `uc`, `ucfirst`, `lcfirst`, `padleft` and `#titleparts`. Asked for the pages of the feature's 8 official tests, it showed 1 right"
+      "note": "`lc`, `uc`, `ucfirst`, `lcfirst`, `padleft` and `#titleparts`"
     },
     {
       "row": "dates",
       "answer": "partly",
       "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/world/templates/inline-only/parser-functions.ts#L269-L275",
-      "note": "`#time` with English names. Asked for the pages of the feature's 17 official tests, it showed 5 right"
+      "note": "`#time` with English names"
     },
     {
       "row": "variables of page and wiki",

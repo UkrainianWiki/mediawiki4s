@@ -61,13 +61,13 @@
       "row": "conditions and calculation",
       "answer": "partly",
       "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L74-L114",
-      "note": "no `#ifexist`. Asked for the pages of the feature's 18 official tests, it showed 5 right"
+      "note": "no `#ifexist`"
     },
     {
       "row": "text functions",
       "answer": "partly",
       "url": "https://github.com/nricciar/wikicloth/blob/5073e2073b4af5da2a2740799d35524f127cb613/lib/wikicloth/wiki_buffer/var.rb#L114-L136",
-      "note": "`lc`, `uc`, `ucfirst`, `lcfirst`, `#len`, `#sub`, `anchorencode` and `urlencode`. Asked for the pages of the feature's 8 official tests, it showed that of `#len` right"
+      "note": "`lc`, `uc`, `ucfirst`, `lcfirst`, `#len`, `#sub`, `anchorencode` and `urlencode`"
     },
     {
       "row": "dates",

@@ -45,6 +45,7 @@ class MediaWiki(unittest.TestCase):
         self.assertEqual(one["names"], {("tag", "a"): YES, ("tag", "b"): YES, ("tag", "c"): PARTLY,
                                         ("tag", "e"): NO})
         self.assertEqual(one["probes"], {"probe/a-1": "other", "probe/b-1": "same"})
+        self.assertEqual(one["cases"], {("tag", "c"): (1, 2), ("tag", "e"): (0, 1)})
 
 
 class Expanded(unittest.TestCase):
@@ -57,6 +58,19 @@ class Expanded(unittest.TestCase):
         self.assertEqual(columns.of_expansion(rows, 0, {"a", "b"}),
                          {("call", "a"): NOT_MEASURED, ("call", "b"): NO})
 
+    def test_the_cases_that_are_right_are_counted_over_all_languages(self):
+        def row_(state, *counted, language="uk"):
+            return {"group": "Text", "name": "lc", "language": language, "states": [
+                {"without_controls": state, "counted": list(counted)}]}
+        self.assertEqual(columns.counts_of([row_(PARTLY, 1, 4), row_(YES, 3, 3, language="en")],
+                                           0, {"lc"}), {("call", "lc"): (4, 7)})
+        # Empty answers alone are right of nobody.
+        self.assertEqual(columns.counts_of([row_(PARTLY, 1, 4), row_(NO, 2, 4, language="en")],
+                                           0, {"lc"}), {("call", "lc"): (1, 8)})
+        self.assertEqual(columns.counts_of([row_(PARTLY, 1, 4), row_(ONLY_NOTHING, 3, 3),
+                                            row_(NOT_MEASURED, 1, 1)], 0, {"lc"}),
+                         {("call", "lc"): (1, 4)})
+
     def test_rows_of_cases_have_their_own_kind(self):
         rows = [expanded("`mw.title`", YES)]
         self.assertEqual(columns.of_expansion(rows, 0, {"lc"}), {("cases", "mw.title"): YES})
@@ -67,6 +81,10 @@ class Ours(unittest.TestCase):
         rows = [name("call", "lc", state=YES), name("tag", "ref", state=YES)]
         found = columns.own_names(rows, [expanded("lc", NO, PARTLY)], 1, {"lc"})
         self.assertEqual(found, {("call", "lc"): PARTLY, ("tag", "ref"): YES})
+
+    def test_a_tag_has_the_count_of_its_own_table(self):
+        rows = [{**name("tag", "a", cases=4, state=PARTLY), "same": 3}, name("tag", "b")]
+        self.assertEqual(columns.own_counts(rows, [], 0, set()), {("tag", "a"): (3, 4)})
 
 
 class Others(unittest.TestCase):

@@ -93,6 +93,12 @@ class Cells(unittest.TestCase):
         self.assertEqual(found(empty, [SAME] * 3)["without_controls"], "only 0 or nothing")
         self.assertEqual(found(empty, [SAME, SAME, OTHER])["without_controls"], "no")
 
+    def test_the_right_cases_are_counted_without_controls(self):
+        parser = {"cells": {"a/1": SAME, "a/2": ("other", ""), "a/3": SAME, "a/4": ("other", "")}}
+        some = [{"id": f"a/{n}", "text": "{{lc:A}}", "expected": "a", "control": n == 4}
+                for n in range(1, 5)]
+        self.assertEqual(expansion.counted("lc", some, parser), [2, 3])
+
     def test_controls_alone_say_nothing(self):
         self.assertEqual(shown(cases(control=True), [SAME] * 3), "not measured")
 

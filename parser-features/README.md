@@ -26,6 +26,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
 | `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
 | `results/trees-{name}-{version}.tsv` | what became of each text with that parser's tree | `run.py --trees all` |
+| `results/words-{name}-{version}.tsv`, `results/words-official-{name}-{version}.tsv` | what a parser without expanded text shows of the cases of functions and variables, and of the official tests of ParserFunctions, by the words of its pages (`words.py`) | `run.py --words all` |
 | `results/{name}-{version}+{key}.tsv`, `results/official-{name}-{version}+{key}.tsv` | the same as of the parser, with a setting of its own changed (`variants` in its `parser.json`) | `run.py --variant {key}` |
 | `overview.tsv` | the rows of the first tables ("At a glance"): the kind of parsers that each is asked of (`table`: `page`, `text` or `both`), the names that each stands for, the beginning of the ids of its probes, and the official tests that count in the place of both (`suite`) | hand |
 | `official/suites.json` | the official tests: the commit and the SHA-256 of what is downloaded, the files that are run, how many tests each has | hand |
@@ -77,6 +78,7 @@ for line in open(sys.argv[1]):
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed; with "--ask new" only what its last run was not asked
+python3 -I parser-features/run.py {parser} --words all     # those that have a result about words
 python3 -I parser-features/run.py {parser} --trees all     # those that have a result about trees, when one of its texts changed
 python3 -I parser-features/make.py
 ```
@@ -98,13 +100,20 @@ A cell comes from a run where there is one, then from what the parser's document
 - The controls are left out here (`without_controls` in `expansion.py`): that a parser does something else with a call that is written wrongly does not take the name from it. The tables by name count them.
 - The cases of `#invoke` are divided into rows by `groups.tsv`, so the name itself is left out.
 - What is said (`says` in a `parser.json` and in `parsers/said.json`: `yes`, `partly` or `no`) needs the address where it stands: a file at a commit, or a page's revision. What its authors plan, leave out of a list or call not their aim is no evidence: then the source is read. An address in the source of a program makes it "by its source", since nobody but us says it then. A `note` tells where a "yes" is less than it looks; `remarks` are of rows that were run too, for one lack that stands behind many cells. Both stand below the table, with who alone was run for a feature. A row without an entry stays "unknown".
-- Above the rows stand the groups, one word a cell (`in_short`), by the mean of its rows' shares (`share_of`). What is right in part counts a half, or a parser with most of a group in part would read like one that does nothing. What is unknown counts nothing, or a parser would gain by it. The words are pictures, `docs/parser-features/{word}.svg`, which `make.py` writes (`pictures`), since GitHub takes no colours in a table.
+- Above the rows stand the groups, one word a cell (`in_short`), by the mean of its rows' shares (`share_of`). What is right in part counts by its count: a name gives the share of its cases that are right (`counts` of a cell), and a row that is said to be "partly" the share of its official tests, or of its functions and variables, that the parser shows (`count`, below). A half (`HALF`) is left only where nobody counted, as for tags. What is unknown counts nothing, or a parser would gain by it. The words are pictures, `docs/parser-features/{word}.svg`, which `make.py` writes (`pictures`), since GitHub takes no colours in a table.
 - A table with few features and many parsers has a row for each parser (`by_parser` in `common.py`), with the features as columns: the first tables and those of their groups, the official tests, the sums in percent, the trees by the sort of the text and the sums of the programs' probes. The page calls a row of `overview.tsv` a feature. A table of many names, pages or libraries has a row for each of these and a column for each parser (`table`). That goes by the kind of the table, so none turns when a parser more comes in. What is told of a feature itself, as its number of cases, stands above the parsers.
 - The features of a group stand by how widely the parsers but MediaWiki's support them (`by_support`). The parsers stand by their official tests, below.
 - A row or group of which one parser alone was run says so by itself (`alone`). The last cell of a line of `overview.tsv` is for what else is to be known of the row; it stands beside the names and probes that the row holds.
 - Every name of `names.json` has to be in a row, so a new one stops `make.py` until it is put into `overview.tsv`.
 
 - A row with a `suite` (a whole suite, `lua`, or some of its tests, `parserfunctions/funcsParserTests/1-17`) has its share of those official tests, for every parser that was asked them, and the row's own cases do not count there. The parsers but MediaWiki's stand by the mean of their shares, the highest first; a suite that a parser cannot run gives 0. Each test of a suite is of exactly one row (`check_parts`).
+
+**What a parser without expanded text shows** is counted by `words.py`. Such a parser is asked the probes alone, so `run.py {parser} --words all` asks it the pages of ParserFunctions' own tests and of the cases of functions and variables too, each for its page:
+
+- It writes `results/words-official-{parser}-{version}.tsv` and `results/words-{parser}-{version}.tsv`, by the case and its state, as the other results are.
+- A test is right when the page shows the words of the test's own HTML, and a case when it shows the words that a reader sees of MediaWiki's expanded text. An empty page for an empty answer shows nothing, as for all parsers.
+- The counts are used where `says` has "partly", and nowhere else: a "yes" or "no" that is said stays.
+- A "partly" in `says` for a row with official tests, or with mostly functions and variables, is refused without its count (`by_words` in `overview.py`), so a new one cannot count a half.
 
 ### The official tests
 

@@ -91,7 +91,8 @@ def parsers(folder, results, cases, head_of):
     # Those to the official tests are read by official.py, those about trees by trees.py, those of
     # the programs by runs.py, and those of a parser with another setting by variants.py.
     files = {path.name for path in results.glob("*.tsv")
-             if not path.name.startswith(("official-", "trees-", "runs-")) and VARIANT not in path.name}
+             if not path.name.startswith(("official-", "trees-", "runs-", "words-"))
+             and VARIANT not in path.name}
     found = []
     for path in sorted(folder.glob("*/parser.json")):
         about = json.loads(path.read_text(encoding="utf-8"))
@@ -174,7 +175,8 @@ def rows(cases, names, groups, some):
         raise Refused(f"groups.tsv: no case begins with {idle[0]}")
     return [{"group": group, "name": name, "language": language, "cases": len(mine),
              "states": [{**state(name, mine, parser),
-                         "without_controls": without_controls(name, mine, parser)}
+                         "without_controls": without_controls(name, mine, parser),
+                         "counted": counted(name, mine, parser)}
                         for parser in some]}
             for (group, name), all_ in of_row.items() for language, mine in languages_of(all_)]
 
@@ -222,6 +224,12 @@ def without_controls(name, cases, parser):
     with a call that is written wrongly does not take the name from it."""
     found = state(name, [case for case in cases if not case["control"]], parser)
     return ONLY_NOTHING if found["state"] == YES and not found["telling"] else found["state"]
+
+
+def counted(name, cases, parser):
+    """How many of the cases in which MediaWiki runs the name are right, and how many there are."""
+    found = state(name, [case for case in cases if not case["control"]], parser)
+    return [found["same"], found["cases"]]
 
 
 def short(found):
