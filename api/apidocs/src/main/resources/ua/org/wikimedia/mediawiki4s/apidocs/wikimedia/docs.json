@@ -8,6 +8,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -21,6 +22,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -53,6 +55,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -85,6 +88,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "RecentChangeId",
@@ -117,6 +121,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "AbuseLogId",
@@ -143,7 +148,8 @@
     }
    ],
    "path": "abusefiltercheckmatch",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "AbuseFilterCheckSyntaxParams",
@@ -152,6 +158,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -165,6 +172,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -191,7 +199,8 @@
     }
    ],
    "path": "abusefilterchecksyntax",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "AbuseFilterEvalExpressionParams",
@@ -200,6 +209,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -213,6 +223,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -245,6 +256,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -271,7 +283,8 @@
     }
    ],
    "path": "abusefilterevalexpression",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "AbuseFilterUnblockAutopromoteParams",
@@ -280,6 +293,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -293,6 +307,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -327,6 +342,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -353,7 +369,8 @@
     }
    ],
    "path": "abusefilterunblockautopromote",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "AbuseLogPrivateDetailsParams",
@@ -362,6 +379,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -375,6 +393,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "AbuseLogId",
@@ -407,6 +426,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -439,6 +459,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -465,7 +486,8 @@
     }
    ],
    "path": "abuselogprivatedetails",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "CentralAuthTokenParams",
@@ -474,13 +496,15 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
    "name": "centralauthtoken",
    "parameters": [],
    "path": "centralauthtoken",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "CreateLocalAccountParams",
@@ -489,6 +513,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -502,6 +527,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -534,6 +560,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -566,6 +593,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -592,7 +620,8 @@
     }
    ],
    "path": "createlocalaccount",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "DeleteGlobalAccountParams",
@@ -601,6 +630,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -614,6 +644,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -646,6 +677,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -678,6 +710,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -704,7 +737,8 @@
     }
    ],
    "path": "deleteglobalaccount",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "GlobalUserRightsParams",
@@ -713,6 +747,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -726,6 +761,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -761,6 +797,7 @@
      "deprecated": true,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "GlobalUserId",
@@ -793,6 +830,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -825,6 +863,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -857,6 +896,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -889,6 +929,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -921,6 +962,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -953,6 +995,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -979,7 +1022,8 @@
     }
    ],
    "path": "globaluserrights",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "AbuseFiltersParams",
@@ -988,6 +1032,7 @@
    "examples": [],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -1001,6 +1046,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "AbuseFilterId",
@@ -1033,6 +1079,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "AbuseFilterId",
@@ -1095,6 +1142,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1193,6 +1241,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -1225,6 +1274,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -1341,6 +1391,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -1367,7 +1418,8 @@
     }
    ],
    "path": "query+abusefilters",
-   "prefix": "abf"
+   "prefix": "abf",
+   "sums": []
   },
   {
    "className": "AbuseLogParams",
@@ -1376,6 +1428,7 @@
    "examples": [],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -1389,6 +1442,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "AbuseLogId",
@@ -1421,6 +1475,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1453,6 +1508,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1503,6 +1559,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1535,6 +1592,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1567,6 +1625,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1599,6 +1658,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -1631,6 +1691,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -1729,6 +1790,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -1761,6 +1823,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1787,7 +1850,8 @@
     }
    ],
    "path": "query+abuselog",
-   "prefix": "afl"
+   "prefix": "afl",
+   "sums": []
   },
   {
    "className": "CoordinatesParams",
@@ -1796,6 +1860,7 @@
    "examples": [],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -1809,6 +1874,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -1841,6 +1907,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -1915,6 +1982,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -1971,6 +2039,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2003,6 +2072,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2035,6 +2105,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2061,7 +2132,8 @@
     }
    ],
    "path": "query+coordinates",
-   "prefix": "co"
+   "prefix": "co",
+   "sums": []
   },
   {
    "className": "ExtractsParams",
@@ -2070,6 +2142,7 @@
    "examples": [],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -2083,6 +2156,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2115,6 +2189,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2147,6 +2222,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2179,6 +2255,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2211,6 +2288,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2267,6 +2345,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2299,6 +2378,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2325,7 +2405,8 @@
     }
    ],
    "path": "query+extracts",
-   "prefix": "ex"
+   "prefix": "ex",
+   "sums": []
   },
   {
    "className": "GeoSearchParams",
@@ -2334,6 +2415,7 @@
    "examples": [],
    "generator": true,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -2347,6 +2429,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2379,6 +2462,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2411,6 +2495,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2443,6 +2528,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2475,6 +2561,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2525,6 +2612,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2557,6 +2645,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -2619,6 +2708,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2651,6 +2741,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -2725,6 +2816,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -2781,6 +2873,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2813,6 +2906,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2839,7 +2933,8 @@
     }
    ],
    "path": "query+geosearch",
-   "prefix": "gs"
+   "prefix": "gs",
+   "sums": []
   },
   {
    "className": "GlobalAllUsersParams",
@@ -2848,6 +2943,7 @@
    "examples": [],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -2861,6 +2957,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2893,6 +2990,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2925,6 +3023,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -2975,6 +3074,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3007,6 +3107,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -3039,6 +3140,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -3095,6 +3197,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -3127,6 +3230,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -3159,6 +3263,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3191,6 +3296,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3217,7 +3323,8 @@
     }
    ],
    "path": "query+globalallusers",
-   "prefix": "agu"
+   "prefix": "agu",
+   "sums": []
   },
   {
    "className": "GlobalGroupsParams",
@@ -3226,6 +3333,7 @@
    "examples": [],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -3251,6 +3359,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -3277,7 +3386,8 @@
     }
    ],
    "path": "query+globalgroups",
-   "prefix": "ggp"
+   "prefix": "ggp",
+   "sums": []
   },
   {
    "className": "GlobalRenameQueueParams",
@@ -3286,6 +3396,7 @@
    "examples": [],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -3317,6 +3428,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3373,6 +3485,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3429,6 +3542,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3461,6 +3575,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3499,6 +3614,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3537,6 +3653,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3575,6 +3692,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -3607,6 +3725,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3633,7 +3752,8 @@
     }
    ],
    "path": "query+globalrenamequeue",
-   "prefix": "grq"
+   "prefix": "grq",
+   "sums": []
   },
   {
    "className": "GlobalRenameStatusParams",
@@ -3642,6 +3762,7 @@
    "examples": [],
    "generator": false,
    "group": "meta",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -3655,6 +3776,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3687,7 +3809,8 @@
     }
    ],
    "path": "query+globalrenamestatus",
-   "prefix": "grs"
+   "prefix": "grs",
+   "sums": []
   },
   {
    "className": "GlobalUsageParams",
@@ -3696,6 +3819,7 @@
    "examples": [],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -3733,6 +3857,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -3765,6 +3890,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -3797,6 +3923,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -3829,6 +3956,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -3861,6 +3989,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3893,6 +4022,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3919,7 +4049,8 @@
     }
    ],
    "path": "query+globalusage",
-   "prefix": "gu"
+   "prefix": "gu",
+   "sums": []
   },
   {
    "className": "GlobalUserInfoParams",
@@ -3928,6 +4059,7 @@
    "examples": [],
    "generator": false,
    "group": "meta",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -3941,6 +4073,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -3977,6 +4110,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": "GlobalUserId",
@@ -4045,6 +4179,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -4071,7 +4206,8 @@
     }
    ],
    "path": "query+globaluserinfo",
-   "prefix": "gui"
+   "prefix": "gui",
+   "sums": []
   },
   {
    "className": "GlobalUsersParams",
@@ -4080,6 +4216,7 @@
    "examples": [],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -4141,6 +4278,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -4173,6 +4311,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -4205,6 +4344,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": "GlobalUserId",
@@ -4237,6 +4377,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4263,7 +4404,8 @@
     }
    ],
    "path": "query+globalusers",
-   "prefix": "gus"
+   "prefix": "gus",
+   "sums": []
   },
   {
    "className": "MostViewedParams",
@@ -4272,6 +4414,7 @@
    "examples": [],
    "generator": true,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -4297,6 +4440,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4329,6 +4473,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -4361,6 +4506,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4387,7 +4533,8 @@
     }
    ],
    "path": "query+mostviewed",
-   "prefix": "pvim"
+   "prefix": "pvim",
+   "sums": []
   },
   {
    "className": "PageImagesParams",
@@ -4396,6 +4543,7 @@
    "examples": [],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -4433,6 +4581,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -4465,6 +4614,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4497,6 +4647,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 100,
      "idType": null,
@@ -4547,6 +4698,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4579,6 +4731,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4611,6 +4764,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4637,7 +4791,8 @@
     }
    ],
    "path": "query+pageimages",
-   "prefix": "pi"
+   "prefix": "pi",
+   "sums": []
   },
   {
    "className": "PageViewsParams",
@@ -4646,6 +4801,7 @@
    "examples": [],
    "generator": false,
    "group": "prop",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -4671,6 +4827,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4703,6 +4860,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4735,6 +4893,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4761,7 +4920,8 @@
     }
    ],
    "path": "query+pageviews",
-   "prefix": "pvip"
+   "prefix": "pvip",
+   "sums": []
   },
   {
    "className": "SiteViewsParams",
@@ -4770,6 +4930,7 @@
    "examples": [],
    "generator": false,
    "group": "meta",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -4801,6 +4962,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4833,6 +4995,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4859,7 +5022,8 @@
     }
    ],
    "path": "query+siteviews",
-   "prefix": "pvis"
+   "prefix": "pvis",
+   "sums": []
   },
   {
    "className": "WikiSetsParams",
@@ -4868,6 +5032,7 @@
    "examples": [],
    "generator": false,
    "group": "list",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -4881,6 +5046,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -4937,6 +5103,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -4969,6 +5136,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": 5000,
      "idType": null,
@@ -5001,6 +5169,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5027,7 +5196,8 @@
     }
    ],
    "path": "query+wikisets",
-   "prefix": "ws"
+   "prefix": "ws",
+   "sums": []
   },
   {
    "className": "SetGlobalAccountStatusParams",
@@ -5036,6 +5206,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -5049,6 +5220,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5105,6 +5277,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5161,6 +5334,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5193,6 +5367,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5225,6 +5400,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5257,6 +5433,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5283,7 +5460,8 @@
     }
    ],
    "path": "setglobalaccountstatus",
-   "prefix": ""
+   "prefix": "",
+   "sums": []
   },
   {
    "className": "SiteMatrixParams",
@@ -5292,6 +5470,7 @@
    "examples": [],
    "generator": false,
    "group": "action",
+   "groups": [],
    "helpUrls": [],
    "licenseLink": null,
    "licenseTag": null,
@@ -5323,6 +5502,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -5391,6 +5571,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -5459,6 +5640,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -5527,6 +5709,7 @@
        }
       ]
      },
+     "groups": [],
      "highLimit": 500,
      "highMax": null,
      "idType": null,
@@ -5559,6 +5742,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5591,6 +5775,7 @@
      "deprecated": false,
      "description": null,
      "enum": null,
+     "groups": [],
      "highLimit": null,
      "highMax": null,
      "idType": null,
@@ -5617,7 +5802,8 @@
     }
    ],
    "path": "sitematrix",
-   "prefix": "sm"
+   "prefix": "sm",
+   "sums": []
   }
  ],
  "package": "ua.org.wikimedia.mediawiki4s.wikimedia.generated",

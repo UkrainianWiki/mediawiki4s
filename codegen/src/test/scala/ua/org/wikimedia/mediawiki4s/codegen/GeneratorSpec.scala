@@ -13,6 +13,7 @@ import TestModules.{
   param,
   sample,
   sampleIds,
+  sampleSums,
   sampleTitles
 }
 
@@ -20,7 +21,8 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
 
   private val open = OpenEnums.load()
   private val names = ModuleNames.parse("")
-  private val g = Generator.generate(sample, names, open, sampleIds, sampleTitles, Map.empty)
+  private val g =
+    Generator.generate(sample, names, open, sampleIds, sampleTitles, sampleSums, Map.empty)
 
   private def failure(set: SnapshotSet, names: ModuleNames = names): String =
     (the[GenerationError] thrownBy Generator.generate(
@@ -95,6 +97,8 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render a set without help exactly as before" in {
+    // As before help was read, and before the sums: the files without help are of a set
+    // generated without `sum-params.tsv`, whose examples the help does not change either.
     val bare = Generator.generate(
       sample.copy(help = Map.empty),
       names,
@@ -107,7 +111,9 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
       withClue(name)(bare.main(s"$name.scala") shouldBe goldenWithoutHelp(name))
     }
     bare.main("SampleRegistry.scala") shouldBe golden("SampleRegistry")
-    bare.test("SampleRegistryExamples.scala") shouldBe golden("SampleRegistryExamples")
+    bare.test shouldBe Generator
+      .generate(sample, names, open, sampleIds, sampleTitles, Map.empty)
+      .test
     bare.main.keySet shouldBe g.main.keySet
   }
 
@@ -200,9 +206,18 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
       open,
       sampleIds,
       sampleTitles,
+      sampleSums,
       Map.empty
     ) shouldBe g
-    Generator.generate(sample, names, open, sampleIds, sampleTitles, Map.empty) shouldBe g
+    Generator.generate(
+      sample,
+      names,
+      open,
+      sampleIds,
+      sampleTitles,
+      sampleSums,
+      Map.empty
+    ) shouldBe g
   }
 
   it should "carry no timestamp, host, user or absolute path" in {

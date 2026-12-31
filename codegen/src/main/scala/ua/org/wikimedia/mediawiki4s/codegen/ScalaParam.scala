@@ -3,14 +3,19 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import ScalaText.{code, define}
 
 /** A required argument of `apply`: its declaration, its entry in the initial parameters, and its
-  * `@param` line for the scaladoc of `apply` when the help describes it.
+  * `@param` line for the scaladoc of `apply` when the help describes it. A sum's argument is
+  * `spread`: its entry is the vector of the pairs its case sends.
   */
 private[codegen] final case class ApplyArgument(
     declaration: String,
     entry: String,
     doc: Option[String],
-    evidence: Option[String]
+    evidence: Option[String],
+    spread: Boolean = false
 )
+
+/** A value written in an example, `code`, and the wire text it sends. */
+private[codegen] final case class SampleValue(code: String, wire: String)
 
 /** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
   * `apply`), its line in `meta`, its enum and its sample call.
@@ -34,12 +39,16 @@ private[codegen] final case class ApplyArgument(
   * A parameter with an all specifier also has `{name}All()`. A templated one takes its variables
   * first. One of several values is variadic, with `@varargs` for a Java caller, but not a title
   * setter: Scala 3.9.0 refuses the annotation before a `using` clause.
+  *
+  * A member of a group's sum (`inSum`) has no setter and no argument of its own: the sum's setter
+  * or argument sends it ([[SumCode]]), and it gives that sum the type and the wire of its field.
   */
 private[codegen] final class ScalaParam(
     module: ApiModule,
     cls: String,
     val api: ApiParam,
-    classOf: String => Option[String]
+    classOf: String => Option[String],
+    inSum: Boolean = false
 ):
 
   private def guarded[A](body: => A): A =
@@ -75,8 +84,13 @@ private[codegen] final class ScalaParam(
     if !api.templated then Naming.stringLiteral(api.wireName)
     else guarded(ScalaText.templatedWire(module.prefix, api.name, api.templateVars, variables))
 
-  /** Whether the parameter is a required argument of `apply`, which has no setter. */
-  val isArgument: Boolean = api.role == ParamRole.RequiredArgument
+  /** Whether the parameter is a required argument of `apply`, which has no setter; a member of a
+    * sum never is.
+    */
+  val isArgument: Boolean = api.role == ParamRole.RequiredArgument && !inSum
+
+  /** Whether the parameter has setters of its own. */
+  private def hasSetters: Boolean = !isArgument && !inSum
 
   ScalaParam.bodyNames(cls).intersect(variableNames.toSet).headOption.foreach { v =>
     throw GenerationError(
@@ -143,16 +157,70 @@ private[codegen] final class ScalaParam(
     case ParamKind.Limit | ParamKind.Bool | ParamKind.Upload => false
     case _                                                   => true)
 
-  def usesInstant: Boolean = api.kind == ParamKind.Timestamp ||
-    (api.kind == ParamKind.Expiry && !isArgument && !api.multi)
+  def usesInstant: Boolean = !inSum && (api.kind == ParamKind.Timestamp ||
+    (api.kind == ParamKind.Expiry && !isArgument && !api.multi))
 
-  /** The qualified names of the types of the shared model the setter or argument takes. */
+  /** The qualified names of the types of the shared model the setter or argument takes; none for a
+    * member of a sum, whose field brings its own ([[fieldImports]]).
+    */
   def typeImports: Vector[String] =
-    api.titleForm.map(f => ScalaParam.titleType(f.formType.getOrElse("TitleText"))).toVector ++
-      api.idKind.map(ScalaParam.idType).toVector ++
+    if inSum then Vector.empty
+    else
+      api.titleForm
+        .map(f => ScalaParam.titleType(f.formType.getOrElse("TitleText")))
+        .toVector ++ valueImports
+
+  /** The qualified names of the types one value is written with, but a title's. */
+  private def valueImports: Vector[String] =
+    api.idKind.map(ScalaParam.idType).toVector ++
       Option.when(api.kind == ParamKind.Namespace)(ScalaParam.NamespaceType) ++
       Option.when(api.userForms.contains(UserForm.Name))(ScalaParam.UserNameType) ++
       Option.when(isUser)(ScalaParam.UserTargetType)
+
+  // The field of a sum's case
+
+  /** The type of one value of a case's field that sends this parameter: what a setter takes, but a
+    * title already in its form (the case is built from a converted title, so it has no type
+    * parameter).
+    */
+  def fieldType: String = api.titleForm.fold(valueType)(ScalaParam.titleFieldType)
+
+  /** The wire text of one value `x` of [[fieldType]]. */
+  def fieldWire(x: String): String = if api.titleForm.isDefined then s"$x.value" else single(x)
+
+  /** The qualified names of the types [[fieldType]] is written with, and its wire uses. */
+  def fieldImports: Vector[String] =
+    api.titleForm.fold(valueImports)(f =>
+      Vector(ScalaParam.titleType(ScalaParam.titleFieldType(f)))
+    )
+
+  /** Whether [[fieldType]] is an `Instant`, which the file imports. */
+  def fieldUsesInstant: Boolean = api.kind == ParamKind.Timestamp && api.titleForm.isEmpty
+
+  /** One value of [[fieldType]] for the examples, with the wire text it sends. */
+  def fieldSample: SampleValue = api.titleForm match
+    case Some(f) => ScalaParam.titleFieldSample(f)
+    case None    =>
+      api.kind match
+        case _ if isUser       => ScalaParam.userFieldSample(api.userForms)
+        case ParamKind.Integer => SampleValue(api.idKind.fold("7L")(k => s"${k.modelName}(7)"), "7")
+        case ParamKind.Namespace => SampleValue(ScalaParam.SampleNamespace, "0")
+        case ParamKind.Limit     => SampleValue("7", "7")
+        case ParamKind.Timestamp =>
+          SampleValue(ScalaParam.SampleInstant, ScalaParam.SampleInstantWire)
+        case ParamKind.Enumeration(_, _) =>
+          enumeration
+            .flatMap(e =>
+              e.sampleCase.zip(e.sampleWire).map((c, w) => SampleValue(s"$cls.${e.typeName}.$c", w))
+            )
+            .getOrElse(SampleValue("\"x\"", "x"))
+        case _ => SampleValue("\"x\"", "x")
+
+  /** The qualified names of the types [[fieldSample]] is written with. */
+  def fieldSampleImports: Vector[String] = api.titleForm match
+    case Some(f)        => Vector(ScalaParam.titleType(ScalaParam.titleSampleType(f)))
+    case None if isUser => ScalaParam.userSampleImports(api.userForms)
+    case None           => valueImports
 
   /** The qualified names of the types the example passes for this parameter: a user's sample is a
     * name when its subtypes allow one, else a case of `UserTarget`.
@@ -163,15 +231,15 @@ private[codegen] final class ScalaParam(
     else
       api.titleForm.fold(typeImports)(f => Vector(ScalaParam.titleType(ScalaParam.titleSample(f))))
 
-  def usesVarargs: Boolean = !isArgument && isMultiSetter && !takesTitleForm
+  def usesVarargs: Boolean = hasSetters && isMultiSetter && !takesTitleForm
 
-  def isFlag: Boolean = !isArgument && api.kind == ParamKind.Bool
+  def isFlag: Boolean = hasSetters && api.kind == ParamKind.Bool
 
   def isUpload: Boolean = api.kind == ParamKind.Upload
 
-  private def hasAll: Boolean = !isArgument && isMultiSetter && api.allSpecifier.isDefined
+  private def hasAll: Boolean = hasSetters && isMultiSetter && api.allSpecifier.isDefined
 
-  private def hasMax: Boolean = !isArgument && api.kind == ParamKind.Limit
+  private def hasMax: Boolean = hasSetters && api.kind == ParamKind.Limit
 
   /** The name of the setter `{name}Max()` of a limit, before backticks. */
   def maxSetter: Option[String] = Option.when(hasMax)(name + "Max")
@@ -180,8 +248,11 @@ private[codegen] final class ScalaParam(
     */
   def allSetter: Option[String] = Option.when(hasAll)(name + "All")
 
-  /** The names this parameter gives to members of the class (an argument's name included). */
-  def memberNames: Vector[String] = Vector(name) ++ maxSetter ++ allSetter
+  /** The names this parameter gives to members of the class (an argument's name included); none for
+    * a member of a sum.
+    */
+  def memberNames: Vector[String] =
+    if inSum then Vector.empty else Vector(name) ++ maxSetter ++ allSetter
 
   // Setters
 
@@ -208,7 +279,7 @@ private[codegen] final class ScalaParam(
 
   /** The setters of an optional parameter, each with its scaladoc; empty for an argument. */
   def setters: Vector[String] =
-    if isArgument then Vector.empty
+    if !hasSetters then Vector.empty
     else
       val put = (value: String) => s"withParam($wire, $value)"
       def setter(doc: String, args: Seq[String], body: String, variadic: Boolean = false) =
@@ -470,7 +541,7 @@ private[codegen] final class ScalaParam(
 
   /** One call of the main setter; none for an argument or an open enum without a case. */
   def sampleCall: Option[String] =
-    if isArgument then None
+    if !hasSetters then None
     else
       val leading = variables.map(_ => "\"main\"")
       val rest: Option[Seq[String]] = api.kind match
@@ -484,6 +555,41 @@ private[codegen] object ScalaParam:
 
   /** The `timestamp` value of an example; its file imports `java.time.Instant`. */
   val SampleInstant: String = "Instant.parse(\"2026-01-02T03:04:05Z\")"
+
+  /** What [[SampleInstant]] sends as a `timestamp`. */
+  val SampleInstantWire: String = "2026-01-02T03:04:05Z"
+
+  /** The type of a case's field of a title parameter of `form`: the title itself in that form. */
+  def titleFieldType(form: TitleForm): String = form match
+    case TitleForm.Page          => "PageTitle"
+    case TitleForm.FileTitle     => "FileTitle"
+    case TitleForm.CategoryTitle => "CategoryTitle"
+    case TitleForm.FileName      => "FileName"
+    case TitleForm.CategoryName  => "CategoryName"
+    case TitleForm.Text          => "TitleText"
+
+  /** The type a sample of [[titleFieldType]] is built from. */
+  def titleSampleType(form: TitleForm): String = form match
+    case TitleForm.FileTitle     => "FileName"
+    case TitleForm.CategoryTitle => "CategoryName"
+    case other                   => titleFieldType(other)
+
+  /** A value of [[titleFieldType]] for the examples, with its wire text. */
+  def titleFieldSample(form: TitleForm): SampleValue = form match
+    case TitleForm.FileTitle     => SampleValue("FileName(\"x\").title", "File:x")
+    case TitleForm.CategoryTitle => SampleValue("CategoryName(\"x\").title", "Category:x")
+    case other                   => SampleValue(s"${titleFieldType(other)}(\"x\")", "x")
+
+  /** The example's value of a `user` field, as [[userSample]], with its wire text. */
+  def userFieldSample(forms: Vector[UserForm]): SampleValue =
+    val wire = sampleForm(forms) match
+      case UserForm.Name      => "x"
+      case UserForm.Ip        => "192.0.2.1"
+      case UserForm.Temp      => "~2026-1"
+      case UserForm.Interwiki => "imported>x"
+      case UserForm.Cidr      => "192.0.2.0/24"
+      case UserForm.Id        => "#7"
+    SampleValue(userSample(forms), wire)
 
   /** The `namespace` value of an example; its file imports `NamespaceType`. */
   val SampleNamespace: String = "Namespace.Main"

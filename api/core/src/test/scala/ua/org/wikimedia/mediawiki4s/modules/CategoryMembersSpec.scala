@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryName, Namespace}
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryName, Namespace, PageRef}
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.query.{ListModule, QueryTestKit}
@@ -66,7 +66,9 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
 
   it should "give its parameters a g prefix as a generator" in {
     CategoryMembers(
-      CategoryMembersParams().title(Category("Example")).namespace(Namespace.File).limitMax()
+      CategoryMembersParams(PageRef.category(Category("Example")))
+        .namespace(Namespace.File)
+        .limitMax()
     ).generatorParams.toMap shouldBe Map(
       "generator" -> Single("categorymembers"),
       "gcmtitle" -> Single("Category:Example"),
@@ -136,8 +138,7 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
   }
 
   "CategoryMembersParams" should "yield prefixed wire names" in {
-    CategoryMembersParams()
-      .title(Category("Test"))
+    CategoryMembersParams(PageRef.category(Category("Test")))
       .limit(10)
       .namespace(Namespace.Main, Namespace.Category)
       .`type`(CategoryMembersParams.Type.Page, CategoryMembersParams.Type.Subcat)
@@ -147,5 +148,5 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
       "cmnamespace" -> Multi(Seq("0", "14")),
       "cmtype" -> Multi(Seq("page", "subcat"))
     )
-    CategoryMembersParams().pageid(PageId(7)).toParams shouldBe Vector("cmpageid" -> Single("7"))
+    CategoryMembersParams(PageRef.Id(PageId(7))).toParams shouldBe Vector("cmpageid" -> Single("7"))
   }

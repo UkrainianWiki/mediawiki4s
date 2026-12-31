@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
-import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryTitle, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, CategoryTitle, PageRef, PageTitle}
 import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -51,7 +51,7 @@ class CategoryPagingContainerSpec extends AnyFlatSpec with Matchers:
     (category, titles)
 
   private def members(category: CategoryTitle) =
-    CategoryMembers(CategoryMembersParams().title(category).limit(Limit))
+    CategoryMembers(CategoryMembersParams(PageRef.category(category)).limit(Limit))
 
   "a category's member list" should "give every member once, in order, over several answers" taggedAs Container in {
     val counting = Counting("list=categorymembers")

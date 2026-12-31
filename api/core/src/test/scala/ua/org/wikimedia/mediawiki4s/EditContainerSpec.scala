@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -70,7 +70,7 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     other.pages.save(title, "line B", "s")
     an[EditError.Conflict] should be thrownBy
       wiki.call(
-        Edit(EditParams().title(title).text("line C").baserevid(base.revId).nocreate())
+        Edit(EditParams(PageRef.page(title)).text("line C").baserevid(base.revId).nocreate())
       )
   }
 

@@ -20,7 +20,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.replicas.{Account, ReplicaError, Revision}
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
-import ua.org.wikimedia.mediawiki4s.title.*
+import ua.org.wikimedia.mediawiki4s.title.{PageRef as _, *}
 import ua.org.wikimedia.mediawiki4s.title.NamespaceInfo.Case.FirstLetter
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import upickle.default.{read as fromJson, write as toJson}

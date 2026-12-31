@@ -5,15 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.modules.*
 
 /** Get the difference between two pages.
   *
@@ -36,26 +28,14 @@ final class CompareParams private (private val underlying: Vector[(String, Param
   private def without(name: String): CompareParams =
     new CompareParams(ParamsSupport.drop(underlying, name))
 
-  /** First title to compare.
-    *
-    * `fromtitle`: string; title form `page`.
+  /** Sets `fromtitle`, `fromid`, `fromrev`: the case given sends its own, and the others are taken
+    * out.
     */
-  def fromtitle[A](value: A)(using form: PageForm[A]): CompareParams =
-    withParam("fromtitle", ParamValue.Single(form.title(value).value))
-
-  /** First page ID to compare.
-    *
-    * `fromid`: integer; a `PageId`.
-    */
-  def fromid(value: PageId): CompareParams =
-    withParam("fromid", ParamValue.Single(value.value.toString))
-
-  /** First revision to compare.
-    *
-    * `fromrev`: integer; a `RevisionId`.
-    */
-  def fromrev(value: RevisionId): CompareParams =
-    withParam("fromrev", ParamValue.Single(value.value.toString))
+  def from(value: Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev): CompareParams =
+    new CompareParams(
+      ParamsSupport.dropAll(underlying, Vector("fromtitle", "fromid", "fromrev")) ++ CompareParams
+        .fromPairs(value)
+    )
 
   /** Override content of the revision specified by `fromtitle`, `fromid` or `fromrev`.
     *
@@ -108,34 +88,16 @@ final class CompareParams private (private val underlying: Vector[(String, Param
   @deprecated("Deprecated in the MediaWiki API.", "")
   def fromsection(value: String): CompareParams = withParam("fromsection", ParamValue.Single(value))
 
-  /** Second title to compare.
-    *
-    * `totitle`: string; title form `page`.
+  /** Sets `totitle`, `toid`, `torev`, `torelative`: the case given sends its own, and the others
+    * are taken out.
     */
-  def totitle[A](value: A)(using form: PageForm[A]): CompareParams =
-    withParam("totitle", ParamValue.Single(form.title(value).value))
-
-  /** Second page ID to compare.
-    *
-    * `toid`: integer; a `PageId`.
-    */
-  def toid(value: PageId): CompareParams =
-    withParam("toid", ParamValue.Single(value.value.toString))
-
-  /** Second revision to compare.
-    *
-    * `torev`: integer; a `RevisionId`.
-    */
-  def torev(value: RevisionId): CompareParams =
-    withParam("torev", ParamValue.Single(value.value.toString))
-
-  /** Use a revision relative to the revision determined from `fromtitle`, `fromid` or `fromrev`.
-    * All of the other 'to' options will be ignored.
-    *
-    * `torelative`: enum.
-    */
-  def torelative(value: CompareParams.Torelative): CompareParams =
-    withParam("torelative", ParamValue.Single(value.wire))
+  def to(value: Compare.Side): CompareParams =
+    new CompareParams(
+      ParamsSupport.dropAll(
+        underlying,
+        Vector("totitle", "toid", "torev", "torelative")
+      ) ++ CompareParams.toPairs(value)
+    )
 
   /** Override content of the revision specified by `totitle`, `toid` or `torev`.
     *
@@ -896,3 +858,19 @@ object CompareParams:
       Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): TocontentmodelSlot =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev` sends.
+    */
+  private def fromPairs(
+      value: Compare.Side.Title | Compare.Side.Id | Compare.Side.Rev
+  ): Vector[(String, ParamValue)] = value match
+    case Compare.Side.Title(title) => Vector("fromtitle" -> ParamValue.Single(title.value))
+    case Compare.Side.Id(id)       => Vector("fromid" -> ParamValue.Single(id.value.toString))
+    case Compare.Side.Rev(id)      => Vector("fromrev" -> ParamValue.Single(id.value.toString))
+
+  /** The parameters each case of `Compare.Side` sends. */
+  private def toPairs(value: Compare.Side): Vector[(String, ParamValue)] = value match
+    case Compare.Side.Title(title) => Vector("totitle" -> ParamValue.Single(title.value))
+    case Compare.Side.Id(id)       => Vector("toid" -> ParamValue.Single(id.value.toString))
+    case Compare.Side.Rev(id)      => Vector("torev" -> ParamValue.Single(id.value.toString))
+    case Compare.Side.Relative(to) => Vector("torelative" -> ParamValue.Single(to.wire))

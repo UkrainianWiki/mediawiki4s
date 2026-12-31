@@ -6,7 +6,7 @@ import org.scalatest.tags.Slow
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import PageResult.*
-import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace}
+import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace, PageRef}
 
 @Slow
 class FlagshipIntegrationSpec extends AnyFlatSpec with Matchers:
@@ -17,7 +17,9 @@ class FlagshipIntegrationSpec extends AnyFlatSpec with Matchers:
   "the flagship read" should "stream complete file pages from a live wiki" taggedAs Integration in {
     val result = Wiki(host).query
       .generator(
-        CategoryMembers(CategoryMembersParams().title(category).namespace(Namespace.File).limit(20))
+        CategoryMembers(
+          CategoryMembersParams(PageRef.category(category)).namespace(Namespace.File).limit(20)
+        )
       )
       .prop(Info())
       .prop(Revisions(Revisions.ids ++ Revisions.timestamp ++ Revisions.content))

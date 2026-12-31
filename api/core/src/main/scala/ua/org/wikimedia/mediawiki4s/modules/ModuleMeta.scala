@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.time.{Instant, ZoneOffset}
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue, Pipeline}
 
@@ -121,9 +121,31 @@ private[mediawiki4s] object ParamsSupport:
   def drop(params: Vector[(String, ParamValue)], name: String): Vector[(String, ParamValue)] =
     params.filterNot((wire, _) => wire == name)
 
+  /** Without every parameter of `names`: what a sum's setter removes before it sends its case. */
+  def dropAll(
+      params: Vector[(String, ParamValue)],
+      names: Vector[String]
+  ): Vector[(String, ParamValue)] =
+    params.filterNot((wire, _) => names.contains(wire))
+
   /** Whole seconds, UTC. */
   def instant(value: Instant): String =
     DateTimeFormatter.ISO_INSTANT.format(value.truncatedTo(ChronoUnit.SECONDS))
+
+  /** A deleted revision's or an old file version's name as MediaWiki writes it (`yyyyMMddHHmmss`,
+    * UTC). An instant with a fraction of a second is refused with an `IllegalArgumentException`: it
+    * would otherwise name the whole second.
+    */
+  def archiveTimestamp(at: Instant): String =
+    if at.getNano != 0 then
+      throw new IllegalArgumentException(
+        s"$at is not a whole second; MediaWiki names a deleted revision or an old file version " +
+          "by its second (yyyyMMddHHmmss)"
+      )
+    ArchiveTimestamp.format(at)
+
+  private val ArchiveTimestamp =
+    DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC)
 
   def wire(value: String | WireValue): String = value match
     case s: String    => s

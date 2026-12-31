@@ -6,7 +6,7 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{golden, sample, sampleIds, sampleTitles}
+import TestModules.{golden, sample, sampleIds, sampleSums, sampleTitles}
 
 /** The generator gives the same result in every default locale. Turkish is the usual trap: there
   * `"I".toLowerCase` is a dotless `ı`. The default locale belongs to the whole JVM, so the build
@@ -47,6 +47,7 @@ class LocaleSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         OpenEnums.load(),
         sampleIds,
         sampleTitles,
+        sampleSums,
         Map.empty
       )
     val all = g.main ++ g.test

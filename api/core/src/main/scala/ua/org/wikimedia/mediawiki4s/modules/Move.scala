@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{MoveResult, SubpageMove, SubpageMoves, TalkMove}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.*
 
@@ -35,10 +35,11 @@ object Move:
       override def mapError(error: WikiError): WikiError =
         MoveError.from(error, singleValue(params.toParams, wireName(MoveParams.meta, "from")))
 
-  /** Moves the page `from` to `to`, leaving a redirect: `MoveParams(to).from(from).reason(reason)`.
+  /** Moves the page `from` to `to`, leaving a redirect:
+    * `MoveParams(PageRef.page(from), to).reason(reason)`.
     */
   def apply(from: PageTitle, to: PageTitle, reason: String): ApiCall[MoveResult] =
-    apply(MoveParams(to).from(from).reason(reason))
+    apply(MoveParams(PageRef.page(from), to).reason(reason))
 
   private def read(move: ujson.Obj): MoveResult =
     MoveResult.Moved(

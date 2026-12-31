@@ -11,7 +11,7 @@ object Migration:
   import ua.org.wikimedia.mediawiki4s.id.PageId
   import ua.org.wikimedia.mediawiki4s.modules.*
   import ua.org.wikimedia.mediawiki4s.session.Credentials
-  import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, PageTitle}
+  import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, PageRef, PageTitle}
 
   private val wiki: Wiki[Identity] = Wiki("commons.wikimedia.org")
 
@@ -80,8 +80,7 @@ object Migration:
     println(wiki.call(GlobalUserInfo.byName(UserName("ExampleUser"))))
 
   def subcategories(): Unit =
-    val params = CategoryMembersParams()
-      .title(Category("Example files"))
+    val params = CategoryMembersParams(PageRef.category(Category("Example files")))
       .`type`(CategoryMembersParams.Type.Subcat)
     println(wiki.pager(CategoryMembers(params)).all)
 

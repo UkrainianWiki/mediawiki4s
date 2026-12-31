@@ -5,7 +5,6 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -13,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
-import ua.org.wikimedia.mediawiki4s.title.PageForm
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 /** Change the language of a page.
   *
@@ -35,20 +34,6 @@ final class SetPageLanguageParams private (private val underlying: Vector[(Strin
 
   private def withParam(name: String, value: ParamValue): SetPageLanguageParams =
     new SetPageLanguageParams(ParamsSupport.put(underlying, name, value))
-
-  /** Title of the page whose language you wish to change. Cannot be used together with `pageid`.
-    *
-    * `title`: string; title form `page`.
-    */
-  def title[A](value: A)(using form: PageForm[A]): SetPageLanguageParams =
-    withParam("title", ParamValue.Single(form.title(value).value))
-
-  /** Page ID of the page whose language you wish to change. Cannot be used together with `title`.
-    *
-    * `pageid`: integer; a `PageId`.
-    */
-  def pageid(value: PageId): SetPageLanguageParams =
-    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Reason for the change.
     *
@@ -90,13 +75,18 @@ object SetPageLanguageParams:
 
   /** The required parameters; the others are set by the methods of the class.
     *
+    * @param page
+    *   sets `title`, `pageid`: the case given sends its own.
     * @param lang
     *   Language code of the language to change the page to. Use `default` to reset the page to the
     *   wiki's default content language.
     */
-  def apply(lang: String | SetPageLanguageParams.Lang): SetPageLanguageParams =
+  def apply(
+      page: PageRef[PageTitle],
+      lang: String | SetPageLanguageParams.Lang
+  ): SetPageLanguageParams =
     new SetPageLanguageParams(
-      Vector(
+      pagePairs(page) ++ Vector(
         "lang" -> ParamValue.Single(ParamsSupport.wire(lang))
       )
     )
@@ -2357,3 +2347,8 @@ object SetPageLanguageParams:
       Vector()
     def of(value: String): Tags =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `PageRef[PageTitle]` sends. */
+  private def pagePairs(value: PageRef[PageTitle]): Vector[(String, ParamValue)] = value match
+    case PageRef.Title(title) => Vector("title" -> ParamValue.Single(title.value))
+    case PageRef.Id(id)       => Vector("pageid" -> ParamValue.Single(id.value.toString))

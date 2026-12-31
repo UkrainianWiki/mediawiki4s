@@ -8,13 +8,7 @@ import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.user.{UserName, UserTarget}
 
 /** Get revision information.
@@ -128,14 +122,12 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
     */
   def section(value: String): RevisionsParams = withParam("rvsection", ParamValue.Single(value))
 
-  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
-    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
-    * performance reasons, if this option is used, `rvlimit` is enforced to 50.
-    *
-    * `rvdiffto`: string.
-    */
+  /** Sets `rvdiffto`: the case given sends its own, and the others are taken out. */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def diffto(value: String): RevisionsParams = withParam("rvdiffto", ParamValue.Single(value))
+  def diffto(value: DiffTo): RevisionsParams =
+    new RevisionsParams(
+      ParamsSupport.dropAll(underlying, Vector("rvdiffto")) ++ RevisionsParams.difftoPairs(value)
+    )
 
   /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
     * diffs a limited number of revisions. Overrides `rvdiffto`. If `rvsection` is set, only that
@@ -601,3 +593,10 @@ object RevisionsParams:
       )
     def of(value: String): ContentformatSlot =
       known.find(_.wire == value).getOrElse(Other(value))
+
+  /** The parameters each case of `DiffTo` sends. */
+  private def difftoPairs(value: DiffTo): Vector[(String, ParamValue)] = value match
+    case DiffTo.Revision(id) => Vector("rvdiffto" -> ParamValue.Single(id.value.toString))
+    case DiffTo.Prev         => Vector("rvdiffto" -> ParamValue.Single("prev"))
+    case DiffTo.Next         => Vector("rvdiffto" -> ParamValue.Single("next"))
+    case DiffTo.Cur          => Vector("rvdiffto" -> ParamValue.Single("cur"))
