@@ -76,7 +76,7 @@
   - `ProjectPages(project: String): ListModule[…]` of `ProjectPage`, response tier fixed, with `wppassessments=1` and `wpplimit=max`; as a generator it sends neither the assessments nor their warning
   - `PageProps(names: String*): PropModule["pageprops", Map[String, String], …]`, response tier fixed, `ppprop` from the names; a page without them has an empty map
 
-- [ ] **Step 1: write the tests.** `ProjectPagesSpec`, with scripted answers:
+- [x] **Step 1: write the tests.** `ProjectPagesSpec`, with scripted answers:
 
 ```scala
 "The pages of a project" should "be read with their ratings, over the parts of an answer" in:
@@ -95,9 +95,9 @@ it should "send no assessments as a generator" in …  // gwppprojects=Physics, 
 
 `PagePropsSpec`: `Map("wikibase_item" -> "Q101")` for a page, an empty map for one without the key, the request has `ppprop=wikibase_item`, and no `ppprop` for `PageProps()`.
 
-- [ ] **Step 2: see them fail, write both, see them pass:** `sbt "extWikimedia/testOnly *ProjectPagesSpec" "core/testOnly *PagePropsSpec"`.
-- [ ] **Step 3: the live wiki.** A spec tagged `Integration`: the first pages of the project `Chess` of the English Wikipedia have a rating, and through the generator with `PageProps("wikibase_item")` an item. Run it once: `MEDIAWIKI4S_INTEGRATION=1 sbt "extWikimedia/testOnly *ProjectPagesIntegrationSpec"`.
-- [ ] **Step 4: commit** `feat: bindings of list=projectpages and prop=pageprops`, with `sbt coverageReport apidocs/test core/test extWikimedia/test`.
+- [x] **Step 2: see them fail, write both, see them pass:** `sbt "extWikimedia/testOnly *ProjectPagesSpec" "core/testOnly *PagePropsSpec"`.
+- [x] **Step 3: the live wiki.** A spec tagged `Integration`: the first pages of the project `Chess` of the English Wikipedia have a rating, and through the generator with `PageProps("wikibase_item")` an item. Run it once: `MEDIAWIKI4S_INTEGRATION=1 sbt "extWikimedia/testOnly *ProjectPagesIntegrationSpec"`.
+- [x] **Step 4: commit** `feat: bindings of list=projectpages and prop=pageprops`, with `sbt coverageReport apidocs/test core/test extWikimedia/test`.
 
 ### Task 3: A topic names a project of another wiki, and `prepare` keeps it
 
@@ -115,12 +115,12 @@ it should "send no assessments as a generator" in …  // gwppprojects=Physics, 
   - `Kept.projectFile(name: ProjectName, day: LocalDate): Path`, `Kept.projects(name): Vector[LocalDate]`: `project-{wiki}-{the name, percent-encoded}-{yyyyMMdd}.tsv.gz`
   - `Preparation.projects(names: Vector[ProjectName], source: => ProjectSource, today: LocalDate)`; `Preparing.{ProjectKept,ProjectMade,ProjectNotMade}`; `Network.projects: ProjectSource`
 
-- [ ] **Step 1: the tests of the line.** `RulebookSpec`: the line is read beside the topic's own; a second one of another wiki is `a second project of another wiki`; the tool's own wiki in it is an error that says to leave the wiki out; `project	english	Chess` is an error of the wiki's form (`StatementSource.isWiki`).
-- [ ] **Step 2: the tests of the source,** with a scripted wiki: the two passes are joined by page id; other namespaces are left out; a page in one pass alone has what that pass says; a project that is not known gives no articles; an error in the second pass throws and gives nothing.
-- [ ] **Step 3: the tests of what is kept.** A file read back is the same; one cut short is `None`; `A/B`, `A B`, `A&B`, `Фізика` and a name of 200 letters have files of their own (a name over 150 bytes when encoded is cut and gets its SHA-1). `PreparedSpec`: a project of today is not fetched again; one named by two topics is fetched once; when the source fails, or gives no articles, that is told, nothing is written and the older file stays.
-- [ ] **Step 4: see them fail, write it, see them pass:** `sbt botsTopics/test`.
-- [ ] **Step 5: the command.** `MainSpec`: `prepare` tells `project Chess of en.wikipedia, read from the wiki's API: 3 articles, 1 of them without an item, kept in {file}`; a project that cannot be reached ends with `ExitStatus.Ok` and a line with the reason; `--folder` asks for none.
-- [ ] **Step 6: commit** `feat: prepare keeps the projects of other wikis that topics name`.
+- [x] **Step 1: the tests of the line.** `RulebookSpec`: the line is read beside the topic's own; a second one of another wiki is `a second project of another wiki`; the tool's own wiki in it is an error that says to leave the wiki out; `project	english	Chess` is an error of the wiki's form (`StatementSource.isWiki`).
+- [x] **Step 2: the tests of the source,** with a scripted wiki: the two passes are joined by page id; other namespaces are left out; a page in one pass alone has what that pass says; a project that is not known gives no articles; an error in the second pass throws and gives nothing.
+- [x] **Step 3: the tests of what is kept.** A file read back is the same; one cut short is `None`; `A/B`, `A B`, `A&B`, `Фізика` and a name of 200 letters have files of their own (a name over 150 bytes when encoded is cut and gets its SHA-1). `PreparedSpec`: a project of today is not fetched again; one named by two topics is fetched once; when the source fails, or gives no articles, that is told, nothing is written and the older file stays.
+- [x] **Step 4: see them fail, write it, see them pass:** `sbt botsTopics/test`.
+- [x] **Step 5: the command.** `MainSpec`: `prepare` tells `project Chess of en.wikipedia, read from the wiki's API: 3 articles, 1 of them without an item, kept in {file}`; a project that cannot be reached ends with `ExitStatus.Ok` and a line with the reason; `--folder` asks for none.
+- [x] **Step 6: commit** `feat: prepare keeps the projects of other wikis that topics name`.
 
 ### Task 4: The comparison
 
@@ -135,7 +135,7 @@ it should "send no assessments as a generator" in …  // gwppprojects=Physics, 
   - `Comparison.columns: Columns[Row]`: `part`, `page_id`, `title`, `item`, `their_title`, `their_quality`, `their_importance`, `quality`, `importance`; ours are those of a row of the list, `quality` and `importance` by `TopicList.project`
   - `TheirWords`: the order of the English Wikipedia's words, `FA FL A GA B C Start Stub List` and `Top High Mid Low Bottom`; another word stands after them, none last
 
-- [ ] **Step 1: write the tests** on a small graph:
+- [x] **Step 1: write the tests** on a small graph:
 
 ```scala
 "A comparison" should "tell where each of their articles stands here" in:
@@ -150,8 +150,8 @@ it should "keep their words apart from ours" in …
 it should "say that a project gives no importance" in …  // only "" → hasImportance is false; Unknown and NA too
 ```
 
-- [ ] **Step 2: see them fail, write it, see them pass:** `sbt "botsTopics/testOnly *ComparisonSpec"`. The graph's articles are gone through once, for a map from item to article.
-- [ ] **Step 3: commit** `feat: a topic compared with a project of another wiki`.
+- [x] **Step 2: see them fail, write it, see them pass:** `sbt "botsTopics/testOnly *ComparisonSpec"`. The graph's articles are gone through once, for a map from item to article.
+- [x] **Step 3: commit** `feat: a topic compared with a project of another wiki`.
 
 ### Task 5: `list --beside FILE`
 
@@ -161,7 +161,7 @@ it should "say that a project gives no importance" in …  // only "" → hasImp
 **Interfaces:**
 - Consumes: `Comparison` (task 4), the newest file of `Kept.projects` (task 3), `Outputs`
 
-- [ ] **Step 1: write the tests.** `--beside` is a file of its own, as `--undecided`; it is written with the list, whole or not at all; its rows are those of `Comparison.columns`. Without the option no file is written and the list is the same to the byte. The summary has, after its other lines:
+- [x] **Step 1: write the tests.** `--beside` is a file of its own, as `--undecided`; it is written with the list, whole or not at all; its rows are those of `Comparison.columns`. Without the option no file is written and the list is the same to the byte. The summary has, after its other lines:
 
 ```text
 beside      Chess of en.wikipedia, 20261231: 8,030 articles, 12 of them without an item
@@ -169,10 +169,10 @@ beside      Chess of en.wikipedia, 20261231: 8,030 articles, 12 of them without 
 ```
 
 (made-up counts), and `their project gives no importance` when it is so. What stops it is a `UsageError` before any file is written: the topic's file names no project of another wiki (with the line to add), or none is kept (with the `prepare` command). A project over 45 days from the run is warned of, as the statements are.
-- [ ] **Step 2: see them fail, write it, see them pass:** `sbt botsTopics/test botsTopicsCli/test`.
-- [ ] **Step 3: try it on real data** in a folder of the perf cache: `prepare` with `shakhy.tsv`, then `list --topic Шахи --beside chess.tsv`. Expected, but for what changed since 2026-12-31: about 8,018 articles with an item, 1,798 certain, 112 of top or high importance that are not certain, 29 of these missing. Record how many of the 83 others are undecided and how many elsewhere: the design leaves that open.
-- [ ] **Step 4: documents.** README: the line of a topic's file, the option, the columns, "what to know when reading it" of the design, one more kept file. CLAUDE.md: the port, and that their words never mix with ours. DECISIONS.md: matched by item, a file of its own, the project is named by hand; the gap that `missing` rests on the items. `sbt "examples/testOnly *DocumentsSpec"`.
-- [ ] **Step 5: check, commit** `feat: list --beside, a topic beside another wiki's project`: scalafmt, scalafix, `compatCheck`, `coverageReport` without a difference; the review of the branch; the pull request.
+- [x] **Step 2: see them fail, write it, see them pass:** `sbt botsTopics/test botsTopicsCli/test`.
+- [x] **Step 3: try it on real data** in a folder of the perf cache: `prepare` with `shakhy.tsv`, then `list --topic Шахи --beside chess.tsv`. Expected, but for what changed since 2026-12-31: about 8,018 articles with an item, 1,798 certain, 112 of top or high importance that are not certain, 29 of these missing. Record how many of the 83 others are undecided and how many elsewhere: the design leaves that open.
+- [x] **Step 4: documents.** README: the line of a topic's file, the option, the columns, "what to know when reading it" of the design, one more kept file. CLAUDE.md: the port, and that their words never mix with ours. DECISIONS.md: matched by item, a file of its own, the project is named by hand; the gap that `missing` rests on the items. `sbt "examples/testOnly *DocumentsSpec"`.
+- [x] **Step 5: check, commit** `feat: list --beside, a topic beside another wiki's project`: scalafmt, scalafix, `compatCheck`, `coverageReport` without a difference; the review of the branch; the pull request.
 
 ### Task 6: The lookup in the replicas
 

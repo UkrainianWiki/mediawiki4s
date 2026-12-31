@@ -8,7 +8,6 @@ import java.time.{LocalDate, ZoneOffset}
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
 import ua.org.wikimedia.mediawiki4s.bots.topics.{
   PrepareError,
@@ -20,6 +19,7 @@ import ua.org.wikimedia.mediawiki4s.bots.topics.{
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 
 /** What `prepare` asks of the network. */
 private[cli] trait Network extends AutoCloseable:

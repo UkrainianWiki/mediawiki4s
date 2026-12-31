@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import sttp.shared.Identity
-
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.id.PageId

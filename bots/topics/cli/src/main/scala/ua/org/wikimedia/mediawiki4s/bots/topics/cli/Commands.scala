@@ -34,6 +34,9 @@ import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
 private[cli] final case class BookErrors(errors: Vector[ReadError])
     extends RuntimeException("the rulebook has errors")
 
+/** The project of another wiki beside a list, and the `file` to write it to. */
+private[cli] final case class Compared(file: Path, project: TheirProject, comparison: Comparison)
+
 /** The commands, on `wiring`. What stops one is thrown. */
 private[cli] final class Commands(wiring: Main.Wiring):
 
@@ -203,6 +206,26 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
     def file(topic: CategoryNode): Option[ResolvedTopic] = decider.book.topics.get(topic)
 
+    /** The project of another wiki that the file of `topic` names, as it was kept last. */
+    def theirs(topic: CategoryNode): TheirProject =
+      def prepared(what: String) = UsageError(s"$what; run: ${command(common, None)}")
+      val name = file(topic).flatMap(_.beside).getOrElse {
+        throw UsageError(
+          s"no project of another wiki to compare ${this.name(topic)} with: its file in topics/ " +
+            "names it by a line of three cells, such as project, en.wikipedia, Chess, with tabs " +
+            "between them"
+        )
+      }
+      val day = kept
+        .projects(name)
+        .headOption
+        .getOrElse(throw prepared(s"no project ${Words.project(name)} is kept"))
+      val stored = kept.projectFile(name, day)
+      TheirProject
+        .load(stored)
+        .filter(_.name == name)
+        .getOrElse(throw prepared(s"cannot read the project in ${stored.toString}"))
+
     /** The ratings of the graph's articles; only `list` and `status` take the time to read them. */
     def ratings: Either[NoRatings, ArticleRatings] =
       Prepared.ratings(graph, book.ratings, common.folder, kept)
@@ -258,7 +281,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val book = rulebook(asked.common)
     val aboutFile = Outputs.about(asked.out)
     Outputs.check(
-      Vector(asked.out, aboutFile) ++ asked.undecided,
+      Vector(asked.out, aboutFile) ++ asked.undecided ++ asked.beside,
       Inputs.of(
         rulesOf(asked.common),
         kept.folder,
@@ -270,14 +293,20 @@ private[cli] final class Commands(wiring: Main.Wiring):
     val topic = work.topic(asked.topic)
     val decisions = work.decider.topic(topic)
     val file = work.file(topic)
+    // Before the ratings, which take time, so that a project that is not there is told at once.
+    val theirs = asked.beside.map(at => at -> work.theirs(topic))
     val ratings = work.ratings
     val list =
       TopicList.of(work.graph, work.statements, decisions, topic, file, ratings.toOption)
+    val beside = theirs.map { (at, project) =>
+      Compared(at, project, Comparison.of(work.graph, list, ratings.toOption, project))
+    }
     val about = ListText(
       work.prepared,
       work.book.version,
       work.name(topic),
       list,
+      beside,
       LinkText(work.graph, decisions).name,
       work.notes(list) ++ file.flatMap(work.noteOfProject(_, ratings)),
       work.noticeOf(ratings, list)
@@ -288,7 +317,13 @@ private[cli] final class Commands(wiring: Main.Wiring):
     Outputs.write(
       Output(aboutFile, _.write(Shown.lines(about.mkString("", "\n", "\n")))),
       table(asked.out, _ == Part.Certain),
-      asked.undecided.toVector.map(table(_, _ != Part.Certain))
+      asked.undecided.toVector.map(table(_, _ != Part.Certain)) ++
+        beside.map(found =>
+          Output(
+            found.file,
+            out => Tsv.write(Comparison.columns, found.comparison.rows, out): Unit
+          )
+        )
     )
     about.foreach(wiring.tell)
     if asked.undecided.isEmpty && list.summary.undecided > 0 then
