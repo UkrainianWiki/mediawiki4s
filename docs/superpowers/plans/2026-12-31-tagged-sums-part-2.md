@@ -656,10 +656,9 @@ outside `generated/` finds them again.
 - `docs/compatibility.md` (the `Long` exception goes; the examples of `EditParams().pageid` become
   `PageRef`).
 
-- [ ] **Step 1:** Write the lines. The exception for the tagged sums' pull requests 3 and 4 goes
-  where the owner decides. The root `CLAUDE.md` has 195 bytes left (19,805 of 20,000), so the
-  sentence either replaces some of the owner's wording of the earlier exceptions, with the owner's
-  approval, or goes in `codegen/CLAUDE.md` with a pointer. *Put to the owner before Task 10.*
+- [ ] **Step 1:** Write the lines. The exception for the tagged sums' pull requests 3 and 4 goes in
+  `codegen/CLAUDE.md` (the owner's decision, 2026-12-31), with a short pointer from the root
+  `CLAUDE.md`'s "Pull requests" paragraph that keeps it under 20,000 bytes (19,805 now).
 - [ ] **Step 2:** Run `sbt "examples/testOnly *DocumentsSpec *DocSnippetsSpec"`. Expected: PASS.
 - [ ] **Step 3:** Commit, push, and open "Tagged sums, 3 of 4: the mechanism and the first cases",
   with this plan in it. The body names the exception and the rulings. Report its checks to the
