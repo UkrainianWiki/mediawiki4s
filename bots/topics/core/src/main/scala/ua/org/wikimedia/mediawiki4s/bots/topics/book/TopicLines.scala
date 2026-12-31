@@ -16,6 +16,7 @@ private[book] object TopicLines:
   private val Subclasses = "with subclasses"
   private val TopicWord = "topic"
   private val ProjectWord = "project"
+  private val NoProjectWord = "-"
   private val TopicUsage = "topic, category"
 
   /** One entry of a topic's file. */
@@ -24,7 +25,7 @@ private[book] object TopicLines:
     case Linking(link: Mark.Link)
     case Inside(statement: Statement)
     case Outside(statement: Statement)
-    case OfProject(name: String)
+    case OfProject(project: OwnProject)
 
   /** The topic file `path`, whose lines are `lines`.
     *
@@ -78,7 +79,7 @@ private[book] object TopicLines:
           entries.collect { case (_, Own.Inside(statement)) => statement },
           entries.collect { case (_, Own.Outside(statement)) => statement },
           entries.collect { case (_, Own.Linking(link)) => link },
-          entries.collectFirst { case (_, Own.OfProject(name)) => name }
+          entries.collectFirst { case (_, Own.OfProject(project)) => project }
         )
         val places = entries.collect {
           case (at, Own.Excepting(except)) => Entered.OfExcept(name, except) -> at.place
@@ -109,10 +110,11 @@ private[book] object TopicLines:
       case TopicWord   => Left(line.error("a second topic line"))
       case other       => Left(line.error(s"unknown word $other"))
 
-  private def project(line: Line): Either[ReadError, String] =
+  private def project(line: Line): Either[ReadError, OwnProject] =
     line.cells match
-      case Vector(_, name) if name.nonEmpty => Right(name)
-      case _ => Left(line.wrongCells("project, its name on the wiki"))
+      case Vector(_, NoProjectWord)         => Right(OwnProject.NoProject)
+      case Vector(_, name) if name.nonEmpty => Right(OwnProject.Named(name))
+      case _ => Left(line.wrongCells("project, its name on the wiki or -"))
 
   private def except(
       wiki: WikiFile,

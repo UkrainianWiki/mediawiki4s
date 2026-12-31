@@ -147,6 +147,7 @@ topic       Музика
 run         20261201 of uk.wikipedia
 statements  20261224
 rulebook    f5ccb50ebb5e
+project     Музика, by the topic's name
 articles    39,130 certain, 7,827 undecided (0 of them contradictory), 0 left out by outside
 categories  6,548 over followed links, 10,522 over all that are not stopped
 links       14,273 followed, 554 stopped, 5,570 undecided, of those from these categories
@@ -164,15 +165,19 @@ categories from the topic to the article), `entries` (what decided each link of 
 `importance` and `ratings`:
 
 ```text
-1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow	III		Музика: III, середня
+1273218	Анна Моффо	Q235105	certain	Музика > Музика за країною > Опера за країною > Оперні співаки за країною > Італійські оперні співаки	head-follow | split-follow | split-follow | head-follow	III	середня	Музика: III, середня
 ```
 
 `ratings` has what every project of the wiki says of the article, its quality and then its
 importance: `Київ: II, низька | Фізика: III, ?`, where `?` is a grade that the project says is
 unknown. Of these, `quality` is that of the topic's own project, and when it has none the best that
 any project gives. `importance` is that of the topic's own project alone, since what matters to
-another says nothing of this topic. So it is empty, and `list` says so, until the topic's file
-names the [project](#a-rulebook). An article that nobody has rated has three empty cells; when all are empty
+another says nothing of this topic. The topic's own
+project is the one that its file [names](#a-rulebook), else the one with exactly the name of the
+topic's category; the summary's line `project` says which it is and why. When there is neither,
+`importance` is empty and `list` says so. It then also tells the project that has rated much of the
+topic and little else, if there is one, but does not use it: a wider project's importance is not
+the topic's. An article that nobody has rated has three empty cells; when all are empty
 because no ratings are kept, `list` says so.
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
@@ -263,11 +268,14 @@ outside	P31	Q5	people are not wanted in this list
 
 `with subclasses` is optional and takes the item's subclasses in too.
 
-One more line names the wiki's project for the topic, whose ratings the [list](#list) shows first:
+One more line names the wiki's project for the topic, whose ratings the [list](#list) shows first. It
+is needed only when the project has another name than the topic's category:
 
 ```text
-project	Фізика
+project	Залізниця
 ```
+
+`project	-` says that the topic has no project, not even one with its name.
 
 ### Writing a rule
 
