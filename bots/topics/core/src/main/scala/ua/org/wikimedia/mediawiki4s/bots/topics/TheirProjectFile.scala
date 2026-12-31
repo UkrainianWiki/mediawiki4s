@@ -65,15 +65,15 @@ private[topics] object TheirProjectFile:
   def read(file: Path): Option[TheirProject] =
     if !Files.isRegularFile(file) then None
     else
-      Using.resource(Files.newInputStream(file)) { stored =>
-        // The gzip stream reads its header when it is made, so a file that is no gzip fails here.
-        try
+      try
+        Using.resource(Files.newInputStream(file)) { stored =>
+          // The gzip stream reads its header when it is made: one that is no gzip fails here.
           Using.resource(BufferedReader(InputStreamReader(GZIPInputStream(stored), UTF_8))) { in =>
             val all = Iterator.continually(Option(in.readLine())).takeWhile(_.isDefined).flatten
             project(all.map(_.split(Tab, -1).toVector).toVector)
           }
-        catch case _: IOException => None
-      }
+        }
+      catch case _: IOException => None
 
   private def project(lines: Vector[Vector[String]]): Option[TheirProject] =
     (lines.headOption, lines.lastOption) match

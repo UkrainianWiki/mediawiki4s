@@ -5,8 +5,9 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
 
+import scala.util.control.NonFatal
+
 import sttp.client4.SttpClientException
-import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, RatingNames}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun}
@@ -253,8 +254,8 @@ private object Preparation:
       )
     catch
       case _: ModuleUnavailable => Left("that wiki has no ratings of its projects")
-      case error: (WikiError | IOException | SttpClientException) =>
-        Left(SafeError.describe(error))
+      // Whatever it is, such as the JDK's refusal of a host: only the comparison needs the project.
+      case NonFatal(error) => Left(SafeError.describe(error))
 
 /** The graph and the statements that a command works on.
   *

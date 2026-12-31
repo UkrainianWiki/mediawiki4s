@@ -83,9 +83,14 @@ object Comparison:
       theirs: TheirProject
   ): Comparison =
     val wanted = theirs.articles.flatMap(_.item).toSet
+    def standing(node: ArticleNode): Beside = place(list.placed(node).part)
+    // Two articles may have one item, one of them by mistake: the one that stands best is taken.
     val here = graph.allArticles
       .flatMap(node => graph.articleItem(node).filter(wanted).map(_ -> node))
-      .toMap
+      .toVector
+      .groupMapReduce((item, _) => item)((_, node) => node) { (first, second) =>
+        if standing(second).ordinal < standing(first).ordinal then second else first
+      }
     def ours(node: ArticleNode): Ours =
       val id = graph.articleId(node)
       val grades = Grades.of(ratings.fold(Vector.empty)(_.of(id)), list.project.used)
@@ -96,7 +101,7 @@ object Comparison:
         item <- article.item
       yield
         val node = here.get(item)
-        val part = node.fold(Beside.Missing)(found => place(list.placed(found).part))
+        val part = node.fold(Beside.Missing)(standing)
         Row(part, item, article, node.map(ours))
     Comparison(
       rows.sortBy(row => TheirWords.order(row.theirs)),
@@ -111,7 +116,8 @@ object Comparison:
     case None                     => Beside.Elsewhere
 
 /** The words of the English Wikipedia's projects, which many wikis with the same extension use too.
-  * They only order the rows: a word that is not among them is written as it is.
+  * They order the rows, and tell whether a project gives an importance at all. A word that is not
+  * among them is written as it is.
   */
 private[topics] object TheirWords:
 

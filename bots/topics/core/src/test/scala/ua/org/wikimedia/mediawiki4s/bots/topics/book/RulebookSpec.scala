@@ -599,11 +599,11 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     val second = "a second project of another wiki"
     errors(Full + ("topics/kozatstvo.tsv" -> lines)) shouldBe Vector(
       s"topics/kozatstvo.tsv:9: $second",
-      "topics/kozatstvo.tsv:10: english is not a wiki's name, such as en.wikipedia",
+      "topics/kozatstvo.tsv:10: english is not a wiki's name, such as en.wikipedia; the line of the wiki's own project is: project, its name or -",
       s"topics/kozatstvo.tsv:10: $second",
       s"topics/kozatstvo.tsv:11: $own is the wiki of the rulebook: leave it out",
       s"topics/kozatstvo.tsv:11: $second",
-      "topics/kozatstvo.tsv:12: a line is: project, another wiki, its project's name there",
+      "topics/kozatstvo.tsv:12: a line is: project, another wiki, its project's name there; the line of the wiki's own project is: project, its name or -",
       s"topics/kozatstvo.tsv:12: $second"
     )
   }

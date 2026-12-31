@@ -391,6 +391,8 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     why(
       throw SttpClientException.ConnectException(request, ConnectException("a detail"))
     ) shouldBe "ConnectException"
+    // What the JDK throws for a host such as `en-.wikipedia.org`.
+    why(throw IllegalArgumentException("a detail")) shouldBe "IllegalArgumentException"
   }
 
   private val Names = Ukrainian.Names

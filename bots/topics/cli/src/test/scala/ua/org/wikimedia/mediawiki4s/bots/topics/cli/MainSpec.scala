@@ -774,6 +774,10 @@ class MainSpec extends AnyFlatSpec with Matchers:
       fx.told.toVector shouldBe Vector(
         s"no project Physics of yy.wikipedia is kept; run: topics prepare --wiki $Wiki"
       )
+      val ofRun =
+        Vector("--run", "20261201", "--topic", "Physics", "--out", fx.path("f"), "--beside")
+      fx.offline("list", (ofRun :+ fx.path("b"))*) shouldBe ExitStatus.Usage
+      fx.told.last should endWith(s"run: topics prepare --wiki $Wiki --run 20261201")
       val file = fx.kept.projectFile(Theirs, Today)
       Files.writeString(file, "damaged")
       listBeside(fx) shouldBe ExitStatus.Usage

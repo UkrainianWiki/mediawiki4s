@@ -230,7 +230,11 @@ What to know when reading it:
 - A good article there is a source to translate or to compare with. It says nothing of ours.
 - An article here without an item, or with a wrong one, has its subject counted as `missing`. An
   article there without an item is only counted, in no row.
+- "Here" is this wiki on the day of the run, while the project is as `prepare` read it. An article
+  written since the run is still `missing`: look before you write one.
 - Many projects give no importance. The summary then says so.
+- The order knows the words of the English Wikipedia (`Top`, `High`, `FA`, `GA`…). For a wiki that uses
+  others, the rows are in the order of the titles there.
 - Only wikis with the extension PageAssessments have such projects. The project's name is written as
   that wiki writes it, capitals too.
 

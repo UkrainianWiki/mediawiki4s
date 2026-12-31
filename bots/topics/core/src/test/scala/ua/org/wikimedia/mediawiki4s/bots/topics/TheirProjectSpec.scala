@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
@@ -71,6 +72,21 @@ class TheirProjectSpec extends AnyFlatSpec with Matchers:
       withClue(broken)(TheirProject.load(file) shouldBe None)
     Files.write(file, Array[Byte](1, 2, 3))
     TheirProject.load(file) shouldBe None
+  }
+
+  it should "not be read from a file that ends too soon or may not be opened" in temporary {
+    folder =>
+      val file = folder.resolve("p.tsv.gz")
+      TheirProject.save(project, file)
+      val bytes = Files.readAllBytes(file)
+      Vector(1, 10, bytes.length / 2).foreach { less =>
+        Files.write(file, bytes.dropRight(less))
+        withClue(less)(TheirProject.load(file) shouldBe None)
+      }
+      Files.write(file, bytes)
+      TheirProject.load(file) shouldBe Some(project)
+      Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"))
+      TheirProject.load(file) shouldBe None
   }
 
   "The files of projects" should "have a name of their own for each project" in temporary {

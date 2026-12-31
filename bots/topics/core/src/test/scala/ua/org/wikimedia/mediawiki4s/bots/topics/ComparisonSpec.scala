@@ -46,6 +46,10 @@ class ComparisonSpec extends AnyFlatSpec with Matchers:
       builder.item(id, ItemId(1L + at))
       builder.member(id, CategoryName(in))
     }
+    // An article elsewhere that has the item of `Атом` by mistake.
+    builder.article(PageId(201), PageTitle("Двійник"))
+    builder.item(PageId(201), ItemId(1))
+    builder.member(PageId(201), CategoryName("Lone"))
     builder.result()
 
   /** The game `Гра` (Q4) is a sport of the kind left out, the dispute `Спір` (Q5) of both kinds. */
@@ -108,6 +112,11 @@ class ComparisonSpec extends AnyFlatSpec with Matchers:
       Beside.Elsewhere -> 2,
       Beside.Missing -> 1
     )
+  }
+
+  it should "take the article that stands best when two here have one item" in {
+    compared(article("Atom", 1)).rows.map(row => row.part -> row.ours.map(_.title.value)) shouldBe
+      Vector(Beside.Certain -> Some("Атом"))
   }
 
   it should "count an article without an item and show it nowhere" in {

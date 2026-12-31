@@ -19,6 +19,8 @@ private[book] object TopicLines:
   private val ProjectWord = "project"
   private val NoProjectWord = "-"
 
+  private val OwnLine = "the line of the wiki's own project is: project, its name or -"
+
   /** The cells of a `project` line of the wiki's own project. */
   private val OwnCells = 2
   private val TopicUsage = "topic, category"
@@ -133,8 +135,8 @@ private[book] object TopicLines:
         Left(line.error(s"$other is the wiki of the rulebook: leave it out"))
       case Vector(_, other, name) if name.nonEmpty =>
         if StatementSource.isWiki(other) then Right(ProjectName(other, name))
-        else Left(line.error(s"$other is not a wiki's name, such as en.wikipedia"))
-      case _ => Left(line.wrongCells("project, another wiki, its project's name there"))
+        else Left(line.error(s"$other is not a wiki's name, such as en.wikipedia; $OwnLine"))
+      case _ => Left(line.wrongCells(s"project, another wiki, its project's name there; $OwnLine"))
 
   private def except(
       wiki: WikiFile,

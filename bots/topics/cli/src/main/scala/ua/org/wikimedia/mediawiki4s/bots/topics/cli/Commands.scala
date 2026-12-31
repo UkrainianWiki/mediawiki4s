@@ -177,6 +177,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
   /** The rulebook, and the graph and the statements it is asked about. */
   private final class Work(common: Common, val book: Rulebook, file: Option[Path]):
 
+    /** The run that `prepare` is to be asked for; none beside a folder, whose run the site may not
+      * have.
+      */
+    private def runToPrepare: Option[LocalDate] = common.run.filter(_ => common.folder.isEmpty)
+
     val prepared: Prepared =
       common.folder.foreach(folder => wiring.tell(s"reading the run in ${folder.toString}"))
       try
@@ -185,9 +190,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
         }
       catch
         case error: (PrepareError.NoGraph | PrepareError.NoStatements | PrepareError.Unreadable) =>
-          // Statements alone are asked for beside a folder, whose run the site may not have.
-          val run = common.run.filter(_ => common.folder.isEmpty)
-          throw UsageError(s"${error.getMessage}; run: ${command(common, run)}")
+          throw UsageError(s"${error.getMessage}; run: ${command(common, runToPrepare)}")
 
     val graph: CategoryGraph = prepared.graph
     val statements: Statements = prepared.statements
@@ -208,7 +211,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
     /** The project of another wiki that the file of `topic` names, as it was kept last. */
     def theirs(topic: CategoryNode): TheirProject =
-      def prepared(what: String) = UsageError(s"$what; run: ${command(common, None)}")
+      def prepared(what: String) = UsageError(s"$what; run: ${command(common, runToPrepare)}")
       val name = file(topic).flatMap(_.beside).getOrElse {
         throw UsageError(
           s"no project of another wiki to compare ${this.name(topic)} with: its file in topics/ " +

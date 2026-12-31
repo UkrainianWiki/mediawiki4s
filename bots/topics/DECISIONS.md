@@ -11,6 +11,6 @@ A new decision or gap goes here.
 
 ## Known gaps
 
-- `missing` of `list --beside` rests on the items: an article here without its item, or with a wrong one, is counted as missing.
+- `missing` of `list --beside` rests on the items: an article here without its item, or with a wrong one, is counted as missing, and so is one written after the run.
 
 Those of the tool are in its [README](README.md#known-gaps).
