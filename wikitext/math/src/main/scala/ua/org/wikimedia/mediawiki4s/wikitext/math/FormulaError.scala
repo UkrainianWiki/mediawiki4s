@@ -15,6 +15,7 @@ enum FormulaError:
     */
   case OverLimit(limit: String)
 
-  /** The formula has chemistry (`\ce`, `\pu`), which MediaWiki shows and this module does not yet.
+  /** The formula has chemistry (`\ce`, `\pu`) that MediaWiki has no answer for: its program ends in
+    * an error, as for `\ce{A_ж}`, and does not show the page.
     */
   case Chemistry

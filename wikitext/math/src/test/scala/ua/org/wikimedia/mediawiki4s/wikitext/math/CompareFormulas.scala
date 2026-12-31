@@ -7,7 +7,7 @@ import scala.util.Using
 
 /** `CompareFormulas {answers} {differences}`: compares ours with MediaWiki's answers, each a line
   * of `scripts/wikitext-truth.sh formulas`, and writes those that differ, a line of JSON for each.
-  * A formula that has to wait for chemistry is counted apart.
+  * Formulas with chemistry are also counted apart.
   */
 object CompareFormulas:
 
@@ -21,19 +21,16 @@ object CompareFormulas:
         .iterator()
         .asScala
         .map(line => SavedFormula.of(ujson.read(line)))
-        .foldLeft((all = 0, same = 0, chemistry = 0)): (counts, formula) =>
-          val ours =
-            if formula.isOfChemistryTag then
-              SavedFormula.notice(FormulaError.Chemistry, formula.tex, formula.options.layout)
-            else formula.ours
+        .foldLeft((all = 0, same = 0, chemistry = 0, sameChemistry = 0)): (counts, formula) =>
+          val ours = formula.ours
           val isSame = ours == formula.html
-          val waits = !isSame && ours.contains("Failed to parse (chemistry)")
+          val isChemistry = OfChemistry.findFirstIn(formula.whole).nonEmpty
           if !isSame then
             out.write(
               ujson.write(
                 ujson.Obj(
                   "id" -> formula.id,
-                  "chemistry" -> waits,
+                  "chemistry" -> isChemistry,
                   "tex" -> formula.tex,
                   "difference" -> SavedFormula.difference(ours, formula.html)
                 )
@@ -41,10 +38,16 @@ object CompareFormulas:
             )
           (
             all = counts.all + 1,
-            same = counts.same + (if isSame then 1 else 0),
-            chemistry = counts.chemistry + (if waits then 1 else 0)
+            same = counts.same + one(isSame),
+            chemistry = counts.chemistry + one(isChemistry),
+            sameChemistry = counts.sameChemistry + one(isChemistry && isSame)
           )
     println(
-      s"${differ.all} compared, ${differ.same} the same, ${differ.chemistry} wait for chemistry, " +
+      s"${differ.all} compared, ${differ.same} the same; ${differ.chemistry} with chemistry, " +
+        s"${differ.sameChemistry} of them the same; " +
         s"${(System.nanoTime() - start) / 1_000_000} ms"
     ) // scalafix:ok DisableSyntax.println
+
+  private def one(is: Boolean): Int = if is then 1 else 0
+
+  private val OfChemistry = "\\\\(?:ce|pu)(?![a-zA-Z])".r

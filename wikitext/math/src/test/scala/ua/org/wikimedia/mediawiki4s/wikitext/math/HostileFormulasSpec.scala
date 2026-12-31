@@ -76,7 +76,13 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
       "\\color{red}{" -> "}",
       "\\bf " -> "",
       "\\sqrt " -> "",
-      "\\hat " -> ""
+      "\\hat " -> "",
+      "\\ce{" -> "}",
+      "\\ce{\\frac{" -> "}{b}}",
+      "\\ce{A ->[" -> "] B}",
+      "\\ce{$\\ce{" -> "}$}",
+      "\\mathrm{\\ce{A_{" -> "}}}",
+      "\\ce{\\sqrt{" -> "}}"
     )
     val limit = FormulaLimits.Default.depth
     val options = Formula.Options(isChemistry = true)
@@ -150,6 +156,44 @@ class HostileFormulasSpec extends AnyFlatSpec with Matchers:
           case Left(error) => error shouldBe FormulaError.OverLimit("output")
           case Right(html) => html.length should be <= FormulaLimits.Default.output
     within(large.head) shouldBe Left(FormulaError.OverLimit("output"))
+
+  "Chemistry" should "end within ten seconds, whatever is repeated in it" in:
+    val parts =
+      Vector("H2O", "(", "a-", "1 ", "/", " /", "//", "->[", "^", "_a", "A^2_3", "$x$", "ж") ++
+        Vector(
+          " ",
+          "\t",
+          "\u00a0",
+          "\\bond{-}",
+          "\\frac{a}{b}",
+          "\\ce{a}",
+          "1(2)",
+          "{a}//{b}",
+          "\\ca "
+        )
+    for
+      command <- Vector("\\ce", "\\pu")
+      part <- parts
+    do
+      val inside = part.repeat((Longest - "\\ce{}".length) / part.length)
+      withClue(s"$command $part")(within(s"$command{$inside}"))
+
+  it should "end at the limit of the depth, which its own parts count towards" in:
+    Vector("\\ce{" -> "}", "\\ce{\\frac{" -> "}{b}}", "\\ce{A ->[" -> "] B}", "\\pu{{" -> "}/b}")
+      .foreach: (opening, closing) =>
+        withClue(opening):
+          within(opening.repeat(80) + "a" + closing.repeat(80)) shouldBe
+            Left(FormulaError.OverLimit("depth"))
+
+  it should "end at the limit of the length when its TeX is too long" in:
+    // Each fraction stands four times in the TeX of the one around it.
+    within("\\pu{" + "a//".repeat(12) + "b}") shouldBe Left(FormulaError.OverLimit("length"))
+
+  "The formulas of a page" should "have a limit of steps together" in:
+    val page = StepsOfPage(100)
+    val written = Vector.fill(20)(Formula.mathMl("x+y", Formula.Options(), page))
+    written.head.isRight shouldBe true
+    written.last shouldBe Left(FormulaError.OverLimit("steps"))
 
   "The size of what is written" should "be counted while it is written" in:
     val limits = FormulaLimits.Default.copy(output = 1000)

@@ -3,13 +3,13 @@
 {"id":"tag-categorytree-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;categorytree&gt;Немає&lt;/categorytree&gt;</span>\n</p>"},"problems":["NoTag:categorytree"]}
 {"id":"tag-categorytree-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;categorytree/&gt;</span>\n</p>"},"problems":["NoTag:categorytree"]}
 {"id":"tag-categorytree-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;categorytree mode=\"pages\" hideroot=\"on\"&gt;Немає&lt;/categorytree&gt;</span>\n</p>"},"problems":["NoTag:categorytree"]}
-{"id":"tag-ce-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;ce&gt;H2O&lt;/ce&gt;</span>\n</p>"},"problems":["NoTag:ce"]}
-{"id":"tag-ce-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;ce&gt;&lt;/ce&gt;</span>\n</p>"},"problems":["NoTag:ce"]}
-{"id":"tag-ce-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;ce&gt;SO4^2- + Ba^2+ -&gt; BaSO4 v&lt;/ce&gt;</span>\n</p>"},"problems":["NoTag:ce"]}
+{"id":"tag-ce-1","same":true,"problems":[]}
+{"id":"tag-ce-2","same":true,"problems":[]}
+{"id":"tag-ce-3","same":true,"problems":[]}
 {"id":"tag-charinsert-1","problems":["NoTag:charinsert"]}
-{"id":"tag-chem-1","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;chem&gt;H2O&lt;/chem&gt;</span>\n</p>"},"problems":["NoTag:chem"]}
-{"id":"tag-chem-2","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;chem/&gt;</span>\n</p>"},"problems":["NoTag:chem"]}
-{"id":"tag-chem-3","same":false,"given":{"html":"<p><span class=\"mw4s-unsupported\">&lt;chem&gt;^{227}_{90}Th+&lt;/chem&gt;</span>\n</p>"},"problems":["NoTag:chem"]}
+{"id":"tag-chem-1","same":true,"problems":[]}
+{"id":"tag-chem-2","same":true,"problems":[]}
+{"id":"tag-chem-3","same":true,"problems":[]}
 {"id":"tag-dynamicpagelist-1","problems":["NoTag:dynamicpagelist"]}
 {"id":"tag-graph-1","problems":["NoTag:graph"]}
 {"id":"tag-hiero-1","problems":["NoTag:hiero"]}
