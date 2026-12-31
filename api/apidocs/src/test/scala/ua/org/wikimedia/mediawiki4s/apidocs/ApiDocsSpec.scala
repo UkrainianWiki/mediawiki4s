@@ -58,7 +58,7 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     val limit = m.parameter("cmlimit").get
     limit.kind shouldBe ParamKind.Limit
     limit.name shouldBe "limit"
-    limit.setter shouldBe "limit"
+    limit.setter shouldBe Some("limit")
     limit.role shouldBe ParamRole.Setter
     limit.argumentPosition shouldBe None
     limit.default shouldBe Some("10")
@@ -313,6 +313,137 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
   it should "refuse a set name that is a path" in {
     val error = the[IllegalArgumentException] thrownBy ApiDocs(Vector("../apidocs/core")).modules
     error.getMessage should include("../apidocs/core")
+  }
+
+  /** The bare resource, with `cmtype` and `cmweight` of `query+categorymembers` the members of an
+    * own sum `kind` and of a recorded group, changed by `change` before it is read.
+    */
+  private def withGroups(change: ujson.Obj => Unit): ujson.Value =
+    val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
+    val json = ujson.read(text)
+    val module = json("modules").arr.collectFirst {
+      case found: ujson.Obj if found("path").str == CategoryMembers => found
+    }.get
+    module("groups") = ujson.Arr(
+      ujson.Obj(
+        "check" -> "max",
+        "members" -> ujson.Arr("cmtype", "cmweight"),
+        "recorded" -> true,
+        "sum" -> 0,
+        "trigger" -> ujson.Null
+      ),
+      ujson.Obj(
+        "check" -> "conflict",
+        "members" -> ujson.Arr("cmweight"),
+        "recorded" -> false,
+        "sum" -> ujson.Null,
+        "trigger" -> "cmtitle"
+      )
+    )
+    module("sums") = ujson.Arr(
+      ujson.Obj(
+        "argumentPosition" -> ujson.Null,
+        "cases" -> ujson.Arr(
+          ujson.Obj(
+            "name" -> "Typed",
+            "sends" -> ujson.Arr(
+              ujson.Obj("value" -> "page", "wire" -> "cmtype"),
+              ujson.Obj(
+                "encoding" -> "yyyyMMddHHmmss",
+                "field" -> "weight",
+                "kind" -> "Instant",
+                "optional" -> true,
+                "wire" -> "cmweight"
+              )
+            )
+          ),
+          ujson.Obj(
+            "name" -> "Heavy",
+            "sends" -> ujson.Arr(ujson.Obj("flag" -> true, "wire" -> "cmweight"))
+          ),
+          ujson.Obj(
+            "name" -> "Page",
+            "sends" -> ujson.Arr(
+              ujson.Obj("members" -> ujson.Arr("cmtype", "cmweight"), "type" -> "PageRef")
+            )
+          )
+        ),
+        "setter" -> "kind",
+        "type" -> "CategorymembersParams.Kind"
+      )
+    )
+    module("parameters").arr.filter(p => Set("cmtype", "cmweight")(p("wireName").str)).foreach {
+      p =>
+        p("role") = "member"
+        p("setter") = ujson.Null
+        p("groups") = if p("wireName").str == "cmtype" then ujson.Arr(0) else ujson.Arr(0, 1)
+    }
+    change(module)
+    json
+
+  private def categoryMembers(json: ujson.Value): ModuleDoc =
+    DocsReader.resource(Bare, json).find(_.path == CategoryMembers).get
+
+  "A module's groups" should "be read back with their sums" in {
+    val m = categoryMembers(withGroups(_ => ()))
+    m.groups shouldBe Vector(
+      GroupDoc(GroupCheck.Max, Vector("cmtype", "cmweight"), None, recorded = true, Some(0)),
+      GroupDoc(GroupCheck.Conflict, Vector("cmweight"), Some("cmtitle"), recorded = false, None)
+    )
+    m.sums shouldBe Vector(
+      SumDoc(
+        "kind",
+        None,
+        "CategorymembersParams.Kind",
+        Vector(
+          CaseDoc(
+            "Typed",
+            Vector(
+              SendDoc.Fixed("cmtype", "page"),
+              SendDoc.Field("cmweight", "weight", true, Some("Instant"), Some("yyyyMMddHHmmss"))
+            )
+          ),
+          CaseDoc("Heavy", Vector(SendDoc.Flag("cmweight"))),
+          CaseDoc("Page", Vector(SendDoc.Nested("PageRef", Vector("cmtype", "cmweight"))))
+        )
+      )
+    )
+    val weight = m.parameter("cmweight").get
+    weight.role shouldBe ParamRole.Member
+    weight.setter shouldBe None
+    weight.groups shouldBe Vector(0, 1)
+    m.parameter("cmtitle").get.setter shouldBe Some("title")
+    m.parameter("cmtitle").get.groups shouldBe Vector.empty
+  }
+
+  they should "be none when the keys are absent" in {
+    val m = categoryMembers(withGroups { module =>
+      module.value.remove("groups")
+      module.value.remove("sums")
+      module("parameters").arr.foreach(_.obj.remove("groups"))
+    })
+    m.groups shouldBe Vector.empty
+    m.sums shouldBe Vector.empty
+    m.parameters.map(_.groups).distinct shouldBe Vector(Vector.empty)
+  }
+
+  they should "fail on an unknown check, role or send, naming the module and the name" in {
+    def failure(change: ujson.Obj => Unit) =
+      (the[IllegalArgumentException] thrownBy DocsReader.resource(
+        Bare,
+        withGroups(change)
+      )).getMessage
+    val check = failure(m => m("groups")(0)("check") = "most")
+    check should include("most")
+    check should include(CategoryMembers)
+    val role = failure(m => m("parameters")(1)("role") = "part")
+    role should include("part")
+    role should include(CategoryMembers)
+    val send = failure(m => m("sums")(0)("cases")(1)("sends")(0) = ujson.Obj("wire" -> "cmweight"))
+    send should include("a send of unknown form")
+    send should include(CategoryMembers)
+    val sum = failure(m => m("groups")(0)("sum") = 3)
+    sum should include("no sum 3")
   }
 
   "Owner" should "hash by the module's set and path, its prefix and selector, not its whole docs" in {

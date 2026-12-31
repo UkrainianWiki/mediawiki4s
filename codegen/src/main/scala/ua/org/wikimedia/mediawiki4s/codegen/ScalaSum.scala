@@ -78,6 +78,15 @@ object Sums:
   /** The forms of a title a `PageRef` or a compare side takes. */
   private val TitleForms = Set(TitleForm.Page, TitleForm.FileTitle, TitleForm.CategoryTitle)
 
+  /** The groups the table's `php` lines give `model`, the probe could not find, in the table's
+    * order; their members are sorted, as a recorded group's are.
+    */
+  def php(model: ApiModule, table: SumParams): Vector[RecordedGroup] =
+    table.lines.collect {
+      case l: SumLine.Php if l.module == model.path =>
+        RecordedGroup(l.check, l.members.sorted, l.trigger)
+    }
+
   /** The sums of `model`, in the table's order of their group lines. */
   def resolve(model: ApiModule, table: SumParams): Vector[ScalaSum] =
     val lines = table.lines.filter(_.module == model.path)

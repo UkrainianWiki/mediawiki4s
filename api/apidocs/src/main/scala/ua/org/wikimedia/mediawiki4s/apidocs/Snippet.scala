@@ -428,24 +428,28 @@ object Snippet:
     for
       wire <- Wire.of(value)
       if found.variables.size == doc.templateVars.size
-      made <- setterOf(cls, doc, wire, named)
+      main <- doc.setter
+      made <- setterOf(cls, doc, main, wire, named)
     yield made
 
-  /** The setter call of a value in wire form, through `named(setter, arguments)`. */
+  /** The setter call of a value in wire form, through `named(setter, arguments)`; `main` is the
+    * parameter's main setter. A member of a sum has none: its value stays a pair.
+    */
   private def setterOf(
       cls: String,
       doc: ParamDoc,
+      main: String,
       wire: String,
       named: (String, Vector[Value]) => Call
   ): Option[Call] = doc.kind match
-    case ParamKind.Bool => Option.when(wire.isEmpty)(named(doc.setter, Vector.empty))
+    case ParamKind.Bool                     => Option.when(wire.isEmpty)(named(main, Vector.empty))
     case ParamKind.Limit if wire == Max     => doc.maxSetter.map(named(_, Vector.empty))
     case ParamKind.Limit | ParamKind.Upload =>
-      one(cls, doc, wire).map(v => named(doc.setter, Vector(v)))
+      one(cls, doc, wire).map(v => named(main, Vector(v)))
     case _ if doc.allSpecifier.contains(wire) && doc.allSetter.isDefined =>
       doc.allSetter.map(named(_, Vector.empty))
-    case _ if doc.multi => manyOf(cls, doc, wire).map(named(doc.setter, _))
-    case _              => one(cls, doc, wire).map(v => named(doc.setter, Vector(v)))
+    case _ if doc.multi => manyOf(cls, doc, wire).map(named(main, _))
+    case _              => one(cls, doc, wire).map(v => named(main, Vector(v)))
 
   /** The values of a multi-valued parameter, each of its kind; `None` when one is not, or when the
     * values would not be sent as this wire value (a value that holds U+001F, which the setter's

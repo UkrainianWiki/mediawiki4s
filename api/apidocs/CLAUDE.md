@@ -9,7 +9,8 @@ It uses core's `ParamsSupport.instant`, which is `private[mediawiki4s]`, as the 
 `ApiDocs` reads each set's `docs.json` (`src/main/resources/…/apidocs/{set}/docs.json`) on first use into `ModuleDoc`s.
 
 - Only `sbt generateModules` writes the resource. This module reads it with ujson and never depends on `codegen`, so the layout is a contract of the two (`DocsReader` and codegen's `DocsResource`).
-- An unknown name of a role, an id type, a user type or a title form fails the read. An absent `userTypes` is read as none. An unknown type name of a parameter is `ParamKind.Unknown`.
+- An unknown name of a role, an id type, a user type, a title form or a group's check, a send of unknown form and a group that names no sum fail the read. An absent `userTypes`, `groups` or `sums` is read as none. An unknown type name of a parameter is `ParamKind.Unknown`.
+- A module's `groups` are those MediaWiki checks (`recorded`), then those whose members a sum's case sends together; a member of a sum (`ParamRole.Member`) has no `setter`.
 - Which module takes a parameter of a request is decided in one place, `Layout`. `Snippet`, `Query`, `Explain` and `mwx` all go by it.
 
 ## Snippets

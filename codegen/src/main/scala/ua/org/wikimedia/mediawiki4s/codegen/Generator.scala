@@ -129,7 +129,7 @@ object Generator:
         r.output.warnings.map(w => if w.startsWith(path) then w else s"$path: $w")
       }
       val docs =
-        config.docsOutput.map(_ => DocsResource.render(set, models, rendered.map(_.output)))
+        config.docsOutput.map(_ => DocsResource.render(set, models, rendered.map(_.output), sums))
       Generated(main, test, warnings, docs)
 
   /** The qualified class (`{package}.{Class}`) of each generated module of a set, by path: what a
