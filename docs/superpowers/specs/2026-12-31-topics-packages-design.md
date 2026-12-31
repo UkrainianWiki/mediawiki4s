@@ -51,12 +51,12 @@ A spec goes with its class. The fixtures that specs share (`MadeLinks`, `MadeRun
 
 ## What stays the same, and why
 
-- **Visibility.** `private[topics]` includes the packages under it. A top-level `private` that another package needs would
-  become `private[topics]`; none is made public.
+- **Visibility.** `private[topics]` includes the packages under it. The companions `DumpStatements` and `Preparation`,
+  which were `private` and are needed by another package, become `private[topics]`; nothing is made public.
 - **Links in scaladoc** keep their short names, though some no longer resolve across packages: no documentation is generated
   for the bots, and an import for a comment alone is refused as unused.
 
 ## Pull request
 
 One, after `wikidata-links-topics` is merged, since that branch changes many of the same files. It changes only places,
-`package` and `import` lines and the package map in `bots/topics/CLAUDE.md`; a script compares the rest of every file.
+`package` and `import` lines, the two visibilities above and the package map in `bots/topics/CLAUDE.md`; a script compares the rest of every file.

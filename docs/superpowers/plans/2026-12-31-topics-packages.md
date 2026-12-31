@@ -15,7 +15,7 @@
 - Start only when `wikidata-links-topics` is merged into `main`.
 - The table of the spec says where each main file goes, this plan where each spec goes. Move nothing else; `book`, `rule` and `cli` stay.
 - Only these change in a Scala file: its place, `package` and `import` lines, and a top-level `private` widened to `private[topics]` where the compiler asks for it. No body, no name, no comment.
-- One `package` clause a file, with the full name, as now. Main code imports names, never a package by `*`; a spec may use `*`.
+- One `package` clause a file, with the full name, as now. Main code imports names, and OrganizeImports folds a long list of them into `*`; a spec may use `*`.
 - `-Werror` with `-Wunused:all` stays; no warning is silenced.
 - `P` below is `ua/org/wikimedia/mediawiki4s/bots/topics`.
 - Scripts and logs live in `${XDG_CACHE_HOME:-~/.cache}/mediawiki4s/perf/2026-12-31-topics-packages/`, with a README, and are not committed.
