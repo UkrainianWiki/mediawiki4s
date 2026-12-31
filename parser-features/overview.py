@@ -760,9 +760,9 @@ def is_run(cell):
 
 def share_by_halves(cell):
     """The share of a cell if all that is right in part counted a half, as it did until
-    2026-12-31."""
+    2026-12-31, and what is said to be right counted whole."""
     if "count" in cell:
-        return HALF
+        return OF_SAID[SAID.search(cell["state"])[0]]
     if cell.get("from") == RUN:
         return share_of({**cell, "counts": []})
     return share_of(cell)

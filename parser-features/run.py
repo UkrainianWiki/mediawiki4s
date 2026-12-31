@@ -772,6 +772,8 @@ def run_words(folder, about):
     import words
     version, judge, sets, want = about["version"], official.judge_states(), case_sets(), \
         words.wanted(about)
+    shown = words.pages([case for some in sets.values() for case in some.cases],
+                        lines(words.ANSWERED))
     tests = [{**case, "as": want} for case in official.asked_of_all(judge)[words.SUITE]]
     wikis, lines_, given = official.wikis(), {}, []
     with open(cache() / "logs" / f"{folder.name}-{version}-words.log", "wb") as log:
@@ -783,14 +785,14 @@ def run_words(folder, about):
         states = {case["id"]: official.State(official.digest(case), words.test_state(
             case, answers[case["id"]]), "") for case in tests}
         for some in sets.values():
-            cases = words.asked(about, some.cases)
+            cases = words.asked(about, some.cases, shown)
             if not cases:
                 continue
             found = answers_of(start, {"site": some.site, "entities": some.entities}, cases,
                                LIMITS, version)
             answers.update(found)
             for case in cases:
-                lines_[case["id"]] = words.state_of(case, found[case["id"]], some.site)
+                lines_[case["id"]] = words.state_of(case, found[case["id"]])
             given += cases
     with open(cache() / "answers" / f"words-{folder.name}-{version}.jsonl", "w",
               encoding="utf-8") as file:

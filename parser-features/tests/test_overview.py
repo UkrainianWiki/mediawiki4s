@@ -421,6 +421,15 @@ class Halves(unittest.TestCase):
         self.assertIn("- **Another word**: Less (Lua, few in the place of some).", text)
         self.assertNotIn("Same", text)
 
+    def test_what_is_said_to_be_right_counted_whole_before(self):
+        rows = [row("c")._replace(suite="parserfunctions/a/1")]
+        some = [{**parser(name, says=[{"row": "c", "answer": answer, "url": URL}]),
+                 "words": {"tests": {"parserfunctions/a/1": official.Share(5, 9, 0, [])}}}
+                for name, answer in (("Whole", "yes"), ("Part", "partly"))]
+        text = "\n".join(overview.halves(overview.made(rows, some, set()), some, kinds_in(some)))
+        self.assertIn("- **Gained**: Part (Lua 50 to 56 %).", text)
+        self.assertIn("- **Lost**: Whole (Lua 100 to 56 %).", text)
+
 
 class Said(unittest.TestCase):
     """What may be told of a documentation."""

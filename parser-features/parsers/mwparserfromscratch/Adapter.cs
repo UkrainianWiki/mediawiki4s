@@ -26,7 +26,7 @@ Lines.Serve(first =>
         MagicTemplateNames = query["magicwords"]!.AsArray()
             .Where(one => functions.Contains((string)one!["name"]!))
             .SelectMany(one => Texts(one!["aliases"]).Select(alias => new MagicTemplateNameInfo(
-                alias.TrimEnd(':'), one["case-sensitive"] != null))).ToArray(),
+                alias.TrimEnd(':'), (bool?)one["case-sensitive"] ?? false))).ToArray(),
     };
 }, (asked, said) =>
 {
@@ -124,16 +124,19 @@ class Reader(WikitextParser parser)
         name.ToLowerInvariant() is "includeonly" or "noinclude" or "onlyinclude";
 
     /// <summary>What stands behind the colon of a function is its first argument for the parser,
-    /// and a part of the name for MediaWiki.</summary>
+    /// and a part of the name for MediaWiki, which counts those behind it from 1.</summary>
     static JsonObject Call(Template call)
     {
         var inName = call.IsMagicWord && call.Arguments.Count > 0;
         var args = new JsonArray();
-        foreach (var (name, one) in call.Arguments.EnumNameArgumentPairs().Skip(inName ? 1 : 0))
+        var place = 0;
+        foreach (var (number, one) in call.Arguments.EnumNameArgumentPairs().Skip(inName ? 1 : 0))
         {
+            place += one.Name == null ? 1 : 0;
+            var name = one.Name?.ToString() ?? (inName ? $"{place}" : number);
             args.Add(new JsonObject
             {
-                ["name"] = one.Name?.ToString() ?? name, ["value"] = one.Value.ToString(),
+                ["name"] = name, ["value"] = one.Value.ToString(),
                 ["place"] = one.Name == null,
             });
         }

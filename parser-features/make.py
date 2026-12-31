@@ -738,7 +738,8 @@ def documents():
         [(folders[one["name"]].name, one) for one in asked if not expands(one)], RESULTS,
         of_a_name, of_names, of_groups,
         lambda name: (head(OTHER_PARSERS / name, sets), official_head(OTHER_PARSERS / name)),
-        official.judge_states(), [row.suite for row in overview.rows() if row.suite])
+        official.judge_states(), [row.suite for row in overview.rows() if row.suite],
+        words.pages(asked_of_all, lines(words.ANSWERED)))
     expanded = expansion.rows(of_a_name, of_names, of_groups, parsers)
     summed = (of_a_name, lambda case: expansion.row_of(case, of_names, of_groups)[0], parsers,
               counts, projects, same_by_parsoid(rows))

@@ -26,16 +26,35 @@ const linksOf = one => one.links().filter(link => link.type() === 'internal')
 const inBlock = block => [
 	...block.bolds().map(() => element('bold', null)),
 	...block.templates().map(one => element('template', nameOf(one), inCall(one))),
-	...block.references().map(one => element('tag', 'ref', linksOf(one))),
+	...block.references().map(one => element('tag', 'ref', inReference(one.json()))),
 	...linksOf(block),
 ];
 
+/** What stands in a text that the parser gives as data alone: that of a reference or a picture. */
+const inData = ({bolds = [], links = []}) => [
+	...bolds.map(() => element('bold', null)),
+	...links.filter(({type}) => type === 'internal').map(({page}) => element('link', page)),
+];
+
+/** The texts in the fields of data. */
+const textsOf = value => value === null || typeof value !== 'object' ? []
+	: typeof value.text === 'string' ? [value] : Object.values(value).flatMap(textsOf);
+
+/** A reference is a text, or a template of a source with some text beside it. */
+const inReference = ({template, format, data}) => {
+	const {inline, ...fields} = data ?? {};
+	const inside = textsOf(fields).flatMap(inData);
+	return [...format === 'template' ? [element('template', template, inside)] : inside,
+		...textsOf(inline).flatMap(inData)];
+};
+
 const PARTS = {
-	paragraph: part => part.sentences().flatMap(inBlock),
+	paragraph: part => [...part.sentences().flatMap(inBlock),
+		...part.images().flatMap(one => inData(one.json()))],
 	list: part => part.items().flatMap(inBlock),
 	table: part => [element('table', null, part.cells().flatMap(inBlock))],
 	template: part => [element('template', nameOf(part), inCall(part))],
-	image: () => [],
+	image: part => inData(part.json()),
 };
 
 const tree = asked => read(asked).sections().flatMap(section => {
