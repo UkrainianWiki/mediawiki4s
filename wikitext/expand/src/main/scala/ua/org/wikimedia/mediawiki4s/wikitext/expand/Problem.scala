@@ -92,6 +92,12 @@ object Problem:
       */
     case TimelineNotDrawn
 
+    /** The page has links to pages of which the source does not know whether they are of
+      * disambiguation, for which a wiki with the extension Disambiguator gives links a class. Told
+      * once a page, at the first of them.
+      */
+    case DisambiguationNotKnown
+
     /** Whether there is a special page `name`, or what it shows. */
     case SpecialPage(name: String)
 

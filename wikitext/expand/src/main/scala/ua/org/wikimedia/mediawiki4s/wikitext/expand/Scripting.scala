@@ -196,6 +196,11 @@ private[mediawiki4s] final class ScriptPage private[expand] (run: Run):
     */
   def model(title: Title): String = run.pages.model(title)
 
+  /** Whether `title`, one that may be a page, is of disambiguation or leads to such a page. Who
+    * asks counts it by [[expensive]].
+    */
+  def isDisambiguation(title: Title): Boolean = run.pages.isDisambiguation(title)
+
   /** The page that the wikitext `text` is only a redirect to. */
   def redirect(text: String): Option[Title] = run.pages.redirect(text)
 

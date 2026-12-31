@@ -59,6 +59,9 @@ final case class Tag(
   *   the pages whose protection the page asked for, whether they are there or not
   * @param readsNumbers
   *   whether the page asked for what the wiki counts
+  * @param disambiguations
+  *   the pages of which a module asked whether they are of disambiguation, the page itself too:
+  *   MediaWiki counts the others among its templates
   * @param clockOffset
   *   how far the wiki's clocks were from UTC, when the page tells the time at which a page was
   *   saved: that is written by the clocks as they are set at the expansion, so it changes with
@@ -77,6 +80,7 @@ final case class Used(
     sized: Set[PageTitle],
     guarded: Set[PageTitle],
     readsNumbers: Boolean,
+    disambiguations: Set[PageTitle],
     clockOffset: Option[ZoneOffset]
 )
 

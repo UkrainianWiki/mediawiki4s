@@ -71,7 +71,7 @@ in `src/test/resources/api/differs.tsv`.
 - **Protections are asked for page by page, when a page needs them**, and kept for 5 minutes. They come with what the page is, so whether it is there is not asked again. Of a page that is not there the protection
   from being made is asked for by itself.
 - **What the wiki counts is asked for when a page first needs it**, and used again for an hour, for all pages: on a big wiki it is another with each edit, and a page is rarely made anew for that.
-- **Links to pages of disambiguation** have no class `mw-disambig`, which the extension Disambiguator adds.
+- **Which links lead to pages of disambiguation** comes with what the pages are, by `inprop=linkclasses`: the wiki has followed redirects then, and no request more is sent. A wiki that does not tell the classes (MediaWiki 1.35) leaves it unknown.
 
 ## The items of Wikidata (`LiveEntities`)
 
