@@ -174,7 +174,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
         state,
         rows.map { c =>
           Change(
-            c.changetype,
+            c.changetype.wire,
             c.ns.getOrElse(Namespace.Main),
             c.title.getOrElse(HiddenTitle),
             c.pageid,

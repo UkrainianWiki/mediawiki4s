@@ -29,8 +29,10 @@ final case class Common(
 /** What a command line asks for. */
 enum Invocation:
 
-  /** Make the graph and fetch the statements. */
-  case Prepare(common: Common)
+  /** Make the graph and fetch the statements; read the projects of other wikis from the `replicas`,
+    * when they can be reached.
+    */
+  case Prepare(common: Common, replicas: Boolean)
 
   /** Count the links by state and by entry. */
   case Status(common: Common, statements: Option[Path])
@@ -109,12 +111,18 @@ object CommandLine:
   private val topic: Opts[String] =
     Opts.option[String]("topic", "the topic: any category of the wiki", metavar = "category")
 
+  private val replicas: Opts[Boolean] =
+    Opts
+      .flag("no-replicas", "ask the API of other wikis alone, not their replicas on Toolforge")
+      .orFalse
+      .map(!_)
+
   private val prepare: Opts[Invocation] =
     Opts.subcommand(
       "prepare",
       "read the category graph of a run of the dumps and fetch Wikidata's statements, once; the " +
         "other commands use what it keeps"
-    )(common.map(Invocation.Prepare(_)))
+    )((common, replicas).mapN(Invocation.Prepare(_, _)))
 
   private val status: Opts[Invocation] =
     Opts.subcommand("status", "how many links are followed, stopped and undecided, and by what")(

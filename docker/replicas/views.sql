@@ -77,3 +77,12 @@ FROM `filerevision`;
 
 CREATE VIEW `{db}_p`.`filetypes` AS
 SELECT * FROM `filetypes`;
+
+CREATE VIEW `{db}_p`.`page_props` AS
+SELECT * FROM `page_props`;
+
+CREATE VIEW `{db}_p`.`page_assessments` AS
+SELECT * FROM `page_assessments`;
+
+CREATE VIEW `{db}_p`.`page_assessments_projects` AS
+SELECT * FROM `page_assessments_projects`;
