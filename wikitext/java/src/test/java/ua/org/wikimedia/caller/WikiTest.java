@@ -105,7 +105,7 @@ class WikiTest {
           namespaces | {"0": {"case": "first-letter", "name": ""}}             | id
           namespaces | {"0": {"id": "0", "case": "first-letter", "name": ""}}  | id
           namespaces | {"0": {"id": 0.5, "case": "first-letter", "name": ""}}  | id
-          namespaces | {"0": {"id": 0, "case": "first-letter"}}                | name
+          namespaces | {"0": {"id": 0, "case": "first-letter"}}                | '''name'''
           magicwords | [{"name": "if", "aliases": "x", "case-sensitive": true}] | aliases
           variables  | {}                                                      | variables
           protocols  | [1]                                                     | protocols

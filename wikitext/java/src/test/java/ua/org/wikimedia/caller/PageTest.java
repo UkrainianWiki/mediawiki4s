@@ -70,10 +70,16 @@ class PageTest {
     assertEquals(Optional.of("1650"), card.value("year"));
     assertEquals(Optional.of("Tower"), card.value("name"));
     assertEquals(Optional.empty(), card.value("none"));
-    // A list, since the order counts too.
+    assertEquals(Map.of("name", "Tower", "year", "1650", "1", "x"), card.values());
+  }
+
+  @Test
+  void givesTheValuesOfACallInTheirOrder() {
+    // A map that does not keep the order gives these names in another one.
+    Page made = Wiki.english().parse("{{card|name=Tower|year=1650|x|type=keep}}");
     assertEquals(
-        List.of(Map.entry("name", "Tower"), Map.entry("year", "1650"), Map.entry("1", "x")),
-        List.copyOf(card.values().entrySet()));
+        List.of("name", "year", "1", "type"),
+        List.copyOf(made.templates().getFirst().values().keySet()));
   }
 
   @Test
