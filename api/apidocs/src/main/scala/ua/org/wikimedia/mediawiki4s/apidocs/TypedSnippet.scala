@@ -474,11 +474,13 @@ private[apidocs] object TypedSnippet:
   private[apidocs] def valuesOf(value: ParamValue): Vector[String] =
     Wire.of(value).fold(Vector.empty[String])(Wire.split)
 
-  /** The `// import` lines: each binding, then what the params need beyond `Snippet.Prelude`. */
+  /** The `// import` lines: each binding, then what the params need beyond `Snippet.Prelude` and
+    * the bindings (a compare side names the `Compare` that the call imports already).
+    */
   private def header(written: Vector[Written]): String =
     val bindings =
       written.flatMap(_.bindings).distinct.sorted.map(b => s"${TypedBindings.Package}.$b")
-    val others = written.flatMap(_.imports).distinct.sorted
+    val others = written.flatMap(_.imports).distinct.sorted.filterNot(bindings.contains)
     (bindings ++ others).map(name => s"${Snippet.ImportLine}$name\n").mkString
 
   /** Each of `items` through `f`, or the first reason one has none. */

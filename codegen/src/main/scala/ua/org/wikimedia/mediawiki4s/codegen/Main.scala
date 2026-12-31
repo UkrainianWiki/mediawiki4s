@@ -454,6 +454,7 @@ object Main:
     if idProblems.nonEmpty then
       throw GenerationError(idProblems.mkString("id-params.tsv: ", "; ", ""))
     val titles = TitleParams.load()
+    val sums = SumParams.load()
     val titleProblems = titles.typeProblems(read)
     if titleProblems.nonEmpty then
       throw GenerationError(titleProblems.mkString("title-params.tsv: ", "; ", ""))
@@ -470,7 +471,7 @@ object Main:
         output,
         testOutput,
         docsOutput,
-        Generator.generate(set, names, open, ids, titles, linked)
+        Generator.generate(set, names, open, ids, titles, sums, linked)
       )
     }
     val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {

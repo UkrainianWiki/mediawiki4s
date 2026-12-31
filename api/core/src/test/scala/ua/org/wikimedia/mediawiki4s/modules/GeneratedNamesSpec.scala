@@ -7,19 +7,25 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
-import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.title.{Category, FileName, Namespace, PageRef, PageTitle}
 
 /** The names a generator has to get right, read from the real generated classes. */
 class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
 
   "generated names" should "compile and send the wire name for keywords and separators" in {
-    CategoryMembersParams()
+    CategoryMembersParams(PageRef.category(Category("X")))
       .`type`(CategoryMembersParams.Type.Page, CategoryMembersParams.Type.Subcat)
-      .toParams shouldBe Vector("cmtype" -> Multi(Seq("page", "subcat")))
+      .toParams shouldBe Vector(
+      "cmtitle" -> Single("Category:X"),
+      "cmtype" -> Multi(Seq("page", "subcat"))
+    )
     QueryParams().`export`().toParams shouldBe Vector("export" -> Flag)
-    CategoryMembersParams()
+    CategoryMembersParams(PageRef.category(Category("X")))
       .end(Instant.parse("2026-01-02T03:04:05Z"))
-      .toParams shouldBe Vector("cmend" -> Single("2026-01-02T03:04:05Z"))
+      .toParams shouldBe Vector(
+      "cmtitle" -> Single("Category:X"),
+      "cmend" -> Single("2026-01-02T03:04:05Z")
+    )
     ImportParams().toParams shouldBe empty
   }
 
@@ -38,37 +44,49 @@ class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
     )
     EditParams.Contentmodel.of("example-model").wire shouldBe "example-model"
     QueryParams.Prop.Other("extracts").wire shouldBe "extracts"
-    EditParams().tags("a", "b").contentmodel("wikitext").toParams shouldBe
-      Vector("tags" -> Multi(Seq("a", "b")), "contentmodel" -> Single("wikitext"))
+    EditParams(PageRef.page(PageTitle("A")))
+      .tags("a", "b")
+      .contentmodel("wikitext")
+      .toParams shouldBe
+      Vector(
+        "title" -> Single("A"),
+        "tags" -> Multi(Seq("a", "b")),
+        "contentmodel" -> Single("wikitext")
+      )
     QueryParams().prop("extracts", QueryParams.Prop.Revisions).toParams shouldBe
       Vector("prop" -> Multi(Seq("extracts", "revisions")))
   }
 
   it should "send limits, the all specifier and a templated name" in {
-    CategoryMembersParams()
+    CategoryMembersParams(PageRef.category(Category("X")))
       .limit(10)
       .limitMax()
       .namespace(Namespace.Main, Namespace.Category)
       .namespaceAll()
-      .toParams shouldBe Vector("cmlimit" -> Single("max"), "cmnamespace" -> Single("*"))
+      .toParams shouldBe
+      Vector(
+        "cmtitle" -> Single("Category:X"),
+        "cmlimit" -> Single("max"),
+        "cmnamespace" -> Single("*")
+      )
     RevisionsParams()
       .contentformatSlot("main", RevisionsParams.ContentformatSlot.TextXWiki)
       .toParams shouldBe Vector("rvcontentformat-main" -> Single("text/x-wiki"))
   }
 
   it should "drop a flag that is turned off and replace a value set twice" in {
-    EditParams()
+    EditParams(PageRef.page(PageTitle("A")))
       .bot()
       .minor()
       .bot(false)
-      .title(PageTitle("A"))
-      .title(PageTitle("B"))
+      .summary("a")
+      .summary("b")
       .toParams shouldBe
-      Vector("minor" -> Flag, "title" -> Single("B"))
+      Vector("title" -> Single("A"), "minor" -> Flag, "summary" -> Single("b"))
   }
 
   it should "derive the request of an action module and the parameters of a generator" in {
-    EditParams().title(PageTitle("A")).toRequest shouldBe
+    EditParams(PageRef.page(PageTitle("A"))).toRequest shouldBe
       ApiRequest(
         "edit",
         Vector("title" -> Single("A")),
@@ -86,17 +104,17 @@ class GeneratedNamesSpec extends AnyFlatSpec with Matchers:
     u.toFiles.map(f => (f.name, f.fileName, f.contentType)) shouldBe
       Vector(("file", "Example.png", "image/png"))
     u.toRequest.files should have size 1
-    CategoryMembersParams().title(Category("Example")).toGeneratorParams shouldBe
+    CategoryMembersParams(PageRef.category(Category("Example"))).toGeneratorParams shouldBe
       Vector("generator" -> Single("categorymembers"), "gcmtitle" -> Single("Category:Example"))
   }
 
   it should "send a parameter the snapshot does not have" in {
-    EditParams().param("captchaid", Single("1")).toParams shouldBe
-      Vector("captchaid" -> Single("1"))
+    EditParams(PageRef.page(PageTitle("A"))).param("captchaid", Single("1")).toParams shouldBe
+      Vector("title" -> Single("A"), "captchaid" -> Single("1"))
   }
 
   it should "look a value up by wire name" in {
-    val params = EditParams().title(PageTitle("A"))
+    val params = EditParams(PageRef.page(PageTitle("A")))
     params.get("title") shouldBe Some(Single("A"))
     params.get("summary") shouldBe None
     params.contains("title") shouldBe true

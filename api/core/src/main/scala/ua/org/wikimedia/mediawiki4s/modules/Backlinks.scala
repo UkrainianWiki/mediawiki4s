@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
 import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import upickle.default.Reader
 
 import BindingSupport.{readObject, sized, wireName}
@@ -38,7 +38,7 @@ object Backlinks:
 
   /** The pages that link to `title`, `bllimit=max`. */
   def apply(title: PageTitle): ListModule[Backlink] & GeneratorModule =
-    apply(BacklinksParams().title(title))
+    apply(BacklinksParams(PageRef.page(title)))
 
   /** `bllimit=max` is sent unless `params` set a limit. Params that set `blredirect` fail inside
     * `F` with `IllegalArgumentException`, before anything is sent: use [[throughRedirects]].
@@ -49,7 +49,7 @@ object Backlinks:
   /** The pages that link to `title`, directly or through a redirect: `blredirect`, `bllimit=max`.
     */
   def throughRedirects(title: PageTitle): ListModule[BacklinkWithVia] & GeneratorModule =
-    throughRedirects(BacklinksParams().title(title))
+    throughRedirects(BacklinksParams(PageRef.page(title)))
 
   /** `params` with `blredirect` (in place when they set it), and `bllimit=max` unless they set a
     * limit.

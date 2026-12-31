@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{AppliedProtection, ProtectResult}
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 
 import BindingSupport.*
 
@@ -49,8 +49,7 @@ object Protect:
       reason: String
   ): ApiCall[ProtectResult] =
     apply(
-      ProtectParams(protections.map((action, level) => s"$action=$level"))
-        .title(title)
+      ProtectParams(PageRef.page(title), protections.map((action, level) => s"$action=$level"))
         .expiry(expiry)
         .reason(reason)
     )

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
@@ -42,7 +42,7 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
 
   "Backlinks" should "list the pages that link to the main page" taggedAs Integration in {
     val pages =
-      wiki.pager(Backlinks(BacklinksParams().title(PageTitle("Main Page")).limit(2))).take(2)
+      wiki.pager(Backlinks(BacklinksParams(PageRef.page(PageTitle("Main Page"))).limit(2))).take(2)
     pages should have size 2
     pages.foreach(_.pageId.value should be > 0L)
   }

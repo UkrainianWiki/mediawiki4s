@@ -534,7 +534,9 @@ object OracleModules:
       callForm(
         Compare(
           fields,
-          CompareParams().fromrev(revisionOf(seeded, from)).torev(revisionOf(seeded, to))
+          CompareParams()
+            .from(Compare.Side.Rev(revisionOf(seeded, from)))
+            .to(Compare.Side.Rev(revisionOf(seeded, to)))
         )
       )
     }
@@ -795,11 +797,11 @@ object OracleModules:
         },
         Named(TextFromForm) { (seeded, fields) =>
           val params = textSide(CompareParams().fromslots(MainSlot), From)
-          callForm(Compare(fields, params.torev(ordinaryRevisions(seeded).to)))
+          callForm(Compare(fields, params.to(Compare.Side.Rev(ordinaryRevisions(seeded).to))))
         },
         Named(TextToForm) { (seeded, fields) =>
           val params = textSide(CompareParams().toslots(MainSlot), To)
-          callForm(Compare(fields, params.fromrev(ordinaryRevisions(seeded).from)))
+          callForm(Compare(fields, params.from(Compare.Side.Rev(ordinaryRevisions(seeded).from))))
         }
       )
     ),

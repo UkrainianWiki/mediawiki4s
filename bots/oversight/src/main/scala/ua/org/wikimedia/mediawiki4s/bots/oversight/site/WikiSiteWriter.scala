@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.title.PageTitle
+import ua.org.wikimedia.mediawiki4s.title.{PageRef, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserName
 import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
 
@@ -198,8 +198,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
         case Some((pageId, _)) if pageId != edit.pageId => EditStep.refused(OtherPage)
         case Some((_, None))                            => EditStep.refused(NoText)
         case Some((_, Some(content)))                   =>
-          val params = EditParams()
-            .pageid(edit.pageId)
+          val params = EditParams(PageRef.Id(edit.pageId))
             .text(content)
             .summary(summary)
             .baserevid(edit.baseRevId)
@@ -220,7 +219,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     newestFirst.foldLeft(start) {
       case (Right(wrote), revId) =>
         val params =
-          EditParams().pageid(edit.pageId).undo(revId).summary(summary).nocreate()
+          EditParams(PageRef.Id(edit.pageId)).undo(revId).summary(summary).nocreate()
         val step = refusedStep(saved(wiki.call(Edit(params))))
         step.outcome match
           case Outcome.Done                        => Right(wrote ++ step.revId)
@@ -244,8 +243,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
           if text == page.content then
             EditStep(if wroteBefore then Outcome.Done else Outcome.Refused(NoChange), None)
           else
-            val params = EditParams()
-              .pageid(edit.pageId)
+            val params = EditParams(PageRef.Id(edit.pageId))
               .text(text)
               .summary(summary)
               .baserevid(page.revId)

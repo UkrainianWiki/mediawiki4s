@@ -1,0 +1,42 @@
+# The sums of parameters that exclude each other (codegen/CLAUDE.md, "What is kept by hand").
+# module	setter	line	what	reason
+# group:    what = {sum} {members,…} [only|max]; the sum is `own` or a shared one (PageRef, DiffTo,
+#           CompareSide, UserFilter, PageSelection); a check is given only for a group no probe
+#           finds (`alone`), and then a reason is required
+# case:     what = {Case} {member} …; a member is `wire` or `wire?` (a field), `wire:Kind` or
+#           `wire:Instant/yyyyMMddHHmmss` (a string member's kind), `wire=value` (a fixed value),
+#           `wire!` (a boolean sent as a flag), or `PageRef(wire,wire)` (a nested shared sum); a
+#           member of the group in no case has no setter and is reached through `.param`; the
+#           reason, if given, is a note written after what the case sends in its scaladoc
+# php:      what = {check} {members,…}[<{trigger}] {file}:{line}; reason required; it is then a
+#           recorded group like the others: a sum covers it or a left-out line names it; its
+#           setter is the setter of the sum that covers it, or `-`
+# left-out: what = {check} {members,…}[<{trigger}]; reason required (setter is `-`)
+# A field that is empty is `-`. Lines are sorted whole, so a sum's cases come in the order of
+# their names.
+changecontentmodel	page	group	PageRef title,pageid	-
+compare	from	group	CompareSide fromtitle,fromid,fromrev max	`ApiComparePages` takes the first side set; sending two is a mistake
+compare	to	group	CompareSide totitle,toid,torev,torelative max	`ApiComparePages` takes the first side set; sending two is a mistake
+delete	page	group	PageRef title,pageid	-
+edit	page	group	PageRef title,pageid	-
+mergehistory	from	group	PageRef from,fromid	-
+mergehistory	to	group	PageRef to,toid	-
+move	from	group	PageRef from,fromid	-
+protect	page	group	PageRef title,pageid	-
+query+alldeletedrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+allrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+backlinks	page	group	PageRef title,pageid	-
+query+categorymembers	category	group	PageRef title,pageid	-
+query+deletedrevisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+query+embeddedin	page	group	PageRef title,pageid	-
+query+imageusage	file	group	PageRef title,pageid	-
+query+revisions	diffto	group	DiffTo diffto max	one parameter of several kinds
+revisiondelete	items	case	Archived type=archive target ids:Instant/yyyyMMddHHmmss	Each deleted revision of `target` by the second it was saved, a whole second.
+revisiondelete	items	case	FileArchive type=filearchive target ids:FileArchiveId	-
+revisiondelete	items	case	Logging type=logging ids:LogId	-
+revisiondelete	items	case	OldFiles type=oldimage target ids:Instant/yyyyMMddHHmmss	Each old version of `target` by the second it was replaced, the timestamp of its archive name (`{timestamp}!{name}`), not its own upload: a version's upload time names the version before it.
+revisiondelete	items	case	Revisions type=revision ids:RevisionId target?	-
+revisiondelete	items	group	own type,ids,target only	`type` decides what `ids` name
+rollback	page	group	PageRef title,pageid	-
+setpagelanguage	page	group	PageRef title,pageid	-
+setpagelanguage	page	php	only title,pageid ApiSetPageLanguage.php:66	requireOnlyOneParameter (ApiBase.php:1161); the stock wiki switches the module off ($wgPageLanguageUseDB), so the probe stops before

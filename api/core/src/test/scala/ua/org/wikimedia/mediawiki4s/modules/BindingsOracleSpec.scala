@@ -17,6 +17,7 @@ import ua.org.wikimedia.mediawiki4s.title.{
   File,
   FileName,
   Namespace,
+  PageRef,
   PageTitle,
   TitleText
 }
@@ -42,8 +43,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
   "every binding" should "send only parameters and enum values that paraminfo lists" in {
     val categoryMembers = Seq(
       CategoryMembers(
-        CategoryMembersParams()
-          .title(Category("Example"))
+        CategoryMembersParams(PageRef.category(Category("Example")))
           .limit(10)
           .namespace(Namespace.Main, Namespace.Category)
           .`type`(
@@ -53,7 +53,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           )
       ).request,
       CategoryMembers(Category("Example")).request.continued(c("cmcontinue")),
-      CategoryMembers(CategoryMembersParams().pageid(PageId(1))).request
+      CategoryMembers(CategoryMembersParams(PageRef.Id(PageId(1)))).request
     )
     categoryMembers.foreach(r => check(r, "query", "categorymembers") shouldBe empty)
 
@@ -288,8 +288,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       .dir(AllRedirectsParams.Dir.Descending)
     val allRedirectFields =
       AllRedirects.ids ++ AllRedirects.title ++ AllRedirects.fragment ++ AllRedirects.interwiki
-    val everyBacklinks = BacklinksParams()
-      .pageid(PageId(1))
+    val everyBacklinks = BacklinksParams(PageRef.Id(PageId(1)))
       .namespace(Namespace.Main, Namespace.Talk)
       .dir(BacklinksParams.Dir.Descending)
       .filterredir(BacklinksParams.Filterredir.Redirects)
@@ -457,8 +456,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Compare(
         everyCompareField,
         CompareParams()
-          .fromtitle(PageTitle("Example page"))
-          .torelative(CompareParams.Torelative.Prev)
+          .from(Compare.Side.Title(PageTitle("Example page")))
+          .to(Compare.Side.Relative(Compare.Relative.Prev))
           .difftype(CompareParams.Difftype.Unified)
       ).request
     ).foreach(r => check(r, "compare") shouldBe empty)
@@ -517,8 +516,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     siteInfoRequests.head.params.toMap.get("siprop") shouldBe Some(Multi(SiteInfo.DefaultProps))
 
     val generator = CategoryMembers(
-      CategoryMembersParams()
-        .title(Category("Example"))
+      CategoryMembersParams(PageRef.category(Category("Example")))
         .limit(10)
         .namespace(Namespace.Main, Namespace.Category)
         .`type`(CategoryMembersParams.Type.Page)
@@ -532,7 +530,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val flagship = wiki.query
       .generator(
         CategoryMembers(
-          CategoryMembersParams().title(Category("Example")).namespace(Namespace.File).limitMax()
+          CategoryMembersParams(PageRef.category(Category("Example")))
+            .namespace(Namespace.File)
+            .limitMax()
         )
       )
       .prop(Info(Info.default ++ Info.url ++ Info.protection ++ Info.talkid ++ Info.displaytitle))
@@ -562,8 +562,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     check(
       EmbeddedIn(
-        EmbeddedInParams()
-          .title(PageTitle("Template:Example"))
+        EmbeddedInParams(PageRef.page(PageTitle("Template:Example")))
           .namespace(Namespace.Main, Namespace.File)
           .limit(10)
           .filterredir(EmbeddedInParams.Filterredir.Nonredirects)
@@ -672,15 +671,16 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Seq("all", "nonredirects", "redirects")
     EmbeddedInParams.Filterredir.values.foreach { v =>
       check(
-        EmbeddedIn(EmbeddedInParams().title(PageTitle("Template:Example")).filterredir(v)).request,
+        EmbeddedIn(
+          EmbeddedInParams(PageRef.page(PageTitle("Template:Example"))).filterredir(v)
+        ).request,
         "query",
         "embeddedin"
       ) shouldBe empty
     }
     check(
       EmbeddedIn(
-        EmbeddedInParams()
-          .title(PageTitle("Template:Example"))
+        EmbeddedInParams(PageRef.page(PageTitle("Template:Example")))
           .param("eifilterredir", Single("bogus"))
       ).request,
       "query",
@@ -711,8 +711,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     // `tags` is left out of these checks: a stock wiki defines no tag, so its enum is empty.
     val edits = Seq(
       Edit(
-        EditParams()
-          .title(PageTitle("A"))
+        EditParams(PageRef.page(PageTitle("A")))
           .text("x")
           .summary("s")
           .baserevid(RevisionId(1))
@@ -728,7 +727,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .bot()
           .md5("00")
       ).request,
-      Edit(EditParams().pageid(PageId(1)).text("x")).request
+      Edit(EditParams(PageRef.Id(PageId(1))).text("x")).request
     )
     edits.foreach(r => check(asSent(r), "edit") shouldBe empty)
     val uploads = Seq(
@@ -742,8 +741,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     check(
       asSent(
         RevisionDelete(
-          RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("1", "2"))
-            .target(PageTitle("A"))
+          RevisionDeleteParams(
+            RevisionDeleteParams.Items.Revisions(
+              Seq(RevisionId(1), RevisionId(2)),
+              Some(PageTitle("A"))
+            )
+          )
             .hide(RevisionDeleteParams.Hide.Content, RevisionDeleteParams.Hide.Comment)
             .show(RevisionDeleteParams.Show.User)
             .suppress(RevisionDeleteParams.Suppress.Yes)
@@ -829,8 +832,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     // `tags` is left out, as above: a stock wiki defines no tag.
     val requests = Seq(
       Move(
-        MoveParams(PageTitle("B"))
-          .from(PageTitle("A"))
+        MoveParams(PageRef.page(PageTitle("A")), PageTitle("B"))
           .reason("r")
           .movetalk()
           .movesubpages()
@@ -838,16 +840,16 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ).request ->
         "move",
       Move(
-        MoveParams(PageTitle("B"))
-          .fromid(PageId(1))
+        MoveParams(PageRef.Id(PageId(1)), PageTitle("B"))
           .ignorewarnings()
           .watchlist(MoveParams.Watchlist.Nochange)
       ).request -> "move",
       Move(PageTitle("A"), PageTitle("B"), "r").request -> "move",
-      Delete(DeleteParams().title(PageTitle("A")).reason("r").deletetalk()).request -> "delete",
       Delete(
-        DeleteParams()
-          .pageid(PageId(1))
+        DeleteParams(PageRef.page(PageTitle("A"))).reason("r").deletetalk()
+      ).request -> "delete",
+      Delete(
+        DeleteParams(PageRef.Id(PageId(1)))
           .oldimage("20260101000000!Example.png")
           .watchlist(DeleteParams.Watchlist.Nochange)
       ).request -> "delete",
@@ -862,8 +864,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ).request -> "undelete",
       Protect(PageTitle("A"), Seq("edit" -> "sysop"), "infinite", "r").request -> "protect",
       Protect(
-        ProtectParams(Seq("edit=sysop", "move=all"))
-          .pageid(PageId(1))
+        ProtectParams(PageRef.Id(PageId(1)), Seq("edit=sysop", "move=all"))
           .expiry("1 week", "infinite")
           .cascade()
           .watchlist(ProtectParams.Watchlist.Nochange)
@@ -890,7 +891,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
   it should "know the tags parameter and report any tag, as a stock wiki lists none" in {
     val tagged = Seq(
-      Edit(EditParams().title(PageTitle("A")).tags("example")).request,
+      Edit(EditParams(PageRef.page(PageTitle("A"))).tags("example")).request,
       Upload.publish(UploadParams().filename(FileName("Example.png")).tags("example")).request
     )
     tagged.zip(Seq("edit", "upload")).foreach { (r, m) =>
@@ -902,12 +903,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
   it should "report an unknown parameter, value or flag of each module family" in {
     check(
-      asSent(Edit(EditParams().title(PageTitle("A"))).request.param("bogus", Single("x"))),
+      asSent(Edit(EditParams(PageRef.page(PageTitle("A")))).request.param("bogus", Single("x"))),
       "edit"
     ) should
       have size 1
     check(
-      asSent(Edit(EditParams().title(PageTitle("A"))).request.param("text", ParamValue.Flag)),
+      asSent(Edit(EditParams(PageRef.page(PageTitle("A")))).request.param("text", ParamValue.Flag)),
       "edit"
     ) should
       have size 1
