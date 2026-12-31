@@ -24,6 +24,9 @@ object SavedModules:
   /** Those that call parser functions with blanks around the arguments. */
   lazy val calls: Answers = Answers.savedIn("/modules/calls.jsonl")
 
+  /** Those that ask whether pages are of disambiguation, in a wiki with that extension. */
+  lazy val disambiguation: Answers = Answers.savedIn("/modules/disambiguation.jsonl")
+
   private val lua = LuaModules()
 
   /** What is not the same, `None` when all is. */
@@ -81,6 +84,13 @@ class SavedModulesSpec extends AnyFlatSpec with Matchers:
     val pages = wiki.pages.filter(_.page.id.startsWith("module-"))
     pages should not be empty
     pages.flatMap(SavedModules.difference(_, wiki)) shouldBe empty
+  }
+
+  "The modules that ask for pages of disambiguation" should "be as MediaWiki has them" in {
+    val wiki = SavedModules.disambiguation
+    val wrong = wiki.pages.flatMap(SavedModules.difference(_, wiki))
+    withClue(wrong.take(5).mkString("\n", "\n", "\n"))(wrong shouldBe empty)
+    wiki.pages should not be empty
   }
 
   for group <- byGroup.keySet.toVector.sorted do

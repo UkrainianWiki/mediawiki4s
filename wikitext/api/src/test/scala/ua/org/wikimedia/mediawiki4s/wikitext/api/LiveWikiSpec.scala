@@ -91,7 +91,12 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
 
   it should "tell from one answer what a page is, whether it is there, its number and its size" in:
     val asked = Asked(
-      Step.api("action" -> "query", "prop" -> "info", "titles" -> "A|B|File:C.jpg")(
+      Step.api(
+        "action" -> "query",
+        "prop" -> "info",
+        "inprop" -> "linkclasses",
+        "titles" -> "A|B|File:C.jpg"
+      )(
         pages(
           known(101, "A", """"redirect":true"""),
           """{"ns":0,"title":"B","missing":true}""",
@@ -123,7 +128,9 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
   private val many = Vector.tabulate(101)(number => PageTitle(s"L$number"))
 
   private def askedOne(title: String)(reply: Reply) =
-    Step.api("action" -> "query", "prop" -> "info", "titles" -> title)(reply)
+    Step.api("action" -> "query", "prop" -> "info", "inprop" -> "linkclasses", "titles" -> title)(
+      reply
+    )
 
   private def linksOf(title: String)(reply: Reply) =
     Step.api(
@@ -131,7 +138,8 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       "generator" -> "links",
       "gpllimit" -> "max",
       "titles" -> title,
-      "prop" -> "info"
+      "prop" -> "info",
+      "inprop" -> "linkclasses"
     )(reply)
 
   it should "ask for the many links of a page as the wiki has them, then for those left" in:
@@ -382,7 +390,7 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
       |"restrictiontypes":["create"]}""".stripMargin
     val asked = Asked(
       protectionOf("None")(gone),
-      protectionOf("None")(gone)
+      protectionOfMissing("None")(gone)
     )
     val name = PageTitle("None")
     asked.live.source.protections(Vector(name)) shouldBe
@@ -394,11 +402,59 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
     val file = """{"ns":6,"title":"File:A.jpg","missing":true,"known":true,
       |"contentmodel":"wikitext","pagelanguage":"en","protection":[],
       |"restrictiontypes":["create","upload"]}""".stripMargin
-    val asked = Asked(protectionOf("File:A.jpg")(file), protectionOf("File:A.jpg")(file))
+    val asked = Asked(protectionOf("File:A.jpg")(file), protectionOfMissing("File:A.jpg")(file))
     val name = PageTitle("File:A.jpg")
     asked.live.source.protections(Vector(name)) shouldBe Map(name -> Vector.empty)
     asked.live.source.linked(Vector(name)) shouldBe Map(name -> LinkedPage.Page)
     asked.live.source.exist(Vector(name)) shouldBe Map(name -> false)
+    asked.isWhole()
+
+  private val classed = known(101, "A", "\"linkclasses\":[\"mw-disambig\"]")
+
+  it should "tell pages of disambiguation from the answer about the links" in:
+    val asked = Asked(
+      askedOne("A|B|C|D|File:E.jpg")(
+        pages(
+          classed,
+          known(102, "B", "\"linkclasses\":[]"),
+          """{"ns":0,"title":"C","missing":true}""",
+          known(103, "D", "\"redirect\":true,\"linkclasses\":[\"mw-redirect\",\"mw-disambig\"]"),
+          """{"ns":6,"title":"File:E.jpg","missing":true,"known":true}"""
+        )
+      )
+    )
+    val names = Vector("A", "B", "C", "D", "File:E.jpg").map(PageTitle(_))
+    asked.live.source.linkedFrom(PageTitle("Example"), names)(names(3)) shouldBe LinkedPage.Redirect
+    asked.live.source.disambiguations(names) shouldBe
+      names.zip(Vector(true, false, false, true, false)).toMap
+    asked.isWhole()
+
+  it should "tell them of a page whose protections were asked first" in:
+    val name = PageTitle("A")
+    val asked = Asked(
+      protectionOf("A")(
+        known(
+          101,
+          "A",
+          """"linkclasses":["mw-disambig"],"protection":[],"restrictiontypes":["edit"]"""
+        )
+      )
+    )
+    asked.live.source.protections(Vector(name)) shouldBe Map(name -> Vector.empty)
+    asked.live.source.disambiguations(Vector(name)) shouldBe Map(name -> true)
+    asked.isWhole()
+
+  it should "tell them of the many links of a page" in:
+    val saved = many.zipWithIndex.map: (title, at) =>
+      known(200 + at, title.value, "\"linkclasses\":[\"mw-disambig\"]")
+    val asked = Asked(linksOf("Example")(pages(saved*)))
+    asked.live.source.linkedFrom(PageTitle("Example"), many).size shouldBe many.size
+    asked.live.source.disambiguations(many) shouldBe many.map(_ -> true).toMap
+    asked.isWhole()
+
+  it should "not know them when the wiki does not tell classes" in:
+    val asked = Asked(askedOne("A")(pages(known(101, "A", "\"ns\":0"))))
+    asked.live.source.disambiguations(Vector(PageTitle("A"))) shouldBe empty
     asked.isWhole()
 
   it should "ask what the wiki counts for a page that needs it, and again after an hour" in:
@@ -427,12 +483,16 @@ class LiveWikiSpec extends AnyFlatSpec with Matchers:
 private object LiveWikiSpec:
 
   def protectionOf(title: String)(all: String*): Step =
-    Step.api(
-      "action" -> "query",
-      "titles" -> title,
-      "prop" -> "info",
-      "inprop" -> "protection"
-    )(pages(all*))
+    protectionBy("linkclasses|protection")(title)(all*)
+
+  /** The second question, about pages that are not there, which have no classes. */
+  def protectionOfMissing(title: String)(all: String*): Step =
+    protectionBy("protection")(title)(all*)
+
+  private def protectionBy(inprop: String)(title: String)(all: String*): Step =
+    Step.api("action" -> "query", "titles" -> title, "prop" -> "info", "inprop" -> inprop)(
+      pages(all*)
+    )
 
   val Start: Instant = Instant.parse("2026-01-01T00:00:00Z")
 
