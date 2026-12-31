@@ -15,7 +15,9 @@ Status: design, awaits approval.
 ## What was measured (2026-12-31, i7-8700K, SSD, the dump of 2026-12-21)
 
 - The copy packed with zstd at level 9 has 97.8 GB in 6,998 frames of up to 256 MiB of text. To read one item, up to a whole frame is unpacked: about half a second.
-- A page of the Ukrainian Wikipedia reads some 10 whole items and properties, and the names of 115 others.
+- 200 articles of the Ukrainian Wikipedia ask for 120 items each on average, nearly all for their names only; half of the articles ask for 3 or fewer, one for 629. **Together they ask 23,937 times for 1,515 different items.** After 150 pages a new one needs 5 that were not read before.
+- To make the HTML of such an article takes 0.2 s of one thread in the middle, 0.35 s on average, all else included.
+- Names kept apart from the items would take 6 to 7 GB in nine languages, 22 to 35 GB in all.
 - One place of the disk is read in 0.35 ms.
 
 | Blocks, each a frame of whole lines | Size against one large block | with a trained dictionary of 1 MB |
@@ -31,17 +33,17 @@ A block of 4 MB is unpacked in 3.4 ms by [zstd-jni](https://github.com/luben/zst
 
 | | For | Against |
 | --- | --- | --- |
-| **1. Blocks of 1 MB, and an index beside the file** (proposed) | any program for zstd reads the file; one item in about 1.2 ms, a page's 125 in some 0.15 s | 109 GB; the dump is packed once more |
+| **1. Blocks of 1 MB, and an index beside the file** (proposed) | any program for zstd reads the file; one item in about 1.2 ms, a page's 120 in some 0.15 s when nothing was read before | 109 GB; the dump is packed once more |
 | 2. The copy as it is, and an index | nothing is packed again | half a second an item, a minute a page |
 | 3. Blocks of 64 KB with a dictionary | an item in 0.4 ms | 115 GB, and nobody reads the file without the dictionary |
 | 4. A store of every item | the code is there | larger than the dump: `Deflater` packs each item alone; a format of our own |
 | 5. A database (RocksDB, SQLite) | no index to write | a large native library, days or a second copy to fill it, a format of its own |
 
-Blocks of 4 MB, which were first thought of, would save 8 GB and make a page three times slower, because of the names.
+**The size of the blocks is the caller's**, 1 MiB when nothing is said, from 64 KiB to 256 MiB. The README has the first table above with the time of one item, so that a reader can choose: smaller blocks for many different items, larger ones for room on the disk. The index holds the size, and a file with any reads the same.
 
 ## The design
 
-**The file** `wikidata-{day}-all.json.zst`: the dump's text, byte for byte, in frames of whole lines, each ended by the line that brings it to 1 MiB. `zstd -dc` gives the dump back.
+**The file** `wikidata-{day}-all.json.zst`: the dump's text, byte for byte, in frames of whole lines, each ended by the line that brings it to the size of a block. `zstd -dc` gives the dump back.
 
 **The index** `wikidata-{day}-all.json.zst.index`, a folder beside it, read through the system's file cache and not held in the memory of the process:
 
@@ -54,14 +56,17 @@ Blocks of 4 MB, which were first thought of, would save 8 GB and make a page thr
 | merged | what each merged item leads to, when Wikidata's tables were given | 40 MB |
 
 - An item is found in its block by the `id` at the beginning of its line; a title or label is compared with the item itself, so two with one hash are no mistake, as in the store.
-- The last blocks that were read stay unpacked in memory, 64 MB by default: pages of one subject ask for the same items.
+- **What was read stays in memory, item by item and not block by block**: the items of a page are spread over the whole file, so a block kept has little else to give. Names are kept apart from whole items, since they are small and asked for most: 64 MB for each by default, some 100,000 names.
+- **Questions for many items are answered together**: those of one block unpack it once, the blocks are read in the file's order and, with `threads`, beside one another.
+- **For a batch of pages** `dump.warm(ids)` reads what they will need before the first is rendered; the tables `wbc_entity_usage` tell it, as they do for a store. For a whole wiki the store stays the better way: it reads the dump once in its order.
 - **Whole or not there**, checksums, and refusing another version, as the store does. The index also has the size and the last bytes of its file, and is refused beside another one.
 
 **The interface**, in `dumps/wikidata`:
 
 ```scala
-IndexedDump.make(from: Path, to: Path, merged: Option[DumpRun], threads: Int, told: Progress => Unit)
-val dump = IndexedDump.open(file)
+IndexedDump.make(from: Path, to: Path, merged: Option[DumpRun], threads: Int, told: Progress => Unit,
+  blockSize: Int = IndexedDump.UsualBlock)
+val dump = IndexedDump.open(file, IndexedDump.Settings(namesKept = 64 << 20, itemsKept = 64 << 20, threads = 4))
 dump.of("trwiki"): EntitySource        // any wiki that the dump names
 ```
 
@@ -81,10 +86,11 @@ dump.of("trwiki"): EntitySource        // any wiki that the dump names
 - The text of the new file has the checksum of the dump's.
 - 1,000 random items, and every property, by the index and by a script without our code.
 - The same questions to the store and to the indexed dump: every item of the store gives the same JSON, every title of the two wikis the same item.
-- The 200 articles of the Ukrainian Wikipedia and 2,000 of the Crimean Tatar one: the same HTML as from the store; the time of a page, with a cold and a warm cache.
+- The 200 articles of the Ukrainian Wikipedia and 2,000 of the Crimean Tatar one: the same HTML as from the store; the time of a page, with a cold and a warm cache, alone and in a batch of 2,000 on 1 and 6 threads. If items take more than a tenth of a batch's time, names get a file of their own.
+- Blocks of 256 KiB, 1 MiB and 4 MiB on a part of the dump: size and time for the README's table.
 - A wiki that no store was made for: 200 pages of the Turkish Wikipedia.
 - Damage: a cut file, a changed byte in each part of the index, an index beside another day's file.
 
 ## Left to the builder
 
-The order of the parts in the index's files; how titles are sorted within the memory; the name of the cache's setting.
+The order of the parts in the index's files; how titles are sorted within the memory; the names of the settings.
