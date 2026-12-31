@@ -53,12 +53,6 @@
       "note": "tokens of the tree; merged cells are left to the caller"
     },
     {
-      "row": "items of lists",
-      "answer": "partly",
-      "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/parsers/lists/Xop_list_tkn.java#L18-L28",
-      "note": "the tree has a mark where an item begins and where it ends, with its place in the list; what is between them is left to the caller"
-    },
-    {
       "row": "footnotes",
       "answer": "yes",
       "url": "https://github.com/gnosygnu/xowa/blob/v4.6.15.2101/400_xowa/src/gplx/xowa/xtns/cites/References_nde.java"

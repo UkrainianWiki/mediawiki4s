@@ -40,12 +40,6 @@
       "note": "nodes of the tree; merged cells are left to the caller"
     },
     {
-      "row": "items of lists",
-      "answer": "yes",
-      "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L504-L510",
-      "note": "nodes of the tree, a list in the item above it"
-    },
-    {
       "row": "change, add, remove a template's value",
       "answer": "partly",
       "url": "https://github.com/tatuylonen/wikitextprocessor/blob/76598f8b5db371f2b7c87d438dc20924c3118717/README.md?plain=1#L238-L246",

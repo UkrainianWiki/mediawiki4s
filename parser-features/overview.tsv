@@ -4,7 +4,6 @@ Output	expanded text		expanded-text
 Output	HTML		html		
 Output	plain text				
 Output	rows and cells of tables				
-Output	items of lists				
 Editing	change, add, remove a template's value		edit		Only mediawiki4s was asked, with pages and right answers that its authors wrote
 Editing	the rest stays as it was		edit-same		Only mediawiki4s was asked, with a page and a right answer that its authors wrote
 Basic markup in HTML	text and headings	tag:nowiki, tag:pre, switch:toc, switch:notoc, switch:forcetoc, switch:noeditsection	headings		

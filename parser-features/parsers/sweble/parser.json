@@ -33,12 +33,6 @@
       "note": "nodes of the tree; merged cells are left to the caller"
     },
     {
-      "row": "items of lists",
-      "answer": "yes",
-      "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/nodes/WtListItem.java",
-      "note": "nodes of the tree"
-    },
-    {
       "row": "the rest stays as it was",
       "answer": "yes",
       "url": "https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-parser-lazy/src/main/java/org/sweble/wikitext/parser/utils/WtRtDataPrettyPrinter.java#L44-L68",
