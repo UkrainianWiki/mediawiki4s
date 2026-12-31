@@ -27,7 +27,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 - **A heading that the page or a template writes at the start of a line, outside every call, has a mark** (`Marks.heading`), as in MediaWiki: by it the
   section has its number and its link for editing, and the template's page where it is one of a template (`T-1`). A heading written as HTML, or in a call,
   has neither. `Node.Heading.number` has the numbers; headings in calls are counted too.
-- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems, timelines, image maps and maps so far. `<ref>`, `<references>`, `<gallery>`,
+- **Extensions stand behind one interface of their own** (`tags.TagExtension`), which is private and may change: poems, timelines, image maps, maps and formulas. `<ref>`, `<references>`, `<gallery>`,
   `<templatestyles>` and `<indicator>` stay in `PageTags`, since the page depends on them: its lists, links, styles and what stands beside its title. An extension gets
   an artifact of its own only when it brings a library of somebody else or more than about 1 MB.
 - **What a skin adds is put in by a call of its own**, `HtmlRenderer.viewed`: the contents box, the links for editing and the `<div>` around the page.
@@ -136,6 +136,7 @@ What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matt
 
 - **A formula is put into the page when all else is done**, as in MediaWiki, so that nothing changes it. Until then a mark stands for it, with digits that are other ones each time the page is made, so nothing may be made of it: the id of a map is
   that of its data with the formulas in their titles (`FormulaMarksSpec`). In MediaWiki 1.47 it is made of the mark, whose number goes on from page to page, so ours is another one.
+- **Formulas have marks of their own** (`Formulas`), not places of `WhenWhole`: a formula shows itself, its signs or nothing by where its mark stands, and all of them together have a limit.
 - **In the name of a heading** (its anchor, and the title of its link for editing) a formula is its signs, as Parsoid has it. MediaWiki 1.47 leaves its own mark there (`id="…UNIQ--postMath-00000027-QINU…"`),
   whose number counts what the page had before, so no link could lead to it for long.
 - **In a `title` and in the `alt` of a picture** a formula is its signs, as Parsoid has it (`\frac{a}{b}` is `ab`; asked of en.wikipedia.org on 2026-12-31), so that a screen reader has something to read. The classic parser puts the whole element there, whose first
