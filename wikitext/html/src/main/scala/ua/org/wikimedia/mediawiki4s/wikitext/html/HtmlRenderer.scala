@@ -37,7 +37,8 @@ final class HtmlRenderer(
   def this(site: ExpansionSite, rules: PageRules, source: PageSource) =
     this(site, rules, source, Limits.Default)
 
-  private val expander = Expander(site, source, limits, scripting)
+  private val expander =
+    Expander(site.copy(files = Some(rules.files)), source, limits, scripting)
 
   private val titles = Titles(expander.site.syntax.titles)
   private val switches = Switches(site.syntax.words)
@@ -87,7 +88,7 @@ final class HtmlRenderer(
         Purpose.Html,
         PageTags(_, expander.site, rules.references, rules.maps, languageOf(name), sheets)
       )
-    val revision = state.collect { case PageState.Saved(revision, _, _) => revision }
+    val revision = state.collect { case saved: PageState.Saved => saved.revision }
     val page = PageRun(
       expander.site,
       rules,

@@ -162,5 +162,14 @@ class ByLanguage(unittest.TestCase):
                 use.shown_by_language({"fawiki": case}, self.answers)
 
 
+class Libraries(unittest.TestCase):
+    def test_the_library_of_an_extension_that_our_modules_have_a_file_of_is_ours(self):
+        root = pathlib.Path(__file__).resolve().parent.parent.parent
+        files = root.glob("wikitext/lua/src/main/resources/**/scribunto/mw.ext.*.lua")
+        names = {file.name.removesuffix(".lua") for file in files}
+        self.assertTrue(names)
+        self.assertLessEqual(names, use.OUR_LIBRARIES)
+
+
 if __name__ == "__main__":
     unittest.main()

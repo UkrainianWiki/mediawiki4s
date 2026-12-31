@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
-import java.time.Instant
+import java.time.{Instant, ZoneOffset}
 
 import scala.collection.mutable
 
@@ -65,12 +65,20 @@ private[expand] final class Run(
     * or made into HTML.
     */
   lazy val size: Long = state match
-    case Some(PageState.Saved(_, size, _)) => size.getOrElse(Escaping.bytes(text))
-    case _                                 =>
+    case Some(saved: PageState.Saved) => saved.size.getOrElse(Escaping.bytes(text))
+    case _                            =>
       if purpose == Purpose.Html then Escaping.bytes(text) else 0L
 
   /** The times that the page has written. */
   lazy val times: Times = Times(this)
+
+  /** How far the wiki's clocks are from UTC now. MediaWiki has only that for the time at which a
+    * page was saved, also in the other half of the year.
+    */
+  def presentOffset: ZoneOffset =
+    val offset = site.zone.getRules.getOffset(at)
+    clockOffset = Some(offset)
+    offset
 
   /** What runs the modules that the page calls. */
   def scripts: Scripts =
@@ -102,6 +110,7 @@ private[expand] final class Run(
   private var argumentBytes = 0L
   private var expensive = 0
   private var readsTime = false
+  private var clockOffset: Option[ZoneOffset] = None
   private var isInCall = false
   private var begun: Option[Scripts] = None
 
@@ -117,6 +126,7 @@ private[expand] final class Run(
     tags = reader
     call = Span(0, document.source.length)
     if purpose != Purpose.Saving then messages.ask(Messages.namedIn(document))
+    pages.expect(FileAddress.namedIn(document, titles))
     val marked = Frame.root(this, document.source).page(document.nodesWithoutLinks)
     call = Span(0, document.source.length)
     tags.ended()
@@ -133,7 +143,7 @@ private[expand] final class Run(
       marked,
       text,
       problems.toVector,
-      pages.used(readsTime),
+      pages.used(readsTime, clockOffset),
       facts.defaultSort,
       facts.displayTitle,
       facts.places.all,

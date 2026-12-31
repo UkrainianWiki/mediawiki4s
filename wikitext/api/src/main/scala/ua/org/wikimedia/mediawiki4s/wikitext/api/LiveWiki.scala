@@ -9,10 +9,11 @@ import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, QueryParams}
+import ua.org.wikimedia.mediawiki4s.model.Protection
+import ua.org.wikimedia.mediawiki4s.modules.generated.{AllMessagesParams, InfoParams, QueryParams}
 import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Links, Revisions, Templates}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult, QueryBatch, QueryBuilder}
-import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, TitleText}
+import ua.org.wikimedia.mediawiki4s.title.{FileName, PageTitle, SiteInfo, TitleText}
 import ua.org.wikimedia.mediawiki4s.wikitext.WikiSyntax
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.html.{PageRules, ReferenceRules, StyleRules}
@@ -50,7 +51,8 @@ final class LiveWiki private (
       ZoneId.of(info.general.timezone),
       Some(info.interwikiMap),
       Some(wiki.site.specialPages),
-      ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid)
+      ownDigits = ExpansionSite.ownDigitsOn(info.general.wikiid),
+      files = Some(wiki.site.fileRules)
     )
 
   lazy val rules: PageRules =
@@ -117,6 +119,12 @@ final class LiveWiki private (
     )
 
   private val pictures = Kept[FileName, FileAnswer](clock)(filesOf)
+  private val guarded = Kept[PageTitle, Vector[OwnProtection]](clock)(protectionsOf)
+
+  /** What the wiki counts, on a shelf for one. */
+  private val counted =
+    val shelf = Kept.Shelf[SiteInfo.Numbers](1, _ => NumbersKeptFor)
+    Kept.onShelves[Unit, SiteInfo.Numbers](clock, _ => shelf)(_ => Map(() -> wiki.site.numbers))
 
   val source: PageSource = new PageSource:
     def pages(titles: Vector[PageTitle]): Map[PageTitle, PageAnswer] =
@@ -131,6 +139,15 @@ final class LiveWiki private (
     override def sizes(titles: Vector[PageTitle]): Map[PageTitle, Long] =
       val told = answers(texts.here(titles)).view.mapValues(_.size).toMap
       told ++ states(titles.filterNot(told.contains)).view.mapValues(_.size)
+    override def protections(
+        titles: Vector[PageTitle]
+    ): Map[PageTitle, Vector[OwnProtection]] = guarded(titles)
+    override def revisions(titles: Vector[PageTitle]): Map[PageTitle, LastRevision] =
+      for
+        case (title, Some(page)) <- texts(titles)
+        made <- page.made
+      yield title -> made
+    override def numbers: Option[SiteInfo.Numbers] = counted(Vector(())).get(())
     override def linked(titles: Vector[PageTitle]): Map[PageTitle, LinkedPage] =
       states(titles).view.mapValues(_.shown).toMap
     override def linkedFrom(
@@ -229,6 +246,44 @@ final class LiveWiki private (
     yield title -> state
     found.toMap
 
+  /** With what the pages are. Of a page that is not there the query tells nothing more, so whether
+    * it is protected from being made is asked by itself.
+    */
+  private def protectionsOf(titles: Vector[PageTitle]): Map[PageTitle, Vector[OwnProtection]] =
+    val found = for
+      batch <- wiki.query.titles(titles).prop(Info(Info.default ++ Info.protection)).batches.all
+      known = batch.pages.collect { case PageResult.Found(_, _, title, page, _) =>
+        title -> page.info.protection.flatMap(ownOf)
+      }.toMap
+      missing = batch.pages.collect { case PageResult.Missing(Some(title), _) => title }.toVector
+      there = batch.pages.collect { case PageResult.Found(id, _, title, page, _) =>
+        title -> State(shown(page.info.redirect), Some(id), page.info.length.toLong)
+      }
+      // A file of another repository has no page here, and a link to it is as to one that is there.
+      elsewhere = batch.pages.collect { case PageResult.Known(_, title, _, _) => title }
+      _ = states.keep(
+        (there ++ missing.map(_ -> State(LinkedPage.Missing, None, 0L)) ++
+          elsewhere.map(_ -> State(LinkedPage.Page, None, 0L))).toMap
+      )
+      without = missing ++ elsewhere
+      all = known ++ (if without.isEmpty then Map.empty else protectionsOfMissing(without))
+      title <- titles
+      own <- all.get(batch.titles.resolve(title))
+    yield title -> own
+    found.toMap
+
+  private def protectionsOfMissing(
+      titles: Vector[PageTitle]
+  ): Map[PageTitle, Vector[OwnProtection]] =
+    val asked = QueryParams().titles(titles*).prop("info").toParams ++
+      InfoParams().prop(InfoParams.Prop.Protection).toParams
+    val pages = wiki.request(QueryParams.meta.request(asked)).body("query")("pages").arr
+    pages
+      .map: page =>
+        val all = page("protection").arr.map(upickle.default.read[Protection](_))
+        PageTitle(page("title").str) -> all.toVector.flatMap(ownOf)
+      .toMap
+
   private def filesOf(names: Vector[FileName]): Map[FileName, FileAnswer] =
     val found = for
       batch <- wiki.query.titles(names).prop(ImageInfo.facts()).batches.all
@@ -248,6 +303,9 @@ object LiveWiki:
     * was told of properties is for [[LiveEntities.PropertiesKeptFor]].
     */
   val KeptFor: Duration = Duration.ofMinutes(5)
+
+  /** How long what a wiki counts is used again. */
+  val NumbersKeptFor: Duration = Duration.ofHours(1)
 
   /** The wiki that `wiki` asks. `commons` has the tables that modules read (`mw.ext.data`),
     * `wikidata` the items; give its `WikiConfig` no `maxLag`, which there also tells how far the
@@ -302,7 +360,8 @@ object LiveWiki:
 
   private val Data = "Data"
   private val MainSlot = "main"
-  private val TextFields = Revisions.ids ++ Revisions.slots
+  private val TextFields =
+    Revisions.ids ++ Revisions.slots ++ Revisions.timestamp ++ Revisions.user
 
   /** What a page is to a link, its number when it is there, and the bytes of its text. */
   final private case class State(shown: LinkedPage, id: Option[PageId], size: Long)
@@ -313,14 +372,27 @@ object LiveWiki:
   private type Asked = QueryBuilder[Identity, EmptyTuple, EmptyTuple, EmptyTuple]
   private type Informed = (info: Info.default.Row)
 
+  private def shown(isRedirect: Boolean): LinkedPage =
+    if isRedirect then LinkedPage.Redirect else LinkedPage.Page
+
   private def statesIn(batch: QueryBatch[Informed, ?]): Map[PageTitle, State] =
     batch.pages.collect {
       case PageResult.Found(id, _, title, page, _) =>
-        val shown = if page.info.redirect then LinkedPage.Redirect else LinkedPage.Page
-        title -> State(shown, Some(id), page.info.length.toLong)
+        title -> State(shown(page.info.redirect), Some(id), page.info.length.toLong)
       case PageResult.Known(_, title, _, _)   => title -> State(LinkedPage.Page, None, 0L)
       case PageResult.Missing(Some(title), _) => title -> State(LinkedPage.Missing, None, 0L)
     }.toMap
+
+  /** `None` for one that the page has from another, which is protected with all that it shows. */
+  private def ownOf(one: Protection): Option[OwnProtection] =
+    Option.when(one.source.isEmpty):
+      OwnProtection(
+        one.`type`,
+        one.level,
+        Option.when(one.expiry != Endless)(Instant.parse(one.expiry))
+      )
+
+  private val Endless = "infinity"
 
   /** What `generator` gives of `pages`. */
   final private class OfPages(generator: GeneratorModule, pages: Vector[PageTitle])
@@ -361,7 +433,8 @@ object LiveWiki:
       slot <- revision.slots.get(MainSlot)
       text <- slot.content
       model = slot.contentmodel.getOrElse(ContentModels.Wikitext)
-    yield SavedPage(id, revision.revid, title, model, text)
+      made = LastRevision(revision.timestamp, revision.user)
+    yield SavedPage(id, revision.revid, title, model, text, made = Some(made))
 
   private def answers(pages: Map[PageTitle, Option[SavedPage]]): Map[PageTitle, PageAnswer] =
     pages.view

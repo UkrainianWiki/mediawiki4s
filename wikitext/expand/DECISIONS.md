@@ -104,6 +104,9 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   as names of zones, Java's name may differ from PHP's without a problem being told.
 - The names of months and days are the wiki's own messages (`march-gen`, `may_long`) in its own language. For one that the site does not give the usual
   name is taken, and `MessageNotKnown` tells so.
+- **`{{#formatdate:}}`** (`FormattedDates`) reads the forms of MediaWiki's `DateFormatter`, with the names of months of the page's language in the first case, whole or short, and writes the one that its second argument
+  names. The order that a reader may have chosen in the settings of an account is not known here: it is always the one of a reader without a choice. What MediaWiki does with odd dates is kept: 31 February and
+  day 99 are dates, `0 BC` is `--001`, and a date with its month in the genitive (`15 січня 2001`) is none.
 - A page's times are counted as in MediaWiki, whose formats may have 6,000 bytes together. A date of more than 1,000 characters is not remembered, so the
   same call written twice counts twice then.
 
@@ -126,6 +129,46 @@ here. How it is checked against MediaWiki is in [CONTRIBUTING.md](../CONTRIBUTIN
   (`OwnRevision.Newest`): it costs no expensive question, and the page is not listed among its own templates. For an older revision MediaWiki gives the old one's size, but counts and lists it
   (`Older`). A text that is not saved, or whose state tells nothing, is asked about as any other page (`OfSource`).
 - **`#ifexist` of a page that was asked for its size or revision is not counted again**, as MediaWiki's cache of links knows then whether there is one.
+
+## Addresses of files (`{{filepath:}}`)
+
+- **It needs `ExpansionSite.files`** (`wiki.site.fileRules`), which `LiveWiki` and `HtmlRenderer` give; without them the call is the problem `NoFunction("filepath")`. What a file is tells
+  `PageSource.files`, asked once a page together with the modules' questions. The files that the page's own text names are asked for in one question when the first address is needed, those of a branch
+  that is not taken too.
+- **A book, a sound or a video in a size**, and a picture without a size of its own, is the problem `NoFile`: which picture there is of it is decided by the wiki's extensions. Without a size the
+  address is that of the file. A photo asked for as wide as it is, or wider, has its own address; one asked for by its height alone (`x100`) too.
+- **Such a file is none of the page's files**, as in MediaWiki; `Used.askedFor` has it.
+- **The marks by which Wikimedia counts where its files are asked from** (`?utm_source=…`) are left out of the address.
+
+## Protections (`{{PROTECTIONLEVEL:}}`, `{{PROTECTIONEXPIRY:}}`)
+
+- **`PageSource.protections` tells them**, asked once for each page, there or not, and only when a call needs it. One that the source does not know about leaves the call as it is written, with the
+  problem `PageNotKnown`. The first question about a page is one of the page's expensive ones, and each question about what is no page of the wiki; past the limit the answer is empty.
+  `{{PROTECTIONLEVEL:}}` of an action that is not done with such a page (`upload` of one that is no file) does not make the next question free, as in MediaWiki.
+- **A protection that has ended is none.** One that has an end makes the page depend on the time (`Used.readsTime`); `Used.guarded` has the pages asked about.
+- **The actions are MediaWiki's own**: `edit` and `move` of a page that is there, `upload` of a file, `create` of a page that is not. A wiki may have more (`$wgRestrictionTypes`): of such one without
+  a protection `{{PROTECTIONEXPIRY:}}` is empty, where MediaWiki says `infinity`.
+- **A protection by another page** (`cascade`) is not told, as in MediaWiki, whose functions for those (`{{CASCADINGSOURCES:}}`) are the problem `NoFunction`.
+- **The levels of pending changes** (`{{PENDINGCHANGELEVEL:}}`, of the extension FlaggedRevs) are the problem `NoFunction`.
+
+## When a page was saved and by whom (`{{REVISIONDAY}}`, `{{REVISIONUSER}}`)
+
+- **Of the page itself they are those of the revision that is expanded** (`PageState.Saved.made`), whatever has been saved since. Without a `PageState`, or without `made`, each is the problem
+  `NoVariable`.
+- **A text that is not saved** is of the time of the expansion, as in MediaWiki. Who will have saved it is the problem `NoVariable("revisionuser")`: MediaWiki has nothing there, and in a preview
+  the reader's own name.
+- **Of another page `PageSource.revisions` tells it**: its newest revision, for one expensive question a page together with its text and size. A page that is not there has a day and a month of `0`
+  and nothing else, as in MediaWiki. A name that is hidden is empty.
+- **The time is that of the wiki's zone as its clock is set now** (`$wgLocalTZoffset`), not as it was then: a page saved on a July evening is an hour earlier when it is read in winter, and
+  may have another day. `Used.clockOffset` has the offset that was taken, `None` where no such time was: a caller that keeps the page makes it anew when the zone has another one. MediaWiki does
+  not, and may show the old hour for as long as its cache keeps the page. The page does not depend on the time by this (`Used.readsTime`), so `action=expandtemplates` gives it no `ttl`, as there.
+
+## What the wiki counts (`{{NUMBEROFARTICLES}}`, `{{NUMBERINGROUP:}}`)
+
+- **`PageSource.numbers` tells them**, asked once a page and only by a page that needs one (`Used.readsNumbers`). Without them the calls are the problems `NoVariable` and `NoFunction`.
+- **A group that the source does not name has no members.** The names of groups are read in any case. The groups that an account is in by itself (`user`, `autoconfirmed`, `*`) have none in
+  MediaWiki, which counts the rows of the others; the API gives all accounts for `user`, which the functions leave out.
+- **The pages of a category or a namespace** (`{{PAGESINCATEGORY:}}`, `{{PAGESINNAMESPACE:}}`) are not here: the problem `NoFunction`.
 
 ## Coordinates (`{{#coordinates:}}`)
 
