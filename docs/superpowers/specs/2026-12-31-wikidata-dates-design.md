@@ -95,9 +95,11 @@ After #260 (the links' library) is merged. It need not wait for the second links
 - A script without our code (the sample's `truth.py` with times added) on the 214,715 items of 20 places that the links' review used: the same dates and counts.
 - Against the query service: the humans who died in 1956 (P570 year 1956), with what differs explained by edits after the dump's day, by Julian dates near the year's turn, or written down as a fault.
 
-## Open, for the owner
+## Decided by the owner (2026-12-31)
 
-- **Every time property, or a list** (P569, P570, P571, P576, P577, P580, P582, P585)? All is the links' rule and costs 200 to 300 MB, most of it P577 of scholarly articles; a list saves that and makes the next property a new pass.
-- **The bit for P1480**, and whether the bounds P1319 and P1326 of an "unknown value" date ("died after 1941") should be kept too: the bot could then list the authors whose death is unknown but late enough.
-- **`TimeValue` in PR 1 of the bot** (`wikibase-statements`) already, rather than changed here after it lands: one change fewer, if that pull request is still open when this is approved.
-- **The folder's name**: `ItemLinks` and `wikidata-{day}-links` then hold dates too. Kept so for now; a name such as `WikidataFacts` would be a rename across the links' pull requests.
+The design was approved with these answers:
+
+- **Every time property** is kept, as the links keep every property: 200 to 300 MB is affordable, and a list would be an arbitrary cut.
+- **The P1480 bit is kept now.** The bounds P1319 and P1326 of an "unknown value" date wait until a list asks for them.
+- **`TimeValue` comes with this pull request,** which then changes `StatementValue.Time` of `api/ext-wikibase` to use it: the bot is being built on the first form, and nothing is released yet.
+- **The names `ItemLinks` and `wikidata-{day}-links` stay for now;** a rename is settled in this pull request if it is wanted.
