@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.{ProjectName, Property}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.ProjectName
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
