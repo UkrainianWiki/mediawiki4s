@@ -1,0 +1,135 @@
+package ua.org.wikimedia.mediawiki4s.bots.publicdomain
+
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.id.EntityId
+import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.title.{Category, Namespace, PageTitle}
+import ua.org.wikimedia.mediawiki4s.wikitext.{WikiSyntax, Wikitext}
+
+/** An item that a wiki names as a candidate, with what names it and its pages there. */
+final case class Found(
+    item: EntityId,
+    sources: Vector[Source],
+    article: Option[PageTitle],
+    wikisource: Option[PageTitle]
+)
+
+/** What one reading of a wiki named.
+  *
+  * @param withoutItem
+  *   the named pages without an item, for the review table
+  */
+final case class Candidates(found: Vector[Found], withoutItem: Vector[PageTitle])
+
+/** A search answer that did not hold every page found: nothing is made of it. */
+final class IncompleteSearch(message: String) extends RuntimeException(message)
+
+/** The authors that uk.wikipedia and uk.wikisource name for a year. */
+object WikiCandidates:
+
+  /** uk.wikisource's `Автор`. */
+  val AuthorNamespace: Namespace = Namespace(102)
+
+  private val ItemProperty = "wikibase_item"
+  private val PosthumousCategory = "Посмертно реабілітовані"
+  private val AuthorTemplate = "автор"
+  private val RehabilitationField = "реабілітація"
+
+  private def diedCategory(year: Int): String = s"Померли $year"
+
+  /** The articles of `Категорія:Померли {year}`. */
+  def died(wikipedia: Wiki[Identity], year: Int): Candidates =
+    val titles = articles(wikipedia, diedCategory(year))
+    candidates(wikipedia, titles) { (item, title) =>
+      Found(item, Vector(Source.DiedCategory(year)), Some(title), None)
+    }
+
+  /** The author pages whose template `автор` has `year` as the first year of its field
+    * `реабілітація`. The pages are found by a search and confirmed by their text, so a year in
+    * other text is not taken. Fails with [[IncompleteSearch]] on an answer that was cut, and never
+    * gives a shorter list.
+    */
+  def rehabilitated(wikisource: Wiki[Identity], year: Int): Candidates =
+    val hits = search(wikisource, s"""insource:"$RehabilitationField $year"""")
+    val texts = textsOf(wikisource, hits)
+    lazy val syntax =
+      WikiSyntax.of(wikisource.site.titleCodec, wikisource.site.markupWords)
+    val confirmed = hits.filter { title =>
+      texts.get(title).exists { text =>
+        Wikitext.parse(text, syntax).templates(AuthorTemplate).exists { call =>
+          call
+            .value(RehabilitationField)
+            .flatMap(value =>
+              RehabilitationHint.yearsIn(RehabilitationHint.written(value)).headOption
+            )
+            .contains(year)
+        }
+      }
+    }
+    candidates(wikisource, confirmed) { (item, title) =>
+      Found(item, Vector(Source.WikisourceAuthor(title, year)), None, Some(title))
+    }
+
+  /** The articles of `Категорія:Посмертно реабілітовані`, each with that source, and with a hint
+    * where [[RehabilitationHint]] reads `year` in its text. An article that has no text to read is
+    * named all the same, without a hint.
+    */
+  def hinted(wikipedia: Wiki[Identity], year: Int): Candidates =
+    val titles = articles(wikipedia, PosthumousCategory)
+    val texts = textsOf(wikipedia, titles)
+    candidates(wikipedia, titles) { (item, title) =>
+      val hint = texts
+        .get(title)
+        .filter(RehabilitationHint.years(_).contains(year))
+        .map(_ => Source.WikipediaHint(title, year))
+      Found(item, Source.PosthumouslyRehabilitated +: hint.toVector, Some(title), None)
+    }
+
+  private def articles(wiki: Wiki[Identity], category: String): Vector[PageTitle] =
+    val params =
+      CategoryMembersParams().title(Category(category)).namespace(Namespace.Main)
+    wiki.pager(CategoryMembers(params)).all.map(_.title)
+
+  private def search(wiki: Wiki[Identity], query: String): Vector[PageTitle] =
+    val params =
+      SearchParams(query).namespace(AuthorNamespace).info(SearchParams.Info.Totalhits)
+    val answers = wiki.pager(Search.answers(Search.page, params).posted).all
+    val titles = answers.flatMap(_.hits).map(_.title)
+    if answers.exists(_.truncated) then
+      throw IncompleteSearch(s"search $query: the server truncated an answer")
+    answers.headOption.flatMap(_.totalHits).filter(_ > titles.size).foreach { total =>
+      throw IncompleteSearch(s"search $query: ${titles.size} of $total pages read")
+    }
+    titles
+
+  private def textsOf(wiki: Wiki[Identity], titles: Vector[PageTitle]): Map[PageTitle, String] =
+    wiki.pages
+      .texts(titles)
+      .all
+      .collect { case PageResult.Found(_, _, title, page, _) => title -> page.content }
+      .toMap
+
+  /** `found` for each of `titles` that has an item, the others beside them. */
+  private def candidates(wiki: Wiki[Identity], titles: Vector[PageTitle])(
+      found: (EntityId, PageTitle) => Found
+  ): Candidates =
+    val items = itemsOf(wiki, titles)
+    val (without, named) = titles.partitionMap { title =>
+      items.get(title).map(found(_, title)).toRight(title)
+    }
+    Candidates(named, without)
+
+  private def itemsOf(wiki: Wiki[Identity], titles: Vector[PageTitle]): Map[PageTitle, EntityId] =
+    val props = PageProps(PagePropsParams().prop(ItemProperty))
+    titles
+      .grouped(wiki.multiValueLimit)
+      .flatMap { batch =>
+        wiki.query.titles(batch).prop(props).pages.all.collect {
+          case PageResult.Found(_, _, title, found, _) =>
+            title -> found.pageprops.get(ItemProperty).flatMap(EntityId.parse)
+        }
+      }
+      .collect { case (title, Some(item)) => title -> item }
+      .toMap
