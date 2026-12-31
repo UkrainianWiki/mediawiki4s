@@ -1,15 +1,15 @@
-# program 1c9849ae
+# program 47218c4d
 id	case	state
 run/tree-1	94776d6a	same
 run/tree-2	d320e77b	same
-run/tree-3	54d5ce91	other
-run/tree-4	354769ef	other
+run/tree-3	54d5ce91	same
+run/tree-4	354769ef	same
 run/tree-5	a139f32e	same
 run/tree-6	5380d85e	same
 run/tree-7	85d2f313	same
 run/tree-8	d6e31431	same
 run/tree-9	22938c0a	same
-run/tree-10	db544a25	other
+run/tree-10	db544a25	same
 run/tree-11	b977abdd	same
 run/tree-12	2dc8f2a4	same
 run/read-1	96f8048b	same
@@ -78,6 +78,6 @@ run/lists-7	c416e49e	other
 run/lists-8	7ead6647	other
 run/lists-9	1c203756	other
 run/lists-10	36b51844	other
-run/lists-11	04f0f194	other
+run/lists-11	04f0f194	same
 run/lists-12	ff059eab	other
 run/lists-13	d63c676a	other

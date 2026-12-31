@@ -57,7 +57,11 @@ def tree(case):
 
 
 def tables(case):
-    return [table.data(span=False) for table in wikitextparser.parse(case["text"]).tables]
+    """`tables` has those of wikitext. Of HTML there are tags, and those that stand in them."""
+    page = wikitextparser.parse(case["text"])
+    return [*(table.data(span=False) for table in page.tables),
+            *([[cell.contents for cell in row.get_tags() if cell.name in ("td", "th")]
+               for row in table.get_tags("tr")] for table in page.get_tags("table"))]
 
 
 def lists(case):
@@ -70,7 +74,17 @@ def lists(case):
                     else full[one.level - 1]
                 found.append([KINDS[mark], one.level, item])
                 add(one.sublists(place))
-    add(wikitextparser.parse(case["text"]).get_lists())
+    page = wikitextparser.parse(case["text"])
+    add(page.get_lists())
+    # Of HTML there are tags, and those that stand in them.
+    around = [one for name in ("ul", "ol") for one in page.get_tags(name)]
+    for item in sorted(page.get_tags("li"), key=lambda one: one.span):
+        lists_ = [one for one in around if one.span[0] < item.span[0] < one.span[1]]
+        own = item.contents
+        for inner in around:
+            if item.span[0] < inner.span[0] < item.span[1]:
+                own = own.replace(inner.string, "")
+        found.append([max(lists_, key=lambda one: one.span[0]).name, len(lists_), own])
     return found
 
 

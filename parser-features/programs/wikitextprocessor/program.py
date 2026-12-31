@@ -31,7 +31,10 @@ def read(case):
 
 
 def changed(case):
-    """The arguments of a call are lists that a program may change; there is no method for it."""
+    """The arguments of a call are lists that a program may change; there is no method for it. The
+    blanks around a value are in them, so they are kept."""
+    nodes = {name: parsed({**case, "text": value}).children
+             for name, value in case.get("set", {}).items()}
     root = parsed(case)
     call = call_of(root, case["call"])
 
@@ -47,9 +50,13 @@ def changed(case):
     for name, value in case.get("set", {}).items():
         place = place_of(name)
         if place is None:
-            call.largs.append([f"{name}={value}"])
+            call.largs.append([f"{name}=", *nodes[name]])
         else:
-            call.largs[place] = [f"{name}={value}"]
+            old = wtp.node_to_wikitext(call.largs[place])
+            own, equals, was = old.partition("=") if "=" in old else ("", "", old)
+            before = was[:len(was) - len(was.lstrip())]
+            behind = was[len(was.rstrip()):] if was.strip() else ""
+            call.largs[place] = [own + equals + before, *nodes[name], behind]
     for name in case.get("remove", []):
         place = place_of(name)
         if place is not None:
@@ -96,9 +103,19 @@ def tree(case):
 
 
 def tables(case):
-    return [[[wtp.node_to_wikitext(cell.children) for cell in row.find_child(CELLS)]
-             for row in table.find_child(NodeKind.TABLE_ROW)]
-            for table in parsed(case).find_child_recursively(NodeKind.TABLE)]
+    """Those of wikitext, and those written in HTML, which are other nodes of the same tree."""
+    root = parsed(case)
+
+    def text(cell):
+        return wtp.node_to_wikitext(
+            list(cell.invert_find_child(NodeKind.TABLE, include_empty_str=True)))
+    return [
+        *([[text(cell) for cell in row.find_child(CELLS)]
+           for row in table.find_child(NodeKind.TABLE_ROW)]
+          for table in root.find_child_recursively(NodeKind.TABLE)),
+        *([[text(cell) for cell in row.find_child(NodeKind.HTML) if cell.tag in ("td", "th")]
+           for row in table.find_html_recursively("tr")]
+          for table in root.find_html_recursively("table"))]
 
 
 def lists(case):
@@ -110,8 +127,22 @@ def lists(case):
         found.append([KINDS[marks[-1]], len(marks), wtp.node_to_wikitext(own)])
         if item.definition:
             found.append(["dd", len(marks), wtp.node_to_wikitext(item.definition)])
-    for item in parsed(case).find_child_recursively(NodeKind.LIST_ITEM):
+
+    def of_html(node, level):
+        for one in node.find_child(NodeKind.HTML):
+            if one.tag not in ("ul", "ol"):
+                of_html(one, level)
+                continue
+            for item in one.find_html("li"):
+                own = [child for child in item.children
+                       if not (isinstance(child, WikiNode) and child.kind == NodeKind.HTML
+                               and child.tag in ("ul", "ol"))]
+                found.append([one.tag, level, wtp.node_to_wikitext(own)])
+                of_html(item, level + 1)
+    root = parsed(case)
+    for item in root.find_child_recursively(NodeKind.LIST_ITEM):
         add(item)
+    of_html(root, 1)
     return found
 
 

@@ -10,6 +10,7 @@ Run it with python3 -I.
 """
 
 import collections
+import html
 import html.parser
 import json
 import os
@@ -33,6 +34,8 @@ KEYS = {"tree": "tree", "tables": "tables", "lists": "lists", "read": "value", "
         "stays": "text"}
 # What a program is told of a probe.
 TOLD = ("id", "row", "title", "text", "pages", "kinds", "call", "name", "set", "remove")
+# The kinds of elements of which a probe asks no name.
+NAMELESS = {"comment", "bold", "table"}
 # The program failed and not the parser, of which nothing is known then.
 PROGRAM = "program"
 
@@ -52,13 +55,13 @@ def question(case):
 # What the answers are compared by.
 
 def words(text):
-    return " ".join(text.split())
+    return " ".join(html.unescape(text).split())
 
 
 def name_of(kind, name):
     """The name of an element as it is compared: without comments, `_` and the blanks around it, a
     template's with any first letter."""
-    if name is None:
+    if kind in NAMELESS:
         return None
     name = words(COMMENT.sub("", str(name)).replace("_", " "))
     if kind == "template":

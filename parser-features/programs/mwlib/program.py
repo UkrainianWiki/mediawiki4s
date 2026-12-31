@@ -10,7 +10,8 @@ from mwlib.parser.refine.uparser import parse_string
 
 from protocol import serve
 
-LISTS = (ItemList, advtree.DefinitionList)
+ITEMS = (advtree.Item, advtree.DefinitionTerm, advtree.DefinitionDescription)
+LISTS = (ItemList, advtree.DefinitionList, *ITEMS)
 
 
 class Page:
@@ -28,9 +29,6 @@ class Pages:
         return get_siteinfo("en")
 
     def get_url(self, title, revision=None):
-        return None
-
-    def get_source(self, title, revision=None):
         return None
 
     def normalize_and_get_page(self, title, defaultns=0):
@@ -88,7 +86,7 @@ def lists(case):
             kind = "ol" if node.parent.numbered else "ul"
         else:
             continue
-        level = sum(isinstance(one, LISTS) for one in node.get_parents())
+        level = 1 + sum(isinstance(one, ITEMS) for one in node.get_parents())
         found.append([kind, level, "".join(child.get_all_display_text() for child in node
                                            if not isinstance(child, LISTS))])
     return found

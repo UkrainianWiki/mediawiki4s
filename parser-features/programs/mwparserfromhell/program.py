@@ -7,7 +7,7 @@ from mwparserfromhell.nodes import Argument, Comment, Heading, Tag, Template, Wi
 
 from protocol import first, serve
 
-LISTS = {"ul": "ul", "ol": "ol", "dl": None}
+LISTS = ("ul", "ol", "dl")
 ITEMS = ("li", "dt", "dd")
 
 
@@ -88,7 +88,10 @@ def lists(case):
         tag = str(item.tag)
         kind = tag if tag != "li" else around[-1] if around else \
             {"#": "ol"}.get(item.wiki_markup, "ul")
-        found.append([kind, max(1, len(around)), str(item.contents)])
+        own = "".join(str(one) for one in item.contents.nodes
+                      if not (isinstance(one, Tag) and str(one.tag) in LISTS)) \
+            if item.contents else ""
+        found.append([kind, max(1, len(around)), own])
     return found
 
 
