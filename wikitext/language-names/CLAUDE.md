@@ -1,3 +1,5 @@
 # wikitext/language-names
 
-`wikitextLanguageNames` (`wikitext/language-names/`, `mediawiki4s-wikitext-language-names`, package `wikitext.languagenames`, on `wikitextExpand` alone, for its port `LanguageNames`): what the extension `cldr` calls languages in each of 287 languages, a file each, written by `scripts/wikitext-truth.sh save-languages` alone and read when it is asked for. `LuaModules().naming(AllLanguageNames)` gives it, by which `{{#language:}}` and `mw.language.fetchLanguageName(s)` go (`LanguageNaming` of `wikitextLua`, with the fallbacks); without it Java's name stands in for a plain code (`JavaNames`), else the problem is `NoLanguageNames` ([wikitext/lua/DECISIONS.md](../lua/DECISIONS.md)).
+`wikitextLanguageNames` (`mediawiki4s-wikitext-language-names`, package `wikitext.languagenames`, on `wikitextExpand` alone, for its port `LanguageNames`): what the extension `cldr` calls languages in each of 287 languages, a file each, which `scripts/wikitext-truth.sh save-languages` alone writes.
+
+`LuaModules().naming(AllLanguageNames)` gives them to `{{#language:}}` and `mw.language.fetchLanguageName(s)`. The fallbacks are in `LanguageNaming` of `wikitextLua`, and what happens without this module (Java's names, else the problem `NoLanguageNames`) is in [lua/DECISIONS.md](../lua/DECISIONS.md#mwlanguage-and-mwmessage).

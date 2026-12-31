@@ -1,3 +1,7 @@
 # wikitext/tools
 
-`wikitextTools` (`wikitext/tools`, unpublished, package `wikitext.tools`, on `core`, `dumpsPages` and the tests of `wikitextHtml`, `wikitextLua` and `wikitextWikidata`): our answers to the cases of `parser-features/`, a folder outside sbt ([its README](../../parser-features/README.md)) that makes [docs/parser-features.md](../../docs/parser-features.md): every tag, function, variable and switch of Wikimedia's wikis, and whether our modules have it. `make.py` has the rules of a state (a control, a name that we tell we lack, the languages that count) and refuses answers that are not to the cases as they are. `OurAnswersSpec` fails when a change of a module changes an answer. `MarkupCount` counts over a wiki's dumps how many pages use each name (`parser-features/use/`), by which `use.py` ranks our gaps and tells which wikis the count needs.
+`wikitextTools` (package `wikitext.tools`, unpublished, on the client's `core`, `dumpsPages`, `wikitextLanguageNames` and the tests of `wikitextHtml`, `wikitextLua` and `wikitextWikidata`) does for `parser-features/`, a folder outside sbt, what needs our modules. [Its README](../../parser-features/README.md) has the files, the scripts and the commands. `Main` has three:
+
+- `answers`: our answers to its cases. `OurAnswersSpec` fails when a change of a module changes one.
+- `official`: our answers to MediaWiki's own tests. `OfficialAnswersSpec` fails in the same way.
+- `count`: how many pages of a wiki's dumps use each name (`MarkupCount`, `ModuleUse`), by which `use.py` there ranks our gaps.
