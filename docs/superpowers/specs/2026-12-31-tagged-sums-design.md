@@ -4,7 +4,8 @@ Date: 2026-12-31. Status: written, awaiting the owner's approval. This is the fi
 the opaque-types order the owner set in the opaque-ids design (`2026-12-22-opaque-ids-design.md`,
 "Continuation: names, titles and sums"). That design already decided the shape of a sum and named
 the first cases. This design adds what the owner decided on 2026-12-31: the sums go in the generator
-too, the single setters of a group are removed, and pull requests 2 and 3 are under the
+too, the single setters of a group are removed, the groups are recorded from the wiki's answers into
+the snapshot, and the pull requests of the mechanism and of the other groups are under the
 generated-code exception.
 
 ## Intent
@@ -59,70 +60,61 @@ Added on 2026-12-31:
   was not chosen because it keeps the misuse possible. There is no release yet, so only the
   repository's own call sites change. A caller that wants an unusual combination still has the raw
   `.param(…)`.
-- **Pull requests 2 and 3 are under the generated-code exception** (see "Pull requests").
+- **The groups are recorded, not read by a person.** A probe of the test container records which
+  parameters exclude each other, from the wiki's own errors, into the snapshot beside `paraminfo`.
+  The hand-kept table only decides what a recording cannot: the sum's name, its cases, and the
+  reasons for what is left out. This follows the trial below.
+- **The pull requests of the mechanism and of the other groups (3 and 4 below) are under the
+  generated-code exception** (see "Pull requests").
 
-## What the sources say (MediaWiki 1.47.1, read 2026-12-31)
+## What the sources say (MediaWiki 1.47.1 and 1.43, read and measured 2026-12-31)
 
 `paraminfo` carries nothing about exclusivity: a parameter has only its `index`, `name`, `type`,
 `required`, `multi`, `default`, limits and `deprecated`. The help text says "Cannot be used together
-with" for 35 parameters in 17 modules. The authority is the PHP, which checks the groups when the
-request runs, through four helpers of `ApiBase`:
+with" for 35 parameters in 17 modules. The PHP checks the groups when the request runs, through four
+helpers of `ApiBase`, each with its own error, whose message names the parameters (`<var>…</var>`,
+or plain names in older messages) under `errorformat=raw`:
 
-| Helper | Meaning | Sum |
-|---|---|---|
-| `requireOnlyOneParameter` | exactly one of them | a required sum: an `apply` argument |
-| `requireMaxOneParameter` | at most one | an optional sum: a setter |
-| `requireNoConflictingParameters` (since 1.44) | a trigger excludes others | folded into the sum it constrains |
-| `requireAtLeastOneParameter` | one or more | no sum (several may be sent): a finding of `Explain` |
+| Helper | Meaning | Error key | Sum |
+|---|---|---|---|
+| `requireOnlyOneParameter` | exactly one of them | `apierror-missingparam-one-of` when none, `apierror-invalidparammix` when two | a required sum: an `apply` argument |
+| `requireMaxOneParameter` | at most one | `apierror-invalidparammix` | an optional sum: a setter |
+| `requireNoConflictingParameters` (since 1.44) | a trigger excludes others | `apierror-invalidparammix-cannotusewith` | folded into the sum it constrains |
+| `requireAtLeastOneParameter` | one or more | `apierror-missingparam-at-least-one-of` | no sum (several may be sent): a finding of `Explain` |
 
-The checks in `includes/Api` of 1.47.1 are listed below. `getTitleOrPageId` and
-`getTitleFromTitleOrPageId` call `requireOnlyOneParameter(title, pageid)` for the modules that use
-them.
+`getTitleOrPageId` and `getTitleFromTitleOrPageId` call `requireOnlyOneParameter(title, pageid)` for
+the modules that use them. Other code makes the same errors by hand: the page set's
+(`titles`, `pageids`, `revids`, `generator`), and the revision modules' for `slots`.
 
-- **Exactly one.**
-  - `title` or `pageid`: `edit`, `delete`, `protect`, `rollback`, `changecontentmodel`,
-    `setpagelanguage`, `stashedit`.
-  - `{prefix}title` or `{prefix}pageid`: `query+backlinks`, `query+embeddedin`,
-    `query+imageusage` (through `ApiQueryBacklinks`), `query+categorymembers`.
-  - `from` or `fromid`: `move` and `mergehistory`. `to` or `toid`: `mergehistory`.
-  - `block` and `unblock`: `id`, `user` or `userid`.
-  - `query+usercontribs`: `user`, `userids`, `userprefix` or `iprange`.
-  - `patrol`: `rcid` or `revid`.
-  - `userrights`: `user` or `userid`.
-  - `stashedit`: `stashedtexthash` or `text`.
-  - `upload`: `filekey`, `file` or `url`, unless `chunk` is set.
-- **At most one.**
-  - `block`: `newblock` or `reblock`, and neither together with `id` (`requireNoConflictingParameters`).
-  - `parse`: one of `page`, `pageid` and `oldid`, and none of them together with `text`, `title` or
-    `revid`.
-  - `import`: `namespace` or `rootpage`.
-  - `query+blocks`: `users` or `ip`.
-  - `query+users`: `userids` or `users`.
-  - `user` or `excludeuser`: `query+allrevisions`, `query+deletedrevisions`,
-    `query+recentchanges`, `query+revisions`, `query+watchlist`.
-  - `query+revisions`: `startid` or `start`, and `endid` or `end`.
-  - `query+recentchanges`: `title` or `namespace`.
-  - `query+logevents`: `title`, `prefix` or `namespace`.
-  - `query+allusers`: `group` or `excludegroup`.
-  - `query+contributors`: `group`, `excludegroup`, `rights` or `excluderights`.
-  - `setnotificationtimestamp`: `timestamp`, `torevid` or `newerthanrevid`.
-  - `query+random`: `filterredir` or `redirect`.
-  - `query+langlinks` and `query+iwlinks`: `url` or `prop`.
-  - `expandtemplates`: `prop` or `generatexml`.
-  - `clientlogin`: `reauthenticate` or `continue`.
-  - `compare`: `{side}text` or `{side}slots`, and `{side}section` or `{side}slots`.
-- **At least one.**
-  - `compare`: `fromtitle`, `fromid`, `fromrev`, `fromtext` or `fromslots`, and the same for `to`
-    with `torelative`.
-  - `edit`: `text`, `appendtext`, `prependtext` or `undo`.
-  - `tag`: `revid`, `rcid` or `logid`.
-  - `clientlogin`, `linkaccount`, `createaccount`: `continue` or `returnurl`.
-  - `query+stashimageinfo`: `filekey` or `sessionkey`.
+**The trial: asking the wiki.** A throwaway probe sent each of core's 123 recorded modules wrong
+requests on the stock container (`mediawiki:1.47`, the version scan's wiki, the admin account
+through `clientlogin`, the account steps anonymously): first only the required parameters, adding
+one member of each set a `missingparam` error names; then every optional parameter at once,
+keeping each member of each clash in turn (at most 150 requests a module). It made 869 requests and
+took seconds. Compared with the calls of the four helpers in 1.47.1's `includes/Api`:
 
-The help names three pairs that the PHP checks in other ways: `query+allimages`' `user` with
-`filterbots`, `query+alldeletedrevisions`' `user` with `from`, `to`, `prefix` and `excludeuser`, and
-the `unique` of `allfileusages`, `alllinks`, `alltransclusions` and `allredirects` with some `prop`
-values. The builder reads where each is checked.
+- It found 72 of the PHP's 80 exclusive pairs and 24 of its 30 required sets; 37 of 46 modules
+  exactly.
+- It found 54 pairs those calls lack, all real: the page set's (`purge`, `imagerotate`, `watch`,
+  `setnotificationtimestamp`; `action=query`, not probed, has it too), `slots` against the
+  deprecated content parameters in `query+revisions`, `allrevisions`, `deletedrevisions` and
+  `alldeletedrevisions`, and `alldeletedrevisions`' `user` against `from`, `to`, `prefix` and
+  `excludeuser` (two of the three pairs the help names whose check is not one of the helpers).
+- What it missed, each for a reason a recording can state:
+  - `recentchanges`' `title` with `namespace`: checked only when the title is outside the namespace,
+    so a conflict of values, not a group;
+  - `compare`'s `to` side (reached only once the `from` side's revision exists), `stashedit`'s
+    `title` or `pageid` (after another failure), `upload`'s `file` (no file sent): reached with
+    better values or not at all;
+  - `setpagelanguage`: switched off in the stock wiki's settings (`$wgPageLanguageUseDB`);
+  - `clientlogin`, `createaccount`, `linkaccount`: their missing parameter came without a name the
+    probe read.
+- On 1.43 (`mediawiki:1.43`, 852 requests) the only difference that is a version's is `block`:
+  `id`, `newblock` and `reblock`, with their checks, are new in 1.44. On 1.43 the parameters do not
+  exist, so a version rule for the checks is not needed.
+
+The trial's scripts, results and a README are in
+`$XDG_CACHE_HOME/mediawiki4s/perf/2026-12-31-exclusive-params/`.
 
 `compare` does not check exclusivity among `title`, `id` and `rev`: `ApiComparePages` takes the
 first that is set. The sum still sends one of them, because a request with two is a mistake whose
@@ -130,16 +122,37 @@ result depends on the server's order.
 
 ## The design
 
+### The recording: `snapshots/{set}/groups.json`
+
+A codegen command, `snapshot-groups {set}` (`sbt "snapshotGroups core"`), probes the running
+container as the trial did and writes `snapshots/{set}/groups.json`. Like the rest of `snapshots/`,
+the file is never edited by hand.
+
+- **What it holds:** the MediaWiki version, and per module its groups (the check, `only`, `max`,
+  `conflict` or `least`, and the unprefixed members) and what was not reached (the step and the
+  error that stopped the probe, by code and key). It holds no value that was sent, and it is sorted
+  so that a new recording's diff shows only what changed.
+- **Where it runs:** only against the container, on a loopback address, as the container's crawl
+  does. Unlike that crawl it logs in, because the write modules check rights before their
+  parameters: as the container's admin, from the variables of `scripts/mediawiki-container.sh env`,
+  which are never printed. It never runs against a live wiki: a probe that passes every check would
+  perform its action.
+- **Values:** harmless ones of each type, as the trial's (a missing page for a `string` title, an
+  existing one for a `title` parameter, ids no row has, `infinite` for an expiry, a content model
+  and format that agree); the slot templates with `main`. The builder may improve them to reach
+  what the trial missed.
+- **When:** with each recording of a set's `paraminfo`, in the same pull request.
+  `codegen/CONTRIBUTING.md`'s steps for a new MediaWiki gain it, and its rule that a recording's diff
+  is read before it is committed covers this file.
+
 ### The table: `sum-params.tsv`
 
 There is a new hand-kept file in `codegen/src/main/resources/`, sorted, its fields in its head like
-the others. It has three kinds of line:
+the others. It decides the sums over the recorded groups and has four kinds of line:
 
-- **A group line:** the module path, the group's setter name, the check and the sum's type. The
-  check is the PHP helper's: `only` (`requireOnlyOneParameter`: required, an `apply` argument),
-  `max` (`requireMaxOneParameter`: optional, a setter) or `conflict`
-  (`requireNoConflictingParameters`, since 1.44: optional, a setter). The type is either a shared
-  sum (below) or `own`, a sum generated into the module's companion.
+- **A group line:** the module path, the group's setter name and the sum's type. The check and the
+  members come from the recording. The type is either a shared sum (below) or `own`, a sum
+  generated into the module's companion.
 - **A case line:** the module path, the group's setter name, the case's name, and what the case
   sends. That is a list of members, each one of these:
   - a wire parameter whose value becomes a field of the case (`ids`, or `target?` for an optional
@@ -147,8 +160,13 @@ the others. It has three kinds of line:
   - a wire parameter with a fixed value (`type=revision`, `reblock`, `rvdiffto=prev`);
   - a shared sum over wire parameters of its own (`parse`'s `Page(PageRef)` over `page` and
     `pageid`, below).
-- **A `least` line:** the module path and the parameters of which at least one must be sent. It has
-  no setter and no sum; `Explain` alone reads it, through `docs.json`.
+- **A `php` line:** a group the recording cannot reach, with its check, its members, the PHP file
+  and line, and the reason (`setpagelanguage` is switched off in the stock wiki). It counts as
+  recorded for everything else.
+- **A left-out line:** a recorded group that gets no sum, with its reason (the list below).
+
+`revisiondelete`'s `type` with `ids` and `diffto`'s values are not exclusive parameters, so no probe
+finds them: their group lines stand alone, with the check the table gives (`only` and `max`).
 
 A field's type comes from the member parameter by the rules that type its setter today:
 `id-params.tsv`, `title-params.tsv`, `subtypes`, enums, namespaces and instants. The exception is a
@@ -163,19 +181,19 @@ fraction of a second is refused inside `F`, as `RevisionDelete.archived` does to
 
 Generation stops with a `GenerationError` in these cases:
 
-- a line names an unknown parameter;
-- a parameter is in two groups;
+- a line names an unknown parameter, or a group that is neither recorded nor a `php` line;
+- a parameter is in two sums;
 - a member that is not a plain `string` carries a kind, or a member with a kind also has a line in
   `id-params.tsv` or `title-params.tsv`;
 - a shared sum's cases do not fit its members' types;
 - two setters clash (`Renderer.checkClassNames`).
 
-A completeness test, `SumParamsSpec`, sits beside `NameFilesSpec`. It fails when a parameter whose
-recorded help says "Cannot be used together with" is in no group and not in a `SumLeftOut` list with
-a reason. It also fails when a table line matches nothing. The PHP checks are not recorded, so the
-test cannot see them. The table's head therefore names the MediaWiki version its groups were read
-from, and `codegen/CONTRIBUTING.md`'s steps for a new MediaWiki gain one: read the four helpers'
-calls again.
+A completeness test, `SumParamsSpec`, sits beside `NameFilesSpec`. It fails when a recorded group
+(other than `least`) has no sum and no left-out line, when a module the recording did not reach has
+no reason in its own list, when a `php` line names a group that the recording now has (record it,
+drop the line), and when a table line matches nothing. A parameter whose help says "Cannot be used
+together with" and that is in no recorded group fails it too, so the help still catches a group
+the probe misses.
 
 ### Shared sums and module sums
 
@@ -201,7 +219,11 @@ That matters for chaining and the pipeline API.
   - `DiffTo` (`Revision(id)`, `Prev`, `Next`, `Cur`), for the four deprecated `diffto` parameters;
   - `Compare.Side` (`Title`, `Id`, `Rev`; `Relative(prev | next | cur)` for the `to` side only:
     `from` takes the union without it);
-  - `UserFilter` (`Only(user)` or `Except(user)`), for the five `user` or `excludeuser` pairs.
+  - `UserFilter` (`Only(user)` or `Except(user)`), for the five `user` or `excludeuser` pairs;
+  - the page set's sum (`Titles`, `Ids`, `Revisions`, `Generator`), for `action=query` and the
+    modules that take a page set (`purge`, `watch`, `imagerotate`, `setnotificationtimestamp` and
+    the others). How its `Generator` case meets the query engine's generators, and whether the
+    engine's private `PageSet` becomes it, is the builder's.
 - **Module sums (`own`)** are generated into the module's companion from the case lines, for
   example:
   - `RevisionDeleteParams.Items`: `Revisions(ids, target?)`, `Archived(target, at)`,
@@ -252,11 +274,11 @@ That matters for chaining and the pipeline API.
 
 ### apidocs
 
-- **`docs.json` gains a `groups` list per module:** the setter, the check (`only`, `max`,
-  `conflict` or `least`), its argument position, the sum's type, and each case with its members
-  (wire name to field with its kind and encoding, a fixed value, or a nested shared sum). A `least`
-  entry has only its check and its parameters. A member's `ParamDoc` names its group. `DocsReader` and `DocsResource` change together, as the
-  contract requires, and an unknown group or case name fails the read.
+- **`docs.json` gains a `groups` list per module:** every recorded group (and `php` line) with its
+  check and members; for one with a sum, the setter, its argument position, the sum's type, and each
+  case with its members (wire name to field with its kind and encoding, a fixed value, or a nested
+  shared sum). A member's `ParamDoc` names its group. `DocsReader` and `DocsResource` change
+  together, as the contract requires, and an unknown group or case name fails the read.
 - **`Snippet`.** A request's pairs that match exactly one case are written as that one call:
   `EditParams(PageRef.Id(PageId(7)))`, `.diffto(DiffTo.Prev)`. Pairs that match no case, or that set
   two members of one group, stay `.param(…)` pairs, as a value a setter would change does today.
@@ -266,9 +288,9 @@ That matters for chaining and the pipeline API.
   - an `only` group with no member: `Refused` (`missingparam`);
   - a `least` set with no member: also `Refused`.
 
-  A `conflict` group's check is `Warned`, because 1.43 does not make it; that is how `Explain`
-  treats the other checks that differ across 1.43 to 1.47. The table's check column is what tells
-  `Explain` which helper a group comes from.
+  These cover every recorded group, those left out of the sums too. The 1.43 recording showed no
+  check that differs by version except with parameters 1.43 does not have, so a finding needs no
+  rule of its own per version.
 - Layout, TypedBindings, `mwx` and the oracle work by wire name and need no change.
 
 ### Tests
@@ -282,8 +304,8 @@ That matters for chaining and the pipeline API.
   second case's members sent.
 - **The codegen specs.** The goldens, `RendererSpec`, `DocsResourceSpec`, `ApiDocsSpec`,
   `SnippetSpec` and `ExplainSpec` gain a sample module with an `only` group, a `max` group, a
-  `conflict` group, a `least` line, a shared sum, a nested shared sum, a member with its own kind
-  and a fixed-value member.
+  `conflict` group, a `least` set, a `php` line, a left-out group, a shared sum, a nested shared
+  sum, a member with its own kind and a fixed-value member, over a sample `groups.json`.
 - **The container.** `RevisionDeleteContainerSpec` and the oracle's `Seeder` run each `Items` case
   against the container, so the typed ids are checked against a real answer.
 
@@ -291,19 +313,23 @@ That matters for chaining and the pipeline API.
 
 1. **Recent changes' `change`, hand-written.** This changes nothing generated, so it can land first
    on its own.
-2. **The mechanism and the first cases.** This is the table with the groups of the cases already
+2. **The recording.** The command, its spec on a scripted backend (the errors of each helper, a
+   clash kept member by member, an unreached module), `snapshots/core/groups.json` from the
+   container, and the CONTRIBUTING step. The generator does not read the file yet, so nothing
+   generated changes.
+3. **The mechanism and the first cases.** This is the table with the groups of the cases already
    decided (`revisiondelete`, `compare`, `diffto`) and the `title`/`pageid` groups, which give
    `PageRef` its first users. It also holds the codegen, `docs.json`, `Snippet`, `Explain`, the
    regenerated files and the call sites that stop compiling, with the typed `RevisionDelete`. The
    call sites are about 18 hand-written files that call `.pageid` or `EditParams().title`, plus
    `RevisionDelete`, its specs, the `Seeder` and the oversight bot.
-3. **The other groups from the PHP list:** the rest of the table lines, the regenerated files and
-   their call sites.
+4. **The other recorded groups:** the rest of the table, with `SumParamsSpec` made complete, the
+   regenerated files and their call sites.
 
-Pull requests 2 and 3 cannot be split into a generated half and a hand-written half: a removed
+Pull requests 3 and 4 cannot be split into a generated half and a hand-written half: a removed
 setter breaks the build between the two. The owner granted both the exception to "generated code in
-a pull request of its own" on 2026-12-31, as for the earlier steps. Pull request 2 records it in
-`CLAUDE.md`'s "Pull requests".
+a pull request of its own" on 2026-12-31 (named then as the second and third), as for the earlier
+steps. Pull request 3 records it in `CLAUDE.md`'s "Pull requests".
 
 ## Left out, with reasons (the `SumLeftOut` list)
 
@@ -313,14 +339,19 @@ a pull request of its own" on 2026-12-31, as for the earlier steps. Pull request
   `reauthenticate`.** These are steps of a flow that the hand-written `ClientLogin` drives. `Explain`
   reports a wrong mix.
 - **`unique` with some `prop` values, `url` with `prop` (`langlinks`, `iwlinks`), `expandtemplates`'
-  `prop` with `generatexml`.** These conflict on a value of a multi-valued parameter, or on a
-  deprecated flag. In the bindings `prop` comes from the selection. `Explain` reports them.
+  `prop` with `generatexml`, and `slots` against the revision modules' deprecated content
+  parameters.** These conflict on a value of a multi-valued parameter, or on a deprecated one. In
+  the bindings `prop` and `slots` come from the selection. `Explain` reports them.
 - **`alldeletedrevisions`' `user` against `from`, `to`, `prefix` and `excludeuser`.** This is two
   modes of four optional parameters each. A sum would turn four setters into a case of four
   `Option` fields, which is harder to write. `Explain` reports a mix.
-- **The packs (`wikibase`, `wikimedia`, `wikisource`).** Their help is not recorded. Their groups
-  have to be read from each extension's PHP (`wbgetentities`' `ids` or `sites` with `titles`, for
-  example), which is a later step of its own. The table already takes their module paths.
+- **The packs (`wikibase`, `wikimedia`, `wikisource`).** Their modules run on Wikimedia's wikis,
+  where the recording must not run. They are recorded later, on a container whose image adds their
+  extensions: AbuseFilter, PageImages and TextExtracts are in the stock image already; GeoData,
+  GlobalUsage, SiteMatrix, PageViewInfo and ProofreadPage are a clone of their branch each;
+  CentralAuth needs a central database of its own, and Wikibase its Composer dependencies and
+  several extensions. Each is a later step of its own; the table already takes their module
+  paths.
 
 ## Left to the builder
 
@@ -331,8 +362,8 @@ a pull request of its own" on 2026-12-31, as for the earlier steps. Pull request
 - The ids of `oldimage` and their reading, from `RevDelOldFileList` (MediaWiki names old versions of
   a file by their archive name).
 - Each recent-change case's fields, read from `ApiQueryRecentChanges` and `RecentChange`'s types.
-- Where the three pairs that the help names, but whose PHP check is elsewhere, are checked, and
-  whether that changes their line.
+- The probe's values and budget, and how it reaches what the trial missed (the `to` side of
+  `compare`, `stashedit`, the account steps), so that fewer `php` lines are needed.
 - The `docs.json` keys, within the contract above.
 
 ## Costs
@@ -340,8 +371,10 @@ a pull request of its own" on 2026-12-31, as for the earlier steps. Pull request
 - Every literal `title` or `pageid` call site changes: `EditParams(PageRef.Title(PageTitle("X")))`
   instead of `EditParams().title(PageTitle("X"))`. A short constructor may shorten it; that is the
   builder's call.
-- The table is kept by hand, and the PHP is its only source. A MediaWiki that adds a check changes
-  nothing until the table is read again. `SumParamsSpec` catches only what the help says.
-- `docs.json` and the generated examples change in every module with a group, so pull requests 2
-  and 3 are large in their generated part. That part is `linguist-generated`, so a review collapses
+- The table is kept by hand. A new MediaWiki's recording shows a new or changed group in
+  `groups.json`'s diff, and `SumParamsSpec` then fails until the table decides it; a group behind a
+  condition the probe does not reach stays a `php` line, read by a person.
+- The recording needs the container, so it runs by hand with a set's recording, never in CI.
+- `docs.json` and the generated examples change in every module with a group, so pull requests 3
+  and 4 are large in their generated part. That part is `linguist-generated`, so a review collapses
   it.
