@@ -1,5 +1,33 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.bots.oversight.find.{FindOptions, Finder, SiteFindings}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.plan.{
+  Plan,
+  PlanOptions,
+  Planner,
+  SiteInput,
+  SitePlan
+}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.site.{
+  Change,
+  CleanEdit,
+  CleanResult,
+  ItemOutcome,
+  ItemRef,
+  Outcome,
+  SiteReader,
+  SiteWriter,
+  Suppression
+}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.text.{Matcher, NameLevel, Sensitive}
+import ua.org.wikimedia.mediawiki4s.bots.oversight.write.{
+  Applier,
+  LockResult,
+  SiteOutcome,
+  Texts,
+  Verification,
+  Verifier
+}
 import java.time.Instant
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
