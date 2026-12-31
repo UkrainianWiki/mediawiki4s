@@ -75,6 +75,35 @@ class LinksSpec extends AnyFlatSpec with Matchers:
       Vector(Vector("A.jpg", "B.jpg", "C.jpg", "D.jpg", "E.jpg", "F.jpg"))
   }
 
+  /** A source that has the pages `of` and does not know which of them are of disambiguation. */
+  private def having(of: String*) = Knowing(of.map(_ -> LinkedPage.Page).toMap)
+
+  private lazy val withSwitch = HtmlCases.disambiguation.wiki.site
+
+  "Links whose pages may be of disambiguation" should "tell once that nobody knows it" in {
+    val page = rendered("[[A]] [[B]] [[A]]", having("A", "B"), withSwitch)
+    kinds(page) shouldBe Vector(DisambiguationNotKnown)
+    page.html should not include "mw-disambig"
+  }
+
+  it should "not be asked about in a wiki without the extension" in {
+    kinds(rendered("[[A]]", having("A"))) shouldBe empty
+  }
+
+  it should "be asked about together, but for those that are not there" in {
+    val questions = mutable.ArrayBuffer.empty[Vector[String]]
+    val source = new Knowing(
+      Map("A" -> LinkedPage.Page, "B" -> LinkedPage.Missing, "C" -> LinkedPage.Redirect)
+    ):
+      override def disambiguations(titles: Vector[PageTitle]): Map[PageTitle, Boolean] =
+        questions += titles.map(_.value)
+        titles.map(_ -> true).toMap
+    val page = rendered("[[A]] [[B]] [[C]] [[D]] [[A]] [[Special:Version]]", source, withSwitch)
+    questions.toVector shouldBe Vector(Vector("A", "C"))
+    page.html should include("class=\"mw-redirect mw-disambig\"")
+    page.problems.map(_.kind) should not contain DisambiguationNotKnown
+  }
+
   "A page without links" should "ask for none" in {
     val source = Knowing()
     rendered("a [[#b]] [[c", source).html should not be empty

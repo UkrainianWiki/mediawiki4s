@@ -123,7 +123,8 @@ final private[html] class LinkHolders(
       def written(link: Held): String =
         link.title.interwiki match
           case Some(prefix) => html.toWiki(prefix, link.title, link.inside)
-          case None         => html.toPage(link.title, link.inside, known.look(link))
+          case None         =>
+            html.toPage(link.title, link.inside, known.look(link), known.isDisambiguation(link))
       val whole = replaced(putBack(replaced(text)(written))): link =>
         if link.isApart then written(link) else ""
       (openings(whole)(link => openingOf(written(link))), problems.toVector)
@@ -169,8 +170,21 @@ final private[html] class LinkHolders(
   final private class Known(
       linked: Map[PageTitle, LinkedPage],
       files: Map[FileName, Boolean],
-      messages: Map[String, MessageAnswer]
+      messages: Map[String, MessageAnswer],
+      disambiguations: Map[PageTitle, Boolean]
   ):
+
+    /** That nobody knows it is told once: it may be so of all links of a page. */
+    def isDisambiguation(link: Held): Boolean =
+      val name = titles.pageTitle(link.title)
+      site.hasDisambiguation && isHere(link.title) && linked.get(name).exists(isThere) &&
+      disambiguations.getOrElse(
+        name, {
+          if !problems.exists(_.kind == Kind.DisambiguationNotKnown) then
+            problems += Met(Kind.DisambiguationNotKnown, link.number)
+          false
+        }
+      )
 
     /** A page that nobody knows about is never shown as a missing one. */
     def look(link: Held): Look =
@@ -215,6 +229,8 @@ final private[html] class LinkHolders(
       problems += Met(problem, link.number)
       Look.Plain
 
+  private def isThere(page: LinkedPage): Boolean = page != LinkedPage.Missing
+
   private lazy val known: Known = Known.ask()
 
   private object Known:
@@ -238,10 +254,13 @@ final private[html] class LinkHolders(
         .filterNot(site.messages.contains)
         .toVector
         .distinct
+      val there =
+        if site.hasDisambiguation then linked.filter(shown.get(_).exists(isThere)) else Vector.empty
       Known(
         shown,
         if files.isEmpty then Map.empty else source.filesExist(files),
-        if keys.isEmpty then Map.empty else source.messages(keys)
+        if keys.isEmpty then Map.empty else source.messages(keys),
+        if there.isEmpty then Map.empty else source.disambiguations(there)
       )
 
 private[html] object LinkHolders:

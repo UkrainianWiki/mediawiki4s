@@ -39,7 +39,9 @@
 //            without "expiry" for one that has no end; "revisions" when the pages were saved and by
 //            whom, {"title": {"time","user"}}, null for a user that is hidden; and "numbers" what the
 //            wiki counts, {"pages","articles","edits","files","users","activeUsers","inGroups"}.
-//            "saved":true makes the page the revision that "pages" has by its title
+//            "saved":true makes the page the revision that "pages" has by its title.
+//            "disambiguations" names the pages, there or not, that have the switch of Disambiguator, in
+//            a wiki that has the extension ("silent" of every line)
 //   wikidata  the same with "usage": what the page took from the items that Items.php saved, each
 //            {item}#{aspect}
 //            With coordinates (`expand`, `html`, `wikidata`) also "coordinates": the first 10 of
@@ -1130,6 +1132,7 @@ class Truth extends Maintenance {
             $title->resetArticleID(count($pages));
             $links->addGoodLinkObjFromRow($title, $this->row($content, count($pages)));
         }
+        $this->saveForDisambiguator($pages, $case['disambiguations'] ?? []);
         $this->makeFiles($case['files'] ?? []);
         $this->protect($case['protections'] ?? []);
         $this->count($case['numbers'] ?? null);
@@ -1145,6 +1148,39 @@ class Truth extends Maintenance {
             self::$mTimeCache = [];
         })->bindTo(null, \MediaWiki\Extension\ParserFunctions\ParserFunctions::class)();
         return [Title::newFromTextThrow($case['title']), $options];
+    }
+
+    // Disambiguator asks the database, which has none of a case's pages. The tables are of this process
+    // alone, as others answer other cases at the same time, and hide the wiki's own.
+    private function saveForDisambiguator($pages, $disambiguations) {
+        if (!ExtensionRegistry::getInstance()->isLoaded('Disambiguator')) {
+            return;
+        }
+        $db = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+        foreach (['page', 'redirect', 'page_props'] as $table) {
+            $db->query("DROP TABLE IF EXISTS temp.$table", __METHOD__);
+            $db->query("CREATE TEMPORARY TABLE $table AS SELECT * FROM main.$table WHERE 0", __METHOD__);
+        }
+        $insert = static fn($table, $row) => $db->newInsertQueryBuilder()
+            ->insertInto($table)->row($row)->caller(__METHOD__)->execute();
+        $ofName = array_map(static fn($name) => Title::newFromTextThrow($name)->getPrefixedDBkey(),
+            $disambiguations);
+        foreach ($pages as $name => $record) {
+            $page = $record->getPageAsLinkTarget();
+            $id = $record->getId();
+            $content = $record->getContent(SlotRecord::MAIN);
+            $insert('page', ['page_namespace' => $page->getNamespace(), 'page_title' => $page->getDBkey()]
+                + (array)$this->row($content, $id));
+            $target = $content->getRedirectTarget();
+            if ($target) {
+                $insert('redirect', ['rd_from' => $id, 'rd_namespace' => $target->getNamespace(),
+                    'rd_title' => $target->getDBkey(), 'rd_interwiki' => $target->getInterwiki()]);
+            }
+            if (in_array($name, $ofName, true)) {
+                $insert('page_props', ['pp_page' => $id, 'pp_propname' => 'disambiguation',
+                    'pp_value' => '']);
+            }
+        }
     }
 
     // Makes the protections of the case those of the wiki, where the store of them looks first.

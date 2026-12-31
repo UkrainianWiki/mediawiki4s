@@ -85,6 +85,15 @@ trait PageSource:
     */
   def revisions(@unused titles: Vector[PageTitle]): Map[PageTitle, LastRevision] = Map.empty
 
+  /** Whether each of `titles` is a page of disambiguation, one with the switch `__DISAMBIG__` of
+    * the extension Disambiguator, or a redirect to one; `false` for a page that is not there. A
+    * page has the switch from a template as a rule, so its own text does not tell. Links to such
+    * pages have a class, and modules ask for it (`mw.title.new(…).isDisambiguationPage`); nobody
+    * asks in a wiki without the extension. One the source does not know about is left out, and so
+    * is every one unless a source says otherwise.
+    */
+  def disambiguations(@unused titles: Vector[PageTitle]): Map[PageTitle, Boolean] = Map.empty
+
   /** What the wiki counts (`wiki.site.numbers`), for `{{NUMBEROFARTICLES}}` and its like and for
     * modules (`mw.site.stats`). It is asked for once a page, and only by a page that needs it;
     * `None`, when the source does not know it, unless a source says otherwise.

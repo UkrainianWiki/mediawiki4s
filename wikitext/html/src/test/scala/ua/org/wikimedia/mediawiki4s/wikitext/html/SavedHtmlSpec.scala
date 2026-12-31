@@ -47,6 +47,7 @@ class SavedHtmlSpec extends AnyFlatSpec with Matchers:
       " of maps without groups" -> HtmlCases.ungroupedMaps,
       " of image maps" -> HtmlCases.imageMaps,
       " of poems" -> HtmlCases.poems,
+      " to pages of disambiguation" -> HtmlCases.disambiguation,
       " of extracts" -> HtmlCases.extracts
     )
     (kind, pages) <- cases.pages.groupBy(_.page.id.takeWhile(_ != '-')).toVector.sortBy(_(0))
