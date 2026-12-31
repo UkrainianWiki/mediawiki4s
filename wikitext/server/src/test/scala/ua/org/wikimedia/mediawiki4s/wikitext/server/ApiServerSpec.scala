@@ -161,6 +161,17 @@ class ApiServerSpec extends AnyFlatSpec with Matchers:
       post("application/json", 2) shouldBe 415
       post("multipart/form-data; boundary=x", 2) shouldBe 400
 
+  it should "say that it closes the connection when it answers before the body has come" in:
+    served(): server =>
+      Using.resource(Socket("127.0.0.1", server.address.getPort)): socket =>
+        socket.setSoTimeout(10.seconds.toMillis.toInt)
+        val head = s"POST ${server.address.getPath} HTTP/1.1\r\nHost: localhost\r\n" +
+          "Content-Type: application/json\r\nContent-Length: 2\r\n\r\n"
+        socket.getOutputStream.write(head.getBytes(UTF_8))
+        val answer = String(socket.getInputStream.readAllBytes(), UTF_8)
+        answer should startWith("HTTP/1.1 415")
+        answer should include("Connection: close\r\n")
+
   it should "refuse a body as soon as it is too large, also from a client that then stops" in:
     served(_.copy(idle = 2.seconds)): server =>
       Using.resource(Socket("127.0.0.1", server.address.getPort)): socket =>
