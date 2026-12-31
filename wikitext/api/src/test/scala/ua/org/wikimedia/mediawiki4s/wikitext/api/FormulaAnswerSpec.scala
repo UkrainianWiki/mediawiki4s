@@ -11,6 +11,24 @@ class FormulaAnswerSpec extends AnswerCases("formula", ApiCase.formulas, Formula
 
   "action=parse" should "tell the modules and styles of formulas" in allAnswerAsMediaWiki(40)
 
+  // `differs.tsv` lets the order of some differ, and with it all that they name.
+  it should "name the same ones as MediaWiki, whatever their order" in {
+    for
+      one <- ApiCase.formulas.of("formula")
+      list <- Vector("modules", "modulestyles")
+    do
+      withClue(s"${one.id} $list: "):
+        named(FormulaAnswerSpec.api.answer(one.params).json, list) shouldBe named(one.answer, list)
+  }
+
+  private def named(answer: ujson.Value, list: String): Vector[String] =
+    val found =
+      for
+        parse <- answer.objOpt.flatMap(_.get("parse"))
+        all <- parse.obj.get(list)
+      yield all.arr.map(_.str).toVector.sorted
+    found.getOrElse(Vector.empty)
+
 private object FormulaAnswerSpec:
 
   /** The wiki had no items, which is the same as one whose items are not there. */

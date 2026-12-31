@@ -92,7 +92,7 @@
 #                                 from lines {"id","query"} to the same with "answer", what the
 #                                 wiki's API answers to that query string, and "error", the code in
 #                                 its header; a line {"saved":[{"title","text"}]} has the pages that
-#                                 are saved first, and gets their ids; with "math":true in every line
+#                                 are saved first, and gets their ids; with "math":true in every request
 #                                 the wiki has formulas, in Wikimedia's mode
 #   official {in.jsonl} {out.jsonl}
 #                                 from the cases of parser-features/official.py, pages of the wikis of
@@ -285,7 +285,7 @@ fi
 all_with() {
   local setting="\"$1\"[[:space:]]*:[[:space:]]*\(true\|{\"modules\"\|\[\)"
   if ! grep -q "$setting" "$IN"; then return 1; fi
-  if grep -v '^{"query":{\|^{"entities":' "$IN" | grep '[^[:space:]]' | grep -qv "$setting"; then
+  if grep -v '^{"query":{\|^{"entities":\|^{"saved":' "$IN" | grep '[^[:space:]]' | grep -qv "$setting"; then
     fail "some lines of $IN have \"$1\":true and others do not" "$NOT_STARTED"
   fi
 }
