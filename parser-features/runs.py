@@ -154,6 +154,27 @@ def state_of(case, answer):
     return trees.SAME if is_right(case, answer[KEYS[case["row"]]]) else trees.OTHER
 
 
+# The results.
+
+def result(some, answers, first):
+    """The lines of results/runs-{parser}-{version}.tsv: `first`, its head, and for each probe what
+    became of it."""
+    return [first, "id\tcase\tstate", *(
+        "\t".join([case["id"], digest(case), state_of(case, answers[case["id"]])])
+        for case in some)]
+
+
+def read(path, first, some):
+    """The states of a result by the ids of the probes."""
+    head, _, *rows = path.read_text(encoding="utf-8").splitlines()
+    if head != first:
+        raise Refused(f"{path.name} is of another program: run run.py --runs all again")
+    found = [row.split("\t") for row in rows]
+    if [row[:2] for row in found] != [[case["id"], digest(case)] for case in some]:
+        raise Refused(f"{path.name} is of other probes: run run.py --runs all again")
+    return {id_: state for id_, _, state in found}
+
+
 # MediaWiki's answers.
 
 class Page(html.parser.HTMLParser):

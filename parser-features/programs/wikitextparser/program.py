@@ -1,0 +1,80 @@
+"""The probes of runs.py with wikitextparser: see ../README.md."""
+
+import importlib.metadata
+
+import wikitextparser
+
+from protocol import first, serve
+
+KINDS = {"*": "ul", "#": "ol", ";": "dt", ":": "dd"}
+
+
+def call_of(page, name):
+    return first(one for one in page.templates if one.normal_name(capitalize=True) == name)
+
+
+def read(case):
+    argument = call_of(wikitextparser.parse(case["text"]), case["call"]).get_arg(case["name"])
+    return None if argument is None else argument.value
+
+
+def changed(case):
+    page = wikitextparser.parse(case["text"])
+    call = call_of(page, case["call"])
+    for name, value in case.get("set", {}).items():
+        call.set_arg(name, value, preserve_spacing=True)
+    for name in case.get("remove", []):
+        call.del_arg(name)
+    return page.string
+
+
+def tree(case):
+    """The parser has a list of each kind, and `span`, where each stands: one stands in another when
+    its span does."""
+    page = wikitextparser.parse(case["text"])
+    some = [
+        *(("template", one.name, one) for one in page.templates),
+        *(("parameter", one.name, one) for one in page.parameters),
+        *(("comment", None, one) for one in page.comments),
+        *(("tag", one.name, one) for one in page.get_tags()),
+        *(("link", one.target, one) for one in page.wikilinks),
+        *(("bold", None, one) for one in page.get_bolds()),
+        *(("table", None, one) for one in page.tables),
+        *(("heading", one.level, one) for one in page.get_sections(include_subsections=False)
+          if one.level)]
+    top, open_ = [], []
+    for kind, name, one in sorted(some, key=lambda one: (one[2].span[0], -one[2].span[1])):
+        start, end = one.span
+        if kind == "heading":
+            # A section is its heading with what follows; its title ends the heading.
+            end = start + one.string.index("\n") if "\n" in one.string else end
+        while open_ and open_[-1][0] <= start:
+            open_.pop()
+        made = {"kind": kind, "name": name, "children": []}
+        (open_[-1][1] if open_ else top).append(made)
+        open_.append((end, made["children"]))
+    return top
+
+
+def tables(case):
+    return [table.data(span=False) for table in wikitextparser.parse(case["text"]).tables]
+
+
+def lists(case):
+    found = []
+
+    def add(some):
+        for one in sorted(some, key=lambda one: one.span):
+            for place, (full, item) in enumerate(zip(one.fullitems, one.items)):
+                mark = full.lstrip()[0] if full.startswith(":") and one.level == 1 \
+                    else full[one.level - 1]
+                found.append([KINDS[mark], one.level, item])
+                add(one.sublists(place))
+    add(wikitextparser.parse(case["text"]).get_lists())
+    return found
+
+
+if __name__ == "__main__":
+    serve(importlib.metadata.version("wikitextparser"), {
+        "read": ("value", read), "change": ("text", changed), "stays": ("text", changed),
+        "tree": ("tree", tree), "tables": ("tables", tables), "lists": ("lists", lists)})
