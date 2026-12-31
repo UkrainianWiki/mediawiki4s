@@ -1,0 +1,137 @@
+{
+  "name": "wikitext2html",
+  "version": "1.1.7",
+  "makes": [
+    "html"
+  ],
+  "about": "of December 2026, from npm",
+  "url": "https://github.com/LesBoys43/wikitext2html",
+  "purpose": "a small JavaScript program that writes titles, lists, bold, italics and links as HTML",
+  "told": [
+    "the address of the wiki's pages, as `linkURLTemplate`; it can be told nothing else"
+  ],
+  "notes": [
+    "It gives no expanded text, so it was asked only the probes, each for its HTML.",
+    "It writes bold, italics, titles, lists and links as HTML, and leaves all else as it is written."
+  ],
+  "says": [
+    {
+      "row": "expanded text",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19",
+      "note": "titles, lists, bold and italics, addresses and links are all that it changes"
+    },
+    {
+      "row": "conditions and calculation",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "text functions",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "dates",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "variables of page and wiki",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "values in the text",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "footnotes",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "formulas",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/transforms.ts#L13-L19"
+    },
+    {
+      "row": "tree",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45",
+      "note": "it takes a text and gives HTML, nothing else"
+    },
+    {
+      "row": "plain text",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
+    },
+    {
+      "row": "rows and cells of tables",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
+    },
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45",
+      "note": "it reads the text that a program gives it"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/LesBoys43/wikitext2html/blob/c5439839663fa908e6e90e7ee856449b271160c4/src/index.ts#L42-L45",
+      "note": "it reads the text that a program gives it"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "text and headings",
+        "links"
+      ],
+      "note": "it writes titles and simple links, but no paragraphs, and `<strong>` and `<em>` for bold and italics; the probes ask for the elements that MediaWiki writes"
+    }
+  ]
+}

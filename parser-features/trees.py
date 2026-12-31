@@ -418,7 +418,7 @@ def of_rows(some):
 
 
 def states_of(parser, some):
-    """The state of each row for the first table: right in every case, in some or in none, or not
+    """The state of each row for the first tables: right in every case, in some or in none, or not
     told apart."""
     found = {}
     for row, mine in of_rows(some).items():
@@ -430,7 +430,7 @@ def states_of(parser, some):
 
 
 def names():
-    """The rows as names of the first table."""
+    """The rows as names of the first tables."""
     return [{"kind": ELEMENT, "name": row, "group": HEADING, "wikis": []} for row in ROWS]
 
 
@@ -459,8 +459,8 @@ INTRODUCTION = (
     "seldom have: what a parser has right of the usual ones stands in the last table. "
     "mediawiki4s was built to give the trees of this very preprocessor and is tested against it "
     "with other texts, which the others are not, so its shares are what was to be expected.\n\n"
-    "**XOWA, Bliki and wikitextprocessor have trees too, and we did not ask them.** We began with "
-    "the parsers whose main product is a tree. Each of the other three needs an adapter that reads "
+    "**XOWA, Bliki, wikitextprocessor and mwlib have trees too, and we did not ask them.** We "
+    "began with the parsers whose main product is a tree. Each of the other four needs an adapter that reads "
     "its own kinds of nodes, and we have not written these yet. That is our lack and says "
     "nothing of their trees.")
 

@@ -1,14 +1,12 @@
-"""The columns of the first table of docs/parser-features.md: what the tables below it found of each
-parser, in the form that overview.py joins into rows. make.py calls this."""
+"""The columns of the first tables of docs/parser-features.md: what the tables below them found of
+each parser, in the form that overview.py joins into rows. make.py calls this."""
 
 import json
 import pathlib
 import re
-from fractions import Fraction
 
-import official
 import overview
-from common import NO, OWN, PARTLY, YES, Refused
+from common import NO, OWN, PARTLY, YES, Refused, makes_pages
 from shown import DIFFERS
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -19,7 +17,7 @@ CLASSIC, PARSOID = "Classic", "Parsoid"
 
 
 def said():
-    """For each parser what it says, what is not its aim and what we remark of its rows."""
+    """For each parser what it says and what we remark of its rows."""
     return {name: {"remarks": [], **told}
             for name, told in json.loads(SAID.read_text(encoding="utf-8")).items()}
 
@@ -94,19 +92,22 @@ def check_own(entries, docs):
 def by_tests(parsers):
     """The parsers by the mean of their shares of the official tests, the highest first. A suite
     without a share gives nothing, so that nobody gains by it; equal ones stand by their names."""
-    def mean(one):
-        shares = [Fraction(share.passed, share.of) if isinstance(share, official.Share)
-                  else Fraction(0) for share in one["suites"].values()]
-        return sum(shares, Fraction(0)) / len(shares)
-    return sorted(parsers, key=lambda one: (-mean(one), one["name"].lower()))
+    return sorted(parsers, key=lambda one: (-overview.mean_of_tests(one), one["name"].lower()))
 
 
-def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=None):
+def about(one):
+    """What a parser tells of itself, by its parser.json."""
+    return {**{key: one[key] for key in ("name", "purpose", "url", "says") if key in one},
+            "remarks": one.get("remarks", [])}
+
+
+def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=None, readers=()):
     """The columns in their order: MediaWiki's two parsers, then the others as `parsers` has them, those
     of the tables of expansion in the order of their states there; `library`
     are the probes of changes with the `answers` of mediawiki4s, which alone was asked them; `cases`
     are the names of groups of cases, and `trees` has what is known of the trees of a parser by its
-    name."""
+    name. `readers` are the parsers that give no expanded text: they were asked for trees
+    only, or for the pages of the probes."""
     trees = trees or {}
     told = said()
     calls = {row["name"] for row in rows if row["kind"] == "call"}
@@ -118,9 +119,11 @@ def made(rows, expanded, parsers, probes, library, answers, cases, docs, trees=N
             names = own_names(rows, expanded, place, calls)
             given = {**given, **of_library(library, answers)}
         names = {**names, **trees.get(one["name"], {})}
-        others.append({"name": one["name"], "says": one["says"], "not_aim": one["not_aim"],
-                       "remarks": one.get("remarks", []), "names": names, "probes": given,
+        others.append({**about(one), "names": names, "probes": given,
                        **{key: one[key] for key in ("suites", "parts", "files") if key in one}})
+    others += [{**about(one), "names": trees.get(one["name"], {}),
+                "probes": of_probes(one.get("cells") or {}),
+                **({"by_page": True} if makes_pages(one) else {})} for one in readers]
     # MediaWiki's own trees are what the others are compared with.
     judged_trees = {key for states in trees.values() for key in states}
     return [classic(rows, cases | judged_trees, probes, told["classic"]), parsoid(rows, probes, told["parsoid"]),
