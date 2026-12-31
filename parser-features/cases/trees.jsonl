@@ -1,0 +1,223 @@
+{"id": "tree/calls-1", "row": "calls", "sort": "usual", "text": "{{Card}}"}
+{"id": "tree/calls-2", "row": "calls", "sort": "usual", "text": "One {{Card|a}} and {{Card|b=c}} two."}
+{"id": "tree/calls-3", "row": "calls", "sort": "usual", "text": "{{Card\n| name = Example\n| year = 2026\n}}\nText."}
+{"id": "tree/calls-4", "row": "calls", "sort": "usual", "text": "{{Template:Card|a}}"}
+{"id": "tree/calls-5", "row": "calls", "sort": "usual", "text": "😀 {{Card|😀}} é {{Note}}"}
+{"id": "tree/calls-6", "row": "calls", "sort": "nested", "text": "{{Card|{{Note|a}}|b={{Note|{{Small|c}}}}}}"}
+{"id": "tree/calls-7", "row": "calls", "sort": "nested", "text": "[[A|{{Card}}]] {{Card|[[B|b]]}}"}
+{"id": "tree/calls-8", "row": "calls", "sort": "nested", "text": "{{Card|<ref>{{Note}}</ref>}}"}
+{"id": "tree/calls-9", "row": "calls", "sort": "nested", "text": "{{ {{Card}} |a}}"}
+{"id": "tree/calls-10", "row": "calls", "sort": "nested", "text": "{{Card|<nowiki>}}</nowiki>}}"}
+{"id": "tree/calls-11", "row": "calls", "sort": "broken", "text": "{{Card|a"}
+{"id": "tree/calls-12", "row": "calls", "sort": "broken", "text": "{{Card|{{Note}}"}
+{"id": "tree/calls-13", "row": "calls", "sort": "broken", "text": "Card}} {{Note}}"}
+{"id": "tree/calls-14", "row": "calls", "sort": "broken", "text": "{{Card|[[A}} b]]}}"}
+{"id": "tree/calls-15", "row": "calls", "sort": "broken", "text": "{{{Card}} a"}
+{"id": "tree/names-1", "row": "names", "sort": "usual", "text": "{{Card|a}}"}
+{"id": "tree/names-2", "row": "names", "sort": "usual", "text": "{{ Card |a}}"}
+{"id": "tree/names-3", "row": "names", "sort": "usual", "text": "{{Card\n|a}}"}
+{"id": "tree/names-4", "row": "names", "sort": "usual", "text": "{{Template:Card}}"}
+{"id": "tree/names-5", "row": "names", "sort": "usual", "text": "{{:Example}}"}
+{"id": "tree/names-6", "row": "names", "sort": "usual", "text": "{{User:ExampleUser/Card|a}}"}
+{"id": "tree/names-7", "row": "names", "sort": "usual", "text": "{{small_card}}"}
+{"id": "tree/names-8", "row": "names", "sort": "nested", "text": "{{Card/{{Note}}|a}}"}
+{"id": "tree/names-9", "row": "names", "sort": "nested", "text": "{{Card<!-- a note -->|a}}"}
+{"id": "tree/names-10", "row": "names", "sort": "nested", "text": "{{{{{1}}}|a}}"}
+{"id": "tree/names-11", "row": "names", "sort": "broken", "text": "{{<!-- a note -->\nCard\n|a}}"}
+{"id": "tree/names-12", "row": "names", "sort": "broken", "text": "{{Card{{Note|a}}"}
+{"id": "tree/names-13", "row": "names", "sort": "broken", "text": "{{Card|a}}}"}
+{"id": "tree/arguments-1", "row": "arguments", "sort": "usual", "text": "{{Card|a|b}}"}
+{"id": "tree/arguments-2", "row": "arguments", "sort": "usual", "text": "{{Card|name=Example|year=2026}}"}
+{"id": "tree/arguments-3", "row": "arguments", "sort": "usual", "text": "{{Card\n| name = Example\n| year = 2026\n}}"}
+{"id": "tree/arguments-4", "row": "arguments", "sort": "usual", "text": "{{Card| a |b= c }}"}
+{"id": "tree/arguments-5", "row": "arguments", "sort": "usual", "text": "{{Card|a|name=b|c}}"}
+{"id": "tree/arguments-6", "row": "arguments", "sort": "usual", "text": "{{Card|}}"}
+{"id": "tree/arguments-7", "row": "arguments", "sort": "usual", "text": "{{Card||a=}}"}
+{"id": "tree/arguments-8", "row": "arguments", "sort": "usual", "text": "{{Card|a=1|a=2}}"}
+{"id": "tree/arguments-9", "row": "arguments", "sort": "usual", "text": "{{Card|x|1=y}}"}
+{"id": "tree/arguments-10", "row": "arguments", "sort": "usual", "text": "{{Card|2=b|a}}"}
+{"id": "tree/arguments-11", "row": "arguments", "sort": "usual", "text": "{{Card|link=https://example.org/?a=b}}"}
+{"id": "tree/arguments-12", "row": "arguments", "sort": "usual", "text": "{{Card|=a}}"}
+{"id": "tree/arguments-13", "row": "arguments", "sort": "usual", "text": "{{Card|a==b}}"}
+{"id": "tree/arguments-14", "row": "arguments", "sort": "nested", "text": "{{Card|{{Note|a=b}}|c={{Note|d}}}}"}
+{"id": "tree/arguments-15", "row": "arguments", "sort": "nested", "text": "{{Card|[[A|b]]|c=[[D|e=f]]}}"}
+{"id": "tree/arguments-16", "row": "arguments", "sort": "nested", "text": "{{Card|<nowiki>|a=</nowiki>|b}}"}
+{"id": "tree/arguments-17", "row": "arguments", "sort": "nested", "text": "{{Card|<!-- |a= -->b=c}}"}
+{"id": "tree/arguments-18", "row": "arguments", "sort": "nested", "text": "{{Card|{{Note}}=a}}"}
+{"id": "tree/arguments-19", "row": "arguments", "sort": "nested", "text": "{{Card|[[A=b]]}}"}
+{"id": "tree/arguments-20", "row": "arguments", "sort": "nested", "text": "{{Card|<b a=c>d</b>}}"}
+{"id": "tree/arguments-21", "row": "arguments", "sort": "nested", "text": "{{Card|<ref name=a>b</ref>}}"}
+{"id": "tree/arguments-22", "row": "arguments", "sort": "broken", "text": "{{Card|[[A|b}}"}
+{"id": "tree/arguments-23", "row": "arguments", "sort": "broken", "text": "{{Card|a]]|b}}"}
+{"id": "tree/arguments-24", "row": "arguments", "sort": "broken", "text": "{{Card|{a|b}}"}
+{"id": "tree/arguments-25", "row": "arguments", "sort": "broken", "text": "{{Card|{{{a|b}}"}
+{"id": "tree/parameters-1", "row": "parameters", "sort": "usual", "text": "{{{1}}}"}
+{"id": "tree/parameters-2", "row": "parameters", "sort": "usual", "text": "{{{name|}}}"}
+{"id": "tree/parameters-3", "row": "parameters", "sort": "usual", "text": "{{{name|none}}} and {{{ year }}}"}
+{"id": "tree/parameters-4", "row": "parameters", "sort": "usual", "text": "{{{1|a|b}}}"}
+{"id": "tree/parameters-5", "row": "parameters", "sort": "usual", "text": "{{{a|b=c}}}"}
+{"id": "tree/parameters-6", "row": "parameters", "sort": "usual", "text": "{{Card|{{{1}}}|name={{{name|x}}}}}"}
+{"id": "tree/parameters-7", "row": "parameters", "sort": "nested", "text": "{{{a|{{{b|c}}}}}}"}
+{"id": "tree/parameters-8", "row": "parameters", "sort": "nested", "text": "{{{a|{{Card|b}}}}}"}
+{"id": "tree/parameters-9", "row": "parameters", "sort": "nested", "text": "{{{{{{a}}}}}}"}
+{"id": "tree/parameters-10", "row": "parameters", "sort": "nested", "text": "{{{{{a}}}}}"}
+{"id": "tree/parameters-11", "row": "parameters", "sort": "broken", "text": "{{{a"}
+{"id": "tree/parameters-12", "row": "parameters", "sort": "broken", "text": "{{{a|b}}"}
+{"id": "tree/parameters-13", "row": "parameters", "sort": "broken", "text": "{{{a}}}}"}
+{"id": "tree/parameters-14", "row": "parameters", "sort": "broken", "text": "{{{{a}}}"}
+{"id": "tree/parameters-15", "row": "parameters", "sort": "broken", "text": "{{{}}}"}
+{"id": "tree/tags-1", "row": "tags", "sort": "usual", "text": "A<ref>b</ref>."}
+{"id": "tree/tags-2", "row": "tags", "sort": "usual", "text": "A<ref name=\"b\" />."}
+{"id": "tree/tags-3", "row": "tags", "sort": "usual", "text": "A<ref name=\"b\">c</ref> d<ref name=\"b\"/>."}
+{"id": "tree/tags-4", "row": "tags", "sort": "usual", "text": "<gallery>\nA.jpg|a\nB.jpg|b\n</gallery>"}
+{"id": "tree/tags-5", "row": "tags", "sort": "usual", "text": "<REF>a</REF>"}
+{"id": "tree/tags-6", "row": "tags", "sort": "usual", "text": "<syntaxhighlight lang=\"python\">\nprint(\"{{a}}\")\n</syntaxhighlight>"}
+{"id": "tree/tags-7", "row": "tags", "sort": "usual", "text": "<pre>[[a]]</pre>"}
+{"id": "tree/tags-8", "row": "tags", "sort": "usual", "text": "<ref></ref>"}
+{"id": "tree/tags-9", "row": "tags", "sort": "nested", "text": "<ref>{{Card|<ref>a</ref>}}</ref>"}
+{"id": "tree/tags-10", "row": "tags", "sort": "nested", "text": "<ref>a<!-- </ref> -->b</ref>"}
+{"id": "tree/tags-11", "row": "tags", "sort": "nested", "text": "<references><ref name=\"a\">b</ref></references>"}
+{"id": "tree/tags-12", "row": "tags", "sort": "nested", "text": "{{Card|<poem>a|b</poem>}}"}
+{"id": "tree/tags-13", "row": "tags", "sort": "broken", "text": "<ref>a"}
+{"id": "tree/tags-14", "row": "tags", "sort": "broken", "text": "a</ref> <ref>b</ref>"}
+{"id": "tree/tags-15", "row": "tags", "sort": "broken", "text": "<ref name=\"a>b</ref> c"}
+{"id": "tree/tags-16", "row": "tags", "sort": "broken", "text": "<ref>a</ref"}
+{"id": "tree/tags-17", "row": "tags", "sort": "broken", "text": "<ref >a</ref >"}
+{"id": "tree/tags-18", "row": "tags", "sort": "broken", "text": "<reference>a</reference> <ref>b</ref>"}
+{"id": "tree/nowiki-1", "row": "nowiki", "sort": "usual", "text": "<nowiki>{{a}}</nowiki>"}
+{"id": "tree/nowiki-2", "row": "nowiki", "sort": "usual", "text": "a<nowiki/>b"}
+{"id": "tree/nowiki-3", "row": "nowiki", "sort": "usual", "text": "<nowiki />"}
+{"id": "tree/nowiki-4", "row": "nowiki", "sort": "usual", "text": "<nowiki>[[a]] '''b'''</nowiki> [[c]]"}
+{"id": "tree/nowiki-5", "row": "nowiki", "sort": "usual", "text": "<NOWIKI>a</NOWIKI>"}
+{"id": "tree/nowiki-6", "row": "nowiki", "sort": "usual", "text": "<nowiki></nowiki>"}
+{"id": "tree/nowiki-7", "row": "nowiki", "sort": "nested", "text": "<ref><nowiki>a</nowiki></ref> <nowiki>b</nowiki>"}
+{"id": "tree/nowiki-8", "row": "nowiki", "sort": "nested", "text": "<nowiki><nowiki>a</nowiki></nowiki>"}
+{"id": "tree/nowiki-9", "row": "nowiki", "sort": "nested", "text": "{{Card|<nowiki>|</nowiki>}}"}
+{"id": "tree/nowiki-10", "row": "nowiki", "sort": "nested", "text": "<nowiki><!-- a --></nowiki>"}
+{"id": "tree/nowiki-11", "row": "nowiki", "sort": "broken", "text": "<nowiki>a"}
+{"id": "tree/nowiki-12", "row": "nowiki", "sort": "broken", "text": "a</nowiki> <nowiki>b</nowiki>"}
+{"id": "tree/nowiki-13", "row": "nowiki", "sort": "broken", "text": "<nowiki>a</nowiki"}
+{"id": "tree/comments-1", "row": "comments", "sort": "usual", "text": "a<!-- b -->c"}
+{"id": "tree/comments-2", "row": "comments", "sort": "usual", "text": "<!---->"}
+{"id": "tree/comments-3", "row": "comments", "sort": "usual", "text": "a\n<!-- b -->\nc"}
+{"id": "tree/comments-4", "row": "comments", "sort": "usual", "text": "<!-- {{a}} [[b]] -->"}
+{"id": "tree/comments-5", "row": "comments", "sort": "usual", "text": "a <!-- b\nc --> d <!-- e -->"}
+{"id": "tree/comments-6", "row": "comments", "sort": "usual", "text": "é😀<!-- 😀 -->"}
+{"id": "tree/comments-7", "row": "comments", "sort": "nested", "text": "{{Card|a<!-- | -->b}}"}
+{"id": "tree/comments-8", "row": "comments", "sort": "nested", "text": "<!-- a <!-- b --> c -->"}
+{"id": "tree/comments-9", "row": "comments", "sort": "nested", "text": "<!-- <nowiki> --> a </nowiki>"}
+{"id": "tree/comments-10", "row": "comments", "sort": "nested", "text": "{{Ca<!-- a -->rd}}"}
+{"id": "tree/comments-11", "row": "comments", "sort": "broken", "text": "a<!-- b"}
+{"id": "tree/comments-12", "row": "comments", "sort": "broken", "text": "a<!- b -->"}
+{"id": "tree/comments-13", "row": "comments", "sort": "broken", "text": "a<!-->b"}
+{"id": "tree/comments-14", "row": "comments", "sort": "broken", "text": "a--> <!-- b --> c"}
+{"id": "tree/comments-15", "row": "comments", "sort": "broken", "text": "<! -- a -->"}
+{"id": "tree/headings-1", "row": "headings", "sort": "usual", "text": "== A ==\na"}
+{"id": "tree/headings-2", "row": "headings", "sort": "usual", "text": "a\n==A==\nb\n=== B ===\nc"}
+{"id": "tree/headings-3", "row": "headings", "sort": "usual", "text": "= A ="}
+{"id": "tree/headings-4", "row": "headings", "sort": "usual", "text": "====== A ======"}
+{"id": "tree/headings-5", "row": "headings", "sort": "usual", "text": "== A == \nb"}
+{"id": "tree/headings-6", "row": "headings", "sort": "usual", "text": "== A = b =="}
+{"id": "tree/headings-7", "row": "headings", "sort": "nested", "text": "== {{Card|a}} b =="}
+{"id": "tree/headings-8", "row": "headings", "sort": "nested", "text": "== A == <!-- b -->"}
+{"id": "tree/headings-9", "row": "headings", "sort": "nested", "text": "== [[A]] <ref>b</ref> =="}
+{"id": "tree/headings-10", "row": "headings", "sort": "nested", "text": "{{Card|\n== A ==\n}}"}
+{"id": "tree/headings-11", "row": "headings", "sort": "nested", "text": "<nowiki>\n== A ==\n</nowiki>\n== B =="}
+{"id": "tree/headings-12", "row": "headings", "sort": "nested", "text": "<!-- a -->== A ==", "page": [{"kind": "heading", "at": [10, 17], "level": 2, "title": "A"}]}
+{"id": "tree/headings-13", "row": "headings", "sort": "broken", "text": "== A ="}
+{"id": "tree/headings-14", "row": "headings", "sort": "broken", "text": "= A =="}
+{"id": "tree/headings-15", "row": "headings", "sort": "broken", "text": "== A == b"}
+{"id": "tree/headings-16", "row": "headings", "sort": "broken", "text": " == A =="}
+{"id": "tree/headings-17", "row": "headings", "sort": "broken", "text": "==="}
+{"id": "tree/headings-18", "row": "headings", "sort": "broken", "text": "====="}
+{"id": "tree/headings-19", "row": "headings", "sort": "broken", "text": "== A\n=="}
+{"id": "tree/headings-20", "row": "headings", "sort": "broken", "text": "======= A ======="}
+{"id": "tree/includeonly-1", "row": "includeonly", "sort": "usual", "text": "a<includeonly>b</includeonly>c"}
+{"id": "tree/includeonly-2", "row": "includeonly", "sort": "usual", "text": "<includeonly>[[Category:A]]</includeonly>"}
+{"id": "tree/includeonly-3", "row": "includeonly", "sort": "usual", "text": "<includeonly>\n{{Card|{{{1}}}}}\n</includeonly>\na"}
+{"id": "tree/includeonly-4", "row": "includeonly", "sort": "usual", "text": "<INCLUDEONLY>a</INCLUDEONLY>"}
+{"id": "tree/includeonly-5", "row": "includeonly", "sort": "usual", "text": "<includeonly>a</includeonly> b <includeonly>c</includeonly>"}
+{"id": "tree/includeonly-6", "row": "includeonly", "sort": "nested", "text": "<includeonly>{{Card|</includeonly>a"}
+{"id": "tree/includeonly-7", "row": "includeonly", "sort": "nested", "text": "{{Card|<includeonly>a|b</includeonly>}}"}
+{"id": "tree/includeonly-8", "row": "includeonly", "sort": "nested", "text": "<nowiki><includeonly>a</includeonly></nowiki>"}
+{"id": "tree/includeonly-9", "row": "includeonly", "sort": "broken", "text": "a<includeonly>b"}
+{"id": "tree/includeonly-10", "row": "includeonly", "sort": "broken", "text": "a</includeonly> <includeonly>b</includeonly>"}
+{"id": "tree/noinclude-1", "row": "noinclude", "sort": "usual", "text": "a<noinclude>b</noinclude>c"}
+{"id": "tree/noinclude-2", "row": "noinclude", "sort": "usual", "text": "a\n<noinclude>\n{{Documentation}}\n</noinclude>"}
+{"id": "tree/noinclude-3", "row": "noinclude", "sort": "usual", "text": "<noinclude>[[Category:A]]</noinclude>"}
+{"id": "tree/noinclude-4", "row": "noinclude", "sort": "usual", "text": "<NOINCLUDE>a</NOINCLUDE>"}
+{"id": "tree/noinclude-5", "row": "noinclude", "sort": "usual", "text": "<noinclude>a</noinclude> b <noinclude>c</noinclude>"}
+{"id": "tree/noinclude-6", "row": "noinclude", "sort": "nested", "text": "{{Card|<noinclude>a|b</noinclude>}}"}
+{"id": "tree/noinclude-7", "row": "noinclude", "sort": "nested", "text": "<noinclude>{{Card|</noinclude>a"}
+{"id": "tree/noinclude-8", "row": "noinclude", "sort": "nested", "text": "<nowiki><noinclude>a</noinclude></nowiki>"}
+{"id": "tree/noinclude-9", "row": "noinclude", "sort": "broken", "text": "a<noinclude>b"}
+{"id": "tree/noinclude-10", "row": "noinclude", "sort": "broken", "text": "<noinclude>a</noinclude"}
+{"id": "tree/onlyinclude-1", "row": "onlyinclude", "sort": "usual", "text": "a<onlyinclude>b</onlyinclude>c"}
+{"id": "tree/onlyinclude-2", "row": "onlyinclude", "sort": "usual", "text": "<onlyinclude>{{Card|{{{1}}}}}</onlyinclude>\na"}
+{"id": "tree/onlyinclude-3", "row": "onlyinclude", "sort": "usual", "text": "a <onlyinclude>b</onlyinclude> c <onlyinclude>d</onlyinclude> e"}
+{"id": "tree/onlyinclude-4", "row": "onlyinclude", "sort": "usual", "text": "a\n<onlyinclude>\nb\n</onlyinclude>\nc"}
+{"id": "tree/onlyinclude-5", "row": "onlyinclude", "sort": "nested", "text": "{{Card|<onlyinclude>a</onlyinclude>}}"}
+{"id": "tree/onlyinclude-6", "row": "onlyinclude", "sort": "nested", "text": "<onlyinclude>[[A|<!-- b -->c]]</onlyinclude> d"}
+{"id": "tree/onlyinclude-7", "row": "onlyinclude", "sort": "broken", "text": "a</onlyinclude> b"}
+{"id": "tree/onlyinclude-8", "row": "onlyinclude", "sort": "broken", "text": "a<onlyinclude>b"}
+{"id": "tree/links-1", "row": "links", "sort": "usual", "text": "[[Example]]"}
+{"id": "tree/links-2", "row": "links", "sort": "usual", "text": "An [[example]]s and [[Example page|another]]."}
+{"id": "tree/links-3", "row": "links", "sort": "usual", "text": "[[Example#Part|a]]"}
+{"id": "tree/links-4", "row": "links", "sort": "usual", "text": "[[User:ExampleUser|a]]"}
+{"id": "tree/links-5", "row": "links", "sort": "usual", "text": "[[:Category:Examples]]"}
+{"id": "tree/links-6", "row": "links", "sort": "usual", "text": "[[:File:Example.jpg|a]]"}
+{"id": "tree/links-7", "row": "links", "sort": "usual", "text": "[[Example_page]]"}
+{"id": "tree/links-8", "row": "links", "sort": "usual", "text": "[[ Example ]]"}
+{"id": "tree/links-9", "row": "links", "sort": "usual", "text": "[[Special:Log]]"}
+{"id": "tree/links-10", "row": "links", "sort": "nested", "text": "[[A|{{Card}}]]"}
+{"id": "tree/links-11", "row": "links", "sort": "nested", "text": "[[File:Example.jpg|thumb|From [[A]] and [[B|b]]]]"}
+{"id": "tree/links-12", "row": "links", "sort": "nested", "text": "<ref>[[A]]</ref>"}
+{"id": "tree/links-13", "row": "links", "sort": "nested", "text": "'''[[A|''b'']]'''"}
+{"id": "tree/links-14", "row": "links", "sort": "nested", "text": "[[A|b<nowiki>]]</nowiki>c]]"}
+{"id": "tree/links-15", "row": "links", "sort": "broken", "text": "[[A"}
+{"id": "tree/links-16", "row": "links", "sort": "broken", "text": "[[A]"}
+{"id": "tree/links-17", "row": "links", "sort": "broken", "text": "[[A\nb]]"}
+{"id": "tree/links-18", "row": "links", "sort": "broken", "text": "[[A[b]]"}
+{"id": "tree/links-19", "row": "links", "sort": "broken", "text": "[[A|b [[C]] d]]"}
+{"id": "tree/links-20", "row": "links", "sort": "broken", "text": "[[]] [[A]]"}
+{"id": "tree/links-21", "row": "links", "sort": "broken", "text": "[[A{b}]]"}
+{"id": "tree/links-22", "row": "links", "sort": "broken", "text": "[[A<b>c]]"}
+{"id": "tree/links-23", "row": "links", "sort": "broken", "text": "[[[A]]]"}
+{"id": "tree/links-24", "row": "links", "sort": "broken", "text": "[https://example.org [[A]]"}
+{"id": "tree/categories-1", "row": "categories", "sort": "usual", "text": "[[Category:Examples]]"}
+{"id": "tree/categories-2", "row": "categories", "sort": "usual", "text": "[[Category:Examples|key]]"}
+{"id": "tree/categories-3", "row": "categories", "sort": "usual", "text": "[[category:examples]]"}
+{"id": "tree/categories-4", "row": "categories", "sort": "usual", "text": "a\n\n[[Category:A]]\n[[Category:B]]"}
+{"id": "tree/categories-5", "row": "categories", "sort": "usual", "text": "[[ Category : A ]]"}
+{"id": "tree/categories-6", "row": "categories", "sort": "nested", "text": "[[Category:A|{{Card}}]]"}
+{"id": "tree/categories-7", "row": "categories", "sort": "nested", "text": "<ref>[[Category:A]]</ref>"}
+{"id": "tree/categories-8", "row": "categories", "sort": "nested", "text": "[[File:Example.jpg|a [[Category:B]]]]"}
+{"id": "tree/categories-9", "row": "categories", "sort": "broken", "text": "[[Category:A"}
+{"id": "tree/categories-10", "row": "categories", "sort": "broken", "text": "[[Category:]] [[Category:A]]"}
+{"id": "tree/categories-11", "row": "categories", "sort": "broken", "text": "[[Category:A]b]] [[Category:C]]"}
+{"id": "tree/categories-12", "row": "categories", "sort": "broken", "text": "[[:Category:A]] [[Category:B]]"}
+{"id": "tree/files-1", "row": "files", "sort": "usual", "text": "[[File:Example.jpg]]"}
+{"id": "tree/files-2", "row": "files", "sort": "usual", "text": "[[File:Example.jpg|thumb|200px|A picture]]"}
+{"id": "tree/files-3", "row": "files", "sort": "usual", "text": "[[Image:Example.jpg|left]]"}
+{"id": "tree/files-4", "row": "files", "sort": "usual", "text": "[[file:example picture.jpg|thumb]]"}
+{"id": "tree/files-5", "row": "files", "sort": "usual", "text": "[[File:Example.jpg|link=A|alt=b]]"}
+{"id": "tree/files-6", "row": "files", "sort": "nested", "text": "[[File:Example.jpg|thumb|With [[A|a]] link]]"}
+{"id": "tree/files-7", "row": "files", "sort": "nested", "text": "[[File:Example.jpg|thumb|{{Card|a|b}}]]"}
+{"id": "tree/files-8", "row": "files", "sort": "nested", "text": "[[File:A.jpg|thumb|[[File:B.jpg|20px]] b]]"}
+{"id": "tree/files-9", "row": "files", "sort": "nested", "text": "[[File:Example.jpg|a\nb]]"}
+{"id": "tree/files-10", "row": "files", "sort": "broken", "text": "[[File:Example.jpg|thumb|a"}
+{"id": "tree/files-11", "row": "files", "sort": "broken", "text": "[[:File:Example.jpg]] [[File:B.jpg]]"}
+{"id": "tree/files-12", "row": "files", "sort": "broken", "text": "[[File:A.jpg|thumb|[[B]] [[File:C.jpg]]"}
+{"id": "tree/files-13", "row": "files", "sort": "broken", "text": "[[File:]] [[File:A.jpg]]"}
+{"id": "tree/languages-1", "row": "languages", "sort": "usual", "text": "[[de:Beispiel]]"}
+{"id": "tree/languages-2", "row": "languages", "sort": "usual", "text": "a\n[[de:Beispiel]]\n[[fr:Exemple]]"}
+{"id": "tree/languages-3", "row": "languages", "sort": "usual", "text": "[[pl:przykład]]"}
+{"id": "tree/languages-4", "row": "languages", "sort": "usual", "text": "[[DE:Beispiel]]"}
+{"id": "tree/languages-5", "row": "languages", "sort": "usual", "text": "[[ de : Beispiel ]]"}
+{"id": "tree/languages-6", "row": "languages", "sort": "usual", "text": "[[:de:Beispiel]] [[fr:Exemple]]"}
+{"id": "tree/languages-7", "row": "languages", "sort": "nested", "text": "<ref>[[de:Beispiel]]</ref>"}
+{"id": "tree/languages-8", "row": "languages", "sort": "nested", "text": "[[de:Beispiel|{{Card}}]]"}
+{"id": "tree/languages-9", "row": "languages", "sort": "nested", "text": "[[de:Benutzer:ExampleUser]]"}
+{"id": "tree/languages-10", "row": "languages", "sort": "broken", "text": "[[de:Beispiel"}
+{"id": "tree/languages-11", "row": "languages", "sort": "broken", "text": "[[de:Beispiel] [[fr:Exemple]]"}
+{"id": "tree/languages-12", "row": "languages", "sort": "broken", "text": "[[qq:A]] [[de:B]]"}

@@ -10,4 +10,11 @@ private[wikitext] final class CellSource(document: Document, nodes: Vector[Node]
 
   /** What a reader sees of `span`, but for `without`, which stand in it in order. */
   def words(span: Span, without: Vector[Span]): String =
-    Words.of(document, LinkReader.spansBetween(span, without).map(row.in))
+    Words.of(document, pieces(span, without))
+
+  /** Whether those words stand together in the source, see [[Words.isTogether]]. */
+  def isTogether(span: Span, without: Vector[Span]): Boolean =
+    Words.isTogether(document, pieces(span, without))
+
+  private def pieces(span: Span, without: Vector[Span]): Vector[Vector[Node]] =
+    LinkReader.spansBetween(span, without).map(row.in)
