@@ -41,6 +41,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours-probes.jsonl` | those of mediawiki4s | `wikitextTools` |
 | `cases/runs.jsonl` | small pages for what a program does with a parser: changing and reading a call, trees, tables, lists | hand |
+| `answers/words-1.47.jsonl` | MediaWiki's page of each case of functions and variables, by whose words `words.py` judges | `words.py judge` |
 | `answers/runs-1.47.jsonl` | what MediaWiki 1.47 tells of them, by which their right answers are checked | `runs.py judge` |
 | `answers/ours-runs.jsonl` | the answers of mediawiki4s | `wikitextTools` |
 | `programs/{parser}/` | the program that asks another parser; [the rules](programs/README.md) | hand |
@@ -80,6 +81,7 @@ for line in open(sys.argv[1]):
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed; with "--ask new" only what its last run was not asked
+python3 -I parser-features/words.py judge      # MediaWiki's pages of the cases of functions and variables
 python3 -I parser-features/run.py {parser} --words all     # those that have a result about words
 python3 -I parser-features/run.py {parser} --trees all     # those that have a result about trees, when one of its texts changed
 python3 -I parser-features/make.py
@@ -113,7 +115,7 @@ A cell comes from a run where there is one, then from what the parser's document
 **What a parser without expanded text shows** is counted by `words.py`. Such a parser is asked the probes alone, so `run.py {parser} --words all` asks it the pages of ParserFunctions' own tests and of the cases of functions and variables too, each for its page:
 
 - It writes `results/words-official-{parser}-{version}.tsv` and `results/words-{parser}-{version}.tsv`, by the case and its state, as the other results are.
-- A test is right when the page shows the words of the test's own HTML, and a case when it shows the words that a reader sees of MediaWiki's expanded text. An empty page for an empty answer shows nothing, as for all parsers.
+- A test is right when the page shows the words of the test's own HTML, and a case when it shows the words of MediaWiki's own page of the same text (`answers/words-1.47.jsonl`), so the mark of a list or a heading is no word, and one that stands in the text is. An empty page for an empty answer shows nothing, as for all parsers.
 - The counts are used where `says` has "partly" or "yes". A "no" that is said stays.
 - A "partly" or "yes" in `says` for a row with official tests, or with mostly functions and variables that parsers are asked cases of, is refused without its count, whatever the parser gives (`by_words` in `overview.py`), so a new one cannot count a half or a whole.
 - What the counts change against a half for each is worked out at every run of `make.py` (`moved`), and the page names each change of three points or more.

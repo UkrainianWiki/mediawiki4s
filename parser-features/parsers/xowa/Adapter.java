@@ -324,7 +324,6 @@ public final class Adapter {
       wiki.Cache_mgr().Misc_cache().Clear();
       wiki.Parser_mgr().Scrib().Core_term();
       tables.Cache_mgr().Page_cache().Free_mem(true);
-      tables.Cache_mgr().Ifexist_cache().Clear();
       for (Xowe_wiki one : new Xowe_wiki[] {wiki, tables})
         for (String table : new String[] {"page", "text"})
           one.Data__core_mgr().Db__core().Conn().Exec_sql("DELETE FROM " + table + ";");
