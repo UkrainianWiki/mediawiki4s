@@ -30,15 +30,10 @@ import sttp.client4.{Backend, GenericRequest, Response}
 import sttp.model.HeaderNames
 import sttp.monad.{IdentityMonad, MonadError}
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.{HistoryChoice, WikiRefused}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.Labels
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.{AffiliateFiles, Options, TargetsFile}
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{
-  AffiliateFiles,
-  HistoryChoice,
-  Labels,
-  Options,
-  TargetsFile,
-  WikiRefused
-}
 import ua.org.wikimedia.mediawiki4s.bots.ui.Serving
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus

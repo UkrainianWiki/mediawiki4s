@@ -54,6 +54,7 @@ A User-Agent set without a contact is refused.
 | `--rules DIR` | all | the rulebook's folder (`bots/topics/rules/{wiki}` below the current folder) |
 | `--folder DIR` | all | read the run's files from this folder ([Without the network](#without-the-network)) |
 | `--statements FILE` | all but `prepare` | the statements' file (the newest that is kept) |
+| `--wikidata DIR` | `prepare` | take the statements from a dump of Wikidata, not from its query service ([From a dump of Wikidata](#from-a-dump-of-wikidata)) |
 | `--no-replicas` | `prepare` | read the projects of other wikis from their API alone ([From the replicas](#from-the-replicas)) |
 | `--topic CATEGORY` | `list`, `explain` | any category of the wiki, with or without `Категорія:`, with spaces or underscores |
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
@@ -121,6 +122,27 @@ come whole. A graph or a statements' file of today that is kept already is not m
 says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
+#### From a dump of Wikidata
+
+`--wikidata DIR` takes the statements from a folder of the links between Wikidata's items, and asks the
+query service nothing. [`ItemLinks.make`](../../dumps/wikidata/README.md) makes such a folder of a dump
+of Wikidata, once for all wikis and all properties: half an hour, 2 GB.
+
+```bash
+java -Xmx4g -jar "$JAR" prepare --wiki uk.wikipedia --run 20261201 --wikidata DIR
+```
+
+These statements are of the dump's day. So the statements for an old run can be made at any time, if
+there is a dump of about its day. `status`, and the file beside a list, tell the day and the source,
+and whether the dump was cut short. Statements of a cut dump are never taken as kept: the next
+`prepare --wikidata` makes them again.
+
+The other commands take the statements of the newest day, whatever their source. When there are newer
+ones than those just made, `prepare` says so and gives the `--statements` option that takes these.
+One file is kept for a day. When both sources have the same day, or a cut dump gives a set that the
+kept file lacks, the one that was there is kept as `statements-{wiki}-{yyyyMMdd}.service.tsv.gz` or `….dump.tsv.gz`, which `--statements` takes. One that
+was put aside before is never written over: the next is `….service-2.tsv.gz`.
+
 #### From the replicas
 
 The [wiki replicas](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas), Wikimedia's copies of the
@@ -148,7 +170,7 @@ made of the dumps.
 wiki        uk.wikipedia
 run         20261201: 425,493 categories, 1,445,165 articles, 1,062,849 links
 ratings     829,431 articles, by 150 projects
-statements  20261224
+statements  20261224, from Wikidata's query service
 rulebook    f5ccb50ebb5e
 
 links                  count   share
@@ -176,7 +198,7 @@ rulebook speaks of and the graph or the statements lack.
 ```text
 topic       Музика
 run         20261201 of uk.wikipedia
-statements  20261224
+statements  20261224, from Wikidata's query service
 rulebook    f5ccb50ebb5e
 project     Музика, by the topic's name
 articles    39,130 certain, 7,827 undecided (0 of them contradictory), 0 left out by outside
@@ -397,8 +419,8 @@ What a rule may say:
   `Категорія:`), `schema:about` (its item), `mediawiki:pages` and `mediawiki:subcategories` (how many
   it has);
 - `wdt:` with P31 (instance of), P279 (subclass of), P301 (a category's main topic), P425 (field of an
-  occupation), P971 (the topics a category combines) and P4224 (what a category contains), and `wd:`
-  with an item;
+  occupation), P971 (the topics a category combines), P4224 (what a category contains) and P361 (part
+  of; of the wiki's pages and the topics of its categories), and `wd:` with an item;
 - paths with `/`, `|` and parentheses, and `*` or `+` on one `wdt:` property;
 - `FILTER` with `=`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!`, `+`, `-`, `CONTAINS`, `STRSTARTS`,
   `STRENDS`, `REGEX`, `LCASE`, `SUBSTR`, `STRLEN`, `REPLACE`, `STRBEFORE`, `CONCAT`, and `EXISTS` and
@@ -414,7 +436,7 @@ selects and decides.
 |---|---|---|
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
-| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day fetched | 32 MB |
+| the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day | 32 MB |
 | the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
@@ -425,9 +447,10 @@ of that day. Tables that an older version of the tool kept in `~/.cache/mediawik
 side by side, are not read any more and never deleted: remove them by hand. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
 delete.
 
-**The statements' day matters.** They are always Wikidata's of the day they were fetched, whatever
-the run. When the two are more than 45 days apart, every command warns, and so does the file beside a
-list. To work on an old run again, keep the statements of its time and give them with `--statements`.
+**The statements' day matters.** The query service gives those of the day it is asked, whatever the
+run, a dump those of its own day. When the two are more than 45 days apart, every command warns, and so does the file beside a
+list. To work on an old run again, keep the statements of its time and give them with `--statements`,
+or take them from [a dump](#from-a-dump-of-wikidata) of that time.
 
 Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about ten
 seconds, most of it for loading, and run with `-Xmx1g`; making the graph takes half a minute once the
@@ -435,7 +458,8 @@ tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed
 
 ## Without the network
 
-With `--folder DIR` nothing at all is asked of the network. The folder holds the files of any number
+With `--folder DIR` nothing at all is asked of the network. With `--wikidata DIR` beside it the
+statements are made too. The folder holds the files of any number
 of wikis and runs where the dumps' site has them, as `~/.cache/mediawiki4s/dumps` does:
 `DIR/ukwiki/20261201/ukwiki-20261201-page.sql.gz`.
 
@@ -470,7 +494,7 @@ looking for the run; source: the dumps in /public/dumps/public
 there is refused before anything is done, and a run or a file that the folder lacks is told, never
 downloaded instead. The folder is only read. `MEDIAWIKI4S_DUMPS=site` takes the site although
 `/public/dumps/public` is there, as when the folder is behind it. `--folder` goes before all of these. The statements still come from
-Wikidata's service.
+Wikidata's service, or with `--wikidata` from a dump of it.
 
 Nobody checks these files by their SHA-1, only by their size, so `prepare` and `status` say that they are
 not known to have been checked. `list` and `explain` do not, since nothing can be done about it there. The
@@ -497,8 +521,14 @@ the dumps' site instead, it makes that graph again from checked files.
 - The stop rules leave a kind of thing undecided, so more is reached than belongs: over undecided links
   "Фізика" reaches more than half of all articles, much of it through "Оптика".
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
-- Statements can only be fetched as they are today, not as they were at an older run.
-- P361 (part of) is not fetched, so no rule can use it.
+- The query service gives only the statements of today. For an older run there must be a dump of
+  Wikidata of its time.
+- The query service leaves out the items that are scholarly articles, a dump has them: 39 with a page on
+  ukwiki.
+- P361 (part of) is taken only when a rule or a topic's file names it, and only of the items with a
+  page on the wiki and of the topics of its categories, so a rule cannot follow it from whole to
+  whole beyond them. Statements that have it of the pages alone, made before a rule named it, give no
+  note: run `prepare` again.
 - Without `--folder`, `prepare` always takes a run too: statements alone cannot be fetched.
 - A connection that stalls without breaking, while the statements are fetched, is waited for without
   a limit: stop `prepare` with Ctrl-C and run it again.

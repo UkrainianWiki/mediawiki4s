@@ -1,0 +1,112 @@
+{
+  "name": "react-wikitext",
+  "version": "0.12.0",
+  "about": "the release on npm, of December 2026",
+  "url": "https://github.com/BearBin1215/react-wikitext",
+  "language": "TypeScript",
+  "changed": "2026-12-30",
+  "purpose": "a component for React that shows wikitext, with its own parser and a part that puts templates in",
+  "told": [
+    "the names of the wiki: namespaces, functions, variables, tags, switches, options of pictures, protocols and variants, by its `createMediaWikiConfig`",
+    "templates and changed messages by a provider, and where a redirect leads, by the parser's own reading of it",
+    "addresses of pages and files, by its `resolveLink` and `resolveImage`",
+    "the title of the page, and limits of a page as large as MediaWiki's"
+  ],
+  "notes": [
+    "Of functions it has the conditions, the calculation and some of those of text. A call of any other, `{{PAGENAME}}` and `{{int:}}` too, stays in the text as it is written.",
+    "It writes the errors of `#expr` in English, in words of its own.",
+    "In its tree `<noinclude>` and `<onlyinclude>` are marks without what stands between them, and a link to another language is as any link.",
+    "It writes the pictures of a gallery side by side, each as a `<figure>`, where MediaWiki has a list."
+  ],
+  "says": [
+    {
+      "row": "change, add, remove a value of a template call",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/api/index.mdx?plain=1#L17",
+      "note": "its trees are for reading: nothing writes one as wikitext"
+    },
+    {
+      "row": "the rest stays as it was when a call is changed",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/api/index.mdx?plain=1#L17",
+      "note": "its trees are for reading: nothing writes one as wikitext"
+    },
+    {
+      "row": "plain text",
+      "answer": "yes",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/src/query/nodes.ts#L31-L57",
+      "note": "`toPlainText` of a node; a call that is not expanded gives its name"
+    },
+    {
+      "row": "footnotes",
+      "answer": "yes",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L87"
+    },
+    {
+      "row": "highlighted code",
+      "answer": "partly",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L89",
+      "note": "a `<pre>` with the language's name, without colours"
+    },
+    {
+      "row": "formulas",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L58",
+      "note": "it writes the TeX of `<math>` as code"
+    },
+    {
+      "row": "styles of templates",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L91",
+      "note": "the tag stays as it is written, on a card"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L91",
+      "note": "the tag stays as it is written, on a card"
+    },
+    {
+      "row": "timelines",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L91",
+      "note": "the tag stays as it is written, on a card"
+    },
+    {
+      "row": "music",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L91",
+      "note": "the tag stays as it is written, on a card"
+    },
+    {
+      "row": "image maps",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/syntax-support.mdx?plain=1#L59",
+      "note": "the tag stays as it is written, on a card"
+    },
+    {
+      "row": "others",
+      "answer": "partly",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/src/hast/extensions.ts#L49",
+      "note": "`poem`; the other tags stay as they are written"
+    },
+    {
+      "row": "values in the text",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/src/expand/evaluate.ts#L181",
+      "note": "not among the functions that it evaluates"
+    },
+    {
+      "row": "a live wiki",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/templates.mdx?plain=1#L12",
+      "note": "a program gives it the pages, from where it likes"
+    },
+    {
+      "row": "a dump",
+      "answer": "no",
+      "url": "https://github.com/BearBin1215/react-wikitext/blob/fd397a9d7090323939ba4942186e066a50d6cfb3/website/docs/en/guide/templates.mdx?plain=1#L12",
+      "note": "a program gives it the pages, from where it likes"
+    }
+  ]
+}

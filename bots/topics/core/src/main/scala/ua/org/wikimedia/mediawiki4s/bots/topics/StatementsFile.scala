@@ -16,23 +16,27 @@ import ua.org.wikimedia.mediawiki4s.tables.ReadError
 /** The file [[Statements]] are kept in, gzip TSV:
   *
   * {{{
-  * mediawiki4s-statements	2	{wiki}	{date}	{property} {scope}	{property} {scope}	…
+  * mediawiki4s-statements	3	{wiki}	{date}	{origin}	{property} {scope}	…
   * {property}	{item}	{value}
   * end	{rows}
   * }}}
   *
-  * with a cell in the first line for each set that was fetched, its scope `whole`, `pages` or
-  * `topics` ([[Scope]]), then a line per statement, `P31`, `Q42` and `Q5` as Wikidata writes them,
-  * sorted by property, item and value, so that the same statements give the same bytes (the gzip
-  * header holds no time). The last line counts the lines between the first and itself, so a file
-  * cut short is noticed.
+  * with `service`, `dump` or `cut-dump` for the origin ([[StatementOrigin]]; version 2 had none,
+  * and was always the service's), and a cell in the first line for each set that was fetched, its
+  * scope `whole`, `pages` or `topics` ([[Scope]]), then a line per statement, `P31`, `Q42` and `Q5`
+  * as Wikidata writes them, sorted by property, item and value, so that the same statements give
+  * the same bytes (the gzip header holds no time). The last line counts the lines between the first
+  * and itself, so a file cut short is noticed.
   */
 private[topics] object StatementsFile:
 
   private val Magic = "mediawiki4s-statements"
 
   /** Raised when the layout changes. */
-  private val Version = "2"
+  private val Version = "3"
+
+  /** The version whose first line told no origin: the service's. */
+  private val OfService = "2"
 
   /** The version whose first line held the date alone. */
   private val Unnamed = "1"
@@ -40,6 +44,13 @@ private[topics] object StatementsFile:
   private val OfWhole = "whole"
   private val OfPages = "pages"
   private val OfTopics = "topics"
+
+  private val Origins =
+    Map(
+      "service" -> StatementOrigin.Service,
+      "dump" -> StatementOrigin.Dump(true),
+      "cut-dump" -> StatementOrigin.Dump(false)
+    )
 
   private val End = "end"
   private val Tab = "\t"
@@ -58,7 +69,8 @@ private[topics] object StatementsFile:
       out.write(cells.mkString(Tab))
       out.write('\n')
     val sets = statements.fetched.map(set => s"${set.property.text} ${word(set.scope)}")
-    line(Vector(Magic, Version, statements.wiki, statements.date.toString) ++ sets*)
+    val origin = Origins.collect { case (word, at) if at == statements.origin => word }
+    line(Vector(Magic, Version, statements.wiki, statements.date.toString) ++ origin ++ sets*)
     val rows = statements.rows.foldLeft(0L) { case (count, (property, item, value)) =>
       line(property.text, item.text, value.text)
       count + 1
@@ -111,8 +123,16 @@ private[topics] object StatementsFile:
 
     def statements(in: BufferedReader): Either[ReadError, Statements] =
       next(in) match
-        case Some(Magic +: Version +: wiki +: date +: sets) =>
-          builder(wiki, date, sets).flatMap(rows(in, _, 0))
+        case Some(Magic +: Version +: wiki +: date +: origin +: sets) =>
+          for
+            known <- Origins
+              .get(origin)
+              .fold(error[StatementOrigin]("not a source of statements"))(Right(_))
+            made <- builder(wiki, date, known, sets)
+            read <- rows(in, made, 0)
+          yield read
+        case Some(Magic +: OfService +: wiki +: date +: sets) =>
+          builder(wiki, date, StatementOrigin.Service, sets).flatMap(rows(in, _, 0))
         case Some(Magic +: Unnamed +: _) =>
           error(s"a statements file of version $Unnamed, which does not name its wiki")
         case _ => error(s"not a statements file of version $Version")
@@ -120,6 +140,7 @@ private[topics] object StatementsFile:
     private def builder(
         wiki: String,
         date: String,
+        origin: StatementOrigin,
         sets: Vector[String]
     ): Either[ReadError, Statements.Builder] =
       val fetched = sets.flatMap(set(wiki, _))
@@ -129,7 +150,7 @@ private[topics] object StatementsFile:
         _ <-
           if fetched.length == sets.length then Right(())
           else error("not a property and its scope")
-      yield Statements.builder(wiki, day, fetched)
+      yield Statements.builder(wiki, day, fetched, origin)
 
     /** The lines from the first statement on, `read` statements having been added to `builder`. */
     @tailrec

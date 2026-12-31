@@ -476,10 +476,12 @@ class Documents(unittest.TestCase):
         page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
         order = [one["name"] for one in told["parsers"] if "makes" not in one]
         self.assertEqual(sorted(order, key=str.lower), [
-            "Bliki", "mediawiki4s", "mwlib", "scatter-wikitext-expand", "Sweble",
-            "wikiapi", "wikiparser-node", "wikitexthtml", "wikitextprocessor", "XOWA"])
+            "Bliki", "mediawiki4s", "mwlib", "react-wikitext", "scatter-wikitext-expand",
+            "Sweble", "wikiapi", "WikiExtractor", "wikiparser-java", "wikiparser-node",
+            "wikitexthtml", "wikitextprocessor", "XOWA"])
         self.assertEqual({one["name"]: one["makes"] for one in told["parsers"] if "makes" in one},
                          {"rWikiText": ["html"], "wikitext2html": ["html"],
+                          "WikiCloth": ["html"], "wtf_wikipedia": ["html"],
                           "WikiOxide": ["plain"], "wikrs": ["plain"]})
 
         def mean(name):
@@ -493,7 +495,7 @@ class Documents(unittest.TestCase):
             self.assertIn(f"- **[{one['name']} {one['version']}]({one['url']})**", page)
         self.assertEqual({tuple(one["cells"]) for one in told["overview"]}, {(
             "Classic", "Parsoid", *(one["name"] for one in told["parsers"]),
-            "mwparserfromhell", "wikitextparser")})
+            "mwparserfromhell", "MwParserFromScratch", "ParseWiki", "wikitextparser")})
         for line in page.splitlines():
             if line.startswith(("| Name | Wiki |", "| Probe |")):
                 places = [line.index(name) for name in order]

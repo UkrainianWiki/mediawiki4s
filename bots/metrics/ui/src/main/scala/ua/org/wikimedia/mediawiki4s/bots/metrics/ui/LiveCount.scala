@@ -6,7 +6,8 @@ import java.util.concurrent.locks.ReentrantLock
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.{Report, ReportData}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.CountSoFar
 
 /** The report of what a count that runs has so far, with a `number` of its own. */
 private[ui] final case class LiveReport(number: Int, data: ReportData)

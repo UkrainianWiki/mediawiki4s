@@ -9,7 +9,16 @@ import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.{Seconds, Span}
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.reads.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.{
+  ControlledRun,
+  FakeReads,
+  HeldReads,
+  HistoryLines,
+  InputFiles
+}
 import ua.org.wikimedia.mediawiki4s.dumps.history.{HistorySite, PartSpan}
 
 /** Counts of the real engine in which a person skips activities or puts them off. */
