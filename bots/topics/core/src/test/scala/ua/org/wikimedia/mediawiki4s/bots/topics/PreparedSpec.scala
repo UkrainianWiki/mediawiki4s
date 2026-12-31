@@ -22,6 +22,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   Ukrainian
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.dumps.wikidata.ItemLinks
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.replicas.ReplicaError
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
@@ -533,7 +534,9 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     val service = Service()
     fx.preparation.statements(Wiki, Set(Property.InstanceOf), service.source, Today)
     service.asked shouldBe empty
-    fx.told.toVector shouldBe Vector(Preparing.StatementsKept(file))
+    fx.told.toVector shouldBe Vector(
+      Preparing.StatementsKept(file, StatementOrigin.Service, Today)
+    )
   }
 
   it should "be fetched again when today's file lacks a set, with what it has beside" in prepared {
@@ -563,6 +566,114 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     fx.preparation.statements(Wiki, Set.empty, service.source, Today)
     service.asked should have size 14
     fx.kept.statements(Wiki) shouldBe Vector(Today, Day)
+  }
+
+  "The statements of a dump" should "be kept by its day, and those of the service stay" in
+    temporary { folder =>
+      val fx = Fixture(folder)
+      val dump = DumpStatements(ItemLinks.open(MadeLinks.in(folder)))
+      def prepare(): Unit =
+        fx.told.clear()
+        fx.preparation.statements(Wiki, Set(Sport), dump, Today)
+      // The service's of the dump's own day, which nobody can fetch again
+      val file = fx.keepSets(MadeLinks.Day, Wiki, StatementSource.forRules(Wiki))
+      val service = Files.readAllBytes(file)
+      prepare()
+      Statements.read(file).toOption.get.origin shouldBe StatementOrigin.Dump(isWhole = true)
+      val aside = fx.kept.folder.resolve("statements-xx.wikipedia-20261221.service.tsv.gz")
+      Files.readAllBytes(aside) shouldBe service
+      fx.told should contain(Preparing.StatementsAside(aside))
+      fx.told.last shouldBe Preparing.StatementsMade(file)
+      fx.kept.statements(Wiki) shouldBe Vector(MadeLinks.Day)
+      // Its own are taken as kept
+      prepare()
+      fx.told.toVector shouldBe
+        Vector(Preparing.StatementsKept(file, StatementOrigin.Dump(isWhole = true), MadeLinks.Day))
+    }
+
+  they should "leave the day a file at every step" in temporary { folder =>
+    val kept = Kept(folder.resolve("kept"))
+    val file = kept.statementsFile(Wiki, MadeLinks.Day)
+    val seen = ArrayBuffer.empty[StatementOrigin]
+    val preparation = Preparation(
+      kept,
+      {
+        case Preparing.StatementsAside(_) => seen += Statements.read(file).toOption.get.origin
+        case _                            => ()
+      }
+    )
+    Fixture(folder).keepSets(MadeLinks.Day, Wiki, StatementSource.forRules(Wiki))
+    val dump = DumpStatements(ItemLinks.open(MadeLinks.in(folder)))
+    preparation.statements(Wiki, Set.empty, dump, Today)
+    seen.toVector shouldBe Vector(StatementOrigin.Service)
+  }
+
+  they should "never take the place of others that were put aside before" in temporary { folder =>
+    val fx = Fixture(folder)
+    val dump = DumpStatements(ItemLinks.open(MadeLinks.in(folder)))
+    def service(sets: Vector[Wanted]): Vector[Byte] =
+      Files.readAllBytes(fx.keepSets(MadeLinks.Day, Wiki, sets)).toVector
+    val rules = StatementSource.forRules(Wiki)
+    val made = Vector(rules, rules.reverse, rules).map { sets =>
+      val bytes = service(sets)
+      fx.preparation.statements(Wiki, Set.empty, dump, Today)
+      bytes
+    }
+    def aside(name: String): Vector[Byte] = Files
+      .readAllBytes(fx.kept.folder.resolve(s"statements-xx.wikipedia-20261221.$name.tsv.gz"))
+      .toVector
+    aside("service") shouldBe made(0)
+    aside("service-2") shouldBe made(1)
+    // The third is the first again
+    Files.exists(
+      fx.kept.folder.resolve("statements-xx.wikipedia-20261221.service-3.tsv.gz")
+    ) shouldBe false
+  }
+
+  they should "be made again when those of a cut dump are kept" in temporary { folder =>
+    val fx = Fixture(folder)
+    val cut = DumpStatements(ItemLinks.open(MadeLinks.in(folder, cut = true)))
+    val whole = DumpStatements(ItemLinks.open(MadeLinks.in(folder)))
+    val file = fx.kept.statementsFile(Wiki, MadeLinks.Day)
+    def size: Int = Statements.read(file).toOption.get.size(Property.InstanceOf)
+    fx.preparation.statements(Wiki, Set(Property.PartOf), cut, Today)
+    val less = size
+    fx.preparation.statements(Wiki, Set.empty, whole, Today)
+    size should be > less
+    val made = Statements.read(file).toOption.get
+    made.origin shouldBe StatementOrigin.Dump(isWhole = true)
+    // What it had beside is kept, and nothing of a cut dump put aside
+    made.isFetched(Property.PartOf) shouldBe true
+    fx.told.collect { case step: Preparing.StatementsAside => step } shouldBe empty
+    // Those of the whole one stay when only the cut one is there
+    fx.told.clear()
+    fx.preparation.statements(Wiki, Set.empty, cut, Today)
+    fx.told.toVector shouldBe
+      Vector(Preparing.StatementsKept(file, StatementOrigin.Dump(isWhole = true), MadeLinks.Day))
+  }
+
+  they should "have what else a rule names" in temporary { folder =>
+    val fx = Fixture(folder)
+    val dump = DumpStatements(ItemLinks.open(MadeLinks.in(folder)))
+    fx.preparation.statements(Wiki, Set(Property.PartOf), dump, Today)
+    val made = Statements.read(fx.kept.statementsFile(Wiki, MadeLinks.Day)).toOption.get
+    made.values(Property.PartOf, ItemId(1)).toVector shouldBe Vector(ItemId(2))
+  }
+
+  they should "give way to newer ones of the service, and say so" in temporary { folder =>
+    val fx = Fixture(folder)
+    MadeRun.write(folder, "20261201", MadeRun.whole)
+    fx.preparation.graph(Wiki, None, Runs.in(folder))
+    fx.keepStatements(Today)
+    val dump = DumpStatements(ItemLinks.open(MadeLinks.in(folder)))
+    fx.preparation.statements(Wiki, Set.empty, dump, Today)
+    val file = fx.kept.statementsFile(Wiki, MadeLinks.Day)
+    fx.told.takeRight(2).toVector shouldBe
+      Vector(Preparing.StatementsMade(file), Preparing.StatementsNewer(file, Today))
+    Prepared.open(Wiki, None, None, None, fx.kept).statements.origin shouldBe
+      StatementOrigin.Service
+    Prepared.open(Wiki, None, None, Some(file), fx.kept).statements.origin shouldBe
+      StatementOrigin.Dump(isWhole = true)
   }
 
   "What is prepared" should "be the newest that is kept, or the run and the file asked for" in
