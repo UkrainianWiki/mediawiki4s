@@ -127,7 +127,9 @@ final class Document private[wikitext] (
     *
     * What only a call could tell is not here: a list that a template makes, or one in an argument
     * of a call. The text of the page with its templates expanded has these lists too, and is read
-    * in the same way. Lists written as HTML are not read, and a `:` before a table makes none.
+    * in the same way. Lists written as HTML are not read, and a `:` before a table makes none. The
+    * line of a redirect, `#REDIRECT [[Example]]`, is given as a list though the page shows none:
+    * [[Wikitext.redirect]] tells whether a text is one.
     */
   lazy val lists: Vector[WikiList] = ListReader.read(this)
 

@@ -71,7 +71,8 @@ private object TermColons:
   /** Stands for a `:` that does not count, and for a `<` that begins no tag. */
   private val Hidden = Siblings.Marker
 
-  private val NeverInAddress = "\\]\\[<>\"\\x00-\\x20\\p{Zs}\\x{FFFD}"
+  /** `\x7F` begins MediaWiki's marks and is ours for a link or an extension's tag. */
+  private val NeverInAddress = "\\]\\[<>\"\\x00-\\x20\\x7F\\p{Zs}\\x{FFFD}"
 
   /** The marks that end a sentence and not an address (`Parser::makeFreeExternalLink`). */
   private val NeverAtEnd = ",;.:!?)"

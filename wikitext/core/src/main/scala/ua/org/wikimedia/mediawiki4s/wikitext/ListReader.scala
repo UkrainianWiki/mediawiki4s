@@ -11,15 +11,22 @@ import ListReader.*
   * It goes over the lines once. The lists that are open are on a stack, the innermost on top, so no
   * depth takes stack of the thread.
   *
-  * @param isLineStart
-  *   whether the nodes begin a line where MediaWiki looks for lists
+  * @param holder
+  *   the extension's tag that holds the nodes, if one does
+  * @param colons
+  *   finds the ends of terms
   */
-private final class ListReader(document: Document, nodes: Vector[Node], isLineStart: Boolean):
+private final class ListReader(
+    document: Document,
+    nodes: Vector[Node],
+    holder: Option[String],
+    colons: => TermColons
+):
 
   private val lines = SourceLines(document.source, nodes, document.syntax)
-  private val source = CellSource(document, SourceLines.flat(nodes))
+  private val siblings = SourceLines.flat(nodes)
+  private val source = CellSource(document, siblings)
   private val text = withoutLinks
-  private lazy val colons = TermColons(document.syntax.protocols)
 
   private val open = mutable.Stack.empty[OpenList]
   private val done = Vector.newBuilder[WikiList]
@@ -37,21 +44,24 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
     @tailrec def from(at: Int): Unit =
       val end = text.indexOf('\n', at)
       val until = if end < 0 then text.length else end
-      if at > 0 || isLineStart then line(at, until)
+      if at > 0 || !holder.contains(InLine) then line(at, until)
       if end >= 0 then from(end + 1)
     from(0)
     closeTo(0)
     done.result()
 
   /** The text of the lines with a mark for each character of a link, which is no text yet when
-    * MediaWiki makes lists. A category is not there at all, nor is the end of the line before it.
+    * MediaWiki makes lists. A category is not there at all, nor is the end of the line before it,
+    * and a tag that shows nothing here is not there either.
     */
   private def withoutLinks: String =
     val links = LinkReader
       .read(document.source, nodes, document.syntax)
       .collect:
         case link: Node.Link => link
-    if links.isEmpty then lines.text
+    val silent = siblings.collect:
+      case Node.Extension(span, tag, _, _) if Silent(tag) => span
+    if links.isEmpty && silent.isEmpty then lines.text
     else
       val chars = lines.text.toCharArray
       links.foreach: link =>
@@ -63,6 +73,7 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
           val before = chars.lastIndexWhere(!isSpace(_), start - 1) + 1
           val blanks = before until start
           blanks.dropWhile(chars(_) != '\n').foreach(at => chars(at) = Gone)
+      silent.foreach(span => chars(lines.at(span.start)) = Gone)
       String(chars)
 
   private def isCategory(link: Node.Link): Boolean =
@@ -73,15 +84,17 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
     val start = text.indexWhere(_ != Gone, from) match
       case at if at < 0 || at > until => until
       case at                         => at
-    val afterMarks = text.indexWhere(!Marks.contains(_), start) match
+    // What is gone parts no marks.
+    val afterMarks = text.indexWhere(char => char != Gone && !Marks.contains(char), start) match
       case at if at < 0 || at > until => until
       case at                         => at
+    val marks = (start until afterMarks).filter(text.charAt(_) != Gone)
     val isTable = TableMarks.startIn(text, start, until) >= 0
-    val hasMarks = !isInPre && afterMarks > start && !isTable
+    val hasMarks = !isInPre && marks.nonEmpty && !isTable && !isIndented(start)
     // What follows the mark of a table are its attributes.
     val pre = if isTable then Pre(opens = false, closes = false) else preIn(start, until)
     if hasMarks then
-      val opened = item(start, afterMarks, until)
+      val opened = item(marks, until)
       // A list that begins ends the paragraph before it, and with it MediaWiki forgets the <pre>.
       isInPre = pre.opens && !pre.closes && !opened
       if (afterMarks until until).exists(at => lines.extensionAt(at).exists(isOnLines)) then end()
@@ -94,9 +107,22 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
     closeTo(0)
     last = ""
 
-  /** Reads a line with marks from `start` until `from`, and tells whether a list begins in it. */
-  private def item(start: Int, from: Int, until: Int): Boolean =
-    val marks = text.substring(start, from)
+  /** Whether the line at `start` is one of a poem that begins with a `:` and has more than these.
+    * The extension moves it to the right itself, before it takes the comments out.
+    */
+  private def isIndented(start: Int): Boolean =
+    holder.contains(Poem) && text.charAt(start) == ':' && {
+      val place = lines.place(start)
+      val behind = document.source.indexWhere(_ != ':', place)
+      val before = document.source.charAt(place - 1)
+      (before == '\n' || place == nodes.head.span.start) &&
+      behind >= 0 && behind < lines.end && document.source.charAt(behind) != '\n'
+    }
+
+  /** Reads the line with marks at `places`, and tells whether a list begins in it. */
+  private def item(places: IndexedSeq[Int], until: Int): Boolean =
+    val marks = places.map(text.charAt(_)).mkString
+    val from = places.last + 1
     val terms = marks.count(_ == ';')
     val colonsLeft =
       if terms == 0 then Iterator.empty
@@ -119,12 +145,12 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
       else at
 
     closeTo(common)
-    if common > 0 && marks.length == common then next(marks.last, start + common - 1)
+    if common > 0 && marks.length == common then next(marks.last, places(common - 1))
     if !isSame && common > 0 && isTermOpen && marks.charAt(common - 1) == ':' then
-      next(':', start + common - 1)
+      next(':', places(common - 1))
     val first = if isSame && marks.last == ';' then term(from) else from
     val left = (common until marks.length).foldLeft(first): (at, n) =>
-      begin(marks.charAt(n), start + n)
+      begin(marks.charAt(n), places(n))
       if marks.charAt(n) == ';' then term(at) else at
     open.top.item.text(left, until)
     last = marks.replace(';', ':')
@@ -152,8 +178,17 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
 
   /** Whether the HTML of `tag` has several lines, so that no list goes on behind it. */
   private def isOnLines(tag: Node.Extension): Boolean =
-    OnLines(tag.tag) || (tag.tag == PreName &&
-      tag.content.exists(_.in(document.source).contains('\n')))
+    def isOn(written: String => String): Boolean =
+      tag.content.exists(span => written(span.in(document.source)).contains('\n'))
+    tag.tag match
+      case PreName                => isOn(identity)
+      case Poem if isCompact(tag) => isOn(Blanks.trimmed)
+      case name                   => name == Poem || OnLines(name)
+
+  private def isCompact(poem: Node.Extension): Boolean =
+    val attributes = poem.span.start + 1 + Poem.length
+    val end = poem.content.fold(poem.span.end)(_.start) - 1
+    HtmlTags.attributes(document.source.substring(attributes, end)).contains(Compact)
 
   /** What a line has of `<pre>`: whether one begins and whether one ends in it. */
   private def preIn(from: Int, until: Int): Pre =
@@ -191,8 +226,16 @@ private final class ListReader(document: Document, nodes: Vector[Node], isLineSt
     private var content = Span(lines.after(start), lines.after(start))
     private var end = content.end
 
+    /** Its text is what stands from `from` until `until`, without the blanks at the end and what is
+      * gone there: the categories of the page stand behind its last item.
+      */
     def text(from: Int, until: Int): Unit =
-      content = lines.between(from, until)
+      val last = ListReader.this.text.lastIndexWhere(
+        char => char != Gone && !Blanks.isBlank(char),
+        until - 1
+      )
+      val start = lines.after(from - 1)
+      content = Span(start, if last < from then start else lines.after(last))
       end = content.end
 
     def add(list: WikiList): Unit =
@@ -220,7 +263,13 @@ private[wikitext] object ListReader:
     case _   => ListKind.Definitions
 
   /** Tags whose HTML has several lines whatever they hold. */
-  private val OnLines = Set("gallery", "poem", "references")
+  private val OnLines = Set("gallery", "references")
+
+  private val Poem = "poem"
+  private val Compact = "compact"
+
+  /** Tags that show nothing where they stand. `abschnitt` is the German name of `section`. */
+  private val Silent = Set("section", "abschnitt", "indicator")
 
   /** The tag whose text is put into the lines of another one, so that its first line begins none.
     */
@@ -234,14 +283,15 @@ private[wikitext] object ListReader:
     if !document.source.exists(Marks.contains(_)) then Vector.empty
     else
       val found = Vector.newBuilder[WikiList]
-      val left = mutable.Stack((document.nodesWithoutLinks, true))
+      lazy val colons = TermColons(document.syntax.protocols)
+      val left = mutable.Stack((document.nodesWithoutLinks, Option.empty[String]))
       while left.nonEmpty do
-        val (nodes, isLineStart) = left.pop()
-        found ++= ListReader(document, nodes, isLineStart).read()
+        val (nodes, holder) = left.pop()
+        found ++= ListReader(document, nodes, holder, colons).read()
         SourceLines
           .flat(nodes)
           .foreach:
             case Node.Extension(_, tag, _, children) if children.nonEmpty =>
-              left.push((children, tag != InLine)): Unit
+              left.push((children, Some(tag))): Unit
             case _ => ()
       found.result().sortBy(_.span.start)

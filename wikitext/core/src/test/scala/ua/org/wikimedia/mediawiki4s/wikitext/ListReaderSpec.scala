@@ -118,12 +118,94 @@ class ListReaderSpec extends AnyFlatSpec with Matchers:
     read.map(list => in(list.span)) shouldBe Vector("* b \n** c\n* ; d", "; e : f")
     val bullets = read.head.items
     bullets.map(item => in(item.span)) shouldBe Vector("* b \n** c", "* ; d")
-    bullets.map(item => in(item.content)) shouldBe Vector(" b ", " ; d")
+    bullets.map(item => in(item.content)) shouldBe Vector(" b", " ; d")
     bullets.head.lists.map(list => in(list.span)) shouldBe Vector("* c")
-    read.last.items.map(item => in(item.span)) shouldBe Vector("; e ", ": f")
+    read.last.items.map(item => in(item.span)) shouldBe Vector("; e", ": f")
   }
 
-  "The words of an item" should "be what a reader sees of it, without the lists under it" in {
+  it should "end before the categories of the page" in {
+    val text = "* a\n* b [[Category:C]] \n\n[[Category:D]]\n [[Category:E]]\n"
+    val list = page(text).lists.head
+    list.span.in(text) shouldBe "* a\n* b"
+    list.items.map(_.span.in(text)) shouldBe Vector("* a", "* b")
+    list.items.map(_.content.in(text)) shouldBe Vector(" a", " b")
+    list.items.map(_.text) shouldBe Vector("a", "b")
+    shown("** a\n[[Category:B]]\n") shouldBe Vector("*[*[a]]")
+    shown("* a <!-- b -->\n") shouldBe Vector("*[a]")
+  }
+
+  it should "go on when a text stands behind a category" in {
+    val text = "* a\n[[Category:B]] c\n* d"
+    page(text).lists.head.items.map(_.span.in(text)) shouldBe
+      Vector("* a\n[[Category:B]] c", "* d")
+    shown(text) shouldBe Vector("*[a\n[[Category:B]] c, d]")
+  }
+
+  it should "have an empty text right behind the mark" in {
+    val text = "** a\n*\n;: b"
+    def spans(list: WikiList): Vector[(Int, Int)] =
+      list.items.flatMap(item =>
+        (item.content.start, item.content.end) +: item.lists.flatMap(spans)
+      )
+    page(text).lists.flatMap(spans) shouldBe
+      Vector((1, 1), (2, 4), (6, 6), (8, 8), (9, 11))
+  }
+
+  "What is not on the page" should "hide no mark" in {
+    shown("<section begin=a/>* b\n<section end=a/>* c") shouldBe Vector("*[b, c]")
+    shown("<abschnitt Anfang=a/>* b") shouldBe Vector("*[b]")
+    shown("<indicator name=a>b</indicator>* c") shouldBe Vector("*[c]")
+    shown("* a\n<section end=b/>\n* c") shouldBe Vector("*[a]", "*[c]")
+    shown("<nowiki/>* a") shouldBe empty
+  }
+
+  it should "part no marks" in {
+    shown("* a\n*[[Category:B]]* c") shouldBe Vector("*[a*[c]]")
+    val text = "[[Category:A]];[[Category:B]]: c"
+    val outer = page(text).lists.head.items.head
+    outer.span.in(text) shouldBe ";[[Category:B]]: c"
+    outer.lists.map(_.span.in(text)) shouldBe Vector(": c")
+  }
+
+  it should "be a category with a call in its name too" in {
+    shown("* a\n[[Category:{{B}}]]\n* c") shouldBe Vector("*[a, c]")
+  }
+
+  it should "leave the lines before a category's own" in {
+    page("* a [[Category:B]] c\n* d").lists.head.items.map(_.words) shouldBe Vector("a c", "d")
+    shown("a [[Category:B]]* c") shouldBe empty
+  }
+
+  "The lines of a poem" should "make no lists of their colons" in {
+    shown("<poem>\n: a\n* b\n:* c\n; d\n</poem>") shouldBe Vector("*[b]", ":[;d]")
+    shown("<poem>\n:\n</poem>") shouldBe Vector(":[]")
+    shown("<poem>* a\n* b</poem>") shouldBe Vector("*[a, b]")
+  }
+
+  "A poem in an item" should "end the list but when it is compact and one line" in {
+    shown("* a <poem>b</poem>\n* c") shouldBe Vector("*[a <poem>b</poem>]", "*[c]")
+    shown("* a <poem compact>b</poem>\n* c") shouldBe Vector("*[a <poem compact>b</poem>, c]")
+    shown("* a <poem compact>b\nc</poem>\n* d") should have size 2
+    shown("* a <poem title=compact>b</poem>\n* c") should have size 2
+  }
+
+  "An address in a term" should "end where MediaWiki ends it" in {
+    shown("; http://example.org<nowiki/>:a : b") shouldBe
+      Vector(":[;http://example.org<nowiki/>, a : b]")
+    shown("; HTTP://EXAMPLE.ORG/a:b : c") shouldBe Vector(":[;HTTP://EXAMPLE.ORG/a:b, c]")
+    shown("; ahttp://example.org : b") shouldBe Vector(":[;ahttp, //example.org : b]")
+    shown("; http://example.org/a.: b") shouldBe Vector(":[;http://example.org/a., b]")
+    shown("; http://example.org/a.:b : c") shouldBe Vector(":[;http://example.org/a.:b, c]")
+  }
+
+  "The words of an item" should "have no address for a link that is a picture" in {
+    val words = page("* [http://example.org [[File:A.png]]] a\n* [http://example.org]").lists
+      .flatMap(_.items)
+      .map(_.words)
+    words shouldBe Vector("a", "http://example.org")
+  }
+
+  it should "be what a reader sees of it, without the lists under it" in {
     val item = page("* '''a''' [[b|c]]<ref>d</ref> &amp; <!-- e -->f\n** g").lists.head.items.head
     item.words shouldBe "a c & f"
     item.lists.head.items.head.words shouldBe "g"

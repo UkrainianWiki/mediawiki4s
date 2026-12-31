@@ -23,8 +23,9 @@ final class WikiList private[wikitext] (
 )
 
 /** An item of a [[WikiList]]. `span` has all of it from its last mark on, with the lists under it,
-  * and `content` only its own text, with the blanks around that. An item `isTerm` when it stands
-  * behind a `;`: `; term : text` makes two items.
+  * and `content` only its own text, from behind the mark on. Both end with the last character that
+  * the page shows, so before the categories that stand behind the last item. An item `isTerm` when
+  * it stands behind a `;`: `; term : text` makes two items.
   *
   * The `lists` under it may stand in one another as deep as a line has marks. An item has no text
   * when its line has more marks than the one before it gave reason for: `** a` alone is a list in

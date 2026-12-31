@@ -10,6 +10,20 @@ private[wikitext] object HtmlTags:
     */
   def beginsAt(text: String, at: Int): Boolean = nameAt(text, at).isDefined
 
+  /** What `text`, the attributes of a tag, says by their names in lower case, as
+    * `Sanitizer::decodeTagAttributes` reads it; the last of a name counts.
+    */
+  def attributes(text: String): Map[String, String] =
+    Attribute
+      .findAllMatchIn(text)
+      .map: found =>
+        val value = Vector("double", "single", "plain").map(found.group)
+        Stretch.lowerCase(found.group("name")) -> value.flatMap(Option(_)).mkString
+      .toMap
+
+  private val Attribute =
+    """(?<name>[^\s/>][^\s/>=]*+)(?:\s*+=\s*+(?:"(?<double>[^"]*+)"?|'(?<single>[^']*+)'?|(?<plain>[^\s>]*+)))?+""".r
+
   /** The name of that tag in lower case. */
   def nameAt(text: String, at: Int): Option[String] =
     val afterOpening = at + 1

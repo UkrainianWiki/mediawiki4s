@@ -144,7 +144,9 @@ private final class ComparedLists(
         most(one + 1)(other) != most(one)(other) && most(one)(other + 1) != most(one)(other)
       .toVector
 
-  def told: Vector[String] =
+  def told: Vector[String] = faults.map(fault => s"$id\tfault\t$fault") ++ apart
+
+  private def apart: Vector[String] =
     val lost = ours.indices.toSet -- same.map((one, _) => one)
     val forms = lost.toVector.sorted.map: at =>
       val source = page.lists(at).span.in(page.source).take(300).replace("\n", "⏎")
@@ -159,10 +161,12 @@ private final class ComparedLists(
   private def textsOf(list: ListShape): Vector[String] =
     list.items.flatMap(item => item.words +: item.lists.flatMap(textsOf))
 
+  private val faults = ListFaults(page).found
+
   private def sizeOf(list: ListShape): Int = 1 + list.items.flatMap(_.lists).map(sizeOf).sum
 
   /** Pages, lists, those of the same form and with the same words, items, texts alike, the lists at
-    * any depth, ours and MediaWiki's, and those written as HTML.
+    * any depth, ours and MediaWiki's, those written as HTML, and the [[ListFaults]].
     */
   def counts: Vector[Int] =
     val alike = same.flatMap((one, other) => textsOf(ours(one)).zip(textsOf(theirs(other))))
@@ -175,7 +179,8 @@ private final class ComparedLists(
       alike.count(_ == _),
       ours.map(sizeOf).sum,
       theirs.size,
-      written
+      written,
+      faults.size
     )
 
 private object ComparedLists:
@@ -189,7 +194,8 @@ private object ComparedLists:
     "texts alike",
     "at any depth",
     "lists of MediaWiki",
-    "written as HTML"
+    "written as HTML",
+    "faults of texts and places"
   )
 
   def summary(all: Vector[ComparedLists]): String =

@@ -60,7 +60,8 @@ private final class Words(document: Document, seam: String):
 
   private def ofLink(link: Node.Link): String =
     val target = Siblings(source, link.target.nodes).text
-    if isHidden(target) then seam
+    if isFile(target) then seamed(keep("")) // so that the label of an address is not empty
+    else if isCategory(target) then seam
     else
       link.parts.headOption match
         case Some(label) => seamed(marked(label.nodes))
@@ -74,10 +75,12 @@ private final class Words(document: Document, seam: String):
             )(_.matched)
           )
 
-  /** Whether the page shows no text for a link to `target`: a file, or its own category. */
-  private def isHidden(target: String): Boolean =
-    LinkTarget.of(target, syntax).contains(LinkTarget.File) ||
-      LinkTarget.category(target.replace(Siblings.Unknown, 'x'), syntax.titles).isDefined
+  private def isFile(target: String): Boolean =
+    LinkTarget.of(target, syntax).contains(LinkTarget.File)
+
+  /** Whether a link to `target` puts the page into a category and shows nothing. */
+  private def isCategory(target: String): Boolean =
+    LinkTarget.category(target.replace(Siblings.Unknown, 'x'), syntax.titles).isDefined
 
   // Marks
 
