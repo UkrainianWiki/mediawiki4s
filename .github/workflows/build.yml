@@ -81,7 +81,6 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-
   style:
     name: style
     needs: compile
@@ -102,7 +101,6 @@ jobs:
         run: sbt -Dsbt.color=false scalafmtCheckAll scalafmtSbtCheck
       - name: Code style
         run: sbt -Dsbt.color=false "scalafixAll --check"
-
 
   test:
     name: test (${{ matrix.part }})
@@ -147,7 +145,6 @@ jobs:
           TASK: ${{ matrix.task }}
         run: sbt -Dsbt.color=false "$TASK"
 
-
   jars:
     name: jars
     needs: compile
@@ -188,7 +185,6 @@ jobs:
           curl --silent --show-error --fail --output /dev/null "${address}licences.txt"
           exec {BOT[1]}>&-
           wait "$bot"
-
 
   # The check that the ruleset of main requires. It runs also when one of the others failed, since a job
   # that is skipped counts as passed.
@@ -251,7 +247,6 @@ jobs:
       - name: Compatibility
         run: sbt -Dsbt.color=false compatCheck
 
-
   # The consumer smoke project (smoke/, its own build) compiles and runs against the artifacts as
   # published locally, on the Scala version of the build and on the newest Scala 3 release. No secret.
   smoke:
@@ -307,7 +302,6 @@ jobs:
         working-directory: smoke/java
         run: gradle --no-daemon --console=plain run runKotlin
 
-
   generated:
     name: generated
     runs-on: ubuntu-latest
@@ -333,4 +327,3 @@ jobs:
             echo "::error::Generated sources differ from the snapshot, or a source file is not formatted (sbt generateModules also formats). Run 'sbt generateModules' or 'sbt coverageReport' and commit the result; never edit a generated file."
             exit 1
           fi
-
