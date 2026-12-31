@@ -23,6 +23,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSite, DumpSource, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.replicas.ReplicaError
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
 class PreparedSpec extends AnyFlatSpec with Matchers:
@@ -342,9 +343,11 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
   private val Rated = Vector(TheirArticle(PageTitle("Atom"), None, Some("B"), None))
 
   /** A source of projects that counts what it is asked. */
-  private final class Theirs(answer: ProjectName => Vector[TheirArticle]) extends ProjectSource:
+  private final class Theirs(
+      answer: ProjectName => Vector[TheirArticle],
+      val line: String = "a made-up source"
+  ) extends ProjectSource:
     val asked: ArrayBuffer[ProjectName] = ArrayBuffer.empty
-    val line = "a made-up source"
     def articles(name: ProjectName) =
       asked += name
       answer(name)
@@ -353,7 +356,7 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
     val source = Theirs(_ => Rated)
     val file = fx.kept.projectFile(Physics, Today)
     val made = TheirProject(Physics, Today, source.line, Rated)
-    fx.preparation.projects(Vector(Physics, Physics), source, Today)
+    fx.preparation.projects(Vector(Physics, Physics), Vector(source), Today)
     fx.preparation.projects(Vector(Physics), fail("the source was opened"), Today)
     source.asked.toVector shouldBe Vector(Physics)
     TheirProject.load(file) shouldBe Some(made)
@@ -362,22 +365,43 @@ class PreparedSpec extends AnyFlatSpec with Matchers:
       Preparing.ProjectMade(file, made),
       Preparing.ProjectKept(Physics, file)
     )
-    fx.preparation.projects(Vector(Physics), source, Today.plusDays(1))
+    fx.preparation.projects(Vector(Physics), Vector(source), Today.plusDays(1))
     source.asked should have size 2
+  }
+
+  they should "be asked of the next source when one does not give them" in prepared { fx =>
+    val first = Theirs(_ => throw ReplicaError.Unreachable("example.org"), "the first source")
+    val empty = Theirs(_ => Vector.empty, "an empty source")
+    val last = Theirs(_ => Rated)
+    val unused = Theirs(_ => fail("it was asked"))
+    fx.preparation.projects(Vector(Physics), Vector(first, empty, last, unused), Today)
+    val made = TheirProject(Physics, Today, last.line, Rated)
+    fx.told.toVector shouldBe Vector(
+      Preparing.ProjectReading(Physics, first.line),
+      Preparing.ProjectElsewhere(Physics, first.line, "cannot reach example.org"),
+      Preparing.ProjectReading(Physics, empty.line),
+      Preparing.ProjectElsewhere(
+        Physics,
+        empty.line,
+        "it has no articles there: is its name as that wiki writes it, capitals too?"
+      ),
+      Preparing.ProjectReading(Physics, last.line),
+      Preparing.ProjectMade(fx.kept.projectFile(Physics, Today), made)
+    )
   }
 
   they should "be told as not read, stop nothing and leave the older file" in prepared { fx =>
     val yesterday = Today.minusDays(1)
     val chess = ProjectName("yy.wikipedia", "Chess")
-    fx.preparation.projects(Vector(Physics), Theirs(_ => Rated), yesterday)
+    fx.preparation.projects(Vector(Physics), Vector(Theirs(_ => Rated)), yesterday)
     def why(answer: => Vector[TheirArticle]): String =
       fx.told.clear()
       fx.preparation.projects(
         Vector(Physics, chess),
-        Theirs {
+        Vector(Theirs {
           case Physics => answer
           case _       => Rated
-        },
+        }),
         Today
       )
       fx.kept.projects(Physics) shouldBe Vector(yesterday)

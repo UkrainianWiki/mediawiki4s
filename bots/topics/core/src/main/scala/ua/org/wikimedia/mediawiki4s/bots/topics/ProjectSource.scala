@@ -8,7 +8,6 @@ import ua.org.wikimedia.mediawiki4s.modules.{PageProps, PagePropsParams}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.wikimedia.assessments.ProjectPages
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.Assessment
 
 /** Where the projects of other wikis are read from. */
 trait ProjectSource:
@@ -50,8 +49,8 @@ object ProjectSource:
           TheirArticle(
             _,
             found.flatMap((_, item) => item),
-            word(rating)(_.quality),
-            word(rating)(_.importance)
+            word(rating.map(_.quality)),
+            word(rating.map(_.importance))
           )
         )
       }
@@ -70,5 +69,6 @@ object ProjectSource:
       }
       .toMap
 
-  private def word(rating: Option[Assessment])(of: Assessment => String): Option[String] =
-    rating.map(of).map(_.trim).filter(_.nonEmpty)
+  /** A project's word, `None` for one without a sign. */
+  private[topics] def word(told: Option[String]): Option[String] =
+    told.map(_.trim).filter(_.nonEmpty)

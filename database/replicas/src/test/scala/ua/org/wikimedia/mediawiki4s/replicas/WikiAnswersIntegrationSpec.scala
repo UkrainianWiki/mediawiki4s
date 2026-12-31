@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit
 
 import ua.org.wikimedia.mediawiki4s.Integration
 import ua.org.wikimedia.mediawiki4s.modules.CategoryMembersParams
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The API's half of [[ReplicaLiveSpec]] alone, which needs neither a tunnel nor an account. It
   * tells numbers, never a name or a title.
@@ -72,6 +73,15 @@ class WikiAnswersIntegrationSpec extends AnyFlatSpec with Matchers:
     files.size should be > Many
     pages should not be empty
     info(s"${members.size} members, ${files.size} files, ${pages.size} pages with the template")
+  }
+
+  it should "give a project's pages with their ratings and items" taggedAs Integration in {
+    val pages = asked.en.ofProject(Project).values.toVector
+    pages.size should be > Many
+    pages.count(_.importance.contains("Top")) should be > 0
+    val articles = pages.filter(_.page.title.ns == Namespace.Main)
+    articles.count(_.item.nonEmpty) should be > articles.size / 2
+    info(s"${pages.size} pages, ${articles.size} of them articles")
   }
 
   it should "give the files' versions" taggedAs Integration in {
