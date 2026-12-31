@@ -154,9 +154,28 @@ private[cli] object RatingText:
     s"warning: quality and importance are left empty: $why; " +
       s"while the dumps have that run, this reads them: $command"
 
-  /** Of a topic without a project beside ratings that are there. */
-  val NoProject: String =
-    "importance is left empty: no file of topics/ names the wiki's project for this topic"
+  /** Of a topic for which no project is known, beside ratings that are there. */
+  def noProject(project: TopicProject): Option[String] = project match
+    case TopicProject.Unknown(likely) =>
+      Some(NoProject + likely.fold("")(found => s"; ${like(found)}"))
+    case _ => None
+
+  private val NoProject =
+    "importance is left empty: the wiki has no project of the topic's name, and no file of topics/ " +
+      "names another"
+
+  private def like(found: LikelyProject): String =
+    val common = s"${Words.number(found.common)} of these ${Words.number(found.articles)}"
+    s"${found.project} may be it, which has rated $common articles, and " +
+      s"${Words.number(found.rated)} in all"
+
+  /** Whose ratings a list takes for the topic's own. */
+  def project(project: TopicProject): Option[String] =
+    val says = project match
+      case TopicProject.Named(name)     => Some(s"$name, as the topic's file says")
+      case TopicProject.OfItsName(name) => Some(s"$name, by the topic's name")
+      case _                            => None
+    says.map(Words.line("project", _))
 
   /** The line of `status`. */
   def counts(run: LocalDate, ratings: Either[NoRatings, ArticleRatings]): Option[String] =
@@ -265,7 +284,8 @@ private[cli] object ListText:
       Words.line("topic", topic),
       Words.line("run", s"${Kept.stamp(prepared.graph.date)} of ${prepared.graph.wiki}"),
       Words.line("statements", Kept.stamp(prepared.statements.date)),
-      Words.line("rulebook", version),
+      Words.line("rulebook", version)
+    ) ++ RatingText.project(list.project) ++ Vector(
       Words.line(
         "articles",
         s"${number(summary.certain)} certain, ${number(summary.undecided)} undecided " +
