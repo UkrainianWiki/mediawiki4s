@@ -111,7 +111,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 
 ## Poems (`<poem>`)
 
-- **They are as Poem of MediaWiki 1.47 makes them.** 105 of 106 saved cases are the same to the byte, and so was the HTML of 19,999 of 20,000 random pages, about half of whose pieces were poems, their lines and tags.
+- **They are as Poem of MediaWiki 1.47 makes them.** 105 of 106 saved cases are the same to the byte, and so was the HTML of 19,999 of 20,000 random pages, about half of whose pieces were poems, their lines and tags. Of 182 poems on 80 pages of the Ukrainian, Hebrew and English Wikipedias and the Ukrainian Wikisource (2026-12-31), 181 were as the wiki's classic parser has them; the other has a picture without `data-file-width`.
 - **A mark that MediaWiki leaves in the page** is not the same here. For a `<nowiki>` in an attribute that `{{#tag:poem}}` gives, both write a mark, with another number (`poem-49`); for a link in the words of a link, around a poem, MediaWiki shows its own `<!--LINK'" …-->`, which is left out here.
 
 ## Timelines (`<timeline>`)
