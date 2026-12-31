@@ -147,3 +147,33 @@ class AccessSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
 
     for text <- shown do text should (not include "s1" and not include "p1")
+
+  private val Described = Map("MEDIAWIKI4S_REPLICA_TUNNEL" -> "ukwiki=3307")
+
+  /** What is found where Toolforge's dumps are mounted at `mounted`, else nowhere. */
+  private def reached(
+      env: Map[String, String],
+      home: Path = folder(),
+      mounted: Path = folder().resolve("nothing")
+  ): Either[String, Option[Access]] = Access.found(env, home, mounted)
+
+  "found" should "be the tunnel that is described" in:
+    reached(account ++ Described) should matchPattern { case Right(Some(Access.Tunnel(_, _))) => }
+
+  it should "be Toolforge in a job and on a login host, with an account" in:
+    val home = withFile("[client]\nuser=s3\npassword=p3\n")
+    val job = reached(account + ("TOOL_DATA_DIR" -> "/example"))
+    for found <- Vector(job, reached(Map.empty, home, mounted = folder())) do
+      found should matchPattern { case Right(Some(Access.Toolforge(_))) => }
+    reached(Map.empty, mounted = folder()) shouldBe Right(None)
+
+  it should "be nothing elsewhere, with an account or without" in:
+    reached(Map.empty) shouldBe Right(None)
+    reached(account) shouldBe Right(None)
+    reached(account + ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "")) shouldBe Right(None)
+
+  it should "tell why a tunnel cannot be used, without its text or the account" in:
+    val unread = reached(account + ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "example")).left.toOption.get
+    unread should startWith("MEDIAWIKI4S_REPLICA_TUNNEL does not read")
+    unread should not include "example"
+    reached(Described).left.toOption.get should startWith("no account found")

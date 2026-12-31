@@ -1197,6 +1197,7 @@ lazy val botsTopics = project
     botsCommon % "compile->compile;test->test",
     dumpsCategories % "compile->compile;test->test",
     extWikimedia,
+    replicas,
     tablesCore
   )
   .settings(

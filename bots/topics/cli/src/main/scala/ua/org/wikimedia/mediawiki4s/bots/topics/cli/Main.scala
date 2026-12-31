@@ -8,17 +8,12 @@ import java.time.{LocalDate, ZoneOffset}
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
-import ua.org.wikimedia.mediawiki4s.bots.topics.{
-  PrepareError,
-  ProjectSource,
-  Runs,
-  StatementSource,
-  StatementsError
-}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpSource, Http}
+import ua.org.wikimedia.mediawiki4s.replicas.Access
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 
 /** What `prepare` asks of the network. */
@@ -30,8 +25,10 @@ private[cli] trait Network extends AutoCloseable:
   /** Wikidata's statements. */
   def statements: StatementSource
 
-  /** The projects of other wikis. */
-  def projects: ProjectSource
+  /** Where the projects of other wikis are read from: each is asked when the one before it has not
+    * given a project.
+    */
+  def projects: Vector[ProjectSource]
 
 /** The standard output did not take all that was written: whoever read it has gone, or its disk is
   * full.
@@ -54,7 +51,8 @@ object Main:
       Path.of("bots", "topics", "rules"),
       () => LocalDate.now(ZoneOffset.UTC),
       DumpSource.fromEnv(_),
-      Live(_, _),
+      Access.found(_, Path.of(sys.props("user.home"))),
+      Live(_, _, _),
       written(out, _),
       line =>
         err.print(line + "\n")
@@ -78,19 +76,21 @@ object Main:
       .filter(path => path.endsWith(".jar") && !path.contains(File.pathSeparator))
       .fold("topics")(jar => s"java -jar ${Shell.quoted(jar)}")
 
-  /** The dumps of `source`, whose tables are kept in the dumps' own store when it is the site, and
-    * Wikidata's service.
+  /** The dumps of `source`, whose tables are kept in the dumps' own store when it is the site,
+    * Wikidata's service, and the replicas when there is an `access` to them.
     */
-  private final class Live(userAgent: UserAgent, source: DumpSource) extends Network:
+  private final class Live(userAgent: UserAgent, source: DumpSource, access: Option[Access])
+      extends Network:
     private val backend = DefaultSyncBackend()
     private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
     val runs: Runs = Runs.of(http, source)
     val statements: StatementSource = StatementSource.wikidata(userAgent)
     // What the wiki warns of, a project that it does not know, is told as a project without articles.
-    val projects: ProjectSource = ProjectSource.api { wiki =>
+    private val api = ProjectSource.api { wiki =>
       val config = WikiConfig.forHost(s"$wiki.org")
       Wiki(config.copy(userAgent = userAgent, onWarning = _ => ()), backend)
     }
+    val projects: Vector[ProjectSource] = access.map(ReplicaProjects.over).toVector :+ api
     def close(): Unit = backend.close()
 
   /** What the tool runs on, so that a spec can run it without the network or the process.
@@ -104,8 +104,11 @@ object Main:
     * @param source
     *   chooses by the environment where the dumps are read from; an `IllegalArgumentException` says
     *   what is wrong with it
+    * @param replicas
+    *   finds by the environment how the replicas are reached, if they are, or tells what is wrong
+    *   with it
     * @param network
-    *   opens the network with a User-Agent, and the dumps of the source
+    *   opens the network with a User-Agent, the dumps of the source and the replicas
     */
   private[cli] final case class Wiring(
       env: Map[String, String],
@@ -113,7 +116,8 @@ object Main:
       rules: Path,
       today: () => LocalDate,
       source: Map[String, String] => DumpSource,
-      network: (UserAgent, DumpSource) => Network,
+      replicas: Map[String, String] => Either[String, Option[Access]],
+      network: (UserAgent, DumpSource, Option[Access]) => Network,
       stdout: String => Unit,
       tell: String => Unit
   )

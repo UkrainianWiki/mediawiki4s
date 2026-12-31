@@ -54,6 +54,7 @@ A User-Agent set without a contact is refused.
 | `--rules DIR` | all | the rulebook's folder (`bots/topics/rules/{wiki}` below the current folder) |
 | `--folder DIR` | all | read the run's files from this folder ([Without the network](#without-the-network)) |
 | `--statements FILE` | all but `prepare` | the statements' file (the newest that is kept) |
+| `--no-replicas` | `prepare` | read the projects of other wikis from their API alone ([From the replicas](#from-the-replicas)) |
 | `--topic CATEGORY` | `list`, `explain` | any category of the wiki, with or without `Категорія:`, with spaces or underscores |
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
@@ -68,7 +69,7 @@ in the file about a list, as escapes such as `\u202e`; a list itself keeps title
 Exit statuses:
 
 - 0: done;
-- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a mistake in the rulebook, a topic, article or run that is not there, a wiki
+- 2: a wrong option, a `MEDIAWIKI4S_DUMPS` that names no folder, a `MEDIAWIKI4S_REPLICA_TUNNEL` that does not read or has no account, a mistake in the rulebook, a topic, article or run that is not there, a wiki
   without a complete run, a graph or statements that must be prepared first, or a statements' file that
   is damaged, of an older form or another wiki's;
 - 1: a dump, the service's answer or the reading or writing of a file failed (the line names the file
@@ -112,6 +113,27 @@ from the wiki's API, once a day. One that cannot be read, or that has no article
 ```text
 project Chess of en.wikipedia, read from the wiki's API: 8,105 articles, 86 of them without an item, kept in {file}
 ```
+
+#### From the replicas
+
+The [wiki replicas](https://wikitech.wikimedia.org/wiki/Help:Wiki_Replicas), Wikimedia's copies of the
+wikis' databases, give such a project in one question, where the API takes many. `prepare` reads them
+when it can reach them, and the line then says `read from the replicas`:
+
+- on [Toolforge](https://wikitech.wikimedia.org/wiki/Help:Toolforge), by itself, with the account that
+  Toolforge gives (`TOOL_REPLICA_USER` and `TOOL_REPLICA_PASSWORD`, or the file `replica.my.cnf`);
+- elsewhere with such an account through an SSH tunnel, which you open and describe in
+  `MEDIAWIKI4S_REPLICA_TUNNEL`, as `enwiki=3310`
+  ([how to open it](../../database/README.md#the-wiki-replicas)).
+
+When a replica does not give the project, `prepare` tells why and asks the API:
+
+```text
+project Chess of en.wikipedia is not read from the replicas: cannot reach {host}
+```
+
+`--no-replicas` asks the API alone. Only these projects are read from the replicas; the graph is always
+made of the dumps.
 
 Then it fetches from [Wikidata's query service](https://query-next.wikidata.org/) what the rules may
 ask, and the statements with every other property that a topic's file names. The service sometimes

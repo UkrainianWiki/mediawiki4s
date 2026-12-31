@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit.DAYS
 
+import scala.annotation.tailrec
 import scala.util.control.NonFatal
 
 import sttp.client4.SttpClientException
@@ -12,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, RatingNames}
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, DumpRun}
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.replicas.ReplicaError
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
 /** Why there is no graph or there are no statements to work on. The message says what is missing,
@@ -99,6 +101,9 @@ enum Preparing:
   case ProjectReading(name: ProjectName, source: String)
   case ProjectMade(file: Path, project: TheirProject)
 
+  /** The project could not be read from `source`, for the reason `why`; the next one is asked. */
+  case ProjectElsewhere(name: ProjectName, source: String, why: String)
+
   /** The project could not be read, for the reason `why`. */
   case ProjectNotMade(name: ProjectName, why: String)
 
@@ -185,27 +190,43 @@ final class Preparation(kept: Kept, tell: Preparing => Unit):
           val projects = ratings.projects.size
           tell(Preparing.RatingsMade(file, ratings.rated, projects, ratings.almost))
 
-  /** Reads the projects `names` of other wikis from `source`, each once, but for those that are
-    * kept as they are `today`. One that cannot be read, or has no articles, is told and no error:
-    * only the comparison needs it, and an older file of it stays.
+  /** Reads the projects `names` of other wikis, each once, from the first of `sources` that gives
+    * its articles, but for those that are kept as they are `today`. One that none gives is told and
+    * no error: only the comparison needs it, and an older file of it stays.
     */
   def projects(
       names: Vector[ProjectName],
-      source: => ProjectSource,
+      sources: => Vector[ProjectSource],
       today: LocalDate
   ): Unit =
     names.distinct.foreach { name =>
       val file = kept.projectFile(name, today)
       if TheirProject.load(file).exists(_.name == name) then tell(Preparing.ProjectKept(name, file))
       else
-        tell(Preparing.ProjectReading(name, source.line))
-        Preparation.articlesOf(name, source) match
-          case Left(why)       => tell(Preparing.ProjectNotMade(name, why))
-          case Right(articles) =>
-            val project = TheirProject(name, today, source.line, articles)
-            TheirProject.save(project, file)
-            tell(Preparing.ProjectMade(file, project))
+        read(name, sources.toList).foreach { (source, articles) =>
+          val project = TheirProject(name, today, source, articles)
+          TheirProject.save(project, file)
+          tell(Preparing.ProjectMade(file, project))
+        }
     }
+
+  /** The articles of the project from the first of `sources` that gives some, and what it is. */
+  @tailrec
+  private def read(
+      name: ProjectName,
+      sources: List[ProjectSource]
+  ): Option[(source: String, articles: Vector[TheirArticle])] = sources match
+    case Nil            => None
+    case source :: rest =>
+      tell(Preparing.ProjectReading(name, source.line))
+      Preparation.articlesOf(name, source) match
+        case Right(articles)           => Some((source.line, articles))
+        case Left(why) if rest.isEmpty =>
+          tell(Preparing.ProjectNotMade(name, why))
+          None
+        case Left(why) =>
+          tell(Preparing.ProjectElsewhere(name, source.line, why))
+          read(name, rest)
 
   /** Fetches what the rules may ask of `wiki` and the statements with `properties`, which the
     * topics' files name, unless a file of `today` that has them all is kept. One that lacks some is
@@ -254,6 +275,8 @@ private object Preparation:
       )
     catch
       case _: ModuleUnavailable => Left("that wiki has no ratings of its projects")
+      // Its text names hosts and tables, never an account or a value.
+      case error: ReplicaError => Left(error.getMessage)
       // Whatever it is, such as the JDK's refusal of a host: only the comparison needs the project.
       case NonFatal(error) => Left(SafeError.describe(error))
 

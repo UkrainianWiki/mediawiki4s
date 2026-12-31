@@ -28,6 +28,7 @@ import ua.org.wikimedia.mediawiki4s.dumps.tables.{
   PageTable
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpSource}
+import ua.org.wikimedia.mediawiki4s.replicas.Access
 import ua.org.wikimedia.mediawiki4s.tables.{ReadError, Tsv}
 
 /** Every error of a rulebook's files. */
@@ -43,7 +44,7 @@ private[cli] final class Commands(wiring: Main.Wiring):
   private val kept = Kept(Kept.folder(wiring.env))
 
   def run(invocation: Invocation): Unit = invocation match
-    case Invocation.Prepare(common)            => prepare(common)
+    case asked: Invocation.Prepare             => prepare(asked)
     case Invocation.Status(common, statements) => status(opened(common, statements))
     case asked: Invocation.ListOf              => list(asked)
     case asked: Invocation.Explain             => explain(asked)
@@ -66,21 +67,35 @@ private[cli] final class Commands(wiring: Main.Wiring):
 
   // prepare
 
-  private def prepare(common: Common): Unit =
+  /** What `prepare` asks of the network: the dumps of `dumps`, and the replicas by `access`. */
+  private final case class Asked(dumps: DumpSource, access: Option[Access])
+
+  private def prepare(asked: Invocation.Prepare): Unit =
+    val common = asked.common
     // First of all, so that a wrong one is told whatever else is wrong.
-    val dumps = common.folder.toLeft(chosen())
+    val online =
+      common.folder.toLeft(Asked(chosen(), if asked.replicas then reached() else None))
     val book = rulebook(common)
     Files.createDirectories(kept.folder): Unit
     Outputs.writable(kept.folder)
     val preparation = Preparation(kept, step => PrepareText(step).foreach(wiring.tell))
-    dumps match
-      case Left(folder)  => prepareIn(common, book, existing(folder), preparation)
-      case Right(source) => prepareFrom(common, book, source, preparation)
+    online match
+      case Left(folder) => prepareIn(common, book, existing(folder), preparation)
+      case Right(from)  => prepareFrom(common, book, from, preparation)
 
   /** Where the dumps are read from by the environment. */
   private def chosen(): DumpSource =
     try wiring.source(wiring.env)
     catch case e: IllegalArgumentException => throw UsageError(e.getMessage)
+
+  /** How the environment reaches the replicas, if it does. */
+  private def reached(): Option[Access] =
+    wiring
+      .replicas(wiring.env)
+      .fold(
+        why => throw UsageError(s"$why, or run with --no-replicas to ask the wikis' API instead"),
+        identity
+      )
 
   /** Makes the graph of the run in `--folder`. */
   private def prepareIn(
@@ -99,11 +114,11 @@ private[cli] final class Commands(wiring: Main.Wiring):
     held.flatMap(Warnings.apart(run, _)).foreach(wiring.tell)
     if besides(book).nonEmpty then wiring.tell("projects of other wikis left as they are too")
 
-  /** Makes the graph of the run in `source` and fetches the statements. */
+  /** Makes the graph of the run in the dumps of `from` and fetches the statements. */
   private def prepareFrom(
       common: Common,
       book: Rulebook,
-      source: DumpSource,
+      from: Asked,
       preparation: Preparation
   ): Unit =
     val userAgent = BotConfig.userAgent("topics", wiring.env)
@@ -111,8 +126,8 @@ private[cli] final class Commands(wiring: Main.Wiring):
     if !userAgent.hasContact then
       throw UsageError("set MEDIAWIKI4S_USER_AGENT with an operator contact")
     val today = wiring.today()
-    Using.resource(wiring.network(userAgent, source)) { network =>
-      wiring.tell(s"looking for the run; source: ${source.line}${downloads(source)}")
+    Using.resource(wiring.network(userAgent, from.dumps, from.access)) { network =>
+      wiring.tell(s"looking for the run; source: ${from.dumps.line}${downloads(from.dumps)}")
       val run = preparation.graph(common.wiki, common.run, network.runs)
       book.ratings.foreach(preparation.ratings(common.wiki, run, network.runs, _))
       preparation.projects(besides(book), network.projects, today)
