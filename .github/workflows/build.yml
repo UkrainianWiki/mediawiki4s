@@ -41,14 +41,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - uses: ./.github/actions/scala
+        id: scala
+      # All that the build's projects need, in one place and with patience: Maven Central refuses at times
+      - name: Libraries
+        if: steps.scala.outputs.complete != 'true'
+        run: |
+          for pause in 60 180 0; do
+            sbt -Dsbt.color=false update && exit
+            sleep "$pause"
+          done
+          exit 1
       - name: Compile
         run: sbt -Dsbt.color=false Test/compile
+      # What the other jobs' tools load when they run: Scalafmt, Scalafix with its rules, and the compiler of
+      # the job "smoke". Their verdict is told by the jobs themselves.
+      - name: Libraries of the tools
+        if: steps.scala.outputs.complete != 'true'
+        run: |
+          sbt -Dsbt.color=false scalafmtSbtCheck || true
+          sbt -Dsbt.color=false "model/scalafixAll --check" || true
+          sbt -Dsbt.color=false 'set model / scalaVersion := "3.10.1"' model/update || true
+      - name: Store the libraries
+        if: steps.scala.outputs.complete != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.scala.outputs.paths }}
+          key: ${{ steps.scala.outputs.key }}
       - name: Pack
         run: |
           find . -type d -name target -prune -print0 |
@@ -223,12 +242,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - uses: ./.github/actions/scala
       - name: Compatibility
         run: sbt -Dsbt.color=false compatCheck
 
@@ -246,12 +260,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - uses: ./.github/actions/scala
       - name: Publish locally
         run: sbt -Dsbt.color=false 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal
       - name: Resolve the Scala version
@@ -303,12 +312,7 @@ jobs:
       # The same Java distribution and major version as the build job, and as local generation:
       # the generator escapes characters by the JDK's Unicode tables, so another JDK major could
       # render a different file and fail this check for a tree that is up to date.
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 21
-          cache: sbt
-      - uses: sbt/setup-sbt@20cf087132cf939c160f0e53f87ba33634003e3e # v1.5.16
+      - uses: ./.github/actions/scala
       - name: Regenerate
         run: sbt -Dsbt.color=false generateModules
       - name: Regenerate the coverage report
