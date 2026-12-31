@@ -42,8 +42,8 @@ object ScalaSum:
   /** The name of an own sum's enum: its setter's, capitalised. */
   def ownName(setter: String): String = setter.capitalize
 
-/** A case of a sum and what it sends. */
-final case class ScalaCase(name: String, sends: Vector[ScalaSend])
+/** A case of a sum, what it sends, and the note of its table line, if any. */
+final case class ScalaCase(name: String, sends: Vector[ScalaSend], note: Option[String])
 
 /** What a case sends for a member: a field (`field` is its name in the case), a fixed value, a
   * flag, or a field of a shared sum over several members.
@@ -218,7 +218,8 @@ object Sums:
             if sharedCases(shared, ps, bad).isEmpty then
               throw bad(s"the nested $shared over ${wires.mkString(",")} has no case")
             ScalaSend.Nested(shared, ps)
-        }
+        },
+        c.note
       )
 
     /** A case named like a type a field of the enum uses, or like the enum, shadows it. */
@@ -266,8 +267,8 @@ object Sums:
       case SharedSum.PageRef =>
         val id = one(withId(IdKind.Page), "page id")
         fit(title.toVector ++ id)
-        title.map(p => ScalaCase("Title", field("title", p))).toVector ++
-          id.map(p => ScalaCase("Id", field("id", p)))
+        title.map(p => ScalaCase("Title", field("title", p), None)).toVector ++
+          id.map(p => ScalaCase("Id", field("id", p), None))
       case SharedSum.CompareSide =>
         val id = one(withId(IdKind.Page), "page id")
         val rev = one(withId(IdKind.Revision), "revision id")
@@ -291,18 +292,19 @@ object Sums:
             )
         }
         fit(title.toVector ++ id ++ rev ++ relative)
-        title.map(p => ScalaCase("Title", field("title", p))).toVector ++
-          id.map(p => ScalaCase("Id", field("id", p))) ++
-          rev.map(p => ScalaCase("Rev", field("id", p))) ++
-          relative.map(p => ScalaCase("Relative", field("to", p)))
+        title.map(p => ScalaCase("Title", field("title", p), None)).toVector ++
+          id.map(p => ScalaCase("Id", field("id", p), None)) ++
+          rev.map(p => ScalaCase("Rev", field("id", p), None)) ++
+          relative.map(p => ScalaCase("Relative", field("to", p), None))
       case SharedSum.DiffTo =>
         params match
           case Vector(p) if p.kind == PlainString && p.idKind.isEmpty && p.titleForm.isEmpty =>
             ScalaCase(
               "Revision",
-              field("id", p, Some(FieldKind(IdKind.Revision.modelName, None)))
+              field("id", p, Some(FieldKind(IdKind.Revision.modelName, None))),
+              None
             ) +:
-              DiffWords.map((name, word) => ScalaCase(name, Vector(ScalaSend.Fixed(p, word))))
+              DiffWords.map((name, word) => ScalaCase(name, Vector(ScalaSend.Fixed(p, word)), None))
           case _ =>
             throw error(
               s"$shared is over one plain string member, not ${params.map(_.name).mkString(", ")}"

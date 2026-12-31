@@ -175,7 +175,8 @@ private[codegen] final class SumCode(val sum: ScalaSum, cls: String, params: Vec
       val declaration =
         if fs.isEmpty then c.name
         else fs.map((f, t) => s"${Naming.identifier(f)}: $t").mkString(s"${c.name}(", ", ", ")")
-      s"    /** Sends $sent. */\n    case $declaration"
+      val note = c.note.fold("")(n => s" $n")
+      s"    /** Sends $sent.$note */\n    case $declaration"
     }
     (head +: cases).mkString("\n")
 

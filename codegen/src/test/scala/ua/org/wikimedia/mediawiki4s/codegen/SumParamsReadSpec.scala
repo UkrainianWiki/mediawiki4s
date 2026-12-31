@@ -32,7 +32,14 @@ class SumParamsReadSpec extends AnyFlatSpec with Matchers:
         2
       ),
       SumLine
-        .Case("patrol", "target", "Revision", Vector(CaseMember.Field("revid", false, None)), 3),
+        .Case(
+          "patrol",
+          "target",
+          "Revision",
+          Vector(CaseMember.Field("revid", false, None)),
+          None,
+          3
+        ),
       SumLine.Php(
         "setpagelanguage",
         GroupCheck.Only,
@@ -94,6 +101,18 @@ class SumParamsReadSpec extends AnyFlatSpec with Matchers:
         CaseMember.Field("target", true, None)
       )
     )
+  }
+
+  it should "read a case's note from its reason field, and refuse one that would end its comment" in {
+    val read = SumParams.parse(
+      lines(
+        "block | target | case | Again reblock! | The block made again.",
+        "block | target | case | Anew newblock! | -"
+      )
+    )
+    read.lines.collect { case c: SumLine.Case => c.note } shouldBe
+      Vector(Some("The block made again."), None)
+    refused("block | target | case | Again reblock! | a */ b") should startWith("line 1: ")
   }
 
   it should "refuse a line with a reason missing where one is needed" in {

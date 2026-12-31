@@ -54,8 +54,17 @@ enum SumLine:
       number: Int
   )
 
-  /** A case of the sum under `setter`, and what it sends. */
-  case Case(module: String, setter: String, name: String, sends: Vector[CaseMember], number: Int)
+  /** A case of the sum under `setter`, and what it sends; `note`, the line's reason, is written
+    * after what the case sends in its scaladoc.
+    */
+  case Case(
+      module: String,
+      setter: String,
+      name: String,
+      sends: Vector[CaseMember],
+      note: Option[String],
+      number: Int
+  )
 
   /** A group the recording lacks and MediaWiki's code shows, at `source`. */
   case Php(
@@ -84,6 +93,9 @@ enum SumLine:
 final case class SumParams(lines: Vector[SumLine])
 
 object SumParams:
+
+  /** What ends a scaladoc, which a case's note is written into. */
+  private val CommentEnd = "*/"
 
   /** The fields of a line: module, setter, line, what, reason. */
   private val Fields = 5
@@ -157,8 +169,9 @@ object SumParams:
       case "case" =>
         what match
           case CaseName() +: sends if sends.nonEmpty =>
-            if reason.isDefined then throw bad("a case line has no reason")
-            SumLine.Case(module, named, what.head, sends.map(member(number, _)), number)
+            if reason.exists(_.contains(CommentEnd)) then
+              throw bad(s"a case's note may not hold $CommentEnd, which would end its scaladoc")
+            SumLine.Case(module, named, what.head, sends.map(member(number, _)), reason, number)
           case _ =>
             throw bad(s"a case is a name with a capital and its members: ${what.mkString(" ")}")
       case "php" =>

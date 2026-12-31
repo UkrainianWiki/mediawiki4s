@@ -6,7 +6,8 @@
 # case:     what = {Case} {member} …; a member is `wire` or `wire?` (a field), `wire:Kind` or
 #           `wire:Instant/yyyyMMddHHmmss` (a string member's kind), `wire=value` (a fixed value),
 #           `wire!` (a boolean sent as a flag), or `PageRef(wire,wire)` (a nested shared sum); a
-#           member of the group in no case has no setter and is reached through `.param`
+#           member of the group in no case has no setter and is reached through `.param`; the
+#           reason, if given, is a note written after what the case sends in its scaladoc
 # php:      what = {check} {members,…}[<{trigger}] {file}:{line}; reason required; it is then a
 #           recorded group like the others: a sum covers it or a left-out line names it; its
 #           setter is the setter of the sum that covers it, or `-`
@@ -30,10 +31,10 @@ query+deletedrevisions	diffto	group	DiffTo diffto max	one parameter of several k
 query+embeddedin	page	group	PageRef title,pageid	-
 query+imageusage	file	group	PageRef title,pageid	-
 query+revisions	diffto	group	DiffTo diffto max	one parameter of several kinds
-revisiondelete	items	case	Archived type=archive target ids:Instant/yyyyMMddHHmmss	-
+revisiondelete	items	case	Archived type=archive target ids:Instant/yyyyMMddHHmmss	Each deleted revision of `target` by the second it was saved, a whole second.
 revisiondelete	items	case	FileArchive type=filearchive target ids:FileArchiveId	-
 revisiondelete	items	case	Logging type=logging ids:LogId	-
-revisiondelete	items	case	OldFiles type=oldimage target ids:Instant/yyyyMMddHHmmss	-
+revisiondelete	items	case	OldFiles type=oldimage target ids:Instant/yyyyMMddHHmmss	Each old version of `target` by the second it was replaced, the timestamp of its archive name (`{timestamp}!{name}`), not its own upload: a version's upload time names the version before it.
 revisiondelete	items	case	Revisions type=revision ids:RevisionId target?	-
 revisiondelete	items	group	own type,ids,target only	`type` decides what `ids` name
 rollback	page	group	PageRef title,pageid	-

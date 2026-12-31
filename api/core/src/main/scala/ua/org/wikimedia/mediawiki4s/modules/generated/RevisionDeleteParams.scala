@@ -209,7 +209,9 @@ object RevisionDeleteParams:
 
   /** What `items` takes: each case sends its parameters. */
   enum Items:
-    /** Sends `type`, `target`, `ids`. */
+    /** Sends `type`, `target`, `ids`. Each deleted revision of `target` by the second it was saved,
+      * a whole second.
+      */
     case Archived(target: PageTitle, ids: Seq[Instant])
 
     /** Sends `type`, `target`, `ids`. */
@@ -218,7 +220,10 @@ object RevisionDeleteParams:
     /** Sends `type`, `ids`. */
     case Logging(ids: Seq[LogId])
 
-    /** Sends `type`, `target`, `ids`. */
+    /** Sends `type`, `target`, `ids`. Each old version of `target` by the second it was replaced,
+      * the timestamp of its archive name (`{timestamp}!{name}`), not its own upload: a version's
+      * upload time names the version before it.
+      */
     case OldFiles(target: PageTitle, ids: Seq[Instant])
 
     /** Sends `type`, `ids`, `target`. */

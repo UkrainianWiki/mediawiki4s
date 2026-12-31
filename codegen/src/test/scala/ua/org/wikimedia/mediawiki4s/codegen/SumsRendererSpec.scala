@@ -109,7 +109,8 @@ class SumsRendererSpec extends AnyFlatSpec with Matchers with LoneElement:
     block should include(
       "enum Target: /** Sends `user`, `reblock`. */ case Again(user: String) " +
         "/** Sends `user`, `newblock`. */ case Anew(user: String) " +
-        "/** Sends `id`. */ case ById(id: BlockId) /** Sends `user`. */ case User(user: String)"
+        "/** Sends `id`. The block's id, as list=blocks gives it. */ case ById(id: BlockId) " +
+        "/** Sends `user`. */ case User(user: String)"
     )
     block should include(
       "case c: Target.ById => Vector(\"id\" -> ParamValue.Single(c.id.value.toString))"

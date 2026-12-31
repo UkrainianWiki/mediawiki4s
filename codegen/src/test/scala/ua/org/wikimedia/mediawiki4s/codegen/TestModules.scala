@@ -206,7 +206,7 @@ object TestModules:
     val table: String = Vector(
       "sampleblock\ttarget\tcase\tAgain user reblock!\t-",
       "sampleblock\ttarget\tcase\tAnew user newblock!\t-",
-      "sampleblock\ttarget\tcase\tById id\t-",
+      "sampleblock\ttarget\tcase\tById id\tThe block's id, as list=blocks gives it.",
       "sampleblock\ttarget\tcase\tUser user\t-",
       "sampleblock\ttarget\tgroup\town id,user,userid,reblock,newblock\t-",
       "samplecompare\t-\tleft-out\tmax fromslots,fromtext\tagainst a deprecated parameter",
