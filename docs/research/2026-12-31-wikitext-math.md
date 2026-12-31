@@ -63,6 +63,9 @@ Written on 2026-12-31 with the attribute `qid`; the judge was the same MediaWiki
 - **The eight formulas** of the Ukrainian and German Wikipedias, with their eight items and the ten things that these name, as they were on that day: all are the same. Two of the eight get links, five together; the other six items name no sign that is in the formula and has a page. uk.wikipedia.org gives the same eight but for how it writes the first line.
 - **60 pages with made-up items** (`html/math-links.jsonl`): 55 are the same. On two MediaWiki leaves its marks, in a heading and a `title`, and for the three with a thing that is not there it shows no formula.
 - **22,840 formulas with the same made-up item**, which has pages for 40 signs: 2,845 saved ones and 19,995 of articles. All are the same but one with an unknown word in `forcemathmode`, where the judge has another default.
+- **The plain text of 225 pages with such formulas**, against the extension TextExtracts of the same MediaWiki: 222 are the same, and the other three are those with the thing that is not there.
+
+What formulas with items may cost was tried with made-up ones, with 2 GB of memory. 20,000 formulas, the first 20 with an item of 5 MB, ask for 14 entities, then the work of the page is used up. 300 items of 4.4 MB: 16 are asked for. One formula with 300 things of 4.4 MB, of a source that gives entities only whole: 24.
 
 ## Time and memory
 
