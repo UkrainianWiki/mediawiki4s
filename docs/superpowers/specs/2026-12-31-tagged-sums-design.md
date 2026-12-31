@@ -1,6 +1,6 @@
 # Tagged sums
 
-Date: 2026-12-31. Status: written, awaiting the owner's approval. This is the fifth and last step of
+Date: 2026-12-31. Status: approved by the owner on 2026-12-31. This is the fifth and last step of
 the opaque-types order the owner set in the opaque-ids design (`2026-12-22-opaque-ids-design.md`,
 "Continuation: names, titles and sums"). That design already decided the shape of a sum and named
 the first cases. This design adds what the owner decided on 2026-12-31: the sums go in the generator
