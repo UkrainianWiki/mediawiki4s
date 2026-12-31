@@ -1,5 +1,5 @@
 group	row	names	probes	suite	note
-Output	tree		tree		Only mediawiki4s was asked, with a page and a right answer that its authors wrote
+Output	tree	element:calls, element:names, element:arguments, element:parameters, element:tags, element:nowiki, element:comments, element:headings, element:includeonly, element:noinclude, element:onlyinclude, element:links, element:categories, element:files, element:languages			Short texts by mediawiki4s's authors, compared with MediaWiki's own tree ([the shares](#trees))
 Output	expanded text		expanded-text		
 Output	HTML		html		
 Output	plain text				

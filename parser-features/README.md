@@ -12,17 +12,21 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `names.json` | the names of all of them, and which wikis have each | `names.py` |
 | `asked.txt` | the day on which the wikis were asked | `names.py` |
 | `notes.tsv` | what a person has to say of a name: why it differs, why it has no judge | hand |
-| `cases/names.jsonl` | made-up pages: for a name that MediaWiki's image has as many as it needs to have three cases with the pages of our tests (`saved.jsonl`), and one for each other name | hand |
+| `cases/names.jsonl` | made-up pages: for a name that MediaWiki's image has as many as it needs to have three cases with the pages of mediawiki4s's tests (`saved.jsonl`), and one for each other name | hand |
 | `cases/languages.jsonl` | pages whose answer goes by the language of the wiki | hand |
 | `answers/mediawiki-1.47.jsonl`, `answers/languages/{language}.jsonl` | MediaWiki's answers to them; the first line has the names that it has itself (`judged`) | `scripts/wikitext-truth.sh names` |
-| `cases/parsers.jsonl` | pages for the names whose cases are all pages of our tests, for `parsers-1.47.jsonl` alone | hand |
+| `cases/parsers.jsonl` | pages for the names whose cases are all pages of mediawiki4s's tests, for `parsers-1.47.jsonl` alone | hand |
 | `answers/parsers-1.47.jsonl` | the page of each case of `names.jsonl` and `parsers.jsonl` by MediaWiki's two parsers, classic and Parsoid, which `shown.py` compares | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours.jsonl`, `answers/ours-languages.jsonl` | those of mediawiki4s: whether it is the same, what it is where it is not, the problems that it tells | `wikitextTools` |
-| `answers/saved.jsonl` | the pages that the tests of our modules have, counted for the one name that each calls | `wikitextTools` |
+| `answers/saved.jsonl` | the pages that the tests of mediawiki4s have, counted for the one name that each calls | `wikitextTools` |
 | `answers/saved-others.jsonl` | how many of these pages call several names or none, and which of them differ | `wikitextTools` |
-| `answers/saved-pages.jsonl` | which pages of our tests are asked of other parsers, each with its one name, and our answer where it is another | `wikitextTools` |
+| `answers/saved-pages.jsonl` | which pages of mediawiki4s's tests are asked of other parsers, each with its one name, and the answer of mediawiki4s where it is another | `wikitextTools` |
+| `cases/trees.jsonl` | short made-up texts for the table of trees, each for one row (`row`) and usual, one in another or broken (`sort`); `page` has what stands in the page where the preprocessor alone does not tell it | hand |
+| `answers/trees-1.47.jsonl`, `answers/ours-trees.jsonl` | what MediaWiki's preprocessor and its lists of links have of them, and the trees of mediawiki4s | `scripts/wikitext-truth.sh elements`, `wikitextTools` |
 | `parsers/{name}/` | the adapter to another parser, its container, and what the parser is told (`parser.json`); [the rules](parsers/README.md) | hand |
 | `results/{name}-{version}.tsv` | what became of each case with that parser, not its answers: these are in `~/.cache/mediawiki4s/perf/2026-12-30-parser-overview/` | `run.py` |
+| `results/trees-{name}-{version}.tsv` | what became of each text with that parser's tree | `run.py --trees all` |
+| `results/{name}-{version}+{key}.tsv`, `results/official-{name}-{version}+{key}.tsv` | the same as of the parser, with a setting of its own changed (`variants` in its `parser.json`) | `run.py --variant {key}` |
 | `overview.tsv` | the rows of the first table ("At a glance"): the names that each stands for, the beginning of the ids of its probes, and the official tests that count in the place of both (`suite`) | hand |
 | `official/suites.json` | the official tests: the commit and the SHA-256 of what is downloaded, the files that are run, how many tests each has | hand |
 | `official/site.json`, `official/wikibase-items.json` | the wikis that they are run on, with their pages, files, settings and items, as MediaWiki's own set-up of them has them | hand |
@@ -66,6 +70,7 @@ for line in open(sys.argv[1]):
 scripts/wikitext-truth.sh parsers {in.jsonl} {out.jsonl} {language}     # its lines but the first go into probes-1.47.jsonl
 sbt "wikitextTools/run answers parser-features"
 python3 -I parser-features/run.py {parser}     # each folder of parsers/, when an expanded text or a probe changed
+python3 -I parser-features/run.py {parser} --trees all     # those that have a result about trees, when one of its texts changed
 python3 -I parser-features/make.py
 ```
 
@@ -112,7 +117,7 @@ python3 -I parser-features/run.py {parser} --official all     # each folder of p
 python3 -I parser-features/make.py
 ```
 
-`official.py uncut {out.jsonl}` writes Lua's files with one cut taken back each, to see by MediaWiki that every cut is needed, and `counts` pages that tell how many tests each file has. A change of our modules that changes which tests they pass fails `OfficialAnswersSpec` until the lines with `asked`, `sbt` and `ours` are run, then `make.py`.
+`official.py uncut {out.jsonl}` writes Lua's files with one cut taken back each, to see by MediaWiki that every cut is needed, and `counts` pages that tell how many tests each file has. A change of mediawiki4s that changes which tests they pass fails `OfficialAnswersSpec` until the lines with `asked`, `sbt` and `ours` are run, then `make.py`.
 
 **The use of a wiki** is counted over its dumps, in the site's own layout, `{dumps}/{wiki}/{date}/`: `dumpstatus.json`, all files of the job `articlesdump`, `templatelinks` and `linktarget`. The English Wikipedia (7.3 million pages) took 36 minutes and 3.4 GB of memory
 on 12 threads, beside other work, the 29 others from 8 seconds to 13 minutes; the English Wiktionary took the most memory, 7.3 GB. A wiki's pages may come from another export of the same day instead: a fourth argument names the folder of its files (so was the Ukrainian Wikipedia counted, from the content export of 2026-12-01). Remove the wiki's older file: `make.py` refuses two counts of one wiki.
@@ -123,7 +128,7 @@ sbt "wikitextTools/run count {dumps}/{wiki}/{date} parser-features/siteinfo/{wik
 
 The wikis may be counted one at a time: the page tells which are still to come, and a name's largest share only grows.
 
-A change of our modules that changes an answer fails `OurAnswersSpec` until `run answers` and `make.py` are run.
+A change of mediawiki4s that changes an answer fails `OurAnswersSpec` until `run answers` and `make.py` are run.
 
 A wiki that does not answer stops `names.py`, and nothing is written.
 

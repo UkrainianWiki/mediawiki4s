@@ -167,23 +167,23 @@ class Page(unittest.TestCase):
             counts or {"a": used(100, lc=30, invoke=90)}, {"a": "Wikipedias"}, {"Text": (10, 9)}))
 
     def test_the_columns(self):
-        self.assertIn("| MediaWiki, classic | Parsoid | O 1 | P 1 | XOWA |", self.text())
+        self.assertIn("| MediaWiki, classic | Parsoid | O 1 | P 1 |", self.text())
 
     def test_what_is_measured_of_parsoid_and_what_follows_from_its_design(self):
         page = self.text()
         self.assertIn(
-            "| Text | 12 | 100 % | 90 % of 10 pages | 100 % | 100 % | not run yet |", page)
-        self.assertIn("| Dates | 12 | 100 % | by design | 25 % | 25 % | not run yet |", page)
+            "| Text | 12 | 100 % | 90 % of 10 pages | 100 % | 100 % |", page)
+        self.assertIn("| Dates | 12 | 100 % | by design | 25 % | 25 % |", page)
 
     def test_our_advantage_stands_above_the_figures(self):
         page = self.text()
         self.assertLess(page.index("written for mediawiki4s"), page.index("| Text |"))
 
     def test_who_lacks_lua(self):
-        self.assertIn("| Wikipedias | 1 | – | – | 90 % | 90 % | not run yet |", self.text())
+        self.assertIn("| Wikipedias | 1 | – | – | 90 % | 90 % |", self.text())
 
     def test_a_parser_without_a_result_is_not_said_to_run_modules(self):
-        self.assertIn("| Wikipedias | 1 | – | – | not measured | not measured | not run yet |",
+        self.assertIn("| Wikipedias | 1 | – | – | not measured | not measured |",
                       self.text(cells=None))
 
     def test_an_area_with_few_cases_has_no_share(self):

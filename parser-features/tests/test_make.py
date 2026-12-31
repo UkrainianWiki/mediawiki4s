@@ -444,7 +444,7 @@ class Documents(unittest.TestCase):
         page, told = made["parser-features.md"], json.loads(made["parser-features.json"])
         order = [one["name"] for one in told["parsers"]]
         self.assertEqual(sorted(order, key=str.lower), [
-            "Bliki", "mediawiki4s", "Sweble", "wikiparser-node", "wikitextprocessor"])
+            "Bliki", "mediawiki4s", "Sweble", "wikiparser-node", "wikitextprocessor", "XOWA"])
 
         def mean(name):
             return sum(0 if isinstance(one, str) else one["passed"] / one["of"]

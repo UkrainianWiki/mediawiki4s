@@ -10,7 +10,7 @@ ELSEWHERE = 0.001
 # It is much higher there: among so many most used names of the wiki, and of so many of no other.
 HIGH_THERE, HIGH_ELSEWHERE = 50, 100
 
-# The libraries of Lua that our modules have. Of any other one they tell that they lack it.
+# The libraries of Lua that mediawiki4s has. Of any other one it tells that it lacks it.
 OUR_LIBRARIES = {"mw.ext.ParserFunctions", "mw.ext.TemplateStyles", "mw.ext.data"}
 
 
