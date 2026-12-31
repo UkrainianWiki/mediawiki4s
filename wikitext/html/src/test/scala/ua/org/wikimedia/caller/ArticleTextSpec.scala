@@ -69,9 +69,9 @@ class ArticleTextSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not have what could not be expanded, of which the problems tell" in {
-    val page = rendered("a <poem>b</poem> {{#invoke:C|d}} e <poem>\n== f ==\n</poem>")
+    val page = rendered("a <score>b</score> {{#invoke:C|d}} e <score>\n== f ==\n</score>")
     page.problems should not be empty
-    page.problems.map(_.kind) should contain(Problem.Kind.NoTag("poem"))
+    page.problems.map(_.kind) should contain(Problem.Kind.NoTag("score"))
     for rules <- Vector(
         TextRules.Extract,
         TextRules.Extract.keeping("div", "table")
@@ -84,7 +84,7 @@ class ArticleTextSpec extends AnyFlatSpec with Matchers:
         "" -> 0,
         "{|\n| a\n|}" -> 0,
         "<div>\n== a ==\nb</div>" -> 0,
-        "<poem>a</poem>" -> 0,
+        "<score>a</score>" -> 0,
         "[[Категорія:A]]" -> 0
       )
     do

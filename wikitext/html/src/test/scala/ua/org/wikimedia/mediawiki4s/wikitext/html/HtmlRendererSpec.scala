@@ -21,8 +21,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   private val texts = Map(
     "Шаблон:A" -> "b",
     "Шаблон:Links" -> "[[Y]] [[Є]] [[Файл:c.jpg]]",
-    "Шаблон:Tag" -> "a<poem>b</poem>",
-    "Шаблон:Nested" -> "{{#tag:pre|<poem>a</poem>}}",
+    "Шаблон:Tag" -> "a<hiero>b</hiero>",
+    "Шаблон:Nested" -> "{{#tag:pre|<hiero>a</hiero>}}",
     "Є" -> "a"
   ).map((name, text) => PageTitle(name) -> text)
 
@@ -105,9 +105,9 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
 
   "A tag that is not supported" should "be told with its place" in {
     told("{{A}}<score>a</score>{{Tag}}<nowiki>a</nowiki><pre>b</pre>") shouldBe
-      Vector(NoTag("score") -> "<score>a</score>", NoTag("poem") -> "{{Tag}}")
-    told("{{#tag:pre|<poem>a</poem>}}").map((kind, _) => kind) shouldBe
-      Vector(NoTag("poem"))
+      Vector(NoTag("score") -> "<score>a</score>", NoTag("hiero") -> "{{Tag}}")
+    told("{{#tag:pre|<hiero>a</hiero>}}").map((kind, _) => kind) shouldBe
+      Vector(NoTag("hiero"))
     val twice = "{{Nested}} {{Nested}}"
     render(twice).problems.map(one => (one.call.start, one.call.end)) shouldBe
       Vector((0, 10), (11, 21))
@@ -124,8 +124,8 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell a tag in its captions" in {
-    told("<gallery>\nA.jpg|<poem>b</poem>\n</gallery>").map((kind, _) => kind) should
-      contain theSameElementsAs Vector(NoFile(FileName("A.jpg")), NoTag("poem"))
+    told("<gallery>\nA.jpg|<hiero>b</hiero>\n</gallery>").map((kind, _) => kind) should
+      contain theSameElementsAs Vector(NoFile(FileName("A.jpg")), NoTag("hiero"))
   }
 
   it should "have the many files and tags in it soon" in {
@@ -163,7 +163,7 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   "Tags with two others in each" should "be told soon" in {
-    val deep = (1 to 40).foldLeft("<poem/>"): (inside, _) =>
+    val deep = (1 to 40).foldLeft("<hiero/>"): (inside, _) =>
       s"{{Twice|$inside}}"
     val pages = PageSource.of(
       Map(PageTitle("Шаблон:Twice") -> "{{#tag:pre|{{{1}}}{{{1}}}}}")
@@ -287,6 +287,6 @@ class HtmlRendererSpec extends AnyFlatSpec with Matchers:
   }
 
   "Many problems" should "be told soon" in {
-    val text = "{{A}}[[X]]<poem/>" * 50_000
+    val text = "{{A}}[[X]]<hiero/>" * 50_000
     Soon.within(20.seconds)(render(text).problems.size) shouldBe 100_000
   }
