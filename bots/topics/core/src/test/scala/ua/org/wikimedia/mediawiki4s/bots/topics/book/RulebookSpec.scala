@@ -12,7 +12,9 @@ import org.scalatest.matchers.should.Matchers
 
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.bots.topics.{Property, SmallCategory, SmallLink, SmallWiki}
-import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.RatingNames.{Kind, Level, Weight}
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{ItemId, LinkId, RatingNames, Ukrainian}
+import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
@@ -56,12 +58,24 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     "except\tАбстрактні_поняття\tits own",
     "link\tfollow\tКозацтво\tФізика\ta made-up link",
     "inside\tP641\tQ718\tplayed by them",
-    "outside\tP31\tQ16521\twith subclasses\tno living things"
+    "outside\tP31\tQ16521\twith subclasses\tno living things",
+    "project\tІсторія"
   )
 
   private val Subjects = Vector("general\tФізика", "general\tХімія", "local\tКатегорія:Козацтво")
 
   private val Foreign = Vector("Фізика\tМайбутнє")
+
+  private val Ratings = Vector(
+    "project\tпроєкту",
+    "kind\tВибрана стаття\tВибрані статті",
+    "kind\t-\tСтатті",
+    "level\tI\tI рівня",
+    "level\t-\tневідомого рівня",
+    "kind\tСписок\tСписки",
+    "importance\tвисока\tвисокої важливості",
+    "importance\t-\tневідомої важливості"
+  )
 
   private val Full: Map[String, Vector[String]] = Map(
     "wiki.tsv" -> Wiki,
@@ -180,7 +194,8 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
             CategoryName("Фізика"),
             "a made-up link"
           )
-        )
+        ),
+        Some("Історія")
       )
     )
     read.subjects shouldBe Vector("Фізика", "Хімія", "Козацтво").map(CategoryName(_))
@@ -429,13 +444,13 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
       "rules/avoided.rq:4: P425 is avoided: poor data",
       "subjects.tsv:4: both is not general or local",
       "subjects.tsv:5: a second subject Фізика, the first at line 1",
-      "topics/kozatstvo.tsv:7: none-such names no rule and no lock",
-      "topics/kozatstvo.tsv:8: X31 is not a property",
-      "topics/kozatstvo.tsv:9: P5 is not an item",
-      "topics/kozatstvo.tsv:10: P47 is avoided: neighbours share all",
-      "topics/kozatstvo.tsv:11: no reason",
-      "topics/kozatstvo.tsv:12: a second topic line",
-      "topics/kozatstvo.tsv:13: a second link from Козацтво to Фізика, the first at line 4",
+      "topics/kozatstvo.tsv:8: none-such names no rule and no lock",
+      "topics/kozatstvo.tsv:9: X31 is not a property",
+      "topics/kozatstvo.tsv:10: P5 is not an item",
+      "topics/kozatstvo.tsv:11: P47 is avoided: neighbours share all",
+      "topics/kozatstvo.tsv:12: no reason",
+      "topics/kozatstvo.tsv:13: a second topic line",
+      "topics/kozatstvo.tsv:14: a second link from Козацтво to Фізика, the first at line 4",
       "topics/other.tsv:1: a second file of the topic Козацтво, the first is topics/kozatstvo.tsv",
       "topics/untitled.tsv:1: the first line is: topic, category",
       "wiki.tsv:5: a second root line",
@@ -481,6 +496,74 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     Vector.empty
   )
 
+  "The names of ratings" should "have their ranks from the order of the lines" in {
+    book(Full).ratings shouldBe None
+    book(Full + ("ratings.tsv" -> Ratings)).ratings shouldBe Some(
+      RatingNames(
+        "проєкту",
+        Vector(
+          Kind(Some(Quality("Вибрана стаття", 0)), "Вибрані статті"),
+          Kind(None, "Статті"),
+          Kind(Some(Quality("Список", 2)), "Списки")
+        ),
+        Vector(Level(Some(Quality("I", 1)), "I рівня"), Level(None, "невідомого рівня")),
+        Vector(
+          Weight(Some(Importance("висока", 0)), "високої важливості"),
+          Weight(None, "невідомої важливості")
+        )
+      )
+    )
+  }
+
+  they should "be those of the Ukrainian Wikipedia in the rulebook that comes with the tool" in {
+    val folder = Path.of("bots/topics/rules/uk.wikipedia")
+    Rulebook.read(folder).toOption.get.ratings shouldBe Some(Ukrainian.Names)
+  }
+
+  they should "be a part of the version" in {
+    book(Full + ("ratings.tsv" -> Ratings)).version should not be book(Full).version
+  }
+
+  they should "be refused with every mistake and its line" in {
+    val more = Vector(
+      "project\tпроекту",
+      "colour\tred",
+      "level\tII",
+      "level\tII\t",
+      "level\t\tII рівня",
+      "level\tII\tI рівня",
+      "kind\tI\tСтатейки",
+      "importance\tвисока\tвеликої важливості",
+      "kind\t-\tСтатті"
+    )
+    errors(Full + ("ratings.tsv" -> (Ratings ++ more))) shouldBe Vector(
+      "ratings.tsv:9: a second project line",
+      "ratings.tsv:10: unknown word colour",
+      "ratings.tsv:11: a line is: level, its word or -, how a name ends",
+      "ratings.tsv:12: a line is: level, its word or -, how a name ends",
+      "ratings.tsv:13: a line is: level, its word or -, how a name ends",
+      "ratings.tsv:14: a second level I рівня, the first at line 4",
+      "ratings.tsv:15: a second quality I, the first at line 4",
+      "ratings.tsv:16: a second importance висока, the first at line 7",
+      "ratings.tsv:17: a second kind Статті, the first at line 3"
+    )
+    errors(Full + ("ratings.tsv" -> Vector("project"))) shouldBe Vector(
+      "ratings.tsv: no kind line",
+      "ratings.tsv:1: a line is: project, the word before a project's name"
+    )
+    errors(Full + ("ratings.tsv" -> Vector.empty)) shouldBe
+      Vector("ratings.tsv: no project line", "ratings.tsv: no kind line")
+  }
+
+  "The project of a topic" should "be named once" in {
+    val lines = Cossacks ++ Vector("project\tФізика", "project")
+    errors(Full + ("topics/kozatstvo.tsv" -> lines)) shouldBe Vector(
+      "topics/kozatstvo.tsv:8: a second project line",
+      "topics/kozatstvo.tsv:9: a line is: project, its name on the wiki",
+      "topics/kozatstvo.tsv:9: a second project line"
+    )
+  }
+
   "Resolving" should "put nodes in the place of titles" in {
     val wiki = Graph
     val graph = wiki.graph
@@ -507,6 +590,7 @@ class RulebookSpec extends AnyFlatSpec with Matchers:
     topic.links.keySet shouldBe Set(link("Козацтво", "Фізика"))
     topic.inside shouldBe read.topics.head.inside
     topic.outside shouldBe read.topics.head.outside
+    topic.project shouldBe Some("Історія")
   }
 
   it should "note what is gone and keep the rest" in {
