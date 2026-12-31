@@ -33,6 +33,18 @@ class SumParamsSpec extends AnyFlatSpec with Matchers:
           .copy(groups = recorded.find(_.path == m.path))
       )
 
+  /** The groups each module of core is known to have: those recorded, and those the table's `php`
+    * lines give where the probe could not find them.
+    */
+  private lazy val known: Vector[ModuleGroups] =
+    val php = table.lines.collect { case l: SumLine.Php =>
+      l.module -> RecordedGroup(l.check, l.members.sorted, l.trigger)
+    }
+    (recorded.map(_.path) ++ php.map((path, _) => path)).distinct.map { path =>
+      val own = recorded.find(_.path == path).toVector.flatMap(_.groups)
+      ModuleGroups(path, own ++ php.collect { case (`path`, g) => g }, Vector.empty)
+    }
+
   private def show(module: String, g: RecordedGroup): String =
     s"$module ${g.check.toString.toLowerCase} ${g.members.mkString(",")}" +
       g.trigger.fold("")(t => s"<$t")
@@ -41,7 +53,7 @@ class SumParamsSpec extends AnyFlatSpec with Matchers:
     l.module == module && l.check == g.check && l.members.sorted == g.members &&
       l.trigger == g.trigger
 
-  "sum-params.tsv" should "give every recorded group but a least set a sum or a left-out line" in {
+  "sum-params.tsv" should "give every known group but a least set a sum or a left-out line" in {
     val covered = for
       m <- models
       sum <- Sums.resolve(m, table)
@@ -49,7 +61,7 @@ class SumParamsSpec extends AnyFlatSpec with Matchers:
     yield m.path -> group
     val leftOut = table.lines.collect { case l: SumLine.LeftOut => l }
     val open = for
-      module <- recorded
+      module <- known
       g <- module.groups
       if g.check != GroupCheck.Least
       if !covered.contains(module.path -> g) && !leftOut.exists(sameGroup(module.path, g))
@@ -64,7 +76,7 @@ class SumParamsSpec extends AnyFlatSpec with Matchers:
       group <- sum.covers
     yield m.path -> group
     val both = for
-      module <- recorded
+      module <- known
       g <- module.groups
       matching = table.lines.collect {
         case l: SumLine.LeftOut if sameGroup(module.path, g)(l) => l
@@ -74,10 +86,10 @@ class SumParamsSpec extends AnyFlatSpec with Matchers:
     both shouldBe empty
   }
 
-  it should "have no left-out line that matches no recorded group" in {
+  it should "have no left-out line that matches no known group" in {
     val stale = table.lines.collect {
       case l: SumLine.LeftOut
-          if !recorded
+          if !known
             .exists(m => m.path == l.module && m.groups.exists(g => sameGroup(m.path, g)(l))) =>
         s"line ${l.number}: ${l.module}"
     }
