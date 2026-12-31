@@ -5,7 +5,14 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RecentChangeId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{
+  FieldReader,
+  Fields,
+  Gate,
+  GeneratorModule,
+  ListModule,
+  RowOf
+}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle}
 import ua.org.wikimedia.mediawiki4s.user.UserTarget
 
@@ -37,11 +44,33 @@ export generated.RecentChangesParams
   */
 object RecentChanges:
 
-  /** Always sent: the kind of change (`changetype`, the key `type`): `edit`, `new`, `log`,
-    * `external` or `categorize`.
+  /** The kind of a change, as `RecentChangeStore::convertSourceToType` of MediaWiki 1.47 names its
+    * source: an edit, a page creation, a log entry, a page added to or removed from a category, and
+    * `external` for every other source (Wikibase's changes on a client wiki).
     */
-  val changetype: Fields["changetype" *: EmptyTuple, String *: EmptyTuple] =
-    required[String]("changetype", Gate.Always, "type")
+  enum ChangeType(val wire: String):
+    case Edit extends ChangeType("edit")
+    case New extends ChangeType("new")
+    case Log extends ChangeType("log")
+    case Categorize extends ChangeType("categorize")
+    case External extends ChangeType("external")
+
+  object ChangeType:
+    private val byWire: Map[String, ChangeType] = values.map(t => t.wire -> t).toMap
+
+    /** A type the binding does not know fails, naming it: a later MediaWiki that writes another one
+      * needs a case here.
+      */
+    given FieldReader[ChangeType] = value =>
+      val wire = value.str
+      byWire.getOrElse(
+        wire,
+        throw IllegalArgumentException(s"unknown change type ${ujson.write(ujson.Str(wire))}")
+      )
+
+  /** Always sent: the kind of change (`changetype`, the key `type`). */
+  val changetype: Fields["changetype" *: EmptyTuple, ChangeType *: EmptyTuple] =
+    required[ChangeType]("changetype", Gate.Always, "type")
 
   /** `rcprop=title`: the page's namespace and prefixed title, `None` for a log entry whose action
     * is hidden from this reader.
@@ -200,7 +229,7 @@ object RecentChanges:
         "actionhidden"
     ),
     (
-        String,
+        ChangeType,
         Option[Namespace],
         Option[PageTitle],
         Instant,
