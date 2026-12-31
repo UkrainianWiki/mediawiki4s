@@ -1,3 +1,18 @@
 # wikitext/api
 
-`wikitextApi` (`wikitext/api/`, `mediawiki4s-wikitext-api`, package `wikitext.api`, on `wikitextHtml`, `wikitextLua`, `wikitextWikidata`, `ext-wikibase` and `apidocs`): `action=parse` and `action=expandtemplates` answered as MediaWiki 1.47's API does, without a wiki and without HTTP (step 7 of the renderer's design; [the plan](../../docs/superpowers/plans/2026-12-29-wikitext-api.md); decisions and gaps in [wikitext/api/DECISIONS.md](DECISIONS.md)). `WikitextApi(wiki, scripting, limits, clock).answer(params)` gives an `ApiAnswer` (`json`, `errorCode`, `problems`) and never fails but by what the `ServedWiki` throws. `Question.read` reads the parameters by `ApiDocs`' recorded facts (`SentValues`), in the order of MediaWiki's checks; `Unsupported` lists what is refused; `ParseAnswer` and `ExpandAnswer` tell the fields as `Told`, which `AnswerJson` writes in either version. `LiveWiki(wiki, commons, wikidata)` is a `ServedWiki` that asks a wiki through its API and keeps what it told for 5 minutes (`Kept`); its `scripting` is the `LuaModules` to use, with the items of its `entities` where the wiki shows Wikidata's. A fourth argument, a backend, has `LiveTimelines` look for the pictures of `<timeline>`s at `upload.wikimedia.org`. `LiveEntities` is the `EntitySource` over Wikidata's API: `expect(page)` asks at once for all that the saved page takes (`WbEntityUsage`), the rest is asked when it is needed, one question at a time, and no failure of Wikidata is thrown (nothing is asked for 10 s after one without an answer); items are kept for 5 minutes and properties for a day, whole ones in a room of 64 MB each. `ParseAnswerSpec` and `ExpandAnswerSpec` compare them with MediaWiki's saved answers (`api/answers.jsonl`), which only `scripts/wikitext-truth.sh api` writes; a part that differs for good has its line and reason in `api/differs.tsv`.
+`wikitextApi` (`mediawiki4s-wikitext-api`, package `wikitext.api`, on the other published wikitext modules, `ext-wikibase` and `apidocs`): `action=parse` and `action=expandtemplates` answered as MediaWiki 1.47's API does, without HTTP ([the plan](../../docs/superpowers/plans/2026-12-29-wikitext-api.md); [decisions and gaps](DECISIONS.md)).
+
+`WikitextApi.answer(params)` gives an `ApiAnswer`, errors too:
+
+1. `Question.read` reads the parameters by `ApiDocs`' recorded facts (`SentValues`), in the order of MediaWiki's checks; `Unsupported` lists what is refused.
+2. `ParseAnswer` or `ExpandAnswer` makes the fields as `Told`.
+3. `AnswerJson` writes them in either version of the format.
+
+`LiveWiki` is the `ServedWiki` over a wiki's API:
+
+- Its `scripting` is the `LuaModules` to use, with the items of its `entities` where the wiki shows Wikidata's.
+- `LiveEntities` asks Wikidata at once for what the saved page takes (`expect`), for the rest when it is needed, one question at a time. No failure of Wikidata is thrown, and nothing is asked for 10 s after a question without an answer.
+- `LiveTimelines` looks for the pictures of `<timeline>`s at `upload.wikimedia.org`, only when `LiveWiki` is given a backend for it.
+- What was told is kept for 5 minutes (`Kept`), Wikidata's properties for a day, what the wiki counts for an hour. Whole items have a room of 64 MB, whole properties another.
+
+`ParseAnswerSpec` and `ExpandAnswerSpec` compare with MediaWiki's saved answers (`api/answers.jsonl`); a part that differs for good has its line and reason in `api/differs.tsv`.
