@@ -57,11 +57,11 @@
 **Interfaces:**
 - Produces, in `ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated`: `ProjectPagesParams` (`assessments`, `projects`, `limit`, `limitMax`, `continue`), `PageAssessmentsParams`, `ProjectsParams`
 
-- [ ] **Step 1: write `set.json`:** `source` `en.wikipedia.org`, `moduleSources` `["PageAssessments"]`, `registry` `AssessmentsRegistry`, `package`, `output`, `testOutput` and `docsOutput` as above, `enumsAsString` `[]`.
-- [ ] **Step 2: record it, once:** `sbt "snapshotParamInfo assessments https://en.wikipedia.org/w/api.php"`. Expected: three modules, `query+pageassessments`, `query+projectpages`, `query+projects`. Read the manifest and the diff for names, as `codegen/CLAUDE.md` tells.
-- [ ] **Step 3: generate and register the set** by "A second snapshot set" of `codegen/CONTRIBUTING.md`, then `sbt generateModules coverageReport`. Expected: only new files and the lists that name the sets change. A second run changes nothing.
-- [ ] **Step 4: the older plan.** Task 2 of `2026-12-31-title-fields.md` says that this task did it, and that the set has three modules, not two.
-- [ ] **Step 5: check and commit** `feat: the parameters of PageAssessments' modules`: `sbt codegen/test apidocs/test extWikimedia/test`, `sbt scalafmtCheckAll "scalafixAll --check" compatCheck`, `sbt "examples/testOnly *DocumentsSpec"`; the pull request.
+- [x] **Step 1: write `set.json`:** `source` `en.wikipedia.org`, `moduleSources` `["PageAssessments"]`, `registry` `AssessmentsRegistry`, `package`, `output`, `testOutput` and `docsOutput` as above, `enumsAsString` `[]`.
+- [x] **Step 2: record it, once:** `sbt "snapshotParamInfo assessments https://en.wikipedia.org/w/api.php"`. Expected: three modules, `query+pageassessments`, `query+projectpages`, `query+projects`. Read the manifest and the diff for names, as `codegen/CLAUDE.md` tells.
+- [x] **Step 3: generate and register the set** by "A second snapshot set" of `codegen/CONTRIBUTING.md`, then `sbt generateModules coverageReport`. Expected: only new files and the lists that name the sets change. A second run changes nothing.
+- [x] **Step 4: the older plan.** Task 2 of `2026-12-31-title-fields.md` says that this task did it, and that the set has three modules, not two.
+- [x] **Step 5: check and commit** `feat: the parameters of PageAssessments' modules`: `sbt codegen/test apidocs/test extWikimedia/test`, `sbt scalafmtCheckAll "scalafixAll --check" compatCheck`, `sbt "examples/testOnly *DocumentsSpec"`; the pull request.
 
 ### Task 2: The two bindings
 

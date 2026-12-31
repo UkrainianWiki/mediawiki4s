@@ -20,7 +20,7 @@ What the hand-kept files leave open stops the generation with a `GenerationError
 - A stricter `HelpFilter` may refuse stored help. Run `sbt generateModules` before you open such a change, and record the refused sets again in the same pull request.
 - Values that people define on a wiki (tags, wiki ids, language codes) are recorded without the values: their parameter goes in the set's `enumsAsString`.
 - The help of a module under a licence that the project cannot carry is left out (`HelpFilter.compatibleLicence`).
-- The three sets of Wikimedia's wikis are refreshed by hand, one wiki at a time with at least 60 s between the crawls, never by a workflow. The User-Agent names the project page as the contact (`Main.ProjectAgent`; `MEDIAWIKI4S_USER_AGENT` overrides it).
+- The four sets of Wikimedia's wikis are refreshed by hand, one wiki at a time with at least 60 s between the crawls, never by a workflow. The User-Agent names the project page as the contact (`Main.ProjectAgent`; `MEDIAWIKI4S_USER_AGENT` overrides it).
 - A set's crawl that passes a bound of `CrawlLimits`, meets another version or finds an account's name in a text writes nothing. After one that wrote, read the manifest's `unpairedHelp`, `droppedExamples`, `excludedValues` and `droppedKeys`, and the diff for names, before you commit.
 - Text of a wiki goes into a message only through `Shown`.
 - The version scan writes under `target/version-scan/` and `docs/version-scan/`, never under `snapshots/`.
@@ -54,7 +54,7 @@ sbt snapshotTables                                    # Record the dump tables' 
 sbt coverageReport                                    # Write docs/coverage.md
 ```
 
-- `core` comes from the container, `wikibase` from `www.wikidata.org`, `wikimedia` from `commons.wikimedia.org` and `wikisource` from `en.wikisource.org`. `wikibase` and `wikimedia` have no help yet.
+- `core` comes from the container, `wikibase` from `www.wikidata.org`, `wikimedia` from `commons.wikimedia.org` `wikisource` from `en.wikisource.org` and `assessments` from `en.wikipedia.org`. `wikibase` and `wikimedia` have no help yet.
 - CI's `generated` job runs `generateModules` and `coverageReport` and fails on any difference: commit what both write.
 - The container's crawl reads `MEDIAWIKI4S_CONTAINER_URL` (default `http://localhost:8080/api.php`) and refuses a host that is not loopback. It needs no credentials, so do not `eval` the container's `env` for it.
 - When `snapshotTables` was cut while it wrote, restore `snapshots/tables/` from git before you run it again. After a refresh read its diff for names, licences and `published.tsv`.

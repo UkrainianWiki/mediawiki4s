@@ -1,0 +1,10 @@
+{
+  "docsOutput": "api/apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/assessments",
+  "enumsAsString": [],
+  "moduleSources": ["PageAssessments"],
+  "output": "api/ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/assessments/generated",
+  "package": "ua.org.wikimedia.mediawiki4s.wikimedia.assessments.generated",
+  "registry": "AssessmentsRegistry",
+  "source": "en.wikipedia.org",
+  "testOutput": "api/ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/assessments/generated"
+}
