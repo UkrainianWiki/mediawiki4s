@@ -46,26 +46,14 @@ final class ItemStore private (index: ItemIndex, items: ItemsFile, hash: String 
     index.place(code).map(place => use(items.json(place, code)))
 
   private def answer(id: EntityId): Option[EntityAnswer] =
-    val code = EntityCode.of(id)
-    reading(id)(json => EntityAnswer.Found(String(json, UTF_8)))
-      .orElse(index.mergedInto(code).map(to => EntityAnswer.Redirect(EntityCode.id(to))))
-      .orElse(Option.when(index.isMissing(code))(EntityAnswer.Missing))
+    index.absent.answer(EntityCode.of(id), reading(id)(String(_, UTF_8)))
 
   private def summary(id: EntityId): Option[Summary] =
-    val code = EntityCode.of(id)
-    itsOwn(code).orElse:
-      for
-        to <- index.mergedInto(code)
-        // One that was merged itself does not count as there
-        summary <- itsOwn(to).orElse(index.mergedInto(to).map(_ => Summary.Missing))
-      yield summary.copy(mergedInto = Some(EntityCode.id(to)))
+    index.absent.summary(EntityCode.of(id), itsOwn)
 
-  /** The summary of `code`, when it is not merged. */
+  /** The summary of `code`, when the store has it. */
   private def itsOwn(code: Int): Option[Summary] =
-    index
-      .place(code)
-      .map(items.summary(_, code))
-      .orElse(Option.when(index.isMissing(code))(Summary.Missing))
+    index.place(code).map(items.summary(_, code))
 
   /** The item whose page on `site` is `title`; the inner `None` when no item has it, the outer when
     * the store cannot tell.
@@ -93,9 +81,10 @@ final class ItemStore private (index: ItemIndex, items: ItemsFile, hash: String 
   private final class OfWiki(own: String) extends EntitySource:
 
     def itemsOf(titles: Vector[PageTitle]): Map[PageTitle, Option[EntityId]] =
-      told(titles)(title => itemWith(own, title.value))
+      AbsentEntities.told(titles)(title => itemWith(own, title.value))
 
-    def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] = told(ids)(answer)
+    def entities(ids: Vector[EntityId]): Map[EntityId, EntityAnswer] =
+      AbsentEntities.told(ids)(answer)
 
     override def summaries(
         ids: Vector[EntityId],
@@ -104,18 +93,16 @@ final class ItemStore private (index: ItemIndex, items: ItemsFile, hash: String 
     ): Map[EntityId, Summary] =
       val areApart =
         languages.forall(about.languages.contains) && sites.forall(about.wikis.contains)
-      if areApart then told(ids)(summary) else Map.empty
+      if areApart then AbsentEntities.told(ids)(summary) else Map.empty
 
     override def itemsWith(site: String, titles: Vector[String]): Map[String, Option[EntityId]] =
-      if about.wikis.contains(site) then told(titles)(itemWith(site, _)) else Map.empty
+      if about.wikis.contains(site) then AbsentEntities.told(titles)(itemWith(site, _))
+      else Map.empty
 
     override def properties(
         labels: Vector[String],
         language: String
-    ): Map[String, Option[EntityId]] = told(labels)(property(_, language))
-
-    private def told[A, B](asked: Vector[A])(answer: A => Option[B]): Map[A, B] =
-      asked.distinct.flatMap(one => answer(one).map(one -> _)).toMap
+    ): Map[String, Option[EntityId]] = AbsentEntities.told(labels)(property(_, language))
 
 object ItemStore:
 

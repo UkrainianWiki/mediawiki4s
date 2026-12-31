@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget}
+import ua.org.wikimedia.mediawiki4s.wikitext.{Escapes, LinkTarget, Quotes}
 
 /** The parts of a page as an address names them, on a wiki whose `$wgFragmentMode` begins with
   * `html5`, as MediaWiki's own setting and Wikimedia's do.

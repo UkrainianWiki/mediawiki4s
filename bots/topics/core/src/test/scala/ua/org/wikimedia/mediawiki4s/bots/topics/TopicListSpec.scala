@@ -11,9 +11,12 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   CategoryGraph,
   CategoryNode,
   ItemId,
-  LinkId
+  LinkId,
+  MadeRatings,
+  Ukrainian
 }
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality, Rating}
 import ua.org.wikimedia.mediawiki4s.tables.Tsv
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
@@ -84,7 +87,7 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       Decisions(set(State.Followed), set(State.Stopped), LinkSet.empty(graph.links), name)
 
     def list(file: Option[ResolvedTopic]): TopicList =
-      TopicList.of(graph, facts, decisions, node("Topic"), file)
+      TopicList.of(graph, facts, decisions, node("Topic"), file, None)
 
     def list: TopicList = list(None)
 
@@ -103,7 +106,7 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     Wiki(links.toVector, articles.toVector, Vector.empty)
 
   private def file(inside: Vector[Statement], outside: Vector[Statement]): Option[ResolvedTopic] =
-    Some(ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside))
+    Some(ResolvedTopic(CategoryNode(0), Set.empty, Set.empty, Map.empty, inside, outside, None))
 
   private def statement(item: Long, subclasses: Boolean) =
     Statement(Sport, ItemId(item), subclasses, "made up")
@@ -239,6 +242,58 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
       Vector("no P279 statements: fetch them", "no P641 statements: fetch them")
   }
 
+  private def rated(ratings: Rating*) = ratings.toVector
+  private val Good = Quality("II", 4)
+  private val Fair = Quality("III", 5)
+  private val High = Importance("висока", 1)
+  private val Low = Importance("низька", 3)
+
+  /** The last three cells of each row of a topic whose project is `project`. */
+  private def ratingsOf(project: Option[String])(articles: Vector[Rating]*): Vector[String] =
+    val small = wiki()(articles.indices.map(at => article(s"a$at", "Topic"))*)
+    val ratings = MadeRatings(
+      "en.example",
+      Day,
+      Ukrainian.Names,
+      articles.zipWithIndex.map((own, at) => (1000000L + at) -> own).toMap
+    )
+    val own = file(Vector.empty, Vector.empty).map(_.copy(project = project))
+    val list = TopicList.of(
+      small.graph,
+      small.facts,
+      small.decisions,
+      small.node("Topic"),
+      own,
+      Some(ratings)
+    )
+    Tsv
+      .text(TopicList.columns, list.rows)
+      .linesIterator
+      .drop(1)
+      .map(_.split("\t", -1).drop(6).mkString("; "))
+      .toVector
+
+  "The ratings of a row" should "be the project's own first, and else the best known quality" in {
+    val kyiv = Rating("Київ", Some(Good), Some(Low))
+    val physics = Rating("Фізика", Some(Fair), Some(High))
+    val unknown = Rating("Фізика", None, None)
+    val articles = Vector(rated(kyiv, physics), rated(kyiv, unknown), rated(kyiv), rated(unknown))
+    val all = Vector(
+      "Київ: II, низька | Фізика: III, висока",
+      "Київ: II, низька | Фізика: ?, ?",
+      "Київ: II, низька",
+      "Фізика: ?, ?"
+    )
+    ratingsOf(Some("Фізика"))(articles*) shouldBe
+      Vector(s"III; висока; ${all(0)}", s"II; ; ${all(1)}", s"II; ; ${all(2)}", s"; ; ${all(3)}")
+    ratingsOf(None)(articles*) shouldBe
+      Vector(s"II; ; ${all(0)}", s"II; ; ${all(1)}", s"II; ; ${all(2)}", s"; ; ${all(3)}")
+  }
+
+  it should "be empty for an article that nobody rated" in {
+    ratingsOf(Some("Фізика"))(Vector.empty) shouldBe Vector("; ; ")
+  }
+
   "Its rows" should "show the way from the topic and the entry behind each link" in {
     val small = Wiki(
       Vector(follow("Topic", "Far_away"), open("Far_away", "U")),
@@ -253,11 +308,11 @@ class TopicListSpec extends AnyFlatSpec with Matchers:
     val list =
       small.list(file(Vector(statement(Chess, false)), Vector(statement(Football, false))))
     Tsv.text(TopicList.columns, list.rows) shouldBe Vector(
-      "page_id\ttitle\titem\tpart\tway\tentries",
-      "1000000\tOwn page\tQ5\tcertain\tTopic\t",
-      "1000002\tunreached\tQ1\tcertain\t\tinside P641 Q10",
-      "1000001\topen\t\tundecided\tTopic > Far away > U\tTopic to Far away | undecided",
-      "1000003\tboth\tQ3\tcontradictory\t\tinside P641 Q10 | outside P641 Q20"
+      "page_id\ttitle\titem\tpart\tway\tentries\tquality\timportance\tratings",
+      "1000000\tOwn page\tQ5\tcertain\tTopic\t\t\t\t",
+      "1000002\tunreached\tQ1\tcertain\t\tinside P641 Q10\t\t\t",
+      "1000001\topen\t\tundecided\tTopic > Far away > U\tTopic to Far away | undecided\t\t\t",
+      "1000003\tboth\tQ3\tcontradictory\t\tinside P641 Q10 | outside P641 Q20\t\t\t"
     ).mkString("", "\n", "\n")
   }
 

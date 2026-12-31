@@ -4,7 +4,13 @@ The [parser of `mediawiki4s-wikitext`](../core/README.md) for programs in Java a
 
 ## In a build
 
-It needs Java 21 or newer. The name of the artifact has no `_3`:
+It needs Java 21 or newer. The name of the artifact has no `_3`. With Gradle:
+
+```gradle
+implementation("ua.org.wikimedia:mediawiki4s-wikitext-java:{version}")
+```
+
+With Maven:
 
 ```xml
 <dependency>
@@ -16,7 +22,7 @@ It needs Java 21 or newer. The name of the artifact has no `_3`:
 
 With it come `mediawiki4s-wikitext_3` and `mediawiki4s-model_3`, about 1.2 MB, and Scala's library, 9.4 MB. The licence is that of the project, GPL-3.0-or-later.
 
-- **Another version of Scala's library.** The program needs `scala-library` 3.9.0 or a newer 3.x. When another dependency brings an older one, such as 2.13, Maven may choose that, and the program ends with a `NoClassDefFoundError` for a class of `scala.`: name `org.scala-lang:scala-library:3.9.0` among your own dependencies.
+- **Another version of Scala's library.** The program needs `scala-library` 3.9.0 or a newer 3.x. When another dependency brings an older one, such as 2.13, Maven may choose that (Gradle takes the newest), and the program ends with a `NoClassDefFoundError` for a class of `scala.`: name `org.scala-lang:scala-library:3.9.0` among your own dependencies.
 - **Java's modules.** A program without a `module-info.java` has nothing to do. One with it writes `requires mediawiki4s.wikitext.java;` and has this one jar on the module path and the others on the class path: a jar whose name ends in `_3` can be no module, and Java stops with `Invalid module name`.
 
 ## Reading and changing a page
@@ -101,4 +107,4 @@ val years = page.templates("Card").map { it.value("year").getOrNull() }
 check(years == listOf("1650", null)) { "values: $years" }
 ```
 
-Templates are found and not expanded. **Tables, lists, HTML tags, links to the web, bold and italic are text here:** the Scala module reads tables, this one does not yet. What else it lacks and where it differs is in [its list of decisions](DECISIONS.md).
+Templates are found and not expanded. **Tables, lists, HTML tags, links to the web, bold and italic are text here:** the Scala module reads tables and lists, this one does not yet. What else it lacks and where it differs is in [its list of decisions](DECISIONS.md).

@@ -5,7 +5,8 @@ import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Quotes, Soon}
+import ua.org.wikimedia.mediawiki4s.wikitext.Quotes
+import ua.org.wikimedia.mediawiki4s.wikitext.expand.Soon
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.FilterCase
 
 /** Compares each step of the renderer with MediaWiki's own, whose answers

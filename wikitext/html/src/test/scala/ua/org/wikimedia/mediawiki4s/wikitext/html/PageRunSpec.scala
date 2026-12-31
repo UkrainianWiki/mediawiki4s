@@ -45,11 +45,11 @@ class PageRunSpec extends AnyFlatSpec with Matchers:
   }
 
   "The tag of an extension" should "be shown as the page has it, as text" in {
-    run("<poem a=\"b\">'''a''' <b>c</b></poem>").html shouldBe
-      "<p><span class=\"mw4s-unsupported\">&lt;poem a=\"b\"&gt;'''a''' " +
-      "&lt;b&gt;c&lt;/b&gt;&lt;/poem&gt;</span>\n</p>"
-    run("a<poem name=\"b\" />").html shouldBe
-      "<p>a<span class=\"mw4s-unsupported\">&lt;poem name=\"b\" /&gt;</span>\n</p>"
+    run("<score a=\"b\">'''a''' <b>c</b></score>").html shouldBe
+      "<p><span class=\"mw4s-unsupported\">&lt;score a=\"b\"&gt;'''a''' " +
+      "&lt;b&gt;c&lt;/b&gt;&lt;/score&gt;</span>\n</p>"
+    run("a<score name=\"b\" />").html shouldBe
+      "<p>a<span class=\"mw4s-unsupported\">&lt;score name=\"b\" /&gt;</span>\n</p>"
     run("{{#tag:ref|a<pre>b</pre><nowiki>c</nowiki>|name=d}}").html should not include "\u007f"
   }
 

@@ -4,6 +4,7 @@ import java.util.IdentityHashMap
 
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, PageTitle, Title, TitleText}
+import ua.org.wikimedia.mediawiki4s.wikitext.Quotes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.*
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.TagFilter
 import ua.org.wikimedia.mediawiki4s.wikitext.html.PageTags.{Made, Part, Passage}
@@ -86,10 +87,11 @@ final private[html] class FirstSteps(
     */
   def askForFiles(text: String, made: Vector[Made]): Unit =
     val ofTags = made.flatMap:
-      case passage: Passage         => internal.filesIn(passage.expanded.text)
-      case gallery: Gallery         => gallery.files
-      case map: ImageMap            => imageMaps.filesOf(map)
-      case _: Timeline | _: PageMap => Vector.empty
+      case passage: Passage => internal.filesIn(passage.expanded.text)
+      case gallery: Gallery => gallery.files
+      case map: ImageMap    => imageMaps.filesOf(map)
+      // The text of a poem is a passage of its own.
+      case _: Timeline | _: PageMap | _: Poem => Vector.empty
     files.ask(internal.filesIn(text) ++ ofTags)
     timelines.ask(made.collect { case timeline: Timeline => timeline })
 
@@ -160,6 +162,9 @@ final private[html] class FirstSteps(
           val (html, problem) = timelines.html(timeline)
           htmlOfMade.put(timeline, html): Unit
           problemsOfMade.put(timeline, problem.toVector): Unit
+          before
+        case poem: Poem =>
+          htmlOfMade.put(poem, poem.html(htmlOf(poem.inside))): Unit
           before
         case map: PageMap =>
           val words = htmlOf(Vector(map.words))

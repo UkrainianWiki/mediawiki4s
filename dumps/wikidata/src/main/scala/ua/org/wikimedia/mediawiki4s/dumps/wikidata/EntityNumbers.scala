@@ -64,6 +64,9 @@ private[wikidata] final class EntityNumbers:
 
   def last: LastNumbers = LastNumbers(items.last, properties.last)
 
+  /** How many pages there are of [[EntityNumbers.PageLength]] numbers of which it has any. */
+  def pages: Int = items.count + properties.count
+
   /** The codes that `other` has not, sorted. */
   def without(other: EntityNumbers): Array[Int] =
     properties.without(other.properties).map(-_).reverse ++ items.without(other.items)
@@ -80,6 +83,7 @@ private[wikidata] object EntityNumbers:
 
   /** Pages are made as they are needed: the numbers of properties are few. */
   private val PageBits = 16
+  val PageLength: Int = 1 << PageBits
   private val WordBits = 6
   private val WordsInPage = 1 << (PageBits - WordBits)
   private val PageCount = 1 << (Integer.SIZE - 1 - PageBits)
@@ -119,6 +123,8 @@ private[wikidata] object EntityNumbers:
             add(left & (left - 1))
         add(words.get(number) & ~others)
       found.result()
+
+    def count: Int = (0 until PageCount).count(page(_).isDefined)
 
     /** The highest number, 0 when there is none. */
     def last: Int =

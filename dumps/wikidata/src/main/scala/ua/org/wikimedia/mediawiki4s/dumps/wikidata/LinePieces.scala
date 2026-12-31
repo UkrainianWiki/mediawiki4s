@@ -33,7 +33,7 @@ private[wikidata] final class LinePieces(parts: TextParts, name: String)
 
   def hasNext: Boolean =
     while ready.isEmpty && !over do
-      nextPart() match
+      LinePieces.nextOf(parts) match
         case Some(part) => take(part)
         case None       => end()
     ready.isDefined
@@ -45,10 +45,6 @@ private[wikidata] final class LinePieces(parts: TextParts, name: String)
     piece
 
   def close(): Unit = parts.close()
-
-  private def nextPart(): Option[Array[Byte]] =
-    try parts.next()
-    catch case _: DumpError.Damaged if parts.endsEarly => None
 
   private def take(part: Array[Byte]): Unit =
     val cut = part.lastIndexOf(LineEnd) + 1
@@ -96,10 +92,16 @@ private[wikidata] object LinePieces:
   /** The last line of a dump. */
   val Closing: Array[Byte] = Array(']')
 
-  private val Opening = Array[Byte]('[', LineEnd)
+  val Opening: Array[Byte] = Array('[', LineEnd)
+
+  /** The next part of a dump's text, `None` after the last one, also where the file was cut. */
+  def nextOf(parts: TextParts): Option[Array[Byte]] =
+    try parts.next()
+    catch case _: DumpError.Damaged if parts.endsEarly => None
 
   /** Far more than an entity has: the largest are of some megabytes. */
-  private val Longest = 256L << 20
+  val Longest: Long = 256L << 20
 
-  private val NoLineEnd = "over 256 MB without a line end: it seems to be no dump of entities"
-  private val NoDump = "not a dump of Wikidata's entities"
+  val NoLineEnd: String =
+    "over 256 MB without a line end: it seems to be no dump of entities"
+  val NoDump: String = "not a dump of Wikidata's entities"

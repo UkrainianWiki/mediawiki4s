@@ -97,8 +97,14 @@ private[wikidata] final class KeyedCodes private (keys: Array[Long], codes: Arra
       .map(codes(_))
       .toVector
 
+  def size: Int = keys.length
+
   def write(out: BulkOutput): Unit =
-    out.int(keys.length)
+    out.int(size)
+    writeValues(out)
+
+  /** The keys and then the codes, without their number, as [[HashedCodes]] reads them. */
+  def writeValues(out: BulkOutput): Unit =
     out.longs(keys)
     out.ints(codes)
 

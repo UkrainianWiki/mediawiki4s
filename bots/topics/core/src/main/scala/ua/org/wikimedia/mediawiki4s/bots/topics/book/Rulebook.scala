@@ -6,7 +6,7 @@ import java.util.Locale
 
 import cats.data.NonEmptyList
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Rule
-import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryGraph
+import ua.org.wikimedia.mediawiki4s.dumps.categories.{CategoryGraph, RatingNames}
 import ua.org.wikimedia.mediawiki4s.tables.ReadError
 import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
 
@@ -89,6 +89,7 @@ enum Entered:
   case OfMark(mark: Mark)
   case OfTopic(topic: CategoryName)
   case OfTopicMark(topic: CategoryName, mark: Mark)
+  case OfProject(topic: CategoryName)
   case OfExcept(topic: CategoryName, except: Except)
   case OfSubject(category: CategoryName)
   case OfForeign(pair: ForeignPair)
@@ -110,6 +111,8 @@ final case class Place(file: String, line: Option[Long])
   *   the lines of `foreign.tsv`
   * @param local
   *   the `subjects` that are `local`; the others are `general`
+  * @param ratings
+  *   how the wiki names the categories of its rated articles, `ratings.tsv`; `None` without it
   * @param version
   *   SHA-256 over the files read, 12 hex digits: their paths and their bytes, a BOM and CRs left
   *   out
@@ -124,6 +127,7 @@ final case class Rulebook(
     subjects: Vector[CategoryName],
     foreign: Vector[ForeignPair],
     local: Set[CategoryName],
+    ratings: Option[RatingNames],
     version: String,
     places: Map[Entered, Place]
 ):

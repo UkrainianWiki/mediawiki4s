@@ -7,7 +7,6 @@ import java.nio.file.StandardOpenOption.{CREATE_NEW, READ, WRITE}
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.time.temporal.ChronoField
-import java.util.Arrays
 import java.util.zip.CRC32
 
 import scala.annotation.tailrec
@@ -47,19 +46,14 @@ private[wikidata] final class ItemIndex(
   /** Where the entity `code` stands in the file, `None` when the store has it not. */
   def place(code: Int): Option[Long] = places.get(code)
 
-  /** What it was merged into. What the dump has as an entity of its own is none that was merged,
-    * whatever the tables said, which are of another day.
-    */
-  def mergedInto(code: Int): Option[Int] = merged.get(code).filterNot(_ => numbers.contains(code))
-
-  /** Whether Wikidata has no such entity, as far as the store can know: of a dump that is not
-    * whole, or without the merged entities, that is of none. One with a number above all in
-    * Wikidata's tables may have been made, and merged, since.
-    */
-  def isMissing(code: Int): Boolean =
-    about.isWhole && about.knowsMerged && last.reach(code) && !numbers
-      .contains(code) && merged.get(code).isEmpty &&
-      Arrays.binarySearch(unsettled, code) < 0
+  /** What is known of the entities that the dump lacks. */
+  val absent: AbsentEntities = AbsentEntities(
+    numbers.contains,
+    merged.get,
+    last,
+    unsettled,
+    about.isWhole && about.knowsMerged
+  )
 
   /** The titles of the wiki `site`, `None` when the store is not for it. */
   def titlesOf(site: String): Option[KeyedCodes] =
@@ -169,7 +163,7 @@ private[wikidata] object ItemIndex:
   private def texts(in: BulkInput): Vector[String] = Vector.fill(in.int())(in.text())
 
   /** The CRC-32 of the first `length` bytes of `file`. */
-  private def checksum(file: Path, length: Long): Long =
+  def checksum(file: Path, length: Long): Long =
     val sum = CRC32()
     val buffer = new Array[Byte](ChunkSize)
     Using.resource(Files.newInputStream(file))(add(_, length, buffer, sum))

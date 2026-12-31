@@ -36,8 +36,8 @@ Six jobs run on every pull request and on every push to `main`:
   added or deleted file; see [Generated code](codegen/CONTRIBUTING.md#generated-code). It needs no container and no secret.
 - `smoke` publishes the artifacts locally and builds and runs `smoke/`, a consumer, on the build's
   Scala version and on the newest Scala 3, so a release that breaks a consumer is seen before it is
-  tagged. On the build's Scala it also publishes `mediawiki4s-wikitext-java` and the two artifacts under it
-  to `smoke/java/target/repository` and runs `mvn verify` in `smoke/java`: a program in Java and one in Kotlin.
+  tagged. On the build's Scala it also runs `smoke/scala-cli/values.scala` with Scala CLI, and publishes `mediawiki4s-wikitext-java` and the two artifacts under it
+  to `smoke/java/target/repository` and runs `gradle run runKotlin` in `smoke/java`: a program in Java and one in Kotlin. `mvn verify` there does the same by `pom.xml`, the example for Maven, which CI does not build: run it before a release.
 - `compat` runs `sbt compatCheck` against the last release; see [Compatibility](#compatibility).
 
 The workflow `Native` builds the popular bot's native executable for five targets and checks each

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikitext.expand
 
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
+import ua.org.wikimedia.mediawiki4s.wikitext.Quotes
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.tidy.TitleTags
 
 /** What a page tells of itself by `{{DEFAULTSORT:}}` and `{{DISPLAYTITLE:}}`, the size of a page,

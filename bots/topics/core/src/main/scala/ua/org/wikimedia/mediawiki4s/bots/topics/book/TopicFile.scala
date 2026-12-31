@@ -23,11 +23,14 @@ final case class Statement(property: Property, item: ItemId, subclasses: Boolean
   *   the topic's category
   * @param marks
   *   its own `link` lines, each a [[Mark.Link]]
+  * @param project
+  *   the project of the wiki whose ratings of the articles count first
   */
 final case class TopicFile(
     topic: CategoryName,
     except: Vector[Except],
     inside: Vector[Statement],
     outside: Vector[Statement],
-    marks: Vector[Mark]
+    marks: Vector[Mark],
+    project: Option[String]
 )

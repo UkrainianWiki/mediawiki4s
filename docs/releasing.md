@@ -27,11 +27,13 @@ Everything here is the owner's; no task, script or workflow does it.
 6. Add a tag ruleset that lets only maintainers create tags matching `v*`.
 7. Add `smoke`, `compat` and `generated` to the required checks of the branch ruleset, beside
    `build` and `private-strings`.
+8. With the first release, take "No version is published yet" out of `README.md`.
 
 ## Each release
 
 1. See these checks green on the head of `main`: `build`, `generated`, `smoke`, `compat` and
-   `private-strings`.
+   `private-strings`. CI builds `smoke/java` by Gradle only: run `mvn verify` there by hand
+   ([CONTRIBUTING.md](../CONTRIBUTING.md#ci)).
 2. Push the tag `v{major}.{minor}.{patch}` on a commit of `main` (`git tag v{version} {commit}`,
    `git push origin v{version}`). Only a tag of that form starts the workflow; the first step fails
    when the tagged commit is not on `main`.

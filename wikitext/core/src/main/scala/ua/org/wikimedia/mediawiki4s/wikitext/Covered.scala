@@ -22,12 +22,7 @@ private[wikitext] object Covered:
   def of(attributes: String): Covered =
     if !attributes.contains(Siblings.Unknown) && Named.findFirstIn(attributes).isEmpty then One
     else
-      val values = Attribute
-        .findAllMatchIn(attributes)
-        .map: found =>
-          val value = found.group("double") +: Vector("single", "plain").map(found.group)
-          Stretch.lowerCase(found.group("name")) -> value.flatMap(Option(_)).mkString
-        .toMap
+      val values = HtmlTags.attributes(attributes)
       def number(name: String): Option[Int] =
         values
           .get(name)
@@ -43,9 +38,5 @@ private[wikitext] object Covered:
       )
 
   private val Named = s"(?i)$Rows|$Columns".r
-
-  /** An attribute as `Sanitizer::decodeTagAttributes` reads it; the last of a name counts. */
-  private val Attribute =
-    """(?<name>[^\s/>][^\s/>=]*+)(?:\s*+=\s*+(?:"(?<double>[^"]*+)"?|'(?<single>[^']*+)'?|(?<plain>[^\s>]*+)))?+""".r
 
   private val Digits = """\+?+([0-9]++)""".r

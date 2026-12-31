@@ -9,9 +9,9 @@ import scala.util.matching.Regex
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** Runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer and ImageMap,
-  * all that show a page of an English wiki with the usual settings. Those that do not pass are in
-  * `suites/parser-tests.tsv` with the reason.
+/** Runs MediaWiki's own tests of its parser and of its extensions Cite, Kartographer, ImageMap and
+  * Poem, all that show a page of an English wiki with the usual settings. Those that do not pass
+  * are in `suites/parser-tests.tsv` with the reason.
   */
 class ParserTestsSpec extends AnyFlatSpec with Matchers:
   import ParserTestsSpec.*
@@ -40,8 +40,8 @@ class ParserTestsSpec extends AnyFlatSpec with Matchers:
 
 object ParserTestsSpec:
 
-  private val Cases = 2202
-  private val Viewed = 1774
+  private val Cases = 2215
+  private val Viewed = 1787
 
   /** `images`: a gallery is shown, or a file as `DECISIONS.md` tells. `tags`: a tag whose text only
     * its extension reads, or `<pre format="wikitext">`. `calls`: a call that needs the wiki.

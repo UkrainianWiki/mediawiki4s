@@ -26,7 +26,8 @@ final case class ResolvedTopic(
     exceptLocks: Set[CategoryNode],
     links: Map[LinkId, Mark.Link],
     inside: Vector[Statement],
-    outside: Vector[Statement]
+    outside: Vector[Statement],
+    project: Option[String]
 )
 
 /** A [[Rulebook]] with the nodes and links of one graph in the place of titles.
@@ -126,7 +127,8 @@ private[book] final class Resolution(book: Rulebook, graph: CategoryGraph):
           locks.values.flatten.toSet,
           links.values.toMap,
           file.inside,
-          file.outside
+          file.outside,
+          file.project
         )
         Found(Vector(resolved), locks.notes ++ links.notes)
 
