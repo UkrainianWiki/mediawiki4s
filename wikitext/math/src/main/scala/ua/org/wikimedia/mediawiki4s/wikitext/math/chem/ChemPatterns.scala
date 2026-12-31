@@ -182,6 +182,14 @@ private[math] object ChemPatterns:
         .filter: found =>
           !Set("", "0")(text.substring(at, found.end))
 
+  /** `pattern`, which goes over the blanks at the place and may find nothing after them. */
+  private def countingBlanks(pattern: ChemPattern): ChemPattern =
+    val blanks = Pattern.compile(s"$AnyBlank++")
+    (text, at, work) =>
+      val matcher = blanks.matcher(text).region(at, text.length)
+      if matcher.lookingAt() then work.scanned(matcher.end - at)
+      pattern.find(text, at, work)
+
   /** `pattern` where `rest` follows it. */
   private def followedBy(pattern: ChemPattern, rest: Pattern): ChemPattern =
     (text, at, work) =>
@@ -258,12 +266,14 @@ private[math] object ChemPatterns:
     "digits" -> Regex("[0-9]++"),
     "-9.,9" -> Regex(s"[+-]?(?:$Number)"),
     "-9.,9 no missing 0" -> Regex("[+-]?[0-9]++(?:[.,][0-9]++)?+"),
-    "(-)(9.,9)(e)(99)" -> unlessNothing(
-      Regex(
-        s"(\\+-|\\+/-|\\+|-|\\\\pm$AnyBlank?)?($Number)?(\\((?:$Number)\\))?" +
-          s"(?:(?:([eE])|$AnyBlank*+(\\*|x|\\\\times|\\u00c3\\u0097)$AnyBlank*+10\\^)" +
-          "([+-]?[0-9]++|\\{[+-]?[0-9]++\\}))?",
-        isOfLetters = true
+    "(-)(9.,9)(e)(99)" -> countingBlanks(
+      unlessNothing(
+        Regex(
+          s"(\\+-|\\+/-|\\+|-|\\\\pm$AnyBlank?)?($Number)?(\\((?:$Number)\\))?" +
+            s"(?:(?:([eE])|$AnyBlank*+(\\*|x|\\\\times|\\u00c3\\u0097)$AnyBlank*+10\\^)" +
+            "([+-]?[0-9]++|\\{[+-]?[0-9]++\\}))?",
+          isOfLetters = true
+        )
       )
     ),
     "(-)(9)^(-9)" -> Regex(

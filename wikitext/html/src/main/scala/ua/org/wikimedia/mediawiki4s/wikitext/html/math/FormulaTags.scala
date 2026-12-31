@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.wikitext.expand.filter.{
 }
 import ua.org.wikimedia.mediawiki4s.wikitext.expand.{Escaping, MathMessages, Problem, Tag, TagPage}
 import ua.org.wikimedia.mediawiki4s.wikitext.html.CoreTags
-import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError}
+import ua.org.wikimedia.mediawiki4s.wikitext.math.{Formula, FormulaError, StepsOfPage}
 
 /** Reads `<math>`, `<chem>` and `<ce>` as the extension Math does, in its mode `mode`. */
 final private[html] class FormulaTags(
@@ -19,6 +19,8 @@ final private[html] class FormulaTags(
     formulas: Formulas
 ):
   import FormulaTags.*
+
+  private val steps = StepsOfPage()
 
   /** What stands for `tag` in the page until it is whole. */
   def read(tag: Tag): String =
@@ -43,14 +45,14 @@ final private[html] class FormulaTags(
       val written =
         if style.isEmpty then options.copy(layout = Formula.Layout.AsWritten) else options
       Formula
-        .tex(tex, written)
+        .tex(tex, written, steps)
         .fold(
           failed(tag, _, tex, written.layout)(page.aside),
           source => page.aside(sourceOf(source, options.layout, attributes))
         )
     else
       Formula
-        .mathMl(tex, options)
+        .mathMl(tex, options, steps)
         .fold(
           failed(tag, _, tex, options.layout)(placed),
           html =>

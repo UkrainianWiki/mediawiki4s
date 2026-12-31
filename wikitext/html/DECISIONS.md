@@ -7,7 +7,7 @@ are in `mediawiki4s-wikitext-expand`, and so is [what was decided of them](../ex
 ## What a page comes with (`HtmlRenderer`)
 
 - **What is not supported is shown as the page has it**, as text in `<span class="mw4s-unsupported">`, and a problem tells where: a call that was not expanded, a
-  tag that only an extension reads (`<score>`, `<chem>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
+  tag that only an extension reads (`<score>`, `<graph>`) with its attributes and its end, a file. Nothing in it is read as wikitext.
 - **The place of a problem** is the outermost call that gave the link or the tag. For one that the page itself has it is the stretch between two calls. Links are found
   by their order: when a step has taken a `[[` away, as with one in an attribute, all problems of links have the whole page as their place.
 - **A limit that was passed** has the whole page as its place.
@@ -139,9 +139,10 @@ What one formula becomes is [the module of formulas'](../math/DECISIONS.md) matt
   quotation mark ends the attribute, or, in 1.47, leaves two characters of its mark. **In any other attribute** it is left out: an attribute was looked at before the formula came into it, and the words of one could do harm in a `style`.
 - **In an indicator** a formula is shown, where MediaWiki leaves its mark.
 - **An error is no problem of the page:** the notice that MediaWiki shows is there in the wiki's words. A tag within a formula, which only `{{#tag:math|…}}` can have, is an error too, and the notice leaves it out.
-- **Chemistry** (`<chem>`, `<ce>`, and `\ce` in `<math chem>`) is shown as it is written, with the problem `NoTag(chem)`, or `NoTag(ce)` for `<ce>`. A formula past the limits of the module is too, with `OverLimit(formula-…)`.
+- **Chemistry** (`<chem>`, `<ce>`, and `\ce` in `<math chem>`) is as in MediaWiki. Where its program ends in an error and the wiki shows no page (`<chem>A_ж</chem>`), the tag is shown as it is written, with the problem `NoTag` and its name. A formula past the limits of the module is too, with `OverLimit(formula-…)`.
 - **`qid`**, by which a wiki makes links of the signs, gives the formula without them and the problem `NoFormulaLinks`.
 - **The mode** (`PageRules.formulas`) is that of Wikimedia's wikis, and `siteinfo` does not tell it. An unknown word in `forcemathmode` stands for the wiki's mode.
+- **How long the formulas of a page may take:** five million [steps](../math/DECISIONS.md#what-is-refused) together; those after them stay as they are written, with `OverLimit(formula-steps)`.
 - **How much the formulas of a page may be:** their TeX and their HTML count with the other texts beside a page, twenty times `includeBytes` together, 40 million characters by `Limits.Default`; the German article with the most has 0.9 million of HTML. A formula past that
   stays as it is written, or the call that gave it does, with `OverLimit(includeBytes)`. A template can write one formula in many places, which is counted when the page is whole: past the same number MediaWiki's notice for tags that are too long stands for each, with `OverLimit(formulas)`. In the lines of a contents box they may have a million characters together.
 - **The categories** of pages with errors are not told, like the other ones for the wiki's own work.

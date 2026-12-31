@@ -473,7 +473,7 @@ private[math] object Chemistry:
   private val MostTimes = 10
 
   /** So many characters are gone over in the time of a step. */
-  private val CharactersInStep = 64
+  private val CharactersInStep = 16
   private val FirstOfMore = '\u0080'
   private val Dash = Pattern.compile("\u00e2\u0080[\u0090\u0093\u0094]|\u00e2\u0088\u0092")
   private val EllipsisSign = "\u00e2\u0080\u00a6"

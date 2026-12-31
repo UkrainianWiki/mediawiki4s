@@ -4,7 +4,7 @@
 [Math](https://www.mediawiki.org/wiki/Extension:Math) on the formulas of three Wikipedias. What the module decides is in [its list of decisions](../../wikitext/math/DECISIONS.md), what a page does with a formula in
 [that of the pages](../../wikitext/html/DECISIONS.md#formulas-math).
 
-**In short:** every formula of the articles of the Ukrainian, Crimean Tatar and German Wikipedia that has no chemistry and could be asked is MediaWiki's to the byte: 164,338 different ones in Ukrainian, 335,622 in German.
+**In short:** every formula of the articles of the Ukrainian, Crimean Tatar and German Wikipedia that could be asked is MediaWiki's to the byte: 166,529 different ones in Ukrainian, 338,735 in German. 2,191 and 3,113 of them are chemistry.
 
 ## Conditions
 
@@ -16,17 +16,17 @@
 
 ## Formulas
 
-| | Articles with formulas | Formulas | Different ones | Chemistry | Links to Wikidata | Compared | The same |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| ukwiki | 12,147 | 281,887 | 166,533 | 2,191 | 4 | 164,338 | **100%** |
-| crhwiki | 17 | 84 | 62 | 0 | 0 | 62 | **100%** |
-| dewiki, the draw | | | 5,000 | 53 | 1 | 4,946 | **100%** |
-| dewiki, all | 25,455 | 673,240 | 338,739 | 3,113 | 4 | 335,622 | **100%** |
+| | Articles with formulas | Formulas | Different ones | Links to Wikidata | Compared | The same | Chemistry among them | The same |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ukwiki | 12,147 | 281,887 | 166,533 | 4 | 166,529 | **100%** | 2,191 | **100%** |
+| crhwiki | 17 | 84 | 62 | 0 | 62 | **100%** | 0 | |
+| dewiki, all | 25,455 | 673,240 | 338,739 | 4 | 338,735 | **100%** | 3,113 | **100%** |
 
-- **Chemistry** (`<chem>`, `<ce>`, `\ce` with the attribute `chem`) is not there yet: 1.3% of the different formulas in Ukrainian, 0.9% in German. By use it is 0.9% and 0.6%.
+- **The draw** of 5,000 German ones, looked at before all the others, was the same but for one with a link to Wikidata and 53 with chemistry, which was written later.
+- **Chemistry** (`<chem>`, `<ce>`, `\ce` with the attribute `chem`) is 1.3% of the different formulas in Ukrainian, 0.9% in German; by use 0.9% and 0.6%. None of these formulas has a unit (`\pu`), so units are held by the made-up cases alone.
 - **Links to Wikidata** (`qid`): the judge had no Wikibase, and gave nothing for these eight. They were not compared.
-- **Errors:** ten of the Ukrainian ones are errors for MediaWiki, seven of them chemistry. The other three have the same notice here. Of the German ones none is.
-- None came near a limit of the module: the longest formula has 5,063 characters (100,000 may be), the deepest 24 parts within each other (64), and the largest gives 62,442 characters of MathML (a million).
+- **Errors:** ten of the Ukrainian ones are errors for MediaWiki, seven of them chemistry. All ten have the same notice here. Of the German ones none is.
+- None came near a limit of the module: the longest formula has 5,063 characters (100,000 may be), the deepest 24 parts within each other (64), and the largest gives 62,442 characters of MathML (a million). The longest TeX that chemistry becomes has 953 characters (100,000). All formulas of an article take 30,400 steps at most (five million).
 
 This says less than it seems about formulas that nobody has written yet: articles hold what a wiki has let through. The commands that they lack, and errors, are held by the made-up cases.
 
@@ -36,8 +36,13 @@ This says less than it seems about formulas that nobody has written yet: article
 |---|---:|---:|
 | Our own cases, over the rules of the grammar and what errors tell | 1,345 | all |
 | One for each command | 840 | all |
-| The extension's `reference.json` (from its repository, never copied here) | 516 with an answer | all; 5 more are errors there and here; 8 wait for chemistry |
-| Its `Mhchemv4mml.json`: the TeX that chemistry becomes | 116 | 113; the other 3 have chemistry within them |
+| The extension's `reference.json` (from its repository, never copied here) | 524 | all; 5 of them are errors there and here |
+| Its `Mhchemv4mml.json`: the MathML of the TeX that chemistry becomes | 116 | all |
+| The same file: chemistry and units as that TeX | 107 without marks of LaTeXML in them | all |
+| Our own cases of chemistry and units, broken ones among them | 683 | all |
+| Chemistry and units put together at random of parts and of changed cases, as TeX, against the extension's own classes | 760,000 | all but 4 |
+
+The four have seven fractions in one another, whose TeX is longer than our limit.
 
 ## Whole pages
 

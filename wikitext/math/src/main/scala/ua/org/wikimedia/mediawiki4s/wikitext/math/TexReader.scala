@@ -27,23 +27,27 @@ private[math] final case class TexRules(
   */
 private[math] object TexReader:
 
-  def read(tex: String, rules: TexRules = TexRules()): Either[FormulaError, Group] =
+  def read(
+      tex: String,
+      rules: TexRules = TexRules(),
+      page: StepsOfPage = StepsOfPage()
+  ): Either[FormulaError, Group] =
     if tex.length > rules.limits.length then Left(OverLimit("length"))
     else
-      attempt(tex, rules, takesOld = false)
+      attempt(tex, Budget(rules.limits, page), takesOld = false)
         // `TexVC::check`: the commands of the old texvc are taken only in a second reading.
-        .orElse(attempt(tex, rules, takesOld = true))
+        .orElse(attempt(tex, Budget(rules.limits, page), takesOld = true))
         .getOrElse(Left(Syntax))
         .flatMap(allowed(_, rules))
 
   /** `None` when a command of the old texvc stands in the way. */
   private def attempt(
       tex: String,
-      rules: TexRules,
+      budget: Budget,
       takesOld: Boolean
   ): Option[Either[FormulaError, Group]] =
     boundary[Option[Either[FormulaError, Group]]]:
-      Some(Reading(tex, Budget(rules.limits), takesOld).whole.toRight(Syntax))
+      Some(Reading(tex, budget, takesOld).whole.toRight(Syntax))
 
   /** `TexVC::postProcess`. */
   private def allowed(tree: Group, rules: TexRules): Either[FormulaError, Group] =

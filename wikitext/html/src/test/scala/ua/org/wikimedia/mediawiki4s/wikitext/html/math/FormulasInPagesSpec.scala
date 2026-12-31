@@ -162,6 +162,14 @@ class FormulasInPagesSpec extends AnyFlatSpec with Matchers:
     page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formula-output"))
   }
 
+  it should "be bounded where they are short but long to read" in {
+    // Each fraction stands four times in the TeX of the one around it.
+    val page = render("<math chem>\\pu{a//b//c//d//e//f}</math>\n" * 20_000)
+    val shown = page.html.split("<math", -1).length - 1
+    shown should (be > 20 and be < 20_000)
+    page.problems.map(_.kind).distinct shouldBe Vector(Kind.OverLimit("formula-steps"))
+  }
+
   it should "be bounded when a template repeats one" in {
     val limits = Limits.Default.copy(includeBytes = 20_000)
     val templates = Map("Шаблон:Т" -> "{{{1}}}" * 300)
