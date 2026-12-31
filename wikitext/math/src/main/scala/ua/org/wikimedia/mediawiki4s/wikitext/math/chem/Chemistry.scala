@@ -409,23 +409,29 @@ private[math] object Chemistry:
         if text == "+-" || text == "+/-" then "\\pm " else text
 
       private def numberWithExponent(found: Found): Vector[Part] =
-        val Vector(sign, number, doubt, letter, times, exponent) =
-          Vector.tabulate(NumberParts)(found.part): @unchecked
-        def shown(text: String) = Option.when(text.nonEmpty)(Part(text)).toVector
-        val whole =
-          if number.isEmpty then Vector.empty
-          else
-            val inBrackets =
-              if doubt.exists(",.".contains(_)) then read(doubt, Machine.UnitNumber, depth)
-              else shown(doubt)
-            val sign = if letter == "e" || times == "*" then ChemSign.Dot else ChemSign.Times
-            val multiplied = if letter.isEmpty && times.isEmpty then "" else sign.tex
-            read(number, Machine.UnitNumber, depth) ++ inBrackets ++ shown(multiplied)
-        shown(signOf(sign)) ++ whole ++ shown(if exponent.isEmpty then "" else s"10^{$exponent}")
+        found.parts match
+          case Vector(sign, number, doubt, letter, times, exponent) =>
+            val whole =
+              if number.isEmpty then Vector.empty
+              else
+                val inBrackets =
+                  if doubt.exists(",.".contains(_)) then read(doubt, Machine.UnitNumber, depth)
+                  else shown(doubt)
+                val dot = if letter == "e" || times == "*" then ChemSign.Dot else ChemSign.Times
+                val multiplied = if letter.isEmpty && times.isEmpty then "" else dot.tex
+                read(number, Machine.UnitNumber, depth) ++ inBrackets ++ shown(multiplied)
+            shown(signOf(sign)) ++ whole ++
+              shown(if exponent.isEmpty then "" else s"10^{$exponent}")
+          case _ => unreadable()
+
+      private def shown(tex: String): Vector[Part] =
+        Option.when(tex.nonEmpty)(Part(tex)).toVector
 
       private def power(found: Found): Vector[Part] =
-        one(signOf(found.part(0))) ++ read(found.part(1), Machine.UnitNumber, depth) ++
-          one(s"^{${found.part(2)}}")
+        found.parts match
+          case Vector(sign, number, exponent) =>
+            one(signOf(sign)) ++ read(number, Machine.UnitNumber, depth) ++ one(s"^{$exponent}")
+          case _ => unreadable()
 
       /** Digits in threes, when they are more than four: from the point on both sides of it. */
       private def digits(isWhole: Boolean): Vector[Part] =
@@ -495,7 +501,6 @@ private[math] object Chemistry:
   private val Fraction = Pattern.compile(
     "(?<above>[0-9]++|\\$[a-z]\\$|[a-z])/(?<below>[0-9]++)(?<letter>\\$[a-z]\\$|[a-z])?"
   )
-  private val NumberParts = 6
   private val MostTogether = 4
   private val Together = 3
 

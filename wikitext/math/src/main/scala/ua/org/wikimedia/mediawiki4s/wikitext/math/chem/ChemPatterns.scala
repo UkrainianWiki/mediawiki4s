@@ -283,7 +283,7 @@ private[math] object ChemPatterns:
     "state of aggregation $" -> anyOf(
       followedBy(
         Group.whole("", Edge.State, ")"),
-        Pattern.compile(s"\\z|[\\t-\\r ,;)\\]}]")
+        Pattern.compile("\\z|[\\t-\\r ,;)\\]}]")
       ),
       Regex(s"\\((?:\\\\ca$Blank?)?\\$$[amothc]\\$$\\)")
     ),

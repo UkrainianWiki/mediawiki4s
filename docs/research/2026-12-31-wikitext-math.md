@@ -40,9 +40,9 @@ This says less than it seems about formulas that nobody has written yet: article
 | Its `Mhchemv4mml.json`: the MathML of the TeX that chemistry becomes | 116 | all |
 | The same file: chemistry and units as that TeX | 107 without marks of LaTeXML in them | all |
 | Our own cases of chemistry and units, broken ones among them | 683 | all |
-| Chemistry and units put together at random of parts and of changed cases, as TeX, against the extension's own classes | 760,000 | all but 4 |
+| Chemistry and units put together at random of parts and of changed cases and real formulas, as TeX, against the extension's own classes | 1,160,000 | all but 5 |
 
-The four have seven fractions in one another, whose TeX is longer than our limit.
+The five have seven or eight fractions in one another, whose TeX is longer than our limit.
 
 ## Whole pages
 
