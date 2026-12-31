@@ -7,10 +7,12 @@ import sys
 import traceback
 from xml.sax.saxutils import escape
 
-from wikiextractor.extract import Extractor, define_template
+from wikiextractor.extract import Extractor, define_template, ignoredTags, ignoreTag
 from wikiextractor.WikiExtractor import __version__
 
 VERSION = f"{__version__}-eeaae04"
+# Bold and italics, which it writes as tags from their marks and then takes away with all such tags.
+WRITTEN = ("b", "i")
 
 
 def as_in_dump(text):
@@ -49,9 +51,11 @@ class Wiki:
 
     def html(self, asked):
         """What its options `--html`, `--namespaces` and `--no-html-safe` lead to: without the last
-        some tags of the HTML come out as text."""
-        one = self.extractor(asked, HtmlFormatting=True, keepLinks=True,
-                             acceptedNamespaces=self.names)
+        some tags of the HTML come out as text. Its class takes more settings than its program:
+        it leaves the bold and italics that it writes, and gives no heading as text too."""
+        one = self.extractor(asked, HtmlFormatting=True, keepLinks=True, keepSections=False,
+                             acceptedNamespaces=self.names, ignored_tag_patterns=[
+                                 ignoreTag(tag) for tag in ignoredTags if tag not in WRITTEN])
         return "\n".join(one.clean_text(as_in_dump(asked["text"]), html_safe=False))
 
 

@@ -18,20 +18,21 @@
     "It does not put in the text of a template from its page. For many templates of the English Wikipedia and some of others, and for functions such as `#if`, `#expr` and `#time`, it has code of its own that writes what a reader would see; a program can add its own by `wtf.extend`, and none was given. What it does not know leaves nothing in the text, though its values can be read.",
     "A call whose name is that of an infobox, such as `Картка`, comes out as a table of its values.",
     "It was run from its source: the built files that lie beside it at this commit are older, and their HTML fails at a table.",
-    "Its lists do not tell the kind of an item nor how deep it stands, so all items count as those of a plain list of one level; and it does not tell where in a text a link or a call stands."
+    "Its lists do not tell the kind of an item nor how deep it stands, so all items count as those of a plain list of one level; and it does not tell where in a text a link or a call stands.",
+    "Its authors' plugin [wtf-plugin-wikitext](https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/plugins/_misc/wikitext/README.md?plain=1#L48-L64) sets a value of a call and writes a page anew (`makeWikitext`), \"a lossy, and error-prone process\" in its own words. It is made for an older form of the parser: tried with this one, it fails with an error at any page that has a paragraph, writes `[object Object]` in the place of each value, and the value that its example sets (`tmpl.data`) is not there any more. So nothing of it is counted."
   ],
   "says": [
     {
       "row": "change, add, remove a value of a template call",
       "answer": "no",
       "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/API/01-document/Document.ts#L152-L154",
-      "note": "its `wikitext()` gives the text that it was given, and nothing sets a value of a call"
+      "note": "its `wikitext()` gives the text that it was given, and nothing sets a value of a call; its authors' plugin for that does not run with this version"
     },
     {
       "row": "the rest stays as it was when a call is changed",
       "answer": "no",
       "url": "https://github.com/spencermountain/wtf_wikipedia/blob/9fc66628dbe546890310571750fe77c7815b3d79/src/API/01-document/Document.ts#L152-L154",
-      "note": "its `wikitext()` gives the text that it was given, and nothing sets a value of a call"
+      "note": "its `wikitext()` gives the text that it was given, and nothing sets a value of a call; its authors' plugin for that does not run with this version"
     },
     {
       "row": "plain text",

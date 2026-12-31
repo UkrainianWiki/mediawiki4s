@@ -13,7 +13,7 @@
   ],
   "notes": [
     "It is written for the text of a dump, where `<` is `&lt;`: the pages with templates and the page to write as HTML were given so. A text to expand was given as it is, which gave one right answer more.",
-    "Asked for HTML it was given what its options `--html`, `--namespaces` with all of them, and `--no-html-safe` set. Of that HTML it takes bold and italics away again, leaves tables and pictures out, and writes a heading twice, as `<h2>` and as text.",
+    "Asked for HTML it was given what its options `--html`, `--namespaces` with all of them, and `--no-html-safe` set, and two settings that its class `Extractor` takes and its program does not offer: which tags it takes away (`ignored_tag_patterns`, without `b` and `i`) and `keepSections`. As its program runs it, it takes the bold and italics that it wrote away again, and writes a heading twice, as `<h2>` and as text. Tables and pictures it leaves out.",
     "It knows functions and variables by their English names. One that it does not have leaves nothing in the text, as does a template that the wiki does not have.",
     "In the place of Lua modules it has a few functions in Python, for the modules Convert and Lang of the English Wikipedia; it runs no other.",
     "It takes every page for an article: `NAMESPACE` is empty and the names of the page's parts are the whole title."

@@ -25,6 +25,12 @@ end
 
 def key(title) = title.tr('_', ' ').strip.then { |one| one[0, 1].upcase + one[1..].to_s }
 
+# The name of a page without its namespace, as `PAGENAME` has it.
+def name_of(title)
+  space, colon, name = title.partition(':')
+  colon.empty? || QUERY['namespaces'].values.none? { |one| one['name'] == space } ? title : name
+end
+
 start = lambda do |line|
   QUERY = line['site']['query']
   LANGUAGE = QUERY['general']['lang'].to_sym
@@ -46,6 +52,7 @@ start = lambda do |line|
 end
 
 serve(start, 'adapter') do |asked|
-  wiki = Wiki.new(data: asked['text'], locale: LANGUAGE, pages: asked['pages'], noedit: true)
+  wiki = Wiki.new(data: asked['text'], locale: LANGUAGE, pages: asked['pages'], noedit: true,
+                  params: { 'PAGENAME' => name_of(asked['title']) })
   { html: wiki.to_html }
 end

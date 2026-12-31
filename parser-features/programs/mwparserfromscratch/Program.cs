@@ -15,13 +15,23 @@ Template CallOf(Wikitext page, JsonNode asked)
         ?? throw new NotFoundException();
 }
 
+// The blanks around a value are in the value, so the new one gets them too.
+static string WithBlanks(string value, Wikitext? old)
+{
+    var was = $"{old}";
+    return was.Trim() == ""
+        ? value
+        : was[..^was.TrimStart().Length] + value + was[was.TrimEnd().Length..];
+}
+
 string Changed(JsonNode asked)
 {
     var page = parser.Parse((string)asked["text"]!);
     var call = CallOf(page, asked);
     foreach (var (name, value) in asked["set"]?.AsObject() ?? [])
     {
-        call.Arguments.SetValue(name, parser.Parse((string)value!));
+        call.Arguments.SetValue(
+            name, parser.Parse(WithBlanks((string)value!, call.Arguments[name]?.Value)));
     }
     foreach (var name in asked["remove"]?.AsArray() ?? [])
     {
