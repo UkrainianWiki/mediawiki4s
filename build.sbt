@@ -541,6 +541,11 @@ lazy val codegen = project
 // sbt "snapshotParamInfo core" records snapshots/core from its source (see snapshots/core/set.json).
 addCommandAlias("snapshotParamInfo", "codegen/run snapshot")
 
+// sbt "snapshotGroups core" records snapshots/core/groups.json: which parameters of each module
+// exclude each other, probed in the running container as its admin (MEDIAWIKI4S_CONTAINER=1 and
+// the variables of scripts/mediawiki-container.sh env); it writes to that wiki, never another.
+addCommandAlias("snapshotGroups", "codegen/run snapshot-groups")
+
 // sbt snapshotTables records snapshots/tables: the schema files that its sources.tsv lists and the
 // CREATE TABLE of every table in the wikis' dumps.
 addCommandAlias("snapshotTables", "codegen/run snapshot-tables")
