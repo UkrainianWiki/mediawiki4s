@@ -338,8 +338,7 @@ object TopicList:
           Option.when(isInside(article))(text("inside", insideLines(inside(article)))) ++
             Option.when(isOutside(article))(text("outside", outsideLines(outside(article))))
         val rated = ratings.fold(Vector.empty)(_.of(graph.articleId(node)))
-        val own = project.flatMap(Rating.of(rated, _))
-        val quality = own.flatMap(_.quality).orElse(Rating.bestQuality(rated))
+        val grades = Grades.of(rated, project)
         Row(
           graph.articleId(node),
           graph.articleTitle(node),
@@ -347,8 +346,8 @@ object TopicList:
           part,
           found.fold("")(_.categories),
           (found.fold(Vector.empty)(_.entries) ++ lines).mkString(EntrySeparator),
-          quality.map(_.word),
-          own.flatMap(_.importance).map(_.word),
+          grades.quality,
+          grades.importance,
           rated.map(ratingText).mkString(EntrySeparator)
         )
 

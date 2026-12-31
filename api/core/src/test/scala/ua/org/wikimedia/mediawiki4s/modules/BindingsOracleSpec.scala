@@ -194,6 +194,13 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       .head
       .continued(c("cicontinue"))
     check(categoryInfoCall, "query", "categoryinfo") shouldBe empty
+    val pagePropsCall = wiki.query
+      .titles(Seq(PageTitle("A")))
+      .prop(PageProps(PagePropsParams().prop("wikibase_item", "displaytitle")))
+      .requests(50)
+      .head
+      .continued(c("ppcontinue"))
+    check(pagePropsCall, "query", "pageprops") shouldBe empty
 
     val linkModules = Seq(
       Links(

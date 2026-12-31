@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 
-import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
@@ -190,7 +190,20 @@ class MainSpec extends AnyFlatSpec with Matchers:
     def mounted(userAgent: UserAgent, source: DumpSource): Network =
       val refused = BackendStub.synchronous.whenAnyRequest.thenRespondF(_ => fail("it was asked"))
       over(userAgent, Runs.of(Http(refused, userAgent, _ => ()), source))
+
+    /** What the project of another wiki has, by its name. */
+    val theirs: Map[String, Vector[TheirArticle]] = Map(
+      "Physics" -> Vector(
+        TheirArticle(PageTitle("Atom"), None, Some("B"), Some("Top")),
+        TheirArticle(PageTitle("Quantum chess"), Some(ItemId(7)), Some("FA"), Some("Low")),
+        TheirArticle(PageTitle("Prism"), Some(ItemId(99)), None, None)
+      )
+    )
     private def over(userAgent: UserAgent, of: Runs): Network = new Network:
+      val projects = new ProjectSource:
+        val line = "the wiki's API"
+        def articles(name: ProjectName) =
+          theirs.getOrElse(name.project, throw HttpError(503, None, "a detail"))
       val runs = of
       val statements =
         StatementSource(Http(service, userAgent, _ => ()), uri"https://example.org/sparql", _ => ())
@@ -220,6 +233,36 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "the statements of today lack P106, the wiki's pages: fetching all of them again"
       )
       online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
+  }
+
+  private def besides(project: String): Map[String, String] =
+    val physics = book("topics/physics.tsv")
+    Map("topics/physics.tsv" -> s"${physics}project\tyy.wikipedia\t$project\n")
+
+  it should "keep the projects of other wikis that the topics name" in fresh { fx =>
+    fx.write(besides("Physics"))
+    val online = Online("20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    val file = fx.kept.projectFile(ProjectName("yy.wikipedia", "Physics"), Today)
+    fx.told should contain(
+      "project Physics of yy.wikipedia, read from the wiki's API: 3 articles, " +
+        s"1 of them without an item, kept in ${file.toString}"
+    )
+    fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
+  it should "go on without a project that cannot be read, and tell why" in fresh { fx =>
+    fx.write(besides("Chess"))
+    fx.run(Online("20261201").network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    fx.told should contain("project Chess of yy.wikipedia is not read: HttpError(503)")
+    fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
+  it should "ask for no project with a folder" in fresh { fx =>
+    fx.write(besides("Physics"))
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+    fx.told.last shouldBe "projects of other wikis left as they are too"
   }
 
   it should "ask for nothing with a folder, and leave the statements as they are" in fresh { fx =>
@@ -405,6 +448,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     }
     val network: UserAgent => Network = userAgent =>
       new Network:
+        def projects = fail("a project was asked")
         val runs = Runs.site(site.dumps)
         val statements = StatementSource(
           Http(refused, userAgent, _ => ()),
@@ -655,6 +699,92 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "page_id\ttitle\titem\tpart\tway\tentries\tquality\timportance\tratings\n" +
       "103\tLens\t\tundecided\tPhysics > Optics\tundecided\t\t\t\n"
     fx.told.last should not include "--undecided"
+  }
+
+  private val Theirs = ProjectName("yy.wikipedia", "Physics")
+
+  private def keepTheirs(fx: Fixture, day: LocalDate, articles: TheirArticle*): Unit =
+    val project = TheirProject(Theirs, day, "the wiki's API", articles.toVector)
+    TheirProject.save(project, fx.kept.projectFile(Theirs, day))
+
+  private def their(title: String, item: Long, importance: Option[String]): TheirArticle =
+    TheirArticle(PageTitle(title), Some(ItemId(item)), Some("B"), importance)
+
+  private def listBeside(fx: Fixture): ExitStatus =
+    val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--beside", fx.path("b"))
+    fx.offline("list", args*)
+
+  it should "write the project of another wiki beside the topic, and count it" in fixture { fx =>
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("plain")) shouldBe ExitStatus.Ok
+    fx.write(besides("Physics"))
+    keepTheirs(fx, Today.minusDays(1), their("Old", 6, None))
+    keepTheirs(
+      fx,
+      Today,
+      their("Chess", 6, Some("Low")),
+      their("Quantum chess", 7, Some("Top")),
+      their("Prism", 99, None),
+      TheirArticle(PageTitle("Atom"), None, None, None)
+    )
+    listBeside(fx) shouldBe ExitStatus.Ok
+    Files.readString(fx.folder.resolve("b")) shouldBe
+      "part\tpage_id\ttitle\titem\ttheir_title\ttheir_quality\ttheir_importance\tquality\timportance\n" +
+      "certain\t107\tQuantum chess\tQ7\tQuantum chess\tB\tTop\t\t\n" +
+      "elsewhere\t106\tChess\tQ6\tChess\tB\tLow\t\t\n" +
+      "missing\t\t\tQ99\tPrism\tB\t\t\t\n"
+    val lines =
+      "beside      Physics of yy.wikipedia, 20261224: 4 articles, 1 of them without an item\n" +
+        "  1 certain, 0 undecided, 0 contradictory, 1 elsewhere, 1 missing\n"
+    Files.readString(fx.folder.resolve("f.about.txt")) should include(lines)
+    fx.told.mkString("", "\n", "\n") should include(lines)
+    fx.told.mkString should not include "gives no importance"
+    Files.readString(fx.folder.resolve("f")) shouldBe Files.readString(fx.folder.resolve("plain"))
+    names(fx.folder) shouldBe
+      Vector("b", "cache", "f", "f.about.txt", "plain", "plain.about.txt", "rules")
+  }
+
+  it should "leave the project of another wiki alone without --beside" in fixture { fx =>
+    fx.write(besides("Physics"))
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("f")) shouldBe ExitStatus.Ok
+    fx.told.mkString should not include "beside "
+    names(fx.folder) shouldBe Vector("cache", "f", "f.about.txt", "rules")
+  }
+
+  it should "tell of a project that gives no importance, and of one of another time" in fixture {
+    fx =>
+      fx.write(besides("Physics"))
+      keepTheirs(fx, LocalDate.of(2026, 10, 1), their("Chess", 6, Some("Unknown")))
+      listBeside(fx) shouldBe ExitStatus.Ok
+      fx.told should contain("  their project gives no importance")
+      fx.told should contain(
+        "warning: the project Physics of yy.wikipedia is 61 days from the run (20261001, " +
+          "20261201): an article made or rated between them stands wrongly"
+      )
+  }
+
+  it should "refuse --beside without a project to compare, before any file is written" in fixture {
+    fx =>
+      listBeside(fx) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        "no project of another wiki to compare Physics with: its file in topics/ names it by a " +
+          "line of three cells, such as project, en.wikipedia, Chess, with tabs between them"
+      )
+      fx.write(besides("Physics"))
+      listBeside(fx) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        s"no project Physics of yy.wikipedia is kept; run: topics prepare --wiki $Wiki"
+      )
+      val ofRun =
+        Vector("--run", "20261201", "--topic", "Physics", "--out", fx.path("f"), "--beside")
+      fx.offline("list", (ofRun :+ fx.path("b"))*) shouldBe ExitStatus.Usage
+      fx.told.last should endWith(s"run: topics prepare --wiki $Wiki --run 20261201")
+      val file = fx.kept.projectFile(Theirs, Today)
+      Files.writeString(file, "damaged")
+      listBeside(fx) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        s"cannot read the project in ${file.toString}; run: topics prepare --wiki $Wiki"
+      )
+      names(fx.folder) shouldBe Vector("cache", "rules")
   }
 
   it should "refuse a topic that is not there, naming those that are near" in fixture { fx =>

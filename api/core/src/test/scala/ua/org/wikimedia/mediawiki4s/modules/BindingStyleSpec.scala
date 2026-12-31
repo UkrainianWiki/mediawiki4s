@@ -56,6 +56,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Links" -> "fixed",
     "LogEvents" -> "selected",
     "Move" -> "fixed",
+    "PageProps" -> "fixed",
     "ParamInfo" -> "fixed",
     "Parse" -> "selected",
     "Protect" -> "fixed",
