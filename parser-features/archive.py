@@ -1,6 +1,6 @@
 """The parsers that were looked at and not run, by archive.tsv: the candidates, which wait for a
-run, and the archive, each with a reason that anybody can check. make.py writes docs/parser-archive.md
-and a line of the first tables from it."""
+run, and the archive, each with a reason that anybody can check. make.py writes
+docs/parser-archive.md and a line of the first tables from it."""
 
 import collections
 import re
