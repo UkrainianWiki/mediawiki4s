@@ -72,13 +72,13 @@
     "changeauthenticationdata": {
       "unreached": [
         {
-          "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-changeauthenticationdata",
           "step": "optional"
         },
         {
-          "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-changeauthenticationdata",
           "step": "required"
         }
       ]
@@ -114,15 +114,24 @@
     "checktoken": {},
     "clearhasmsg": {},
     "clientlogin": {
+      "groups": [
+        {
+          "check": "least",
+          "members": [
+            "continue",
+            "returnurl"
+          ]
+        }
+      ],
       "unreached": [
         {
           "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "key": "apierror-missingparam-at-least-one-of",
           "step": "optional"
         },
         {
-          "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "code": "badurl_loginreturnurl",
+          "key": "apierror-badurl",
           "step": "required"
         }
       ]
@@ -179,15 +188,24 @@
       ]
     },
     "createaccount": {
+      "groups": [
+        {
+          "check": "least",
+          "members": [
+            "continue",
+            "returnurl"
+          ]
+        }
+      ],
       "unreached": [
         {
           "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "key": "apierror-missingparam-at-least-one-of",
           "step": "optional"
         },
         {
-          "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "code": "badurl_createreturnurl",
+          "key": "apierror-badurl",
           "step": "required"
         }
       ]
@@ -375,13 +393,13 @@
     "linkaccount": {
       "unreached": [
         {
-          "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-linkaccounts",
           "step": "optional"
         },
         {
-          "code": "missingparam",
-          "key": "paramvalidator-missingparam",
+          "code": "notloggedin",
+          "key": "apierror-mustbeloggedin-linkaccounts",
           "step": "required"
         }
       ]

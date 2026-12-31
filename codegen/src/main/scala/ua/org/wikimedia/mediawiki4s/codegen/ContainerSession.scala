@@ -61,9 +61,15 @@ final class ContainerSession(endpoint: Uri, agent: String, backend: SyncBackend)
           Seq("action" -> "query", group -> module.name) ++
             Option.when(group == "prop")("titles" -> ContainerSession.Page)
         case None => Seq("action" -> module.path)
+    // a `token` with a token type is the session's; a required one without (checktoken's)
+    // takes the csrf token; an optional one without (watchlist's) is not the session's
     val token = module.parameters
       .find(_.name == "token")
-      .map(p => "token" -> this.token(p.tokenType.getOrElse("csrf")))
+      .flatMap(p =>
+        p.tokenType
+          .orElse(Option.when(p.required)(ContainerSession.Csrf))
+          .map(kind => (module.prefix + p.name) -> this.token(kind))
+      )
     answer(action ++ params.toSeq.sorted ++ token) match
       case Right(Some(json)) => ContainerSession.firstError(json)
       // a feed answers in its own format; another module's answer that is not JSON is unread
@@ -135,6 +141,7 @@ object ContainerSession:
   private val Format = Seq("format" -> "json", "formatversion" -> "2", "errorformat" -> "raw")
   private val ReturnUrl = "http://localhost/"
   private val FeedFormat = "feedformat"
+  private val Csrf = "csrf"
   private val QueryPrefix = "query+"
   private val Page = "Main Page"
   private val Var = "</?var>".r

@@ -92,18 +92,20 @@ object GroupProbe:
   private final case class Conflict(trigger: String, members: Set[String])
 
   def probe(module: SnapshotModule, wiki: ProbeWiki): ModuleGroups =
-    val params = (module.parameters ++ module.templated)
+    val every = (module.parameters ++ module.templated)
       .map(p => p.copy(name = Template.replaceAllIn(p.name, Slot)))
-      .filterNot(p => Never(p.name))
+    val params = every.filterNot(p => Never(p.name))
     val byName = params.map(p => p.name -> p).toMap
+    // an error's names are read against every parameter: one never sent is still a member
+    val known = every.map(_.name).toSet
     def sampled(name: String): Option[String] = byName.get(name).flatMap(sample)
     def send(values: Map[String, String]): Option[ProbeError] =
       wiki.send(module, values.map((name, value) => (module.prefix + name) -> value))
     def resolve(name: String): Option[String] =
       Option
         .when(name.startsWith(module.prefix))(name.stripPrefix(module.prefix))
-        .filter(byName.contains)
-        .orElse(Option.when(byName.contains(name))(name))
+        .filter(known)
+        .orElse(Option.when(known(name))(name))
     def at(error: ProbeError, index: Int): Vector[String] =
       error.params.lift(index).toVector.flatten.flatMap(resolve).distinct
     def all(error: ProbeError): Vector[String] = error.params.flatten.flatMap(resolve).distinct

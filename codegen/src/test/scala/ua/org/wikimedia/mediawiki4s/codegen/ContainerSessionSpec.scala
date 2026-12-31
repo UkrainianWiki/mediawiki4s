@@ -15,7 +15,7 @@ import sttp.client4.testing.{ResponseStub, StubBody, SyncBackendStub}
 import sttp.client4.{GenericRequest, Response, StringBody, SyncBackend, UriContext}
 import sttp.model.{Header, StatusCode}
 
-import TestModules.{listModule, param}
+import TestModules.{action, listModule, param}
 
 /** The container session and `snapshot-groups` against a stub wiki: the login, the cookies, the
   * token, the raw errors read as names, and the command's refusals before any request.
@@ -176,12 +176,33 @@ class ContainerSessionSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
       listModule("example", param(0, "a"), param(1, "token").copy(tokenType = Some("csrf")))
     session(wiki).send(module, Map("xxa" -> "1"))
     val sent = wiki.requests.last
-    (sent("action"), sent("list"), sent("xxa"), sent("token")) shouldBe (
+    (sent("action"), sent("list"), sent("xxa"), sent("xxtoken")) shouldBe (
       "query",
       "example",
       "1",
       Token
     )
+  }
+
+  it should "send no session token for a token that is no session's, as watchlist's" in {
+    val wiki = FakeWiki()
+    session(wiki).send(listModule("example", param(0, "token")), Map.empty)
+    wiki.requests.last.contains("xxtoken") shouldBe false
+  }
+
+  it should "send a csrf token for a required token without a type, as checktoken's" in {
+    val wiki = FakeWiki()
+    session(wiki).send(action("checktoken", param(0, "token").copy(required = true)), Map.empty)
+    wiki.requests.last.get("token") shouldBe Some(Token)
+  }
+
+  it should "send a token under the module's prefix, as clientlogin's logintoken" in {
+    val wiki = FakeWiki()
+    val module = action("clientlogin", param(0, "token").copy(tokenType = Some("login")))
+      .copy(prefix = "login")
+    session(wiki).send(module, Map.empty)
+    val sent = wiki.requests.last
+    (sent.get("logintoken"), sent.contains("token")) shouldBe (Some(Token), false)
   }
 
   private val Admin = Map(

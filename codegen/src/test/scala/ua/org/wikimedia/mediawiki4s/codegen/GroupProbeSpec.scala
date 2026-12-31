@@ -105,6 +105,11 @@ class GroupProbeSpec extends AnyFlatSpec with Matchers:
       Vector(RecordedGroup(GroupCheck.Least, Vector("appendtext", "text"), None))
   }
 
+  it should "keep a member it never sends in a group, as clientlogin's continue" in {
+    groups(module("returnurl", "continue"), FakeWiki(least("returnurl", "continue"))) shouldBe
+      Vector(RecordedGroup(GroupCheck.Least, Vector("continue", "returnurl"), None))
+  }
+
   it should "record an error that names no parameter as unreached" in {
     val wiki = FakeWiki(
       max("a", "b"),
