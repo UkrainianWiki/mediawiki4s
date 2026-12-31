@@ -17,7 +17,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.client4.testing.{BackendStub, ResponseStub}
 
-import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.Rulebook
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
@@ -29,9 +29,10 @@ import ua.org.wikimedia.mediawiki4s.dumps.categories.{
   MadeRatings
 }
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpSite, DumpSource, Http}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.record.{Importance, Quality, Rating}
-import ua.org.wikimedia.mediawiki4s.title.{CategoryName, PageTitle}
+import ua.org.wikimedia.mediawiki4s.replicas.{Access, AssessedPage, Page, ReplicaError}
+import ua.org.wikimedia.mediawiki4s.title.{CategoryName, Namespace, PageTitle, Title, TitleText}
 
 class MainSpec extends AnyFlatSpec with Matchers:
 
@@ -135,16 +136,24 @@ class MainSpec extends AnyFlatSpec with Matchers:
       runOver((userAgent, _) => network(userAgent), args*)
 
     def runOver(network: (UserAgent, DumpSource) => Network, args: String*): ExitStatus =
+      runReading(Map.empty)((userAgent, source, _) => network(userAgent, source), args*)
+
+    /** Runs with `more` in the environment, on no machine of Toolforge. */
+    def runReading(more: Map[String, String])(
+        network: (UserAgent, DumpSource, Option[Access]) => Network,
+        args: String*
+    ): ExitStatus =
       stdout.clear()
       told.clear()
       Main.run(
         args.toVector,
         Main.Wiring(
-          env ++ Map("XDG_CACHE_HOME" -> folder.resolve("cache").toString),
+          env ++ more ++ Map("XDG_CACHE_HOME" -> folder.resolve("cache").toString),
           "topics",
           rules,
           () => Today,
           source,
+          Access.found(_, folder, folder.resolve("nothing")),
           network,
           text => if closed then throw OutputLost() else stdout ++= text,
           line => told += line
@@ -190,11 +199,36 @@ class MainSpec extends AnyFlatSpec with Matchers:
     def mounted(userAgent: UserAgent, source: DumpSource): Network =
       val refused = BackendStub.synchronous.whenAnyRequest.thenRespondF(_ => fail("it was asked"))
       over(userAgent, Runs.of(Http(refused, userAgent, _ => ()), source))
-    private def over(userAgent: UserAgent, of: Runs): Network = new Network:
-      val runs = of
-      val statements =
-        StatementSource(Http(service, userAgent, _ => ()), uri"https://example.org/sparql", _ => ())
-      def close() = closed += ()
+
+    /** What the project of another wiki has, by its name. */
+    val theirs: Map[String, Vector[TheirArticle]] = Map(
+      "Physics" -> Vector(
+        TheirArticle(PageTitle("Atom"), None, Some("B"), Some("Top")),
+        TheirArticle(PageTitle("Quantum chess"), Some(ItemId(7)), Some("FA"), Some("Low")),
+        TheirArticle(PageTitle("Prism"), Some(ItemId(99)), None, None)
+      )
+    )
+
+    /** The replicas have `answer` of a project, when they can be reached. */
+    def reading(answer: ProjectName => Vector[AssessedPage])(
+        userAgent: UserAgent,
+        access: Option[Access]
+    ): Network =
+      over(userAgent, Runs.site(site.dumps), access.map(_ => ReplicaProjects(answer)).toVector)
+
+    private def over(userAgent: UserAgent, of: Runs, first: Vector[ProjectSource] = Vector.empty) =
+      new Network:
+        val projects = first :+ new ProjectSource:
+          val line = "the wiki's API"
+          def articles(name: ProjectName) =
+            theirs.getOrElse(name.project, throw HttpError(503, None, "a detail"))
+        val runs = of
+        val statements = StatementSource(
+          Http(service, userAgent, _ => ()),
+          uri"https://example.org/sparql",
+          _ => ()
+        )
+        def close() = closed += ()
 
   "prepare" should "make the graph and the statements, telling a set's second attempt" in fresh {
     fx =>
@@ -220,6 +254,118 @@ class MainSpec extends AnyFlatSpec with Matchers:
         "the statements of today lack P106, the wiki's pages: fetching all of them again"
       )
       online.asked.count(_.contains("wdt:P106 ")) shouldBe 2
+  }
+
+  private def besides(project: String): Map[String, String] =
+    val physics = book("topics/physics.tsv")
+    Map("topics/physics.tsv" -> s"${physics}project\tyy.wikipedia\t$project\n")
+
+  it should "keep the projects of other wikis that the topics name" in fresh { fx =>
+    fx.write(besides("Physics"))
+    val online = Online("20261201")
+    fx.run(online.network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    val file = fx.kept.projectFile(ProjectName("yy.wikipedia", "Physics"), Today)
+    fx.told should contain(
+      "project Physics of yy.wikipedia, read from the wiki's API: 3 articles, " +
+        s"1 of them without an item, kept in ${file.toString}"
+    )
+    fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
+  it should "go on without a project that cannot be read, and tell why" in fresh { fx =>
+    fx.write(besides("Chess"))
+    fx.run(Online("20261201").network, "prepare", "--wiki", Wiki) shouldBe ExitStatus.Ok
+    fx.told should contain("project Chess of yy.wikipedia is not read: HttpError(503)")
+    fx.kept.statements(Wiki) shouldBe Vector(Today)
+  }
+
+  private val Tunnel = Map(
+    "MEDIAWIKI4S_REPLICA_TUNNEL" -> "yywiki=3307",
+    "TOOL_REPLICA_USER" -> "s-example",
+    "TOOL_REPLICA_PASSWORD" -> "p-example"
+  )
+  private val InReplicas = Vector(
+    AssessedPage(
+      Page(
+        PageId(101),
+        Title(Namespace.Main, TitleText("Atom")),
+        redirect = false,
+        120,
+        RevisionId(7001)
+      ),
+      Some("B"),
+      Some("Top"),
+      Some("Q101")
+    )
+  )
+
+  /** What is told of the project Physics, when the replicas have `answer` of it. */
+  private def toldOfPhysics(fx: Fixture, env: Map[String, String], options: String*)(
+      answer: => Vector[AssessedPage]
+  ): Vector[String] =
+    fx.write(besides("Physics"))
+    val online = Online("20261201")
+    fx.runReading(env)(
+      (userAgent, _, access) => online.reading(_ => answer)(userAgent, access),
+      Vector("prepare", "--wiki", Wiki) ++ options*
+    ) shouldBe ExitStatus.Ok
+    for word <- Vector("s-example", "p-example") do
+      withClue("the account is told")(fx.told.exists(_.contains(word)) shouldBe false)
+    fx.told.toVector.filter(_.startsWith("project Physics"))
+
+  it should "read the projects of other wikis from the replicas through a tunnel" in fresh { fx =>
+    val told = toldOfPhysics(fx, Tunnel)(InReplicas)
+    told.last should startWith(
+      "project Physics of yy.wikipedia, read from the replicas: 1 article,"
+    )
+  }
+
+  it should "ask the API without a tunnel, and with --no-replicas" in fresh { fx =>
+    toldOfPhysics(fx, Map.empty)(fail("the replicas were asked")).last should
+      startWith("project Physics of yy.wikipedia, read from the wiki's API: 3 articles")
+    Files.delete(fx.kept.projectFile(ProjectName("yy.wikipedia", "Physics"), Today))
+    val unread = Map("MEDIAWIKI4S_REPLICA_TUNNEL" -> "example")
+    toldOfPhysics(fx, unread, "--no-replicas")(fail("the replicas were asked")).last should
+      startWith("project Physics of yy.wikipedia, read from the wiki's API: 3 articles")
+  }
+
+  it should "tell why the replicas do not answer, and ask the API" in fresh { fx =>
+    val told = toldOfPhysics(fx, Tunnel) {
+      throw ReplicaError.NoPort("enwiki", "-L 3310:example.org:3306")
+    }
+    told.init shouldBe Vector(
+      "project Physics of yy.wikipedia: reading it from the replicas",
+      "project Physics of yy.wikipedia is not read from the replicas: no port for enwiki in the " +
+        "tunnel: open one with ssh -L 3310:example.org:3306",
+      "project Physics of yy.wikipedia: reading it from the wiki's API"
+    )
+    told.last should startWith("project Physics of yy.wikipedia, read from the wiki's API: 3 ")
+  }
+
+  it should "refuse a tunnel that does not read or has no account" in fresh { fx =>
+    val unread = Tunnel + ("MEDIAWIKI4S_REPLICA_TUNNEL" -> "p-example")
+    for (env, start) <- Vector(
+        unread -> "MEDIAWIKI4S_REPLICA_TUNNEL does not read",
+        Tunnel.filter((name, _) => name.startsWith("MEDIAWIKI4S")) -> "no account found"
+      )
+    do
+      fx.runReading(env)(
+        (_, _, _) => fail("the network was used"),
+        "prepare",
+        "--wiki",
+        Wiki
+      ) shouldBe
+        ExitStatus.Usage
+      fx.told.head should startWith(start)
+      fx.told.head should endWith("run with --no-replicas to ask the wikis' API instead")
+      fx.told.head should not include "p-example"
+  }
+
+  it should "ask for no project with a folder" in fresh { fx =>
+    fx.write(besides("Physics"))
+    MadeRun.write(fx.folder, "20261201", MadeRun.whole)
+    fx.offline("prepare", "--folder", fx.folder.toString) shouldBe ExitStatus.Ok
+    fx.told.last shouldBe "projects of other wikis left as they are too"
   }
 
   it should "ask for nothing with a folder, and leave the statements as they are" in fresh { fx =>
@@ -405,6 +551,7 @@ class MainSpec extends AnyFlatSpec with Matchers:
     }
     val network: UserAgent => Network = userAgent =>
       new Network:
+        def projects = fail("a project was asked")
         val runs = Runs.site(site.dumps)
         val statements = StatementSource(
           Http(refused, userAgent, _ => ()),
@@ -655,6 +802,92 @@ class MainSpec extends AnyFlatSpec with Matchers:
       "page_id\ttitle\titem\tpart\tway\tentries\tquality\timportance\tratings\n" +
       "103\tLens\t\tundecided\tPhysics > Optics\tundecided\t\t\t\n"
     fx.told.last should not include "--undecided"
+  }
+
+  private val Theirs = ProjectName("yy.wikipedia", "Physics")
+
+  private def keepTheirs(fx: Fixture, day: LocalDate, articles: TheirArticle*): Unit =
+    val project = TheirProject(Theirs, day, "the wiki's API", articles.toVector)
+    TheirProject.save(project, fx.kept.projectFile(Theirs, day))
+
+  private def their(title: String, item: Long, importance: Option[String]): TheirArticle =
+    TheirArticle(PageTitle(title), Some(ItemId(item)), Some("B"), importance)
+
+  private def listBeside(fx: Fixture): ExitStatus =
+    val args = Vector("--topic", "Physics", "--out", fx.path("f"), "--beside", fx.path("b"))
+    fx.offline("list", args*)
+
+  it should "write the project of another wiki beside the topic, and count it" in fixture { fx =>
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("plain")) shouldBe ExitStatus.Ok
+    fx.write(besides("Physics"))
+    keepTheirs(fx, Today.minusDays(1), their("Old", 6, None))
+    keepTheirs(
+      fx,
+      Today,
+      their("Chess", 6, Some("Low")),
+      their("Quantum chess", 7, Some("Top")),
+      their("Prism", 99, None),
+      TheirArticle(PageTitle("Atom"), None, None, None)
+    )
+    listBeside(fx) shouldBe ExitStatus.Ok
+    Files.readString(fx.folder.resolve("b")) shouldBe
+      "part\tpage_id\ttitle\titem\ttheir_title\ttheir_quality\ttheir_importance\tquality\timportance\n" +
+      "certain\t107\tQuantum chess\tQ7\tQuantum chess\tB\tTop\t\t\n" +
+      "elsewhere\t106\tChess\tQ6\tChess\tB\tLow\t\t\n" +
+      "missing\t\t\tQ99\tPrism\tB\t\t\t\n"
+    val lines =
+      "beside      Physics of yy.wikipedia, 20261224: 4 articles, 1 of them without an item\n" +
+        "  1 certain, 0 undecided, 0 contradictory, 1 elsewhere, 1 missing\n"
+    Files.readString(fx.folder.resolve("f.about.txt")) should include(lines)
+    fx.told.mkString("", "\n", "\n") should include(lines)
+    fx.told.mkString should not include "gives no importance"
+    Files.readString(fx.folder.resolve("f")) shouldBe Files.readString(fx.folder.resolve("plain"))
+    names(fx.folder) shouldBe
+      Vector("b", "cache", "f", "f.about.txt", "plain", "plain.about.txt", "rules")
+  }
+
+  it should "leave the project of another wiki alone without --beside" in fixture { fx =>
+    fx.write(besides("Physics"))
+    fx.offline("list", "--topic", "Physics", "--out", fx.path("f")) shouldBe ExitStatus.Ok
+    fx.told.mkString should not include "beside "
+    names(fx.folder) shouldBe Vector("cache", "f", "f.about.txt", "rules")
+  }
+
+  it should "tell of a project that gives no importance, and of one of another time" in fixture {
+    fx =>
+      fx.write(besides("Physics"))
+      keepTheirs(fx, LocalDate.of(2026, 10, 1), their("Chess", 6, Some("Unknown")))
+      listBeside(fx) shouldBe ExitStatus.Ok
+      fx.told should contain("  their project gives no importance")
+      fx.told should contain(
+        "warning: the project Physics of yy.wikipedia is 61 days from the run (20261001, " +
+          "20261201): an article made or rated between them stands wrongly"
+      )
+  }
+
+  it should "refuse --beside without a project to compare, before any file is written" in fixture {
+    fx =>
+      listBeside(fx) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        "no project of another wiki to compare Physics with: its file in topics/ names it by a " +
+          "line of three cells, such as project, en.wikipedia, Chess, with tabs between them"
+      )
+      fx.write(besides("Physics"))
+      listBeside(fx) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        s"no project Physics of yy.wikipedia is kept; run: topics prepare --wiki $Wiki"
+      )
+      val ofRun =
+        Vector("--run", "20261201", "--topic", "Physics", "--out", fx.path("f"), "--beside")
+      fx.offline("list", (ofRun :+ fx.path("b"))*) shouldBe ExitStatus.Usage
+      fx.told.last should endWith(s"run: topics prepare --wiki $Wiki --run 20261201")
+      val file = fx.kept.projectFile(Theirs, Today)
+      Files.writeString(file, "damaged")
+      listBeside(fx) shouldBe ExitStatus.Usage
+      fx.told.toVector shouldBe Vector(
+        s"cannot read the project in ${file.toString}; run: topics prepare --wiki $Wiki"
+      )
+      names(fx.folder) shouldBe Vector("cache", "rules")
   }
 
   it should "refuse a topic that is not there, naming those that are near" in fixture { fx =>

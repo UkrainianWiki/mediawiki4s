@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.book
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.{ProjectName, Property}
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 import ua.org.wikimedia.mediawiki4s.title.CategoryName
 
@@ -32,6 +32,8 @@ enum OwnProject:
   *   its own `link` lines, each a [[Mark.Link]]
   * @param project
   *   its `project` line
+  * @param beside
+  *   its `project` line of another wiki, whose project the topic is compared with
   */
 final case class TopicFile(
     topic: CategoryName,
@@ -39,5 +41,6 @@ final case class TopicFile(
     inside: Vector[Statement],
     outside: Vector[Statement],
     marks: Vector[Mark],
-    project: Option[OwnProject]
+    project: Option[OwnProject],
+    beside: Option[ProjectName]
 )

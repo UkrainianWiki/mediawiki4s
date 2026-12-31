@@ -4,6 +4,7 @@
   "about": "of 2026-09, from Maven Central",
   "url": "https://github.com/rzo1/sweble-wikitext",
   "purpose": "a Java parser that gives a tree, and an engine beside it that expands templates and writes HTML",
+  "language": "Java",
   "told": [
     "the wiki's siteinfo (names, namespaces, words of functions and variables, tags, other wikis), read by its own `LanguageConfigGenerator`",
     "the pages of the case, and the addresses of its file, through its `ExpansionCallback`"
@@ -12,7 +13,8 @@
     "It has a list of the functions and variables that it knows. One that the list lacks is taken for a template; here it counts as said to be lacking.",
     "Its `formatnum`, `plural` and `grammar` follow the English rules whatever the wiki's language is, so they are right on the English wiki and often wrong on the Ukrainian one.",
     "It has no place to take the wiki's messages from: `int` always answers as for one that is not there.",
-    "Its tree has what stands in a `<ref>` or another tag of an extension as plain text."
+    "Its tree has what stands in a `<ref>` or another tag of an extension as plain text.",
+    "It has no place for the numbers of the wiki (`NUMBEROFARTICLES`): its [group for them](https://github.com/rzo1/sweble-wikitext/blob/cb59f1523d39d2659846266fd9294453ceb5cab2/sweble-wikitext-components-parent/swc-engine/src/main/java/org/sweble/wikitext/engine/ext/core/CorePfnVariablesStatistics.java) has no function yet."
   ],
   "says": [
     {

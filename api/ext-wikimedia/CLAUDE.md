@@ -11,8 +11,9 @@ The bindings of the extensions on Wikimedia's wikis, package `wikimedia`. What h
 | `Extracts` | TextExtracts, `prop=extracts` | a prop module of a fixed row |
 | `AbuseLog` | AbuseFilter, `list=abuselog` | a list module of a selection, not a generator; `byUser` |
 | `SiteMatrix` | `action=sitematrix` | a paged call of a selection |
+| `ProjectPages` | PageAssessments, `list=projectpages` | a list module of a fixed row and a generator; as a generator without the ratings, which the server cannot give there |
 
-The parameters of PageAssessments' three modules are in a set of their own, `assessments`, recorded from the English Wikipedia, since Commons does not have the extension; package `wikimedia.assessments.generated`. No binding uses them yet.
+PageAssessments' three modules are a set of their own, `assessments`, recorded from the English Wikipedia, since Commons does not have the extension; their bindings are in the package `wikimedia.assessments`, and `AssessmentsBindingsSpec` makes for it the checks that `WikimediaBindingsSpec` makes for `wikimedia`.
 
 On a wiki without the extension each fails with `ModuleUnavailable`, but `SetGlobalAccountStatus`, whose token cannot be fetched there ([DECISIONS.md](DECISIONS.md)). A decoder of a `meta` or a `list` module calls `ModuleUnavailable.check` first.
 

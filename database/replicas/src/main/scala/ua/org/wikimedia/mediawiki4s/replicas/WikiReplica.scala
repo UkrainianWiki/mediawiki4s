@@ -183,6 +183,17 @@ final class WikiReplica private[replicas] (
   def embeddedIn(page: Title, namespace: Namespace): Rows[Page] =
     MemberLookups.withTemplate(this, page, Some(namespace))
 
+  /** The pages of every namespace that the project named `project` has rated, each once, with what
+    * it says of them and with their Wikidata items: `Chess` for WikiProject Chess of `enwiki`.
+    *
+    * Only wikis with the extension PageAssessments have such ratings, among them the English
+    * Wikipedia; on any other it fails as [[ReplicaError.NoTable]]. The name is looked for as it is,
+    * so write it as the wiki does, its letters' case too; a project that is not found has no rows.
+    * A project's subprojects are projects of their own. Deleted pages are not given.
+    */
+  def pagesOfProject(project: String): Rows[AssessedPage] =
+    AssessmentLookups.ofProject(this, project)
+
   /** The first and the latest version of each of `files` and how many there are, by name as asked:
     * who uploaded it, when, the summary, the size, the dimensions, the hash and the type.
     *

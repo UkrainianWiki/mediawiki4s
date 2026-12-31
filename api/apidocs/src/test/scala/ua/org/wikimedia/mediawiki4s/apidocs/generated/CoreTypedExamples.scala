@@ -394,6 +394,17 @@ object CoreTypedExamples:
       wiki => wiki.pager(LogEvents()).all
     ),
     (
+      "query+pageprops",
+      0,
+      "action=query&prop=pageprops&titles=Main%20Page|MediaWiki",
+      wiki =>
+        wiki.query
+          .titles(Seq(PageTitle("Main Page"), PageTitle("MediaWiki")))
+          .prop(PageProps())
+          .pages
+          .all
+    ),
+    (
       "query+recentchanges",
       0,
       "action=query&list=recentchanges",
