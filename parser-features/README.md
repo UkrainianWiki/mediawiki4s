@@ -34,7 +34,7 @@ MediaWiki decides. Nothing here is written by hand but the list of wikis, the ma
 | `official/lua-cuts.tsv`, `official/left-out.tsv`, `official/not-run.tsv` | lines of Lua's files that are cut and why; tests that MediaWiki does not pass and why; files of tests that nobody is asked and why | hand |
 | `official/siteinfo.jsonl`, `results/official-mediawiki.tsv` | what MediaWiki's wikis tell of themselves, and which tests it passes | `official.py judged` |
 | `results/official-{name}-{version}.tsv`, `results/official-mediawiki4s.tsv` | what became of each official test, without its text | `run.py --official`, `official.py ours` |
-| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `p b`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
+| `cases/probes.jsonl` | small pages for that table, for what no name stands for: HTML of a table, a changed call. `elements` are paths to what the HTML has to have, with the same words in it as MediaWiki's: `ol li`; `b` is `<strong>` too, and `i` `<em>`; `a[href]` leads to the same page; `img[src=*]` has some address | hand |
 | `answers/probes-1.47.jsonl` | MediaWiki's answers to them: the expanded text, and the page by both of its parsers | `scripts/wikitext-truth.sh parsers` |
 | `answers/ours-probes.jsonl` | those of mediawiki4s | `wikitextTools` |
 | `parsers/said.json` | what the documentation of MediaWiki's two parsers and of mediawiki4s says, for the rows that nobody ran | hand |
@@ -82,7 +82,7 @@ The section "Other parsers" opens with sums in percent, which `summary.py` makes
 
 **The section "At a glance"** is made by `overview.py` of the columns that `columns.py` gives it. It has two tables (`tables`): of the parsers that make a page, and of those that read or change wikitext. A parser stands where its own description puts it (`for` in its `parser.json`), in both when it says both, and each row of `overview.tsv` is of one of them or of both.
 
-- The first table has the order of the official tests, below. No such tests are of reading and changing, so the second goes by the mean of the shares of its own groups, behind Parsoid.
+- The first table has the order of the official tests, below. No such tests are of reading and changing, so the second goes by the mean of the shares of its own groups but "Where the data comes from", behind Parsoid.
 - When a table would have more than nine parsers, those whose every group is "few" or less stand below it in a list, with their `purpose`. This goes by the shares alone, for mediawiki4s too. The JSON has the cells of all.
 
 A cell comes from a run where there is one, then from what the parser says is not its aim, then from what its documentation says, else it is "unknown":

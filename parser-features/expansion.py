@@ -58,8 +58,8 @@ def how_to_read(cases):
             "twice;",
             f"- **not measured**: fewer than {FEWEST_CASES} cases, or no result;",
             "- **not its aim**: its own pages say so.",
-            "- the [first table](#at-a-glance) leaves the controls out, so a \"partly\" here may be "
-            "a \"yes\" there;",
+            "- the [first tables](#at-a-glance) leave the controls out, so a \"partly\" here may "
+            "be a \"yes\" there;",
         ]),
         "Not held against any of them:",
         "\n".join([
@@ -160,8 +160,8 @@ def languages_of(cases):
 
 def rows(cases, names, groups, some):
     """A row for each name, or for each group of cases of a name, and for each language with enough
-    cases, with a state for each parser of `some`, and the state that the first table takes, which
-    leaves the controls out. `names` has the group of each name."""
+    cases, with a state for each parser of `some`, and the state that the first tables take, which
+    leave the controls out. `names` has the group of each name."""
     of_row = collections.defaultdict(list)
     for case in cases:
         of_row[row_of(case, names, groups)].append(case)

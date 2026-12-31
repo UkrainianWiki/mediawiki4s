@@ -173,6 +173,10 @@ class Shows(unittest.TestCase):
         self.assertFalse(overview.shows(page, "<p><b>Kyiv</b> 482 x</p>", ["p b"]))
         self.assertFalse(overview.shows(page, "<p>Kyiv 482 x<b></b></p>", ["p b"]))
         # Each one that the expected page has.
+        # The two elements of bold letters are one for a reader, and those of italics.
+        self.assertTrue(overview.shows("<p><b>a</b> <i>b</i></p>",
+                                       "<strong>a</strong> <em>b</em>", ["b", "i"]))
+        self.assertFalse(overview.shows("<p><b>a</b></p>", "<em>a</em>", ["b"]))
         self.assertFalse(overview.shows("<ul><li>a</li><li>a</li></ul>",
                                         "<ul><li>a</li></ul>a", ["ul li"]))
 
@@ -250,7 +254,8 @@ class Cells(unittest.TestCase):
             self.assertEqual(state(answer, page), f"says {answer}")
             self.assertEqual(state(answer, "https://example.org/README.md"), f"says {answer}")
             for source in ("https://github.com/a/b/blob/0a1b/src/A.java#L3-L5",
-                           "https://github.com/a/b/blob/0a1b/a.py", "../dumps/A.scala"):
+                           "https://github.com/a/b/blob/0a1b/a.py", "../dumps/A.scala",
+                           "https://github.com/a/b/blob/0a1b/pyproject.toml#L3"):
                 self.assertEqual(state(answer, source), f"{answer}, by its source")
 
     def test_how_many_names_and_probes_are_right(self):
@@ -626,6 +631,36 @@ class Tables(unittest.TestCase):
         many = [parser(f"P{at}", {A: "yes"}) for at in range(9)]
         page, _ = self.tables(*many, parser("Q", {A: "no", B: "partly"}))
         self.assertEqual((len(page.parsers), page.below), (10, []))
+
+    def test_a_third_is_some_and_no_less(self):
+        def cells(share):
+            return [overview.in_short([{"state": "partly", "from": overview.RUN, "right": right,
+                                        "in_part": 0, "of": of}]) for right, of in (share, (0, 1))]
+        self.assertEqual([one["word"] for one in cells((1, 3))], ["some", "none"])
+        self.assertFalse(overview.is_low(cells((1, 3))))
+        self.assertTrue(overview.is_low(cells((332, 1000))))
+
+    def test_who_was_not_asked_the_tests_is_told_above_the_table(self):
+        def above(*names):
+            parsers = [parser("P", {A: "yes"}), {"name": "Parsoid", "by_page": True},
+                       *({"name": name, "by_page": True} for name in names)]
+            return [overview.introduction(overview.Table(kind, [], ["P", "Parsoid", *names], []),
+                                          parsers) for kind in ("page", "text")]
+        page, text = above("H")
+        self.assertIn("H was not asked these tests, since it gives no expanded text, and so it "
+                      "stands last", page)
+        self.assertNotIn("H was", text)
+        self.assertIn("H and I were not asked", above("H", "I")[0])
+        self.assertNotIn("asked these tests", above()[0])
+
+    def test_where_the_data_comes_from_makes_no_order_of_readers(self):
+        rows = [row("a tree", [A], group="Output", tables=("text",)),
+                row("a wiki", [B], group=overview.SOURCES, tables=("text",))]
+        parsers = [parser("reads", {A: "yes", B: "no"}, kinds=["text"]),
+                   parser("fetches", {A: "partly", B: "yes"}, kinds=["text"])]
+        _, text = overview.tables(overview.made(rows, parsers, {A, B}), parsers)
+        self.assertEqual(text.parsers, ["reads", "fetches"])
+        self.assertEqual([one["group"] for one in text.groups], ["Output", overview.SOURCES])
 
     def test_who_stands_below_is_told_with_what_it_is_for(self):
         many = [parser(f"P{at}", {A: "yes"}) for at in range(9)]

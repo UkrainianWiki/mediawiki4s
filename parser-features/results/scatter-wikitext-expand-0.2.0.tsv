@@ -3299,11 +3299,11 @@ items/blanks by module-6	f8452b22	other	yes
 items/blanks by module-7	599ff91c	other	yes
 items/blanks by module-8	1b324b2d	other	yes
 probe/expanded-text-1	90b7995d	same	
-probe/html-1	23048702	cannot	
-probe/headings-1	5749baf2	cannot	
-probe/links-1	83a9295c	cannot	
-probe/links-2	200fe25f	cannot	
-probe/links-3	4de78ba1	cannot	
+probe/html-1	807c3906	cannot	
+probe/headings-1	503f1a7c	cannot	
+probe/links-1	834ae219	cannot	
+probe/links-2	1dc59c9b	cannot	
+probe/links-3	4d2801b1	cannot	
 probe/lists-tables-1	3a5b1e6b	cannot	
 probe/lists-tables-2	e2f8fe8f	cannot	
 probe/pictures-1	695aa548	cannot	
@@ -3319,12 +3319,12 @@ probe/language-rules-1	ce736ba0	other
 probe/own-names-1	0d943c14	other	
 probe/own-names-2	8af2aac7	same	
 probe/expanded-text-2	c25ec9af	same	
-probe/html-2	4a8a6d77	cannot	
-probe/headings-2	f9166ff2	cannot	
+probe/html-2	e03971aa	cannot	
+probe/headings-2	ab298c36	cannot	
 probe/pictures-3	26c03883	cannot	
 probe/language-rules-2	8d3e33bf	other	
 probe/language-rules-3	958f6d95	other	
 probe/language-rules-4	d99980b3	other	
 probe/right-to-left-1	a87e212e	other	
 probe/language-rules-5	b0571754	other	
-probe/variants-1	980f3add	cannot	
+probe/variants-1	44015a09	cannot	

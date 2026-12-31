@@ -7,6 +7,7 @@ python3 -I parser-features/run.py {parser}                    # all cases, and t
 python3 -I parser-features/run.py {parser} --cases modules    # one set, no result
 python3 -I parser-features/run.py {parser} --only {id}        # one case, its answer beside MediaWiki's
 python3 -I parser-features/run.py {parser} --trees all        # its trees, and their result
+python3 -I parser-features/run.py {parser} --judge saved      # nobody is asked: the saved answers judged anew, and the result
 python3 -I parser-features/run.py {parser} --variant {key}    # all cases with another setting; with --official all the official tests
 ```
 
@@ -15,7 +16,7 @@ python3 -I parser-features/run.py {parser} --variant {key}    # all cases with a
 - An adapter tells the parser what its own interface takes: pages, names of namespaces, words of the wiki. It may translate names and forms. It never repairs an answer.
 - An error is told (`failed`), never as an empty text. When the adapter's own code threw and not the parser's, `"by": "adapter"` stands beside it: an adapter looks whose the last code was. Such a case says nothing of the parser.
 - What the parser was told, and what it could not be told, is in `parser.json` and comes out on the page.
-- The parser runs in a container without network and without any folder of the computer, on a disk that it cannot write to but for `/tmp`, with 2 GB of memory and no privileges. Its version, those of its dependencies, of Maven's plugin and of the packages of the system that the adapter needs, and the base image are pinned. Not pinned are the packages that `git` and `faketime` bring with them, and what Maven's plugin itself needs. A distribution keeps no old packages: when a pinned one is gone, the build fails and the version is changed here.
+- The parser runs in a container without network and without any folder of the computer, on a disk that it cannot write to but for `/tmp`, with 2 GB of memory and no privileges. Its version, those of its dependencies, of Maven's plugin and of the packages of the system that the adapter needs, and the base image are pinned. Not pinned are the packages that those of the system bring with them, such as those of `git`, `faketime` and `g++`, and what Maven's plugin itself needs. A distribution keeps no old packages: when a pinned one is gone, the build fails and the version is changed here.
 - The clock stands where it stood for MediaWiki: 2026-01-02 03:04:05 UTC, by `libfaketime` or, where a parser has a setting for it, by that.
 
 ## `parser.json`
@@ -90,6 +91,6 @@ The cases are `../cases/trees.jsonl`, and MediaWiki's answers `../answers/trees-
 | `slow` | no answer in 10 seconds, twice |
 | `adapter` | the adapter threw an error, not the parser. The case is left out of all counts, and a probe is "unknown" |
 
-The first line of a result has two hashes: of the wikis (their siteinfo, messages, clocks and items) and of the adapter's files with the version and `host`. `make.py` refuses a result when one of them, or a case, is another now; a change of what `parser.json` tells the reader needs no new run. A change of the rules in `run.py` itself is not noticed: after one, run each parser again.
+The first line of a result has two hashes: of the wikis (their siteinfo, messages, clocks and items) and of the adapter's files with the version and `host`. `make.py` refuses a result when one of them, or a case, is another now; a change of what `parser.json` tells the reader needs no new run. A change of the rules in `run.py` itself is not noticed: after one, run each parser again, or judge its saved answers anew (`--judge saved`), which asks nobody. That refuses answers of another adapter, to other questions or of another run than the result.
 
 `run.py {parser} --official all` asks the official tests in the same way, with the states `passed`, `failed`, `slow`, `no Lua` and `unknown`; the name of one suite in the place of `all` runs that one and writes no result.

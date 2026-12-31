@@ -418,7 +418,7 @@ def of_rows(some):
 
 
 def states_of(parser, some):
-    """The state of each row for the first table: right in every case, in some or in none, or not
+    """The state of each row for the first tables: right in every case, in some or in none, or not
     told apart."""
     found = {}
     for row, mine in of_rows(some).items():
@@ -430,7 +430,7 @@ def states_of(parser, some):
 
 
 def names():
-    """The rows as names of the first table."""
+    """The rows as names of the first tables."""
     return [{"kind": ELEMENT, "name": row, "group": HEADING, "wikis": []} for row in ROWS]
 
 

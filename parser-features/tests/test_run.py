@@ -463,6 +463,23 @@ class Results(unittest.TestCase):
         self.assertEqual(line.split("\t")[2:], ["cannot", ""])
         self.assertNotEqual(run.digest(one), run.digest({**one, "elements": []}))
 
+    def test_saved_answers_are_judged_anew(self):
+        asked = {"id": "probe/a-1", "title": "Zz", "text": "a", "pages": {}, "as": "html",
+                 "elements": ["p b"], "expected": "<p><b>a</b></p>", "control": False}
+        answer = {"id": "probe/a-1", "html": "<b>a</b>"}
+        saved = [{"state": "other", **asked, "answer": answer}]
+        old = run.result([asked], {"probe/a-1": answer}, self.HEAD)
+        now = {**asked, "elements": ["b"]}
+        found = run.saved_answers([now], saved, old, self.HEAD)
+        self.assertEqual(run.result([now], found, self.HEAD)[2].split("\t")[2], "same")
+        for text, cases, lines, first in (
+                ("another adapter or wiki", [now], saved, "# wiki 1, adapter 2"),
+                ("was not asked probe/a-1", [{**now, "text": "b"}], saved, self.HEAD),
+                ("was not asked probe/a-2", [now, {**now, "id": "probe/a-2"}], saved, self.HEAD),
+                ("of another run", [now], [{**saved[0], "state": "same"}], self.HEAD)):
+            with self.assertRaisesRegex(run.Refused, text):
+                run.saved_answers(cases, lines, old, first)
+
     def test_a_line_a_case(self):
         cases = [case(1), case(2, name="tag")]
         answers = {"a-1": {"id": "a-1", "text": "B"},

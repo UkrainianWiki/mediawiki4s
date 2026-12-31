@@ -11,6 +11,9 @@ run.py {parser} --official {suite}    asks one suite alone, and writes no result
 run.py {parser} --trees all      asks it for the trees of texts (trees.py) and writes
                                  results/trees-{parser}.tsv
 run.py {parser} --trees {row}    asks the cases of one row alone, and writes no result
+run.py {parser} --judge saved    asks nobody: judges the saved answers of its last run anew, after
+                                 a change of what a probe's page has to have, of an expected answer
+                                 or of the rules, and writes the result
 run.py {parser} … --variant {key}     any of these but the trees with a setting of the parser
                                  changed, as `variants` of its parser.json has it; the results are
                                  {parser}-{version}+{key}.tsv
@@ -496,6 +499,27 @@ def result(cases, answers, first):
         for case in cases for answer in [answers[case["id"]]])]
 
 
+# What a parser is asked with. The rest of a case is for the judging.
+ASKED = ("title", "text", "pages", "as")
+
+
+def saved_answers(cases, saved, old, first):
+    """The answers of a run by the ids of the `cases`, from its `saved` lines, to be judged anew.
+    `old` are the lines of its result. They have to be of the wikis and the adapter as they are now
+    (`first`), to the same questions, and of the very run that made the result."""
+    if old[0] != first:
+        raise Refused("the result is of another adapter or wiki: ask the parser again")
+    states = {id_: state for id_, _, state, _ in (line.split("\t") for line in old[2:])}
+    by_id = once(saved)
+    for case in cases:
+        one = by_id.get(case["id"])
+        if one is None or any(one.get(key) != case.get(key) for key in ASKED):
+            raise Refused(f"the parser was not asked {case['id']} as it is now: ask it again")
+        if one["state"] != states.get(case["id"]):
+            raise Refused(f"the saved answers are of another run than the result ({case['id']})")
+    return {case["id"]: by_id[case["id"]]["answer"] for case in cases}
+
+
 def title_of(title, site):
     """The title of a page as the wiki has it: its namespace by its name, its first letter a
     capital."""
@@ -739,8 +763,10 @@ def report(sets, answers):
 def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
     if len(arguments) % 2 == 0 or not asked.keys() <= {
-            "--cases", "--only", "--official", "--trees", "--variant"} or \
-            {"--trees", "--variant"} <= asked.keys():
+            "--cases", "--only", "--official", "--trees", "--variant", "--judge"} or \
+            {"--trees", "--variant"} <= asked.keys() or \
+            "--judge" in asked and (asked["--judge"] != "saved"
+                                    or not asked.keys() <= {"--judge", "--variant"}):
         print(__doc__, file=sys.stderr)
         return 2
     folder = PARSERS / arguments[0]
@@ -781,19 +807,28 @@ def main(arguments):
                     cases=[one for one in some.cases if one["id"] == asked["--only"]])
                 for name, some in sets.items()}
         sets = {name: some for name, some in sets.items() if some.cases}
+    cases = [case for some in sets.values() for case in some.cases]
     answers = {}
     try:
-        with open(cache() / "logs" / f"{folder.name}-{called}.log", "wb") as log:
-            start = container(built(folder, version, log), log, variant)
-            for some in sets.values():
-                site = {"site": some.site, "entities": some.entities}
-                found = answers_of(start, site, some.cases, LIMITS, version)
-                answers.update({id_: at_our_address(answer, some.site, about.get("host"))
-                                for id_, answer in found.items()})
+        if "--judge" in asked:
+            answers = saved_answers(
+                cases, lines(cache() / "answers" / f"{folder.name}-{called}.jsonl"),
+                (RESULTS / f"{folder.name}-{called}.tsv").read_text(encoding="utf-8").splitlines(),
+                first)
+        else:
+            with open(cache() / "logs" / f"{folder.name}-{called}.log", "wb") as log:
+                start = container(built(folder, version, log), log, variant)
+                for some in sets.values():
+                    site = {"site": some.site, "entities": some.entities}
+                    found = answers_of(start, site, some.cases, LIMITS, version)
+                    answers.update({id_: at_our_address(answer, some.site, about.get("host"))
+                                    for id_, answer in found.items()})
+    except Refused as refused:
+        print(f"run.py: {refused}", file=sys.stderr)
+        return 2
     except Broken as broken:
         print(f"run.py: {folder.name} is not measured: {broken}", file=sys.stderr)
         return 1
-    cases = [case for some in sets.values() for case in some.cases]
     if "--only" in asked:
         for case in cases:
             print(json.dumps({**case, "answer": answers[case["id"]]}, ensure_ascii=False, indent=1))

@@ -14,15 +14,7 @@
     "nothing of the wiki: it reads a text by itself and has its own list of tags"
   ],
   "notes": [],
-  "not_aim": [
-    {
-      "rows": [
-        "expanded text",
-        "HTML"
-      ],
-      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/README.rst?plain=1#L13-L15"
-    }
-  ],
+  "not_aim": [],
   "says": [
     {
       "row": "plain text",
@@ -52,6 +44,18 @@
       "answer": "yes",
       "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/README.rst?plain=1#L28-L48",
       "note": "it reads the text that it is given"
+    },
+    {
+      "row": "expanded text",
+      "answer": "no",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33",
+      "note": "it finds the calls and puts nothing in their place"
+    },
+    {
+      "row": "HTML",
+      "answer": "no",
+      "url": "https://github.com/5j9/wikitextparser/blob/49fa452e802ca995b4df3e7869021413af26a12f/wikitextparser/__init__.py#L4-L33",
+      "note": "none of what it offers writes HTML"
     }
   ]
 }

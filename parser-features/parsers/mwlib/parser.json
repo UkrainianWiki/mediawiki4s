@@ -14,7 +14,6 @@
   ],
   "notes": [
     "It writes PDF and OpenDocument and no HTML, so it was asked for expanded text only.",
-    "`#time` gives nothing on a wiki of MediaWiki 1.47: `#timef` has an option there that is called `time` too, and this name takes the place of the function's in the parser's table of words. Without that option in the siteinfo `#time` works; it was asked with the siteinfo as the wiki gives it.",
     "A function that it does not have leaves nothing in the text, nor does a template that is not there. It counts as said to be lacking when the parser looks for a template of that name and its own tables have no such function, or when it writes in its log that a word is a dummy.",
     "The address of the wiki is that of the English Wikipedia, whatever wiki it is told of; it is read as our wiki's."
   ],
@@ -87,12 +86,6 @@
       "note": "in a PDF, by the program Ploticus"
     },
     {
-      "row": "formulas",
-      "answer": "yes",
-      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2592",
-      "note": "in a PDF"
-    },
-    {
       "row": "highlighted code",
       "answer": "yes",
       "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2042",
@@ -108,6 +101,26 @@
       "answer": "no",
       "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/parser/dumpparser.py#L9",
       "note": "its reader of dumps knows an old form of them only (`export-0.3`)"
+    },
+    {
+      "row": "formulas",
+      "answer": "partly",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/writers/rl/writer.py#L2592",
+      "note": "`<math>` in a PDF; `<chem>` is left out"
+    },
+    {
+      "row": "maps",
+      "answer": "no",
+      "url": "https://github.com/pediapress/mwlib/blob/29a0ff2e1d2a70afd49df645e3204717b22e49d7/src/mwlib/extensions/mapframe.py#L15",
+      "note": "it knows `<mapframe>` and fetches its picture, but nothing calls the function that draws it"
+    }
+  ],
+  "remarks": [
+    {
+      "rows": [
+        "dates"
+      ],
+      "note": "`#time` gives nothing on a wiki of MediaWiki 1.47: `#timef` has an option there that is called `time` too, and it takes the function's place in the parser's table of words. Without the words of `#timef` in the siteinfo it passes 5 of these 17 tests"
     }
   ]
 }

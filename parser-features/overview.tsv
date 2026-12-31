@@ -1,7 +1,7 @@
 group	row	table	names	probes	suite	note
 Output	tree	both	element:calls, element:names, element:arguments, element:parameters, element:tags, element:nowiki, element:comments, element:headings, element:includeonly, element:noinclude, element:onlyinclude, element:links, element:categories, element:files, element:languages			Short texts by mediawiki4s's authors, compared with MediaWiki's own tree ([the shares](#trees))
 Output	expanded text	both		expanded-text		
-Output	HTML	both		html		
+Output	HTML	both		html		Both probes have a template in them, so who puts none in has a "no", though it may write HTML
 Output	plain text	both				
 Output	rows and cells of tables	both				
 Editing	change, add, remove a template's value	text		edit		Only mediawiki4s was asked, with pages and right answers that its authors wrote

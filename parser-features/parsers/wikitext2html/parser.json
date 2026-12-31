@@ -14,7 +14,7 @@
     "the address of the wiki's pages, as `linkURLTemplate`; it can be told nothing else"
   ],
   "notes": [
-    "It gives no expanded text, so it was asked only the probes of the first table, each for its HTML.",
+    "It gives no expanded text, so it was asked only the probes, each for its HTML.",
     "Its README names what it can do: bold, italics, titles, lists, and links. Tables are to come next, and templates and parser functions later."
   ],
   "not_aim": [],

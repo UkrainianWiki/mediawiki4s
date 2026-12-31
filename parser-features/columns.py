@@ -1,5 +1,5 @@
-"""The columns of the first table of docs/parser-features.md: what the tables below it found of each
-parser, in the form that overview.py joins into rows. make.py calls this."""
+"""The columns of the first tables of docs/parser-features.md: what the tables below them found of
+each parser, in the form that overview.py joins into rows. make.py calls this."""
 
 import json
 import pathlib
