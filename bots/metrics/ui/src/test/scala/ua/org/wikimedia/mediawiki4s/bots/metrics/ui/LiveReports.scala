@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.metrics.ui
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.report.*
+import ua.org.wikimedia.mediawiki4s.bots.metrics.run.*
 
 /** Made-up reports of a count that runs. */
 trait LiveReports:

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.topics.cli
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.*
 import ua.org.wikimedia.mediawiki4s.dumps.categories.LinkId
 
 /** The answers of `explain` that take a graph too large for a spec. */

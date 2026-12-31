@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.metrics.published
 
-import ua.org.wikimedia.mediawiki4s.bots.metrics.{Decisions, InputFile}
+import ua.org.wikimedia.mediawiki4s.bots.metrics.input.{Decisions, InputFile}
 
 /** The texts of the tables that a person may edit in a spreadsheet program, which
   * [[InputFile.kept]] reads.

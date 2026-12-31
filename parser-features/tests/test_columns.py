@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import columns  # noqa: E402
 import official  # noqa: E402
-from common import NO, NOT_MEASURED, ONLY_NOTHING, PARTLY, YES, Refused  # noqa: E402
+from common import NO, NOT_MEASURED, TELLS_NOTHING, PARTLY, YES, Refused  # noqa: E402
 from shown import DIFFERS, SAME, SAME_TEXT  # noqa: E402
 
 NOTHING = {"says": [], "remarks": []}
@@ -54,7 +54,7 @@ class Expanded(unittest.TestCase):
         self.assertEqual(columns.of_expansion(rows, 0, {"lc"}), {("call", "lc"): PARTLY})
 
     def test_only_nothing_right_is_no_yes(self):
-        rows = [expanded("a", ONLY_NOTHING), expanded("b", NO)]
+        rows = [expanded("a", TELLS_NOTHING), expanded("b", NO)]
         self.assertEqual(columns.of_expansion(rows, 0, {"a", "b"}),
                          {("call", "a"): NOT_MEASURED, ("call", "b"): NO})
 
@@ -67,17 +67,9 @@ class Expanded(unittest.TestCase):
         # Empty answers alone are right of nobody.
         self.assertEqual(columns.counts_of([row_(PARTLY, 1, 4), row_(NO, 2, 4, language="en")],
                                            0, {"lc"}), {("call", "lc"): (1, 8)})
-        self.assertEqual(columns.counts_of([row_(PARTLY, 1, 4), row_(ONLY_NOTHING, 3, 3),
+        self.assertEqual(columns.counts_of([row_(PARTLY, 1, 4), row_(TELLS_NOTHING, 3, 3),
                                             row_(NOT_MEASURED, 1, 1)], 0, {"lc"}),
                          {("call", "lc"): (1, 4)})
-
-    def test_a_name_is_not_firm_when_no_language_shows_it(self):
-        def row(name, telling, firm):
-            return {"name": name, "states": [{"telling": telling, "firm": firm}]}
-        rows = [row("a", 1, 0), row("a", 1, 0), row("b", 2, 0), row("b", 1, 1), row("c", 0, 0),
-                row("`#invoke` d", 1, 0)]
-        self.assertEqual(columns.not_firm(rows, 0, {"a", "b", "c"}),
-                         {("call", "a"), ("cases", "#invoke d")})
 
     def test_rows_of_cases_have_their_own_kind(self):
         rows = [expanded("`mw.title`", YES)]

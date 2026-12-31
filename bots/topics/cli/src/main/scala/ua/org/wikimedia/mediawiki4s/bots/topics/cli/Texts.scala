@@ -4,8 +4,24 @@ import java.time.LocalDate
 import java.util.Locale
 
 import ua.org.wikimedia.mediawiki4s.bots.Shown
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
 import ua.org.wikimedia.mediawiki4s.bots.topics.book.{Note, Statement}
+import ua.org.wikimedia.mediawiki4s.bots.topics.decide.{Decisions, EntryCount, State}
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  Progress,
+  Scope,
+  StatementOrigin,
+  Statements,
+  Wanted
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.list.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{
+  Checking,
+  Kept,
+  NoRatings,
+  Prepared,
+  Preparing
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectName, TheirProject}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.Direction
 import ua.org.wikimedia.mediawiki4s.dumps.categories.{ArticleRatings, CategoryGraph, LinkId}
 import ua.org.wikimedia.mediawiki4s.tables.{Align, Cell, Column, Columns, TextTable}
@@ -25,6 +41,14 @@ private[cli] object Words:
 
   /** A line of a label and what it says, the says of all lines under each other. */
   def line(label: String, says: String): String = label.padTo(LabelWidth, ' ') + says
+
+  /** The day of `statements` and where they are from. */
+  def dayOf(statements: Statements): String =
+    val from = statements.origin match
+      case StatementOrigin.Service     => "Wikidata's query service"
+      case StatementOrigin.Dump(whole) =>
+        if whole then "a dump of Wikidata" else "a dump of Wikidata that was cut short"
+    s"${Kept.stamp(statements.date)}, from $from"
 
   /** A category's name, fit for a terminal. */
   def name(name: CategoryName): String = Shown.line(name.value)
@@ -68,6 +92,10 @@ private[cli] object Warnings:
       s"warning: the statements are ${days.toString} days from the run (${Kept.stamp(statements)}, " +
         s"${Kept.stamp(run)}): a rule may follow or stop a link by what Wikidata said at another time"
     }
+
+  /** Of the links of a dump that is not whole. */
+  val CutLinks: String =
+    "warning: the links are of a dump that was cut short: statements after the cut are missing"
 
   /** Of a project of another wiki that was read at another time. */
   def apart(run: LocalDate, project: TheirProject): Option[String] =
@@ -127,17 +155,27 @@ private[cli] object PrepareText:
     case Preparing.ProjectElsewhere(name, source, why) =>
       s"project ${Words.project(name)} is not read from $source: $why"
     case Preparing.ProjectNotMade(name, why) => s"project ${Words.project(name)} is not read: $why"
-    case Preparing.StatementsKept(file)      =>
-      s"statements of today kept already: ${file.toString}"
+    case Preparing.StatementsKept(file, origin, day) =>
+      val of = origin match
+        case StatementOrigin.Service => "today"
+        case StatementOrigin.Dump(_) => s"the dump of ${Kept.stamp(day)}"
+      s"statements of $of kept already: ${file.toString}"
     case Preparing.StatementsLack(_, lacking) =>
-      s"the statements of today lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
+      s"the kept statements lack ${lacking.map(set).mkString("; ")}: fetching all of them again"
+    case Preparing.StatementsCut(_) =>
+      "the kept statements are of a dump that was cut short: taking all of them again"
     case Preparing.Fetching(Progress(wanted, attempt, rows)) =>
       val asked = set(wanted)
       rows match
         case Some(count)          => s"$asked: ${Words.counted(count, "statement")}"
         case None if attempt == 1 => s"$asked: fetching"
         case None                 => s"$asked: fetching again (attempt ${attempt.toString})"
-    case Preparing.StatementsMade(file) => s"statements kept in ${file.toString}"
+    case Preparing.StatementsMade(file)  => s"statements kept in ${file.toString}"
+    case Preparing.StatementsAside(file) =>
+      s"the statements of the same day that were kept until now are in ${file.toString}"
+    case Preparing.StatementsNewer(file, newest) =>
+      s"the other commands take the newer statements of ${Kept.stamp(newest)}; to have them take " +
+        s"these, give each: --statements ${Shell.quoted(file.toString)}"
 
   private def set(wanted: Wanted): String = s"${wanted.property.text}, ${scope(wanted.scope)}"
 
@@ -239,7 +277,7 @@ private[cli] object StatusText:
       Words.line("wiki", graph.wiki),
       Words.line("run", run)
     ) ++ ratings ++ Vector(
-      Words.line("statements", Kept.stamp(prepared.statements.date)),
+      Words.line("statements", Words.dayOf(prepared.statements)),
       Words.line("rulebook", version)
     )
     val followed = decisions.followed.size
@@ -321,7 +359,7 @@ private[cli] object ListText:
     Vector(
       Words.line("topic", topic),
       Words.line("run", s"${Kept.stamp(prepared.graph.date)} of ${prepared.graph.wiki}"),
-      Words.line("statements", Kept.stamp(prepared.statements.date)),
+      Words.line("statements", Words.dayOf(prepared.statements)),
       Words.line("rulebook", version)
     ) ++ RatingText.project(list.project) ++ Vector(
       Words.line(

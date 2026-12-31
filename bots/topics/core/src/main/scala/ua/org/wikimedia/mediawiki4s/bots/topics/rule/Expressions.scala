@@ -6,7 +6,7 @@ import java.util.regex.{Matcher, Pattern}
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Facts
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Facts
 import ua.org.wikimedia.mediawiki4s.dumps.categories.CategoryNode
 
 /** Whether the values that a search has so far lead to a solution. */

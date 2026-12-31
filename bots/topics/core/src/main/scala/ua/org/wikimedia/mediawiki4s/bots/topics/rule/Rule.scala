@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.topics.rule
 
-import ua.org.wikimedia.mediawiki4s.bots.topics.Property
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.Property
 import ua.org.wikimedia.mediawiki4s.dumps.categories.ItemId
 
 /** Whether a link a rule selects is followed or stopped. */

@@ -133,8 +133,7 @@ def of_names(cases, found, names, groups):
     that give the expanded text. `names` has the group of each name."""
     rows = expansion.rows(cases, names, groups, [{"cells": found}])
     return {"names": columns.of_expansion(rows, 0, names),
-            "cases": columns.counts_of(rows, 0, names),
-            "not_firm": columns.not_firm(rows, 0, names)}
+            "cases": columns.counts_of(rows, 0, names)}
 
 
 def of_tests(results, folder, about, head, judge, parts):

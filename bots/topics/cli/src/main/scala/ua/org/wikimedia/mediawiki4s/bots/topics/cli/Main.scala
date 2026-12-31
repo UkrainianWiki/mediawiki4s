@@ -8,7 +8,13 @@ import java.time.{LocalDate, ZoneOffset}
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.bots.topics.*
+import ua.org.wikimedia.mediawiki4s.bots.topics.facts.{
+  StatementAnswers,
+  StatementSource,
+  StatementsError
+}
+import ua.org.wikimedia.mediawiki4s.bots.topics.prepare.{PrepareError, Runs}
+import ua.org.wikimedia.mediawiki4s.bots.topics.project.{ProjectSource, ReplicaProjects}
 import ua.org.wikimedia.mediawiki4s.bots.topics.rule.{RuleFailed, RuleTimeout}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Shown}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
@@ -23,7 +29,7 @@ private[cli] trait Network extends AutoCloseable:
   def runs: Runs
 
   /** Wikidata's statements. */
-  def statements: StatementSource
+  def statements: StatementAnswers
 
   /** Where the projects of other wikis are read from: each is asked when the one before it has not
     * given a project.
@@ -84,7 +90,7 @@ object Main:
     private val backend = DefaultSyncBackend()
     private val http = Http(backend, userAgent, wait => Thread.sleep(wait.toMillis))
     val runs: Runs = Runs.of(http, source)
-    val statements: StatementSource = StatementSource.wikidata(userAgent)
+    val statements: StatementAnswers = StatementSource.wikidata(userAgent)
     // What the wiki warns of, a project that it does not know, is told as a project without articles.
     private val api = ProjectSource.api { wiki =>
       val config = WikiConfig.forHost(s"$wiki.org")
