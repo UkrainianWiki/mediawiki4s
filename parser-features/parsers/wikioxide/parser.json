@@ -58,7 +58,7 @@
       "row": "conditions and calculation",
       "answer": "partly",
       "url": "https://github.com/Newmcpe/WikiOxide/blob/6eb002d36721383b35d9251b43e430d195e71d93/crates/wikioxide/src/engine/expand/dispatch.rs#L87-L148",
-      "note": "all seven functions by its source. Asked for the pages of the feature's 18 official tests, it showed the words of 14 right"
+      "note": "all seven functions by its source"
     },
     {
       "row": "text functions",

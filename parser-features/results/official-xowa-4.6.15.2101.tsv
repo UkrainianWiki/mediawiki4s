@@ -1,4 +1,4 @@
-# tests 6cd7da8f, adapter 6ec54788
+# tests 6cd7da8f, adapter 21c156db
 id	case	state	answer
 official/lua/calls	bc464796	passed	
 official/lua/closure	2213ad9a	slow	
@@ -1185,7 +1185,7 @@ official/parserfunctions/funcsParserTests/21	28761e92	passed
 official/parserfunctions/funcsParserTests/22	8bf47ea3	passed	
 official/parserfunctions/funcsParserTests/23	0b9bf461	passed	
 official/parserfunctions/funcsParserTests/24	d53f4225	failed	
-official/parserfunctions/funcsParserTests/25	fb1f44e8	failed	
+official/parserfunctions/funcsParserTests/25	fb1f44e8	passed	
 official/parserfunctions/funcsParserTests/26	6a004d10	failed	
 official/parserfunctions/funcsParserTests/27	f13864cc	passed	
 official/parserfunctions/funcsParserTests/28	597463c2	passed	

@@ -14,6 +14,10 @@ run.py {parser} --trees {row}    asks the cases of one row alone, and writes no 
 run.py {parser} --runs all       asks its program (programs/) the probes of trees, tables, lists and
                                  template calls (runs.py) and writes results/runs-{parser}.tsv
 run.py {parser} --runs {row}     asks the probes of one row alone, and writes no result
+run.py {parser} --words all      asks one that gives no expanded text the pages of the official
+                                 tests of ParserFunctions and of the functions and variables, to
+                                 count what its page shows of them (words.py): writes
+                                 results/words-{parser}.tsv and results/words-official-{parser}.tsv
 run.py {parser} --judge saved    asks nobody: judges the saved answers of its last run anew, after
                                  a change of what a probe's page has to have, of an expected answer
                                  or of the rules, and writes the result
@@ -522,11 +526,11 @@ def official_head(folder, key=None):
     return f"{official.first_line()}, {head(folder, {}, key).partition(', ')[2]}"
 
 
-def result(cases, answers, first):
+def result(cases, answers, first, judged=state_of):
     """The lines of results/{parser}-{version}.tsv: `first`, its head, and for each case no
-    answer, only what became of it."""
+    answer, only what became of it, as `judged` tells it."""
     return [first, "id\tcase\tstate\tlacks", *(
-        "\t".join([case["id"], digest(case), state_of(case, answer),
+        "\t".join([case["id"], digest(case), judged(case, answer),
                    "yes" if not is_probe(case) and is_told_lacked(case["name"], answer) else ""])
         for case in cases for answer in [answers[case["id"]]])]
 
@@ -761,6 +765,49 @@ def run_official(folder, about, suite, variant=None):
             official_head(folder, variant and variant["key"]), states), encoding="utf-8")
 
 
+def run_words(folder, about):
+    """Asks a parser that gives no expanded text for the pages of words.py, and writes its two
+    results."""
+    # It takes from here what every run has.
+    import words
+    version, judge, sets, want = about["version"], official.judge_states(), case_sets(), \
+        words.wanted(about)
+    shown = words.pages([case for some in sets.values() for case in some.cases],
+                        lines(words.ANSWERED))
+    tests = [{**case, "as": want} for case in official.asked_of_all(judge)[words.SUITE]]
+    wikis, lines_, given = official.wikis(), {}, []
+    with open(cache() / "logs" / f"{folder.name}-{version}-words.log", "wb") as log:
+        start = container(built(folder, version, log), log)
+        answers = {}
+        for site in dict.fromkeys(case["site"] for case in tests):
+            answers.update(answers_of(start, wikis[site], [
+                case for case in tests if case["site"] == site], LIMITS, version))
+        states = {case["id"]: official.State(official.digest(case), words.test_state(
+            case, answers[case["id"]]), "") for case in tests}
+        for some in sets.values():
+            cases = words.asked(about, some.cases, shown)
+            if not cases:
+                continue
+            found = answers_of(start, {"site": some.site, "entities": some.entities}, cases,
+                               LIMITS, version)
+            answers.update(found)
+            for case in cases:
+                lines_[case["id"]] = words.state_of(case, found[case["id"]])
+            given += cases
+    with open(cache() / "answers" / f"words-{folder.name}-{version}.jsonl", "w",
+              encoding="utf-8") as file:
+        for id_, answer in answers.items():
+            state = states[id_].state if id_ in states else lines_[id_]
+            file.write(json.dumps({"state": state, **answer}, ensure_ascii=False) + "\n")
+    print("official tests:", dict(collections.Counter(one.state for one in states.values())))
+    print("cases:", dict(collections.Counter(lines_.values())))
+    (RESULTS / words.tests_file_of(folder.name, about)).write_text(
+        official.written(official_head(folder), states), encoding="utf-8")
+    (RESULTS / words.file_of(folder.name, about)).write_text("\n".join(result(
+        given, answers, head(folder, sets), lambda case, _: lines_[case["id"]])) + "\n",
+        encoding="utf-8")
+
+
 def run_trees(folder, about, row):
     """Asks the parser for trees: of all cases, which makes its result, or of a row."""
     version, (site, cases) = about["version"], trees.cases()
@@ -900,7 +947,8 @@ def main(arguments):
     asked = dict(zip(arguments[1::2], arguments[2::2]))
     if len(arguments) % 2 == 0 or not asked.keys() <= {
             "--cases", "--only", "--official", "--trees", "--variant", "--judge", "--ask",
-            "--runs"} or "--runs" in asked and len(asked) > 1 or \
+            "--runs", "--words"} or len(asked) > 1 and not asked.keys().isdisjoint(
+                {"--runs", "--words"}) or asked.get("--words", "all") != "all" or \
             {"--trees", "--variant"} <= asked.keys() or \
             "--judge" in asked and (asked["--judge"] != "saved"
                                     or not asked.keys() <= {"--judge", "--variant"}) or \
@@ -934,6 +982,13 @@ def main(arguments):
     version, called = about["version"], version_of(about, variant)
     for part in ("logs", "answers"):
         (cache() / part).mkdir(parents=True, exist_ok=True)
+    if "--words" in asked:
+        try:
+            run_words(folder, about)
+        except (Broken, Refused) as broken:
+            print(f"run.py: {folder.name} is not measured: {broken}", file=sys.stderr)
+            return 1
+        return 0
     if "--official" in asked or "--trees" in asked:
         try:
             if "--trees" in asked:

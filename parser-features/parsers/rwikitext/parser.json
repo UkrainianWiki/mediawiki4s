@@ -10,7 +10,7 @@
   "language": "Rust",
   "changed": "2026-12-08",
   "told": [
-    "the pages of the case and the one picture of the probes, by its own `WikiData`, under the English names of namespaces, which it asks by",
+    "the pages and files of the case and the one picture of the probes, by its own `WikiData`, under the English names of namespaces, which it asks by",
     "the title of the page, the wiki's language and the time (`WikiContext`). It has no place for a wiki's own names of functions and namespaces or its messages"
   ],
   "notes": [
@@ -100,7 +100,7 @@
       "row": "conditions and calculation",
       "answer": "partly",
       "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37",
-      "note": "`#if`, `#ifeq`, `#ifexist` and `#switch`, no `#ifexpr` or `#iferror`. Asked for the pages of the feature's 18 official tests, it showed 10 right"
+      "note": "`#if`, `#ifeq`, `#ifexist` and `#switch`, no `#ifexpr` or `#iferror`"
     },
     {
       "row": "dates",
@@ -112,7 +112,7 @@
       "row": "variables of page and wiki",
       "answer": "partly",
       "url": "https://github.com/librewiki/rWikiText/blob/06475c9ca04383be5e2ffb3e017a25f48784ff95/docs/compatibility.md?plain=1#L37",
-      "note": "the title, the language and the time, under their English names. Asked for the pages of our cases, it had some of them right"
+      "note": "the title, the language and the time, under their English names"
     },
     {
       "row": "tree",
