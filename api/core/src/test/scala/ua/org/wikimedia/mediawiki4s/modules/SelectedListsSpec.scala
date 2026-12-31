@@ -329,8 +329,9 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     rows.map(_.change) shouldBe Vector(
       Change.Edit(RevisionId(5002), RevisionId(5001)),
       Change.New(RevisionId(5003)),
-      Change.Log(Some(LogId(7005))),
-      Change.Log(None),
+      Change.Log(Some(LogId(7005)), None),
+      Change.Log(None, None),
+      Change.Log(Some(LogId(7006)), Some(RevisionId(5007))),
       Change.Categorize(RevisionId(5004), Some(RevisionId(5000))),
       Change.Categorize(RevisionId(5006), None),
       Change.External(Some(RevisionId(5005)), Some(RevisionId(5004))),

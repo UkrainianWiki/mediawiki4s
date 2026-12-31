@@ -173,8 +173,12 @@ object RecentChanges:
     /** A page creation: its first revision. */
     case New(revision: RevisionId)
 
-    /** A log entry: its id, `None` when its action is hidden from this reader. */
-    case Log(id: Option[LogId])
+    /** A log entry: its id, and the revision it made (a move's, an upload's or a protection's null
+      * revision: `ManualLogEntry::getAssociatedRevId`, written as `rc_this_oldid` by
+      * `RecentChangeStore::createLogRecentChange`), `None` where the server sends 0; both `None`
+      * when the entry's action is hidden from this reader.
+      */
+    case Log(id: Option[LogId], revision: Option[RevisionId])
 
     /** A page added to or removed from a category, under the category's title: the page's revision
       * that did it (`CategoryMembershipChange`, `$revision->getId()`) and that edit's previous
@@ -216,7 +220,7 @@ object RecentChanges:
     kind match
       case ChangeType.Edit       => Change.Edit(needed("revid"), needed("old_revid"))
       case ChangeType.New        => Change.New(needed("revid"))
-      case ChangeType.Log        => Change.Log(id("logid").map(LogId(_)))
+      case ChangeType.Log        => Change.Log(id("logid").map(LogId(_)), revision("revid"))
       case ChangeType.Categorize => Change.Categorize(needed("revid"), revision("old_revid"))
       case ChangeType.External   => Change.External(revision("revid"), revision("old_revid"))
 
