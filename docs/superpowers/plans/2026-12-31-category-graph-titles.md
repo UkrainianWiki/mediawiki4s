@@ -83,7 +83,7 @@
   - `TopicList.Row.title: PageTitle`; `way` and `entries` stay text
   - `Words.name(name: CategoryName): String`, `Words.title(title: PageTitle): String` in the command line
 
-- [x] **Step 1: keep what `main` writes.** In `~/.cache/mediawiki4s/perf/{date}-graph-titles/`, with a README and a script: build the jar of `origin/main`, then on the kept graph of the Ukrainian Wikipedia `list` for Фізика, Музика and Шахи and `explain` for three articles of each, two of them with a space in the title; also the errors for an unknown category and an unknown article. At most three programs at a time.
+- [x] **Step 1: keep what `main` writes.** In `~/.cache/mediawiki4s/perf/{date}-graph-titles/`, with a README and a script: build the jar of `origin/main`, then on the kept graph of the Ukrainian Wikipedia `list` for Музика, Шахи and Птахи and `explain` for five articles, with a space or an underscore in some titles (the review compared Фізика too); also the errors for an unknown category and an unknown article. At most three programs at a time.
 - [x] **Step 2: write the tests.** The specs' expected values take the types, and in the spec of the rules' names:
 
 ```scala
