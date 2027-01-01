@@ -1,7 +1,7 @@
 # Bindings generated from metadata: design
 
-**Status:** approved 2027-01-02, with the corrections of [the plan](../plans/2027-01-02-binding-metadata.md)
-("Corrections to the design") to be confirmed with it. The owner chose on 2027-01-02 to generate bindings from metadata files
+**Status:** approved 2027-01-02, with the corrections of
+[the plan](../plans/2027-01-02-binding-metadata.md) ("Corrections to the design"). The owner chose on 2027-01-02 to generate bindings from metadata files
 instead of writing one-time drafts. It takes the place of two pieces planned apart: the answer keys
 of modules without a binding, and the bindings of the most used lists.
 
