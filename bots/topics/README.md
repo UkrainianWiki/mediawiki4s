@@ -60,6 +60,8 @@ A User-Agent set without a contact is refused.
 | `--out FILE` | `list` | where the certain articles go; `FILE.about.txt` is written beside it |
 | `--undecided FILE` | `list` | write the undecided and contradictory articles too, to a file of their own |
 | `--beside FILE` | `list` | write where the articles of a project of another wiki stand in the topic ([Beside another wiki](#beside-another-wiki)) |
+| `--past-discussed` | `list` | follow the [links to discuss](#links-to-discuss), as if the wiki had decided so; no file is changed |
+| `--graph-only` | `prepare` | make the graph alone: no statements, and no rulebook is needed |
 | `--article TITLE` | `explain` | the article |
 | `--most N` | `explain` | at most so many ways (10) |
 
@@ -122,6 +124,13 @@ come whole. A graph or a statements' file of today that is kept already is not m
 says which wiki it is for and what was fetched: when the rulebook has come to need more on the same
 day, `prepare` says so and fetches all of it again. Another wiki's file is refused by every command.
 
+With `--graph-only` it stops after the graph, for a wiki that has no rulebook. It asks nothing of Wikidata, the
+replicas or the API of a wiki, so `--wikidata` cannot stand beside it:
+
+```bash
+java -Xmx4g -jar "$JAR" prepare --graph-only --wiki pl.wikipedia
+```
+
 #### From a dump of Wikidata
 
 `--wikidata DIR` takes the statements from a folder of the links between Wikidata's items, and asks the
@@ -172,13 +181,15 @@ run         20261201: 425,493 categories, 1,445,165 articles, 1,062,849 links
 ratings     829,431 articles, by 150 projects
 statements  20261224, from Wikidata's query service
 rulebook    f5ccb50ebb5e
+cache       18 kept selections of rules, 2.4 MB
 
-links                  count   share
--------------------  -------  ------
-followed             651,528  61.30%
-stopped               82,257   7.74%
-  of them contested   14,366   1.35%
-undecided            329,064  30.96%
+links                   count   share
+--------------------  -------  ------
+followed              651,528  61.30%
+stopped                82,257   7.74%
+  of them contested    14,366   1.35%
+  of them to discuss        0   0.00%
+undecided             329,064  30.96%
 
 entry                    says    selects  decides
 -----------------------  ------  -------  -------
@@ -190,7 +201,8 @@ lock Час                 stop         23       23
 
 This is for the wiki as a whole, without a topic. An entry **selects** the links that it speaks of
 and **decides** those where it is the one named; several entries often select one link. `rulebook` is
-the version: twelve digits that change with any file of the rulebook. Notes at the end name what the
+the version: twelve digits that change with any file of the rulebook. `cache` is what is [kept of the
+rules](#what-is-kept-where). Notes at the end name what the
 rulebook speaks of and the graph or the statements lack.
 
 ### list
@@ -232,6 +244,9 @@ topic's category; the summary's line `project` says which it is and why. When th
 topic and little else, if there is one, but does not use it: a wider project's importance is not
 the topic's. An article that nobody has rated has three empty cells; when all are empty
 because no ratings are kept, `list` says so.
+
+With `--past-discussed` the list is the wider one that it would be if the [links to discuss](#links-to-discuss)
+were followed, and a line `to discuss` says so, or that the rulebook has no such link for the topic.
 
 A file that is there already is replaced whole or not at all. The undecided part of a topic can be
 large: that of "Фізика" takes over 700 MB, for each row has its way. An
@@ -304,6 +319,8 @@ AMBER (Дуже великий телескоп) is not in the list of Астр�
   Астрономічні установи > Європейська південна обсерваторія: stopped by organisation-stop
 ```
 
+A way that a [link to discuss](#links-to-discuss) closes is told as `stopped by link discuss …`.
+
 The rulebook's notes, which `status` and `list` give too, go to the standard error.
 
 Other answers: the run has no such article; the article is not below the topic, so no links lead to
@@ -317,6 +334,7 @@ through.
 | **followed** | a link | what is below it belongs to the parent's subject |
 | **stopped** | a link | what is below it is only associated with the parent |
 | **contested** | a stopped link | a follow rule and a stop rule both select it, and neither has all the other's conditions; stop wins |
+| **to discuss** | a stopped link | whether it belongs is for the wiki to decide ([links to discuss](#links-to-discuss)) |
 | **undecided** | a link | no entry speaks of it |
 | **certain** | an article | it is in the topic's own category or in one that followed links reach, or an `inside` line takes it in; no `outside` line speaks of it |
 | **undecided** | an article | no link of some way to it is stopped, but every such way has an undecided link |
@@ -336,13 +354,14 @@ tables and the first of each rule file, and nothing else is done until they are 
 
 | File | Lines |
 |---|---|
-| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below) and `references` (other wikis, for later checks) |
+| `wiki.tsv` (needed) | `wiki`, `prefix` (of its category namespace), `root` (the category all articles should be below), `references` (other wikis, for later checks) and, if the wiki has one, `split`: the word of a split's title, "за" in "X за країною", for later checks |
 | `rules/{name}.rq` | one rule in each file |
-| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for later checks. `avoid`, property, reason: no rule may use it |
-| `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on |
+| `marks.tsv` | `lock`, category, reason: nothing below it is followed, from any topic. `link`, `follow` or `stop`, parent, child, reason: this one link. `link`, `discuss`, parent, child, question: it stops until the wiki has decided ([links to discuss](#links-to-discuss)). `share`, category, category, percentage, reason, and `nested`, inner, outer, reason: for later checks. `avoid`, property, reason: no rule may use it |
+| `subjects.tsv` | `general` or `local`, category: the topics that later checks are made on. `main`, category: a main subject, under one of which every article should be; a category may be both |
 | `topics/{name}.tsv` | what holds for one topic only |
 | `ratings.tsv` | how the wiki names the categories of the articles that its projects have rated: `project`, the word before a project's name; `kind`, `level` and `importance`, each with a grade's word, or `-` for none, and how a name begins or ends. The best grade comes first, `kind` and `level` in one order. A wiki without the file has no ratings |
 | `foreign.tsv` | subject, category plainly not of it: for later checks |
+| `concepts.tsv` | for later checks, which are to judge articles by Wikidata: `lock`, item, reason. `topic`, category, `in` or `out`, item, reason ([below](#concepts)) |
 
 A lock is for a vague category, one whose members have nothing in common, such as "Час". A sound
 category that leaks is not locked: a `link` below it is stopped instead.
@@ -380,6 +399,39 @@ with](#beside-another-wiki). It may stand beside the line of the wiki's own:
 ```text
 project	en.wikipedia	Chess
 ```
+
+### Links to discuss
+
+Whether some links belong is not for one person to say: is every article about a species an article of biology? Such a
+link is written with its question, or with the address of the discussion, in `marks.tsv` or in a topic's file:
+
+```text
+link	discuss	Категорія:Біологія	Категорія:Організми	is every species an article of biology?
+```
+
+Until the wiki has decided, it stops as `link`, `stop` does. But it is no verdict: `status` counts these links apart, and
+`list --past-discussed` gives a topic's list with them followed. A topic's own `link` wins over the wiki's, so
+a topic can follow what the wiki still discusses. When the wiki has decided, write `follow` or `stop` in the place of `discuss`,
+with the discussion's address as the reason. One link has one line: `discuss` beside `follow` or `stop` for the same
+link in one file is a mistake.
+
+### Concepts
+
+Later checks are to ask Wikidata which articles belong to a subject: one whose class, occupation, genre
+or other statement leads to what the subject is about, as in `occupation: chemist, works in chemistry`. Some
+concepts lead there wrongly. `concepts.tsv` names them by their items. Today it is read and checked, and nothing uses it
+yet; it changes no list and decides no link:
+
+```text
+lock	Q795052	individual: every person is one, and biology and philosophy have it as a facet
+topic	Категорія:Біологія	in	Q16521	taxon: every article about a species has this class
+topic	Категорія:Астрономія	out	Q22719	spaceflight: engineering, and holds every astronaut
+```
+
+- `lock` is for a vague concept: nothing below it is to belong to any subject because of it.
+- `topic … in` gives a concept to one subject, even a locked one. `topic … out` takes one away from it. The category must be a
+  `general` or `local` one of `subjects.tsv`.
+- Two locks of one item, or two lines of one item for one subject, are a mistake.
 
 ### Writing a rule
 
@@ -437,23 +489,33 @@ selects and decides.
 | `~/.cache/mediawiki4s/topics` | `graph-{wiki}-{yyyyMMdd}.bin`, one for each run prepared | 147 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.checked`, beside a graph whose run's files were checked | empty |
 | the same | `statements-{wiki}-{yyyyMMdd}.tsv.gz`, one for each day | 32 MB |
+| the same | `statements-….tsv.gz.mediawiki4s-copy`, the same statements in a form that is read faster | 65 MB |
+| the same | `selection-{wiki}-….links`, the links that one rule selects, one for each text of a rule that was run | 133 KB each |
 | the same | `project-{wiki}-{name}-{yyyyMMdd}.tsv.gz`, a project of another wiki, one for each day read | under 1 MB |
 | the same | `graph-{wiki}-{yyyyMMdd}.mounted`, beside a graph made of a [mounted](#on-toolforge) run with its `dumpstatus.json` | empty |
 | `~/.cache/mediawiki4s/dumps` | the dumps' tables that `prepare` downloaded, laid out as at the dumps' site: `ukwiki/20261201/ukwiki-20261201-page.sql.gz` | the sizes that the dumps' site gives |
 
-`$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself. Any of
+`$XDG_CACHE_HOME` takes the place of `~/.cache` when it is set. Nothing is removed by itself but the selections (below). Any of
 these files can be deleted at any time: `prepare` makes them again, but the statements will be those
-of that day. Tables that an older version of the tool kept in `~/.cache/mediawiki4s/dumps` itself, all
+of that day. The copy of the statements needs no `prepare`:
+the next command makes it from the text, also when the text is another one than it was made of. A file given with `--statements` gets such
+a copy beside it too, unless its folder cannot be written to. Tables that an older version of the tool kept in `~/.cache/mediawiki4s/dumps` itself, all
 side by side, are not read any more and never deleted: remove them by hand. A file named `.mediawiki4s-….part` is left by a program that was killed and is safe to
 delete.
+
+**What a rule selected is kept**, so the next command does not run the rule again. The file's name is made
+of the rule's text, the topic when the rule needs it, and the very graph and statements that it was run on, so a rule that was edited is run, and a
+file never has to be deleted for being old. `status` tells what they take. `prepare` removes those whose graph or statements are not
+kept any more, those run on a file given with `--statements` among them, and says so. With `--folder` none are kept.
 
 **The statements' day matters.** The query service gives those of the day it is asked, whatever the
 run, a dump those of its own day. When the two are more than 45 days apart, every command warns, and so does the file beside a
 list. To work on an old run again, keep the statements of its time and give them with `--statements`,
 or take them from [a dump](#from-a-dump-of-wikidata) of that time.
 
-Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` take about ten
-seconds, most of it for loading, and run with `-Xmx1g`; making the graph takes half a minute once the
+Memory and time on ukwiki, on a desktop of 6 cores: `status`, `list` and `explain` run with `-Xmx1g`. On a busy computer
+`status` took 12 to 19 seconds when nothing was kept of the statements and the rules, and 7 to 10 from then on, most of it
+for loading; a list whose undecided articles are written takes longer, and an idle computer less; making the graph takes half a minute once the
 tables are there, with `-Xmx4g`. A larger wiki takes more: enwiki's graph needed about 10 GB.
 
 ## Without the network
@@ -506,8 +568,9 @@ the dumps' site instead, it makes that graph again from checked files.
 ## What is not there yet
 
 - The commands that find and test new entries (`leaks`, `gaps`, `overlaps`, `test`, `accept`,
-  `reject`) and the log of what was tried. `share`, `nested`, `foreign.tsv`, `subjects.tsv` and
-  `references` are read and checked, and nothing uses them yet.
+  `reject`) and the log of what was tried. `share`, `nested`, `foreign.tsv`, `concepts.tsv`, `subjects.tsv`,
+  `references` and `split` are read and checked, and nothing uses them yet.
+- How many articles [links to discuss](#links-to-discuss) keep out is not told: compare the list with that of `--past-discussed`.
 - Only ukwiki has a rulebook. Rules on Wikidata's statements carry over to another wiki; those on
   names, and the locks, do not.
 - Its rules were chosen by measurement, but no person has judged their links yet. Lists on Ukrainian
@@ -517,7 +580,7 @@ the dumps' site instead, it makes that graph again from checked files.
 
 - `contents-follow` joins any two categories that contain people, whatever they are known for, so the
   people of a science take in other people: the certain list of "Фізика" holds mathematicians and
-  engineers. How much harm it does is measured in the next part.
+  engineers. How much harm it does is not measured yet.
 - The stop rules leave a kind of thing undecided, so more is reached than belongs: over undecided links
   "Фізика" reaches more than half of all articles, much of it through "Оптика".
 - A rule sees one link, not the way that led to it: "below people only people" cannot be written.
@@ -535,8 +598,8 @@ the dumps' site instead, it makes that graph again from checked files.
 - `IN` is refused, and one filter takes at most about 100 alternatives joined by `||`.
 - A rule that takes over 30 seconds is stopped, and the command with it. A pattern of `REGEX` or
   `REPLACE` is refused with a count over 1,000 (`{1001}`) or with counts inside each other that come to
-  more than 100,000, and so is one with more than 20 parts that may match nothing, such as `()?`. A
-  rule whose `REPLACE` or `CONCAT` makes a text of more than 10,000 characters fails.
+  more than 100,000, and so is one with more than 20 parts that may match nothing, such as `()?`, or
+  with the flag `x`. A rule whose `REPLACE` or `CONCAT` makes a text of more than 10,000 characters fails.
 - A title's first letter is raised as MediaWiki does it, but for Georgian, whose Mkhedruli letters
   Java raises and MediaWiki does not, for a few letters that MediaWiki writes otherwise (`ǆ`, `ﬁ`,
   `ŉ`), and for wikis in Turkish, Azerbaijani, Crimean Tatar and Karakalpak, where MediaWiki raises
