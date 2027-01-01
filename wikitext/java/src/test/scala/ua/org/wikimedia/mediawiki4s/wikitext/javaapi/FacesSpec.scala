@@ -34,6 +34,11 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     Pair("Document", ScalaFace.members[Document], classOf[Page]),
     Pair("TemplateCall", ScalaFace.members[TemplateCall], classOf[Template]),
     Pair("Edit", ScalaFace.members[own.Edit], classOf[Edit]),
+    Pair(
+      "EditRefusedException",
+      ScalaFace.members[own.EditRefusedException],
+      classOf[EditRefusedException]
+    ),
     Pair("CategoryLink", ScalaFace.members[CategoryLink], classOf[Category]),
     Pair("Span", ScalaFace.members[own.Span], classOf[Span]),
     Pair("Part", ScalaFace.members[own.Part], classOf[Node.Part]),
@@ -101,6 +106,13 @@ class FacesSpec extends AnyFlatSpec with Matchers:
   "Swallowed" should "have the same values" in {
     Swallowed.values.map(value => value -> value.own.toString.toUpperCase).toVector shouldBe
       ScalaFace.cases[own.Swallowed].map(_.toUpperCase).map(name => Swallowed.valueOf(name) -> name)
+  }
+
+  "the reasons of a refusal" should "be the same" in {
+    own.EditRefusal.values.map(reason => EditRefusal.of(reason).name).toVector shouldBe
+      ScalaFace.cases[own.EditRefusal].map(FacesSpec.constant)
+    EditRefusal.values.map(_.name).toVector shouldBe
+      ScalaFace.cases[own.EditRefusal].map(FacesSpec.constant)
   }
 
   private def isShown(member: JavaMember): Boolean =
@@ -187,3 +199,8 @@ class FacesSpec extends AnyFlatSpec with Matchers:
     val bytes = Using.resource(classOf[Wiki].getResourceAsStream(name))(_.readAllBytes())
     String(bytes, ISO_8859_1) should include("Lorg/jspecify/annotations/NullMarked;")
   }
+
+private object FacesSpec:
+
+  /** The name of a Scala case as Java writes a constant: `NotATemplate` is `NOT_A_TEMPLATE`. */
+  def constant(name: String): String = name.replaceAll("(?<!^)(?=[A-Z])", "_").toUpperCase
