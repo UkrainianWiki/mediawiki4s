@@ -39,11 +39,11 @@
 - Regenerated: the five `docs.json`, by `sbt generateModules coverageReport`
 - Test: `api/apidocs/…/LinksSpec.scala`, `api/cli/…/mwx/RowSourceSpec.scala` (or the spec that covers `RowSource`)
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `LinksSpec`: `links.feeds("parse", "langlinks[].title")` and `("parse", "iwlinks[].title")` are empty, and `otherWiki` is true for both; `links.feeds("query+links", "title")` holds the target `query` `titles`.
   - `RowSource`: over `prop=links` in pages mode, `title` is the page's own and `links[].title` is `query+links`'.
-- [ ] **Step 2: Run them to see them fail:** `sbt "apidocs/testOnly *LinksSpec" "cli/testOnly *RowSource*"`
-- [ ] **Step 3: Add these lines, sorted** (tabs between the fields):
+- [x] **Step 2: Run them to see them fail:** `sbt "apidocs/testOnly *LinksSpec" "cli/testOnly *RowSource*"`
+- [x] **Step 3: Add these lines, sorted** (tabs between the fields):
 
 ```
 block	id	BlockId
@@ -71,12 +71,14 @@ parse	templates[].title	PageTitle
 parse	tocdata.sections[].fromTitle	PageTitle
 protect	title	PageTitle
 purge	title	PageTitle
+query+allusers	blockid	BlockId
 query+backlinks	redirlinks[].ns	Namespace
 query+backlinks	redirlinks[].pageid	PageId
 query+backlinks	redirlinks[].title	PageTitle
 query+images	title	FileTitle
 query+info	protection[].source	PageTitle
 query+links	title	PageTitle
+query+proofread	proofread.quality_text	CategoryName
 query+proofreadinfo	proofreadnamespaces.index.id	Namespace
 query+proofreadinfo	proofreadnamespaces.page.id	Namespace
 query+proofreadinfo	proofreadqualitylevels[].category	CategoryName
@@ -94,9 +96,9 @@ wbsearchentities	search[].title	PageTitle
 ```
 
   Keys with a shared line (`pageid`, `revid`, `logid`, `ns`, `userid`) need none at the top of an answer. A line found missing or wrong in Task 3 is corrected here, in PR 1's branch, and regenerated.
-- [ ] **Step 4:** Add the two `parse` titles to `Links.OtherWiki`, each with its comment. Give every new line an entry in `ReadOutside`, or in `Nested` for a path with `.` or `[]`, naming the decoder that reads it.
-- [ ] **Step 5: Regenerate and run:** `sbt generateModules coverageReport`, then `sbt codegen/test core/test apidocs/test cli/test wikimedia/test wikibase/test wikisource/test` (project names from `sbt projects`). Expected: PASS; only `docs.json` files differ among the generated ones. A help text or chain that a spec pins may gain links: check that each is right before you update the spec.
-- [ ] **Step 6: Commit:** `feat(codegen): the answer keys that decoders read by hand`
+- [x] **Step 4:** Add the two `parse` titles to `Links.OtherWiki`, each with its comment. Give every new line an entry in `ReadOutside`, or in `Nested` for a path with `.` or `[]`, naming the decoder that reads it.
+- [x] **Step 5: Regenerate and run:** `sbt generateModules coverageReport`, then `sbt codegen/test core/test apidocs/test cli/test extWikimedia/test extWikibase/test extWikisource/test` (project names from `sbt projects`). Expected: PASS; only `docs.json` files differ among the generated ones. A help text or chain that a spec pins may gain links: check that each is right before you update the spec.
+- [x] **Step 6: Commit:** `feat(codegen): the answer keys that decoders read by hand`
 
 ---
 
@@ -165,7 +167,7 @@ These stay as they are, each with the rule's exception and its reason in Task 5:
 
 - [ ] **Step 1: Write the failing tests** in `IdKeyCheckSpec`, on sample objects: a declared key of another kind than its line, one without a line, a line that nothing declares, and a nested path each give one problem that names the module and the path; a key held in a `lazy val` and one in a `Vector` are found; a shared line (`*`) matches `pageid` at the top of an answer and not `links[].pageid`.
 - [ ] **Step 2: See them fail; Step 3: implement.** A nested line is now read by a declared key as a plain one is by a field. Remove from `ReadOutside` and `Nested` every entry that names a reader; those of modules without a binding stay. Run `session.UserInfo`'s keys as the module `query+userinfo`.
-- [ ] **Step 4: Run** `sbt core/test wikimedia/test wikibase/test wikisource/test`. Expected: PASS. A problem it finds in a real decoder is a finding: report it, do not only silence it.
+- [ ] **Step 4: Run** `sbt core/test extWikimedia/test extWikibase/test extWikisource/test`. Expected: PASS. A problem it finds in a real decoder is a finding: report it, do not only silence it.
 - [ ] **Step 5: Mutation check.** Change `Edit`'s `newrevid` key to read a `PageId` with the decoder adapted, see the check fail with `edit` and `newrevid` in its message, and put it back.
 - [ ] **Step 6: Commit:** `test(core): IdKeyCheck holds the decoders' declared keys to id-keys.tsv`
 

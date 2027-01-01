@@ -144,6 +144,8 @@ object Links:
     * same on every wiki, is the one field that holds across wikis).
     */
   private[apidocs] val OtherWiki: Set[(String, String)] = Set(
+    "parse" -> "iwlinks[].title", // a page of the wiki of the link's prefix
+    "parse" -> "langlinks[].title", // a page of the wiki of the other language
     "query+globaluserinfo" -> "merged[].id", // the account's id on the wiki of `merged[].wiki`
     "query+globalusage" -> "title", // a page of the wiki that uses the file
     "query+langlinks" -> "title" // a page of the wiki of the other language

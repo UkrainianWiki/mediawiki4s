@@ -84,6 +84,14 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     links.feeds("query+globaluserinfo", "id") should not be empty
   }
 
+  it should "be a parsed text's link to another wiki too" in {
+    for key <- Vector("langlinks[].title", "iwlinks[].title") do
+      withClue(key) {
+        links.feeds("parse", key) shouldBe empty
+        links.otherWiki("parse", key) shouldBe true
+      }
+  }
+
   it should "each name a key of the docs" in {
     val keys = ApiDocs().modules.flatMap(m => m.answerKeys.map(key => m.path -> key.path)).toSet
     Links.OtherWiki.filterNot(keys) shouldBe empty
@@ -175,6 +183,10 @@ class LinksSpec extends AnyFlatSpec with Matchers:
     do
       links.feeds(module, "title").map(link => (link.to.module, link.to.wireName)) should
         contain("query" -> "titles")
+  }
+
+  it should "link the titles of a page's links to the page set's titles" in {
+    targets(links.feeds("query+links", "title")) should contain(("query", "titles"))
   }
 
   it should "link querypage's titles to the page set's titles" in {

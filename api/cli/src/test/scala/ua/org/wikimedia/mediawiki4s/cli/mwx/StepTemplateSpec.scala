@@ -26,6 +26,16 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
 
   private def json(text: String, number: Int): Row = Row.Json(ujson.read(text), number)
 
+  /** The pages of X with one prop. */
+  private def after(prop: String): RowSource = RowSource.of(
+    ApiRequest(
+      "query",
+      Vector("prop" -> ParamValue.Single(prop), "titles" -> ParamValue.Single("X"))
+    ),
+    RowMode.Pages,
+    Facts.default
+  )
+
   "StepTemplate.of" should "find a multi-value hole and a single-value hole" in {
     val revisions = step("query", "prop=revisions", "revids={revid}")
     revisions.holes.map(hole => (hole.param, hole.multi)) shouldBe Vector(("revids", true))
@@ -110,16 +120,10 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
 
   it should "count the values a condition drops inside an array" in {
     // No recorded chain links an array of titles under a condition yet (a bare parameter takes the
-    // page's own title), so the linked hole is made by hand over a file title's link.
-    val afterLinks = RowSource.of(
-      ApiRequest(
-        "query",
-        Vector("prop" -> ParamValue.Single("links"), "titles" -> ParamValue.Single("X"))
-      ),
-      RowMode.Pages,
-      Facts.default
-    )
-    val made = later(afterLinks, "list=imageusage", "iutitle").fold(e => fail(e.render), identity)
+    // page's own title, or is refused beside a link's), so the linked hole is made by hand over a
+    // file title's link.
+    val made = later(after("info"), "list=imageusage", "iutitle")
+      .fold(e => fail(e.render), identity)
     val inArray = made.copy(holes = made.holes.map { hole =>
       hole.fill match
         case Fill.Linked(field, condition) =>
@@ -130,6 +134,11 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
     })
     val row = """{"title":"X","links":[{"ns":6,"title":"File:A.jpg"},{"ns":0,"title":"B"}]}"""
     inArray.fill(json(row, 1)) shouldBe Right(Fills(Vector(Filled(Vector("File:A.jpg"))), 1))
+  }
+
+  it should "refuse a bare title after a page's links, naming the page's title and the links'" in {
+    later(after("links"), "list=imageusage", "iutitle").left.map(_.render).left.getOrElse("") should
+      include("iutitle could take {title}, {links[].title}")
   }
 
   it should "repeat a single value beside each value of an array path" in {

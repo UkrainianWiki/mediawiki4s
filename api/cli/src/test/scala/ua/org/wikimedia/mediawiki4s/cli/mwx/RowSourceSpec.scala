@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.apidocs.AnswerSource
 
 class RowSourceSpec extends AnyFlatSpec with Matchers:
 
@@ -33,6 +34,16 @@ class RowSourceSpec extends AnyFlatSpec with Matchers:
       .fields
     fields.flatMap(_.paths.map(_.toString)) should contain allOf ("title", "categories[].title")
     fields.filter(_.paths.map(_.toString).contains("title")) should have size 1
+  }
+
+  it should "tell a page's own title from the title of a page it links to" in {
+    val fields = RowSource
+      .of(query("prop" -> "links", "titles" -> "A"), RowMode.Pages, Facts.default)
+      .fields
+    def sourceOf(path: String) =
+      fields.filter(_.paths.map(_.toString).contains(path)).map(_.field.source)
+    sourceOf("title") shouldBe Vector(AnswerSource.Shared)
+    sourceOf("links[].title") shouldBe Vector(AnswerSource.Module("query+links"))
   }
 
   it should "find the shared keys in the revisions of a list's pages" in {
