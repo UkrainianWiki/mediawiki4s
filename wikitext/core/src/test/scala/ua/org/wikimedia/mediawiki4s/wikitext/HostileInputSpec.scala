@@ -155,7 +155,14 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "ends of comments" -> times("-->") * 2,
     "ends of brackets" -> times("a]] b}} ") * 2,
     "ends of tables after blanks" -> times("\n" + " " * 20 + "|}}"),
-    "open links and their ends" -> (times("[[a ") + times("b]] ") + times("c]] "))
+    "open links and their ends" -> (times("[[a ") + times("b]] ") + times("c]] ")),
+    "calls in a value that took them" ->
+      ("{{a|b=<ref>" + times("{{a}} {{a|") + "<ref>c</ref>}}"),
+    "values that took a call each" -> times("{{a|<ref>{{a}}<ref>c</ref>}}"),
+    "one parameter many times" -> ("{{a" + times("|b=c") + "}}"),
+    "many parameters twice" ->
+      ("{{a" + ((1 to Times) ++ (1 to Times)).map(n => s"|b$n=c").mkString + "}}"),
+    "parameters twice in calls in calls" -> nested("{{a|b=c|b=", "}}")
   )
 
   behavior of "Document.faults"

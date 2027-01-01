@@ -33,3 +33,19 @@ enum FaultKind:
 
   /** `<!--` without its `-->`, which hides all that follows. */
   case UnclosedComment
+
+  /** A tag in a value of a call that is [[UnclosedTag]] and so took other calls of the same
+    * template into that value, as a `<ref name="x">` without its slash takes the rows after it.
+    * `related` has the `{{` of each, whether the call is whole there or only begins.
+    */
+  case SwallowedCalls
+
+  /** A parameter that a template is given more than once. The last one counts, and `related` are
+    * the earlier ones, each with its name.
+    *
+    * @param name
+    *   the parameter's, a number for one without a name
+    * @param isSame
+    *   whether the template would get the same value from each, so that nothing is lost
+    */
+  case DoubledParameter(name: String, isSame: Boolean)

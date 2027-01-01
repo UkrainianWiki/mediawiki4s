@@ -9,19 +9,23 @@ private[wikitext] object FaultFinder:
   /** The faults of `page`, in the order of the text. */
   def in(page: Document): Vector[Fault] =
     val nodes = page.allWithoutLinks.toVector
-    val rows = page.nodesWithoutLinks +: nodes.flatMap(rowsIn)
-    val brackets = rows.flatMap(BracketFaults.in(page.source, _))
-    (brackets ++ TagFaults(page, nodes).faults).sortBy(_.span.start)
+    val tags = TagFaults(page, nodes)
+    val rows = page.nodesWithoutLinks +: nodes.flatMap(rowsIn(_, tags))
+    val found = tags.faults ++ SwallowedCallFaults.in(page, tags) ++
+      rows.flatMap(BracketFaults.in(page.source, _)) ++ DoubledParameterFaults.in(page)
+    found.sortBy(_.span.start)
 
   /** The lists of siblings right in `node`: each name and value of a call, and the content of a
-    * heading or a tag.
+    * heading or a tag. A tag that took the end of another cuts the calls where it begins and ends,
+    * so what it holds tells nothing until it is mended.
     */
-  private def rowsIn(node: Node): Iterator[Vector[Node]] = node match
+  private def rowsIn(node: Node, tags: TagFaults): Iterator[Vector[Node]] = node match
     case Node.Template(_, name, arguments) => rowsOf(name, arguments)
     case Node.Parameter(_, name, defaults) => rowsOf(name, defaults)
-    case Node.Extension(_, _, _, children) => Iterator.single(children)
-    case Node.Heading(_, _, _, children)   => Iterator.single(children)
-    case _                                 => Iterator.empty
+    case tag: Node.Extension               =>
+      Option.when(!tags.isUnclosed(tag))(tag.children).iterator
+    case Node.Heading(_, _, _, children) => Iterator.single(children)
+    case _                               => Iterator.empty
 
   private def rowsOf(name: Part, arguments: Vector[Argument]): Iterator[Vector[Node]] =
     Iterator.single(name.nodes) ++ arguments.iterator.flatMap: argument =>

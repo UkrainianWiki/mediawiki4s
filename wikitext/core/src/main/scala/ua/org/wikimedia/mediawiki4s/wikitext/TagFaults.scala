@@ -34,6 +34,11 @@ private[wikitext] final class TagFaults(page: Document, nodes: Vector[Node]):
   val unclosed: Vector[Node.Extension] = nodes.collect:
     case tag: Node.Extension if lacksAngle(tag) || holdsItsOwn(tag) => tag
 
+  private val unclosedStarts: Set[Int] = unclosed.map(_.span.start).toSet
+
+  /** Whether `tag` is one of [[unclosed]]. */
+  def isUnclosed(tag: Node.Extension): Boolean = unclosedStarts(tag.span.start)
+
   def faults: Vector[Fault] =
     val asText = opened.collect:
       case (name, at) if !isTaken(name, at) =>

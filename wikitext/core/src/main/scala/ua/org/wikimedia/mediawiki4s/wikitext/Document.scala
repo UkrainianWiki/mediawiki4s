@@ -269,21 +269,35 @@ final class Document private[wikitext] (
   private[wikitext] def kept(part: Part): String = part.nodes match
     // Nearly every name and value.
     case Vector() | Vector(_: Node.Text) => text(part.span)
-    case nodes                           =>
-      val removed = Walk(nodes, insideKept).collect { case node: (Node.Comment | Node.Ignored) =>
-        node.span
-      }
-      textWithout(removed.toVector, part.span)
+    case _                               =>
+      val out = StringBuilder()
+      keptSpans(part).foreach(span => out.underlying.append(source, span.start, span.end))
+      out.result()
 
-  /** The source of `whole` without `removed`, spans in it in the order of the text. */
-  private def textWithout(removed: Vector[Span], whole: Span): String =
-    val starts = whole.start +: removed.map(_.end)
-    val ends = removed.map(_.start) :+ whole.end
-    val out = StringBuilder()
-    starts.zip(ends).foreach((from, until) => out.underlying.append(source, from, until))
-    out.result()
+  /** The pieces of [[kept]], found as they are asked for: a value may hold thousands of calls in
+    * one another, and its first letters may be enough. What stands before a node has no other one
+    * in it that is still to come.
+    */
+  private def keptSpans(part: Part): Iterator[Span] =
+    val end = Node.Comment(Span(part.span.end, part.span.end))
+    val none = Span(part.span.start, part.span.start)
+    (Walk(part.nodes, insideKept) ++ Iterator.single(end))
+      .scanLeft((part.span.start, none)):
+        case ((from, _), gone: (Node.Comment | Node.Ignored)) =>
+          (gone.span.end, Span(from, gone.span.start))
+        case ((from, _), node) => (node.span.start, Span(from, node.span.start))
+      .map((_, span) => span)
+
+  /** The first letters of [[kept]], without the blanks around them. */
+  private[wikitext] def beginning(part: Part): String =
+    val letters = keptSpans(part).flatMap(span => (span.start until span.end).iterator)
+    val first = letters.map(source.charAt).dropWhile(Blanks.isBlank).take(Beginning)
+    Blanks.trimmed(first.mkString)
 
 object Document:
+
+  /** So many letters tell nearly all values apart. */
+  private val Beginning = 64
 
   /** Stands for one document. Two are never equal. */
   private[wikitext] final class Mark

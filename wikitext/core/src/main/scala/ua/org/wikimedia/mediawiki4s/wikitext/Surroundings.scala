@@ -105,6 +105,20 @@ private[wikitext] final class Surroundings(page: Document):
     doubleBraces.isIn(span) &&
       Vector(calls, hiddenCalls).exists(_.get(template).exists(_.isIn(span)))
 
+  /** The braces of the calls of `template` that begin in `span`, those that a tag hides too, in the
+    * order of the text.
+    */
+  def callsOf(template: PageTitle, span: Span): Vector[Span] =
+    if !doubleBraces.isIn(span) then Vector.empty
+    else
+      Vector(calls, hiddenCalls)
+        .flatMap(_.get(template))
+        .flatMap(_.in(span))
+        .map(_.start)
+        .distinct
+        .sorted
+        .map(start => Span(start, start + "{{".length))
+
   /** Whether an opening tag in `span` is read as text, which a text after it could make a tag. The
     * links of the page are only read when there is a `<`.
     */
@@ -219,6 +233,15 @@ private[wikitext] object Surroundings:
     /** Whether one of them is whole in `span`. */
     def isIn(span: Span): Boolean =
       spans.lift(NodeRow.lastUpTo(starts, span.start - 1) + 1).exists(_.end < span.end)
+
+    /** Those that are whole in `span`. */
+    def in(span: Span): Vector[Span] =
+      spans
+        .slice(
+          NodeRow.lastUpTo(starts, span.start - 1) + 1,
+          NodeRow.lastUpTo(starts, span.end - 1) + 1
+        )
+        .filter(_.end < span.end)
 
     /** The last span that begins before `at`. */
     def lastBefore(at: Int): Option[Span] =

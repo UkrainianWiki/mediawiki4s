@@ -157,3 +157,90 @@ class FaultsSpec extends AnyFlatSpec with Matchers:
   it should "be sound when it only marks what other pages get" in {
     sound("<noinclude>a", "<onlyinclude>a", "a</includeonly>", "</noinclude>", "<includeonly>a")
   }
+
+  /** The same with the texts of `related`. */
+  private def related(text: String): Vector[(FaultKind, String, Vector[String])] =
+    val page = Wikitext.parse(text, syntax)
+    page.faults.map(fault =>
+      (fault.kind, page.text(fault.span), fault.related.map(span => page.text(span)))
+    )
+
+  behavior of "A value with other calls of its template"
+
+  private val swallowing =
+    "{{Row|a=<ref name=\"x\">b}}\n{{Row|a=c}}\n{{Row|a=<ref>d</ref>}} {{Row|a=e}}"
+
+  it should "be told at the tag that took them, and nothing else of what this tag holds" in {
+    related("{{Row|a=<ref name=\"x\">b}}\n{{Row|a=<ref>c</ref>}}") shouldBe Vector(
+      (UnclosedTag("ref"), "<ref name=\"x\">", Vector.empty),
+      (SwallowedCalls, "<ref name=\"x\">", Vector("{{"))
+    )
+  }
+
+  it should "be told with each call, a whole one and one that is cut" in {
+    val second = swallowing.indexOf("{{Row", 1)
+    val third = swallowing.indexOf("{{Row", second + 1)
+    Wikitext.parse(swallowing, syntax).faults.last shouldBe Fault(
+      SwallowedCalls,
+      Span("{{Row|a=".length, "{{Row|a=<ref name=\"x\">".length),
+      Vector(Span(second, second + 2), Span(third, third + 2))
+    )
+  }
+
+  it should "be told when the tag lacks its angle" in {
+    related("{{Row|a=<ref name=\"x\"/\n|b=1}}\n{{Row|a=<ref name=\"y\"/>}}") shouldBe Vector(
+      (UnclosedTag("ref"), "<ref name=\"x\"/", Vector.empty),
+      (SwallowedCalls, "<ref name=\"x\"/", Vector("{{"))
+    )
+  }
+
+  it should "be told of its own template only" in {
+    faults("{{Row|a=<ref name=\"x\">b {{c}} <ref>d</ref>}}") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name=\"x\">")
+    faults("{{#if:a|<ref name=\"x\">{{#if:b|c}} <ref>d</ref>}}") shouldBe
+      Vector(UnclosedTag("ref") -> "<ref name=\"x\">")
+  }
+
+  it should "be sound when the tag is whole or the call stands there rightly" in {
+    sound(
+      "{{Row|a=<nowiki>{{Row|b=1}}</nowiki>}}",
+      "{{Row|a=<ref>{{Row|b=1}}</ref>}}",
+      "{{Row|a={{Row|b=1}}}}"
+    )
+  }
+
+  behavior of "A parameter given twice"
+
+  it should "be told at the last one, with the earlier ones and whether the values are the same" in {
+    related("{{a|b=1|b=2}}") shouldBe
+      Vector((DoubledParameter("b", isSame = false), "b=2", Vector("b=1")))
+    related("{{a|b|1=b}}") shouldBe
+      Vector((DoubledParameter("1", isSame = true), "1=b", Vector("b")))
+    related("{{a| b = 1 |c|b=1| b=1}}") shouldBe
+      Vector((DoubledParameter("b", isSame = true), " b=1", Vector(" b = 1 ", "b=1")))
+    related("{{a|b=1|<!--c-->b=1|b=}}") shouldBe
+      Vector((DoubledParameter("b", isSame = false), "b=", Vector("b=1", "<!--c-->b=1")))
+  }
+
+  it should "be told in a call at any depth" in {
+    faults("{{a|<ref>{{b|c=1|c=1}}</ref>}}") shouldBe
+      Vector(DoubledParameter("c", isSame = true) -> "c=1")
+  }
+
+  it should "be told for each name" in {
+    faults("{{a|b=1|c=1|c=2|b=1}}") shouldBe Vector(
+      DoubledParameter("c", isSame = false) -> "c=2",
+      DoubledParameter("b", isSame = true) -> "b=1"
+    )
+  }
+
+  it should "be sound where the names differ, or only the wiki can tell" in {
+    sound(
+      "{{a|b=1|B=2}}",
+      "{{a|b|c}}",
+      "{{#switch:a|b=1|b=2}}",
+      "{{a|{{{x}}}=1|{{{x}}}=2}}",
+      "{{a|{{b}}=1|{{b}}=2}}",
+      "{{a{{b}}|c=1|c=2}}"
+    )
+  }
