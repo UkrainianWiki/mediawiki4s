@@ -8,8 +8,8 @@ The HTML has no marks, and the repair of a page ends and begins `<b>` and `<i>` 
 
 ## Made-up cases
 
-- 109 texts: each character as in MediaWiki's HTML, in all but two, which stand in `EmphasisAsMediaWikiSpec` with their reasons. One was found by asking: MediaWiki reads the marks of a file's caption before the links in it.
-- 3,000 random texts: as our renderer has them, whose own HTML of the 109 texts is MediaWiki's. Left out are texts that may have one of two known gaps.
+- 126 texts: each character as in MediaWiki's HTML, in all but two, which stand in `EmphasisAsMediaWikiSpec` with their reasons. Found by asking: MediaWiki reads the marks of a file's caption before the links in it, and chooses an uneven `'''` in a cell without the blanks before its text.
+- 3,000 random texts: as our renderer has them, whose own HTML of the 126 texts is MediaWiki's. Left out are texts that may have one of two known gaps.
 - The cases of mwparserfromhell and Sweble with bold and italic: where we give others than they, the suites name the case and the reason, and MediaWiki was asked about each. Most often mwparserfromhell takes a mark without an end for text, or lets a text go over several lines.
 
 ## Real pages
@@ -33,13 +33,13 @@ The 210 (4.7%) are not read wrongly: our renderer shows the page as it is writte
 
 ## Time
 
-Processor time of reading once on a page just parsed, the median of 15 runs after 30. `webLinks` and the renderer's step that writes the marks as HTML take them from the same place now; their times before are in brackets. `tables`, `lists` and `tags` are no slower either.
+Processor time of reading once on a page just parsed, the median of 15 runs after 30. The times before this change are in brackets: `webLinks` reads the marks of the whole page only when a `'''` or `''''` stands in the word of an address, as in the English text, and the renderer's step that writes the marks as HTML is no slower. Neither are `tables`, `lists` and `tags`.
 
 | Text | Characters | `webLinks` | Marks as HTML | `emphasis` | Texts |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| English Wikipedia | 288,905 | 35 ms (37) | 2.3 ms (2.4) | 27 ms | 768 |
-| French Wikipedia | 243,746 | 25 ms (27) | 1.4 ms (1.3) | 20 ms | 472 |
-| German Wikipedia | 206,394 | 46 ms (46) | 0.5 ms (0.4) | 56 ms | 15 |
+| English Wikipedia | 288,905 | 45 ms (37) | 2.2 ms (2.4) | 26 ms | 768 |
+| French Wikipedia | 243,746 | 26 ms (27) | 1.3 ms (1.3) | 20 ms | 472 |
+| German Wikipedia | 206,394 | 44 ms (46) | 0.4 ms (0.4) | 57 ms | 15 |
 | Ukrainian Wikipedia | 48,718 | 7 ms (7) | 0.6 ms (0.8) | 7 ms | 548 |
 
 `emphasis` reads the links and the tables of a page first, so its time has theirs in it.

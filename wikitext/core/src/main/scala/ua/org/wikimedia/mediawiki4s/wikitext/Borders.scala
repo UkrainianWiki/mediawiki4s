@@ -29,7 +29,8 @@ private[wikitext] object Borders:
     Places(spans.filter(span => span.start < span.end).sortBy(_.start))
 
   /** The text of `lines`, which are those of `nodes`, with an end of a line for each character in
-    * one of `borders`, and for what ends a heading.
+    * one of `borders` and for the blanks behind it, which MediaWiki takes from a cell, and for what
+    * ends a heading.
     */
   def cut(lines: SourceLines, nodes: Vector[Node], borders: Places): String =
     val cuts = if nodes.isEmpty then Vector.empty else borders.in(nodes.head.span.start, lines.end)
@@ -41,7 +42,9 @@ private[wikitext] object Borders:
         val start = lines.at(cut.start)
         // One that stands in a tag is cut when that is read.
         if start < chars.length && lines.place(start) == cut.start then
-          (start until lines.at(cut.end)).foreach(chars(_) = '\n')
+          val end = lines.at(cut.end)
+          val behind = chars.indexWhere(char => char != ' ' && char != '\t', end)
+          (start until (if behind < 0 then chars.length else behind)).foreach(chars(_) = '\n')
       headings.foreach: heading =>
         val end = lines.beforeBlanks(0, lines.at(heading.span.end))
         val start = (end - heading.level).max(0)

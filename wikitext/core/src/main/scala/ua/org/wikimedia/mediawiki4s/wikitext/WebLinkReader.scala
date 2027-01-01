@@ -27,9 +27,22 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
     if !cut.contains("''") then cut
     else
       val chars = cut.toCharArray
-      Quotes.inEachLine(cut): (marks, _) =>
-        marks.foreach(mark => (mark.start until mark.end).foreach(chars(_) = Siblings.Marker))
+      val words = WordsOfAddresses(cut)
+      Words.Quotes
+        .findAllMatchIn(cut)
+        .foreach: run =>
+          val length = run.end - run.start
+          val marked =
+            // What these mean the whole line tells, and it takes reading it. No other address ends.
+            if MaybeShifted(length) && words.hasAddress(run.start) then isMark
+            else (at: Int) => at >= run.start + Words.shownOf(length)
+          (run.start until run.end).filter(marked).foreach(chars(_) = Siblings.Marker)
       String(chars)
+
+  /** Whether the apostrophe at `at` is one of a mark. */
+  private def isMark(at: Int): Boolean =
+    val place = lines.place(at)
+    document.marks.hold(Span(place, place + 1))
 
   def read(): Vector[WebLink] =
     val found = Vector.newBuilder[WebLink]
@@ -99,6 +112,25 @@ private final class WebLinkReader(document: Document, nodes: Vector[Node], borde
           LinkTarget.category(targetOf(document, link), document.syntax.titles).isEmpty
 
 private[wikitext] object WebLinkReader:
+
+  /** So many apostrophes may have one more that is text than their number tells. */
+  private val MaybeShifted = Set(3, 4)
+
+  /** Tells of places in `text`, each behind the one before, whether an address may reach there. */
+  private final class WordsOfAddresses(text: String):
+
+    // scalafix:off DisableSyntax.var
+    private var at = 0
+    private var isIn = false
+    // scalafix:on DisableSyntax.var
+
+    def hasAddress(until: Int): Boolean =
+      while at < until do
+        val char = text.charAt(at)
+        if char <= ' ' then isIn = false
+        else if char == ':' || char == '/' then isIn = true
+        at += 1
+      isIn
 
   private val Nowhere = Places(Vector.empty)
 

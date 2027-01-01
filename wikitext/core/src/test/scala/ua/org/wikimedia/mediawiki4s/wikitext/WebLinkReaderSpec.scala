@@ -86,6 +86,14 @@ class WebLinkReaderSpec extends AnyFlatSpec with Matchers:
     found(s"''b\n$A/a''' c") shouldBe Vector(s"$A/a")
   }
 
+  it should "have it also in a file, in a cell and over cells in HTML" in {
+    found(s"[[File:a.jpg|thumb|''b\n$A/a''' c'']]") shouldBe Vector(s"$A/a")
+    found(s"[[File:a.jpg|thumb|''x|''b $A/a''' c''d]]") shouldBe Vector(s"$A/a'")
+    found(s"[[File:a.jpg|thumb|a [[b|''c]] $A/a''' ''d '']]") shouldBe Vector(s"$A/a'")
+    found(s"{|\n| '''bb $A/x'''c''d '''e\n|}") shouldBe Vector(s"$A/x")
+    found(s"<table><tr><td>''a</td><td>b $A/x''' c</td></tr></table>") shouldBe Vector(s"$A/x'")
+  }
+
   it should "begin with a protocol by name and behind no letter" in {
     found(s"//a.example x$A 1$A _$A https://") shouldBe empty
     found(s"HTTPS://a.example mailto:a@example.org") shouldBe

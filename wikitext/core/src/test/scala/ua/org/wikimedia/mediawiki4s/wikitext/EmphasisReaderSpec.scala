@@ -73,6 +73,25 @@ class EmphasisReaderSpec extends AnyFlatSpec with Matchers:
       Vector("b" -> "a''b ", "i" -> "b '''c d'")
   }
 
+  it should "choose it in a cell without the blanks before its text" in {
+    def contents(text: String) = found(text).map((kind, _, content) => kind -> content)
+    val chosen = Vector("i" -> "a bb'''c", "b" -> "c''d ")
+    for cell <- Vector("| ", "|\t", "! ", "|+  ", "| x || ", "| class=x | ") do
+      contents(s"{|\n$cell'''a bb'''c''d '''e\n|}") shouldBe chosen
+    contents("{|\n|\n '''bb''' cc'''dd ''e\n|}") shouldBe
+      Vector("b" -> "bb''' cc", "i" -> " cc'''dd ")
+    contents("<table><tr><td> '''a bb'''c''d '''e</td></tr></table>") shouldBe
+      Vector("b" -> "a bb'''c''d ", "i" -> "c")
+  }
+
+  it should "choose it behind an angle that is no tag as behind a longer word" in {
+    for angle <- Vector("<", ">") do
+      found(s"'''aa $angle'''c''d '''e").map((_, _, content) => content) shouldBe
+        Vector(s"aa $angle'''c", "c''d ")
+    found("'''aa &'''c''d '''e").map((_, _, content) => content) shouldBe
+      Vector("aa &'''c''d ", "c")
+  }
+
   it should "be read by themselves in a label and in a caption, whose ends of lines are blanks" in {
     found("''a [[b|c'' d]] e") shouldBe
       Vector(("i", "''a [[b|c'' d]] e", "a [[b|c'' d]] e"), ("i", "'' d", " d"))

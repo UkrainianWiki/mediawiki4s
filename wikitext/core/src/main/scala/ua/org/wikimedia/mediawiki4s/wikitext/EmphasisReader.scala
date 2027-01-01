@@ -88,25 +88,43 @@ private[wikitext] object EmphasisReader:
     * before those in it.
     */
   def read(document: Document): Vector[Emphasis] =
-    if document.source.indexOf('\'') < 0 then Vector.empty
-    else
+    val found = Vector.newBuilder[Emphasis]
+    foreachLine(document): (row, lines, marks, end) =>
+      found ++= EmphasisReader(lines)
+        .read(marks, end)
+        .filterNot(one => row.hidden.hold(one.span))
+    found.result().sortBy(one => (one.span.start, -one.span.end))
+
+  /** Where the apostrophes that mean something stand in `document`, at any depth. */
+  def marksIn(document: Document): Places =
+    val found = Vector.newBuilder[Span]
+    foreachLine(document): (_, lines, marks, _) =>
+      found ++= marks.map(mark => Span(lines.place(mark.start), lines.after(mark.end - 1)))
+    Places(found.result().sortBy(_.start))
+
+  /** Gives `read` each line of `document` with marks: its row, the text that the places are of, the
+    * marks and where the line ends.
+    */
+  private def foreachLine(document: Document)(
+      read: (Row, SourceLines, Vector[Mark], Int) => Unit
+  ): Unit =
+    if document.source.indexOf('\'') >= 0 then
       // MediaWiki has the cells of a table in HTML in one line.
       val borders = Borders.of(document.tables.filterNot(_.isHtml))
-      val found = Vector.newBuilder[Emphasis]
       val left = mutable.Stack(Row(document.nodes, isOneLine = false, Nowhere))
       while left.nonEmpty do
         val row = left.pop()
         val nodes = SourceLines.flat(row.nodes)
         if hasQuotes(document.source, nodes) then
           val lines = SourceLines(document.source, row.nodes, document.syntax)
-          val text = Borders.cut(lines, row.nodes, borders)
+          // An angle is a part of a tag by then, or a code.
+          val text = Borders
+            .cut(lines, row.nodes, borders)
+            .replace('<', Siblings.Marker)
+            .replace('>', Siblings.Marker)
           Quotes.inEachLine(if row.isOneLine then text.replace('\n', ' ') else text):
-            (marks, end) =>
-              found ++= EmphasisReader(lines)
-                .read(marks, end)
-                .filterNot(one => row.hidden.hold(one.span))
+            (marks, end) => read(row, lines, marks, end)
         nodes.foreach(node => left.pushAll(inside(document, node)): Unit)
-      found.result().sortBy(one => (one.span.start, -one.span.end))
 
   /** Siblings. The label of a link and the caption of a file are one line; what stands in `hidden`
     * is not shown.
