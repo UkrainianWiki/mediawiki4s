@@ -1780,6 +1780,57 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       }
   }
 
+  private def chainIo(out: PrintStream, err: ByteArrayOutputStream): Io =
+    Io.streams(
+      out,
+      PrintStream(err, true, StandardCharsets.UTF_8),
+      Iterator("A", "B"),
+      false,
+      Io.DefaultWidth
+    )
+
+  private val chainArgs = Vector("query", "prop=info", "titles={}", "--all")
+
+  it should "exit a chain with the signal's status when a stop and a failed stdout come together" in {
+    for signal <- Vector(ExitStatus.Interrupted, ExitStatus.Terminated) do
+      val stop = StopSignal()
+      val err = ByteArrayOutputStream()
+      val scripted = ScriptedBackend.sync(infoStep("A|B")(Reply.json(twoPages)))
+      val probe = Probe(scripted, () => stop.stopIfWriting(signal) shouldBe true)
+      val status = Run.line(chainArgs, anonymous, chainIo(failing, err), probe, Facts.default, stop)
+      scripted.assertExhausted()
+      withClue(s"$signal: ")(status shouldBe signal)
+  }
+
+  it should "write a chain's held rows inside its window, a stop then giving the signal's status" in {
+    val stop = StopSignal()
+    val err = ByteArrayOutputStream()
+    val pressed = AtomicBoolean(false)
+    val pressing = PrintStream(
+      new OutputStream:
+        def write(b: Int): Unit =
+          if !pressed.getAndSet(true) then stop.stopIfWriting(ExitStatus.Interrupted) shouldBe true
+    )
+    val scripted = ScriptedBackend.sync(infoStep("A|B")(Reply.json(twoPages)))
+    val status =
+      Run.line(
+        chainArgs ++ Vector("-o", "table"),
+        anonymous,
+        chainIo(pressing, err),
+        scripted,
+        Facts.default,
+        stop
+      )
+    pressed.get shouldBe true
+    status shouldBe ExitStatus.Interrupted
+  }
+
+  it should "check a placeholder with a value of its parameter's kind" in {
+    val ran =
+      run(anonymous, ScriptedBackend.sync(), "--check", "query", "list=allpages", "apdir={}")
+    withClue(ran.io.errText.mkString("\n"))(ran.status shouldBe ExitStatus.Ok)
+  }
+
   it should "keep a failed read's status and print no token when stdout fails at the end" in {
     val err = ByteArrayOutputStream()
     val backend = ScriptedBackend.sync(

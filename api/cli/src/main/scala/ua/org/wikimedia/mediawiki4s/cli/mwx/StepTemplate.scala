@@ -65,7 +65,8 @@ private[mediawiki4s] final case class StepTemplate(
     action: String,
     built: Built,
     holes: Vector[Hole],
-    facts: Facts
+    facts: Facts,
+    samples: Vector[String]
 ):
 
   /** One request per row: a hole is in a parameter of one value. */
@@ -258,7 +259,13 @@ private[mediawiki4s] object StepTemplate:
       marked = source.fold(words)(_ => words.map(bare(_, layout)))
       built <- ParamReader.read(action, marked, facts, env, Files.readAllBytes, unknown)
       holes <- holesOf(built, layout, source.getOrElse(RowSource.Unknown), facts)
-      step = StepTemplate(action, unescaped(built, holes, layout), holes, facts)
+      step = StepTemplate(
+        action,
+        unescaped(built, holes, layout),
+        holes,
+        facts,
+        holes.map(sample(_, layout))
+      )
       _ <- Either.cond(
         !(step.wholeLines && step.templates.exists(_.fields.nonEmpty)),
         (),
@@ -284,6 +291,29 @@ private[mediawiki4s] object StepTemplate:
           case other => name -> other
     }
     built.copy(params = params)
+
+  private val SampleId = "1"
+  private val SampleText = "Example"
+  private val SampleTimestamp = "2001-01-01T00:00:00Z"
+  private val SampleExpiry = "infinite"
+
+  /** The value `--check` and `--explain` fill a hole with: one of its parameter's kind (the first
+    * of an enumeration's values), in its written value.
+    */
+  private def sample(hole: Hole, layout: Layout): String =
+    val base = layout.lookup(hole.param).map(_.doc).fold(SampleId) { doc =>
+      doc.kind match
+        case ParamKind.Enumeration =>
+          doc.enumeration.flatMap(_.values.headOption).fold(SampleText)(_.wire)
+        case ParamKind.Text(_)   => SampleText
+        case ParamKind.Timestamp => SampleTimestamp
+        case ParamKind.Expiry    => SampleExpiry
+        case _                   => SampleId
+    }
+    hole.fill match
+      case Fill.Written(template) =>
+        template.render(template.fields.map(_ -> base).toMap, base)
+      case _: Fill.Linked => base
 
   /** A bare word of a known parameter that is not a flag, marked as a bare parameter's. */
   private def bare(word: Word, layout: Layout): Word = word match

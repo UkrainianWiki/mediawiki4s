@@ -55,7 +55,7 @@ mwx edit title=Sandbox text='Hello' --wiki=example.org --confirm
 
 ### Values from stdin
 
-A placeholder in a parameter's value takes values from stdin, a line at a time: `{}` the whole line, `{field}` a field of a JSON line (`{a.b}` below it, `{a[]}` each value of an array); `\{` is a brace, and so is a run of two or more. It goes in any parameter but a text, a password and a raw one, and blank lines are left out.
+A placeholder in a parameter's value takes values from stdin, a line at a time: `{}` the whole line, `{field}` a field of a JSON line (`{a.b}` below it, `{a[]}` each value of an array); `\{` is a brace, and so is a run of two or more. It goes in any parameter but a text, a password and a raw one, a flag, and one that selects a module (`list`, `prop`, `meta`, `generator`, read before the placeholders), and blank lines are left out.
 
 ```sh
 # a title per line: 50 to a request (500 with apihighlimits), each title sent once

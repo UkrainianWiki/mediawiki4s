@@ -62,13 +62,9 @@ private[mediawiki4s] object Run:
   val ChainCut: String =
     s"the chain stopped at its bound: --${Options.All.long} reads all of it"
 
-  /** The value a hole is checked with (`--check`), which an id, a namespace and a title all take.
-    */
-  private val SampleValue = "1"
-
-  /** The request of `step` with each hole filled by [[SampleValue]]. */
+  /** The request of `step` with each hole filled by a value of its parameter's kind. */
   private def sampleOf(step: StepTemplate): ApiRequest =
-    step.request(Vector(Filled(Vector.fill(step.holes.size)(SampleValue))))
+    step.request(Vector(Filled(step.samples)))
 
   /** The line on stderr of what a step of a chain did. */
   def stepLine(count: StepCount): String =
@@ -396,8 +392,8 @@ private[mediawiki4s] object Run:
 
     /** A chain of reads ([[Chain]]), its first step fed by stdin when it has holes: refused with
       * `--resume` and `--print-code`, with a step that writes, and with holes in its first step
-      * while stdin is a terminal; with `--check` each step is checked with its holes filled by
-      * [[SampleValue]], and stdin is not read.
+      * while stdin is a terminal; with `--check` each step is checked with its holes filled by a
+      * value of its parameter's kind, and stdin is not read.
       */
     def chain(steps: Vector[StepTemplate], maxLag: Option[Int]): Either[UsageError, ExitStatus] =
       val plain = steps.map(step =>
@@ -479,8 +475,9 @@ private[mediawiki4s] object Run:
             )
           val sink = Formats.Sink(Formats.chosen(options.output, io), io)
           val input = Option.when(steps.head.holes.nonEmpty)(stdinRows(steps.head.wholeLines))
-          val result = stop.duringWrites(
-            Chain.run(
+          // The rows a format holds are written inside the window too.
+          val (result, count) = stop.duringWrites {
+            val ran = Chain.run(
               wiki,
               steps,
               input,
@@ -491,15 +488,16 @@ private[mediawiki4s] object Run:
               () => io.outFailed,
               options.raw
             )
-          )
-          val count = sink.finish()
+            ran -> sink.finish()
+          }
           result.counts.foreach(counted => io.err(stepLine(counted)))
           io.err(rowCount(count))
           result.end match
-            case ChainEnd.Complete   => ExitStatus.Ok
-            case ChainEnd.OutputLost => ExitStatus.Ok
-            case ChainEnd.Stopped    => stopped(stop)
-            case ChainEnd.Cut        =>
+            case _ if stop.stoppedWith.isDefined => stopped(stop)
+            case ChainEnd.Complete               => ExitStatus.Ok
+            case ChainEnd.OutputLost             => ExitStatus.Ok
+            case ChainEnd.Stopped                => stopped(stop)
+            case ChainEnd.Cut                    =>
               io.err(ChainCut)
               ExitStatus.Ok
             case ChainEnd.Failed(step, error, sent) =>
