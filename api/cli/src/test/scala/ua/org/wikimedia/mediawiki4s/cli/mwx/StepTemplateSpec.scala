@@ -2,7 +2,14 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.apidocs.{
+  AnswerField,
+  AnswerKey,
+  AnswerKind,
+  AnswerSource,
+  IdType
+}
 
 class StepTemplateSpec extends AnyFlatSpec with Matchers:
 
@@ -99,4 +106,98 @@ class StepTemplateSpec extends AnyFlatSpec with Matchers:
   it should "say that a line of stdin is no JSON for a field" in {
     step("query", "prop=info", "pageids={pageid}").fill(Row.Line("not json", 2)) shouldBe
       Left(RowProblem.NotJson(2))
+  }
+
+  private val afterRecentChanges = RowSource.of(
+    ApiRequest("query", Vector("list" -> ParamValue.Single("recentchanges"))),
+    RowMode.ListItems("recentchanges"),
+    Facts.default
+  )
+
+  private def later(source: RowSource, texts: String*) =
+    StepTemplate.of("query", words(texts*), Facts.default, Map.empty, false, Some(source))
+
+  "StepTemplate.of after a step" should "fill a bare revids with recentchanges' revid, its name winning" in {
+    val made = later(afterRecentChanges, "prop=info", "revids").fold(e => fail(e.render), identity)
+    made.holes.map(_.fill) match
+      case Vector(Fill.Linked(field, None)) =>
+        field.paths shouldBe Vector(path("revid"), path("revisions[].revid"))
+      case other => fail(s"not one linked hole: $other")
+    made.fill(json("""{"revid":7,"old_revid":6}""", 1)) shouldBe Right(Vector(Filled(Vector("7"))))
+    made.fill(json("""{"type":"log"}""", 2)) shouldBe Left(RowProblem.LeftOut)
+    made.fill(json("""{"pageid":1,"revisions":[{"revid":11},{"revid":12}]}""", 3)) shouldBe
+      Right(Vector(Filled(Vector("11")), Filled(Vector("12"))))
+  }
+
+  it should "refuse a bare parameter with two candidates, naming them" in {
+    val source = RowSource(
+      Vector(
+        SourceField(
+          AnswerField(
+            AnswerSource.Module("query+a"),
+            AnswerKey("first", AnswerKind.Id(IdType.PageId))
+          ),
+          Vector(path("first"))
+        ),
+        SourceField(
+          AnswerField(
+            AnswerSource.Module("query+a"),
+            AnswerKey("second", AnswerKind.Id(IdType.PageId))
+          ),
+          Vector(path("second"))
+        )
+      )
+    )
+    val message = later(source, "prop=info", "pageids").left.map(_.render).left.getOrElse("")
+    message should include("{first}")
+    message should include("{second}")
+  }
+
+  it should "refuse a {title} into revids, naming its kind" in {
+    later(afterRecentChanges, "prop=info", "revids={title}").left.map(_.render) shouldBe
+      Left("{title} cannot fill revids: it holds a PageTitle")
+  }
+
+  it should "take a path no key names on trust" in {
+    later(afterRecentChanges, "prop=info", "revids={comment}").isRight shouldBe true
+  }
+
+  it should "refuse a field of another wiki" in {
+    val source = RowSource(
+      Vector(
+        SourceField(
+          AnswerField(
+            AnswerSource.Module("query+globaluserinfo"),
+            AnswerKey("merged[].id", AnswerKind.Id(IdType.UserId))
+          ),
+          Vector(path("merged[].id"))
+        )
+      )
+    )
+    later(source, "list=users", "ususerids={merged[].id}").left
+      .map(_.render)
+      .left
+      .getOrElse("") should
+      include("another wiki")
+  }
+
+  it should "leave a flag bare" in {
+    later(afterRecentChanges, "prop=info", "revids={revid}", "redirects").map(_.holes.size) shouldBe
+      Right(1)
+  }
+
+  it should "send an escaped brace as a brace, in a value without a placeholder too" in {
+    val made = step("query", "list=search", "srsearch=\\{x}", "prop=info", "titles=\\{y}|{}")
+    made.request(Vector(Filled(Vector("A")))).params.toMap.get("srsearch") shouldBe
+      Some(ParamValue.Single("{x}"))
+    made.request(Vector(Filled(Vector("A")))).params.toMap.get("titles") shouldBe
+      Some(ParamValue.Multi(Vector("{y}", "A")))
+  }
+
+  it should "hold as many rows as the limit leaves beside the literal values" in {
+    step("query", "prop=info", "titles=Kyiv|{}").capacity(50) shouldBe 49
+    step("query", "prop=info", "titles={a}|{b}").capacity(50) shouldBe 25
+    step("query", "prop=info", "titles={}").capacity(500) shouldBe 500
+    step("query", "prop=info", "pageids=1|2|3", "titles={}").capacity(50) shouldBe 50
+    step("query", "list=allpages", "apfrom={}").capacity(50) shouldBe 1
   }

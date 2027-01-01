@@ -170,8 +170,9 @@ cut -f2 pages.tsv | mwx query prop=info titles={}
 
 - The last step's rows on stdout, in the chain's `-o` format, through `Redact` as every row is.
 - On stderr, for each step: its count of requests and rows, and the rows a condition left out.
-- `--trace` traces every request; `--check` and `--explain` check each step, a placeholder taken as
-  a value of its parameter's kind, and send nothing.
+- `--trace` traces every request; `--check` checks each step, a placeholder taken as a value of its
+  parameter's kind, and sends nothing; `--explain` prints those findings before each step's first
+  request, and sends it.
 
 ### What is refused
 

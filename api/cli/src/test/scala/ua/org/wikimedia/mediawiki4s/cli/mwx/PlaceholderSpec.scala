@@ -8,7 +8,13 @@ class PlaceholderSpec extends AnyFlatSpec with Matchers:
   private def path(text: String): FieldPath =
     FieldPath.parse(text).getOrElse(fail(s"not a path: $text"))
 
-  "Template.parse" should "read a whole placeholder and a field inside a value" in {
+  "Template.parse" should "keep a placeholder whose closing brace is in a run literal" in {
+    Template.parse("{name}}").plain shouldBe true
+    Template.parse("{}}").plain shouldBe true
+    Template.parse("{name}}").render(Map.empty, "") shouldBe "{name}}"
+  }
+
+  it should "read a whole placeholder and a field inside a value" in {
     Template.parse("{}").parts shouldBe Vector(Part.Whole)
     Template.parse("File:{name}").parts shouldBe
       Vector(Part.Literal("File:"), Part.Field(path("name")))

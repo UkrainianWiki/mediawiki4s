@@ -90,7 +90,7 @@ private[mediawiki4s] object Complete:
   private def optionNames: Vector[String] =
     Options.Tool.map(_.flag) :+ BodiesFlag :+ RawCodeFlag
 
-  /** The typed words as the command line reads them.
+  /** The typed words as the command line reads them; after a `--then` as at the start of a line.
     *
     * @param positional
     *   the words that are not tool options or their values, `--` left out: the command and its
@@ -119,6 +119,7 @@ private[mediawiki4s] object Complete:
     def go(rest: List[String], positional: Vector[String]): Scanned = rest match
       case Nil                                => Scanned(positional, None, optionsOpen = true)
       case CommandLine.EndOfOptions :: after  => Scanned(positional ++ after, None, false)
+      case CommandLine.ThenWord :: after      => go(after, Vector.empty)
       case word :: Nil if valued(word)        => Scanned(positional, Some(word), true)
       case word :: _ :: after if valued(word) => go(after, positional)
       case word :: after if option(word)      => go(after, positional)

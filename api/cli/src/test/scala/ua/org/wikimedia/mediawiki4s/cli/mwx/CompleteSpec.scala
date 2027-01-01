@@ -363,3 +363,13 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     needBash()
     bashRun("mwx ", "*").replies shouldBe Vector("*")
   }
+
+  "Complete.candidates after --then" should "complete an action, then its parameters" in {
+    candidates(Vector("query", "list=recentchanges", "--then"), "qu") should contain("query")
+    candidates(Vector("query", "list=recentchanges", "--then", "query", "prop=info"), "in") should
+      contain("intestactions=")
+  }
+
+  it should "offer --then among the options" in {
+    candidates(Vector("query", "list=recentchanges"), "--th") shouldBe Vector("--then")
+  }

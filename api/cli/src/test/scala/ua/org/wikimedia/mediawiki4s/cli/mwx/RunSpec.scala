@@ -198,6 +198,158 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.io.errText should contain(Run.ChainCut)
   }
 
+  private val twoChanges =
+    """{"batchcomplete":true,"query":{"recentchanges":[{"type":"edit","revid":11},""" +
+      """{"type":"edit","revid":12}]}}"""
+
+  it should "feed the first step's rows into the second" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "list" -> "recentchanges", "maxlag" -> "5")(
+        Reply.json(twoChanges)
+      ),
+      Step.api("action" -> "query", "prop" -> "info", "revids" -> "11|12", "maxlag" -> "5")(
+        Reply.json(twoPages)
+      )
+    )
+    val ran = run(
+      anonymous,
+      backend,
+      "query",
+      "list=recentchanges",
+      "--then",
+      "query",
+      "prop=info",
+      "revids={revid}"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText should have size 2
+    ran.io.errText shouldBe Vector(
+      "step 1 (query): 1 request, 2 rows",
+      "step 2 (query): 1 request, 2 rows",
+      "2 rows"
+    )
+  }
+
+  it should "give the first step's help with --help and --then" in {
+    val ran =
+      run(
+        anonymous,
+        ScriptedBackend.sync(),
+        "--help",
+        "query",
+        "list=recentchanges",
+        "--then",
+        "query",
+        "prop=info",
+        "revids={revid}"
+      )
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.mkString("\n") should include("rcprop")
+  }
+
+  private val oneMissing =
+    """{"batchcomplete":true,"query":{"pages":[{"pageid":1,"ns":0,"title":"A",""" +
+      """"revisions":[{"revid":5}]},{"ns":0,"title":"B","missing":true}]}}"""
+
+  it should "leave out a missing page's row for a bare parameter and count it" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "prop" -> "revisions", "titles" -> "A|B", "maxlag" -> "5")(
+        Reply.json(oneMissing)
+      ),
+      Step.api("action" -> "query", "prop" -> "info", "revids" -> "5", "maxlag" -> "5")(
+        Reply.json(twoPages)
+      )
+    )
+    val ran =
+      run(
+        anonymous,
+        backend,
+        "query",
+        "prop=revisions",
+        "titles=A|B",
+        "--then",
+        "query",
+        "prop=info",
+        "revids"
+      )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText should contain("step 2 (query): 1 request, 2 rows, 1 left out")
+  }
+
+  it should "stop at a named field a row lacks, naming the row and the field" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "prop" -> "revisions", "titles" -> "A|B", "maxlag" -> "5")(
+        Reply.json(oneMissing)
+      )
+    )
+    val ran = run(
+      anonymous,
+      backend,
+      "query",
+      "prop=revisions",
+      "titles=A|B",
+      "--then",
+      "query",
+      "prop=info",
+      "revids={revisions[].revid}"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString should include("step 2: row 2 has no field revisions[].revid")
+  }
+
+  it should "refuse a later step without a placeholder" in {
+    val ran =
+      run(
+        anonymous,
+        ScriptedBackend.sync(),
+        "query",
+        "list=recentchanges",
+        "--then",
+        "query",
+        "prop=info",
+        "revids=1"
+      )
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString should include("step 2 takes nothing from step 1")
+  }
+
+  it should "refuse {} in a later step" in {
+    val ran =
+      run(
+        anonymous,
+        ScriptedBackend.sync(),
+        "query",
+        "list=recentchanges",
+        "--then",
+        "query",
+        "prop=info",
+        "titles={}"
+      )
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString should include("{} takes stdin's lines")
+  }
+
+  it should "answer a read run again from the cache, sending nothing" in {
+    val folder = homeFolder.resolve("answers").toString
+    val args = Vector("--cache", folder, "--cache-age", "1h", "query", "list=allpages", "--trace")
+    val first = ScriptedBackend.sync(
+      Step.api("action" -> "query", "list" -> "allpages", "maxlag" -> "5")(
+        Reply.status(200, allPages, Seq("Content-Type" -> "application/json; charset=utf-8"))
+      )
+    )
+    val sent = run(anonymous, first, args*)
+    first.assertExhausted()
+    val again = ScriptedBackend.sync()
+    val kept = run(anonymous, again, args*)
+    withClue(kept.io.errText.mkString("\n"))(kept.status shouldBe ExitStatus.Ok)
+    kept.io.outText shouldBe sent.io.outText
+    sent.io.errText.exists(_.startsWith("→ ")) shouldBe true
+    kept.io.errText.filter(_.startsWith("→ ")) shouldBe empty
+    again.assertExhausted()
+  }
+
   it should "refuse a placeholder while stdin is a terminal, sending nothing" in {
     val io = new RecordingIo(Vector.empty, false, Io.DefaultWidth, stdinTerminal = true)
     val status =
@@ -225,6 +377,14 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val ran = run(anonymous, ScriptedBackend.sync(), "edit", "title={}", "text=hello")
     ran.status shouldBe ExitStatus.Usage
     ran.io.errText.mkString should include("only reads")
+  }
+
+  it should "name a write's value that holds a placeholder, and the escape" in {
+    val ran =
+      run(anonymous, ScriptedBackend.sync(), "edit", "title=X", "summary=fix {cite}", "text=y")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString should include("summary=fix {cite}")
+    ran.io.errText.mkString should include("\\{")
   }
 
   it should "check a step with a placeholder without reading stdin or sending" in {
@@ -1618,6 +1778,57 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         status shouldBe signal
         lines(err) shouldBe Vector("0 rows", Run.OutputLost)
       }
+  }
+
+  private def chainIo(out: PrintStream, err: ByteArrayOutputStream): Io =
+    Io.streams(
+      out,
+      PrintStream(err, true, StandardCharsets.UTF_8),
+      Iterator("A", "B"),
+      false,
+      Io.DefaultWidth
+    )
+
+  private val chainArgs = Vector("query", "prop=info", "titles={}", "--all")
+
+  it should "exit a chain with the signal's status when a stop and a failed stdout come together" in {
+    for signal <- Vector(ExitStatus.Interrupted, ExitStatus.Terminated) do
+      val stop = StopSignal()
+      val err = ByteArrayOutputStream()
+      val scripted = ScriptedBackend.sync(infoStep("A|B")(Reply.json(twoPages)))
+      val probe = Probe(scripted, () => stop.stopIfWriting(signal) shouldBe true)
+      val status = Run.line(chainArgs, anonymous, chainIo(failing, err), probe, Facts.default, stop)
+      scripted.assertExhausted()
+      withClue(s"$signal: ")(status shouldBe signal)
+  }
+
+  it should "write a chain's held rows inside its window, a stop then giving the signal's status" in {
+    val stop = StopSignal()
+    val err = ByteArrayOutputStream()
+    val pressed = AtomicBoolean(false)
+    val pressing = PrintStream(
+      new OutputStream:
+        def write(b: Int): Unit =
+          if !pressed.getAndSet(true) then stop.stopIfWriting(ExitStatus.Interrupted) shouldBe true
+    )
+    val scripted = ScriptedBackend.sync(infoStep("A|B")(Reply.json(twoPages)))
+    val status =
+      Run.line(
+        chainArgs ++ Vector("-o", "table"),
+        anonymous,
+        chainIo(pressing, err),
+        scripted,
+        Facts.default,
+        stop
+      )
+    pressed.get shouldBe true
+    status shouldBe ExitStatus.Interrupted
+  }
+
+  it should "check a placeholder with a value of its parameter's kind" in {
+    val ran =
+      run(anonymous, ScriptedBackend.sync(), "--check", "query", "list=allpages", "apdir={}")
+    withClue(ran.io.errText.mkString("\n"))(ran.status shouldBe ExitStatus.Ok)
   }
 
   it should "keep a failed read's status and print no token when stdout fails at the end" in {

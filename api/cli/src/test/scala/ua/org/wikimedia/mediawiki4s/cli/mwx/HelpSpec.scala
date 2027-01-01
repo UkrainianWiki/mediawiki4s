@@ -12,7 +12,11 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
 
   private def words(texts: String*): Vector[Word] = texts.toVector.map(Word.of)
 
-  "Help.root" should "list the commands, the options and the actions of each set" in {
+  "Help.root" should "list --then among the options" in {
+    Help.root(facts, width).exists(_.strip.startsWith("--then")) shouldBe true
+  }
+
+  it should "list the commands, the options and the actions of each set" in {
     val lines = Help.root(facts, width)
     lines.head should startWith("usage: mwx")
     val text = lines.mkString("\n")
