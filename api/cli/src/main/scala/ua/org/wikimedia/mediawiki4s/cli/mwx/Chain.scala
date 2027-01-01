@@ -97,6 +97,9 @@ private[mediawiki4s] object Chain:
     private val numbers = Array.fill(steps.size)(0)
     private var printed = 0 // scalafix:ok DisableSyntax.var
 
+    /** Whether the row being fed to the first step has units not yet in its batch. */
+    private var rowLeft = false // scalafix:ok DisableSyntax.var
+
     /** The rows that feed the first step, while they are being fed. */
     private var feeding: Option[Iterator[Row]] = None // scalafix:ok DisableSyntax.var
 
@@ -126,11 +129,14 @@ private[mediawiki4s] object Chain:
         case Left(problem)            => throw Ended(ChainEnd.BadRow(step + 1, problem))
         case Right(fills)             =>
           leftOut(step) += fills.leftOut
-          fills.units.foreach { unit =>
+          fills.units.zipWithIndex.foreach { (unit, index) =>
             if sent(step).add(unit.values) then
               batches(step) += unit
-              if batches(step).size >= capacities(step) then flush(step)
+              if batches(step).size >= capacities(step) then
+                if step == 0 then rowLeft = index < fills.units.size - 1
+                flush(step)
           }
+          if step == 0 then rowLeft = false
 
     private def flush(step: Int): Unit =
       if batches(step).nonEmpty then
@@ -159,9 +165,11 @@ private[mediawiki4s] object Chain:
           if isLast && reached then
             // A chain of one step looks one row ahead, which the Ended below never feeds; a step
             // above the last may have rows left, which are not known.
-            val ahead =
-              if last == 0 && draining < 0 then feeding.exists(_.hasNext) else draining != last
-            val more = token.isDefined || ahead || batches(last).nonEmpty
+            // It looks only when nothing else tells, as stdin may be a pipe that waits.
+            def ahead =
+              if last == 0 && draining < 0 then rowLeft || feeding.exists(_.hasNext)
+              else draining != last
+            val more = token.isDefined || batches(last).nonEmpty || ahead
             throw Ended(if more then ChainEnd.Cut else ChainEnd.Complete)
 
     /** A row an answer of `step` gave: printed, or fed to the next step. */
