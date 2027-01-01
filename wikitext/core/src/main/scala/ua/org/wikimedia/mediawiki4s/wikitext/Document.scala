@@ -127,14 +127,16 @@ final class Document private[wikitext] (
     */
   lazy val tables: Vector[Table] = TableReader.read(this)
 
-  /** The lists that lines with `*`, `#`, `:` and `;` make, those in no other list, in the order of
-    * the text, as MediaWiki makes them. They are read when they are first asked for.
+  /** The lists that lines with `*`, `#`, `:` and `;` make, and those written as `<ul>`, `<ol>` or
+    * `<dl>` ([[WikiList.isHtml]]), in the order of the text, as MediaWiki makes them. They are read
+    * when they are first asked for. Those under an item are in [[ListItem.lists]]; one that stands
+    * right in another list, in no item of it, is given here too.
     *
     * What only a call could tell is not here: a list that a template makes, or one in an argument
     * of a call. The text of the page with its templates expanded has these lists too, and is read
-    * in the same way. Lists written as HTML are not read, and a `:` before a table makes none. The
-    * line of a redirect, `#REDIRECT [[Example]]`, is given as a list though the page shows none:
-    * [[Wikitext.redirect]] tells whether a text is one.
+    * in the same way. A `:` before a `{|` makes none. The line of a redirect,
+    * `#REDIRECT [[Example]]`, is given as a list though the page shows none: [[Wikitext.redirect]]
+    * tells whether a text is one.
     */
   lazy val lists: Vector[WikiList] = ListReader.read(this)
 

@@ -104,8 +104,8 @@ Known gaps:
 
 ### Lists (`Document.lists`)
 
-A list is made as `BlockLevelPass` does it, line by line, [checked against MediaWiki](../../docs/research/2026-12-31-wikitext-lists.md). These are the lists that stand in no other one;
-those under an item are in it.
+The marks of lines are made into tags as `BlockLevelPass` does, and lists are then made of these and of the tags of HTML as MediaWiki's last step does (Remex, by the rules of HTML 5),
+[checked against MediaWiki](../../docs/research/2026-12-31-wikitext-lists.md). `Document.lists` has those that stand in no item of another one; those under an item are in it.
 
 - **One piece:** a line does not end in a call, a comment, a link or an extension's tag, and no `:` of these ends a term, nor one in a tag of HTML, in an element that is still
   open, in bold text or in an address. MediaWiki has other text there by then.
@@ -120,17 +120,27 @@ those under an item are in it.
 - **In a `<poem>`** a line that begins with `:` and has something behind its colons is no item: the extension moves it to the right itself. Marks `*`, `#` and `;` make lists there. `ListReader`
   has this rule for itself: a renderer rewrites the text of the poem, so it cannot use one that reads places.
 - **Lists in cells and in tags that hold wikitext** are given in the order of the text. The first line of a `<ref>` begins no list, since MediaWiki puts its text into a line.
-- **`ListItem.span`** begins at the item's own mark, the last one of its line, and has the lists under it. `content` has neither.
+- **`ListItem.span`** begins at the item's own mark, the last one of its line, and has the lists under it. `content` has neither, but for a list with more of the item's text behind it, which needs tags of HTML.
+- **Tags end what they end in HTML 5:** `<li>`, `<dt>` and `<dd>` need no end, and one of them ends the one before it in its list, also out of a `<div>`. A cell of a table keeps in all that began in it, and the lists that
+  began in a `<div>`, `<blockquote>`, `<center>` or heading in HTML end with it. An end of another kind does nothing, `<li/>` is an empty item, and `<ul/>` begins a list.
+- **Marks and tags end each other's lists,** since the page has one kind of tag in the end. After `* a</ul>` or a `</div>` whose `<div>` stands before the list the next `* b` stands in no list, and is not given.
+- **An item in no list** is a text of the item around it, if any: a `<li>` alone, one in a cell of a table in a list, a `<dd>` in a `<li>`.
+- **A list right in another one,** in none of its items, is given by itself in `Document.lists`, also where the outer one stands in an item, so spans may overlap (the other place is among the gaps below). The outer one is given too, if need be without items: what is
+  in a list and in no item of it is not given otherwise.
+- **A list in a cell of a table in an item** is under that item. The item's `words` leave out such tables, as those of a cell do; the words of a cell have the texts of its lists.
 
 Known gaps:
 
-- `<ul>`, `<ol>` and `<dl>` are not read, and an item that holds one has its text in its words: 301 of the 1,712 lists of 225 expanded articles are written so.
 - `:{|` makes no list; the table is among the tables. MediaWiki puts it into a definition, and what stands under it goes there too.
 - A list in an argument of a call is found in the expanded text only, and the default of a parameter is not looked for.
 - The lines in a `<pre>` that stands in an item are not looked at. MediaWiki makes items of those with a mark.
 - A behaviour switch (`__NOTOC__* a`) and a link to another language hide a mark behind them, and such a link alone on a line ends a list, since the wiki's words do not tell them from text.
 - An empty `<references />` ends a list too.
-- In a term that holds a definition (`;: a` with `;; b` under it) MediaWiki's repair of the tags ends the outer term, and here `b` stands beside `a`.
+- A tag of a list in the heading of a section that does not end there (`== <ul><li>a ==`) goes on behind it, and in MediaWiki it ends with the heading.
+- An `<li>` in the caption of a file ends the item around the file, and in MediaWiki it stays in the caption. A list in the caption of a file without a frame is given, though the page shows none of it.
+- A heading in HTML ends the one right around it. With another tag between them (`<h1><b><h2>`) MediaWiki leaves the outer one open, and here it ends too.
+- Text behind the last item of a list in HTML without its end tag (`<ul><li>a</ol>b`) is in the `words` of the item around that list, though it stands in the list and in no item.
+- What a table has outside of its cells stays where it is written. MediaWiki moves it before the table, so a list there comes before those in the cells.
 - `words` leaves out a mark at the beginning of a line inside a link or behind a category.
 - An address right behind a link is none for MediaWiki, which takes its letters into the link: the `:` of `; [[a]]http://example.org` ends the term there and not here.
 - In `;; a : b` the list of the second mark begins before the item of the `:` that holds it, so their spans overlap.

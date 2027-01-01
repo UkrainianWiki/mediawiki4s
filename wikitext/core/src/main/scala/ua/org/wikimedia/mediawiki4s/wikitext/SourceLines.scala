@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikitext
 import scala.annotation.tailrec
 import scala.collection.mutable
 
+import ListTag.Element
 import SourceLines.*
 import TableTag.Kind
 
@@ -40,12 +41,12 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
       .collect { case link: Node.Link => link }
 
   /** The tags of HTML that a table is made of, in their order. */
-  def tableTags: Vector[TableTag] = hidden.tableTags.map: (tag, kind) =>
+  def tableTags: Vector[TableTag] = tagsOf(TableParts): (tag, kind) =>
     val until = tag.end + 1
     if tag.isEnd then TableTag.End(kind, tag.start, tag.start, until)
     else
       val from = tag.start + 1 + tag.name.length
-      val end = if siblings.text.charAt(tag.end - 1) == '/' then tag.end - 1 else tag.end
+      val end = if isClosed(tag) then tag.end - 1 else tag.end
       TableTag.Begin(
         kind,
         tag.start,
@@ -58,6 +59,26 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
         isFirst = false,
         line = tag.start
       )
+
+  /** The tags of HTML that begin and end lists, in their order. Only an item can be empty:
+    * MediaWiki reads `<ul/>` as `<ul>`.
+    */
+  def listTags: Vector[ListTag] =
+    tagsOf(ListParts): (tag, element) =>
+      val until = tag.end + 1
+      if tag.isEnd then Vector(ListTag.End(element, tag.start, until, isHtml = true))
+      else
+        val begin = ListTag.Begin(element, tag.start, tag.start, until, isHtml = true)
+        if isClosed(tag) && Element.Items(element) then
+          Vector(begin, ListTag.End(element, tag.end, until, isHtml = true))
+        else Vector(begin)
+    .flatten
+
+  private def tagsOf[A, B](parts: Map[String, A])(read: (Tag, A) => B): Vector[B] =
+    hidden.tags.flatMap(tag => parts.get(tag.name).map(read(tag, _)))
+
+  /** Whether a `/` ends the tag, which begins something: `<name/>`. */
+  private def isClosed(tag: Tag): Boolean = siblings.text.charAt(tag.end - 1) == '/'
 
   /** Where in the source the character at `at` stands; behind the last one, where the nodes end. */
   def place(at: Int): Int = if at < text.length then siblings.place(at) else end
@@ -117,6 +138,9 @@ private[wikitext] final class SourceLines(source: String, nodes: Vector[Node], s
 
 private[wikitext] object SourceLines:
 
+  /** The levels of headings in HTML. */
+  private val MostLevels = 6
+
   /** The name of the variable that gives a `|`. */
   private val Bar = "!"
 
@@ -135,13 +159,26 @@ private[wikitext] object SourceLines:
   final case class Tag(name: String, start: Int, end: Int, isEnd: Boolean)
 
   /** What a table in HTML is made of. */
-  private val Parts = Map(
+  private val TableParts = Map(
     "table" -> Kind.Table,
     "caption" -> Kind.Caption,
     "tr" -> Kind.Row,
     "th" -> Kind.Header,
     "td" -> Kind.Data
   )
+
+  /** What decides in HTML which lists there are. */
+  private val ListParts = Map(
+    "ul" -> Element.Bullets,
+    "ol" -> Element.Numbers,
+    "dl" -> Element.Definitions,
+    "li" -> Element.Entry,
+    "dt" -> Element.Term,
+    "dd" -> Element.Description,
+    "div" -> Element.Division,
+    "blockquote" -> Element.Quotation,
+    "center" -> Element.Center
+  ) ++ (1 to MostLevels).map(level => s"h$level" -> Element.Heading)
 
   @tailrec private def firstIn(text: String, from: Int, until: Int): Int =
     if from < until && Blanks.isBlank(text.charAt(from)) then firstIn(text, from + 1, until)
@@ -172,20 +209,20 @@ private[wikitext] object SourceLines:
   /** `text` with marks for what its HTML tags hold: MediaWiki has written them anew by now, with
     * codes for what would cut a table and without ends of lines.
     */
-  private final case class Hidden(text: String, tableTags: Vector[(Tag, Kind)])
+  private final case class Hidden(text: String, tags: Vector[Tag])
 
   private object Hidden:
 
     def apply(text: String): Hidden =
       if text.indexOf('<') < 0 then Hidden(text, Vector.empty)
       else
-        val tags = Vector.newBuilder[(Tag, Kind)]
+        val tags = Vector.newBuilder[Tag]
         val chars = text.toCharArray
         @tailrec def from(at: Int): Unit =
           if at >= 0 then
             tagAt(text, at) match
               case Some(tag) =>
-                Parts.get(tag.name).foreach(kind => tags += tag -> kind)
+                if TableParts.contains(tag.name) || ListParts.contains(tag.name) then tags += tag
                 (at + 1 until tag.end).foreach(n => chars(n) = Siblings.Marker)
                 from(text.indexOf('<', tag.end))
               case None => from(text.indexOf('<', at + 1))

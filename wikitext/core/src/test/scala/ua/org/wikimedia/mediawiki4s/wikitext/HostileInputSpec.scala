@@ -438,7 +438,19 @@ class HostileInputSpec extends AnyFlatSpec with Matchers:
     "links over lines" -> times("* [[a|\n]]\n"),
     "tags on one line" -> ("* " + times("<ref name=a/>")),
     "tags for text as it is" -> times("<pre>* a\n"),
-    "lists in tags" -> times("<ref>\n* a</ref>")
+    "lists in tags" -> times("<ref>\n* a</ref>"),
+    "HTML lists in one another" -> times("<ul><li>"),
+    "HTML lists in one another that close" -> (times("<ul><li>a") + times("</li></ul>")),
+    "HTML lists right in one another" -> (times("<ul>") + times("</ul>")),
+    "items of one HTML list" -> ("<ul>" + times("<li>a") * 2),
+    "ends of items alone" -> times("</li>") * 2,
+    "items among <div>s" -> (times("<div>") + times("<li></li>")),
+    "ends of lists among <div>s" -> (times("<ul><li>") + "<table><td>" + times("</ul></div>")),
+    "lists in HTML and of marks in turn" -> times("<ul>\n* a\n"),
+    "cells with an open list each" -> ("<table>" + times("<td><ul><li>a")),
+    "tables in items" -> times("<ul><li>\n{|\n|\n* a\n|}"),
+    "HTML lists without the end of their tag" -> times("<ul") * 2,
+    "HTML lists in tags with tables" -> times("<ref><ul><li><table><td>a</table></ul></ref>")
   )
 
   behavior of "Document.lists"
